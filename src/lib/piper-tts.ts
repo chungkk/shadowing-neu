@@ -52,7 +52,9 @@ const PREWARM_QUEUE_SOFT_LIMIT = 8;
 type QueuedPiperJob = {
   key: string;
   priority: PiperPriority;
-  signal?: AbortSignal;
+  /** Tín hiệu huỷ của mọi request đang chờ job này; `pinned` = có người chờ không thể huỷ (prewarm) → không bao giờ bỏ job */
+  signals: AbortSignal[];
+  pinned: boolean;
   run: () => Promise<Buffer>;
   resolve: (b: Buffer) => void;
   reject: (e: unknown) => void;
@@ -331,7 +333,7 @@ function drainPiperQueue() {
   const limit = getPiperConcurrency();
   while (state.activeCount < limit && (state.urgentQueue.length || state.normalQueue.length)) {
     const job = state.urgentQueue.shift() ?? state.normalQueue.shift()!;
-    if (job.signal?.aborted) {
+    if (isJobAbandoned(job)) {
       job.reject(new Error("Đã huỷ yêu cầu giọng đọc."));
       continue;
     }
@@ -397,10 +399,27 @@ async function runInferenceOnce(voiceId: ServerPiperVoiceId, text: string, speed
   return pcmToWav(merged, PIPER_SAMPLE_RATE);
 }
 
+/** Chỉ bỏ job khi TẤT CẢ request đang chờ đã huỷ (người nghe chung hoặc lần thử lại vẫn cần kết quả) */
+function isJobAbandoned(job: QueuedPiperJob): boolean {
+  return !job.pinned && job.signals.length > 0 && job.signals.every((s) => s.aborted);
+}
+
+function findQueuedPiperJob(key: string): QueuedPiperJob | undefined {
+  return state.urgentQueue.find((j) => j.key === key) ?? state.normalQueue.find((j) => j.key === key);
+}
+
+/** Request mới nghe chung job đang xếp hàng → gắn thêm tín hiệu huỷ của nó (không có tín hiệu = giữ job tới cùng) */
+function attachPiperWaiter(key: string, signal: AbortSignal | undefined): void {
+  const job = findQueuedPiperJob(key);
+  if (!job) return;
+  if (signal) job.signals.push(signal);
+  else job.pinned = true;
+}
+
 function pruneAbortedJobs(queue: QueuedPiperJob[]): void {
   for (let i = queue.length - 1; i >= 0; i--) {
     const job = queue[i];
-    if (job.signal?.aborted) {
+    if (isJobAbandoned(job)) {
       queue.splice(i, 1);
       job.reject(new Error("Đã huỷ yêu cầu giọng đọc."));
     }
@@ -419,7 +438,15 @@ function enqueueInference(
     return Promise.reject(new PiperBusyError("Máy chủ giọng đọc đang bận, vui lòng thử lại sau giây lát."));
   }
   return new Promise<Buffer>((resolve, reject) => {
-    const item: QueuedPiperJob = { key, priority, signal, run, resolve, reject };
+    const item: QueuedPiperJob = {
+      key,
+      priority,
+      signals: signal ? [signal] : [],
+      pinned: !signal,
+      run,
+      resolve,
+      reject,
+    };
     if (priority === "urgent") state.urgentQueue.push(item);
     else state.normalQueue.push(item);
     drainPiperQueue();
@@ -482,6 +509,7 @@ export async function synthesizePiperDub(
 
   let job = state.pending.get(file);
   if (job) {
+    attachPiperWaiter(file, opts?.signal);
     if (priority === "urgent") promoteQueuedPiperJob(file);
     return job;
   }

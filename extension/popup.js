@@ -146,9 +146,28 @@ function renderAuth(user) {
   }
 }
 
-function saveSetting(patch) {
-  void chrome.storage.sync.set(patch);
+// chrome.storage.sync chỉ cho ~120 lần ghi/phút: kéo thanh trượt bắn `input` liên tục → gom lại, ghi 1 lần sau khi dừng tay
+let pendingPatch = {};
+let saveTimer = null;
+function flushSettings() {
+  if (saveTimer) {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+  const patch = pendingPatch;
+  pendingPatch = {};
+  if (Object.keys(patch).length) void chrome.storage.sync.set(patch).catch(() => {});
 }
+function saveSetting(patch, immediate = false) {
+  Object.assign(pendingPatch, patch);
+  if (immediate) {
+    flushSettings();
+    return;
+  }
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(flushSettings, 200);
+}
+window.addEventListener("pagehide", flushSettings);
 
 async function init() {
   const cfg = await chrome.runtime.sendMessage({ type: "hvn:get-config" });
@@ -179,7 +198,7 @@ async function init() {
     btn.addEventListener("click", () => {
       const voiceId = btn.dataset.voice;
       document.querySelectorAll(".pill[data-voice]").forEach((b) => b.classList.toggle("active", b === btn));
-      saveSetting({ voiceId });
+      saveSetting({ voiceId }, true);
     });
   });
 
@@ -201,9 +220,9 @@ async function init() {
     saveSetting({ speed });
   });
 
-  $("showCaptions").addEventListener("change", (e) => saveSetting({ showCaptions: e.target.checked }));
-  $("showOrig").addEventListener("change", (e) => saveSetting({ showOrig: e.target.checked }));
-  $("autoNextYouTube").addEventListener("change", (e) => saveSetting({ autoNextYouTube: e.target.checked }));
+  $("showCaptions").addEventListener("change", (e) => saveSetting({ showCaptions: e.target.checked }, true));
+  $("showOrig").addEventListener("change", (e) => saveSetting({ showOrig: e.target.checked }, true));
+  $("autoNextYouTube").addEventListener("change", (e) => saveSetting({ autoNextYouTube: e.target.checked }, true));
 
   $("uploadSubBtn").addEventListener("click", () => $("subFileInput").click());
   $("subFileInput").addEventListener("change", async (e) => {

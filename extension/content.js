@@ -481,6 +481,7 @@
           void fetch(`${state.settings.apiBase}/api/v1/dub/tts?${promoteQs.toString()}`, {
             mode: "cors",
             credentials: "omit",
+            signal: makeTimeoutSignal(4000).signal,
           }).catch(() => {});
         } else {
           void chrome.runtime
@@ -723,8 +724,9 @@
     const onEnded = () => {
       stopSpeech();
     };
+    // Khoá cache đã chứa tốc độ phát → không xoá cache khi đổi tốc độ (quay lại tốc độ cũ vẫn có sẵn audio)
     const onRateChange = () => {
-      state.bufCache.clear();
+      state.lastPollWall = 0;
     };
 
     video.addEventListener("play", onPlay);
@@ -1928,8 +1930,15 @@
     });
     window.addEventListener("popstate", handleNavigationChange);
     // MutationObserver nhẹ đảm bảo nút luôn xuất hiện khi YouTube dựng player
+    // YouTube đổi DOM liên tục → gom mọi mutation trong 1 khung hình rồi mới kiểm tra nút
+    let btnCheckQueued = false;
     const obs = new MutationObserver(() => {
-      if (!document.querySelector(".hvn-yt-btn")) injectYouTubeButton();
+      if (btnCheckQueued) return;
+      btnCheckQueued = true;
+      requestAnimationFrame(() => {
+        btnCheckQueued = false;
+        if (!state.ytBtnEl || !state.ytBtnEl.isConnected) injectYouTubeButton();
+      });
     });
     obs.observe(document.documentElement, { childList: true, subtree: true });
     setTimeout(injectYouTubeButton, 800);

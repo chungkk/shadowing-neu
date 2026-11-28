@@ -200,9 +200,17 @@ export async function POST(req: Request) {
     // Nếu video YouTube này đang được luồng chính prepareLiveDub xử lý → nghe chung luôn để tránh dịch trùng 2 lần
     if (isLiveDubInflight(ytVideoId)) {
       triggerWarmup();
+      // Luồng chung có thể vừa kết thúc lỗi ngay lúc này → prepareLiveDub tự chạy lượt mới: vẫn phải giữ đúng giới hạn như /prepare
+      const joinOpts = {
+        allowWhisper: false,
+        quotaKey: isAdmin ? undefined : user ? `u:${user.id}` : `ip:${ip}`,
+        maxSeconds: isAdmin ? undefined : user ? 45 * 60 : 30 * 60,
+        maxCues: isAdmin ? 2500 : 1800,
+      };
       if (wantStream) {
         return streamPrepareResponse(async (emit, emitEvent) => {
           const res = await prepareLiveDub(ytVideoId, {
+            ...joinOpts,
             onProgress: emit,
             onEvent: (ev) => {
               if (ev.type === "ready" && ev.data?.cues) triggerPrewarm(ev.data.cues);
@@ -214,7 +222,7 @@ export async function POST(req: Request) {
         });
       }
       try {
-        const res = await prepareLiveDub(ytVideoId);
+        const res = await prepareLiveDub(ytVideoId, joinOpts);
         triggerPrewarm(res.cues);
         return Response.json(res);
       } catch (e) {
@@ -246,6 +254,20 @@ export async function POST(req: Request) {
       });
     }
     return Response.json({ ...cached, title: title || cached.title, cached: true });
+  }
+
+  // Dịch bù câu còn thiếu cũng gọi AI → giới hạn 1 lần / 3 phút cho mỗi bộ phụ đề (giống /prepare repair)
+  if (!isAdmin && !inflight.has(cacheKey) && staleForRepair) {
+    if (!allow(`dub:repair:ext:${hash}`, 1, 3 * 60_000)) {
+      triggerPrewarm(staleForRepair.cues);
+      if (wantStream) {
+        return streamPrepareResponse(async (emit) => {
+          emit({ pct: 100, stage: "Sẵn sàng" });
+          return { ...staleForRepair, title: title || staleForRepair.title, cached: true };
+        });
+      }
+      return Response.json({ ...staleForRepair, title: title || staleForRepair.title, cached: true });
+    }
   }
 
   if (!isAdmin && !inflight.has(cacheKey) && !staleForRepair) {

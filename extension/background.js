@@ -198,16 +198,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         let job = bgTtsInflight.get(cacheKey);
         if (!job) {
           const runFetch = async () => {
-            const opts = {
-              headers: authHeaders(authToken),
-              signal: AbortSignal.timeout(TTS_FETCH_TIMEOUT_MS),
-            };
             let res = null;
             let lastErr = null;
             for (let attempt = 0; attempt < 2; attempt++) {
               try {
                 res = await fetch(url, {
-                  ...opts,
+                  headers: authHeaders(authToken),
                   signal: AbortSignal.timeout(TTS_FETCH_TIMEOUT_MS),
                 });
                 if (res.ok || (res.status !== 502 && res.status !== 503 && res.status !== 504)) break;
