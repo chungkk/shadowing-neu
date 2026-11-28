@@ -433,7 +433,7 @@ export function WordSheet({
 
                     {!!detail.data.senses?.length && (
                       <View style={{ gap: 10 }}>
-                        <Text style={sectionLabel}>{t("word.senses")}</Text>
+                        <Text style={sectionLabel}>{t(detail.data.senses.length > 1 ? "word.senses" : "word.sense")}</Text>
                         {detail.data.senses.map((s, i) => (
                           <View
                             key={i}
@@ -450,7 +450,7 @@ export function WordSheet({
                               <Text style={{ flex: 1, color: C.text, fontSize: 16, fontWeight: "700" }}>
                                 {i + 1}. {s.meaning}
                               </Text>
-                              {s.current && <Text style={{ color: C.accentText, fontSize: 11, fontWeight: "700" }}>{t("word.inThisSentence")}</Text>}
+                              {s.current && detail.data!.senses!.length > 1 && <Text style={{ color: C.accentText, fontSize: 11, fontWeight: "700" }}>{t("word.inThisSentence")}</Text>}
                             </View>
                             {!!s.use && <Rich text={s.use} style={{ color: C.amber, fontSize: 14, fontWeight: "600" }} />}
                             <Pressable

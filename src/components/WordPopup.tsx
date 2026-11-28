@@ -187,9 +187,15 @@ export default function WordPopup({
     if (autoSavedRef.current === key || dismissedRef.current === key) return;
     autoSavedRef.current = key;
     const wasNew = !saved;
-    void onSaveRef.current(resolvedMeaning, { silent: true }).then(() => {
-      if (wasNew) setAutoSavedKey(key);
-    });
+    onSaveRef.current(resolvedMeaning, { silent: true }).then(
+      () => {
+        if (wasNew) setAutoSavedKey(key);
+      },
+      () => {
+        // Lưu lỗi (mạng…) → cho phép tự lưu lại ở lần chạy sau thay vì im lặng bỏ qua
+        if (autoSavedRef.current === key) autoSavedRef.current = null;
+      },
+    );
   }, [enabled, autoSave, resolvedMeaning, key, saved]);
 
   const speak = (text: string, slow = false) => {
@@ -383,7 +389,7 @@ export default function WordPopup({
 
                     {/* Các nghĩa phổ biến của từ gốc (kiểu từ điển): nghĩa · cấu trúc dùng · ví dụ (bấm nghe) */}
                     {!!d.senses?.length && (
-                      <Section title="Các nghĩa thường gặp">
+                      <Section title={d.senses.length > 1 ? "Các nghĩa thường gặp" : "Nghĩa"}>
                         {d.senses.map((s, i) => {
                           const spoken = plain(s.de);
                           const isPlaying = speaking === spoken;
@@ -393,7 +399,7 @@ export default function WordPopup({
                                 <span className="flex-1 text-[15px] font-bold">
                                   {i + 1}. {s.meaning}
                                 </span>
-                                {s.current && <span className="badge badge-accent">Trong câu này</span>}
+                                {s.current && d.senses!.length > 1 && <span className="badge badge-accent">Trong câu này</span>}
                               </div>
                               {!!s.use && <Rich text={s.use} className="text-[13px] font-semibold text-muted" />}
                               <button
@@ -542,7 +548,7 @@ export default function WordPopup({
             <div className="flex shrink-0 flex-col gap-2 border-t border-line px-5 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))]">
               {onAutoSaveChange && (
                 <label className="check cursor-pointer justify-between text-xs font-semibold text-muted">
-                  <span>Tự lưu từ đã tra vào sổ ôn tập</span>
+                  <span>Tự lưu từ đã tra vào sổ từ vựng</span>
                   <input
                     type="checkbox"
                     checked={autoSave}
@@ -559,7 +565,7 @@ export default function WordPopup({
                 ) : (
                   <Bookmark className="size-[17px] fill-current" />
                 )}
-                {saved ? "Bỏ lưu khỏi sổ ôn" : "Lưu vào sổ từ vựng"}
+                {saved ? "Bỏ lưu khỏi sổ từ vựng" : "Lưu vào sổ từ vựng"}
               </button>
             </div>
           </>

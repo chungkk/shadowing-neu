@@ -68,9 +68,10 @@ const detailPrompt = (lang: WordLang) => {
     `Reply ONLY with JSON {"lemma", "ipa", "pos", "grammar", "explanation", "examples", "synonyms", "senses", "forms", "tip", "cues", "idiom"}.\n` +
     `OUTPUT LANGUAGE for "pos", "explanation", "tip", every "meaning", "note" and "translation": ${L}. Never use any other language there.\n` +
     `- lemma: German dictionary form (nouns with article, e.g. "die Aussprache"; reflexive/separable verbs as used here, e.g. "sich verabschieden", "anfangen").\n` +
-    `- ipa: standard German IPA pronunciation of the base word in slashes (e.g. "/ˈapvɛkslʊŋsˌʁaɪ̯ç/", "/ˈaʊ̯sˌʃpʁaːxə/"; without article for nouns), or "" for multi-word idioms.\n` +
-    `- pos: part of speech (in ${L}).\n` +
-    `- grammar: one short line of key German forms (nouns: plural; verbs: ALWAYS start with the infinitive, then Präteritum, Partizip II, auxiliary — e.g. "Infinitiv: betrachten, Präteritum: betrachtete, Partizip II: betrachtet, Hilfsverb: haben"; adjectives: comparative), or "".\n` +
+    `- ipa: standard German IPA of EXACTLY the given "word" as written (it is shown right next to it — e.g. "ging" → "/ɡɪŋ/", not the lemma), in slashes, no article, ` +
+    `primary stress marked correctly (letter-spelled abbreviations stress the last letter: "EU" → "/eːˈʔuː/"), or "" for multi-word idioms.\n` +
+    `- pos: part of speech of the LEMMA only (in ${L}, e.g. "danh từ", "động từ tách", "tính từ") — never add number, case, gender or the form used in the sentence.\n` +
+    `- grammar: one short line of key German forms (nouns: plural — or the singular if the word appears in plural; verbs: ALWAYS start with the infinitive, then Präteritum, Partizip II, auxiliary — e.g. "Infinitiv: betrachten, Präteritum: betrachtete, Partizip II: betrachtet, Hilfsverb: haben"; adjectives: comparative), or "".\n` +
     `- explanation: 1–2 short sentences written in ${L}: what the word means in this sentence and how it is typically used. Accurate, plain everyday language.\n` +
     `- examples: 4 short, natural everyday German sentences using the word with the same meaning as in the sentence (vary the forms). ` +
     `Wrap the target word form in **double asterisks**. ` +
@@ -79,10 +80,10 @@ const detailPrompt = (lang: WordLang) => {
       : `Each item: {"de": "<German sentence>", "translation": "<natural translation in ${L}>"}.`) +
     `\n- synonyms: 0–4 common everyday German synonyms (matching the meaning in this sentence), each {"word": "<German synonym, nouns with article>", "note": "<very short nuance or meaning in ${L}, 1–4 words>"}. [] if no close synonym.` +
     `\n- senses: the 1–5 most common meanings of the lemma in everyday German, like a good learner's dictionary — the meaning used in this sentence FIRST with "current": true, the others "current": false. ` +
-    `Each item: {"meaning": "<short meaning in ${L}, 1–5 words>", "use": "<typical German pattern with this meaning, e.g. \"jemanden anstellen\", \"sich anstellen\", \"etwas anstellen\">", ` +
+    `Each item: {"meaning": "<short meaning in ${L}, 1–5 words>", "use": "<ONLY a typical German word pattern with this meaning, German words only, no explanation and no grammar terms, e.g. \"jemanden anstellen\", \"sich anstellen\", \"andere EU-Länder\"; \"\" if none>", ` +
     `"de": "<short natural German example, target word form in **double asterisks**>"` +
     (lang === "de" ? `, "current": <bool>}.` : `, "translation": "<translation in ${L}>", "current": <bool>}.`) +
-    ` Only real, common meanings; if the word has just one, give 1 item.` +
+    ` Only real, common meanings; if the word has just one, give 1 item. Every grammatical claim must be correct.` +
     `\n- forms: 3–6 important forms a learner meets, each {"form": "<German form, e.g. \"stellt an\", \"stellte an\", \"hat angestellt\", \"sich anstellen\">", "note": "<when it is used, in ${L}, e.g. person/tense>"}. For nouns: singular/plural/cases that matter; for adjectives: comparison. [] if not useful.` +
     `\n- tip: one short memory tip in ${L} that helps tell the meanings apart or remember the word (e.g. "look at the word that comes with it"), or "".` +
     `\n- cues: 0–4 typical word combinations that signal a meaning, each {"cue": "<German combination>", "meaning": "<meaning in ${L}>"}.` +
@@ -104,7 +105,8 @@ const isDetail = (x: unknown): x is WordDetail => {
 };
 
 export async function wordDetail(word: string, sentence: string, lang: WordLang): Promise<WordDetail> {
-  const key = `wordd:${lang}:` + createHash("sha1").update(`${word.toLowerCase()}|${sentence.trim()}`).digest("hex");
+  // v2: prompt sửa pos (chỉ loại từ của lemma), ipa (đúng dạng đang hiện), use (chỉ mẫu tiếng Đức) → hỏi lại AI
+  const key = `wordd2:${lang}:` + createHash("sha1").update(`${word.toLowerCase()}|${sentence.trim()}`).digest("hex");
   const cached = getTranslations([key]).get(key);
   if (cached) {
     try {
