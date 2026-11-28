@@ -27,7 +27,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import YoutubePlayer, { PLAYER_STATES, type YoutubeIframeRef } from "react-native-youtube-iframe";
-import { comboGain, hasWords, hasWrongSlot, normalizeDictLevel, POINTS_HINT, slotsFromInput, type DictationLevel } from "@shared/dictation";
+import { comboGain, dictationWordCount, hasWords, hasWrongSlot, normalizeDictLevel, POINTS_HINT, slotsFromInput, type DictationLevel } from "@shared/dictation";
 import { tokenize, type Phrase } from "@shared/phrase-match";
 import { isSentence } from "@shared/review";
 import { formatTime, mergeIntoSentences, type Segment } from "@shared/subtitles";
@@ -264,7 +264,12 @@ export default function Player({
   const [pointsGain, setPointsGain] = useState(0);
   const [pointIdx, setPointIdx] = useState<Set<number>>(new Set());
   const awardedWords = useRef<Record<number, number>>({});
+  const hintedWords = useRef<Record<number, number>>({});
   const streakRef = useRef(0);
+  const pointsLoaded = useRef(false);
+  const streakBrokenLocally = useRef(false);
+  const pointsQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const pendingPointsOps = useRef(0);
   const [dictStreak, setDictStreak] = useState(0);
   const [earned, setEarned] = useState<Record<number, number>>({});
   const [spent, setSpent] = useState<Record<number, number>>({});
@@ -327,13 +332,25 @@ export default function Player({
     if (!live.current.dictation) setSeen((s) => (s.has(i) ? s : new Set(s).add(i)));
   }, []);
 
+  const enqueuePoints = useCallback((fn: () => Promise<void>) => {
+    pendingPointsOps.current++;
+    pointsQueue.current = pointsQueue.current
+      .then(fn, fn)
+      .catch(() => {})
+      .finally(() => {
+        pendingPointsOps.current--;
+      });
+  }, []);
+
   const dictBreakStreak = useCallback(() => {
-    if (streakRef.current === 0) return;
+    const hadStreak = streakRef.current !== 0;
+    streakBrokenLocally.current = true;
     streakRef.current = 0;
     setDictStreak(0);
-    if (user && earnPoints && !isWatch)
-      api("/points", { method: "POST", body: { resetStreak: true, tz: new Date().getTimezoneOffset() } }).catch(() => {});
-  }, [user, earnPoints, isWatch]);
+    if (user && earnPoints && !isWatch && (hadStreak || !pointsLoaded.current)) {
+      enqueuePoints(() => api("/points", { method: "POST", body: { resetStreak: true, tz: new Date().getTimezoneOffset() } }).then(() => {}));
+    }
+  }, [user, earnPoints, isWatch, enqueuePoints]);
 
   const checkLeaveDraft = useCallback(
     (leavingIdx: number) => {
@@ -771,16 +788,25 @@ export default function Player({
 
   // ---- Điểm chính tả ----
   useEffect(() => {
+    pointsLoaded.current = false;
+    streakBrokenLocally.current = false;
     if (isWatch || !earnPoints || !user) return;
     let alive = true;
-    api<Points & { idx?: number[]; open?: Record<number, number>; openWords?: Record<number, number>; streak?: number }>(
+    api<Points & { idx?: number[]; open?: Record<number, number>; openWords?: Record<number, number>; hinted?: Record<number, number>; streak?: number }>(
       `/points?source=${encodeURIComponent(sourceUrl)}&tz=${new Date().getTimezoneOffset()}`,
     )
       .then((r) => {
         if (!alive || !r.idx) return;
-        setPointsTotal(user.id, r.total);
+        pointsLoaded.current = true;
+        if (pendingPointsOps.current === 0) setPointsTotal(user.id, r.total);
         awardedWords.current = { ...(r.openWords ?? r.open), ...awardedWords.current };
-        if (typeof r.streak === "number" && streakRef.current === 0) {
+        if (r.hinted) {
+          for (const [k, n] of Object.entries(r.hinted)) {
+            const idxNum = Number(k);
+            hintedWords.current[idxNum] = Math.max(hintedWords.current[idxNum] ?? 0, n);
+          }
+        }
+        if (typeof r.streak === "number" && pendingPointsOps.current === 0 && !streakBrokenLocally.current && streakRef.current === 0) {
           streakRef.current = r.streak;
           setDictStreak(r.streak);
         }
@@ -793,59 +819,88 @@ export default function Player({
   }, [isWatch, earnPoints, user, sourceUrl]);
 
   const dictEarn = (i: number, correct: number, total: number, input: string, revealedArr: number[]) => {
-    if (isWatch) return 0;
+    if (isWatch || pointIdx.has(i)) return 0;
     const prevWords = awardedWords.current[i] ?? 0;
-    const newWords = correct - prevWords;
+    const hinted = hintedWords.current[i] ?? 0;
+    const maxWords = dictationWordCount(texts[i] ?? "", "easy");
+    const levelCap = Math.max(prevWords, total - hinted);
+    const sentenceCap = Math.max(prevWords, maxWords - hinted);
+    const effectiveCorrect = Math.min(correct, levelCap, sentenceCap);
+    const newWords = effectiveCorrect - prevWords;
     if (newWords <= 0) return 0;
     const prevStreak = streakRef.current;
     const nextStreak = prevStreak + newWords;
-    awardedWords.current[i] = correct;
+    awardedWords.current[i] = effectiveCorrect;
     streakRef.current = nextStreak;
     setDictStreak(nextStreak);
-    if (!earnPoints || pointIdx.has(i)) return 0;
-    if (correct === total) setPointIdx((s) => new Set(s).add(i));
+    if (!earnPoints) return 0;
+    if (effectiveCorrect >= sentenceCap) setPointIdx((s) => new Set(s).add(i));
     if (!user) return 0;
     const gain = comboGain(prevStreak, newWords);
+    const sendStreak = pointsLoaded.current || streakBrokenLocally.current ? nextStreak : undefined;
     setEarned((e) => ({ ...e, [i]: (e[i] ?? 0) + gain }));
     addPoints(user.id, gain);
     setPointsGain(gain);
     setPointsEarned((n) => n + 1);
-    api<Points & { streak?: number }>("/points", {
-      method: "POST",
-      body: { source: sourceUrl, idx: i, input, revealed: revealedArr, level: dictLevel, streak: nextStreak, tz: new Date().getTimezoneOffset() },
-    })
-      .then((r) => {
-        setPointsTotal(user.id, r.total);
-        if (typeof r.streak === "number" && streakRef.current === nextStreak) {
-          streakRef.current = r.streak;
-          setDictStreak(r.streak);
-        }
+    enqueuePoints(() =>
+      api<Points & { streak?: number; gain?: number }>("/points", {
+        method: "POST",
+        body: {
+          source: sourceUrl,
+          idx: i,
+          input,
+          revealed: revealedArr,
+          level: dictLevel,
+          ...(sendStreak !== undefined ? { streak: sendStreak } : {}),
+          tz: new Date().getTimezoneOffset(),
+        },
       })
-      .catch(() => {
-        awardedWords.current[i] = prevWords;
-        streakRef.current = Math.max(0, streakRef.current - newWords);
-        setDictStreak(streakRef.current);
-        setPointIdx((s) => new Set([...s].filter((k) => k !== i)));
-        setEarned((e) => ({ ...e, [i]: Math.max((e[i] ?? 0) - gain, 0) }));
-        addPoints(user.id, -gain);
-      });
+        .then((r) => {
+          if (typeof r.gain === "number" && r.gain !== gain) {
+            const diff = r.gain - gain;
+            setEarned((e) => ({ ...e, [i]: Math.max((e[i] ?? 0) + diff, 0) }));
+          }
+          if (pendingPointsOps.current === 1) {
+            setPointsTotal(user.id, r.total);
+            if (typeof r.streak === "number") {
+              streakRef.current = r.streak;
+              setDictStreak(r.streak);
+            }
+          }
+        })
+        .catch(() => {
+          awardedWords.current[i] = Math.max(0, (awardedWords.current[i] ?? effectiveCorrect) - newWords);
+          streakRef.current = Math.max(0, streakRef.current - newWords);
+          setDictStreak(streakRef.current);
+          setPointIdx((s) => new Set([...s].filter((k) => k !== i)));
+          setEarned((e) => ({ ...e, [i]: Math.max((e[i] ?? 0) - gain, 0) }));
+          addPoints(user.id, -gain);
+        }),
+    );
     return gain;
   };
 
   const dictFinished = (i: number, correct: number, total: number) => setDictDone((d) => ({ ...d, [i]: { correct, total } }));
   const dictHint = (i: number, n: number) => {
+    streakBrokenLocally.current = true;
     streakRef.current = 0;
     setDictStreak(0);
     if (!user || isWatch || !earnPoints) return;
+    hintedWords.current[i] = (hintedWords.current[i] ?? 0) + n;
     const cost = n * POINTS_HINT;
     setSpent((s) => ({ ...s, [i]: (s[i] ?? 0) + n }));
     addPoints(user.id, -cost);
-    api<Points>("/points", { method: "POST", body: { source: sourceUrl, idx: i, hints: n, tz: new Date().getTimezoneOffset() } })
-      .then((r) => setPointsTotal(user.id, r.total))
-      .catch(() => {
-        setSpent((s) => ({ ...s, [i]: Math.max((s[i] ?? 0) - n, 0) }));
-        addPoints(user.id, cost);
-      });
+    enqueuePoints(() =>
+      api<Points>("/points", { method: "POST", body: { source: sourceUrl, idx: i, hints: n, tz: new Date().getTimezoneOffset() } })
+        .then((r) => {
+          if (pendingPointsOps.current === 1) setPointsTotal(user.id, r.total);
+        })
+        .catch(() => {
+          hintedWords.current[i] = Math.max(0, (hintedWords.current[i] ?? n) - n);
+          setSpent((s) => ({ ...s, [i]: Math.max((s[i] ?? 0) - n, 0) }));
+          addPoints(user.id, cost);
+        }),
+    );
   };
 
   const flushProgress = useCallback(() => {

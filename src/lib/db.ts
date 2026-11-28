@@ -22,7 +22,7 @@ export type Lesson = {
   dictation: boolean; // luyện Chính tả cho bài này (bài mới mặc định bật, admin có thể tắt)
   channel: string | null; // tên kênh YouTube của video (lấy dần qua oEmbed — lib/channels.ts) · null = chưa biết
   channelUrl: string | null; // https://www.youtube.com/@ten-kenh
-  ownerId: number | null; // bài học riêng người dùng tự tạo từ video YouTube (trả kim cương) — null = bài của site
+  ownerId: number | null; // bài học riêng người dùng tự tạo từ video YouTube — null = bài của site
   createdAt: string;
 };
 
@@ -124,6 +124,16 @@ function open() {
       pts INTEGER NOT NULL DEFAULT 1 -- điểm trừ mỗi từ lúc xem (lần xem theo luật cũ giữ −1)
     );
     CREATE INDEX IF NOT EXISTS dict_hints_user ON dict_hints (user_id, at);
+    -- Lịch sử từng lần cộng điểm chính tả (để tính đúng điểm kiếm được trong 1 lượt kể cả câu đã làm dở ở lượt trước)
+    CREATE TABLE IF NOT EXISTS dict_point_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      source TEXT NOT NULL,
+      idx INTEGER NOT NULL,
+      pts INTEGER NOT NULL,
+      at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS dict_point_events_user_source ON dict_point_events (user_id, source, at);
     -- Lịch sử ôn: mỗi lần ôn 1 dòng (không ghi đè) → đo độ chính xác nhớ lại, còn nhớ sau 7/30 ngày, hiệu quả từng dạng bài
     CREATE TABLE IF NOT EXISTS review_events (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -302,7 +312,7 @@ function open() {
   for (const r of db.prepare("SELECT id, title FROM lessons WHERE slug IS NULL OR slug = '' ORDER BY id").all() as { id: number; title: string }[])
     setSlug.run(uniqueSlug(db, r.title, r.id), r.id);
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS lessons_slug ON lessons (slug)");
-  // Bài học riêng: người dùng trả kim cương để lưu video YouTube tự dán thành bài của riêng mình (luôn ẩn, chỉ chủ bài xem)
+  // Bài học riêng: người dùng lưu video YouTube tự dán thành bài của riêng mình (luôn ẩn, chỉ chủ bài xem)
   if (!lessonCols.some((c) => c.name === "owner_id")) db.exec("ALTER TABLE lessons ADD COLUMN owner_id INTEGER");
   db.exec("CREATE INDEX IF NOT EXISTS lessons_owner ON lessons (owner_id, video_id)");
   // Kênh YouTube của video (để chia thư viện bài theo kênh) — NULL = chưa lấy, lấy dần lúc có người mở danh sách bài
@@ -579,7 +589,7 @@ export function ownLessonOfVideo(userId: number, videoId: string): { id: number;
 }
 
 /**
- * Tạo bài riêng + trừ `cost` kim cương (ghi vào lesson_unlocks kind 'own', như tiền mở bài) trong 1 giao dịch:
+ * Tạo bài riêng (khi `cost > 0` sẽ trừ `cost` kim cương vào lesson_unlocks kind 'own') trong 1 giao dịch:
  * đọc điểm và ghi cùng lúc nên 2 request song song không tạo 2 bài / không trừ quá số đang có.
  * Bài luôn ẩn (published = 0) và có Chính tả. Không đủ điểm → "points", đã có bài của video này → bài đó.
  */
@@ -596,7 +606,7 @@ export function createOwnLesson(
       db.exec("COMMIT");
       return { ...existing, created: false };
     }
-    if (getPoints(userId).total < cost) {
+    if (cost > 0 && getPoints(userId).total < cost) {
       db.exec("COMMIT");
       return "points";
     }
@@ -868,6 +878,7 @@ export function deleteUser(id: number) {
   conn().prepare("DELETE FROM crazy_reps WHERE user_id = ?").run(id);
   conn().prepare("DELETE FROM dict_points WHERE user_id = ?").run(id);
   conn().prepare("DELETE FROM dict_hints WHERE user_id = ?").run(id);
+  conn().prepare("DELETE FROM dict_point_events WHERE user_id = ?").run(id);
   conn().prepare("DELETE FROM review_events WHERE user_id = ?").run(id);
   conn().prepare("DELETE FROM lesson_unlocks WHERE user_id = ?").run(id);
   for (const r of conn().prepare("SELECT id FROM lessons WHERE owner_id = ?").all(id) as { id: number }[]) deleteLesson(r.id); // bài riêng của người này
@@ -1656,11 +1667,22 @@ export function resetDictStreak(userId: number) {
   conn().prepare("UPDATE users SET dict_streak = 0 WHERE id = ? AND dict_streak != 0").run(userId);
 }
 
+/** Số từ đã bấm xem của từng câu trong 1 bài (dùng để chặn kiếm lại điểm cho từ đã xem khi bấm "Làm lại") */
+export function getHintedWords(userId: number, source: string): Record<number, number> {
+  const rows = conn().prepare("SELECT idx, SUM(n) AS n FROM dict_hints WHERE user_id = ? AND source = ? GROUP BY idx").all(userId, source) as { idx: number; n: number }[];
+  return Object.fromEntries(rows.map((r) => [r.idx, r.n]));
+}
+
 /** Điểm của lượt đang làm (để hiện lại khi mở lại bài): các câu được điểm + số từ đã xem của từng câu, tính từ lúc bắt đầu lượt */
 export function getRoundPoints(userId: number, source: string, p: Progress): { dictRoundEarned: number[]; dictRoundPts: Record<number, number>; dictRoundSpent: Record<number, number> } {
   if (!p.dictRoundAt) return { dictRoundEarned: [], dictRoundPts: {}, dictRoundSpent: {} }; // lượt bắt đầu trước khi có dict_round_at
   const inRound = new Set(p.dictPick);
-  const earned = conn().prepare("SELECT idx, pts FROM dict_points WHERE user_id = ? AND source = ? AND at >= ?").all(userId, source, p.dictRoundAt) as { idx: number; pts: number }[];
+  const events = conn()
+    .prepare("SELECT idx, SUM(pts) AS pts FROM dict_point_events WHERE user_id = ? AND source = ? AND at >= ? GROUP BY idx")
+    .all(userId, source, p.dictRoundAt) as { idx: number; pts: number }[];
+  const earned = events.length
+    ? events
+    : (conn().prepare("SELECT idx, pts FROM dict_points WHERE user_id = ? AND source = ? AND at >= ?").all(userId, source, p.dictRoundAt) as { idx: number; pts: number }[]);
   const spent = conn()
     .prepare("SELECT idx, SUM(n) AS n FROM dict_hints WHERE user_id = ? AND source = ? AND at >= ? GROUP BY idx")
     .all(userId, source, p.dictRoundAt) as { idx: number; n: number }[];
@@ -1673,8 +1695,9 @@ export function getRoundPoints(userId: number, source: string, p: Progress): { d
 
 /**
  * Câu idx hiện có `correctWords` / `totalWords` từ đúng: chỉ phần từ đúng mới vượt mốc `words` đã ghi nhận mới được cộng điểm + nối chuỗi combo.
- * Gõ xoá gõ lại không tăng `words` nên không cộng thêm. `clientStreak` (chuỗi phía client sau khi gõ) dùng để hạ chuỗi nếu phía client vừa đứt chuỗi,
- * nhưng luôn bị chặn trên bởi `serverStreak` nên không thể giả mạo chuỗi cao hơn thực tế.
+ * Gõ xoá gõ lại không tăng `words` nên không cộng thêm. Các từ đã bấm xem trước đó bị trừ khỏi trần điểm của câu nên "Làm lại" không kiếm lại được điểm của từ đã xem.
+ * Nếu đang ở chế độ Điền từ (`totalWords < sentenceMaxWords`), câu vẫn giữ `open = 1` để chuyển sang Dễ/Khó vẫn kiếm được phần từ còn lại.
+ * `clientStreak` (chuỗi phía client sau khi gõ) dùng để hạ chuỗi nếu phía client vừa đứt chuỗi, nhưng luôn bị chặn trên bởi `serverStreak`.
  */
 export function awardDictWords(
   userId: number,
@@ -1684,6 +1707,7 @@ export function awardDictWords(
   totalWords: number,
   clientStreak?: number,
   tzOffset = 0,
+  sentenceMaxWords = totalWords,
 ): Points & { awarded: boolean; streak: number; gain: number } {
   const db = conn();
   db.exec("BEGIN IMMEDIATE");
@@ -1694,11 +1718,21 @@ export function awardDictWords(
     const u = db.prepare("SELECT dict_streak FROM users WHERE id = ?").get(userId) as { dict_streak: number } | undefined;
     const serverStreak = u?.dict_streak ?? 0;
     const prevWords = cur ? (cur.words || cur.pts) : 0;
-    if ((cur && !cur.open) || correctWords <= prevWords) {
+    const hinted = (
+      db.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM dict_hints WHERE user_id = ? AND source = ? AND idx = ?").get(userId, source, idx) as { n: number }
+    ).n;
+    const maxTotal = Math.max(totalWords, sentenceMaxWords);
+    const levelCap = Math.max(prevWords, totalWords - hinted);
+    const sentenceCap = Math.max(prevWords, maxTotal - hinted);
+    const effectiveCorrect = Math.min(correctWords, levelCap, sentenceCap);
+    if ((cur && !cur.open) || effectiveCorrect <= prevWords) {
+      if (cur && cur.open && prevWords >= sentenceCap) {
+        db.prepare("UPDATE dict_points SET open = 0 WHERE user_id = ? AND source = ? AND idx = ?").run(userId, source, idx);
+      }
       db.exec("COMMIT");
       return { ...getPoints(userId, tzOffset), awarded: false, streak: serverStreak, gain: 0 };
     }
-    const newWords = correctWords - prevWords;
+    const newWords = effectiveCorrect - prevWords;
     const baseStreak =
       typeof clientStreak === "number" && Number.isFinite(clientStreak)
         ? Math.max(0, Math.min(serverStreak, Math.floor(clientStreak) - newWords))
@@ -1706,11 +1740,13 @@ export function awardDictWords(
     const gain = comboGain(baseStreak, newWords);
     const nextStreak = baseStreak + newWords;
     const nextPts = (cur?.pts ?? 0) + gain;
-    const nextOpen = correctWords < totalWords ? 1 : 0;
+    const nextOpen = effectiveCorrect < sentenceCap ? 1 : 0;
+    const now = Date.now();
     db.prepare(
       `INSERT INTO dict_points (user_id, source, idx, at, pts, words, open) VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (user_id, source, idx) DO UPDATE SET at = excluded.at, pts = excluded.pts, words = excluded.words, open = excluded.open`,
-    ).run(userId, source, idx, Date.now(), nextPts, correctWords, nextOpen);
+    ).run(userId, source, idx, now, nextPts, effectiveCorrect, nextOpen);
+    db.prepare("INSERT INTO dict_point_events (user_id, source, idx, pts, at) VALUES (?, ?, ?, ?, ?)").run(userId, source, idx, gain, now);
     db.prepare("UPDATE users SET dict_streak = ? WHERE id = ?").run(nextStreak, userId);
     db.exec("COMMIT");
     return { ...getPoints(userId, tzOffset), awarded: true, streak: nextStreak, gain };

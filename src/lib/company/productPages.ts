@@ -4,7 +4,7 @@
 // - bộ từ: src/content/decks/*.json (6 bộ, 11.562 mục từ → "11.500+")
 // - lái xe: src/content/fuehrerschein/questions.json (1.746 câu, 13 hạng, ~1.357 câu có giải thích; hạng B thi 30 câu / 45 phút)
 // - Leben in Deutschland: src/content/lid/questions.json (300 câu chung + 16 bang × 10, danh mục BAMF 07.05.2025; thi 33 câu, 17 câu đúng là đậu, 60 phút)
-// - bài video (số bài và trình độ nằm trong DB trên VPS nên không ghi số): src/lib/lesson-lock.ts (khách học bài miễn phí, có tài khoản chọn thêm 2 bài, bài khác mở bằng kim cương kiếm khi học)
+// - bài video (số bài và trình độ nằm trong DB trên VPS nên không ghi số): mọi bài học video đã đăng đều mở tự do, không khoá bài; kim cương chỉ dùng để tích điểm xếp hạng
 import type { Locale } from '@/components/company/LocaleContext';
 import type { ServiceId } from '@/lib/company/services';
 

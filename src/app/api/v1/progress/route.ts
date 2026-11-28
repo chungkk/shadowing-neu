@@ -8,7 +8,7 @@ import { percent } from "@/lib/progress";
 /**
  * Tiến độ học của người đang đăng nhập — đồng bộ giữa web và app.
  * source: "/lesson/<id>" hoặc "/watch/<videoId>" (giống link lưu kèm từ vựng).
- * Video YouTube tự dán (/watch) học thử được nhưng KHÔNG lưu tiến độ — muốn lưu thì tạo bài học riêng (tốn kim cương).
+ * Video YouTube tự dán (/watch) học thử được nhưng KHÔNG lưu tiến độ — muốn lưu thì tạo bài học riêng (miễn phí).
  */
 const NOT_SAVED = "Video tự dán không lưu tiến độ — lưu thành bài học riêng để học tiếp lần sau.";
 

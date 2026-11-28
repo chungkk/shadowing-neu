@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
+import { clientApi } from "@/lib/client-api";
 import { POINTS_EVENT, type PointsEvent } from "@/lib/points";
 import { SEASONAL_THEME } from "@/lib/theme";
 
@@ -48,11 +49,18 @@ const SPARKS = Array.from({ length: 8 }, (_, k) => ({
  * "+N" bật lên ngay cạnh kim cương rồi mờ dần, số mới lăn vào. Giảm chuyển động → chỉ "+N" hiện rồi mờ.
  */
 export default function PointsBadge({ initial }: { initial: number }) {
+  const [prevInitial, setPrevInitial] = useState(initial);
   const [total, setTotal] = useState(initial); // số điểm (tạm tính ngay khi làm đúng, server trả về thì sửa lại)
   const [shown, setShown] = useState(initial); // số đã hiện — để biết số vừa tăng hay giảm
   const [pop, setPop] = useState<{ id: number; n: number } | null>(null); // "+N" đang hiện
   const [bump, setBump] = useState(0); // đổi → chạy lại hiệu ứng nảy
   const nextId = useRef(0);
+
+  if (prevInitial !== initial) {
+    setPrevInitial(initial);
+    setTotal(initial);
+    setShown(initial);
+  }
 
   useEffect(() => {
     const on = (e: Event) => {
@@ -62,8 +70,21 @@ export default function PointsBadge({ initial }: { initial: number }) {
       setTotal((t) => t + d.delta!);
       if (d.earned) setPop({ id: nextId.current++, n: d.delta });
     };
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      clientApi<{ total: number }>(`/points?tz=${new Date().getTimezoneOffset()}`)
+        .then((r) => {
+          setTotal(r.total);
+          setShown(r.total);
+        })
+        .catch(() => {});
+    };
     window.addEventListener(POINTS_EVENT, on);
-    return () => window.removeEventListener(POINTS_EVENT, on);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener(POINTS_EVENT, on);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, []);
 
   // Số hiện đuổi theo số thật (tăng thì nảy)

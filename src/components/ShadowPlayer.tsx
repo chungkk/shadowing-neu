@@ -29,7 +29,7 @@ import {
   X,
 } from "lucide-react";
 import { formatTime, mergeIntoSentences, type Segment } from "@/lib/subtitles";
-import { comboGain, hasWords, hasWrongSlot, normalizeDictLevel, pickDictation, POINTS_HINT, slotsFromInput, type DictationLevel } from "@/lib/dictation";
+import { comboGain, dictationWordCount, hasWords, hasWrongSlot, normalizeDictLevel, pickDictation, POINTS_HINT, slotsFromInput, type DictationLevel } from "@/lib/dictation";
 import { tokenize, type Phrase } from "@/lib/phrase-match";
 import type { PlayerHandle } from "@/lib/player";
 import { clientApi } from "@/lib/client-api";
@@ -283,7 +283,12 @@ export default function ShadowPlayer({
   const [dictPick, setDictPick] = useState<number[]>([]); // lượt chính tả đang làm: các câu chưa chép, lần lượt từ đầu đến cuối bài
   const [pointIdx, setPointIdx] = useState<Set<number>>(new Set()); // câu đã được tính điểm (server + vừa được) — mỗi câu chỉ 1 lần
   const awardedWords = useRef<Record<number, number>>({}); // số từ đúng đã tính điểm của các câu chưa khép — đọc ngay khi gõ nhanh
+  const hintedWords = useRef<Record<number, number>>({}); // số từ đã bấm xem của từng câu — không cho làm lại để kiếm lại
   const streakRef = useRef(0); // chuỗi từ đúng liên tiếp hiện tại
+  const pointsLoaded = useRef(false); // đã tải streak & điểm ban đầu từ server chưa
+  const streakBrokenLocally = useRef(false); // đã làm đứt chuỗi trước khi GET /points về
+  const pointsQueue = useRef<Promise<unknown>>(Promise.resolve()); // xếp hàng POST /points tuần tự (FIFO)
+  const pendingPointsOps = useRef(0);
   const [dictStreak, setDictStreak] = useState(0);
   const draftsRef = useRef<Record<number, DictDraft>>({});
   const [earned, setEarned] = useState<Record<number, number>>({}); // điểm được của từng câu trong lượt này
@@ -325,14 +330,25 @@ export default function ShadowPlayer({
     draftsRef.current = dictDrafts;
   });
 
+  const enqueuePoints = useCallback((fn: () => Promise<void>) => {
+    pendingPointsOps.current++;
+    pointsQueue.current = pointsQueue.current
+      .then(fn, fn)
+      .catch(() => {})
+      .finally(() => {
+        pendingPointsOps.current--;
+      });
+  }, []);
+
   const dictBreakStreak = useCallback(() => {
-    if (streakRef.current === 0) return;
+    const hadStreak = streakRef.current !== 0;
+    streakBrokenLocally.current = true;
     streakRef.current = 0;
     setDictStreak(0);
-    if (loggedIn && sourceUrl && saveProgress && earnPoints) {
-      clientApi("/points", { method: "POST", body: { resetStreak: true, tz: new Date().getTimezoneOffset() } }).catch(() => {});
+    if (loggedIn && sourceUrl && saveProgress && earnPoints && (hadStreak || !pointsLoaded.current)) {
+      enqueuePoints(() => clientApi("/points", { method: "POST", body: { resetStreak: true, tz: new Date().getTimezoneOffset() } }).then(() => {}));
     }
-  }, [loggedIn, sourceUrl, saveProgress, earnPoints]);
+  }, [loggedIn, sourceUrl, saveProgress, earnPoints, enqueuePoints]);
 
   const checkLeaveDraft = useCallback(
     (fromIdx: number) => {
@@ -858,13 +874,22 @@ export default function ShadowPlayer({
 
   // ---- Điểm chính tả: đúng 1 từ +1 cơ bản, chuỗi đúng liên tiếp thưởng tới +4/từ; sai / bấm xem reset chuỗi; bấm xem −2 ----
   useEffect(() => {
+    pointsLoaded.current = false;
+    streakBrokenLocally.current = false;
     if (!syncPoints) return;
     let alive = true;
-    clientApi<{ idx: number[]; open: Record<number, number>; openWords?: Record<number, number>; streak?: number }>(`/points?source=${encodeURIComponent(sourceUrl!)}`)
+    clientApi<{ idx: number[]; open: Record<number, number>; openWords?: Record<number, number>; hinted?: Record<number, number>; streak?: number }>(`/points?source=${encodeURIComponent(sourceUrl!)}`)
       .then((r) => {
         if (!alive) return;
+        pointsLoaded.current = true;
         awardedWords.current = { ...(r.openWords ?? r.open), ...awardedWords.current };
-        if (typeof r.streak === "number" && streakRef.current === 0) {
+        if (r.hinted) {
+          for (const [k, n] of Object.entries(r.hinted)) {
+            const idxNum = Number(k);
+            hintedWords.current[idxNum] = Math.max(hintedWords.current[idxNum] ?? 0, n);
+          }
+        }
+        if (typeof r.streak === "number" && pendingPointsOps.current === 0 && !streakBrokenLocally.current && streakRef.current === 0) {
           streakRef.current = r.streak;
           setDictStreak(r.streak);
         }
@@ -875,59 +900,88 @@ export default function ShadowPlayer({
       alive = false;
     };
   }, [syncPoints, sourceUrl]);
-  /** Số từ đúng của câu i vừa tăng quá mốc từ đã tính → cộng điểm kèm thưởng combo (hiện ngay, gửi server sau) */
+  /** Số từ đúng của câu i vừa tăng quá mốc từ đã tính → cộng điểm kèm thưởng combo (hiện ngay, gửi server tuần tự) */
   const dictEarn = (i: number, correct: number, total: number, input: string, revealed: number[]) => {
     if (pointIdx.has(i)) return 0;
     const prevWords = awardedWords.current[i] ?? 0;
-    const newWords = correct - prevWords;
+    const hinted = hintedWords.current[i] ?? 0;
+    const maxWords = dictationWordCount(texts[i] ?? "", "easy");
+    const levelCap = Math.max(prevWords, total - hinted);
+    const sentenceCap = Math.max(prevWords, maxWords - hinted);
+    const effectiveCorrect = Math.min(correct, levelCap, sentenceCap);
+    const newWords = effectiveCorrect - prevWords;
     if (newWords <= 0) return 0;
     const prevStreak = streakRef.current;
     const nextStreak = prevStreak + newWords;
-    awardedWords.current[i] = correct;
+    awardedWords.current[i] = effectiveCorrect;
     streakRef.current = nextStreak;
     setDictStreak(nextStreak);
-    if (correct === total) setPointIdx((s) => new Set(s).add(i));
+    if (effectiveCorrect >= sentenceCap) setPointIdx((s) => new Set(s).add(i));
     if (!syncPoints) return 0;
     const gain = comboGain(prevStreak, newWords);
+    const sendStreak = pointsLoaded.current || streakBrokenLocally.current ? nextStreak : undefined;
     setEarned((e) => ({ ...e, [i]: (e[i] ?? 0) + gain }));
-    clientApi<{ total: number; streak?: number }>("/points", {
-      method: "POST",
-      body: { source: sourceUrl, idx: i, input, revealed, level: settings.dictLevel, streak: nextStreak, tz: new Date().getTimezoneOffset() },
-    })
-      .then((r) => {
-        emitPoints({ total: r.total });
-        if (typeof r.streak === "number" && streakRef.current === nextStreak) {
-          streakRef.current = r.streak;
-          setDictStreak(r.streak);
-        }
+    enqueuePoints(() =>
+      clientApi<{ total: number; streak?: number; gain?: number }>("/points", {
+        method: "POST",
+        body: {
+          source: sourceUrl,
+          idx: i,
+          input,
+          revealed,
+          level: settings.dictLevel,
+          ...(sendStreak !== undefined ? { streak: sendStreak } : {}),
+          tz: new Date().getTimezoneOffset(),
+        },
       })
-      .catch(() => {
-        // Chưa lưu được → bỏ điểm tạm tính, từ đúng tiếp theo của câu này sẽ tính lại cả phần này
-        awardedWords.current[i] = prevWords;
-        streakRef.current = Math.max(0, streakRef.current - newWords);
-        setDictStreak(streakRef.current);
-        setPointIdx((s) => new Set([...s].filter((k) => k !== i)));
-        setEarned((e) => ({ ...e, [i]: Math.max((e[i] ?? 0) - gain, 0) }));
-        emitPoints({ delta: -gain });
-      });
+        .then((r) => {
+          if (typeof r.gain === "number" && r.gain !== gain) {
+            const diff = r.gain - gain;
+            setEarned((e) => ({ ...e, [i]: Math.max((e[i] ?? 0) + diff, 0) }));
+          }
+          if (pendingPointsOps.current === 1) {
+            emitPoints({ total: r.total });
+            if (typeof r.streak === "number") {
+              streakRef.current = r.streak;
+              setDictStreak(r.streak);
+            }
+          }
+        })
+        .catch(() => {
+          // Chưa lưu được → bỏ điểm tạm tính, từ đúng tiếp theo của câu này sẽ tính lại cả phần này
+          awardedWords.current[i] = Math.max(0, (awardedWords.current[i] ?? effectiveCorrect) - newWords);
+          streakRef.current = Math.max(0, streakRef.current - newWords);
+          setDictStreak(streakRef.current);
+          setPointIdx((s) => new Set([...s].filter((k) => k !== i)));
+          setEarned((e) => ({ ...e, [i]: Math.max((e[i] ?? 0) - gain, 0) }));
+          emitPoints({ delta: -gain });
+        }),
+    );
     return gain;
   };
   /** Làm xong câu chính tả → lưu kết quả */
   const dictFinished = (i: number, correct: number, total: number) => setDictDone((d) => ({ ...d, [i]: { correct, total } }));
-  /** Bấm xem n từ của câu i → đứt chuỗi + trừ điểm ngay, gửi server sau */
+  /** Bấm xem n từ của câu i → đứt chuỗi + trừ điểm ngay, gửi server tuần tự */
   const dictHint = (i: number, n: number) => {
+    streakBrokenLocally.current = true;
     streakRef.current = 0;
     setDictStreak(0);
+    hintedWords.current[i] = (hintedWords.current[i] ?? 0) + n;
     const cost = n * POINTS_HINT;
     setSpent((s) => ({ ...s, [i]: (s[i] ?? 0) + n }));
     emitPoints({ delta: -cost });
-    clientApi<{ total: number }>("/points", { method: "POST", body: { source: sourceUrl, idx: i, hints: n, tz: new Date().getTimezoneOffset() } })
-      .then((r) => emitPoints({ total: r.total }))
-      .catch(() => {
-        // Chưa lưu được → trả lại điểm tạm trừ
-        setSpent((s) => ({ ...s, [i]: Math.max((s[i] ?? 0) - n, 0) }));
-        emitPoints({ delta: cost });
-      });
+    enqueuePoints(() =>
+      clientApi<{ total: number }>("/points", { method: "POST", body: { source: sourceUrl, idx: i, hints: n, tz: new Date().getTimezoneOffset() } })
+        .then((r) => {
+          if (pendingPointsOps.current === 1) emitPoints({ total: r.total });
+        })
+        .catch(() => {
+          // Chưa lưu được → trả lại điểm tạm trừ
+          hintedWords.current[i] = Math.max(0, (hintedWords.current[i] ?? n) - n);
+          setSpent((s) => ({ ...s, [i]: Math.max((s[i] ?? 0) - n, 0) }));
+          emitPoints({ delta: cost });
+        }),
+    );
   };
 
   // Mở bài đang ở Chính tả mà chưa có lượt → chọn lượt đầu tiên

@@ -9,8 +9,6 @@ import { keepWordTimings, parseSubtitleFile, toSrt, type Segment } from "@/lib/s
 import { prewarmPhrases } from "@/lib/phrases";
 import { removeAccount, validEmail } from "@/lib/account";
 import { slugify } from "@/lib/slug";
-import { earnableFreePoints, lockSettings, saveLockSettings } from "@/lib/access";
-import { LESSON_PRICE } from "@/lib/lesson-lock";
 import { saveChannel, deleteChannel, getChannel } from "@/lib/db";
 import { channelIdVideosUrl, channelVideosUrl, clearChannelCache, ytdlpChannel, YtdlpMissingError } from "@/lib/ytdlp";
 
@@ -103,8 +101,6 @@ export async function saveLesson(_: FormState, formData: FormData): Promise<Form
 export async function removeLesson(id: number) {
   await requireAdmin();
   deleteLesson(id);
-  const lock = lockSettings();
-  if (lock.free.includes(id)) saveLockSettings({ ...lock, free: lock.free.filter((x) => x !== id) }); // bỏ khỏi danh sách miễn phí
   refresh();
 }
 
@@ -186,25 +182,6 @@ export async function toggleFeedbackStatus(id: number, status: FeedbackStatus) {
 export async function removeFeedback(id: number) {
   await requireAdmin();
   deleteFeedback(id);
-  refresh();
-}
-
-// ---- Khoá bài học (trang Quản lý bài học) ----
-
-/** Bật / tắt khoá bài học — bật cần các bài miễn phí kiếm đủ kim cương mở 1 bài (nút trên trang đã khoá sẵn khi chưa đủ) */
-export async function setLessonLock(enabled: boolean) {
-  await requireAdmin();
-  const lock = lockSettings();
-  if (!enabled || earnableFreePoints() >= LESSON_PRICE) saveLockSettings({ ...lock, enabled });
-  refresh();
-}
-
-/** Đặt / bỏ bài miễn phí */
-export async function toggleFreeLesson(id: number, free: boolean) {
-  await requireAdmin();
-  const lock = lockSettings();
-  if (!free) saveLockSettings({ ...lock, free: lock.free.filter((x) => x !== id) });
-  else saveLockSettings({ ...lock, free: [...lock.free, id] });
   refresh();
 }
 

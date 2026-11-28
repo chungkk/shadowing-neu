@@ -5,7 +5,7 @@ import { extractVideoId } from "@/lib/youtube-id";
 import { makeOwnLesson } from "@/lib/own-lesson";
 import { allow } from "@/lib/rate-limit";
 
-/** Lưu video đang học thử thành bài học riêng (trừ kim cương) → slug bài để chuyển sang, points: tổng kim cương mới */
+/** Lưu video đang học thử thành bài học riêng (miễn phí) → slug bài để chuyển sang, points: tổng kim cương hiện có */
 export async function saveOwnLessonAction(rawId: string): Promise<{ error?: string; slug?: string; points?: number }> {
   const user = await getCurrentUser();
   if (!user) return { error: "Đăng nhập để lưu bài học riêng" };

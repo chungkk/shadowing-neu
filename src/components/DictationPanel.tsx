@@ -257,7 +257,7 @@ export default function DictationPanel({
           {streak >= 2 && (
             <span
               key={streak}
-              title={`Chuỗi ${streak} từ đúng liên tiếp — từ đúng tiếp theo +${comboPoints(streak + 1)} 💎 (sai hoặc xem từ sẽ về 0)`}
+              title={`Chuỗi ${streak} từ đúng liên tiếp${onHint ? ` — từ đúng tiếp theo +${comboPoints(streak + 1)} 💎` : ""} (sai hoặc xem từ sẽ về 0)`}
               className={`dict-combo shrink-0 ${streak >= 10 ? "dict-combo-max" : streak >= 5 ? "dict-combo-hot" : ""}`}
             >
               <Flame className="size-3.5 shrink-0" aria-hidden />

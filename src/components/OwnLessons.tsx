@@ -4,7 +4,7 @@ import { percent } from "@/lib/progress";
 import { lessonPath } from "@/lib/slug";
 import { SectionHeader } from "./LessonGrid";
 
-/** Bài học riêng người dùng đã tự tạo từ video YouTube (trả kim cương) */
+/** Bài học riêng người dùng đã tự tạo từ video YouTube (miễn phí) */
 export default function OwnLessons({ userId }: { userId: number }) {
   const lessons = listOwnLessons(userId);
   if (!lessons.length) return null;
