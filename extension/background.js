@@ -177,7 +177,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const voice = String(msg.voiceId || settings.voiceId);
         const spdStr = Number(msg.speed || settings.speed).toFixed(2);
         const text = String(msg.text || "").slice(0, 600);
-        const cacheKey = `${voice}|${spdStr}|${text}`;
+        const lang = msg.lang === "de" || msg.lang === "en" ? msg.lang : "";
+        const cacheKey = `${voice}|${spdStr}|${lang}|${text}`;
 
         const memHit = bgTtsCache.get(cacheKey);
         if (memHit) {
@@ -192,6 +193,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           t: text,
         });
         if (msg.urgent) qs.set("p", "1");
+        if (lang) qs.set("l", lang);
         const url = `${settings.apiBase}/api/v1/dub/tts?${qs.toString()}`;
 
         // Nếu chưa có task inflight hoặc là urgent Piper (để thúc ưu tiên hàng đợi trên server không cần tải lại WAV)
@@ -256,6 +258,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const spdStr = Number(msg.speed || settings.speed).toFixed(2);
         const text = String(msg.text || "").slice(0, 600);
         const qs = new URLSearchParams({ v: voice, s: spdStr, t: text, p: "1", promote: "1" });
+        const lang = msg.lang === "de" || msg.lang === "en" ? msg.lang : "";
+        if (lang) qs.set("l", lang);
         await fetch(`${settings.apiBase}/api/v1/dub/tts?${qs.toString()}`, {
           headers: authHeaders(authToken),
           signal: AbortSignal.timeout(4000),

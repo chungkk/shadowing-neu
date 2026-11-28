@@ -23,6 +23,7 @@ import {
   type KokoroProgress,
   type PiperVoiceKey,
 } from "@/lib/kokoro-vi/engine";
+import { toForeignLang } from "@/lib/kokoro-vi/frontend";
 import { formatTime } from "@/lib/subtitles";
 
 export type LiveCue = {
@@ -322,9 +323,11 @@ export default function KokoroLivePlayer({
   const untranslatedCount = cues.filter((c) => c.untranslated).length;
   const activeCue = activeCueIdx >= 0 ? cues[activeCueIdx] : null;
 
-  const stateRef = useRef({ voiceId, speed, origVol, dubVol, dubMuted, voiceReady, localWasmReady, cues, activeCueIdx });
+  // Ngôn ngữ gốc video → Piper đọc tên riêng / từ nước ngoài kiểu Đức hay Anh
+  const foreignLang = toForeignLang(sourceLang);
+  const stateRef = useRef({ voiceId, speed, origVol, dubVol, dubMuted, voiceReady, localWasmReady, cues, activeCueIdx, foreignLang });
   useEffect(() => {
-    stateRef.current = { voiceId, speed, origVol, dubVol, dubMuted, voiceReady, localWasmReady, cues, activeCueIdx };
+    stateRef.current = { voiceId, speed, origVol, dubVol, dubMuted, voiceReady, localWasmReady, cues, activeCueIdx, foreignLang };
   });
 
   // Chỉ xoá cache audio khi đổi sang video khác (KHÔNG xoá khi nhận thêm chunk dịch ngầm)
@@ -528,6 +531,7 @@ export default function KokoroLivePlayer({
             p: "1",
             promote: "1",
           });
+          if (stateRef.current.foreignLang) promoteQs.set("l", stateRef.current.foreignLang);
           void fetch(`/api/v1/dub/tts?${promoteQs.toString()}`).catch(() => {});
         }
         return existing;
@@ -538,6 +542,7 @@ export default function KokoroLivePlayer({
         if (engKey && stateRef.current.localWasmReady) {
           const synth = await synthesizePiper(cue.text, engKey, speed, {
             priority: urgent ? "urgent" : "normal",
+            foreignLang: stateRef.current.foreignLang,
           });
           setLastSynthMs(synth.synthMs);
           if (!synth.pcm.length) return null;
@@ -554,6 +559,7 @@ export default function KokoroLivePlayer({
           t: truncateTtsText(cue.text, EDGE_MAX_CHARS),
         });
         if (urgent) qs.set("p", "1");
+        if (stateRef.current.foreignLang) qs.set("l", stateRef.current.foreignLang);
         const url = `/api/v1/dub/tts?${qs.toString()}`;
         let res: Response | null = null;
         let lastErr: unknown = null;

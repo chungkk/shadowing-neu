@@ -14,6 +14,7 @@ import {
   isServerPiperVoice,
   synthesizePiperDub,
 } from "./piper-tts";
+import { toForeignLang } from "./kokoro-vi/frontend";
 import { allow } from "./rate-limit";
 
 const MAX_FIT_SPEED = 1.45;
@@ -60,8 +61,10 @@ export function prewarmDubAudio(
   voiceId: string,
   speed = 1.15,
   startMs = 0,
-  opts?: { quotaKey?: string | null; isAuthed?: boolean; playbackRate?: number },
+  opts?: { quotaKey?: string | null; isAuthed?: boolean; playbackRate?: number; sourceLang?: string },
 ): void {
+  // Phải khớp tham số `l` client gửi lên /api/v1/dub/tts thì audio làm sẵn mới trúng cache
+  const lang = toForeignLang(opts?.sourceLang);
   const edgeVoice = isEdgeVoice(voiceId) ? voiceId : null;
   const piperVoice = !edgeVoice && isServerPiperVoice(voiceId) ? voiceId : null;
   if (!edgeVoice && !piperVoice) return;
@@ -89,7 +92,7 @@ export function prewarmDubAudio(
 
     const alreadyWarm = edgeVoice
       ? hasEdgeDubSpeech(edgeVoice, fitSpd, text) || isEdgeDubPending(edgeVoice, fitSpd, text)
-      : hasPiperDubSpeech(piperVoice!, fitSpd, text) || isPiperDubPending(piperVoice!, fitSpd, text);
+      : hasPiperDubSpeech(piperVoice!, fitSpd, text, lang) || isPiperDubPending(piperVoice!, fitSpd, text, lang);
     if (alreadyWarm) {
       scheduled++;
       continue;
@@ -107,7 +110,7 @@ export function prewarmDubAudio(
     if (edgeVoice) {
       void synthesizeEdgeDub(text, edgeVoice, fitSpd).catch(() => {});
     } else if (piperVoice) {
-      void synthesizePiperDub(text, piperVoice, fitSpd, { priority: "normal" }).catch(() => {});
+      void synthesizePiperDub(text, piperVoice, fitSpd, { priority: "normal", lang }).catch(() => {});
     }
   }
 }

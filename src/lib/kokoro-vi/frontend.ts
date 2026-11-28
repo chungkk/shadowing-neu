@@ -367,13 +367,31 @@ function readEntry(dictionary: Lookup, word: string): TokenEntry {
   return { kind: 'single', ipa, isEn: ipa.startsWith('<en>') };
 }
 
+/** Ngôn ngữ gốc của video được thuyết minh: quyết định từ nước ngoài trong câu tiếng Việt đọc kiểu Đức hay Anh. */
+export type ForeignLang = 'de' | 'en';
+
+/** Chuẩn hoá mã ngôn ngữ video (de, de-DE, en-US, a.en…) về gợi ý đọc từ nước ngoài; ngôn ngữ khác → undefined. */
+export function toForeignLang(code?: string | null): ForeignLang | undefined {
+  const base = String(code ?? '').toLowerCase().replace(/^a\./u, '').split(/[-_]/u)[0];
+  return base === 'de' || base === 'en' ? base : undefined;
+}
+
+// Tên riêng / danh từ viết hoa (Thomas, Berlin, Kanal) — không phải chữ viết tắt toàn chữ hoa.
+const CAPITALIZED = /^\p{Lu}\p{Ll}/u;
+// Danh xưng tiếng Anh: chính nó và tên ngay sau (Mr. Beast, Sir Elton) giữ cách đọc Anh trong video tiếng Đức.
+const EN_HONORIFICS: ReadonlySet<string> = new Set(['mr', 'mrs', 'ms', 'miss', 'sir']);
+
 export function phonemizeChunks(
   text: string,
   dictionary: Lookup,
   vocab: Readonly<Record<string, number>>,
-  options?: { enableGerman?: boolean },
+  options?: { enableGerman?: boolean; foreignLang?: ForeignLang },
 ): { normalized: string; chunks: readonly FrontendChunk[]; warnings: readonly string[] } {
   const enableGerman = Boolean(options?.enableGerman);
+  // Video tiếng Đức: tên riêng/danh từ viết hoa mà từ điển chỉ biết cách đọc tiếng Anh (Thomas, Berlin, Merkel) → đọc kiểu Đức.
+  const deVideo = enableGerman && options?.foreignLang === 'de';
+  // Video tiếng Anh: chữ viết tắt (ICE, DB, BMW) đánh vần kiểu Anh, không theo bảng chữ cái Đức.
+  const enVideo = options?.foreignLang === 'en';
   const normalized = normalizeKokoroText(text),
     warnings: string[] = [],
     chunks: FrontendChunk[] = [];
@@ -426,6 +444,10 @@ export function phonemizeChunks(
     isDePriority: boolean;
     isDeClause: boolean;
     isDeAcronym: boolean;
+    /** Video tiếng Đức: từ viết hoa từ điển chỉ có cách đọc Anh → đọc Đức, trừ khi cả cụm là tiếng Anh */
+    isDeName: boolean;
+    /** Video tiếng Đức: ngôn ngữ cả cụm từ nước ngoài đã bỏ phiếu (ghi đè chế độ của mệnh đề) */
+    runLang?: 'de' | 'en';
   };
 
   let curClause = 0;
@@ -446,15 +468,23 @@ export function phonemizeChunks(
         isDePriority: false,
         isDeClause: false,
         isDeAcronym: false,
+        isDeName: false,
       };
     }
     const lower = token.toLowerCase();
     const hasViDiacritic = VI_DIACRITIC.test(token);
-    const isDeAcronym = enableGerman && isGermanAcronym(token);
+    const hasPron = PRONUNCIATIONS[lower] !== undefined;
+    const entry = readEntry(dictionary, token);
+    const isDeAcronym = enableGerman && !enVideo && isGermanAcronym(token);
+    const isDeName =
+      deVideo &&
+      !hasViDiacritic &&
+      !hasPron &&
+      !SPELLED.has(lower) &&
+      CAPITALIZED.test(token) &&
+      (entry === null || (entry.kind === 'single' && entry.isEn));
     const isDePriority = enableGerman && !hasViDiacritic && !isDeAcronym && isPriorityGermanWord(token);
     const isDeClause = enableGerman && !hasViDiacritic && isGermanClauseWord(token);
-    const hasPron = PRONUNCIATIONS[lower] !== undefined;
-    const entry = hasViDiacritic || isDePriority || hasPron ? readEntry(dictionary, token) : readEntry(dictionary, token);
     const isCommon = !hasViDiacritic && !hasPron && entry?.kind === 'common';
     const isExplicitEn = !hasViDiacritic && !isDePriority && !isDeAcronym && (hasPron || (entry?.kind === 'single' && entry.isEn));
     const isPureVi = hasViDiacritic || (!isDePriority && !isDeAcronym && !hasPron && entry?.kind === 'single' && !entry.isEn);
@@ -470,8 +500,44 @@ export function phonemizeChunks(
       isDePriority,
       isDeClause,
       isDeAcronym,
+      isDeName,
     };
   });
+
+  // Video tiếng Đức: mỗi cụm từ nước ngoài liền nhau (giữa dấu câu / từ có dấu tiếng Việt) tự bỏ phiếu ngôn ngữ.
+  // Nhiều từ tiếng Anh viết thường hơn ("Welcome to my channel") → cả cụm đọc Anh, kể cả từ viết hoa;
+  // nhiều từ chức năng tiếng Đức hơn ("wie geht es") → cả cụm đọc Đức. Tên riêng đứng cạnh nhau (Thomas Müller) vẫn đọc Đức.
+  if (deVideo) {
+    let run: TokenMeta[] = [];
+    const closeRun = () => {
+      if (run.length >= 2) {
+        const deVotes = run.filter((m) => m.isDeClause).length;
+        const enVotes = run.filter((m) => m.isExplicitEn && !m.isDeClause && !CAPITALIZED.test(m.token)).length;
+        if (enVotes >= 1 && enVotes > deVotes) {
+          for (const m of run) {
+            m.isDeName = false;
+            m.runLang = 'en';
+          }
+        } else if (deVotes >= 1 && deVotes > enVotes) {
+          // Từ tiếng Việt không dấu đứng sát tên Đức ("cho Bayern") vẫn đọc tiếng Việt.
+          for (const m of run) if (!m.isPureVi) m.runLang = 'de';
+        }
+      }
+      run = [];
+    };
+    for (const m of metas) {
+      if (!m.isWord || m.hasViDiacritic) closeRun();
+      else run.push(m);
+    }
+    closeRun();
+    let afterHonorific = false;
+    for (const m of metas) {
+      if (!m.isWord) continue;
+      const honorific = EN_HONORIFICS.has(m.token.toLowerCase());
+      if (honorific || afterHonorific) m.isDeName = false;
+      afterHonorific = honorific;
+    }
+  }
 
   // Compute clause-level German / English modes
   const clauseStats = new Map<
@@ -522,7 +588,7 @@ export function phonemizeChunks(
     let raw: string;
     if (m.isWord) {
       const lower = token.toLowerCase();
-      const mode = clauseMode.get(m.clauseId) ?? 'vi';
+      const mode = m.runLang ?? clauseMode.get(m.clauseId) ?? 'vi';
       // Six or more capitals is a shouted word (OPENROUTER, NVIDIA), not letters to spell.
       const acronym = ACRONYM.test(token) && token.length <= 5;
       const pronOverride = PRONUNCIATIONS[lower] ?? null;
@@ -558,6 +624,10 @@ export function phonemizeChunks(
       }
       // 3. Priority German word inside a Vietnamese/mixed sentence (Berlin, Sparkasse, Tagesschau, Rewe, Anmeldung...)
       else if (m.isDePriority && !acronym) {
+        raw = germanWordToIpa(token);
+      }
+      // 3b. German video: capitalized name/noun the dictionary only knows in English (Thomas, Merkel, Kanal, Wien)
+      else if (m.isDeName && mode !== 'en') {
         raw = germanWordToIpa(token);
       }
       // 4. Explicit spelled acronyms (AI, API, AWS, URL...)

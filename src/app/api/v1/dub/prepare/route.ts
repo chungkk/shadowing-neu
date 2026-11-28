@@ -64,10 +64,11 @@ export async function POST(req: Request) {
   }
 
   let prewarmed = false;
-  const triggerPrewarm = (cues: LiveDubResult["cues"]) => {
+  const triggerPrewarm = ({ cues, sourceLang }: Pick<LiveDubResult, "cues" | "sourceLang">) => {
     if (prewarmed || !reqVoice || !cues.length) return;
     prewarmed = true;
     prewarmDubAudio(cues, reqVoice, reqSpeed, reqStartMs, {
+      sourceLang,
       quotaKey: prewarmQuotaKey,
       isAuthed: Boolean(user),
       playbackRate: reqPlaybackRate,
@@ -78,7 +79,7 @@ export async function POST(req: Request) {
   if (!force) {
     const cached = getCachedLiveDub(videoId);
     if (cached && (!repair || !cached.cues.some((c) => c.untranslated))) {
-      triggerPrewarm(cached.cues);
+      triggerPrewarm(cached);
       if (wantStream) {
         return streamPrepareResponse(async (emit) => {
           emit({ pct: 100, stage: "Đã sẵn sàng từ bộ nhớ đệm" });
@@ -126,18 +127,18 @@ export async function POST(req: Request) {
         ...runOpts,
         onProgress: emit,
         onEvent: (ev) => {
-          if (ev.type === "ready" && ev.data?.cues) triggerPrewarm(ev.data.cues);
+          if (ev.type === "ready" && ev.data?.cues) triggerPrewarm(ev.data);
           emitEvent(ev);
         },
       });
-      triggerPrewarm(res.cues);
+      triggerPrewarm(res);
       return res;
     });
   }
 
   try {
     const res = await prepareLiveDub(videoId, runOpts);
-    triggerPrewarm(res.cues);
+    triggerPrewarm(res);
     return Response.json(res);
   } catch (e) {
     return fail((e as Error).message, 502);

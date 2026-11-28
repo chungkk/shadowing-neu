@@ -7,6 +7,7 @@ import {
   synthesizeEdgeDub,
 } from "@/lib/edge-tts";
 import { PiperBusyError, hasPiperDubSpeech, isServerPiperVoice, promotePiperDub, synthesizePiperDub } from "@/lib/piper-tts";
+import { toForeignLang } from "@/lib/kokoro-vi/frontend";
 import { allow, clientIp } from "@/lib/rate-limit";
 
 const WINDOW_MS = 10 * 60_000;
@@ -75,8 +76,9 @@ export async function OPTIONS(req: Request) {
 }
 
 /**
- * GET /api/v1/dub/tts?v=edge:vi-VN-NamMinhNeural|piper:adam_bua&s=1.15&t=...
+ * GET /api/v1/dub/tts?v=edge:vi-VN-NamMinhNeural|piper:adam_bua&s=1.15&l=de&t=...
  * Đọc từng câu thuyết minh tiếng Việt (Edge Neural TTS hoặc Piper ONNX Adam/Lạc Phi, có cache đĩa + HTTP cache).
+ * `l` = ngôn ngữ gốc của video (de|en): Piper đọc tên riêng / từ nước ngoài trong câu theo kiểu Đức hay Anh.
  */
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -84,6 +86,7 @@ export async function GET(req: Request) {
   const text = (searchParams.get("t") ?? "").replace(/\s+/g, " ").trim();
   const speed = normalizeEdgeSpeed(Number(searchParams.get("s") ?? "1.15"));
   const priority = searchParams.get("p") === "1" ? "urgent" : "normal";
+  const lang = toForeignLang(searchParams.get("l"));
 
   const edgeVoice = isEdgeVoice(voice) ? voice : null;
   const piperVoice = !edgeVoice && isServerPiperVoice(voice) ? voice : null;
@@ -92,7 +95,7 @@ export async function GET(req: Request) {
   if (text.length > EDGE_TTS_MAX_CHARS) return ttsFail(req, "Câu quá dài.", 413);
 
   if (searchParams.get("promote") === "1") {
-    if (piperVoice) promotePiperDub(piperVoice, speed, text);
+    if (piperVoice) promotePiperDub(piperVoice, speed, text, lang);
     return new Response(null, {
       status: 204,
       headers: {
@@ -104,7 +107,7 @@ export async function GET(req: Request) {
 
   try {
     // Cache hit trên đĩa → trả ngay, không tính hạn mức
-    const cachedOnDisk = edgeVoice ? hasEdgeDubSpeech(edgeVoice, speed, text) : hasPiperDubSpeech(piperVoice!, speed, text);
+    const cachedOnDisk = edgeVoice ? hasEdgeDubSpeech(edgeVoice, speed, text) : hasPiperDubSpeech(piperVoice!, speed, text, lang);
     if (!cachedOnDisk) {
       const user = await getCurrentUser();
       if (user?.role !== "admin") {
@@ -117,7 +120,7 @@ export async function GET(req: Request) {
 
     const audio = edgeVoice
       ? await synthesizeEdgeDub(text, edgeVoice, speed)
-      : await synthesizePiperDub(text, piperVoice!, speed, { priority, signal: req.signal });
+      : await synthesizePiperDub(text, piperVoice!, speed, { priority, signal: req.signal, lang });
     return new Response(new Uint8Array(audio), {
       headers: {
         "Content-Type": edgeVoice ? "audio/mpeg" : "audio/wav",

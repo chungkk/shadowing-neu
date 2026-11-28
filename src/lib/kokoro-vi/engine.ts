@@ -1,7 +1,7 @@
 "use client";
 
 import config from "./config.json";
-import { SeaDictionary, phonemizeChunks } from "./frontend";
+import { SeaDictionary, phonemizeChunks, type ForeignLang } from "./frontend";
 
 const CACHE_NAME = "kokoro-vi-lite-v2";
 const DICT_URL = "/download/media/kokoro/sea_g2p.bin";
@@ -315,7 +315,7 @@ export function synthesizePiper(
   text: string,
   voiceKey: PiperVoiceKey,
   speed = 1.15,
-  opts?: { priority?: PiperSynthPriority },
+  opts?: { priority?: PiperSynthPriority; foreignLang?: ForeignLang },
 ): Promise<{ pcm: Float32Array; sampleRate: number; synthMs: number }> {
   const priority: PiperSynthPriority = opts?.priority ?? "normal";
   return new Promise((resolve, reject) => {
@@ -332,6 +332,7 @@ export function synthesizePiper(
         const t0 = performance.now();
         const { chunks } = phonemizeChunks(clean, dictionary, config.vocab, {
           enableGerman: Boolean(PIPER_MODELS[voiceKey].enableGerman),
+          foreignLang: opts?.foreignLang,
         });
         const parts: Float32Array[] = [];
         let totalLen = 0;

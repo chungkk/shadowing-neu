@@ -46,6 +46,7 @@
     bgProgress: null,
     error: "",
     sourceMode: null, // "youtube" | "web" | "custom"
+    sourceLang: "", // ngôn ngữ gốc của phụ đề (de, en…) → gợi ý cách đọc từ nước ngoài
     sourceKey: "",
     title: "",
     cues: [],
@@ -387,8 +388,15 @@
     return ctx.decodeAudioData(ab);
   }
 
+  /** Ngôn ngữ gốc video (de/en) → server Piper đọc tên riêng / từ nước ngoài kiểu Đức hay Anh; ngôn ngữ khác → "" */
+  function ttsLang() {
+    const base = String(state.sourceLang || "").toLowerCase().replace(/^a\./, "").split(/[-_]/)[0];
+    return base === "de" || base === "en" ? base : "";
+  }
+
   async function fetchTtsBuffer(text, voiceId, speed, urgent = false) {
     const cleanText = truncateTtsText(text, EDGE_MAX_CHARS);
+    const lang = ttsLang();
     if (!state.directTtsDisabled && isYouTubeHost()) {
       const qs = new URLSearchParams({
         v: String(voiceId),
@@ -396,6 +404,7 @@
         t: cleanText,
       });
       if (urgent) qs.set("p", "1");
+      if (lang) qs.set("l", lang);
       const url = `${state.settings.apiBase}/api/v1/dub/tts?${qs.toString()}`;
 
       let res = null;
@@ -432,6 +441,7 @@
       text: cleanText,
       voiceId,
       speed,
+      lang,
       urgent: Boolean(urgent),
     });
     if (!res?.ok || !res.base64) {
@@ -478,6 +488,7 @@
             p: "1",
             promote: "1",
           });
+          if (ttsLang()) promoteQs.set("l", ttsLang());
           void fetch(`${state.settings.apiBase}/api/v1/dub/tts?${promoteQs.toString()}`, {
             mode: "cors",
             credentials: "omit",
@@ -490,6 +501,7 @@
               text: truncateTtsText(cue.text, EDGE_MAX_CHARS),
               voiceId: vId,
               speed: firstSpd,
+              lang: ttsLang(),
             })
             .catch(() => {});
         }
@@ -1281,6 +1293,8 @@
     state.error = "";
     state.sourceMode = sourceMode;
     state.sourceKey = sourceKey;
+    // Ngôn ngữ phụ đề gửi lên; server trả lại ngôn ngữ đã xác định trong gói ready/done
+    state.sourceLang = (payload && payload.sourceLang) || "";
     state.cues = [];
     state.activeCueIdx = -1;
     state.lastSpokenIdx = -1;
@@ -1360,6 +1374,7 @@
         if (msg.type === "ready" && msg.data) {
           becameReady = true;
           state.title = msg.data.title || document.title;
+          if (msg.data.sourceLang) state.sourceLang = msg.data.sourceLang;
           state.cues = msg.data.cues || [];
           state.bgProgress = { pct: msg.pct || 20, done: msg.done || 0, total: msg.total || state.cues.length };
           state.error = "";
@@ -1402,6 +1417,7 @@
         if (msg.type === "done" && msg.data) {
           becameReady = true;
           state.title = msg.data.title || document.title;
+          if (msg.data.sourceLang) state.sourceLang = msg.data.sourceLang;
           const prevCues = state.cues;
           const nextCues = msg.data.cues || [];
           // Nếu gói done đã loại bỏ các câu [SKIP], ánh xạ lại chỉ số câu đang đọc theo start_ms

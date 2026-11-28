@@ -173,10 +173,11 @@ export async function POST(req: Request) {
   };
 
   let prewarmed = false;
-  const triggerPrewarm = (cues: LiveDubCue[]) => {
+  const triggerPrewarm = ({ cues, sourceLang }: { cues: LiveDubCue[]; sourceLang?: string }) => {
     if (prewarmed || !reqVoice || !cues.length) return;
     prewarmed = true;
     prewarmDubAudio(cues, reqVoice, reqSpeed, reqStartMs, {
+      sourceLang,
       quotaKey: prewarmQuotaKey,
       isAuthed: Boolean(user),
       playbackRate: reqPlaybackRate,
@@ -188,7 +189,7 @@ export async function POST(req: Request) {
     const ytHit = getCachedLiveDub(ytVideoId);
     if (ytHit) {
       triggerWarmup();
-      triggerPrewarm(ytHit.cues);
+      triggerPrewarm(ytHit);
       if (wantStream) {
         return streamPrepareResponse(async (emit) => {
           emit({ pct: 100, stage: "Sẵn sàng" });
@@ -213,17 +214,17 @@ export async function POST(req: Request) {
             ...joinOpts,
             onProgress: emit,
             onEvent: (ev) => {
-              if (ev.type === "ready" && ev.data?.cues) triggerPrewarm(ev.data.cues);
+              if (ev.type === "ready" && ev.data?.cues) triggerPrewarm(ev.data);
               emitEvent(ev);
             },
           });
-          triggerPrewarm(res.cues);
+          triggerPrewarm(res);
           return res;
         });
       }
       try {
         const res = await prepareLiveDub(ytVideoId, joinOpts);
-        triggerPrewarm(res.cues);
+        triggerPrewarm(res);
         return Response.json(res);
       } catch (e) {
         return fail((e as Error).message, 502);
@@ -246,7 +247,7 @@ export async function POST(req: Request) {
   const cached = sanitizeCachedLiveDub(getCached<LiveDubResult>(cacheKey));
   const staleForRepair = cached && needsLiveDubRepair(cached) ? cached : null;
   if (cached && !staleForRepair) {
-    triggerPrewarm(cached.cues);
+    triggerPrewarm(cached);
     if (wantStream) {
       return streamPrepareResponse(async (emit) => {
         emit({ pct: 100, stage: "Sẵn sàng" });
@@ -259,7 +260,7 @@ export async function POST(req: Request) {
   // Dịch bù câu còn thiếu cũng gọi AI → giới hạn 1 lần / 3 phút cho mỗi bộ phụ đề (giống /prepare repair)
   if (!isAdmin && !inflight.has(cacheKey) && staleForRepair) {
     if (!allow(`dub:repair:ext:${hash}`, 1, 3 * 60_000)) {
-      triggerPrewarm(staleForRepair.cues);
+      triggerPrewarm(staleForRepair);
       if (wantStream) {
         return streamPrepareResponse(async (emit) => {
           emit({ pct: 100, stage: "Sẵn sàng" });
@@ -289,7 +290,7 @@ export async function POST(req: Request) {
     emitEvent?: (ev: PrepareStreamEvent) => void,
   ): Promise<LiveDubResult & { cached: boolean }> => {
     const forward = (ev: PrepareStreamEvent) => {
-      if (ev.type === "ready" && ev.data?.cues) triggerPrewarm(ev.data.cues);
+      if (ev.type === "ready" && ev.data?.cues) triggerPrewarm(ev.data);
       if (ev.type === "progress") emit?.({ pct: ev.pct, stage: ev.stage, done: ev.done, total: ev.total });
       emitEvent?.(ev);
     };
@@ -415,7 +416,7 @@ export async function POST(req: Request) {
                 cues: workingCues.map((c) => ({ ...c })),
               };
               entry.partial = { data: snapshot, pct, done, total };
-              triggerPrewarm(snapshot.cues);
+              triggerPrewarm(snapshot);
               broadcast({ type: "ready", data: snapshot, pct, done, total });
             } else if (sentReady) {
               if (entry.partial) {
@@ -465,7 +466,7 @@ export async function POST(req: Request) {
         cues,
       });
       setCached(cacheKey, result, EXT_CACHE_TTL_MS);
-      triggerPrewarm(result.cues);
+      triggerPrewarm(result);
       // Chỉ admin đã xác thực mới được ghi phụ đề gửi từ client vào kho cache chung của /thuyet-minh
       // (chống cache poisoning toàn hệ thống; người dùng extension thường vẫn hưởng cache 0ms theo hash nội dung `dub:ext:v2:`).
       if (isAdmin && ytVideoId) saveCachedLiveDub(ytVideoId, result);

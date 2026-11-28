@@ -50,6 +50,7 @@ type LiveSession = {
   title: string;
   cues: LiveCue[];
   voiceId: LiveVoiceId;
+  sourceLang?: string;
 };
 
 type StatusPayload = {
@@ -159,7 +160,7 @@ export default function DubClient() {
           const errData = await res.json().catch(() => ({}));
           throw new Error((errData as { error?: string }).error || `HTTP ${res.status}`);
         }
-        let data: { videoId: string; title: string; cues: LiveCue[] } | null = null;
+        let data: { videoId: string; title: string; cues: LiveCue[]; sourceLang?: string } | null = null;
         if ((res.headers.get("content-type") ?? "").includes("ndjson") && res.body) {
           const reader = res.body.getReader();
           const decoder = new TextDecoder();
@@ -175,7 +176,7 @@ export default function DubClient() {
               if (line) {
                 const msg = JSON.parse(line) as
                   | { type: "progress"; pct: number; stage: string }
-                  | { type: "done"; data: { videoId: string; title: string; cues: LiveCue[] } }
+                  | { type: "done"; data: { videoId: string; title: string; cues: LiveCue[]; sourceLang?: string } }
                   | { type: "error"; error: string };
                 if (msg.type === "progress") setPrep({ pct: msg.pct, stage: msg.stage });
                 else if (msg.type === "error") throw new Error(msg.error);
@@ -194,6 +195,7 @@ export default function DubClient() {
           title: data.title,
           cues: data.cues,
           voiceId: voice as LiveVoiceId,
+          sourceLang: data.sourceLang,
         });
         setUrl("");
       } else {
@@ -425,6 +427,7 @@ export default function DubClient() {
             videoId={liveSession.videoId}
             title={liveSession.title}
             cues={liveSession.cues}
+            sourceLang={liveSession.sourceLang}
             initialVoice={liveSession.voiceId}
             initialSpeed={baseSpeed}
             initialOrigVol={origVol}

@@ -9,7 +9,15 @@ import YoutubePlayer, { PLAYER_STATES, type YoutubeIframeRef } from "react-nativ
 import { formatTime } from "@shared/subtitles";
 import { Text } from "./Text";
 import { ActionSheetModal, ErrorText, Label } from "./ui";
-import { DUB_VOICES, fetchFittedDubCue, setDubVoice, type DubBgProgress, type DubCue, type DubVoiceId } from "@/lib/dub";
+import {
+  DUB_VOICES,
+  fetchFittedDubCue,
+  setDubSourceLang,
+  setDubVoice,
+  type DubBgProgress,
+  type DubCue,
+  type DubVoiceId,
+} from "@/lib/dub";
 import { haptic } from "@/lib/haptics";
 import { useI18n } from "@/lib/i18n";
 import { CONTENT_MAX, useLayout } from "@/lib/layout";
@@ -268,6 +276,11 @@ export default function DubPlayer({
   const hasOrig = useMemo(() => cues.some((c) => Boolean(c.orig)), [cues]);
   const untranslatedCount = useMemo(() => cues.filter((c) => c.untranslated).length, [cues]);
   const activeCue = activeCueIdx >= 0 ? cues[activeCueIdx] : null;
+
+  // Ngôn ngữ gốc video → server Piper đọc tên riêng / từ nước ngoài kiểu Đức hay Anh (đặt trước mọi lần tải audio)
+  useEffect(() => {
+    setDubSourceLang(sourceLang);
+  }, [sourceLang]);
 
   const stateRef = useRef({ voiceId, speed, dubVol, cues, playing });
   useEffect(() => {

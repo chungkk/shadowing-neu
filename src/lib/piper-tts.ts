@@ -7,7 +7,7 @@ import { TTS_DIR } from "./db";
 import { DUB_TTS_DIR, noteDubTtsCacheWrite, touchDubTtsFile } from "./dub-tts-cache";
 import { normalizeEdgeSpeed } from "./edge-tts";
 import config from "./kokoro-vi/config.json";
-import { SeaDictionary, phonemizeChunks } from "./kokoro-vi/frontend";
+import { SeaDictionary, phonemizeChunks, type ForeignLang } from "./kokoro-vi/frontend";
 
 export const SERVER_PIPER_VOICES = {
   "piper:adam_bua": {
@@ -143,19 +143,28 @@ function getIntraOpThreads(concurrency: number): number {
   return Math.max(1, Math.min(4, Math.floor(cpus / Math.max(1, concurrency))));
 }
 
-function cacheFileFor(voiceId: ServerPiperVoiceId, speed: number, text: string): string {
+/** Gợi ý ngôn ngữ video chỉ có tác dụng với giọng đọc được tiếng Đức → giọng khác dùng chung cache không gợi ý. */
+function effectiveLang(voiceId: ServerPiperVoiceId, lang?: ForeignLang): ForeignLang | undefined {
+  return SERVER_PIPER_VOICES[voiceId].enableGerman ? lang : undefined;
+}
+
+function cacheFileFor(voiceId: ServerPiperVoiceId, speed: number, text: string, lang?: ForeignLang): string {
   const ver = SERVER_PIPER_VOICES[voiceId].cacheVer;
-  const key = createHash("sha1").update(`piper-${ver}|${voiceId}|${speed.toFixed(2)}|${text}`).digest("hex");
+  const l = effectiveLang(voiceId, lang);
+  // Không gợi ý → giữ nguyên khoá cũ để không mất cache đã tạo
+  const key = createHash("sha1")
+    .update(`piper-${ver}|${voiceId}|${speed.toFixed(2)}|${text}${l ? `|l=${l}` : ""}`)
+    .digest("hex");
   return path.join(DUB_TTS_DIR, `${key}.wav`);
 }
 
-export function hasPiperDubSpeech(voiceId: ServerPiperVoiceId, speed: number, text: string): boolean {
-  const file = cacheFileFor(voiceId, normalizeEdgeSpeed(speed), text.replace(/\s+/g, " ").trim());
+export function hasPiperDubSpeech(voiceId: ServerPiperVoiceId, speed: number, text: string, lang?: ForeignLang): boolean {
+  const file = cacheFileFor(voiceId, normalizeEdgeSpeed(speed), text.replace(/\s+/g, " ").trim(), lang);
   return state.memCache.has(file) || fs.existsSync(file);
 }
 
-export function isPiperDubPending(voiceId: ServerPiperVoiceId, speed: number, text: string): boolean {
-  const file = cacheFileFor(voiceId, normalizeEdgeSpeed(speed), text.replace(/\s+/g, " ").trim());
+export function isPiperDubPending(voiceId: ServerPiperVoiceId, speed: number, text: string, lang?: ForeignLang): boolean {
+  const file = cacheFileFor(voiceId, normalizeEdgeSpeed(speed), text.replace(/\s+/g, " ").trim(), lang);
   return state.pending.has(file);
 }
 
@@ -348,13 +357,19 @@ function drainPiperQueue() {
   }
 }
 
-async function runInferenceOnce(voiceId: ServerPiperVoiceId, text: string, speed: number): Promise<Buffer> {
+async function runInferenceOnce(
+  voiceId: ServerPiperVoiceId,
+  text: string,
+  speed: number,
+  lang?: ForeignLang,
+): Promise<Buffer> {
   const sess = await ensureSession(voiceId);
   const ort = state.ort!;
   const dict = state.dict!;
 
   const { chunks } = phonemizeChunks(text, dict, config.vocab, {
     enableGerman: SERVER_PIPER_VOICES[voiceId].enableGerman,
+    foreignLang: effectiveLang(voiceId, lang),
   });
   const parts: Float32Array[] = [];
   let totalLen = 0;
@@ -462,9 +477,9 @@ function promoteQueuedPiperJob(key: string): boolean {
   return true;
 }
 
-export function promotePiperDub(voiceId: ServerPiperVoiceId, speed: number, text: string): boolean {
+export function promotePiperDub(voiceId: ServerPiperVoiceId, speed: number, text: string, lang?: ForeignLang): boolean {
   const clean = text.replace(/\s+/g, " ").trim();
-  const file = cacheFileFor(voiceId, normalizeEdgeSpeed(speed), clean);
+  const file = cacheFileFor(voiceId, normalizeEdgeSpeed(speed), clean, lang);
   return promoteQueuedPiperJob(file);
 }
 
@@ -487,11 +502,12 @@ export async function synthesizePiperDub(
   text: string,
   voiceId: ServerPiperVoiceId,
   speed = 1.15,
-  opts?: { priority?: PiperPriority; signal?: AbortSignal },
+  opts?: { priority?: PiperPriority; signal?: AbortSignal; lang?: ForeignLang },
 ): Promise<Buffer> {
   const clean = text.replace(/\s+/g, " ").trim();
   const spd = normalizeEdgeSpeed(speed);
-  const file = cacheFileFor(voiceId, spd, clean);
+  const lang = effectiveLang(voiceId, opts?.lang);
+  const file = cacheFileFor(voiceId, spd, clean, lang);
   const priority: PiperPriority = opts?.priority ?? "normal";
 
   const memHit = state.memCache.get(file);
@@ -515,7 +531,7 @@ export async function synthesizePiperDub(
   }
 
   job = (async () => {
-    const wav = await enqueueInference(file, priority, opts?.signal, () => runInferenceOnce(voiceId, clean, spd));
+    const wav = await enqueueInference(file, priority, opts?.signal, () => runInferenceOnce(voiceId, clean, spd, lang));
     putPiperMemCache(file, wav);
     void writePiperDiskCacheAsync(file, wav);
     return wav;

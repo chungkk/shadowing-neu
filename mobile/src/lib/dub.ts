@@ -358,14 +358,24 @@ const MAX_DUB_CACHE_FILES = 160;
 const pendingFiles = new Map<string, { promise: Promise<File | null>; onErrors: Set<(msg: string) => void> }>();
 let pruneCount = 0;
 
+/** Ngôn ngữ gốc của video đang thuyết minh (de/en) → server Piper đọc tên riêng / từ nước ngoài kiểu Đức hay Anh */
+let dubForeignLang: "de" | "en" | "" = "";
+
+export function setDubSourceLang(code?: string | null) {
+  const base = String(code ?? "").toLowerCase().replace(/^a\./, "").split(/[-_]/)[0];
+  dubForeignLang = base === "de" || base === "en" ? base : "";
+}
+
 function dubCueCacheSpec(text: string, voiceId: DubVoiceId, speed: number) {
   const clean = truncateTtsText(text, 600);
   const isPiper = voiceId.startsWith("piper:");
   const ext = isPiper ? "wav" : "mp3";
   const normSpeed = (Math.round(Math.min(1.45, Math.max(0.85, speed)) * 20) / 20).toFixed(2);
+  // Edge không dùng gợi ý ngôn ngữ → giữ khoá cache cũ
+  const lang = isPiper ? dubForeignLang : "";
   const dir = new Directory(Paths.cache, "dub-tts");
-  const file = new File(dir, `${hashKey(`${voiceId}|${normSpeed}|${clean}`)}.${ext}`);
-  return { clean, isPiper, normSpeed, dir, file };
+  const file = new File(dir, `${hashKey(`${voiceId}|${normSpeed}|${clean}${lang ? `|l=${lang}` : ""}`)}.${ext}`);
+  return { clean, isPiper, normSpeed, lang, dir, file };
 }
 
 function pruneDubCache(dir: Directory) {
@@ -388,14 +398,15 @@ export function fetchDubCueFile(
   speed: number,
   opts?: { urgent?: boolean; onError?: (msg: string) => void },
 ): Promise<File | null> {
-  const { clean, isPiper, normSpeed, dir, file } = dubCueCacheSpec(text, voiceId, speed);
+  const { clean, isPiper, normSpeed, lang, dir, file } = dubCueCacheSpec(text, voiceId, speed);
+  const langQs = lang ? `&l=${lang}` : "";
   if (!clean) return Promise.resolve(null);
 
   const existing = pendingFiles.get(file.uri);
   if (existing) {
     if (opts?.onError) existing.onErrors.add(opts.onError);
     if (opts?.urgent && isPiper) {
-      const promoteQs = `v=${encodeURIComponent(voiceId)}&s=${encodeURIComponent(normSpeed)}&t=${encodeURIComponent(clean)}&p=1&promote=1`;
+      const promoteQs = `v=${encodeURIComponent(voiceId)}&s=${encodeURIComponent(normSpeed)}&t=${encodeURIComponent(clean)}&p=1&promote=1${langQs}`;
       fetch(`${API_URL}/api/v1/dub/tts?${promoteQs}`, { headers: authHeaders() }).catch(() => {});
     }
     return existing.promise;
@@ -407,7 +418,7 @@ export function fetchDubCueFile(
   if (opts?.onError) onErrors.add(opts.onError);
 
   const promise = (async () => {
-    const qs = `v=${encodeURIComponent(voiceId)}&s=${encodeURIComponent(normSpeed)}&t=${encodeURIComponent(clean)}${opts?.urgent ? "&p=1" : ""}`;
+    const qs = `v=${encodeURIComponent(voiceId)}&s=${encodeURIComponent(normSpeed)}&t=${encodeURIComponent(clean)}${opts?.urgent ? "&p=1" : ""}${langQs}`;
     const url = `${API_URL}/api/v1/dub/tts?${qs}`;
 
     let lastError = "";
