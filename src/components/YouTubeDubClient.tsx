@@ -17,7 +17,6 @@ import {
   X,
 } from "lucide-react";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
-import { ensurePiperLoaded } from "@/lib/kokoro-vi/engine";
 import { extractChannelInput, extractVideoId } from "@/lib/youtube-id";
 import KokoroLivePlayer, { preloadYouTubeIframeApi, type LiveCue, type LiveVoiceId } from "./KokoroLivePlayer";
 
@@ -117,9 +116,17 @@ function smartTargetPct(serverPct: number): number {
 
 const RECENT_KEY = "hallovn-dub-recent";
 const VOICE_KEY = "hallovn-dub-voice";
+const SPEED_KEY = "hallovn-dub-speed";
 const DEFAULT_VOICE: LiveVoiceId = "edge:vi-VN-NamMinhNeural";
+const DEFAULT_SPEED = 1.15;
 const EMPTY_RECENT: RecentDub[] = [];
 const BG_RECONNECT_DELAYS_MS = [2000, 3500, 5000] as const;
+
+function clampSpeed(v: unknown): number {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return DEFAULT_SPEED;
+  return Math.round(Math.min(1.4, Math.max(0.9, n)) * 20) / 20;
+}
 
 function isValidVoice(v: unknown): v is LiveVoiceId {
   return typeof v === "string" && VOICE_PILLS.some((p) => p.id === v);
@@ -229,11 +236,13 @@ export default function YouTubeDubClient({
   channels = [],
   initialChannelVideos = null,
   isAdmin = false,
+  isSignedIn = false,
 }: {
   suggestions?: DubSuggestion[];
   channels?: DubChannelItem[];
   initialChannelVideos?: { key: string; videos: DubChannelVideo[] } | null;
   isAdmin?: boolean;
+  isSignedIn?: boolean;
 }) {
   const searchParams = useSearchParams();
   const initialV = searchParams.get("v") ?? "";
@@ -246,6 +255,14 @@ export default function YouTubeDubClient({
       setStoredVoice(isValidVoice(next) ? next : DEFAULT_VOICE);
     },
     [setStoredVoice],
+  );
+  const [storedSpeed, setStoredSpeed] = useLocalStorage<number>(SPEED_KEY, DEFAULT_SPEED);
+  const speed = clampSpeed(storedSpeed);
+  const setSpeed = useCallback(
+    (next: number) => {
+      setStoredSpeed(clampSpeed(next));
+    },
+    [setStoredSpeed],
   );
   const [loading, setLoading] = useState(false);
   const [loadingVideoId, setLoadingVideoId] = useState<string | null>(null);
@@ -273,6 +290,7 @@ export default function YouTubeDubClient({
   const inputRef = useRef<HTMLInputElement>(null);
   const autoLoadedRef = useRef("");
   const voiceIdRef = useRef<LiveVoiceId>(voiceId);
+  const speedRef = useRef<number>(speed);
   const prepPctRef = useRef(0);
   const loadStartRef = useRef(0);
   const videosByChannelRef = useRef(videosByChannel);
@@ -295,6 +313,10 @@ export default function YouTubeDubClient({
   useEffect(() => {
     voiceIdRef.current = voiceId;
   }, [voiceId]);
+
+  useEffect(() => {
+    speedRef.current = speed;
+  }, [speed]);
 
   useEffect(() => {
     prepPctRef.current = prep?.pct ?? 0;
@@ -453,11 +475,8 @@ export default function YouTubeDubClient({
       // Đánh dấu trước khi replaceState cập nhật ?v=... để effect auto-load không kích hoạt lại loadVideo lần 2
       autoLoadedRef.current = videoId;
 
-      // Nạp song song YouTube IFrame API & giọng trình duyệt (nếu đang chọn) trong lúc server chuẩn bị video
+      // Nạp sẵn YouTube IFrame API trong lúc server chuẩn bị video (WASM sẽ tải trễ sau khi audio đầu đã phát ổn định)
       preloadYouTubeIframeApi();
-      if (voice === "piper:adam_bua") void ensurePiperLoaded("adam_bua").catch(() => { });
-      else if (voice === "piper:lac_phi") void ensurePiperLoaded("lac_phi").catch(() => { });
-      else if (voice === "piper:vtv2_thuyetminh") void ensurePiperLoaded("vtv2_thuyetminh").catch(() => { });
 
       abortRef.current?.abort();
       const ac = new AbortController();
@@ -486,7 +505,7 @@ export default function YouTubeDubClient({
               {
                 videoId,
                 voiceId: voice,
-                speed: 1.15,
+                speed: speedRef.current,
                 ...(opts?.force && bgAttempt === 0 ? { force: true } : {}),
                 ...(opts?.repair && bgAttempt === 0 ? { repair: true } : {}),
               },
@@ -865,10 +884,13 @@ export default function YouTubeDubClient({
             cues={session.cues}
             initialVoice={voiceId}
             onVoiceChange={setVoiceId}
+            initialSpeed={speed}
+            onSpeedChange={setSpeed}
             shareUrl={`/thuyet-minh?v=${session.videoId}`}
             bgProgress={bgProgress}
             autoPlay={session.autoPlay}
             onRetranslate={(mode) => void loadVideo(session.videoId, voiceId, { force: mode === "force", repair: mode === "repair" })}
+            canForceRetranslate={isSignedIn}
             retranslating={loading && loadingVideoId === session.videoId}
           />
         </section>

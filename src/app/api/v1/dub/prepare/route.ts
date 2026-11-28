@@ -13,6 +13,7 @@ type PublicPrepareBody = {
   voiceId?: unknown;
   voice?: unknown;
   speed?: unknown;
+  playbackRate?: unknown;
   startMs?: unknown;
   force?: unknown;
   repair?: unknown;
@@ -32,20 +33,45 @@ export async function POST(req: Request) {
   const b = await body<PublicPrepareBody>(req);
   const reqVoice = str(b.voiceId).trim() || str(b.voice).trim();
   const reqSpeed = normalizeEdgeSpeed(Number(b.speed ?? 1.15));
+  const reqPlaybackRate = Number.isFinite(Number(b.playbackRate)) ? Number(b.playbackRate) : 1;
   const reqStartMs = Number.isFinite(Number(b.startMs)) ? Math.max(0, Number(b.startMs)) : 0;
-  if (isServerPiperVoice(reqVoice)) warmPiperVoice(reqVoice);
-  else if (isEdgeVoice(reqVoice)) warmEdgeSocket(2);
   const raw = str(b.url).trim() || str(b.videoId).trim();
   const videoId = extractVideoId(raw);
   if (!videoId) return fail("Link YouTube không hợp lệ. Vui lòng dán link video YouTube đầy đủ hoặc mã video.");
 
+  const user = await getCurrentUser();
+  const isAdmin = user?.role === "admin";
+  const ip = isAdmin || user ? "" : await clientIp();
+  const prewarmQuotaKey = isAdmin ? null : user ? `u:${user.id}` : `ip:${ip}`;
+
+  if (isAdmin || allow(`dubwarm:${prewarmQuotaKey}`, user ? 30 : 12, 10 * 60_000)) {
+    if (isServerPiperVoice(reqVoice)) warmPiperVoice(reqVoice);
+    else if (isEdgeVoice(reqVoice)) warmEdgeSocket(2);
+  }
+
   const force = b.force === true;
   const repair = b.repair === true;
+  if (force && !user) {
+    return fail("Vui lòng đăng nhập tài khoản HalloVN để dịch lại toàn bộ video.", 401);
+  }
+  if (force && !isAdmin && !isLiveDubInflight(videoId)) {
+    if (!allow(`dub:force:u:${user!.id}`, 5, 24 * 3600_000)) {
+      return fail("Bạn đã đạt giới hạn lượt dịch lại trong ngày hôm nay.", 429);
+    }
+    if (!allow(`dub:force:v:${videoId}`, 1, 60 * 60_000)) {
+      return fail("Video này vừa được dịch lại gần đây. Vui lòng thử lại sau khoảng 1 giờ nhé.", 429);
+    }
+  }
+
   let prewarmed = false;
   const triggerPrewarm = (cues: LiveDubResult["cues"]) => {
     if (prewarmed || !reqVoice || !cues.length) return;
     prewarmed = true;
-    prewarmDubAudio(cues, reqVoice, reqSpeed, reqStartMs);
+    prewarmDubAudio(cues, reqVoice, reqSpeed, reqStartMs, {
+      quotaKey: prewarmQuotaKey,
+      isAuthed: Boolean(user),
+      playbackRate: reqPlaybackRate,
+    });
   };
 
   // Cache hit → trả ngay lập tức, không tính hạn mức (trừ khi force hoặc repair khi còn câu chưa dịch)
@@ -63,9 +89,11 @@ export async function POST(req: Request) {
     }
   }
 
-  const user = await getCurrentUser();
-  const isAdmin = user?.role === "admin";
-  const ip = isAdmin || user ? "" : await clientIp();
+  if (repair && !force && !isAdmin && !isLiveDubInflight(videoId)) {
+    if (!allow(`dub:repair:v:${videoId}`, 1, 3 * 60_000)) {
+      return fail("Video này vừa được dịch bù gần đây, vui lòng thử lại sau ít phút nhé.", 429);
+    }
+  }
 
   // Nếu video đã có luồng đang dịch dở trên server thì gắn chung listener, không trừ thêm hạn mức
   if (!isAdmin && (force || !isLiveDubInflight(videoId))) {

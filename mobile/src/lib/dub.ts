@@ -395,7 +395,7 @@ export function fetchDubCueFile(
   if (existing) {
     if (opts?.onError) existing.onErrors.add(opts.onError);
     if (opts?.urgent && isPiper) {
-      const promoteQs = `v=${encodeURIComponent(voiceId)}&s=${encodeURIComponent(normSpeed)}&t=${encodeURIComponent(clean)}&p=1`;
+      const promoteQs = `v=${encodeURIComponent(voiceId)}&s=${encodeURIComponent(normSpeed)}&t=${encodeURIComponent(clean)}&p=1&promote=1`;
       fetch(`${API_URL}/api/v1/dub/tts?${promoteQs}`, { headers: authHeaders() }).catch(() => {});
     }
     return existing.promise;

@@ -15,7 +15,10 @@ import {
   VolumeX,
 } from "lucide-react";
 import {
+  cancelNormalPiperJobs,
   ensurePiperLoaded,
+  isPiperCachedLocally,
+  isPiperReady,
   synthesizePiper,
   type KokoroProgress,
   type PiperVoiceKey,
@@ -109,6 +112,17 @@ const PIPER_PREFETCH_CONCURRENCY = 2;
 /** Trần độ trễ tối đa của hàng đợi audio so với hình; vượt ngưỡng sẽ cắt câu cũ để bắt kịp nhịp */
 const MAX_QUEUE_LAG_SEC = 2.2;
 const EDGE_MAX_CHARS = 600;
+const TTS_FETCH_TIMEOUT_MS = 12_000;
+
+async function fetchWithTimeout(url: string, ms: number): Promise<Response> {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), ms);
+  try {
+    return await fetch(url, { signal: ac.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /** Giải mã nhanh WAV 16-bit PCM đồng bộ (<0.5ms, không cần đợi decodeAudioData bất đồng bộ); MP3 giữ nguyên decodeAudioData. */
 function decodeAudioFast(ctx: AudioContext, ab: ArrayBuffer): Promise<AudioBuffer> {
@@ -226,11 +240,13 @@ export default function KokoroLivePlayer({
   initialVoice = "edge:vi-VN-NamMinhNeural",
   onVoiceChange,
   initialSpeed = 1.15,
+  onSpeedChange,
   initialOrigVol = 25,
   shareUrl,
   showDebugMeta = false,
   bgProgress = null,
   onRetranslate,
+  canForceRetranslate = true,
   retranslating = false,
   autoPlay = false,
 }: {
@@ -241,11 +257,13 @@ export default function KokoroLivePlayer({
   initialVoice?: LiveVoiceId;
   onVoiceChange?: (voice: LiveVoiceId) => void;
   initialSpeed?: number;
+  onSpeedChange?: (speed: number) => void;
   initialOrigVol?: number;
   shareUrl?: string;
   showDebugMeta?: boolean;
   bgProgress?: { pct: number; done: number; total: number; reconnecting?: boolean } | null;
   onRetranslate?: (mode: "repair" | "force") => void;
+  canForceRetranslate?: boolean;
   retranslating?: boolean;
   autoPlay?: boolean;
 }) {
@@ -404,6 +422,7 @@ export default function KokoroLivePlayer({
 
   const stopActiveSources = useCallback(() => {
     stopGenRef.current += 1;
+    cancelNormalPiperJobs();
     for (const src of activeSrcsRef.current) {
       try {
         src.stop();
@@ -507,6 +526,7 @@ export default function KokoroLivePlayer({
             s: firstSpd.toFixed(2),
             t: truncateTtsText(cue.text, EDGE_MAX_CHARS),
             p: "1",
+            promote: "1",
           });
           void fetch(`/api/v1/dub/tts?${promoteQs.toString()}`).catch(() => {});
         }
@@ -516,7 +536,9 @@ export default function KokoroLivePlayer({
       /** Tổng hợp 1 câu ở tốc độ `speed` (WASM cục bộ nếu đã tải xong, còn lại dùng server native C++ / Edge TTS) */
       const synthAt = async (speed: number): Promise<AudioBuffer | null> => {
         if (engKey && stateRef.current.localWasmReady) {
-          const synth = await synthesizePiper(cue.text, engKey, speed);
+          const synth = await synthesizePiper(cue.text, engKey, speed, {
+            priority: urgent ? "urgent" : "normal",
+          });
           setLastSynthMs(synth.synthMs);
           if (!synth.pcm.length) return null;
           const ctx = getAudioCtx();
@@ -537,7 +559,7 @@ export default function KokoroLivePlayer({
         let lastErr: unknown = null;
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
-            res = await fetch(url);
+            res = await fetchWithTimeout(url, TTS_FETCH_TIMEOUT_MS);
             if (res.ok || (res.status !== 502 && res.status !== 503 && res.status !== 504)) break;
           } catch (e) {
             lastErr = e;
@@ -587,12 +609,21 @@ export default function KokoroLivePlayer({
   const prefetchAfter = useCallback(
     (startIdx: number, vId: LiveVoiceId, spd: number) => {
       const list = stateRef.current.cues;
-      const isPiper = getPiperVoiceKey(vId) !== null && !stateRef.current.localWasmReady;
-      const count = isPiper ? PREFETCH_PIPER : PREFETCH_EDGE;
+      const engKey = getPiperVoiceKey(vId);
+      const usingLocalWasmEngine = engKey !== null && stateRef.current.localWasmReady;
+      const isServerPiper = engKey !== null && !stateRef.current.localWasmReady;
+      const count = usingLocalWasmEngine ? 2 : isServerPiper ? PREFETCH_PIPER : PREFETCH_EDGE;
       const endIdx = Math.min(list.length - 1, startIdx + count - 1);
       if (startIdx > endIdx) return;
 
-      if (isPiper) {
+      if (usingLocalWasmEngine) {
+        void (async () => {
+          for (let k = startIdx; k <= endIdx; k++) {
+            if (stateRef.current.voiceId !== vId) return;
+            await getCueBuffer(k, vId, spd, false);
+          }
+        })();
+      } else if (isServerPiper) {
         let nextIdx = startIdx;
         const worker = async () => {
           while (nextIdx <= endIdx) {
@@ -613,38 +644,73 @@ export default function KokoroLivePlayer({
     [getCueBuffer],
   );
 
-  // Phát câu hiện tại & prefetch song song ngay lập tức qua server C++; nếu chọn giọng trình duyệt thì tải ngầm WASM để đọc offline về sau
+  // Tải xong câu hiện tại (urgent) trước rồi mới prefetch các câu tiếp theo
   useEffect(() => {
     let active = true;
     const start = Math.max(0, stateRef.current.activeCueIdx);
     const spd = stateRef.current.speed;
     if (start < cues.length) {
-      void getCueBuffer(start, voiceId, spd, true);
-      prefetchAfter(start + 1, voiceId, spd);
+      void getCueBuffer(start, voiceId, spd, true).then(() => {
+        if (active && stateRef.current.voiceId === voiceId) {
+          prefetchAfter(start + 1, voiceId, spd);
+        }
+      });
     }
+    return () => {
+      active = false;
+    };
+  }, [voiceId, cues, getCueBuffer, prefetchAfter]);
 
-    if (!localEngineKey || readyEngines[localEngineKey]) {
-      return () => {
-        active = false;
-      };
-    }
-
-    ensurePiperLoaded(localEngineKey, (p) => {
-      if (active) setProgress(p);
-    })
-      .then(() => {
+  // Trì hoãn tải WASM (79.5 MB nếu chưa có trong Cache API) để không tranh băng thông với YouTube và audio mở đầu
+  useEffect(() => {
+    if (!localEngineKey || readyEngines[localEngineKey]) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    if (isPiperReady(localEngineKey)) {
+      queueMicrotask(() => {
         if (active) {
           setReadyEngines((prev) => (prev[localEngineKey] ? prev : { ...prev, [localEngineKey]: true }));
           stateRef.current.localWasmReady = true;
         }
-      })
-      .catch(() => {
-        // Không chặn hay báo lỗi nếu tải WASM nền thất bại vì server Piper C++ vẫn đang phát bình thường
       });
+      return () => {
+        active = false;
+      };
+    }
+    const startLoad = () => {
+      if (!active) return;
+      ensurePiperLoaded(localEngineKey, (p) => {
+        if (active) setProgress(p);
+      })
+        .then(() => {
+          if (active) {
+            setReadyEngines((prev) => (prev[localEngineKey] ? prev : { ...prev, [localEngineKey]: true }));
+            stateRef.current.localWasmReady = true;
+          }
+        })
+        .catch(() => {
+          // Không chặn hay báo lỗi nếu tải WASM nền thất bại vì server Piper C++ vẫn đang phát bình thường
+        });
+    };
+
+    void isPiperCachedLocally(localEngineKey).then((cached) => {
+      if (!active) return;
+      if (cached) {
+        timer = setTimeout(startLoad, 400);
+        return;
+      }
+      const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+      if (conn?.saveData || conn?.effectiveType === "2g" || conn?.effectiveType === "slow-2g") {
+        return;
+      }
+      timer = setTimeout(startLoad, 6000);
+    });
+
     return () => {
       active = false;
+      if (timer) clearTimeout(timer);
     };
-  }, [localEngineKey, voiceId, cues, readyEngines, getCueBuffer, prefetchAfter]);
+  }, [localEngineKey, readyEngines]);
 
   // Apply volume updates
   useEffect(() => {
@@ -1214,7 +1280,7 @@ export default function KokoroLivePlayer({
             <span>Lời thoại</span>
           </button>
 
-          {onRetranslate && (
+          {onRetranslate && canForceRetranslate && (
             <button
               type="button"
               className="btn btn-sm"
@@ -1464,7 +1530,11 @@ export default function KokoroLivePlayer({
                   max={1.4}
                   step={0.05}
                   value={speed}
-                  onChange={(e) => setSpeed(Number(e.target.value))}
+                  onChange={(e) => {
+                    const next = Number(e.target.value);
+                    setSpeed(next);
+                    onSpeedChange?.(next);
+                  }}
                   aria-label="Tốc độ giọng thuyết minh"
                   className="w-16"
                 />

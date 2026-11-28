@@ -137,8 +137,13 @@ function putEdgeMemCache(key: string, buf: Buffer) {
 }
 
 export function hasEdgeDubSpeech(voiceId: EdgeVoiceId, speed: number, text: string): boolean {
-  const file = cacheFileFor(voiceId, normalizeEdgeSpeed(speed), text.trim());
+  const file = cacheFileFor(voiceId, normalizeEdgeSpeed(speed), text.replace(/\s+/g, " ").trim());
   return memCache.has(file) || fs.existsSync(file);
+}
+
+export function isEdgeDubPending(voiceId: EdgeVoiceId, speed: number, text: string): boolean {
+  const file = cacheFileFor(voiceId, normalizeEdgeSpeed(speed), text.replace(/\s+/g, " ").trim());
+  return pending.has(file);
 }
 
 type PooledConn = {

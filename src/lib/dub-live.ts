@@ -173,7 +173,10 @@ function segmentsToCues(segments: Segment[]): DubCueInput[] {
   }));
 }
 
-/** Lưu bản thuyết minh đã hoàn tất vào cache dùng chung theo videoId (kể cả khi phụ đề do Chrome Extension lấy từ trình duyệt). */
+/**
+ * Lưu bản thuyết minh đã hoàn tất vào kho cache dùng chung theo `videoId`.
+ * Chỉ gọi với dữ liệu do server tự xác minh hoặc từ admin đã xác thực để tránh cache poisoning toàn hệ thống.
+ */
 export function saveCachedLiveDub(videoId: string, result: LiveDubResult): void {
   setCached(`${CACHE_PREFIX}${videoId}`, finalizeLiveDubResult(result), null);
 }

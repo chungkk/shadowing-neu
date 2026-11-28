@@ -55,6 +55,7 @@ async function DubPageContent() {
       channels={channels}
       initialChannelVideos={initialChannelVideos}
       isAdmin={isAdmin}
+      isSignedIn={Boolean(user)}
     />
   );
 }

@@ -2,8 +2,10 @@
   if (window.__hvnDubLoaded) return;
   window.__hvnDubLoaded = true;
 
+  const DEFAULT_API_BASE = "https://hallovn.de";
+
   const DEFAULT_SETTINGS = {
-    apiBase: "https://hallovn.de",
+    apiBase: DEFAULT_API_BASE,
     voiceId: "edge:vi-VN-NamMinhNeural",
     speed: 1.15,
     origVol: 25,
@@ -20,7 +22,17 @@
   const PIPER_PREFETCH_CONCURRENCY = 2;
   const MAX_QUEUE_LAG_SEC = 2.2;
   const EDGE_MAX_CHARS = 600;
+  const TTS_FETCH_TIMEOUT_MS = 12_000;
   const BG_RECONNECT_DELAYS_MS = [2000, 3500, 5000];
+
+  function makeTimeoutSignal(ms) {
+    if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+      return { signal: AbortSignal.timeout(ms), clear: () => {} };
+    }
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), ms);
+    return { signal: ac.signal, clear: () => clearTimeout(timer) };
+  }
 
   const state = {
     settings: { ...DEFAULT_SETTINGS },
@@ -53,6 +65,7 @@
     bufCache: new Map(),
     inflightTts: new Map(),
     directTtsDisabled: false,
+    directTtsFailCount: 0,
     lastSpokenIdx: -1,
     lastVideoTime: 0,
     lastPollWall: 0,
@@ -376,30 +389,40 @@
 
   async function fetchTtsBuffer(text, voiceId, speed, urgent = false) {
     const cleanText = truncateTtsText(text, EDGE_MAX_CHARS);
-    if (!state.directTtsDisabled) {
-      try {
-        const qs = new URLSearchParams({
-          v: String(voiceId),
-          s: Number(speed).toFixed(2),
-          t: cleanText,
-        });
-        if (urgent) qs.set("p", "1");
-        const url = `${state.settings.apiBase}/api/v1/dub/tts?${qs.toString()}`;
-        let res = null;
-        for (let attempt = 0; attempt < 2; attempt++) {
-          res = await fetch(url, { mode: "cors", credentials: "omit" });
+    if (!state.directTtsDisabled && isYouTubeHost()) {
+      const qs = new URLSearchParams({
+        v: String(voiceId),
+        s: Number(speed).toFixed(2),
+        t: cleanText,
+      });
+      if (urgent) qs.set("p", "1");
+      const url = `${state.settings.apiBase}/api/v1/dub/tts?${qs.toString()}`;
+
+      let res = null;
+      let sawNetworkErr = false;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const tSig = makeTimeoutSignal(TTS_FETCH_TIMEOUT_MS);
+        try {
+          res = await fetch(url, { mode: "cors", credentials: "omit", signal: tSig.signal });
           if (res.ok || (res.status !== 502 && res.status !== 503 && res.status !== 504)) break;
-          if (attempt === 0) await new Promise((r) => setTimeout(r, 150));
+        } catch {
+          sawNetworkErr = true;
+          res = null;
+        } finally {
+          tSig.clear();
         }
-        if (res && res.ok) {
-          const ab = await res.arrayBuffer();
-          return decodeAudioFast(getAudioCtx(), ab);
-        }
-        // Nếu 429 (khách vượt hạn mức cần Bearer token) hoặc lỗi CORS/server → tắt direct cho phiên này để qua background
-        if (res && (res.status === 429 || res.status === 401 || res.status === 403)) {
-          state.directTtsDisabled = true;
-        }
-      } catch {
+        if (attempt === 0) await new Promise((r) => setTimeout(r, 150));
+      }
+
+      if (res && res.ok) {
+        state.directTtsFailCount = 0;
+        const ab = await res.arrayBuffer();
+        return decodeAudioFast(getAudioCtx(), ab);
+      }
+      // Nếu 429/401/403 (cần Bearer token qua background) hoặc lỗi mạng/CORS liên tiếp >= 3 lần → chuyển sang background
+      if (res && (res.status === 429 || res.status === 401 || res.status === 403)) {
+        state.directTtsDisabled = true;
+      } else if (!res && sawNetworkErr && ++state.directTtsFailCount >= 3) {
         state.directTtsDisabled = true;
       }
     }
@@ -447,12 +470,13 @@
     if (existing) {
       // Nếu câu đang chờ từ prefetch nay thành câu cần đọc ngay → báo server ưu tiên đúng mức tốc độ firstSpd
       if (urgent && String(vId).startsWith("piper:")) {
-        if (!state.directTtsDisabled) {
+        if (!state.directTtsDisabled && isYouTubeHost()) {
           const promoteQs = new URLSearchParams({
             v: String(vId),
             s: firstSpd.toFixed(2),
             t: truncateTtsText(cue.text, EDGE_MAX_CHARS),
             p: "1",
+            promote: "1",
           });
           void fetch(`${state.settings.apiBase}/api/v1/dub/tts?${promoteQs.toString()}`, {
             mode: "cors",
@@ -461,11 +485,10 @@
         } else {
           void chrome.runtime
             .sendMessage({
-              type: "hvn:tts",
+              type: "hvn:tts-promote",
               text: truncateTtsText(cue.text, EDGE_MAX_CHARS),
               voiceId: vId,
               speed: firstSpd,
-              urgent: true,
             })
             .catch(() => {});
         }
@@ -995,7 +1018,7 @@
       const timer = setTimeout(() => done(null), timeoutMs);
       set.add(done);
       try {
-        window.postMessage({ source: "hvn-content", type: "trigger-yt-subs", videoId: ytId }, "*");
+        window.postMessage({ source: "hvn-content", type: "trigger-yt-subs", videoId: ytId }, location.origin);
       } catch {
         done(null);
       }
@@ -1290,11 +1313,11 @@
       renderHud();
 
       void (async () => {
-        prefetchAfter(start + 1, state.settings.voiceId, state.settings.speed);
         if (targetCue && !targetCue.pending && targetCue.text?.trim()) {
           await getCueBuffer(start, state.settings.voiceId, state.settings.speed, { urgent: true });
         }
         if (state.streamRunId !== runId || !state.enabled) return;
+        prefetchAfter(start + 1, state.settings.voiceId, state.settings.speed);
         audioActivated = true;
         activatingAudio = false;
         state.loading = false;
@@ -1456,6 +1479,7 @@
           ...payload,
           voiceId: state.settings.voiceId,
           speed: state.settings.speed,
+          playbackRate: state.video ? state.video.playbackRate || 1 : 1,
           startMs: state.video ? Math.round(state.video.currentTime * 1000) : 0,
         },
       });
@@ -1914,7 +1938,7 @@
   // ---------------- Settings & Popup RPC ----------------
 
   chrome.storage.sync.get(DEFAULT_SETTINGS, (items) => {
-    state.settings = { ...DEFAULT_SETTINGS, ...items };
+    state.settings = { ...DEFAULT_SETTINGS, ...items, apiBase: DEFAULT_API_BASE };
     applyVolumes();
   });
 
@@ -1922,7 +1946,7 @@
     if (area !== "sync") return;
     let voiceChanged = false;
     for (const [k, { newValue }] of Object.entries(changes)) {
-      if (k in DEFAULT_SETTINGS && newValue !== undefined) {
+      if (k !== "apiBase" && k in DEFAULT_SETTINGS && newValue !== undefined) {
         if (k === "voiceId" && state.settings.voiceId !== newValue) voiceChanged = true;
         state.settings[k] = newValue;
       }

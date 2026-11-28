@@ -32,6 +32,7 @@ async function getConfig() {
 }
 
 const MAX_BG_TTS_CACHE = 48;
+const TTS_FETCH_TIMEOUT_MS = 12_000;
 const bgTtsCache = new Map();
 const bgTtsInflight = new Map();
 
@@ -166,7 +167,7 @@ chrome.runtime.onConnect.addListener((port) => {
 });
 
 // One-shot RPC cho TTS MP3 và đăng nhập/đăng xuất HalloVN
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || typeof msg.type !== "string") return false;
 
   if (msg.type === "hvn:tts") {
@@ -193,16 +194,22 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
         if (msg.urgent) qs.set("p", "1");
         const url = `${settings.apiBase}/api/v1/dub/tts?${qs.toString()}`;
 
-        // Nếu chưa có task inflight hoặc là urgent Piper (để thúc ưu tiên hàng đợi trên server)
+        // Nếu chưa có task inflight hoặc là urgent Piper (để thúc ưu tiên hàng đợi trên server không cần tải lại WAV)
         let job = bgTtsInflight.get(cacheKey);
-        if (!job || (msg.urgent && voice.startsWith("piper:"))) {
+        if (!job) {
           const runFetch = async () => {
-            const opts = { headers: authHeaders(authToken) };
+            const opts = {
+              headers: authHeaders(authToken),
+              signal: AbortSignal.timeout(TTS_FETCH_TIMEOUT_MS),
+            };
             let res = null;
             let lastErr = null;
             for (let attempt = 0; attempt < 2; attempt++) {
               try {
-                res = await fetch(url, opts);
+                res = await fetch(url, {
+                  ...opts,
+                  signal: AbortSignal.timeout(TTS_FETCH_TIMEOUT_MS),
+                });
                 if (res.ok || (res.status !== 502 && res.status !== 503 && res.status !== 504)) break;
               } catch (e) {
                 lastErr = e;
@@ -221,13 +228,15 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
             putBgTtsCache(cacheKey, b64);
             return b64;
           };
-          if (!job) {
-            job = runFetch().finally(() => bgTtsInflight.delete(cacheKey));
-            bgTtsInflight.set(cacheKey, job);
-          } else {
-            // Chạy song song request urgent để server promote job trong queue nhưng vẫn dùng chung kết quả đầu về
-            void runFetch().catch(() => {});
-          }
+          job = runFetch().finally(() => bgTtsInflight.delete(cacheKey));
+          bgTtsInflight.set(cacheKey, job);
+        } else if (msg.urgent && voice.startsWith("piper:")) {
+          qs.set("p", "1");
+          qs.set("promote", "1");
+          void fetch(`${settings.apiBase}/api/v1/dub/tts?${qs.toString()}`, {
+            headers: authHeaders(authToken),
+            signal: AbortSignal.timeout(4000),
+          }).catch(() => {});
         }
 
         const base64 = await job;
@@ -239,7 +248,35 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     return true;
   }
 
+  if (msg.type === "hvn:tts-promote") {
+    (async () => {
+      try {
+        const { settings, authToken } = await getConfig();
+        const voice = String(msg.voiceId || settings.voiceId);
+        if (!voice.startsWith("piper:")) {
+          sendResponse({ ok: true });
+          return;
+        }
+        const spdStr = Number(msg.speed || settings.speed).toFixed(2);
+        const text = String(msg.text || "").slice(0, 600);
+        const qs = new URLSearchParams({ v: voice, s: spdStr, t: text, p: "1", promote: "1" });
+        await fetch(`${settings.apiBase}/api/v1/dub/tts?${qs.toString()}`, {
+          headers: authHeaders(authToken),
+          signal: AbortSignal.timeout(4000),
+        }).catch(() => {});
+        sendResponse({ ok: true });
+      } catch {
+        sendResponse({ ok: false });
+      }
+    })();
+    return true;
+  }
+
   if (msg.type === "hvn:login") {
+    if (sender?.tab) {
+      sendResponse({ ok: false, error: "Forbidden" });
+      return false;
+    }
     (async () => {
       try {
         const { settings } = await getConfig();
@@ -263,12 +300,23 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   }
 
   if (msg.type === "hvn:logout") {
+    if (sender?.tab) {
+      sendResponse({ ok: false, error: "Forbidden" });
+      return false;
+    }
     chrome.storage.local.remove(["authToken", "authUser"], () => sendResponse({ ok: true }));
     return true;
   }
 
   if (msg.type === "hvn:get-config") {
-    getConfig().then((cfg) => sendResponse({ ok: true, ...cfg }));
+    getConfig().then((cfg) =>
+      sendResponse({
+        ok: true,
+        settings: cfg.settings,
+        authUser: cfg.authUser,
+        signedIn: Boolean(cfg.authToken),
+      }),
+    );
     return true;
   }
 

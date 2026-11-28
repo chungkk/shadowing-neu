@@ -43,6 +43,12 @@ const KOKORO_DIR = path.join(TTS_DIR, "kokoro");
 
 export type PiperPriority = "urgent" | "normal";
 
+export class PiperBusyError extends Error {}
+
+const MAX_URGENT_QUEUE = 16;
+const MAX_NORMAL_QUEUE = 24;
+const PREWARM_QUEUE_SOFT_LIMIT = 8;
+
 type QueuedPiperJob = {
   key: string;
   priority: PiperPriority;
@@ -142,8 +148,17 @@ function cacheFileFor(voiceId: ServerPiperVoiceId, speed: number, text: string):
 }
 
 export function hasPiperDubSpeech(voiceId: ServerPiperVoiceId, speed: number, text: string): boolean {
-  const file = cacheFileFor(voiceId, normalizeEdgeSpeed(speed), text.trim());
+  const file = cacheFileFor(voiceId, normalizeEdgeSpeed(speed), text.replace(/\s+/g, " ").trim());
   return state.memCache.has(file) || fs.existsSync(file);
+}
+
+export function isPiperDubPending(voiceId: ServerPiperVoiceId, speed: number, text: string): boolean {
+  const file = cacheFileFor(voiceId, normalizeEdgeSpeed(speed), text.replace(/\s+/g, " ").trim());
+  return state.pending.has(file);
+}
+
+export function canAcceptPiperPrewarm(): boolean {
+  return state.urgentQueue.length + state.normalQueue.length < PREWARM_QUEUE_SOFT_LIMIT;
 }
 
 async function ensureAssetOnDisk(localPath: string, remoteUrl: string): Promise<string> {
@@ -382,12 +397,27 @@ async function runInferenceOnce(voiceId: ServerPiperVoiceId, text: string, speed
   return pcmToWav(merged, PIPER_SAMPLE_RATE);
 }
 
+function pruneAbortedJobs(queue: QueuedPiperJob[]): void {
+  for (let i = queue.length - 1; i >= 0; i--) {
+    const job = queue[i];
+    if (job.signal?.aborted) {
+      queue.splice(i, 1);
+      job.reject(new Error("Đã huỷ yêu cầu giọng đọc."));
+    }
+  }
+}
+
 function enqueueInference(
   key: string,
   priority: PiperPriority,
   signal: AbortSignal | undefined,
   run: () => Promise<Buffer>,
 ): Promise<Buffer> {
+  pruneAbortedJobs(state.urgentQueue);
+  pruneAbortedJobs(state.normalQueue);
+  if (priority === "urgent" ? state.urgentQueue.length >= MAX_URGENT_QUEUE : state.normalQueue.length >= MAX_NORMAL_QUEUE) {
+    return Promise.reject(new PiperBusyError("Máy chủ giọng đọc đang bận, vui lòng thử lại sau giây lát."));
+  }
   return new Promise<Buffer>((resolve, reject) => {
     const item: QueuedPiperJob = { key, priority, signal, run, resolve, reject };
     if (priority === "urgent") state.urgentQueue.push(item);
@@ -396,13 +426,19 @@ function enqueueInference(
   });
 }
 
-function promoteQueuedPiperJob(key: string, signal?: AbortSignal) {
+function promoteQueuedPiperJob(key: string): boolean {
   const idx = state.normalQueue.findIndex((j) => j.key === key);
-  if (idx === -1) return;
+  if (idx === -1) return false;
   const [job] = state.normalQueue.splice(idx, 1);
   job.priority = "urgent";
-  job.signal = signal;
   state.urgentQueue.push(job);
+  return true;
+}
+
+export function promotePiperDub(voiceId: ServerPiperVoiceId, speed: number, text: string): boolean {
+  const clean = text.replace(/\s+/g, " ").trim();
+  const file = cacheFileFor(voiceId, normalizeEdgeSpeed(speed), clean);
+  return promoteQueuedPiperJob(file);
 }
 
 async function writePiperDiskCacheAsync(file: string, wav: Buffer): Promise<void> {
@@ -446,7 +482,7 @@ export async function synthesizePiperDub(
 
   let job = state.pending.get(file);
   if (job) {
-    if (priority === "urgent") promoteQueuedPiperJob(file, opts?.signal);
+    if (priority === "urgent") promoteQueuedPiperJob(file);
     return job;
   }
 

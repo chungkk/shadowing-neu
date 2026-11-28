@@ -24,7 +24,7 @@
     const payload = { ...meta, text };
     captured.set(meta.videoId, payload);
     try {
-      window.postMessage({ source: "hvn-yt-hook", type: "timedtext", ...payload }, "*");
+      window.postMessage({ source: "hvn-yt-hook", type: "timedtext", ...payload }, location.origin);
     } catch {}
   }
 
@@ -123,7 +123,7 @@
     const channel = String(playerResp?.videoDetails?.author || "").trim();
     const description = String(playerResp?.videoDetails?.shortDescription || "").slice(0, 1500);
     try {
-      window.postMessage({ source: "hvn-yt-hook", type: "player-meta", videoId, title, channel, description }, "*");
+      window.postMessage({ source: "hvn-yt-hook", type: "player-meta", videoId, title, channel, description }, location.origin);
     } catch {}
 
     // Nếu đã bắt sẵn trong bộ nhớ → trả ngay lập tức
@@ -132,7 +132,7 @@
       try {
         window.postMessage(
           { source: "hvn-yt-hook", type: "timedtext", ...hit, title, channel, description },
-          "*",
+          location.origin,
         );
       } catch {}
       return;

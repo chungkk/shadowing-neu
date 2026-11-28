@@ -39,13 +39,24 @@ export type KokoroProgress = {
 type OrtModule = typeof import("onnxruntime-web");
 type OrtSession = import("onnxruntime-web").InferenceSession;
 
+export type PiperSynthPriority = "urgent" | "normal";
+
+type QueuedWasmSynth = {
+  priority: PiperSynthPriority;
+  run: () => Promise<{ pcm: Float32Array; sampleRate: number; synthMs: number }>;
+  resolve: (val: { pcm: Float32Array; sampleRate: number; synthMs: number }) => void;
+  reject: (err: unknown) => void;
+};
+
 let ortMod: OrtModule | null = null;
 let dictionary: SeaDictionary | null = null;
 const piperSessions = new Map<PiperVoiceKey, OrtSession>();
 const piperLoading = new Map<PiperVoiceKey, Promise<void>>();
 const piperListeners = new Map<PiperVoiceKey, Set<(p: KokoroProgress) => void>>();
 const piperLastProgress = new Map<PiperVoiceKey, KokoroProgress>();
-let runChain: Promise<unknown> = Promise.resolve();
+const wasmUrgentQueue: QueuedWasmSynth[] = [];
+const wasmNormalQueue: QueuedWasmSynth[] = [];
+let wasmDraining = false;
 
 async function fetchWithCache(
   url: string,
@@ -109,6 +120,20 @@ async function fetchWithCache(
 
 export function isPiperReady(voiceKey: PiperVoiceKey): boolean {
   return Boolean(piperSessions.has(voiceKey) && dictionary && ortMod);
+}
+
+export async function isPiperCachedLocally(voiceKey: PiperVoiceKey): Promise<boolean> {
+  if (typeof caches === "undefined") return false;
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    const modelHit = await cache.match(PIPER_MODELS[voiceKey].url);
+    if (!modelHit || !modelHit.ok) return false;
+    if (dictionary) return true;
+    const dictHit = await cache.match(DICT_URL);
+    return Boolean(dictHit && dictHit.ok);
+  } catch {
+    return false;
+  }
 }
 
 export async function ensurePiperLoaded(
@@ -249,6 +274,39 @@ function trimSilenceAndFade(pcm: Float32Array, sr: number): Float32Array {
   return out;
 }
 
+async function drainWasmQueue(): Promise<void> {
+  if (wasmDraining) return;
+  wasmDraining = true;
+  try {
+    while (wasmUrgentQueue.length || wasmNormalQueue.length) {
+      const next = wasmUrgentQueue.shift() ?? wasmNormalQueue.shift();
+      if (!next) continue;
+      // Nhường event loop để UI không bị khựng khi tổng hợp WASM trên main thread
+      await new Promise((r) => setTimeout(r, 0));
+      try {
+        next.resolve(await next.run());
+      } catch (e) {
+        next.reject(e);
+      }
+    }
+  } finally {
+    wasmDraining = false;
+    if (wasmUrgentQueue.length || wasmNormalQueue.length) {
+      void drainWasmQueue();
+    }
+  }
+}
+
+/** Huỷ các câu prefetch bình thường đang chờ trong hàng đợi WASM khi người dùng tua hoặc đổi giọng. */
+export function cancelNormalPiperJobs(): void {
+  while (wasmNormalQueue.length) {
+    const item = wasmNormalQueue.shift();
+    if (item) {
+      item.resolve({ pcm: new Float32Array(0), sampleRate: PIPER_SAMPLE_RATE, synthMs: 0 });
+    }
+  }
+}
+
 /**
  * Synthesize Vietnamese text locally in browser WASM using a distilled Piper VITS voice
  * trained on SEA-G2P phoneme IDs (BOS=178, PAD=0 interspersed, EOS=179).
@@ -257,61 +315,72 @@ export function synthesizePiper(
   text: string,
   voiceKey: PiperVoiceKey,
   speed = 1.15,
+  opts?: { priority?: PiperSynthPriority },
 ): Promise<{ pcm: Float32Array; sampleRate: number; synthMs: number }> {
-  const job = runChain.then(async () => {
-    const sess = piperSessions.get(voiceKey);
-    if (!sess || !dictionary || !ortMod) throw new Error("Giọng đọc trình duyệt chưa được nạp.");
-    const clean = text.trim();
-    if (!clean) return { pcm: new Float32Array(0), sampleRate: PIPER_SAMPLE_RATE, synthMs: 0 };
+  const priority: PiperSynthPriority = opts?.priority ?? "normal";
+  return new Promise((resolve, reject) => {
+    const item: QueuedWasmSynth = {
+      priority,
+      resolve,
+      reject,
+      run: async () => {
+        const sess = piperSessions.get(voiceKey);
+        if (!sess || !dictionary || !ortMod) throw new Error("Giọng đọc trình duyệt chưa được nạp.");
+        const clean = text.trim();
+        if (!clean) return { pcm: new Float32Array(0), sampleRate: PIPER_SAMPLE_RATE, synthMs: 0 };
 
-    const t0 = performance.now();
-    const { chunks } = phonemizeChunks(clean, dictionary, config.vocab, {
-      enableGerman: Boolean(PIPER_MODELS[voiceKey].enableGerman),
-    });
-    const parts: Float32Array[] = [];
-    let totalLen = 0;
-    const clampedSpeed = Math.min(1.5, Math.max(0.75, speed));
-    const lengthScale = 1.0 / clampedSpeed;
+        const t0 = performance.now();
+        const { chunks } = phonemizeChunks(clean, dictionary, config.vocab, {
+          enableGerman: Boolean(PIPER_MODELS[voiceKey].enableGerman),
+        });
+        const parts: Float32Array[] = [];
+        let totalLen = 0;
+        const clampedSpeed = Math.min(1.5, Math.max(0.75, speed));
+        const lengthScale = 1.0 / clampedSpeed;
 
-    for (const chunk of chunks) {
-      const inner = chunk.tokens.filter((tok) => tok > 0);
-      if (!inner.length) continue;
+        for (let ci = 0; ci < chunks.length; ci++) {
+          const inner = chunks[ci].tokens.filter((tok) => tok > 0);
+          if (!inner.length) continue;
 
-      const ids = new BigInt64Array(inner.length * 2 + 3);
-      const pad = BigInt(0);
-      ids[0] = BigInt(178);
-      ids[1] = pad;
-      for (let i = 0; i < inner.length; i++) {
-        ids[2 + i * 2] = BigInt(inner[i]);
-        ids[3 + i * 2] = pad;
-      }
-      ids[ids.length - 1] = BigInt(179);
+          if (ci > 0) await new Promise((r) => setTimeout(r, 0));
 
-      const feeds = {
-        input: new ortMod.Tensor("int64", ids, [1, ids.length]),
-        input_lengths: new ortMod.Tensor("int64", BigInt64Array.of(BigInt(ids.length)), [1]),
-        scales: new ortMod.Tensor("float32", new Float32Array([0.667, lengthScale, 0.8]), [3]),
-      };
-      const out = await sess.run(feeds);
-      const raw = out.output?.data as Float32Array | undefined;
-      if (raw && raw.length) {
-        const trimmed = trimSilenceAndFade(raw, PIPER_SAMPLE_RATE);
-        if (trimmed.length) {
-          parts.push(trimmed);
-          totalLen += trimmed.length;
+          const ids = new BigInt64Array(inner.length * 2 + 3);
+          const pad = BigInt(0);
+          ids[0] = BigInt(178);
+          ids[1] = pad;
+          for (let i = 0; i < inner.length; i++) {
+            ids[2 + i * 2] = BigInt(inner[i]);
+            ids[3 + i * 2] = pad;
+          }
+          ids[ids.length - 1] = BigInt(179);
+
+          const feeds = {
+            input: new ortMod.Tensor("int64", ids, [1, ids.length]),
+            input_lengths: new ortMod.Tensor("int64", BigInt64Array.of(BigInt(ids.length)), [1]),
+            scales: new ortMod.Tensor("float32", new Float32Array([0.667, lengthScale, 0.8]), [3]),
+          };
+          const out = await sess.run(feeds);
+          const raw = out.output?.data as Float32Array | undefined;
+          if (raw && raw.length) {
+            const trimmed = trimSilenceAndFade(raw, PIPER_SAMPLE_RATE);
+            if (trimmed.length) {
+              parts.push(trimmed);
+              totalLen += trimmed.length;
+            }
+          }
         }
-      }
-    }
 
-    const merged = new Float32Array(totalLen);
-    let pos = 0;
-    for (const p of parts) {
-      merged.set(p, pos);
-      pos += p.length;
-    }
-    return { pcm: merged, sampleRate: PIPER_SAMPLE_RATE, synthMs: Math.round(performance.now() - t0) };
+        const merged = new Float32Array(totalLen);
+        let pos = 0;
+        for (const p of parts) {
+          merged.set(p, pos);
+          pos += p.length;
+        }
+        return { pcm: merged, sampleRate: PIPER_SAMPLE_RATE, synthMs: Math.round(performance.now() - t0) };
+      },
+    };
+    if (priority === "urgent") wasmUrgentQueue.push(item);
+    else wasmNormalQueue.push(item);
+    void drainWasmQueue();
   });
-
-  runChain = job.catch(() => {});
-  return job;
 }

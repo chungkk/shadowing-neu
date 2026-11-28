@@ -9,6 +9,8 @@ const DEFAULT_SETTINGS = {
   autoNextYouTube: false,
 };
 
+const MAX_SUB_FILE_BYTES = 2 * 1024 * 1024;
+
 const $ = (id) => document.getElementById(id);
 let activeTabId = null;
 
@@ -208,6 +210,10 @@ async function init() {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file || !activeTabId) return;
+    if (file.size > MAX_SUB_FILE_BYTES) {
+      showError("File phụ đề quá lớn (tối đa 2 MB).");
+      return;
+    }
     const text = await file.text();
     try {
       const res = await chrome.tabs.sendMessage(activeTabId, { type: "hvn:dub-custom-sub", subtitleText: text });

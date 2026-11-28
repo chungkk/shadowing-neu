@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { body, fail, str } from "@/lib/api";
+import { fail, str } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
 import { getCached, setCached } from "@/lib/db";
 import { cleanDubCues, mergeDubCues, type DubCue, type DubCueInput } from "@/lib/dub";
@@ -39,13 +39,54 @@ type TranslateCuesBody = {
   voiceId?: unknown;
   voice?: unknown;
   speed?: unknown;
+  playbackRate?: unknown;
   startMs?: unknown;
 };
 
 const CACHE_PREFIX = "dub:ext:v2:";
+const EXT_CACHE_TTL_MS = 30 * 24 * 3600_000;
+const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const VI_UNIQUE = /[ăâđêôơưảãạằắẳẵặầấẩẫậẻẽẹềếểễệỉĩịỏõọồốổỗộờớởỡợủũụừứửữựỳỷỹỵ]/gi;
 const gd = globalThis as unknown as { __dubExtFlights?: Map<string, FlightEntry> };
 const inflight = (gd.__dubExtFlights ??= new Map());
+
+async function readJsonBodyWithLimit<T extends object>(
+  req: Request,
+  maxBytes: number,
+): Promise<{ data: Partial<T>; tooLarge: boolean }> {
+  const lenHeader = Number(req.headers.get("content-length"));
+  if (Number.isFinite(lenHeader) && lenHeader > maxBytes) {
+    return { data: {}, tooLarge: true };
+  }
+  if (!req.body) return { data: {}, tooLarge: false };
+
+  const reader = req.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (!value) continue;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => {});
+      return { data: {}, tooLarge: true };
+    }
+    chunks.push(value);
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    const data = JSON.parse(new TextDecoder().decode(merged));
+    return { data: data && typeof data === "object" ? (data as Partial<T>) : {}, tooLarge: false };
+  } catch {
+    return { data: {}, tooLarge: false };
+  }
+}
 
 function looksVi(cues: DubCue[]): boolean {
   const sample = cues
@@ -105,29 +146,48 @@ export async function POST(req: Request) {
     new URL(req.url).searchParams.get("stream") === "1" ||
     (req.headers.get("accept") ?? "").includes("application/x-ndjson");
 
-  const b = await body<TranslateCuesBody>(req);
+  const { data: b, tooLarge } = await readJsonBodyWithLimit<TranslateCuesBody>(req, MAX_BODY_BYTES);
+  if (tooLarge) return fail("Dữ liệu phụ đề quá lớn (tối đa 2 MB).", 413);
   const reqVoice = str(b.voiceId).trim() || str(b.voice).trim();
   const reqSpeed = normalizeEdgeSpeed(Number(b.speed ?? 1.15));
+  const reqPlaybackRate = Number.isFinite(Number(b.playbackRate)) ? Number(b.playbackRate) : 1;
   const reqStartMs = Number.isFinite(Number(b.startMs)) ? Math.max(0, Number(b.startMs)) : 0;
-  if (isServerPiperVoice(reqVoice)) warmPiperVoice(reqVoice);
-  else if (isEdgeVoice(reqVoice)) warmEdgeSocket(2);
   const ytVideoId = extractVideoId(str(b.videoId).trim());
   const title = str(b.title).trim().slice(0, 200) || ytVideoId || "Video";
   const channel = str(b.channel).trim().slice(0, 120);
   const description = str(b.description).trim().slice(0, 1500);
   const rawLang = (str(b.sourceLang).trim() || "auto").toLowerCase().slice(0, 16);
 
+  const user = await getCurrentUser();
+  const isAdmin = user?.role === "admin";
+  const ip = isAdmin || user ? "" : await clientIp();
+  const prewarmQuotaKey = isAdmin ? null : user ? `u:${user.id}` : `ip:${ip}`;
+
+  let warmedVoice = false;
+  const triggerWarmup = () => {
+    if (warmedVoice) return;
+    warmedVoice = true;
+    if (!isAdmin && !allow(`dubwarm:${prewarmQuotaKey}`, user ? 30 : 12, 10 * 60_000)) return;
+    if (isServerPiperVoice(reqVoice)) warmPiperVoice(reqVoice);
+    else if (isEdgeVoice(reqVoice)) warmEdgeSocket(2);
+  };
+
   let prewarmed = false;
   const triggerPrewarm = (cues: LiveDubCue[]) => {
     if (prewarmed || !reqVoice || !cues.length) return;
     prewarmed = true;
-    prewarmDubAudio(cues, reqVoice, reqSpeed, reqStartMs);
+    prewarmDubAudio(cues, reqVoice, reqSpeed, reqStartMs, {
+      quotaKey: prewarmQuotaKey,
+      isAuthed: Boolean(user),
+      playbackRate: reqPlaybackRate,
+    });
   };
 
   // Nếu là video YouTube đã có sẵn trong kho cache chung → trả về ngay tức thì (0ms, không trừ hạn mức)
   if (ytVideoId) {
     const ytHit = getCachedLiveDub(ytVideoId);
     if (ytHit) {
+      triggerWarmup();
       triggerPrewarm(ytHit.cues);
       if (wantStream) {
         return streamPrepareResponse(async (emit) => {
@@ -139,6 +199,7 @@ export async function POST(req: Request) {
     }
     // Nếu video YouTube này đang được luồng chính prepareLiveDub xử lý → nghe chung luôn để tránh dịch trùng 2 lần
     if (isLiveDubInflight(ytVideoId)) {
+      triggerWarmup();
       if (wantStream) {
         return streamPrepareResponse(async (emit, emitEvent) => {
           const res = await prepareLiveDub(ytVideoId, {
@@ -164,9 +225,8 @@ export async function POST(req: Request) {
 
   const rawCues = cleanDubCues(parseRawCues(b.cues));
   if (!rawCues.length) return fail("Không tìm thấy phụ đề hợp lệ để thuyết minh.");
+  triggerWarmup();
 
-  const user = await getCurrentUser();
-  const isAdmin = user?.role === "admin";
   const maxCues = isAdmin ? 2500 : 1800;
 
   const hash = createHash("sha1")
@@ -189,7 +249,7 @@ export async function POST(req: Request) {
   }
 
   if (!isAdmin && !inflight.has(cacheKey) && !staleForRepair) {
-    const key = user ? `u:${user.id}` : `ip:${await clientIp()}`;
+    const key = user ? `u:${user.id}` : `ip:${ip}`;
     const ok10m = allow(`dub:10m:${key}`, user ? 15 : 5, 10 * 60_000);
     const okDay = allow(`dub:day:${key}`, user ? 60 : 15, 24 * 3600_000);
     if (!ok10m || !okDay) {
@@ -263,8 +323,7 @@ export async function POST(req: Request) {
           },
           { emitProgress, broadcast, entry },
         );
-        setCached(cacheKey, repaired, null);
-        if (ytVideoId) saveCachedLiveDub(ytVideoId, repaired);
+        setCached(cacheKey, repaired, EXT_CACHE_TTL_MS);
         emitProgress({ pct: 100, stage: "Hoàn tất!" });
         return repaired;
       }
@@ -383,10 +442,11 @@ export async function POST(req: Request) {
         style,
         cues,
       });
-      setCached(cacheKey, result, null);
+      setCached(cacheKey, result, EXT_CACHE_TTL_MS);
       triggerPrewarm(result.cues);
-      // Nếu là video YouTube → lưu luôn vào kho cache chung của /thuyet-minh để mở lại tức thì (kể cả video ARD/WDR/ZDF!)
-      if (ytVideoId) saveCachedLiveDub(ytVideoId, result);
+      // Chỉ admin đã xác thực mới được ghi phụ đề gửi từ client vào kho cache chung của /thuyet-minh
+      // (chống cache poisoning toàn hệ thống; người dùng extension thường vẫn hưởng cache 0ms theo hash nội dung `dub:ext:v2:`).
+      if (isAdmin && ytVideoId) saveCachedLiveDub(ytVideoId, result);
       emitProgress({ pct: 100, stage: "Hoàn tất!" });
       return result;
     })().finally(() => {

@@ -1,6 +1,20 @@
 import "server-only";
-import { EDGE_TTS_MAX_CHARS, isEdgeVoice, normalizeEdgeSpeed, synthesizeEdgeDub } from "./edge-tts";
-import { isServerPiperVoice, synthesizePiperDub } from "./piper-tts";
+import {
+  EDGE_TTS_MAX_CHARS,
+  hasEdgeDubSpeech,
+  isEdgeDubPending,
+  isEdgeVoice,
+  normalizeEdgeSpeed,
+  synthesizeEdgeDub,
+} from "./edge-tts";
+import {
+  canAcceptPiperPrewarm,
+  hasPiperDubSpeech,
+  isPiperDubPending,
+  isServerPiperVoice,
+  synthesizePiperDub,
+} from "./piper-tts";
+import { allow } from "./rate-limit";
 
 const MAX_FIT_SPEED = 1.45;
 
@@ -46,12 +60,19 @@ export function prewarmDubAudio(
   voiceId: string,
   speed = 1.15,
   startMs = 0,
+  opts?: { quotaKey?: string | null; isAuthed?: boolean; playbackRate?: number },
 ): void {
   const edgeVoice = isEdgeVoice(voiceId) ? voiceId : null;
   const piperVoice = !edgeVoice && isServerPiperVoice(voiceId) ? voiceId : null;
   if (!edgeVoice && !piperVoice) return;
   if (!cues.length) return;
+  if (piperVoice && !canAcceptPiperPrewarm()) return;
 
+  const rawRate = Number(opts?.playbackRate ?? 1);
+  const clampedRate = Math.min(2, Math.max(0.5, Number.isFinite(rawRate) ? rawRate : 1));
+  const rate = Math.round(clampedRate * 20) / 20;
+  const quotaKey = opts?.quotaKey === null ? null : opts?.quotaKey || "anon";
+  const isAuthed = Boolean(opts?.isAuthed);
   const baseIdx = Math.max(0, cues.findIndex((c) => startMs <= c.end_ms + 800));
   const limit = edgeVoice ? 4 : 3;
   let scheduled = 0;
@@ -59,19 +80,34 @@ export function prewarmDubAudio(
   for (let i = baseIdx; i < cues.length && scheduled < limit; i++) {
     const cue = cues[i];
     if (!cue || cue.pending) continue;
-    const text = truncateTtsText(cue.text);
+    const text = truncateTtsText(cue.text).replace(/\s+/g, " ").trim();
     if (!text) continue;
 
     const next = cues[i + 1];
-    const slotSec = next ? (next.start_ms - cue.start_ms) / 1000 - 0.1 : 0;
+    const slotSec = next ? (next.start_ms - cue.start_ms) / 1000 / rate - 0.1 : 0;
     const fitSpd = computeCueFitSpeed(text, speed, slotSec);
-    const priority = scheduled === 0 ? "urgent" : "normal";
+
+    const alreadyWarm = edgeVoice
+      ? hasEdgeDubSpeech(edgeVoice, fitSpd, text) || isEdgeDubPending(edgeVoice, fitSpd, text)
+      : hasPiperDubSpeech(piperVoice!, fitSpd, text) || isPiperDubPending(piperVoice!, fitSpd, text);
+    if (alreadyWarm) {
+      scheduled++;
+      continue;
+    }
+
+    if (quotaKey !== null) {
+      const okPrewarm = allow(`dubprewarm:${quotaKey}`, isAuthed ? 60 : 24, 10 * 60_000);
+      const okTts = allow(`dubtts:${quotaKey}`, isAuthed ? 900 : 400, 10 * 60_000);
+      if (!okPrewarm || !okTts) break;
+    }
+
+    if (piperVoice && !canAcceptPiperPrewarm()) break;
     scheduled++;
 
     if (edgeVoice) {
       void synthesizeEdgeDub(text, edgeVoice, fitSpd).catch(() => {});
     } else if (piperVoice) {
-      void synthesizePiperDub(text, piperVoice, fitSpd, { priority }).catch(() => {});
+      void synthesizePiperDub(text, piperVoice, fitSpd, { priority: "normal" }).catch(() => {});
     }
   }
 }
