@@ -309,6 +309,7 @@ export default function ShadowPlayer({
   // Sau khi seek, YouTube còn trả về vị trí cũ (vd. cuối câu vừa phát) một lúc trong khi tải → chỉ kiểm tra điểm dừng
   // khi đã thấy thời gian nằm trong câu mới (hoặc quá hạn chờ), tránh dừng ngay khiến phải bấm phát lần nữa
   const armAtRef = useRef<{ start: number; since: number } | null>(null);
+  const seekTargetRef = useRef<{ time: number; at: number } | null>(null);
   const repeatCountRef = useRef(0);
   const gapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -401,6 +402,7 @@ export default function ShadowPlayer({
       h.setRate(settings.rate);
       h.seek(s.start);
       armAtRef.current = { start: s.start, since: Date.now() };
+      seekTargetRef.current = null;
       // Chính tả luôn dừng sau mỗi câu
       stopAtRef.current = settings.mode === "free" && settings.practice !== "dictation" ? null : s.end;
       playingRef.current = true;
@@ -424,10 +426,57 @@ export default function ShadowPlayer({
     handleRef.current?.pause();
     stopAtRef.current = null;
     armAtRef.current = null;
+    seekTargetRef.current = null;
     clearGap();
     playingRef.current = false;
     setPlaying(false);
   }, [clearGap]);
+
+  /** Tua đoạn audio của câu hiện tại tiến / lùi `delta` giây (kẹp trong [s.start, s.end]) */
+  const seekBy = useCallback(
+    (delta: number) => {
+      const h = handleRef.current;
+      const { segments, settings, idx } = live.current;
+      const s = segments[idx];
+      if (!h || !s) return;
+      const now = Date.now();
+      const rawTime = h.getTime();
+      // Gõ ← / → liên tiếp khi YouTube chưa kịp cập nhật getTime → cộng dồn từ mốc vừa tua
+      const recent = seekTargetRef.current && (now - seekTargetRef.current.at < 450 || armAtRef.current !== null) ? seekTargetRef.current : null;
+      const base = recent ? recent.time : Math.min(s.end, Math.max(s.start, rawTime));
+      const target = Math.min(s.end, Math.max(s.start, base + delta));
+      // Giữ phím ở biên đầu/cuối câu → tránh gọi seek liên tục làm đứng tiếng
+      if (recent && Math.abs(target - recent.time) < 0.01 && now - recent.at < 150) return;
+
+      // Tua tới/vượt cuối câu → dừng tại cuối câu, không lọt sang câu sau
+      if (target >= s.end - 0.05) {
+        if (playingRef.current) {
+          h.seek(s.end);
+          pause();
+          seekTargetRef.current = { time: s.end, at: now };
+        }
+        return;
+      }
+
+      clearGap();
+      live.current.recorder.stopPlay();
+      if (!guestOpen(`${videoId}:${idx}`)) {
+        pause();
+        return;
+      }
+      markSeen(idx);
+      h.setRate(settings.rate);
+      h.seek(target);
+      seekTargetRef.current = { time: target, at: now };
+      // Chỉ chặn kiểm tra điểm dừng khi getTime() trước lúc tua ở cuối/ngoài câu (chưa kịp cập nhật về target)
+      armAtRef.current = rawTime >= s.end - 0.03 || rawTime < s.start - 0.5 ? { start: target, since: now } : null;
+      stopAtRef.current = settings.mode === "free" && settings.practice !== "dictation" ? null : s.end;
+      playingRef.current = true;
+      setPlaying(true);
+      h.play();
+    },
+    [clearGap, guestOpen, markSeen, pause, videoId],
+  );
 
   // Khi một câu phát xong: lặp lại / nghỉ để nói / sang câu tiếp
   const onSegmentEnd = useCallback(() => {
@@ -587,11 +636,14 @@ export default function ShadowPlayer({
       if (e.code === "Space" && (e.target as HTMLElement).closest("button, a, [role=button]")) return;
       const { idx, recorder, nextIdx, prevIdx, picked } = live.current;
       if (picked) return;
-      const dictating = live.current.settings.practice === "dictation"; // chính tả: ↑ ↓ đổi câu, ← → dành cho đổi ô
+      const dictating = live.current.settings.practice === "dictation"; // chính tả: ↑ ↓ đổi câu, ← → tua ±1 giây
       if (e.code === "Space") {
         e.preventDefault();
         if (playing) pause();
         else go(idx);
+      } else if (dictating && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+        e.preventDefault();
+        seekBy(e.key === "ArrowRight" ? 1 : -1);
       } else if (e.key === (dictating ? "ArrowUp" : "ArrowLeft")) {
         if (dictating) e.preventDefault();
         if (prevIdx !== undefined) go(prevIdx);
@@ -604,6 +656,7 @@ export default function ShadowPlayer({
           handleRef.current?.pause();
           stopAtRef.current = null;
           armAtRef.current = null;
+          seekTargetRef.current = null;
           playingRef.current = false;
           setPlaying(false);
           void recorder.start(idx);
@@ -618,7 +671,7 @@ export default function ShadowPlayer({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [playing, pause, go, toggleHideText]);
+  }, [playing, pause, go, seekBy, toggleHideText]);
 
   const onReady = useCallback((h: PlayerHandle) => {
     handleRef.current = h;
@@ -631,6 +684,7 @@ export default function ShadowPlayer({
         const hadStop = stopAtRef.current !== null;
         stopAtRef.current = null;
         armAtRef.current = null;
+        seekTargetRef.current = null;
         playingRef.current = false;
         setPlaying(false);
         if (hadStop) onSegmentEnd();
@@ -638,7 +692,11 @@ export default function ShadowPlayer({
       }
       if (state === "paused") {
         // Đang seek sang câu mới YouTube có thể báo PAUSED thoáng qua trước khi phát → bỏ qua
-        if (armAtRef.current && Date.now() - armAtRef.current.since < 800) return;
+        if (
+          (armAtRef.current && Date.now() - armAtRef.current.since < 800) ||
+          (seekTargetRef.current && Date.now() - seekTargetRef.current.at < 800)
+        )
+          return;
         if (!playingRef.current) return;
         stopAtRef.current = null;
         playingRef.current = false;
@@ -1140,6 +1198,7 @@ export default function ShadowPlayer({
     handleRef.current?.pause();
     stopAtRef.current = null;
     armAtRef.current = null;
+    seekTargetRef.current = null;
     playingRef.current = false;
     setPlaying(false);
     void recorder.start(idx);
@@ -1424,6 +1483,7 @@ export default function ShadowPlayer({
               level={settings.dictLevel}
               onReplay={() => go(idx)}
               onTogglePlay={togglePlay}
+              onSeek={seekBy}
               onNext={() => dictNextIdx !== undefined && go(dictNextIdx)}
               onPrevSentence={prev}
               onNextSentence={next}
