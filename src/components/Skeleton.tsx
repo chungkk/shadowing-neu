@@ -8,14 +8,7 @@ const Bone = ({ className = "" }: { className?: string }) => <div className={`sk
 export function LessonGridSkeleton({ count = 8 }: { count?: number }) {
   return (
     <section className="flex flex-col gap-4 sm:gap-5" aria-busy="true" aria-label="Đang tải bài học">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <Bone className="h-7 w-52 md:h-8" />
-        <div className="flex gap-2 max-sm:w-full sm:ml-auto">
-          {Array.from({ length: 4 }, (_, i) => (
-            <Bone key={i} className="h-9 w-16 rounded-xl" />
-          ))}
-        </div>
-      </div>
+      <Bone className="h-7 w-52 md:h-8" />
       <div className="max-sm:-mx-4 max-sm:flex max-sm:gap-3 max-sm:overflow-hidden max-sm:px-4 sm:grid sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
         {Array.from({ length: count }, (_, i) => (
           <div key={i} className="card flex flex-col overflow-hidden p-0 max-sm:w-[78vw] max-sm:shrink-0">

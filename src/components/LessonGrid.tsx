@@ -11,7 +11,6 @@ import {
   Clock,
   ExternalLink,
   Keyboard,
-  Search,
   X,
 } from "lucide-react";
 import {
@@ -369,10 +368,9 @@ function ChannelSection({ g, href }: { g: Group; href: string | null }) {
   );
 }
 
-type ExtraFilter = "all" | "dictation";
 
 /**
- * Thư viện bài học chia theo kênh / chủ đề, lọc theo cấp độ CEFR (lưu trên URL: ?level=B1), chủ đề và chính tả.
+ * Thư viện bài học chia theo kênh / chủ đề; vẫn nhận lọc trình độ qua URL (?level=B1) từ các liên kết khác.
  * `showExplore`: bật 2 khu vực Trình độ CEFR (A1–C2) và Khám phá theo chủ đề (6 chủ đề) ngay trên thư viện.
  * `channel`: đang ở trang của 1 kênh → bỏ nav kênh, hiện lưới toàn bộ bài.
  * `flat`: hiển thị dạng lưới phẳng 3–4 cột (vd. trang danh mục theo trình độ).
@@ -391,9 +389,7 @@ export default function LessonGrid({
   showExplore?: boolean;
 }) {
   const searchParams = useSearchParams();
-  const [query, setQuery] = useState("");
   const [topicId, setTopicId] = useState<string | null>(null);
-  const [extra, setExtra] = useState<ExtraFilter>("all");
 
   if (!lessons.length)
     return (
@@ -427,29 +423,12 @@ export default function LessonGrid({
   /** Link trang kênh, giữ trình độ đang lọc */
   const channelHref = (g: Group) => (g.name === OTHER ? null : `${channelPath(g.key)}${level ? `?level=${level}` : ""}`);
 
-  const qNorm = query.trim().toLowerCase();
-  // Lọc theo chủ đề + chính tả + từ khóa trước để số đếm trên các chip trình độ luôn khớp bộ lọc đang chọn
-  const byTopic = activeTopic ? lessons.filter((l) => matchesTopic(l, activeTopic)) : lessons;
-  const byExtra = extra === "dictation" ? byTopic.filter((l) => l.dictation) : byTopic;
-  const filteredBase = qNorm
-    ? byExtra.filter(
-        (l) =>
-          l.title.toLowerCase().includes(qNorm) ||
-          l.description.toLowerCase().includes(qNorm) ||
-          (l.channel?.toLowerCase().includes(qNorm) ?? false),
-      )
-    : byExtra;
-
-  const filterLevelCounts = new Map<string, number>();
-  for (const lv of LEVELS) filterLevelCounts.set(lv, 0);
-  for (const l of filteredBase) filterLevelCounts.set(l.level, (filterLevelCounts.get(l.level) ?? 0) + 1);
-
+  const filteredBase = activeTopic ? lessons.filter((l) => matchesTopic(l, activeTopic)) : lessons;
   const shown = level ? filteredBase.filter((l) => l.level === level) : filteredBase;
   const groups = byChannel(shown);
-  const flat = flatProp || !!channel || (allGroups.length === 1 && allGroups[0].name === OTHER) || !!activeTopic || !!qNorm;
+  const flat = flatProp || !!channel || (allGroups.length === 1 && allGroups[0].name === OTHER) || !!activeTopic;
 
-  const hasDictation = lessons.some((l) => l.dictation);
-  const hasActiveFilters = !!level || !!activeTopic || extra !== "all" || !!qNorm;
+  const hasActiveFilters = !!level || !!activeTopic;
 
   const toggleTopic = (id: string) => {
     setTopicId((prev) => (prev === id ? null : id));
@@ -458,13 +437,6 @@ export default function LessonGrid({
       el.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   };
-
-  const chip = (lv: string | null, count: number) => (
-    <button key={lv ?? "all"} type="button" onClick={() => setLevel(lv)} aria-pressed={level === lv} className="chip text-xs">
-      {lv ?? "Tất cả"}
-      <span className={`font-mono tabular-nums ${level === lv ? "opacity-80" : "text-muted"}`}>{count}</span>
-    </button>
-  );
 
   return (
     <div className="flex flex-col gap-9 md:gap-11">
@@ -574,65 +546,16 @@ export default function LessonGrid({
 
       {/* ── Video Library ── */}
       <section id="lessons" data-sec="de" className="flex scroll-mt-20 flex-col gap-4 sm:gap-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <SectionHeader
-            title={channel ? `Bài học từ ${channel}` : "Thư viện video bài học"}
-            count={shown.length}
-          />
-          <label className="input-group w-full pr-2 sm:w-72">
-            <Search className="size-4 shrink-0 text-muted" aria-hidden />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={channel ? "Tìm bài học…" : "Tìm bài học hoặc kênh…"}
-              aria-label={channel ? "Tìm bài học" : "Tìm bài học hoặc kênh"}
-            />
-            {query && (
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                aria-label="Xóa từ khóa"
-                className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-card-2 hover:text-foreground"
-              >
-                <X className="size-3.5" />
-              </button>
-            )}
-          </label>
-        </div>
+        <SectionHeader
+          title={channel ? `Bài học từ ${channel}` : "Thư viện video bài học"}
+          count={shown.length}
+        />
 
-        {/* Bộ lọc trình độ + tính năng (Chính tả / Chủ đề) */}
-        {(levels.length > 1 || hasDictation || !!activeTopic) && (
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-            {levels.length > 1 && (
-              <div className="scroll-row flex gap-2 max-sm:-mx-4 max-sm:px-4 sm:flex-wrap">
-                {chip(null, filteredBase.length)}
-                {levels.map((lv) => chip(lv, filterLevelCounts.get(lv) ?? 0))}
-              </div>
-            )}
-
-            <div className="scroll-row flex items-center gap-2 max-sm:-mx-4 max-sm:px-4 sm:flex-wrap">
-              {hasDictation && (
-                <button
-                  type="button"
-                  onClick={() => setExtra((e) => (e === "dictation" ? "all" : "dictation"))}
-                  aria-pressed={extra === "dictation"}
-                  className="chip text-xs"
-                >
-                  <Keyboard className="size-3.5" aria-hidden /> Có chính tả
-                </button>
-              )}
-              {activeTopic && (
-                <button
-                  type="button"
-                  onClick={() => setTopicId(null)}
-                  className="chip chip-on text-xs"
-                >
-                  {activeTopic.label} <X className="size-3" aria-hidden />
-                </button>
-              )}
-            </div>
-          </div>
+        {/* Chủ đề đang lọc (bấm để bỏ) */}
+        {activeTopic && (
+          <button type="button" onClick={() => setTopicId(null)} className="chip chip-on self-start text-xs">
+            {activeTopic.label} <X className="size-3" aria-hidden />
+          </button>
         )}
 
         {level && !channel && !flatProp && (
@@ -650,17 +573,15 @@ export default function LessonGrid({
             <p className="text-sm text-muted">
               {activeTopic
                 ? `Hiện chưa có bài học khớp chủ đề “${activeTopic.label}” với bộ lọc đang chọn.`
-                : "Thử từ khóa khác hoặc bỏ bộ lọc đang chọn."}
+                : "Thử bỏ bộ lọc đang chọn."}
             </p>
             {hasActiveFilters && (
               <Button
                 type="button"
                 size="sm"
                 onClick={() => {
-                  setQuery("");
                   setLevel(null);
                   setTopicId(null);
-                  setExtra("all");
                 }}
               >
                 Xem tất cả bài học
@@ -676,7 +597,7 @@ export default function LessonGrid({
         ) : (
           <div className="flex flex-col gap-7 sm:gap-8">
             {groups.map((g) => (
-              <ChannelSection key={`${level}-${extra}-${g.key}`} g={g} href={channelHref(g)} />
+              <ChannelSection key={`${level}-${g.key}`} g={g} href={channelHref(g)} />
             ))}
           </div>
         )}

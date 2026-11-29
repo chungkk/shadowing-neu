@@ -43,17 +43,12 @@ export default function ContinueLearning({ userId }: { userId: number }) {
                 <h3 className="line-clamp-2 min-h-[2.6em] text-sm leading-snug font-semibold text-foreground transition-colors group-hover:text-accent-text">
                   {title}
                 </h3>
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center justify-between gap-2 text-xs text-muted tabular-nums">
-                    <span className="inline-flex items-center gap-1">
-                      <CheckCircle2 className="size-3.5 text-accent-text" aria-hidden />
-                      {completed}/{p.total} câu
-                    </span>
-                    <span className="font-mono font-semibold text-accent-text">{n}%</span>
-                  </div>
-                  <div className="progress h-1.5">
-                    <div className="progress-bar" style={{ width: `${Math.max(n, 4)}%` }} />
-                  </div>
+                <div className="flex items-center justify-between gap-2 text-xs text-muted tabular-nums">
+                  <span className="inline-flex items-center gap-1">
+                    <CheckCircle2 className="size-3.5 text-accent-text" aria-hidden />
+                    {completed}/{p.total} câu
+                  </span>
+                  <span className="font-mono font-semibold text-accent-text">{n}%</span>
                 </div>
                 <span className="mt-auto inline-flex items-center justify-between rounded-lg border border-line bg-sidebar px-3 py-2 text-xs font-semibold text-foreground transition-colors group-hover:border-accent/40 group-hover:bg-accent-soft group-hover:text-accent-text">
                   <span className="inline-flex items-center gap-1.5">
