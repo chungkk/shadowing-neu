@@ -442,7 +442,7 @@ export default function DrivingRunner({
   };
 
   return (
-    <div ref={top} className="flex scroll-mt-20 flex-col gap-4">
+    <div ref={top} className="quiz-session flex scroll-mt-20 flex-col gap-4">
       {/* Đầu trang */}
       <div className="flex flex-wrap items-center gap-2 sm:gap-3">
         <Link
@@ -530,7 +530,7 @@ export default function DrivingRunner({
             last={idx === questions.length - 1}
           />
         ) : (
-          <section className={fs ? "sim-bar order-last flex flex-col rounded-b-[calc(var(--radius-lg)-1px)] px-2 pt-2 pb-3 sm:px-4" : "flex flex-col gap-2"}>
+          <section className={fs ? "sim-bar order-last flex flex-col rounded-b-[calc(var(--radius-lg)-1px)] px-2 pt-2 pb-3 max-sm:hidden sm:px-4" : "flex flex-col gap-2"}>
             {isExam && grundCount > 0 && grundCount < questions.length && (
               <div className={fs ? "-mt-2 mb-2 flex gap-1" : "tabs self-start"} role="tablist" aria-label="Phần thi">
                 {(["grund", "zusatz"] as const).map((t) => {
@@ -790,7 +790,7 @@ export default function DrivingRunner({
             <div
               className={`mt-auto flex flex-wrap items-center gap-2 ${
                 fs
-                  ? "max-sm:sticky max-sm:bottom-[calc(4rem+env(safe-area-inset-bottom))] max-sm:z-10 max-sm:-mx-4 max-sm:-mb-4 max-sm:flex-nowrap max-sm:justify-between max-sm:border-t max-sm:border-line max-sm:bg-card/95 max-sm:p-3 max-sm:backdrop-blur-xs"
+                  ? "max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-4 max-sm:-mb-4 max-sm:flex-nowrap max-sm:justify-between max-sm:border-t max-sm:border-line max-sm:bg-card/95 max-sm:px-3 max-sm:pt-3 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:backdrop-blur-md"
                   : ""
               }`}
             >

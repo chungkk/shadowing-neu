@@ -55,8 +55,8 @@ const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
 const LEVEL_META: Record<(typeof LEVELS)[number], { name: string; desc: string; tone: string; bar: string }> = {
   A1: { name: "Nhập môn", desc: "Câu ngắn, chậm rõ", tone: "text-ok-text", bar: "bg-ok" },
   A2: { name: "Cơ bản", desc: "Sinh hoạt hằng ngày", tone: "text-ok-text", bar: "bg-ok" },
-  B1: { name: "Trung cấp", desc: "Giao tiếp tự tin", tone: "text-link", bar: "bg-link" },
-  B2: { name: "Thành thạo", desc: "Công việc & xã hội", tone: "text-link", bar: "bg-link" },
+  B1: { name: "Trung cấp", desc: "Giao tiếp tự tin", tone: "text-foreground", bar: "bg-foreground" },
+  B2: { name: "Thành thạo", desc: "Công việc & xã hội", tone: "text-foreground", bar: "bg-foreground" },
   C1: { name: "Nâng cao", desc: "Tốc độ bản xứ", tone: "text-grape-text", bar: "bg-grape" },
   C2: { name: "Tinh thông", desc: "Chuyên sâu & học thuật", tone: "text-grape-text", bar: "bg-grape" },
 };

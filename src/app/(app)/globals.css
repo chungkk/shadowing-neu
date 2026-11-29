@@ -1550,9 +1550,14 @@ select {
   }
 }
 
-/* Màn học: ẩn bottom-nav điện thoại, thu gọn footer */
-body:has(.lesson) .bottom-nav {
+/* Màn học / màn làm bài thi: ẩn bottom-nav điện thoại, thu gọn footer */
+body:has(.lesson) .bottom-nav,
+body:has(.quiz-session) .bottom-nav {
   display: none;
+}
+
+body:has(.quiz-session) .app-shell {
+  padding-bottom: 0;
 }
 
 body:has(.lesson) .footer-cols {

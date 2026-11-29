@@ -91,9 +91,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={<SidebarSkeleton />}>
           <SidebarWithUser />
         </Suspense>
-        <div className="flex min-w-0 flex-1 flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
+        <div className="app-shell flex min-w-0 flex-1 flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
           <header className="site-header sticky top-0 z-30 border-b border-line bg-sidebar/92 backdrop-blur-md">
-            <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-3 px-4 sm:h-15 sm:gap-6 md:px-6">
+            <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-2.5 px-4 sm:h-15 sm:gap-4 md:px-6 lg:gap-6">
               <Link href="/" aria-label="HalloVN — trang chủ" className="group flex min-w-0 shrink-0 items-center gap-2 rounded-lg pr-1">
                 <Mascot className="size-8 shrink-0 transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none" />
                 <span className="flex items-center gap-1 font-display text-[1.15rem] leading-none font-extrabold tracking-[-0.03em] sm:text-[1.22rem]">

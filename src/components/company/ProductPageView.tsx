@@ -182,7 +182,7 @@ export default function ProductPageView({ id }: { id: ServiceId }) {
             <section aria-label={t.facts}>
                 <dl className="card grid grid-cols-2 gap-y-5 p-0 py-5 lg:grid-cols-4">
                     {copy.facts.map((fact, n) => (
-                        <div key={fact.label} className={`flex min-w-0 flex-col-reverse gap-1.5 px-4 sm:px-6 ${n % 2 ? 'border-l border-line dark:border-border' : ''} ${n > 0 ? 'lg:border-l lg:border-line lg:dark:border-border' : ''}`}>
+                        <div key={fact.label} className={`flex min-w-0 flex-col-reverse gap-1.5 px-4 sm:px-6 ${n % 2 ? 'border-l border-line' : ''} ${n > 0 ? 'lg:border-l lg:border-line' : ''}`}>
                             <dt className="text-sm text-muted hyphens-auto">{fact.label}</dt>
                             <dd className="font-display text-3xl leading-none font-extrabold tracking-[-0.03em] tabular-nums">{fact.value}</dd>
                         </div>
@@ -275,7 +275,7 @@ export default function ProductPageView({ id }: { id: ServiceId }) {
                         {t.moreFaq} <ArrowRight className="size-4 transition-transform group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden="true" />
                     </Link>
                 </div>
-                <div className="flex flex-col divide-y divide-line border-y border-line dark:divide-border dark:border-border">
+                <div className="flex flex-col divide-y divide-line border-y border-line">
                     {copy.faq.map((item) => (
                         <details key={item.q} className="faq-item group">
                             <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-ui py-3 font-semibold transition-colors hover:text-link focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent group-open:text-foreground">

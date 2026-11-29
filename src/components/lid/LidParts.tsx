@@ -43,7 +43,7 @@ export function ExamLoginGate({
       </div>
       <p className="lead max-w-[52ch]">{lead}</p>
       <ul className="flex flex-col text-[0.95rem] font-medium">
-        <li className="flex items-center gap-3 border-b border-line py-3 dark:border-border">
+        <li className="flex items-center gap-3 border-b border-line py-3">
           <BarChart3 className="size-5 shrink-0 text-sec-text" aria-hidden />
           Lưu lịch sử các lần thi và tiến độ học
         </li>

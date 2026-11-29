@@ -40,15 +40,15 @@ const pct = (ok: number, n: number) => (n ? `${Math.round((ok / n) * 100)}%` : "
 const LEVEL_BAR: Record<Level, string> = {
   A1: "bg-accent",
   A2: "bg-accent/80",
-  B1: "bg-link",
-  B2: "bg-link/80",
+  B1: "bg-foreground",
+  B2: "bg-foreground/75",
   C1: "bg-grape",
   C2: "bg-grape/80",
 };
 
 const FEEDBACK_BADGE: Record<FeedbackKind, { label: string; className: string }> = {
   bug: { label: "Báo lỗi", className: "badge-red" },
-  idea: { label: "Góp ý", className: "badge-link" },
+  idea: { label: "Góp ý", className: "border border-line bg-card-2 text-foreground" },
   content: { label: "Nội dung", className: "badge-gold" },
   other: { label: "Khác", className: "badge-muted" },
 };

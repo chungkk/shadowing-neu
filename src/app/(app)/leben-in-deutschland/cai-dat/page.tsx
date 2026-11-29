@@ -8,7 +8,6 @@ import type { Metadata } from "next";
 import { getCurrentUser } from "@/lib/auth";
 import { STATES, prefs } from "@/lib/lid";
 import { AutoMarkToggle, ResetProgress, VibrateToggle } from "@/components/laixe/Settings";
-import { LidShell } from "@/components/lid/LidParts";
 import { SubHeader } from "@/components/quiz/QuizParts";
 import { StatePicker } from "@/components/lid/StatePicker";
 import { ListSkeleton } from "@/components/Skeleton";
@@ -33,9 +32,9 @@ function Group({ icon: Icon, title, text, children }: { icon: ComponentType<{ cl
 async function Settings() {
   const { state, chosen } = await prefs();
   const user = await getCurrentUser();
-  // Form cài đặt: giới hạn bề ngang bên trong, khung ngoài vẫn .page để tiêu đề thẳng hàng subnav
+  // Form cài đặt: căn đều cùng khung page-narrow với đầu trang
   return (
-    <div className="flex w-full max-w-3xl flex-col gap-5">
+    <div className="flex w-full flex-col gap-5">
       <Group icon={MapPin} title="Bang" text="Câu hỏi riêng của bang dùng khi học và khi thi thử.">
         <StatePicker states={STATES} current={state.code} chosen={chosen} />
       </Group>
@@ -55,11 +54,11 @@ async function Settings() {
 
 export default function Page() {
   return (
-    <LidShell>
+    <main className="page page-narrow" data-sec="lid">
       <SubHeader sec="lid" back="/leben-in-deutschland" backLabel="Leben in Deutschland" icon={SettingsIcon} title="Cài đặt" sub="Bang đang học, cách đánh dấu câu và dữ liệu tiến độ." />
       <Suspense fallback={<ListSkeleton rows={4} />}>
         <Settings />
       </Suspense>
-    </LidShell>
+    </main>
   );
 }

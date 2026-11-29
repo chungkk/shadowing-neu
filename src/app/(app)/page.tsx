@@ -134,7 +134,7 @@ export default function Home() {
               <Link href="/tieng-duc" className="btn btn-primary btn-lg">
                 Bắt đầu học miễn phí <ArrowRight className="size-4" />
               </Link>
-              <a href="#san-pham" className="btn btn-ink btn-lg">
+              <a href="#san-pham" className="btn btn-lg border-foreground/25">
                 Khám phá HalloVN
               </a>
             </div>

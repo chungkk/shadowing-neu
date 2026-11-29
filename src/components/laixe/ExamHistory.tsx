@@ -29,7 +29,7 @@ export function ExamHistory({ exams, module = "fuehrerschein", stateName }: { ex
             const when = new Date(e.at).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" });
             const name = lid ? `Thi thử · ${stateName?.(e.cls) ?? e.cls}` : e.kind === "bogen" ? `Đề mẫu ${e.ref}` : `Thi thử hạng ${e.cls}`;
             return (
-              <tr key={e.id} className="relative cursor-pointer">
+              <tr key={e.id} className="relative cursor-pointer [transform:translateZ(0)]">
                 <td>
                   {e.passed ? (
                     <span className="badge badge-ok">

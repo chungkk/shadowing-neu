@@ -102,7 +102,7 @@ export default function ShareBar() {
       <button title="Chia sẻ" aria-label="Chia sẻ" className={`${round} bg-accent-soft text-accent-text hover:bg-accent hover:text-on-accent`} onClick={shareNative}>
         <Share2 className="size-[18px]" />
       </button>
-      <div className="h-px w-6 bg-line dark:bg-border" />
+      <div className="h-px w-6 bg-line" />
       {NETWORKS.map((n) => (
         <button key={n.name} title={`Chia sẻ lên ${n.name}`} aria-label={`Chia sẻ lên ${n.name}`} className={`${round} ${n.color} text-white hover:-translate-y-0.5 motion-reduce:hover:translate-y-0`} onClick={() => openNetwork(n)}>
           <svg viewBox="0 0 24 24" className="size-[18px] fill-current" aria-hidden>
@@ -118,7 +118,7 @@ export default function ShareBar() {
       >
         {copied ? <Check className="size-[18px]" /> : <Link2 className="size-[18px]" />}
       </button>
-      <div className="h-px w-6 bg-line dark:bg-border" />
+      <div className="h-px w-6 bg-line" />
       <button title="Thu gọn" aria-label="Thu gọn thanh chia sẻ" className={`${round} text-muted hover:bg-card-2 hover:text-foreground`} onClick={() => setOpen(false)}>
         <ChevronRight className="size-[18px]" />
       </button>

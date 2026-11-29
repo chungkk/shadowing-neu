@@ -252,7 +252,7 @@ export function UserDropdown({ user }: { user: NavUser }) {
 
   const trigger = (
     <>
-      <span className="flex flex-col items-end leading-tight max-sm:hidden">
+      <span className="flex flex-col items-end leading-tight max-lg:hidden">
         <span className="text-[11px] text-muted">{greeting}</span>
         <span className="max-w-36 truncate text-sm font-semibold">{user.name}</span>
       </span>
@@ -284,7 +284,7 @@ export function UserDropdown({ user }: { user: NavUser }) {
         onClick={() => setOpen((o) => !o)}
       >
         {trigger}
-        <ChevronDown className={`size-3.5 text-muted transition-transform duration-150 max-sm:hidden ${open ? "rotate-180" : ""}`} />
+        <ChevronDown className={`size-3.5 text-muted transition-transform duration-150 max-lg:hidden ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
         <div className="absolute top-full right-0 z-50 w-64 max-w-[calc(100vw-1.5rem)] pt-1.5">

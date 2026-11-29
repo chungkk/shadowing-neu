@@ -12,7 +12,8 @@ import { quizBookmarks, quizStats } from "@/lib/db";
 import { DEFAULT_CLASS, classQuestionIds, learnTree, prefs } from "@/lib/laixe";
 import { JsonLd, breadcrumbLd, fmtNum, quizPageMeta } from "@/lib/laixe/seo";
 import { summarize } from "@/lib/quiz/types";
-import { ActionCard, ProgressBar, SubHeader } from "@/components/quiz/QuizParts";
+import { ActionCard, ProgressBar } from "@/components/quiz/QuizParts";
+import PageHeader from "@/components/PageHeader";
 import { ListSkeleton } from "@/components/Skeleton";
 
 const B_TREE = learnTree(DEFAULT_CLASS);
@@ -161,7 +162,7 @@ export default function Page() {
   return (
     <main className="page" data-sec="laixe">
       <JsonLd data={breadcrumbLd([["Lý thuyết lái xe", "/lai-xe"], ["Học theo chủ đề", "/lai-xe/hoc"]])} />
-      <SubHeader sec="laixe" back="/lai-xe" backLabel="Lái xe" icon={BookOpen} title="Học theo chủ đề" sub="Phần cơ bản (Grundstoff) và phần riêng của hạng, chia theo chủ đề và chương. Đọc lướt đáp án hoặc luyện chấm ngay." />
+      <PageHeader sec="laixe" compact icon={BookOpen} title="Học theo chủ đề" sub="Phần cơ bản (Grundstoff) và phần riêng của hạng, chia theo chủ đề và chương. Đọc lướt đáp án hoặc luyện chấm ngay." />
       <Suspense fallback={<ListSkeleton rows={8} />}>
         <Topics />
       </Suspense>

@@ -15,7 +15,7 @@ import { ExamHistory } from "@/components/laixe/ExamHistory";
 import { ResetProgress } from "@/components/laixe/Settings";
 import { ListSkeleton } from "@/components/Skeleton";
 import Mascot from "@/components/Mascot";
-import { SubHeader } from "@/components/quiz/QuizParts";
+import PageHeader from "@/components/PageHeader";
 
 export const metadata: Metadata = { title: "Thống kê · Lý thuyết lái xe", robots: { index: false } };
 
@@ -132,7 +132,7 @@ async function Stats() {
 export default function Page() {
   return (
     <main className="page" data-sec="laixe">
-      <SubHeader sec="laixe" back="/lai-xe" backLabel="Lái xe" icon={BarChart3} title="Thống kê" sub="Tiến độ từng phần và kết quả các lần thi thử." />
+      <PageHeader sec="laixe" compact icon={BarChart3} title="Thống kê" sub="Tiến độ từng phần và kết quả các lần thi thử." />
       <Suspense fallback={<ListSkeleton rows={6} />}>
         <Stats />
       </Suspense>

@@ -168,7 +168,7 @@ function ContactSection({ id, title, locale, product }: { id: string; title: str
 /** Câu hỏi thường gặp: các dòng ngăn bằng đường kẻ (không lồng thẻ trong thẻ), mở ra thì câu hỏi in đậm hơn */
 function FaqList({ items }: { items: { q: string; a: string }[] }) {
     return (
-        <div className="flex flex-col divide-y divide-line border-y border-line dark:divide-border dark:border-border">
+        <div className="flex flex-col divide-y divide-line border-y border-line">
             {items.map((item) => (
                 <details key={item.q} className="faq-item group">
                     <summary className="flex min-h-13 cursor-pointer items-center justify-between gap-3 rounded-ui py-3 font-semibold transition-colors hover:text-link focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent group-open:text-foreground">
@@ -267,7 +267,7 @@ export function SupportHub() {
                     </section>
                     <section aria-labelledby="products" className="card flex flex-col gap-3 sm:p-6">
                         <CardTitle id="products" icon={FileText}>{COPY[l].products}</CardTitle>
-                        <ul className="flex flex-col divide-y divide-line border-t border-line dark:divide-border dark:border-border">
+                        <ul className="flex flex-col divide-y divide-line border-t border-line">
                             {LEGAL_PRODUCTS.filter((product) => product.slug === HALLOVN_SLUG).map((product) => (
                                 <li key={product.slug} className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between">
                                     <div className="min-w-0">

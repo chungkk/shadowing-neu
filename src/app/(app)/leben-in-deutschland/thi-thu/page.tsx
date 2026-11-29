@@ -8,7 +8,7 @@ import { listQuizExams } from "@/lib/db";
 import { EXAM, EXAM_TOTAL, STATES, getState, prefs } from "@/lib/lid";
 import { ExamHistory } from "@/components/laixe/ExamHistory";
 import { LidShell, Wappen } from "@/components/lid/LidParts";
-import { SubHeader } from "@/components/quiz/QuizParts";
+import PageHeader from "@/components/PageHeader";
 import { StatePicker } from "@/components/lid/StatePicker";
 import { LoginLink } from "@/components/auth/LoginDialog";
 import { ListSkeleton } from "@/components/Skeleton";
@@ -34,10 +34,10 @@ async function Start() {
   return (
     <>
       {!chosen && (
-        <p className="alert flex-wrap items-center justify-between gap-2 text-sm">
+        <p className="alert alert-info flex-wrap items-center justify-between gap-2 text-sm">
           <span>
             Đang tạm dùng bang <b className="text-foreground">{state.name}</b> —{" "}
-            <Link href="/leben-in-deutschland/cai-dat" className="font-bold text-sec-text underline underline-offset-2">
+            <Link href="/leben-in-deutschland/cai-dat" className="font-bold text-accent-text underline underline-offset-2">
               Đổi bang
             </Link>
           </span>
@@ -91,7 +91,7 @@ export default function Page() {
   return (
     <LidShell>
       <JsonLd data={breadcrumbLd([["Leben in Deutschland", "/leben-in-deutschland"], ["Thi thử", "/leben-in-deutschland/thi-thu"]])} />
-      <SubHeader sec="lid" back="/leben-in-deutschland" backLabel="Leben in Deutschland" icon={Flag} title="Thi thử" sub="Đề ngẫu nhiên 33 câu như bài thi thật — đề chỉ có tiếng Đức." />
+      <PageHeader sec="lid" compact icon={Flag} title="Thi thử" sub="Đề ngẫu nhiên 33 câu như bài thi thật — đề chỉ có tiếng Đức." />
       <Suspense fallback={<ListSkeleton rows={4} />}>
         <Start />
       </Suspense>

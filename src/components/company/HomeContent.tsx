@@ -223,7 +223,7 @@ export default function HomeContent() {
             <section id="auftrag" aria-labelledby="auftrag-title" className="flex scroll-mt-20 flex-col gap-4">
                 <SectionHead id="auftrag-title" title={t.projectTitle} text={t.projectDesc} />
                 <div className="grid items-start gap-4 lg:grid-cols-2">
-                    <ul className="card flex flex-col divide-y divide-line p-0 dark:divide-border">
+                    <ul className="card flex flex-col divide-y divide-line p-0">
                         {t.proof.map((item, i) => {
                             const ProofIcon = PROOF_ICONS[i] ?? Check;
                             return (

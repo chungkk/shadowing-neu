@@ -79,6 +79,7 @@ async function SetView({ params, searchParams }: P) {
       lang={lang}
       stats={user ? quizStats(user.id, "lid") : undefined}
       bookmarks={user ? quizBookmarks(user.id, "lid") : undefined}
+      modeLinks={{ lesen: `/leben-in-deutschland/${set}?mode=lesen`, ueben: `/leben-in-deutschland/${set}` }}
       resumeKey={set === "hoc" ? `lid:hoc:${state.code}` : `lid:${set}:${mode}`}
     />
   );

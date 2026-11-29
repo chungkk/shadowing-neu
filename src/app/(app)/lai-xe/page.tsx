@@ -1,11 +1,10 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowRight, ChevronDown, Clock, ShieldAlert } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import {
   ChristmasBookIcon as BookOpen,
   ChristmasCarIcon as Car,
-  ChristmasChartIcon as BarChart3,
   ChristmasFileStackIcon as FileStack,
   ChristmasFlagIcon as Flag,
   ChristmasSettingsIcon as Settings,
@@ -14,10 +13,10 @@ import {
 } from "@/components/FestiveIcons";
 import { getCurrentUser } from "@/lib/auth";
 import { quizBookmarks, quizStats } from "@/lib/db";
-import { BOGEN_COUNT, CLASS_ORDER, DEFAULT_CLASS, WEB_BOGEN_LIMIT, classInfo, classQuestionIds, isGrund, prefs, totalQuestions } from "@/lib/laixe";
+import { BOGEN_COUNT, CLASS_ORDER, DEFAULT_CLASS, WEB_BOGEN_LIMIT, classInfo, classQuestionIds, prefs, totalQuestions } from "@/lib/laixe";
 import { JsonLd, breadcrumbLd, faqLd, fmtNum, quizPageMeta } from "@/lib/laixe/seo";
 import { summarize } from "@/lib/quiz/types";
-import { ActionCard, BigCard, ProgressBar, QuizProgress } from "@/components/quiz/QuizParts";
+import { ActionCard, BigCard, QuizProgress } from "@/components/quiz/QuizParts";
 import PageHeader from "@/components/PageHeader";
 import { ListSkeleton } from "@/components/Skeleton";
 
@@ -61,8 +60,6 @@ async function Home() {
   const info = classInfo(cls);
   const ids = classQuestionIds(cls);
   const all = summarize(ids, stats);
-  const grund = summarize(ids.filter(isGrund), stats);
-  const zusatz = summarize(ids.filter((id) => !isGrund(id)), stats);
   const marked = user ? quizBookmarks(user.id, "fuehrerschein").length : 0;
   const settingsHref = user ? "/settings#hoc-tap" : "/lai-xe/hang";
 
@@ -73,14 +70,16 @@ async function Home() {
         icon={Car}
         mascot
         title="Lý thuyết lái xe Đức"
-        sub={`Ôn thi Führerschein hạng ${cls} (${info.vi}) · bộ đề chính thức hiện hành`}
+        sub={`Ôn thi Führerschein hạng ${cls} (${info.vi}) · ${info.exam.questions} câu · ${info.exam.minutes} phút · tối đa ${info.exam.maxErrorPoints} điểm lỗi`}
         meta={<span className="badge badge-gold font-mono tabular-nums">Hạng {cls}</span>}
         actions={
           <Link href={settingsHref} className="btn btn-sm">
-            <Settings className="size-3.5" /> {user ? "Đổi hạng / Cài đặt" : "Đổi hạng"}
+            <Settings className="size-3.5" /> {user ? "Đổi hạng" : "Chọn hạng"}
           </Link>
         }
-      />
+      >
+        <QuizProgress {...all} />
+      </PageHeader>
 
       {!user && (
         <p className="alert alert-info">
@@ -93,54 +92,13 @@ async function Home() {
         </p>
       )}
 
-      {/* Bảng cấu trúc kỳ thi & tiến độ Grundstoff / Zusatzstoff (đặc thù của Führerschein) */}
-      <section className="card flex flex-col gap-4 p-5" aria-label="Tiến độ và cấu trúc bài thi lái xe">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted">
-            <span className="badge badge-gold">Hạng {cls}</span>
-            <span className="inline-flex items-center gap-1 tabular-nums">
-              <Clock className="size-3.5" aria-hidden /> {info.exam.questions} câu · {info.exam.minutes} phút
-            </span>
-            <span className="inline-flex items-center gap-1 tabular-nums">
-              <ShieldAlert className="size-3.5" aria-hidden /> Tối đa {info.exam.maxErrorPoints} điểm lỗi
-            </span>
-          </div>
-          <Link href="/lai-xe/thong-ke" className="text-xs font-semibold text-link hover:underline">
-            Xem thống kê chi tiết
-          </Link>
-        </div>
-
-        <QuizProgress {...all} />
-
-        <div className="grid gap-3 border-t border-line pt-4 sm:grid-cols-2">
-          <Link href="/lai-xe/hoc/grund" className="group surface flex flex-col gap-1.5 p-3 transition-colors hover:bg-card-2/80">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-foreground group-hover:text-sec-text">Grundstoff (cơ bản)</span>
-              <span className="font-mono text-muted tabular-nums">
-                {fmtNum(grund.done)}/{fmtNum(grund.total)} câu
-              </span>
-            </div>
-            <ProgressBar {...grund} />
-          </Link>
-          <Link href="/lai-xe/hoc/zusatz" className="group surface flex flex-col gap-1.5 p-3 transition-colors hover:bg-card-2/80">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-foreground group-hover:text-sec-text">Zusatzstoff (riêng hạng {cls})</span>
-              <span className="font-mono text-muted tabular-nums">
-                {fmtNum(zusatz.done)}/{fmtNum(zusatz.total)} câu
-              </span>
-            </div>
-            <ProgressBar {...zusatz} />
-          </Link>
-        </div>
-      </section>
-
       {/* 2 lối vào chính */}
       <div className="grid gap-4 sm:grid-cols-2">
         <BigCard
           href="/lai-xe/hoc"
           icon={BookOpen}
           title="Học theo chương & chủ đề"
-          text={`Luyện ${fmtNum(ids.length)} câu có bản dịch tiếng Việt, phần lớn câu có giải thích tiếng Việt.`}
+          text={`Luyện ${fmtNum(ids.length)} câu có bản dịch tiếng Việt và giải thích đáp án.`}
           badge={`${fmtNum(ids.length)} câu`}
           cta="Mở danh sách chương"
         />
@@ -155,21 +113,7 @@ async function Home() {
         />
       </div>
 
-      {/* Lối tắt Đề mẫu chính thức (riêng hạng B) */}
-      {cls === "B" && (
-        <Link href="/lai-xe/de-mau" className="group card card-link flex items-center gap-3.5 p-4 sm:px-5">
-          <span className="icon-bubble tint-gold size-10">
-            <FileStack className="size-5" />
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="text-sm font-semibold text-foreground">Đề mẫu chính thức hạng B (Musterbögen)</span>
-            <span className="text-xs text-muted sm:text-sm">Làm thử {WEB_BOGEN_LIMIT} đề chuẩn trên web — chọn chế độ Đọc, Luyện hoặc Thi có giờ.</span>
-          </span>
-          <ArrowRight className="size-4 shrink-0 text-sec-text transition-transform group-hover:translate-x-0.5" aria-hidden />
-        </Link>
-      )}
-
-      {/* Công cụ ôn tập phụ */}
+      {/* 3 lối tắt gọn: Câu sai · Đánh dấu · Đề mẫu / Đổi hạng */}
       <div className="grid gap-3 sm:grid-cols-3">
         <ActionCard
           href="/lai-xe/cau-sai"
@@ -187,11 +131,25 @@ async function Home() {
           disabled={!!user && !marked}
           text={!user ? "Đăng nhập để đánh dấu câu" : marked ? `${marked} câu đã lưu` : "Bấm ngôi sao ở câu hỏi để lưu"}
         />
-        <ActionCard href="/lai-xe/thong-ke" icon={BarChart3} title="Thống kê & lịch sử" locked={!user} text={user ? "Biểu đồ & 10 bài thi gần nhất" : "Đăng nhập để xem thống kê"} />
+        {cls === "B" ? (
+          <ActionCard
+            href="/lai-xe/de-mau"
+            icon={FileStack}
+            title="Đề mẫu hạng B"
+            text={`${WEB_BOGEN_LIMIT} đề chuẩn Musterbögen`}
+          />
+        ) : (
+          <ActionCard
+            href="/lai-xe/hang"
+            icon={Settings}
+            title="Đổi hạng bằng"
+            text={`${CLASS_ORDER.length} hạng bằng chính thức`}
+          />
+        )}
       </div>
 
-      {/* FAQPage */}
-      <section className="card flex flex-col gap-1 p-5 sm:p-6" aria-labelledby="lx-faq">
+      {/* FAQ tối giản */}
+      <section className="flex flex-col gap-1 border-t border-line pt-6" aria-labelledby="lx-faq">
         <h2 id="lx-faq" className="section-title mb-1">
           Câu hỏi thường gặp
         </h2>

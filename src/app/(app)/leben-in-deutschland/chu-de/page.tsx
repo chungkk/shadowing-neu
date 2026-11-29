@@ -12,7 +12,8 @@ import { quizBookmarks, quizStats } from "@/lib/db";
 import { CATEGORIES, generalIds, getSet, hasTopics, listSets, prefs, stateIds } from "@/lib/lid";
 import { summarize } from "@/lib/quiz/types";
 import type { QuizStat } from "@/lib/quiz/types";
-import { ActionCard, ProgressBar, SubHeader } from "@/components/quiz/QuizParts";
+import { ActionCard, ProgressBar } from "@/components/quiz/QuizParts";
+import PageHeader from "@/components/PageHeader";
 import { LidShell, Wappen } from "@/components/lid/LidParts";
 import { ListSkeleton } from "@/components/Skeleton";
 import { JsonLd, breadcrumbLd, quizPageMeta } from "@/lib/laixe/seo";
@@ -92,10 +93,10 @@ async function Topics() {
   return (
     <>
       {!chosen && (
-        <p className="alert flex-wrap items-center justify-between gap-2 text-sm">
+        <p className="alert alert-info flex-wrap items-center justify-between gap-2 text-sm">
           <span>
             Đang tạm dùng bang <b className="text-foreground">{state.name}</b> —{" "}
-            <Link href="/leben-in-deutschland/cai-dat" className="font-bold text-sec-text underline underline-offset-2">
+            <Link href="/leben-in-deutschland/cai-dat" className="font-bold text-accent-text underline underline-offset-2">
               Đổi bang
             </Link>
           </span>
@@ -149,7 +150,7 @@ async function Topics() {
       </section>
 
       <Part title={`Câu của bang ${state.name}`} subtitle="Bài thi có 3 câu riêng của bang" ids={own.ids} stats={stats} user={!!user} open>
-        <ul className="grid gap-2 sm:grid-cols-2">
+        <ul className="grid gap-2">
           <SetCard id={state.code} title={own.title} sub={own.subtitle} ids={own.ids} stats={stats} user={!!user} icon={<Wappen code={state.code} className="h-8 w-6 shrink-0" />} />
         </ul>
       </Part>
@@ -179,7 +180,7 @@ export default function Page() {
   return (
     <LidShell>
       <JsonLd data={breadcrumbLd([["Leben in Deutschland", "/leben-in-deutschland"], ["Học theo chủ đề", "/leben-in-deutschland/chu-de"]])} />
-      <SubHeader sec="lid" back="/leben-in-deutschland" backLabel="Leben in Deutschland" icon={BookOpen} title="Học theo chủ đề" sub="300 câu chung theo chủ đề và theo bộ 30 câu, cộng 10 câu của bang. Đọc lướt đáp án hoặc luyện chấm ngay." />
+      <PageHeader sec="lid" compact icon={BookOpen} title="Học theo chủ đề" sub="300 câu chung theo chủ đề và theo bộ 30 câu, cộng 10 câu của bang. Đọc lướt đáp án hoặc luyện chấm ngay." />
       <Suspense fallback={<ListSkeleton rows={8} />}>
         <Topics />
       </Suspense>

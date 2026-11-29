@@ -6,7 +6,7 @@ import {
   ChristmasFileStackIcon as FileStack,
   ChristmasFlagIcon as Flag,
 } from "@/components/FestiveIcons";
-import { SubHeader } from "@/components/quiz/QuizParts";
+import PageHeader from "@/components/PageHeader";
 import { LoginLink } from "@/components/auth/LoginDialog";
 import { getCurrentUser } from "@/lib/auth";
 import { listQuizExams } from "@/lib/db";
@@ -93,7 +93,7 @@ export default function Page() {
   return (
     <main className="page" data-sec="laixe">
       <JsonLd data={breadcrumbLd([["Lý thuyết lái xe", "/lai-xe"], ["Thi thử", "/lai-xe/thi-thu"]])} />
-      <SubHeader sec="laixe" back="/lai-xe" backLabel="Lái xe" icon={Flag} title="Thi thử lý thuyết lái xe" sub="Đề ngẫu nhiên theo hạng, chấm điểm lỗi như phần mềm thi thật." />
+      <PageHeader sec="laixe" compact icon={Flag} title="Thi thử lý thuyết lái xe" sub="Đề ngẫu nhiên theo hạng, chấm điểm lỗi như phần mềm thi thật." />
       <Suspense fallback={<ListSkeleton rows={4} />}>
         <Start />
       </Suspense>

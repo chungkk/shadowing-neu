@@ -15,7 +15,7 @@ import { ExamHistory } from "@/components/laixe/ExamHistory";
 import { LidShell } from "@/components/lid/LidParts";
 import { ListSkeleton } from "@/components/Skeleton";
 import Mascot from "@/components/Mascot";
-import { SubHeader } from "@/components/quiz/QuizParts";
+import PageHeader from "@/components/PageHeader";
 
 export const metadata: Metadata = { title: "Thống kê – Leben in Deutschland", robots: { index: false } };
 
@@ -121,7 +121,7 @@ async function Stats() {
 export default function Page() {
   return (
     <LidShell>
-      <SubHeader sec="lid" back="/leben-in-deutschland" backLabel="Leben in Deutschland" icon={BarChart3} title="Thống kê" sub="Tiến độ câu chung, câu của bang và kết quả các lần thi thử." />
+      <PageHeader sec="lid" compact icon={BarChart3} title="Thống kê" sub="Tiến độ câu chung, câu của bang và kết quả các lần thi thử." />
       <Suspense fallback={<ListSkeleton rows={6} />}>
         <Stats />
       </Suspense>

@@ -91,9 +91,9 @@ export function ClassPicker({ groups, current }: { groups: { title: string; clas
                         router.push("/lai-xe");
                       });
                     }}
-                    className={`tile card-link flex h-full min-h-[5.5rem] w-full cursor-pointer items-start gap-3 text-left disabled:cursor-wait ${on ? "border-sec bg-sec-soft shadow-[inset_0_0_0_1px_var(--sec)]" : ""}`}
+                    className={`tile card-link flex h-full min-h-[5.5rem] w-full cursor-pointer items-start gap-3 text-left disabled:cursor-wait ${on ? "border-accent bg-accent-soft shadow-[inset_0_0_0_1px_var(--accent)]" : ""}`}
                   >
-                    <span className={`icon-bubble h-11 min-w-11 px-1.5 font-display text-lg font-extrabold ${on ? "bg-sec text-on-sec" : "tint-muted"}`}>{c.id}</span>
+                    <span className={`icon-bubble h-11 min-w-11 px-1.5 font-display text-lg font-extrabold ${on ? "bg-accent text-on-accent" : "tint-muted"}`}>{c.id}</span>
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="font-bold">
                         {c.vi} <span className="text-sm font-bold text-muted">· {c.name}</span>
@@ -104,7 +104,7 @@ export function ClassPicker({ groups, current }: { groups: { title: string; clas
                       </span>
                     </span>
                     {on && (
-                      <span className="badge badge-gold shrink-0">
+                      <span className="badge badge-accent shrink-0">
                         <Check className="size-3.5" aria-hidden /> Đang học
                       </span>
                     )}

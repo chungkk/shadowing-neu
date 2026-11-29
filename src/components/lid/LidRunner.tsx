@@ -46,13 +46,14 @@ type Props = {
   review?: { picked: Record<string, string[]>; result: ExamResult };
   /** Nhớ câu đang học để lần sau mở lại đúng chỗ (như app) */
   resumeKey?: string;
+  modeLinks?: { lesen: string; ueben: string };
 };
 
 // Mặc định cố định (không tạo mảng / object mới mỗi lần render — dùng để so props đổi)
 const NO_STATS: Record<string, QuizStat> = {};
 const NO_MARKS: string[] = [];
 
-export default function LidRunner({ mode, title, backHref, questions, userId, stats = NO_STATS, bookmarks = NO_MARKS, exam, review, resumeKey }: Props) {
+export default function LidRunner({ mode, title, backHref, questions, userId, stats = NO_STATS, bookmarks = NO_MARKS, exam, review, resumeKey, modeLinks }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const [ask, confirmDialog] = useConfirm();
@@ -315,7 +316,7 @@ export default function LidRunner({ mode, title, backHref, questions, userId, st
       : -1;
 
   return (
-    <div ref={top} className="flex scroll-mt-20 flex-col gap-4">
+    <div ref={top} className="quiz-session flex scroll-mt-20 flex-col gap-4">
       {/* Đầu trang: [←]  tiêu đề  [giờ] [bản dịch] */}
       <div className="flex flex-wrap items-center gap-2">
         <Link href={backHref} className="btn-icon" aria-label={testing ? "Thoát bài thi" : "Quay lại"} title={testing ? "Thoát" : "Quay lại"}>
@@ -339,6 +340,16 @@ export default function LidRunner({ mode, title, backHref, questions, userId, st
           </button>
         )}
       </div>
+
+      {modeLinks && (mode === "lesen" || mode === "ueben") && (
+        <div className="tabs self-start" role="tablist" aria-label="Chế độ học">
+          {(["lesen", "ueben"] as const).map((m) => (
+            <Link key={m} href={modeLinks[m]} role="tab" aria-selected={mode === m} replace className="tab">
+              {m === "lesen" ? "Đọc (Lesen)" : "Luyện (Üben)"}
+            </Link>
+          ))}
+        </div>
+      )}
 
       {!isExam && <ProgressBar total={questions.length} ok={okCount} wrong={badCount} />}
 
@@ -515,7 +526,7 @@ export default function LidRunner({ mode, title, backHref, questions, userId, st
         {/* Điều hướng: ‹ Trước · n / N (mở bảng chọn câu) · Tiếp › — phản hồi đúng/sai ngay trên, cuộn vào tầm nhìn sau khi trả lời */}
         <div
           ref={nav}
-          className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 -mx-4 mt-auto flex scroll-mb-[calc(5rem+env(safe-area-inset-bottom))] flex-col gap-2 rounded-b-[var(--radius-lg)] border-t border-line bg-card px-4 py-3 sm:-mx-6 sm:px-6 md:static md:mx-0 md:scroll-mb-4 md:rounded-none md:border-t-0 md:bg-transparent md:px-0 md:pb-0 dark:border-border"
+          className="sticky bottom-0 z-20 -mx-4 -mb-4 mt-auto flex scroll-mb-4 flex-col gap-2 rounded-b-[var(--radius-lg)] border-t border-line bg-card/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:-mx-6 sm:-mb-6 sm:px-6 md:static md:mx-0 md:mb-0 md:rounded-none md:border-t-0 md:bg-transparent md:p-0 md:backdrop-blur-none"
         >
           {answeredNow && (
             <p className="quiz-verdict" data-ok={rightNow} role="status">
@@ -674,11 +685,11 @@ function QuestionPicker({
         onClick={(e) => e.stopPropagation()}
         className="dialog dialog-lg max-h-[80dvh] gap-3 overflow-hidden outline-none"
       >
-        <div className="dialog-head items-center">
+        <div className="dialog-head items-center border-b border-line pb-3">
           <h2 id="lid-picker-title" className="dialog-title">
             Chọn câu hỏi
           </h2>
-          <button type="button" onClick={onClose} aria-label="Đóng" className="btn-icon">
+          <button type="button" onClick={onClose} aria-label="Đóng" className="btn-icon text-muted hover:text-foreground">
             <X className="size-5" />
           </button>
         </div>
