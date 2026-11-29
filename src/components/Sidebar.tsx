@@ -13,7 +13,6 @@ import {
   ChristmasDeutschIcon as Languages,
   ChristmasFileStackIcon as FileStack,
   ChristmasFlagIcon as Flag,
-  ChristmasGrammarIcon as GraduationCap,
   ChristmasHomeIcon as House,
   ChristmasLidIcon as Landmark,
   ChristmasReviewIcon as Layers,
@@ -50,7 +49,6 @@ const ITEMS: Item[] = [
 const REVIEW: Item = { href: "/vocab/notebook", label: "Ôn tập", icon: Layers };
 const DEUTSCH: Item[] = [
   { href: "/tieng-duc", label: "Bài học", icon: MonitorPlay },
-  { href: "/ngu-phap", label: "Ngữ pháp", icon: GraduationCap },
   { href: "/vocab", label: "Từ vựng", icon: BookMarked },
   REVIEW,
   { href: "/leaderboard", label: "Xếp hạng", icon: Trophy },
@@ -75,7 +73,6 @@ const USER_ITEMS: Item[] = [
   { href: "/settings", label: "Hồ sơ & cài đặt", icon: Settings },
 ];
 const LEARN_QUICK: Item[] = [
-  { href: "/ngu-phap", label: "Ngữ pháp A1–B2", icon: GraduationCap },
   { href: "/vocab/notebook", label: "Sổ từ & ôn tập", icon: Layers },
   { href: "/vocab", label: "Kho từ vựng", icon: BookMarked },
   { href: "/leaderboard", label: "Bảng xếp hạng", icon: Trophy },
