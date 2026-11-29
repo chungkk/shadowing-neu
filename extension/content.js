@@ -1120,71 +1120,93 @@
       }
     }
 
-    // 4. Dự phòng: đọc ytInitialPlayerResponse từ HTML trang watch (với video không yêu cầu pot)
+    // 4. Innertube client ANDROID gọi bằng chính IP người dùng: link phụ đề KHÔNG đòi pot
+    //    (link trong trang watch giờ có exp=xpe → thiếu pot thì YouTube trả rỗng).
+    //    Vẫn chạy được với video chặn vùng (ARD/WDR/ZDF/ARTE) vì IP là của người xem.
+    const fromAndroid = await cuesFromPlayerResponse(ytId, await fetchAndroidPlayer(ytId));
+    if (fromAndroid) return fromAndroid;
+
+    // 5. Dự phòng: đọc ytInitialPlayerResponse từ HTML trang watch (với video không yêu cầu pot)
     try {
       const res = await fetch(`${location.origin}/watch?v=${ytId}`, { credentials: "include" });
       if (!res.ok) return null;
       const html = await res.text();
-      const playerResp = extractJsonObjectAfter(html, /ytInitialPlayerResponse\s*=\s*\{/);
-      const tracks = playerResp?.captions?.playerCaptionsTracklistRenderer?.captionTracks;
-      if (!Array.isArray(tracks) || !tracks.length) return null;
+      return await cuesFromPlayerResponse(ytId, extractJsonObjectAfter(html, /ytInitialPlayerResponse\s*=\s*\{/));
+    } catch {}
+    return null;
+  }
 
-      const title = playerResp?.videoDetails?.title || cleanYtTitle(document.title) || ytId;
-      const channel = String(playerResp?.videoDetails?.author || "").trim();
-      const description = String(playerResp?.videoDetails?.shortDescription || "").slice(0, 1500);
-      const isAuto = (t) => t.kind === "asr" || String(t.vssId || "").startsWith("a.");
-      const baseLang = (code) => String(code || "").toLowerCase().split(/[-_]/)[0];
-      const origBase =
-        baseLang(playerResp?.videoDetails?.defaultAudioLanguage) ||
-        baseLang(tracks.find(isAuto)?.languageCode);
-      const isVi = (t) => baseLang(t.languageCode) === "vi";
-      const isOrig = (t) => Boolean(origBase) && baseLang(t.languageCode) === origBase;
-      const isEnOrDe = (t) => {
-        const b = baseLang(t.languageCode);
-        return b === "en" || b === "de";
-      };
-      const seenTracks = new Set();
-      const ordered = [
-        ...tracks.filter((t) => !isAuto(t) && isVi(t)),
-        ...tracks.filter((t) => !isAuto(t) && isOrig(t)),
-        ...tracks.filter((t) => isAuto(t) && isVi(t)),
-        ...tracks.filter((t) => isAuto(t) && isOrig(t)),
-        ...tracks.filter((t) => !isAuto(t) && isEnOrDe(t)),
-        ...tracks.filter((t) => !isAuto(t)),
-        ...tracks.filter((t) => isAuto(t)),
-      ].filter((t) => {
-        if (seenTracks.has(t)) return false;
-        seenTracks.add(t);
-        return true;
+  async function fetchAndroidPlayer(ytId) {
+    try {
+      const res = await fetch(`${location.origin}/youtubei/v1/player?prettyPrint=false`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        // Không gửi cookie: client ANDROID kèm phiên web dễ bị YouTube từ chối
+        credentials: "omit",
+        body: JSON.stringify({
+          context: { client: { clientName: "ANDROID", clientVersion: "20.10.38", hl: "de" } },
+          videoId: ytId,
+        }),
       });
+      if (!res.ok) return null;
+      const player = await res.json();
+      const status = player?.playabilityStatus?.status;
+      return !status || status === "OK" ? player : null;
+    } catch {
+      return null;
+    }
+  }
 
-      for (const track of ordered) {
-        if (!track.baseUrl) continue;
-        try {
-          const uJson = new URL(track.baseUrl, location.origin);
-          uJson.searchParams.set("fmt", "json3");
-          const rJson = await fetch(uJson.toString(), { credentials: "include" });
-          if (rJson.ok) {
-            const cues = parseCapturedYouTubeText(await rJson.text());
-            if (cues.length) {
-              return { title, channel, description, lang: String(track.languageCode || "auto").toLowerCase(), cues };
-            }
-          }
-        } catch {}
+  /** Chọn track phụ đề tốt nhất trong player response rồi tải (json3 → srv3). */
+  async function cuesFromPlayerResponse(ytId, playerResp) {
+    const tracks = playerResp?.captions?.playerCaptionsTracklistRenderer?.captionTracks;
+    if (!Array.isArray(tracks) || !tracks.length) return null;
 
+    const meta = state.ytMeta.get(ytId);
+    const title = playerResp?.videoDetails?.title || meta?.title || cleanYtTitle(document.title) || ytId;
+    const channel = String(playerResp?.videoDetails?.author || meta?.channel || "").trim();
+    const description = String(playerResp?.videoDetails?.shortDescription || meta?.description || "").slice(0, 1500);
+    const isAuto = (t) => t.kind === "asr" || String(t.vssId || "").startsWith("a.");
+    const baseLang = (code) => String(code || "").toLowerCase().split(/[-_]/)[0];
+    const origBase =
+      baseLang(playerResp?.videoDetails?.defaultAudioLanguage) ||
+      baseLang(tracks.find(isAuto)?.languageCode);
+    const isVi = (t) => baseLang(t.languageCode) === "vi";
+    const isOrig = (t) => Boolean(origBase) && baseLang(t.languageCode) === origBase;
+    const isEnOrDe = (t) => {
+      const b = baseLang(t.languageCode);
+      return b === "en" || b === "de";
+    };
+    const seenTracks = new Set();
+    const ordered = [
+      ...tracks.filter((t) => !isAuto(t) && isVi(t)),
+      ...tracks.filter((t) => !isAuto(t) && isOrig(t)),
+      ...tracks.filter((t) => isAuto(t) && isVi(t)),
+      ...tracks.filter((t) => isAuto(t) && isOrig(t)),
+      ...tracks.filter((t) => !isAuto(t) && isEnOrDe(t)),
+      ...tracks.filter((t) => !isAuto(t)),
+      ...tracks.filter((t) => isAuto(t)),
+    ].filter((t) => {
+      if (seenTracks.has(t)) return false;
+      seenTracks.add(t);
+      return true;
+    });
+
+    for (const track of ordered) {
+      if (!track.baseUrl) continue;
+      for (const fmt of ["json3", "srv3"]) {
         try {
-          const uXml = new URL(track.baseUrl, location.origin);
-          uXml.searchParams.set("fmt", "srv3");
-          const rXml = await fetch(uXml.toString(), { credentials: "include" });
-          if (rXml.ok) {
-            const cues = parseCapturedYouTubeText(await rXml.text());
-            if (cues.length) {
-              return { title, channel, description, lang: String(track.languageCode || "auto").toLowerCase(), cues };
-            }
+          const u = new URL(track.baseUrl, location.origin);
+          u.searchParams.set("fmt", fmt);
+          const r = await fetch(u.toString(), { credentials: "include" });
+          if (!r.ok) continue;
+          const cues = parseCapturedYouTubeText(await r.text());
+          if (cues.length) {
+            return { title, channel, description, lang: String(track.languageCode || "auto").toLowerCase(), cues };
           }
         } catch {}
       }
-    } catch {}
+    }
     return null;
   }
 
