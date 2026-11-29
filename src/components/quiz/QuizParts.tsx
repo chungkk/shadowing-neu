@@ -121,20 +121,20 @@ export function BigCard({
     <Link
       href={href}
       className={`group card card-link flex flex-col gap-4 p-5 sm:p-6 ${
-        primary ? "on-band border-transparent bg-[var(--band)] shadow-[var(--shadow-sm)] hover:bg-[var(--band-deep)]" : ""
+        primary ? "on-band border-white/15 bg-[var(--band)] shadow-[var(--shadow-sm)] hover:border-white/25 hover:bg-[var(--band-deep)]" : ""
       }`}
     >
       <div className="flex items-start justify-between gap-3">
-        <span className={`icon-bubble size-10 ${primary ? "bg-accent text-on-accent" : "border border-line bg-card-2 text-foreground"}`}>
+        <span className={`icon-bubble size-10 ${primary ? "border border-white/15 bg-white/12 text-white" : "border border-line bg-card-2 text-foreground"}`}>
           <Icon className="size-5" strokeWidth={2} />
         </span>
-        {badge && <span className={`badge font-mono tabular-nums ${primary ? "badge-accent" : "badge-muted"}`}>{badge}</span>}
+        {badge && <span className={`badge font-mono tabular-nums ${primary ? "border border-white/15 bg-white/10 text-white/90" : "badge-muted"}`}>{badge}</span>}
       </div>
       <div className="flex flex-col gap-1">
         <span className="font-display text-lg leading-snug font-bold tracking-[-0.015em] text-foreground sm:text-xl">{title}</span>
         <span className="text-sm leading-relaxed text-muted">{text}</span>
       </div>
-      <span className={`mt-auto inline-flex items-center gap-1.5 pt-1 text-sm font-semibold ${primary ? "text-accent-text" : "text-foreground"}`}>
+      <span className={`mt-auto inline-flex items-center gap-1.5 pt-1 text-sm font-semibold ${primary ? "text-white" : "text-foreground"}`}>
         {cta ?? (primary ? "Bắt đầu" : "Mở")}
         <ArrowRight className="size-4 transition-transform duration-200 ease-[var(--ease-out)] group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
       </span>

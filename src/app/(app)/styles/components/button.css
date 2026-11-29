@@ -140,6 +140,13 @@
     color: var(--on-accent);
   }
 
+  .on-band .btn-primary,
+  [data-theme="dark"] .on-band .btn-primary {
+    --fill: #ffffff;
+    --fill-hover: rgb(255 255 255 / 0.88);
+    color: var(--band-deep);
+  }
+
   [data-theme="dark"] :where(.btn-red) {
     --fill: var(--red-dark);
     --fill-hover: #b91c1c;
