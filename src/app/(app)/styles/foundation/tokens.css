@@ -183,40 +183,14 @@
   --on-sec: var(--on-accent);
 }
 
-/* Lái xe + Leben in DE: bản sắc "phòng thi" — xanh navy thay cho xanh lá.
-   Chỉ đổi màu nhấn; --ok (đúng) vẫn xanh lá, .theme-fahrschule tự giữ màu riêng. */
+/* Lái xe + Leben in DE: dùng chung xanh lá thương hiệu; khác Tiếng Đức ở dải khung đậm hơn + vạch nhấn vàng/cam */
 [data-sec="laixe"],
 [data-sec="lid"] {
-  --accent: #1e40af;
-  --accent-dark: #1e3a8a;
-  --accent-text: #1e40af;
-  --accent-soft: #eef2fc;
-  --on-accent: #ffffff;
-  --link: #1e40af;
-  --link-soft: #eef2fc;
-  --on-link: #ffffff;
-  --sec: #1e3a8a;
-  --sec-dark: #172554;
-  --sec-soft: #eef2fc;
-  --sec-text: #1e40af;
-  --on-sec: #ffffff;
-}
-
-[data-theme="dark"] [data-sec="laixe"],
-[data-theme="dark"] [data-sec="lid"] {
-  --accent: #7ea3ff;
-  --accent-dark: #3b63d6;
-  --accent-text: #a8c0ff;
-  --accent-soft: #111a36;
-  --on-accent: #0a1330;
-  --link: #a8c0ff;
-  --link-soft: #111a36;
-  --on-link: #0a1330;
-  --sec: #7ea3ff;
-  --sec-dark: #3b63d6;
-  --sec-soft: #111a36;
-  --sec-text: #a8c0ff;
-  --on-sec: #0a1330;
+  --sec: var(--accent);
+  --sec-dark: var(--accent-dark);
+  --sec-soft: var(--accent-soft);
+  --sec-text: var(--accent-text);
+  --on-sec: var(--on-accent);
 }
 
 [data-sec="ink"] {
@@ -243,7 +217,8 @@
 }
 
 /* ═══════════ Dải khung trang (header · tab con · footer) theo khu vực ═══════════
-   Mặc định / Tiếng Đức: xanh lá đậm. Lái xe + LiD: navy (vạch nhấn vàng / cam phân biệt hai mục).
+   Toàn site xanh lá. Tiếng Đức / mặc định: xanh lá đậm + vạch xanh nhạt.
+   Lái xe + LiD: xanh rừng đậm hơn + vạch vàng (Lái xe) / cam (LiD).
    Khu vực đọc từ <main data-sec> của trang đang mở. */
 :root {
   --band: #166534;
@@ -259,11 +234,9 @@
 }
 
 :root:has(main[data-sec="laixe"], main[data-sec="lid"]) {
-  --background: #f3f5f9;
-  --band: #1e3a8a;
-  --band-deep: #1a3279;
+  --band: #0f3f27;
+  --band-deep: #0c3420;
   --band-accent: #fcd34d;
-  --foot: #0c1122;
 }
 
 :root:has(main[data-sec="lid"]) {
@@ -271,8 +244,6 @@
 }
 
 :root[data-theme="dark"]:has(main[data-sec="laixe"], main[data-sec="lid"]) {
-  --background: #08090d;
-  --band: #172554;
-  --band-deep: #121d45;
-  --foot: #0c1430;
+  --band: #0b2e1b;
+  --band-deep: #082414;
 }

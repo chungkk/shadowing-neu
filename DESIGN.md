@@ -22,8 +22,7 @@ Mặc định giao diện **Sáng (Trắng & Đen)**, có nút chuyển sang ch�
 | Chữ chính (Đen / Trắng) | `--foreground` | `#09090B` | `#FAFAFA` | tiêu đề, nội dung học, nút đen `.btn-ink` |
 | Chữ phụ | `--muted` | `#52525B` | `#A1A1AA` | mô tả, metadata, bản dịch phụ |
 | Nhấn chính (Xanh lá Emerald) | `--accent` · `-text` · `--on-accent` | `#16A34A` / `#15803D` / `#FFFFFF` | `#22C55E` / `#4ADE80` / `#052010` | thương hiệu `HalloVN`, tiến độ, link, focus, đúng; `.btn-primary` tô `--accent-dark` (riêng `.theme-fahrschule` tô `--accent`) |
-| Nhấn "phòng thi" (Lái xe + LiD) | `--accent` trong `[data-sec="laixe"\|"lid"]` | `#1E40AF` / nền `#1E3A8A` | `#7EA3FF` / `#A8C0FF` | thay xanh lá trong mọi trang Lái xe & LiD: nút chính, link, ô biểu tượng đầu trang, thẻ "Thi thử"; `--ok` (đúng) vẫn xanh lá |
-| Dải khung trang | `--band` · `--band-deep` · `--band-accent` · `--foot` | Đức/mặc định `#166534` · vạch `#86EFAC`; Lái xe & LiD `#1E3A8A` · vạch `#FCD34D` (Lái xe) / `#FDBA74` (LiD) | `#0F3D24` / `#172554` | header, tab con, footer, thẻ chính; đọc khu vực từ `<main data-sec>` |
+| Dải khung trang | `--band` · `--band-deep` · `--band-accent` · `--foot` | Đức/mặc định `#166534` · vạch `#86EFAC`; Lái xe & LiD `#0F3F27` · vạch `#FCD34D` (Lái xe) / `#FDBA74` (LiD) | `#0F3D24` / `#0B2E1B` | header, tab con, footer, thẻ chính; đọc khu vực từ `<main data-sec>` |
 | Cảnh báo / Hạng lái xe | `--gold` · `--amber` | `#D97706` / `#92400E` | `#FBBF24` / `#FCD34D` | nhãn hạng lái xe, cảnh báo nhẹ, chuỗi ngày |
 | Nhãn LiD / Ghi âm | `--coral` · `--coral-text` | `#EA580C` / `#C2410C` | `#FB923C` / `#FDBA74` | nhãn Leben in DE; nút ghi âm `.btn-record` tô `--coral-dark` |
 | Cao cấp (C1–C2) & Cách | `--grape` · `--grape-text` | `#7C3AED` / `#6D28D9` | `#A78BFA` / `#C4B5FD` | nhãn C1–C2, Akkusativ |
@@ -58,7 +57,7 @@ Mặc định giao diện **Sáng (Trắng & Đen)**, có nút chuyển sang ch�
 
 Ba tầng tách bạch: **dải màu trên** (header + tab con) · **body sáng** · **footer tối**.
 
-- **Bản sắc hai nhóm:** Tiếng Đức (và trang chủ, thuyết minh, cài đặt…) = xanh lá đậm, học vui qua video. Lái xe + Leben in DE = navy "phòng thi", giống nhau hoàn toàn, chỉ khác vạch nhấn (vàng / cam). Body trang thi nền xám xanh `#F3F5F9`.
+- **Bản sắc hai nhóm, một màu:** toàn site xanh lá. Tiếng Đức (và trang chủ, thuyết minh, cài đặt…) = dải xanh lá `#166534` + vạch xanh nhạt. Lái xe + Leben in DE giống nhau: dải xanh rừng đậm hơn `#0F3F27`, chỉ khác vạch nhấn (vàng / cam). Không dùng xanh dương.
 - **`.on-band`** (`styles/layout/shell.css`): vùng luôn tối, dùng bộ token tối + bề mặt trong suốt trắng; `--accent` = `--band-accent`. Popover mở từ header theo giao diện tối.
 - **Header** (`src/app/(app)/layout.tsx`): `.site-header` nền `--band`, cao 56px (`h-14`), sticky — thành phần sticky bên dưới dùng `top-14`. Logo = linh vật + `Hallo`**`VN`** (VN màu vạch nhấn). Menu chính chỉ chữ; mục đang mở chữ trắng đậm + vạch 3px `--band-accent` sát mép dưới. Khách thấy nút trắng `variant="inverse"` "Bắt đầu học".
 - **Tab con** (`DeutschSubnav`): `.site-subnav` nền `--band-deep`, chữ 13px cao 44px; tab đang mở chữ trắng + vạch `--band-accent`.
