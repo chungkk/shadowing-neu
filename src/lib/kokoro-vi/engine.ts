@@ -14,18 +14,18 @@ export type PiperVoiceKey = "adam_bua" | "lac_phi" | "vtv2_thuyetminh";
 const PIPER_MODELS: Record<PiperVoiceKey, { url: string; label: string; approxBytes: number; enableGerman?: boolean }> = {
   adam_bua: {
     url: "/download/media/kokoro/adam_bua_v3_int8.onnx",
-    label: "giọng Adam bựa v3 (16 MB)",
+    label: "giọng Adam",
     approxBytes: 16_700_000,
     enableGerman: true,
   },
   lac_phi: {
     url: "/download/media/kokoro/lac_phi_int8.onnx?v=1",
-    label: "giọng Lạc Phi (16 MB)",
+    label: "giọng Lạc Phi",
     approxBytes: 16_700_000,
   },
   vtv2_thuyetminh: {
     url: "/download/media/kokoro/vtv2_thuyetminh_v3_int8.onnx",
-    label: "giọng Eva (16 MB)",
+    label: "giọng Eva",
     approxBytes: 16_773_498,
     enableGerman: true,
   },
@@ -181,7 +181,7 @@ export async function ensurePiperLoaded(
   const spec = PIPER_MODELS[voiceKey];
   const p = (async () => {
     try {
-      emit({ stage: "Đang nạp ONNX Runtime (WASM)…", pct: 5 });
+      emit({ stage: "Đang chuẩn bị giọng đọc…", pct: 5 });
       if (!ortMod) {
         const ort = await import("onnxruntime-web");
         ort.env.wasm.wasmPaths = ORT_WASM_PATH;
@@ -202,7 +202,7 @@ export async function ensurePiperLoaded(
         const mbDone = (loaded / (1024 * 1024)).toFixed(1);
         const mbAll = (total / (1024 * 1024)).toFixed(0);
         emit({
-          stage: `Đang tải ${spec.label} (lần đầu, lưu cache trình duyệt)… ${mbDone}/${mbAll} MB`,
+          stage: `Đang tải ${spec.label} lần đầu (lần sau mở ngay)… ${mbDone}/${mbAll} MB`,
           pct,
         });
       };
@@ -225,7 +225,7 @@ export async function ensurePiperLoaded(
         dictionary = new SeaDictionary(dictBytes);
       }
 
-      emit({ stage: `Đang khởi tạo ${spec.label}…`, pct: 94 });
+      emit({ stage: "Sắp xong…", pct: 94 });
       const sess = await ortMod.InferenceSession.create(modelBytes, {
         executionProviders: ["wasm"],
         graphOptimizationLevel: "all",

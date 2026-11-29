@@ -90,11 +90,12 @@ type PrepareResult = {
   cues: LiveCue[];
 };
 
+/** Tạm ẩn Nam Minh, Hoài My, Lạc Phi — chỉ mở Adam và Eva. Bật lại: bỏ comment dòng tương ứng. */
 const VOICE_PILLS: { id: LiveVoiceId; name: string; tag: string }[] = [
-  { id: "edge:vi-VN-NamMinhNeural", name: "Nam Minh", tag: "Nam · Tự nhiên" },
-  { id: "edge:vi-VN-HoaiMyNeural", name: "Hoài My", tag: "Nữ · Tự nhiên" },
+  // { id: "edge:vi-VN-NamMinhNeural", name: "Nam Minh", tag: "Nam · Tự nhiên" },
+  // { id: "edge:vi-VN-HoaiMyNeural", name: "Hoài My", tag: "Nữ · Tự nhiên" },
   { id: "piper:adam_bua", name: "Adam", tag: "Nam · Trình duyệt" },
-  { id: "piper:lac_phi", name: "Lạc Phi", tag: "Thuyết minh · Trình duyệt" },
+  // { id: "piper:lac_phi", name: "Lạc Phi", tag: "Thuyết minh · Trình duyệt" },
   { id: "piper:vtv2_thuyetminh", name: "Eva", tag: "Thuyết minh · Trình duyệt" },
 ];
 
@@ -117,7 +118,7 @@ function smartTargetPct(serverPct: number): number {
 const RECENT_KEY = "hallovn-dub-recent";
 const VOICE_KEY = "hallovn-dub-voice";
 const SPEED_KEY = "hallovn-dub-speed";
-const DEFAULT_VOICE: LiveVoiceId = "edge:vi-VN-NamMinhNeural";
+const DEFAULT_VOICE: LiveVoiceId = "piper:adam_bua";
 const DEFAULT_SPEED = 1.15;
 const EMPTY_RECENT: RecentDub[] = [];
 const BG_RECONNECT_DELAYS_MS = [2000, 3500, 5000] as const;

@@ -78,9 +78,12 @@ async function Home() {
           </span>
         }
         actions={
-          <ButtonLink href="/leben-in-deutschland/cai-dat" size="sm">
-            <Settings className="size-3.5" /> Đổi bang
-          </ButtonLink>
+          // Chưa chọn bang thì thẻ "Bạn sống ở bang nào?" bên dưới đã là lối chọn bang — không lặp nút ở đây
+          chosen && (
+            <ButtonLink href="/leben-in-deutschland/cai-dat" size="sm">
+              <Settings className="size-3.5" /> Đổi bang
+            </ButtonLink>
+          )
         }
       >
         <QuizProgress {...all} />
