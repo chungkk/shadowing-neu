@@ -46,17 +46,18 @@ export type LiveVoiceId =
   | "piper:lac_phi"
   | "piper:vtv2_thuyetminh";
 
+/** Tạm ẩn Nam Minh, Hoài My, Lạc Phi — chỉ mở Adam và Eva (khớp YouTubeDubClient). Bật lại: bỏ comment. */
 export const LIVE_VOICES: { id: LiveVoiceId; label: string; short: string }[] = [
-  { id: "edge:vi-VN-NamMinhNeural", label: "Nam Minh (Nam · Tự nhiên)", short: "Nam Minh (Nam · Tự nhiên)" },
-  { id: "edge:vi-VN-HoaiMyNeural", label: "Hoài My (Nữ · Tự nhiên)", short: "Hoài My (Nữ · Tự nhiên)" },
+  // { id: "edge:vi-VN-NamMinhNeural", label: "Nam Minh (Nam · Tự nhiên)", short: "Nam Minh (Nam · Tự nhiên)" },
+  // { id: "edge:vi-VN-HoaiMyNeural", label: "Hoài My (Nữ · Tự nhiên)", short: "Hoài My (Nữ · Tự nhiên)" },
   { id: "piper:adam_bua", label: "Adam (Nam · Trình duyệt)", short: "Adam (Nam · Trình duyệt)" },
-  { id: "piper:lac_phi", label: "Lạc Phi (Nam · Thuyết minh · Trình duyệt)", short: "Lạc Phi (Thuyết minh · Trình duyệt)" },
+  // { id: "piper:lac_phi", label: "Lạc Phi (Nam · Thuyết minh · Trình duyệt)", short: "Lạc Phi (Thuyết minh · Trình duyệt)" },
   { id: "piper:vtv2_thuyetminh", label: "Eva (Nữ · Thuyết minh · Trình duyệt)", short: "Eva (Thuyết minh · Trình duyệt)" },
 ];
 
 function resolveInitialVoice(v?: LiveVoiceId): LiveVoiceId {
   if (v && LIVE_VOICES.some((x) => x.id === v)) return v;
-  return "edge:vi-VN-NamMinhNeural";
+  return "piper:adam_bua";
 }
 
 function getPiperVoiceKey(v: LiveVoiceId): PiperVoiceKey | null {
@@ -239,7 +240,7 @@ export default function KokoroLivePlayer({
   title,
   cues,
   sourceLang,
-  initialVoice = "edge:vi-VN-NamMinhNeural",
+  initialVoice = "piper:adam_bua",
   onVoiceChange,
   initialSpeed = 1.15,
   onSpeedChange,

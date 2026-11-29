@@ -99,6 +99,15 @@ const VOICE_PILLS: { id: LiveVoiceId; name: string; tag: string }[] = [
   { id: "piper:vtv2_thuyetminh", name: "Eva", tag: "Thuyết minh · Trình duyệt" },
 ];
 
+/** @handle hiển thị dễ đọc: giải mã ký tự %C3%A4 → ä */
+function prettyHandle(handle: string): string {
+  try {
+    return decodeURIComponent(handle);
+  } catch {
+    return handle;
+  }
+}
+
 /** Trạng thái hiển thị thân thiện, không lộ chi tiết kỹ thuật xử lý phía sau. */
 function smartLoadingStatus(displayPct: number, elapsedSec: number): string {
   if (displayPct < 32) return "Đang chuẩn bị video…";
@@ -299,9 +308,11 @@ export default function YouTubeDubClient({
     videosByChannelRef.current = videosByChannel;
   }, [videosByChannel]);
 
+  // Kênh vừa dán đứng đầu, còn lại xếp theo tên A–Z để dễ tìm
+  const sortedChannels = [...channelList].sort((a, b) => a.title.localeCompare(b.title, "de", { sensitivity: "base" }));
   const displayedChannels: DubChannelItem[] = customChannel
-    ? [customChannel, ...channelList.filter((c) => c.key !== customChannel.key && c.channelId !== customChannel.channelId)]
-    : channelList;
+    ? [customChannel, ...sortedChannels.filter((c) => c.key !== customChannel.key && c.channelId !== customChannel.channelId)]
+    : sortedChannels;
   const activeChannel = displayedChannels.find((c) => c.key === activeChannelKey) ?? null;
   const activeVideos = activeChannel ? videosByChannel[activeChannel.key] : undefined;
   const isLoadingCh = activeChannel ? loadingChannelKey === activeChannel.key : false;
@@ -916,56 +927,63 @@ export default function YouTubeDubClient({
             )}
           </div>
 
-          {/* Thanh chọn kênh */}
-          <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Chọn kênh YouTube">
+          {/* Lưới chọn kênh: ô đều nhau (ảnh · tên · @handle) */}
+          <div
+            className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+            role="tablist"
+            aria-label="Chọn kênh YouTube"
+          >
             {displayedChannels.map((ch) => {
               const active = ch.key === activeChannel?.key;
               const isCustom = customChannel?.key === ch.key;
               return (
-                <div key={ch.key} className="inline-flex items-center">
+                <div
+                  key={ch.key}
+                  className={`relative flex min-w-0 items-center rounded-xl border transition ${active
+                    ? "border-sec bg-sec-soft ring-1 ring-sec/30"
+                    : "border-line bg-card hover:border-line-strong hover:bg-card-2/60"
+                    }`}
+                >
                   <button
                     type="button"
                     role="tab"
                     aria-selected={active}
                     onClick={() => setActiveChannelKey(ch.key)}
-                    className={`inline-flex items-center gap-2 border px-3 py-1.5 text-left transition ${isCustom ? "rounded-l-full" : "rounded-full"
-                      } ${active
-                        ? "border-sec bg-sec-soft text-sec-text ring-1 ring-sec/30"
-                        : "border-line bg-card text-foreground hover:border-line-strong hover:bg-card-2/60"
-                      }`}
+                    className={`flex min-h-12 min-w-0 flex-1 items-center gap-2.5 px-2.5 py-2 text-left ${isCustom ? "pr-9" : ""}`}
                   >
                     {ch.avatar ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={ch.avatar}
                         alt=""
-                        className="size-6 shrink-0 rounded-full border border-line bg-card-2 object-cover"
+                        className="size-8 shrink-0 rounded-full border border-line bg-card-2 object-cover"
                       />
                     ) : (
-                      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-card-2 text-muted">
-                        <Tv className="size-3.5" aria-hidden />
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-card-2 text-muted">
+                        <Tv className="size-4" aria-hidden />
                       </span>
                     )}
-                    <span className="max-w-[180px] truncate text-xs font-semibold sm:text-sm">{ch.title}</span>
-                    {ch.handle && (
-                      <span className={`hidden text-[11px] sm:inline ${active ? "text-sec-text/80" : "text-muted"}`}>
-                        {ch.handle}
+                    <span className="flex min-w-0 flex-col">
+                      <span className={`truncate text-[13px] leading-tight font-semibold ${active ? "text-sec-text" : "text-foreground"}`}>
+                        {ch.title}
                       </span>
-                    )}
+                      {ch.handle && (
+                        <span className={`truncate text-[11px] leading-tight ${active ? "text-sec-text/80" : "text-muted"}`}>
+                          {prettyHandle(ch.handle)}
+                        </span>
+                      )}
+                    </span>
                   </button>
                   {isCustom && (
                     <button
                       type="button"
                       onClick={() => {
                         setCustomChannel(null);
-                        setActiveChannelKey(channelList[0]?.key ?? null);
+                        setActiveChannelKey(sortedChannels[0]?.key ?? null);
                       }}
                       title="Đóng kênh vừa dán"
                       aria-label="Đóng kênh vừa dán"
-                      className={`inline-flex h-[38px] items-center justify-center rounded-r-full border border-l-0 px-2 transition ${active
-                        ? "border-sec bg-sec-soft text-sec-text hover:brightness-95"
-                        : "border-line bg-card text-muted hover:bg-card-2 hover:text-foreground"
-                        }`}
+                      className="absolute top-1/2 right-1.5 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-muted transition hover:bg-card-2 hover:text-foreground"
                     >
                       <X className="size-3.5" />
                     </button>
