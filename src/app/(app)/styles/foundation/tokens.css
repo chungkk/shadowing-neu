@@ -102,7 +102,7 @@
 }
 
 /* Chế độ tối: Đen Obsidian & Trắng tinh khiết + Xanh lá Emerald sáng rõ.
-   .on-band dùng chung bộ token tối này cho header/tab con/footer (dải màu luôn tối), xem layout/shell.css */
+   .on-band dùng chung bộ token tối này cho header/footer (dải màu luôn tối), xem layout/shell.css */
 :root[data-theme="dark"],
 .on-band {
   color-scheme: dark;
@@ -216,7 +216,7 @@
   --shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.72);
 }
 
-/* ═══════════ Dải khung trang (header · tab con · footer) theo khu vực ═══════════
+/* ═══════════ Dải khung trang (header · footer) theo khu vực ═══════════
    Toàn site xanh lá. Tiếng Đức / mặc định: xanh lá đậm + vạch xanh nhạt.
    Lái xe + LiD: xanh rừng đậm hơn + vạch vàng (Lái xe) / cam (LiD).
    Khu vực = data-zone trên <html>, tính từ đường dẫn (src/lib/theme.ts · ZoneSync). */

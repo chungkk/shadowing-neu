@@ -7,7 +7,7 @@ import { BriefcaseBusiness, ChevronDown, Globe, GraduationCap, Info, LifeBuoy } 
 import { LOCALES, useLocale, useT } from '@/components/company/LocaleContext';
 import type { Locale } from '@/components/company/LocaleContext';
 
-// Hàng tab nhỏ dưới thanh trên cùng của các trang thông tin (cùng khuôn DeutschSubnav ở src/components/Sidebar.tsx):
+// Hàng tab nhỏ dưới thanh trên cùng của các trang thông tin:
 // bên trái là các trang chính (cuộn ngang trên điện thoại), bên phải là MỘT nút chọn ngôn ngữ (select gốc → gọn ở 390px).
 const ICONS = [Info, GraduationCap, BriefcaseBusiness, LifeBuoy]; // cùng thứ tự với COPY.*.nav
 const LANG_NAMES: Record<Locale, string> = { de: 'Deutsch', en: 'English', vi: 'Tiếng Việt' };

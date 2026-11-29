@@ -5,9 +5,7 @@ import { ChevronDown } from "lucide-react";
 import {
   ChristmasBookIcon as BookOpen,
   ChristmasCarIcon as Car,
-  ChristmasFileStackIcon as FileStack,
   ChristmasFlagIcon as Flag,
-  ChristmasSettingsIcon as Settings,
   ChristmasStarIcon as Star,
   ChristmasWrongIcon as RotateCcw,
 } from "@/components/FestiveIcons";
@@ -19,7 +17,6 @@ import { summarize } from "@/lib/quiz/types";
 import { ActionCard, BigCard, QuizProgress } from "@/components/quiz/QuizParts";
 import PageHeader from "@/components/PageHeader";
 import { ListSkeleton } from "@/components/Skeleton";
-import { ButtonLink } from "@/components/ui/Button";
 
 const TOTAL = totalQuestions();
 const B = classInfo(DEFAULT_CLASS).exam;
@@ -62,7 +59,6 @@ async function Home() {
   const ids = classQuestionIds(cls);
   const all = summarize(ids, stats);
   const marked = user ? quizBookmarks(user.id, "fuehrerschein").length : 0;
-  const settingsHref = user ? "/settings#hoc-tap" : "/lai-xe/hang";
 
   return (
     <>
@@ -73,11 +69,6 @@ async function Home() {
         title="Lý thuyết lái xe Đức"
         sub={`Ôn thi Führerschein hạng ${cls} (${info.vi}) · ${info.exam.questions} câu · ${info.exam.minutes} phút · tối đa ${info.exam.maxErrorPoints} điểm lỗi`}
         meta={<span className="badge badge-gold font-mono tabular-nums">Hạng {cls}</span>}
-        actions={
-          <ButtonLink href={settingsHref} size="sm">
-            <Settings className="size-3.5" /> {user ? "Đổi hạng" : "Chọn hạng"}
-          </ButtonLink>
-        }
       >
         <QuizProgress {...all} />
       </PageHeader>
@@ -114,8 +105,8 @@ async function Home() {
         />
       </div>
 
-      {/* 3 lối tắt gọn: Câu sai · Đánh dấu · Đề mẫu / Đổi hạng */}
-      <div className="grid gap-3 sm:grid-cols-3">
+      {/* 2 lối tắt gọn: Câu sai · Đánh dấu */}
+      <div className="grid gap-3 sm:grid-cols-2">
         <ActionCard
           href="/lai-xe/cau-sai"
           icon={RotateCcw}
@@ -132,21 +123,6 @@ async function Home() {
           disabled={!!user && !marked}
           text={!user ? "Đăng nhập để đánh dấu câu" : marked ? `${marked} câu đã lưu` : "Bấm ngôi sao ở câu hỏi để lưu"}
         />
-        {cls === "B" ? (
-          <ActionCard
-            href="/lai-xe/de-mau"
-            icon={FileStack}
-            title="Đề mẫu hạng B"
-            text={`${WEB_BOGEN_LIMIT} đề chuẩn Musterbögen`}
-          />
-        ) : (
-          <ActionCard
-            href="/lai-xe/hang"
-            icon={Settings}
-            title="Đổi hạng bằng"
-            text={`${CLASS_ORDER.length} hạng bằng chính thức`}
-          />
-        )}
       </div>
 
       {/* FAQ tối giản */}

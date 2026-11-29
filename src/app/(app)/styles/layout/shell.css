@@ -1,4 +1,4 @@
-/* KHUNG TRANG: dải màu header/tab con/footer (.on-band), lề thanh chia sẻ, ẩn bottom-nav ở màn học/thi, .pb-safe. */
+/* KHUNG TRANG: dải màu header/footer (.on-band), lề thanh chia sẻ, ẩn bottom-nav ở màn học/thi, .pb-safe. */
 
 /* Dải màu luôn tối: kế thừa bộ token tối (tokens.css), bề mặt trong suốt trên nền dải,
    màu nhấn = vạch nhấn của khu vực. Popover mở từ header cũng theo giao diện tối. */
@@ -27,23 +27,17 @@
   background-color: var(--band);
 }
 
-.site-subnav {
-  background-color: var(--band-deep);
-}
-
 .site-footer {
   background-color: var(--foot);
 }
 
 /* Mục menu trong dải: rê chuột / focus bàn phím = nền trắng mờ bo tròn sau chữ (không viền khung).
    ::after là vạch gạch chân nên nền dùng ::before. */
-.site-header nav a,
-.site-subnav nav a {
+.site-header nav a {
   isolation: isolate;
 }
 
-.site-header nav a::before,
-.site-subnav nav a::before {
+.site-header nav a::before {
   content: "";
   position: absolute;
   inset: 9px 0;
@@ -53,24 +47,16 @@
   transition: background-color var(--dur-fast);
 }
 
-.site-subnav nav a::before {
-  inset: 7px 0;
-  border-radius: 8px;
-}
-
-.site-header nav a:focus-visible,
-.site-subnav nav a:focus-visible {
+.site-header nav a:focus-visible {
   outline: none;
 }
 
-.site-header nav a:focus-visible::before,
-.site-subnav nav a:focus-visible::before {
+.site-header nav a:focus-visible::before {
   background: rgb(255 255 255 / 0.14);
 }
 
 @media (hover: hover) {
-  .site-header nav a:hover::before,
-  .site-subnav nav a:hover::before {
+  .site-header nav a:hover::before {
     background: rgb(255 255 255 / 0.08);
   }
 }

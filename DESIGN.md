@@ -55,12 +55,11 @@ Mặc định giao diện **Sáng (Trắng & Đen)**, có nút chuyển sang ch�
 
 ## 5. Khung trang (dải màu theo khu vực)
 
-Ba tầng tách bạch: **dải màu trên** (header + tab con) · **body sáng** · **footer tối**.
+Ba tầng tách bạch: **dải màu trên** (header, không có hàng tab con) · **body sáng** · **footer tối**.
 
 - **Bản sắc hai nhóm, một màu:** toàn site xanh lá. Tiếng Đức (và trang chủ, thuyết minh, cài đặt…) = dải xanh lá `#166534` + vạch xanh nhạt. Lái xe + Leben in DE giống nhau: dải xanh rừng đậm hơn `#0F3F27`, chỉ khác vạch nhấn (vàng / cam). Không dùng xanh dương.
 - **`.on-band`** (`styles/layout/shell.css`): vùng luôn tối, dùng bộ token tối + bề mặt trong suốt trắng; `--accent` = `--band-accent`. Popover mở từ header theo giao diện tối.
 - **Header** (`src/app/(app)/layout.tsx`): `.site-header` nền `--band`, cao 56px (`h-14`), sticky — thành phần sticky bên dưới dùng `top-14`. Logo = linh vật + `Hallo`**`VN`** (VN màu vạch nhấn). Menu chính chỉ chữ; mục đang mở chữ trắng đậm + vạch 3px `--band-accent` sát mép dưới. Khách thấy nút trắng `variant="inverse"` "Bắt đầu học".
-- **Tab con** (`DeutschSubnav`): `.site-subnav` nền `--band-deep`, chữ 13px cao 44px; tab đang mở chữ trắng + vạch `--band-accent`.
 - **Thẻ chính** (`BigCard primary`): nền `--band` đặc, chữ trắng — điểm nhấn duy nhất của trang tổng quan.
 - **Thanh dưới điện thoại**: nền sáng, mục đang mở = chữ đậm + vạch `--band` ở mép trên.
 - **Footer** (`SiteFooter`): `.site-footer` nền `--foot` (gần đen pha màu khu vực): wordmark + một câu giới thiệu, rồi một dòng liên kết thông tin/pháp lý + bản quyền.

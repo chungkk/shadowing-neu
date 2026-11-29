@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Manrope } from "next/font/google";
 import AdsenseScript from "@/components/AdsenseScript";
-import { DeutschSubnav, HeaderNavFrame, SidebarSkeleton } from "@/components/Sidebar";
+import { HeaderNavFrame, SidebarSkeleton } from "@/components/Sidebar";
 import LoginDialogSlot from "@/components/auth/LoginDialogSlot";
 import Mascot from "@/components/Mascot";
 import NoelAtmosphere, { NoelHeaderLights } from "@/components/NoelAtmosphere";
@@ -118,9 +118,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <NoelHeaderLights />
           </header>
           <div className="share-gutter flex min-w-0 flex-1 flex-col">
-            <Suspense>
-              <DeutschSubnav />
-            </Suspense>
             {children}
           </div>
           <SiteFooter />

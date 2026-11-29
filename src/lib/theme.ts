@@ -27,7 +27,7 @@ export const THEME_INIT_SCRIPT = FORCE_DARK
   ? `document.documentElement.setAttribute("data-theme","dark")`
   : `(function(){try{if(localStorage.getItem(${JSON.stringify(THEME_KEY)})==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}})()`;
 
-/** Khu vực của dải khung trang (header/tab con/footer) — tính từ đường dẫn, gắn data-zone lên <html>.
+/** Khu vực của dải khung trang (header/footer) — tính từ đường dẫn, gắn data-zone lên <html>.
  *  Không dựa vào DOM vì Next giữ trang cũ (ẩn) trong DOM sau khi chuyển trang. */
 export type Zone = "laixe" | "lid";
 export function zoneOf(pathname: string): Zone | null {

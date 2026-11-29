@@ -6,19 +6,15 @@ import { usePathname } from "next/navigation";
 import { LogOut } from "lucide-react";
 import {
   ChristmasAdminIcon as ShieldCheck,
-  ChristmasBookIcon as BookOpen,
   ChristmasCarIcon as Car,
   ChristmasChannelIcon as TvPlay,
   ChristmasChartIcon as BarChart3,
   ChristmasDeutschIcon as Languages,
-  ChristmasFileStackIcon as FileStack,
-  ChristmasFlagIcon as Flag,
   ChristmasHomeIcon as House,
   ChristmasLidIcon as Landmark,
   ChristmasReviewIcon as Layers,
   ChristmasSettingsIcon as Settings,
   ChristmasTrophyIcon as Trophy,
-  ChristmasVideoIcon as MonitorPlay,
   ChristmasVocabIcon as BookMarked,
 } from "./FestiveIcons";
 import type { ComponentType, ReactNode } from "react";
@@ -47,25 +43,6 @@ const ITEMS: Item[] = [
   { href: "/thuyet-minh", label: "Thuyết minh", short: "Thuyết minh", icon: TvPlay },
 ];
 const REVIEW: Item = { href: "/vocab/notebook", label: "Ôn tập", icon: Layers };
-const DEUTSCH: Item[] = [
-  { href: "/tieng-duc", label: "Bài học", icon: MonitorPlay },
-  { href: "/vocab", label: "Từ vựng", icon: BookMarked },
-  REVIEW,
-  { href: "/leaderboard", label: "Xếp hạng", icon: Trophy },
-];
-const LAIXE_NAV: Item[] = [
-  { href: "/lai-xe", label: "Tổng quan", icon: Car },
-  { href: "/lai-xe/hoc", label: "Theo chương", icon: BookOpen },
-  { href: "/lai-xe/de-mau", label: "Đề mẫu", icon: FileStack },
-  { href: "/lai-xe/thi-thu", label: "Thi thử", icon: Flag },
-  { href: "/lai-xe/thong-ke", label: "Thống kê", icon: BarChart3 },
-];
-const LID_NAV: Item[] = [
-  { href: "/leben-in-deutschland", label: "Tổng quan", icon: Landmark },
-  { href: "/leben-in-deutschland/chu-de", label: "Chủ đề", icon: BookOpen },
-  { href: "/leben-in-deutschland/thi-thu", label: "Thi thử", icon: Flag },
-  { href: "/leben-in-deutschland/thong-ke", label: "Thống kê", icon: BarChart3 },
-];
 const GUEST_BAR: Item[] = ITEMS;
 const USER_BAR: Item[] = [ITEMS[1], REVIEW, ITEMS[2], ITEMS[3], ITEMS[4]];
 const USER_ITEMS: Item[] = [
@@ -300,82 +277,6 @@ export function UserDropdown({ user }: { user: NavUser }) {
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-const showDeutschSubnav = (p: string) =>
-  p === "/tieng-duc" ||
-  p.startsWith("/tieng-duc/trinh-do/") ||
-  p.startsWith("/tieng-duc/kenh/") ||
-  p === "/sprechen" ||
-  p === "/ngu-phap" ||
-  p.startsWith("/ngu-phap/") ||
-  p === "/vocab" ||
-  p === "/vocab/notebook" ||
-  p === "/leaderboard";
-
-const showLaixeSubnav = (p: string) =>
-  p === "/lai-xe" || p === "/lai-xe/hoc" || p === "/lai-xe/de-mau" || p === "/lai-xe/thi-thu" || p === "/lai-xe/thong-ke";
-
-const showLidSubnav = (p: string) =>
-  p === "/leben-in-deutschland" ||
-  p === "/leben-in-deutschland/chu-de" ||
-  p === "/leben-in-deutschland/thi-thu" ||
-  p === "/leben-in-deutschland/thong-ke";
-
-/** Hàng tab con thống nhất theo từng sản phẩm học tập (Tiếng Đức · Lái xe · Leben in DE), tự ẩn trong màn học/thi */
-export function DeutschSubnav() {
-  const pathname = usePathname();
-  let sec: "de" | "laixe" | "lid" | null = null;
-  let label = "";
-  let items: Item[] = [];
-  let current: string | undefined;
-
-  if (showDeutschSubnav(pathname)) {
-    sec = "de";
-    label = "Tiếng Đức";
-    items = DEUTSCH;
-    current =
-      pathname.startsWith("/tieng-duc/trinh-do/") || pathname.startsWith("/tieng-duc/kenh/") || pathname === "/sprechen"
-        ? "/tieng-duc"
-        : DEUTSCH.filter((it) => pathname === it.href || pathname.startsWith(it.href + "/")).sort((a, b) => b.href.length - a.href.length)[0]?.href;
-  } else if (showLaixeSubnav(pathname)) {
-    sec = "laixe";
-    label = "Lý thuyết lái xe";
-    items = LAIXE_NAV;
-    current = LAIXE_NAV.find((it) => pathname === it.href)?.href ?? "/lai-xe";
-  } else if (showLidSubnav(pathname)) {
-    sec = "lid";
-    label = "Leben in Deutschland";
-    items = LID_NAV;
-    current = LID_NAV.find((it) => pathname === it.href)?.href ?? "/leben-in-deutschland";
-  }
-
-  if (!sec) return null;
-  return (
-    <div className="site-subnav on-band">
-      <nav
-        aria-label={label}
-        className="mx-auto flex h-11 w-full max-w-6xl items-stretch gap-5 overflow-x-auto px-4 [scrollbar-width:none] md:px-6 [&::-webkit-scrollbar]:hidden"
-      >
-        {items.map((it) => {
-          const on = it.href === current;
-          return (
-            <Link
-              key={it.href}
-              href={it.href}
-              aria-current={on ? "page" : undefined}
-              className={`relative -mx-3 flex shrink-0 items-center px-3 text-[13px] whitespace-nowrap transition-colors after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full ${on
-                ? "font-semibold text-foreground after:bg-accent"
-                : "font-medium text-muted after:bg-transparent hover:text-foreground"
-                }`}
-            >
-              {it.label}
-            </Link>
-          );
-        })}
-      </nav>
     </div>
   );
 }

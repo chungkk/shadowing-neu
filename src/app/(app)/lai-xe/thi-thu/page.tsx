@@ -73,9 +73,6 @@ async function Start() {
               <FileStack className="size-4" /> Làm đề mẫu chính thức
             </ButtonLink>
           )}
-          <ButtonLink href="/lai-xe/hang" variant="ghost" size="lg">
-            Đổi hạng
-          </ButtonLink>
         </div>
         {!user && <p className="field-hint">Thi thử cần tài khoản (miễn phí) để chấm điểm lỗi, lưu lịch sử và ôn lại câu sai.</p>}
       </section>
