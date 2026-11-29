@@ -219,7 +219,7 @@
 /* ═══════════ Dải khung trang (header · tab con · footer) theo khu vực ═══════════
    Toàn site xanh lá. Tiếng Đức / mặc định: xanh lá đậm + vạch xanh nhạt.
    Lái xe + LiD: xanh rừng đậm hơn + vạch vàng (Lái xe) / cam (LiD).
-   Khu vực đọc từ <main data-sec> của trang đang mở. */
+   Khu vực = data-zone trên <html>, tính từ đường dẫn (src/lib/theme.ts · ZoneSync). */
 :root {
   --band: #166534;
   --band-deep: #135a2e;
@@ -233,17 +233,17 @@
   --foot: #0b2015;
 }
 
-:root:has(main[data-sec="laixe"], main[data-sec="lid"]) {
+:root:is([data-zone="laixe"], [data-zone="lid"]) {
   --band: #0f3f27;
   --band-deep: #0c3420;
   --band-accent: #fcd34d;
 }
 
-:root:has(main[data-sec="lid"]) {
+:root[data-zone="lid"] {
   --band-accent: #fdba74;
 }
 
-:root[data-theme="dark"]:has(main[data-sec="laixe"], main[data-sec="lid"]) {
+:root[data-theme="dark"]:is([data-zone="laixe"], [data-zone="lid"]) {
   --band: #0b2e1b;
   --band-deep: #082414;
 }

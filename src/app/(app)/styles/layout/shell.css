@@ -35,6 +35,46 @@
   background-color: var(--foot);
 }
 
+/* Mục menu trong dải: rê chuột / focus bàn phím = nền trắng mờ bo tròn sau chữ (không viền khung).
+   ::after là vạch gạch chân nên nền dùng ::before. */
+.site-header nav a,
+.site-subnav nav a {
+  isolation: isolate;
+}
+
+.site-header nav a::before,
+.site-subnav nav a::before {
+  content: "";
+  position: absolute;
+  inset: 9px 0;
+  z-index: -1;
+  border-radius: 9px;
+  background: rgb(255 255 255 / 0);
+  transition: background-color var(--dur-fast);
+}
+
+.site-subnav nav a::before {
+  inset: 7px 0;
+  border-radius: 8px;
+}
+
+.site-header nav a:focus-visible,
+.site-subnav nav a:focus-visible {
+  outline: none;
+}
+
+.site-header nav a:focus-visible::before,
+.site-subnav nav a:focus-visible::before {
+  background: rgb(255 255 255 / 0.14);
+}
+
+@media (hover: hover) {
+  .site-header nav a:hover::before,
+  .site-subnav nav a:hover::before {
+    background: rgb(255 255 255 / 0.08);
+  }
+}
+
 .on-band ::selection {
   background: var(--band-accent);
   color: #09090b;

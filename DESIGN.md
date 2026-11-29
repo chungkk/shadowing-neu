@@ -22,7 +22,7 @@ Mặc định giao diện **Sáng (Trắng & Đen)**, có nút chuyển sang ch�
 | Chữ chính (Đen / Trắng) | `--foreground` | `#09090B` | `#FAFAFA` | tiêu đề, nội dung học, nút đen `.btn-ink` |
 | Chữ phụ | `--muted` | `#52525B` | `#A1A1AA` | mô tả, metadata, bản dịch phụ |
 | Nhấn chính (Xanh lá Emerald) | `--accent` · `-text` · `--on-accent` | `#16A34A` / `#15803D` / `#FFFFFF` | `#22C55E` / `#4ADE80` / `#052010` | thương hiệu `HalloVN`, tiến độ, link, focus, đúng; `.btn-primary` tô `--accent-dark` (riêng `.theme-fahrschule` tô `--accent`) |
-| Dải khung trang | `--band` · `--band-deep` · `--band-accent` · `--foot` | Đức/mặc định `#166534` · vạch `#86EFAC`; Lái xe & LiD `#0F3F27` · vạch `#FCD34D` (Lái xe) / `#FDBA74` (LiD) | `#0F3D24` / `#0B2E1B` | header, tab con, footer, thẻ chính; đọc khu vực từ `<main data-sec>` |
+| Dải khung trang | `--band` · `--band-deep` · `--band-accent` · `--foot` | Đức/mặc định `#166534` · vạch `#86EFAC`; Lái xe & LiD `#0F3F27` · vạch `#FCD34D` (Lái xe) / `#FDBA74` (LiD) | `#0F3D24` / `#0B2E1B` | header, tab con, footer, thẻ chính; khu vực = `data-zone` trên `<html>`, tính từ đường dẫn (`zoneOf` + `ZoneSync`) |
 | Cảnh báo / Hạng lái xe | `--gold` · `--amber` | `#D97706` / `#92400E` | `#FBBF24` / `#FCD34D` | nhãn hạng lái xe, cảnh báo nhẹ, chuỗi ngày |
 | Nhãn LiD / Ghi âm | `--coral` · `--coral-text` | `#EA580C` / `#C2410C` | `#FB923C` / `#FDBA74` | nhãn Leben in DE; nút ghi âm `.btn-record` tô `--coral-dark` |
 | Cao cấp (C1–C2) & Cách | `--grape` · `--grape-text` | `#7C3AED` / `#6D28D9` | `#A78BFA` / `#C4B5FD` | nhãn C1–C2, Akkusativ |

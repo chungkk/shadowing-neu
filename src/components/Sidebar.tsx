@@ -180,7 +180,7 @@ export function HeaderNavFrame({ current }: { current?: string }) {
             key={it.href}
             href={it.href}
             aria-current={on ? "page" : undefined}
-            className={`relative flex items-center text-sm transition-colors duration-150 after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:rounded-t-full after:transition-colors ${on
+            className={`relative -mx-3 flex items-center px-3 text-sm transition-colors duration-150 after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t-full after:transition-colors ${on
               ? "font-semibold text-foreground after:bg-accent"
               : "font-medium text-muted after:bg-transparent hover:text-foreground"
               }`}
@@ -369,7 +369,7 @@ export function DeutschSubnav() {
               key={it.href}
               href={it.href}
               aria-current={on ? "page" : undefined}
-              className={`relative flex shrink-0 items-center text-[13px] whitespace-nowrap transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full ${on
+              className={`relative -mx-3 flex shrink-0 items-center px-3 text-[13px] whitespace-nowrap transition-colors after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full ${on
                 ? "font-semibold text-foreground after:bg-accent"
                 : "font-medium text-muted after:bg-transparent hover:text-foreground"
                 }`}

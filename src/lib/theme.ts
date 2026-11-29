@@ -26,3 +26,15 @@ export const THEME_COLOR: Record<Theme, string> =
 export const THEME_INIT_SCRIPT = FORCE_DARK
   ? `document.documentElement.setAttribute("data-theme","dark")`
   : `(function(){try{if(localStorage.getItem(${JSON.stringify(THEME_KEY)})==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}})()`;
+
+/** Khu vực của dải khung trang (header/tab con/footer) — tính từ đường dẫn, gắn data-zone lên <html>.
+ *  Không dựa vào DOM vì Next giữ trang cũ (ẩn) trong DOM sau khi chuyển trang. */
+export type Zone = "laixe" | "lid";
+export function zoneOf(pathname: string): Zone | null {
+  if (pathname === "/lai-xe" || pathname.startsWith("/lai-xe/")) return "laixe";
+  if (pathname === "/leben-in-deutschland" || pathname.startsWith("/leben-in-deutschland/")) return "lid";
+  return null;
+}
+
+/** Gắn data-zone trước khi vẽ trang để dải màu đúng ngay từ lần tải đầu */
+export const ZONE_INIT_SCRIPT = `(function(){var p=location.pathname,z=p==="/lai-xe"||p.indexOf("/lai-xe/")===0?"laixe":p==="/leben-in-deutschland"||p.indexOf("/leben-in-deutschland/")===0?"lid":"";if(z)document.documentElement.setAttribute("data-zone",z)})()`;
