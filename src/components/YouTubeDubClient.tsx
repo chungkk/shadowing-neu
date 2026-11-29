@@ -686,15 +686,32 @@ export default function YouTubeDubClient({
 
   const pct = Math.max(displayPct, Math.min(96, prep?.pct ?? 0));
   const statusText = smartLoadingStatus(pct, elapsedSec);
+  const hero = !session;
 
   return (
     <div className="flex flex-col gap-6">
       {/* Bảng điều khiển nhập link & chọn giọng */}
-      <form onSubmit={handleSubmit} className="card flex flex-col gap-3.5 p-4 sm:p-5">
+      {/* Chưa mở video: khung lớn căn giữa làm điểm nhấn của trang; đã mở: thu gọn như thanh công cụ */}
+      <form
+        onSubmit={handleSubmit}
+        className={
+          hero
+            ? "card relative isolate mx-auto flex w-full max-w-3xl flex-col gap-5 overflow-hidden border-sec/30 px-4 py-7 sm:px-10 sm:py-10"
+            : "card flex flex-col gap-3.5 p-4 sm:p-5"
+        }
+      >
+        {hero && (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-48 bg-[radial-gradient(60%_100%_at_50%_0%,var(--sec-soft),transparent)]"
+          />
+        )}
         {/* Hàng 1: Ô dán link (tự tải ngay khi dán) + Nút chạy / Loading + Huỷ */}
         <div className="flex flex-col gap-2.5 sm:flex-row sm:items-stretch">
-          <div className="input-group min-w-0 flex-1 pr-1.5">
-            <Link2 className="size-4 shrink-0 text-muted" aria-hidden />
+          <div
+            className={`input-group min-w-0 flex-1 pr-1.5 ${hero ? "min-h-14 rounded-2xl px-4 shadow-sm sm:px-5 md:text-base" : ""}`}
+          >
+            <Link2 className={`shrink-0 ${hero ? "size-5 text-sec-text" : "size-4 text-muted"}`} aria-hidden />
             <input
               ref={inputRef}
               type="text"
@@ -702,7 +719,7 @@ export default function YouTubeDubClient({
               autoCapitalize="off"
               autoCorrect="off"
               spellCheck={false}
-              placeholder="Dán link video hoặc kênh YouTube (@ten-kenh) — tự động mở ngay"
+              placeholder={hero ? "Dán link video hoặc kênh YouTube (@ten-kenh)" : "Dán link video hoặc kênh YouTube (@ten-kenh) — tự động mở ngay"}
               aria-label="Link video hoặc kênh YouTube"
               value={url}
               onChange={(e) => {
@@ -772,7 +789,8 @@ export default function YouTubeDubClient({
                 <Button
                   type="submit"
                   variant="primary"
-                  className="min-w-[164px] flex-1 shrink-0 sm:flex-none"
+                  size={hero ? "lg" : "md"}
+                  className={`min-w-[164px] flex-1 shrink-0 sm:flex-none ${hero ? "min-h-14 rounded-2xl px-6" : ""}`}
                   disabled={!url.trim()}
                 >
                   <Play className="size-4" />
@@ -795,10 +813,10 @@ export default function YouTubeDubClient({
         </div>
 
         {/* Hàng 2: Chọn giọng dạng pill gọn gàng + gợi ý ngắn (ẩn khi player đã mở vì trên thanh player đã có chọn giọng) */}
-        {!session && (
-          <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-line/70 pt-3">
-            <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Chọn giọng thuyết minh">
-              <span className="mr-1 text-xs font-medium text-muted">Giọng đọc:</span>
+        {hero && (
+          <div className="flex flex-col items-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-2" role="radiogroup" aria-label="Chọn giọng thuyết minh">
+              <span className="mr-1 text-sm font-medium text-muted">Giọng đọc:</span>
               {VOICE_PILLS.map((v) => {
                 const active = voiceId === v.id;
                 return (
@@ -808,20 +826,20 @@ export default function YouTubeDubClient({
                     role="radio"
                     aria-checked={active}
                     onClick={() => setVoiceId(v.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${active
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-sm font-semibold transition ${active
                       ? "border-sec bg-sec-soft text-sec-text"
                       : "border-line bg-card-2/50 text-muted hover:border-line-strong hover:text-foreground"
                       }`}
                   >
                     <span>{v.name}</span>
-                    <span className={`text-[10px] font-normal ${active ? "text-sec-text/80" : "text-muted/80"}`}>
+                    <span className={`text-[11px] font-normal ${active ? "text-sec-text/80" : "text-muted/80"}`}>
                       {v.tag}
                     </span>
                   </button>
                 );
               })}
             </div>
-            <span className="text-[11px] text-muted">
+            <span className="text-xs text-muted">
               Dán link là tự động mở · Hỗ trợ nhiều ngôn ngữ
             </span>
           </div>
