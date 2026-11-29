@@ -10,6 +10,7 @@ import RefreshButton from "./RefreshButton";
 import DeleteButton from "../../DeleteButton";
 import AdminPageHeader from "../../_components/AdminPageHeader";
 import { LessonGridSkeleton } from "@/components/Skeleton";
+import { ButtonLink, buttonVariants } from "@/components/ui/Button";
 
 const PAGE = 30;
 const MAX = 300;
@@ -114,14 +115,14 @@ async function Videos({ params, searchParams }: PageProps<"/admin/channels/[id]"
                         <CircleCheck className="size-3.5" aria-hidden />
                         {lesson.published ? "Đã có bài" : "Đã có bài (nháp)"}
                       </span>
-                      <Link href={`/admin/${lesson.id}`} className="btn btn-sm ml-auto">
+                      <ButtonLink href={`/admin/${lesson.id}`} size="sm" className="ml-auto">
                         Sửa bài
-                      </Link>
+                      </ButtonLink>
                     </>
                   ) : (
-                    <Link href={`/admin/new?v=${v.id}`} className="btn btn-primary btn-sm ml-auto">
+                    <ButtonLink href={`/admin/new?v=${v.id}`} variant="primary" size="sm" className="ml-auto">
                       <Plus className="size-3.5" aria-hidden /> Thêm bài
-                    </Link>
+                    </ButtonLink>
                   )}
                 </div>
               </li>
@@ -138,9 +139,9 @@ async function Videos({ params, searchParams }: PageProps<"/admin/channels/[id]"
       )}
 
       {listing.videos.length >= limit && limit < MAX && (
-        <Link href={`${base}?n=${limit + PAGE}${filter !== "all" ? `&f=${filter}` : ""}`} scroll={false} className="btn self-center">
+        <ButtonLink href={`${base}?n=${limit + PAGE}${filter !== "all" ? `&f=${filter}` : ""}`} scroll={false} className="self-center">
           Xem thêm video
-        </Link>
+        </ButtonLink>
       )}
     </>
   );
@@ -161,10 +162,10 @@ async function Header({ params }: PageProps<"/admin/channels/[id]">) {
       description={channel.handle || `Channel ID: ${channel.channelId}`}
       actions={
         <>
-          <Link href="/admin/channels" className="btn btn-ghost btn-sm">
+          <ButtonLink href="/admin/channels" variant="ghost" size="sm">
             <ArrowLeft className="size-3.5" aria-hidden /> Các kênh
-          </Link>
-          <a href={`https://www.youtube.com/channel/${channel.channelId}`} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">
+          </ButtonLink>
+          <a href={`https://www.youtube.com/channel/${channel.channelId}`} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "ghost", size: "sm" })}>
             <ExternalLink className="size-3.5" aria-hidden /> YouTube
           </a>
           <RefreshButton action={refreshChannelVideos.bind(null, channel.id)} />

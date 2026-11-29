@@ -25,6 +25,7 @@ import {
 } from "@/lib/kokoro-vi/engine";
 import { toForeignLang } from "@/lib/kokoro-vi/frontend";
 import { formatTime } from "@/lib/subtitles";
+import { Button } from "@/components/ui/Button";
 
 export type LiveCue = {
   start_ms: number;
@@ -1265,31 +1266,33 @@ export default function KokoroLivePlayer({
           </select>
 
           {hasOrig && (
-            <button
+            <Button
               type="button"
-              className={`btn btn-sm ${showOrig ? "btn-soft" : ""}`}
+              size="sm"
+              variant={showOrig ? "soft" : undefined}
               onClick={() => setShowOrig((v) => !v)}
               title="Hiện thêm câu gốc bên dưới bản dịch tiếng Việt"
             >
               <Captions className="size-3.5" />
               <span className="max-sm:hidden">Song ngữ</span>
-            </button>
+            </Button>
           )}
 
-          <button
+          <Button
             type="button"
-            className={`btn btn-sm ${showScript ? "btn-soft" : ""}`}
+            size="sm"
+            variant={showScript ? "soft" : undefined}
             onClick={() => setShowScript((v) => !v)}
             title="Xem toàn bộ lời thoại & bấm để tua nhanh"
           >
             <ListMusic className="size-3.5" />
             <span>Lời thoại</span>
-          </button>
+          </Button>
 
           {onRetranslate && canForceRetranslate && (
-            <button
+            <Button
               type="button"
-              className="btn btn-sm"
+              size="sm"
               disabled={retranslating || Boolean(bgProgress)}
               onClick={() => {
                 stopSpeech();
@@ -1299,14 +1302,14 @@ export default function KokoroLivePlayer({
             >
               <RefreshCw className={`size-3.5 ${retranslating ? "animate-spin" : ""}`} />
               <span className="max-sm:hidden">Dịch lại</span>
-            </button>
+            </Button>
           )}
 
           {shareUrl && (
-            <button type="button" className="btn btn-sm" onClick={() => void copyShare()} title="Chép link xem thuyết minh">
+            <Button type="button" size="sm" onClick={() => void copyShare()} title="Chép link xem thuyết minh">
               {copied ? <Check className="size-3.5 text-ok-text" /> : <Share2 className="size-3.5" />}
               <span className="max-sm:hidden">{copied ? "Đã chép" : "Chia sẻ"}</span>
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -1430,9 +1433,11 @@ export default function KokoroLivePlayer({
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-card-2/40 p-2.5 sm:px-3.5 sm:py-3">
             {/* Nhóm điều khiển phát */}
             <div className="flex items-center gap-2">
-              <button
+              <Button
                 type="button"
-                className="btn btn-sm btn-primary min-w-[104px] tabular-nums"
+                variant="primary"
+                size="sm"
+                className="min-w-[104px] tabular-nums"
                 disabled={!ytReady || !voiceReady || warmingAudio || Boolean(ytErr)}
                 onClick={() => void togglePlay()}
               >
@@ -1452,31 +1457,32 @@ export default function KokoroLivePlayer({
                     {playing ? "Tạm dừng" : "Phát"}
                   </>
                 )}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className="btn btn-sm"
+                size="sm"
                 disabled={!ytReady || !voiceReady || Boolean(ytErr)}
                 onClick={restart}
                 title="Xem lại từ đầu"
                 aria-label="Xem lại từ đầu"
               >
                 <RotateCcw className="size-3.5" />
-              </button>
+              </Button>
             </div>
 
             {/* Nhóm trộn âm lượng & tốc độ */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
               {isIOS ? (
-                <button
+                <Button
                   type="button"
-                  className={`btn btn-sm ${origVol > 0 ? "btn-soft" : ""}`}
+                  size="sm"
+                  variant={origVol > 0 ? "soft" : undefined}
                   onClick={() => setOrigVol((v) => (v > 0 ? 0 : 100))}
                   title="iOS chỉ cho bật/tắt tiếng gốc video trong trình duyệt"
                 >
                   {origVol <= 0 ? <VolumeX className="size-3.5" /> : <Volume2 className="size-3.5" />}
                   {origVol <= 0 ? "Gốc: Tắt" : "Gốc: Bật"}
-                </button>
+                </Button>
               ) : (
                 <div className="flex items-center gap-1.5 text-muted">
                   <button

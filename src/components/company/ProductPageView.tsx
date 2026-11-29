@@ -12,6 +12,7 @@ import { useLocale, useT } from '@/components/company/LocaleContext';
 import { Shot, StartButton, moreLink } from '@/components/company/ProductParts';
 import { Lightbox } from '@/components/company/Lightbox';
 import PageHeader from '@/components/PageHeader';
+import { ButtonLink } from "@/components/ui/Button";
 
 const UI = {
     de: {
@@ -151,12 +152,12 @@ export default function ProductPageView({ id }: { id: ServiceId }) {
                 sub={sc.tagline}
                 actions={
                     <>
-                        <Link href={`${productPath(service)}/support`} className="btn btn-sm">
+                        <ButtonLink href={`${productPath(service)}/support`} size="sm">
                             {t.support}
-                        </Link>
-                        <Link href={`${productPath(service)}/privacy`} className="btn btn-sm">
+                        </ButtonLink>
+                        <ButtonLink href={`${productPath(service)}/privacy`} size="sm">
                             {t.privacy}
-                        </Link>
+                        </ButtonLink>
                     </>
                 }
             />

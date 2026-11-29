@@ -30,6 +30,7 @@ import { removeLesson, toggleLessonPublished } from "../actions";
 import DeleteButton from "../DeleteButton";
 import AdminPageHeader from "../_components/AdminPageHeader";
 import KpiCard from "../_components/KpiCard";
+import { ButtonLink, iconButtonClass } from "@/components/ui/Button";
 
 const fmt = (n: number) => n.toLocaleString("vi-VN");
 const fmtDur = (sec?: number) => {
@@ -88,12 +89,12 @@ function LessonRow({ l, showChannel = false }: { l: Summary; showChannel?: boole
             {l.published ? "Đã đăng" : "Nháp"}
           </button>
         </form>
-        <Link href={lessonPath(l.slug)} className="btn btn-ghost btn-sm">
+        <ButtonLink href={lessonPath(l.slug)} variant="ghost" size="sm">
           Xem
-        </Link>
-        <Link href={`/admin/${l.id}`} className="btn btn-sm">
+        </ButtonLink>
+        <ButtonLink href={`/admin/${l.id}`} size="sm">
           Sửa
-        </Link>
+        </ButtonLink>
         <DeleteButton action={removeLesson.bind(null, l.id)} />
       </div>
     </li>
@@ -146,16 +147,16 @@ function ChannelGroup({ g }: { g: Group }) {
         {known && (
           <div className="flex shrink-0 items-center gap-1">
             {published > 0 && (
-              <Link href={channelPath(g.name)} className="btn btn-ghost btn-sm text-muted max-sm:hidden" title="Trang kênh trên hallovn.de">
+              <ButtonLink href={channelPath(g.name)} variant="ghost" size="sm" className="text-muted max-sm:hidden" title="Trang kênh trên hallovn.de">
                 Trang kênh
-              </Link>
+              </ButtonLink>
             )}
             {g.url && (
               <a
                 href={g.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn-icon size-8 rounded-lg text-muted hover:text-foreground"
+                className={iconButtonClass("size-8 rounded-lg text-muted hover:text-foreground")}
                 title="Kênh trên YouTube"
                 aria-label={`${g.name} trên YouTube`}
               >
@@ -209,9 +210,9 @@ function OwnLessonsList({ items }: { items: AdminOwnLessonRow[] }) {
               </div>
             </div>
             <div className="flex items-center gap-1.5 max-sm:basis-full max-sm:justify-end">
-              <Link href={lessonPath(l.slug)} className="btn btn-ghost btn-sm">
+              <ButtonLink href={lessonPath(l.slug)} variant="ghost" size="sm">
                 Xem
-              </Link>
+              </ButtonLink>
               <DeleteButton
                 action={removeLesson.bind(null, l.id)}
                 confirmText={`Xoá bài riêng “${l.title}” của ${l.ownerName}?`}
@@ -281,9 +282,9 @@ async function LessonsContent({ searchParams }: { searchParams: Promise<Record<s
         count={lessons.length}
         description="Quản lý thư viện video Shadowing & Dictation của HalloVN theo kênh YouTube và trình độ A1–C2."
         actions={
-          <Link href="/admin/new" className="btn btn-primary max-sm:w-full">
+          <ButtonLink href="/admin/new" variant="primary" className="max-sm:w-full">
             <Plus className="size-4" aria-hidden /> Bài học mới
-          </Link>
+          </ButtonLink>
         }
       />
 
@@ -406,16 +407,16 @@ async function LessonsContent({ searchParams }: { searchParams: Promise<Record<s
               {lessons.length ? (
                 <>
                   <p>Không có bài nào khớp bộ lọc.</p>
-                  <Link href="/admin/lessons" className="btn btn-sm">
+                  <ButtonLink href="/admin/lessons" size="sm">
                     Xoá bộ lọc
-                  </Link>
+                  </ButtonLink>
                 </>
               ) : (
                 <>
                   <p>Chưa có bài học nào.</p>
-                  <Link href="/admin/new" className="btn btn-sm">
+                  <ButtonLink href="/admin/new" size="sm">
                     <Plus className="size-4" /> Bài mới
-                  </Link>
+                  </ButtonLink>
                 </>
               )}
             </div>

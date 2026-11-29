@@ -20,6 +20,7 @@ import { lessonPath } from "@/lib/slug";
 import LessonGrid from "@/components/LessonGrid";
 import PageHeader from "@/components/PageHeader";
 import { LessonGridSkeleton } from "@/components/Skeleton";
+import { ButtonLink } from "@/components/ui/Button";
 
 export async function generateMetadata({ params }: PageProps<"/tieng-duc/trinh-do/[level]">): Promise<Metadata> {
   const lv = parseCefrLevel((await params).level);
@@ -107,9 +108,9 @@ async function LevelCatalogView({ params }: PageProps<"/tieng-duc/trinh-do/[leve
           }
           actions={
             first && (
-              <Link href={lessonPath(first.slug)} className="btn btn-primary max-sm:w-full">
+              <ButtonLink href={lessonPath(first.slug)} variant="primary" className="max-sm:w-full">
                 Bắt đầu bài {lv} đầu tiên <ArrowRight className="size-4" />
-              </Link>
+              </ButtonLink>
             )
           }
         >

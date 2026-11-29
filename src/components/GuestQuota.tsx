@@ -1,12 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowLeft, BarChart3, Gem, LogIn, RotateCcw, Star } from "lucide-react";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { LoginLink } from "./auth/LoginDialog";
 import Mascot from "./Mascot";
+import { Button, ButtonLink, buttonVariants } from "@/components/ui/Button";
 
 /**
  * Khách (chưa đăng nhập) chỉ được học thử 1 số câu mỗi ngày ở từng khu; hết lượt thì hiện popup mời đăng nhập / đăng ký.
@@ -146,17 +146,17 @@ export function GuestWall({
             </li>
           )}
         </ul>
-        <LoginLink href={`/login?next=${encodeURIComponent(pathname)}`} className="btn btn-primary btn-lg btn-block">
+        <LoginLink href={`/login?next=${encodeURIComponent(pathname)}`} className={buttonVariants({ variant: "primary", size: "lg", block: true })}>
           <LogIn className="size-4" /> Đăng nhập / Đăng ký
         </LoginLink>
         {!exam && onBack && (
-          <button type="button" onClick={onBack} className="btn btn-block -mt-1">
+          <Button type="button" onClick={onBack} block className="-mt-1">
             <RotateCcw className="size-4" /> Xem lại câu đã mở
-          </button>
+          </Button>
         )}
-        <Link href={backHref} className="btn btn-ghost -mt-2 text-muted">
+        <ButtonLink href={backHref} variant="ghost" className="-mt-2 text-muted">
           <ArrowLeft className="size-4" /> Quay lại
-        </Link>
+        </ButtonLink>
       </div>
     </div>
   );

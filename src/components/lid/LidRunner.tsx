@@ -16,6 +16,7 @@ import { ImageLightbox } from "../quiz/ImageLightbox";
 import { ProgressBar } from "../quiz/QuizParts";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { useExamLeaveGuard } from "@/hooks/useExamLeaveGuard";
+import { Button, ButtonLink, IconButton, IconButtonLink } from "@/components/ui/Button";
 
 /**
  * Màn câu hỏi Leben in Deutschland — cách chơi như app LiD, giao diện chung với tab Lái xe:
@@ -271,9 +272,9 @@ export default function LidRunner({ mode, title, backHref, questions, userId, st
     return (
       <div className="flex flex-col gap-4">
         <div className="flex items-center gap-2">
-          <Link href={backHref} className="btn-icon" aria-label="Quay lại">
+          <IconButtonLink href={backHref} aria-label="Quay lại">
             <ArrowLeft className="size-5" />
-          </Link>
+          </IconButtonLink>
           <h1 className="page-title min-w-0 flex-1 truncate">{title}</h1>
         </div>
         <div className="card empty">
@@ -286,9 +287,9 @@ export default function LidRunner({ mode, title, backHref, questions, userId, st
               Bấm <Star className="size-4" aria-label="ngôi sao" /> ở câu hỏi để đánh dấu câu cần ôn.
             </p>
           )}
-          <Link href={backHref} className="btn">
+          <ButtonLink href={backHref}>
             <ArrowLeft className="size-4" /> Quay lại
-          </Link>
+          </ButtonLink>
         </div>
       </div>
     );
@@ -319,25 +320,25 @@ export default function LidRunner({ mode, title, backHref, questions, userId, st
     <div ref={top} className="quiz-session flex scroll-mt-20 flex-col gap-4">
       {/* Đầu trang: [←]  tiêu đề  [giờ] [bản dịch] */}
       <div className="flex flex-wrap items-center gap-2">
-        <Link href={backHref} className="btn-icon" aria-label={testing ? "Thoát bài thi" : "Quay lại"} title={testing ? "Thoát" : "Quay lại"}>
+        <IconButtonLink href={backHref} aria-label={testing ? "Thoát bài thi" : "Quay lại"} title={testing ? "Thoát" : "Quay lại"}>
           <ArrowLeft className="size-5" />
-        </Link>
+        </IconButtonLink>
         <div className="flex min-w-0 flex-1 flex-col">
           <h1 className="page-title truncate">{title}</h1>
           {isExam && <p className="truncate text-sm text-muted">{testing ? `${questions.length} câu · ${exam?.minutes ?? 60} phút` : "Xem lại bài thi"}</p>}
         </div>
         {testing && exam && <Timer minutes={exam.minutes} startedAt={startedAt} onEnd={submit} />}
         {!testing && (
-          <button
+          <Button
             type="button"
             onClick={() => setShowTr(!showTr)}
             aria-pressed={showTr}
             aria-label={showTr ? "Ẩn bản dịch" : "Hiện bản dịch"}
             title="Hiện / ẩn bản dịch"
-            className={`btn ${showTr ? "btn-soft" : "btn-ghost"}`}
+            variant={showTr ? "soft" : "ghost"}
           >
             <Languages className="size-4" /> <span className="hidden sm:inline">{showTr ? "Ẩn bản dịch" : "Hiện bản dịch"}</span>
-          </button>
+          </Button>
         )}
       </div>
 
@@ -398,13 +399,13 @@ export default function LidRunner({ mode, title, backHref, questions, userId, st
             <div className={`progress-bar ${result.passed ? "bg-ok" : "bg-red"}`} style={{ width: `${result.total ? (result.correct / result.total) * 100 : 0}%` }} />
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Link href="/leben-in-deutschland/thi-thu/lam-bai" prefetch={false} className="btn btn-primary">
+            <ButtonLink href="/leben-in-deutschland/thi-thu/lam-bai" prefetch={false} variant="primary">
               <RotateCw className="size-4" /> Thi đề mới
-            </Link>
+            </ButtonLink>
             {wrongCount > 0 && (
-              <Link href="/leben-in-deutschland/cau-sai?tu=bai-thi" prefetch={false} className="btn">
+              <ButtonLink href="/leben-in-deutschland/cau-sai?tu=bai-thi" prefetch={false}>
                 <RotateCcw className="size-4" /> Ôn lại câu sai ({wrongCount})
-              </Link>
+              </ButtonLink>
             )}
           </div>
           <p className="text-sm text-muted">Mở bảng chọn câu bên dưới để xem lại từng câu: viền xanh lá = đáp án đúng, viền đỏ = chọn sai.</p>
@@ -418,16 +419,16 @@ export default function LidRunner({ mode, title, backHref, questions, userId, st
           {submitted && !mine && <span className="badge badge-red">Bỏ trống</span>}
           <span className="flex-1" />
           {loggedIn && (
-            <button
+            <IconButton
               type="button"
               onClick={toggleMark}
               aria-pressed={isMarked}
-              className={`btn-icon size-11 ${isMarked ? "tint-gold" : ""}`}
+              className={`size-11 ${isMarked ? "tint-gold" : ""}`}
               aria-label={isMarked ? "Bỏ đánh dấu" : "Đánh dấu câu này"}
               title="Đánh dấu"
             >
               <Star className={`size-5 ${isMarked ? "fill-gold text-gold" : ""}`} />
-            </button>
+            </IconButton>
           )}
         </div>
 
@@ -537,13 +538,13 @@ export default function LidRunner({ mode, title, backHref, questions, userId, st
             </p>
           )}
           <div className="flex items-center gap-2">
-            <button type="button" className="btn min-h-12 min-w-12 px-3 md:min-h-11" onClick={() => go(idx - 1)} disabled={idx === 0} aria-label="Câu trước">
+            <Button type="button" className="min-h-12 min-w-12 px-3 md:min-h-11" onClick={() => go(idx - 1)} disabled={idx === 0} aria-label="Câu trước">
               <ChevronLeft className="size-5" /> <span className="hidden sm:inline">Trước</span>
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               onClick={() => setPicker(true)}
-              className="btn min-h-12 min-w-0 flex-1 md:min-h-11"
+              className="min-h-12 min-w-0 flex-1 md:min-h-11"
               aria-haspopup="dialog"
               aria-label={`Câu ${idx + 1} trên ${questions.length} — mở bảng chọn câu`}
             >
@@ -552,16 +553,17 @@ export default function LidRunner({ mode, title, backHref, questions, userId, st
                 {idx + 1} / {questions.length}
                 {testing ? ` · ${answeredCount} đã trả lời` : ""}
               </span>
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
-              className={`btn min-h-12 min-w-12 px-3 md:min-h-11 ${answeredNow || submitted ? "btn-primary" : ""}`}
+              variant={answeredNow || submitted ? "primary" : undefined}
+              className="min-h-12 min-w-12 px-3 md:min-h-11"
               onClick={() => go(idx + 1)}
               disabled={idx === questions.length - 1}
               aria-label="Câu tiếp"
             >
               <span className={answeredNow ? "" : "hidden sm:inline"}>Tiếp</span> <ChevronRight className="size-5" />
-            </button>
+            </Button>
           </div>
         </div>
       </article>
@@ -571,9 +573,9 @@ export default function LidRunner({ mode, title, backHref, questions, userId, st
           <span className="font-bold" aria-live="polite">
             {saveError ? `Chưa nộp được: ${saveError}` : left === 0 ? "Đã làm hết các câu — có thể nộp bài." : `Đã làm ${answeredCount}/${questions.length} câu`}
           </span>
-          <button
+          <Button
             type="button"
-            className="btn btn-primary"
+            variant="primary"
             disabled={saving}
             onClick={async () => {
               if (!saveError) {
@@ -588,7 +590,7 @@ export default function LidRunner({ mode, title, backHref, questions, userId, st
             }}
           >
             {saving ? "Đang nộp…" : saveError ? "Thử nộp lại" : "Nộp bài"}
-          </button>
+          </Button>
         </div>
       )}
 
@@ -689,9 +691,9 @@ function QuestionPicker({
           <h2 id="lid-picker-title" className="dialog-title">
             Chọn câu hỏi
           </h2>
-          <button type="button" onClick={onClose} aria-label="Đóng" className="btn-icon text-muted hover:text-foreground">
+          <IconButton type="button" onClick={onClose} aria-label="Đóng" className="text-muted hover:text-foreground">
             <X className="size-5" />
-          </button>
+          </IconButton>
         </div>
         <div className="scroll-row -mx-1 flex shrink-0 gap-1.5 px-1 pb-0.5" role="group" aria-label="Lọc câu">
           {filters.map((f) => (

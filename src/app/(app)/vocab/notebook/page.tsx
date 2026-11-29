@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
 import { ChristmasVocabIcon as BookOpen } from "@/components/FestiveIcons";
 import { requireUser } from "@/lib/auth";
@@ -8,6 +7,7 @@ import { listVocab } from "@/lib/db";
 import VocabList from "@/components/VocabList";
 import { VocabSkeleton } from "@/components/Skeleton";
 import PageHeader from "@/components/PageHeader";
+import { ButtonLink } from "@/components/ui/Button";
 
 // Sổ từ cá nhân (phải đăng nhập) → không cho index
 export const metadata: Metadata = { title: "Sổ từ vựng", robots: { index: false, follow: false } };
@@ -39,9 +39,9 @@ async function Vocab({ searchParams }: { searchParams: PageProps<"/vocab/noteboo
 export default function NotebookPage({ searchParams }: PageProps<"/vocab/notebook">) {
   return (
     <main className="page" data-sec="de">
-      <Link href="/vocab" className="btn btn-ghost btn-sm -mb-2 self-start text-muted">
+      <ButtonLink href="/vocab" variant="ghost" size="sm" className="-mb-2 self-start text-muted">
         <ChevronLeft className="size-4" /> Từ vựng
-      </Link>
+      </ButtonLink>
       <Suspense fallback={<VocabSkeleton />}>
         <Vocab searchParams={searchParams} />
       </Suspense>

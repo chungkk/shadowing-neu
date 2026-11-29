@@ -9,6 +9,7 @@ import {
   resetPasswordAction,
   type ResetState,
 } from "@/app/(app)/auth-actions";
+import { Button } from "@/components/ui/Button";
 
 const ErrorBox = ({ children }: { children?: string }) =>
   children ? (
@@ -92,12 +93,16 @@ export function ForgotForm() {
                 required
               />
               <ErrorBox>{err}</ErrorBox>
-              <button
-                className="btn btn-primary btn-lg btn-block mt-1"
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                block
+                className="mt-1"
                 disabled={sending}
               >
                 {sending ? "Đang gửi…" : "Gửi mã"}
-              </button>
+              </Button>
             </form>
           ) : (
             <form action={action} className="flex flex-col gap-3">
@@ -145,12 +150,16 @@ export function ForgotForm() {
                 required
               />
               <ErrorBox>{err}</ErrorBox>
-              <button
-                className="btn btn-primary btn-lg btn-block mt-1"
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                block
+                className="mt-1"
                 disabled={pending || code.length !== 6}
               >
                 {pending ? "Đang lưu…" : "Lưu mật khẩu mới"}
-              </button>
+              </Button>
               <div className="auth-links">
                 <button type="button" onClick={() => setStep("email")}>
                   <ArrowLeft className="size-4" /> Đổi email

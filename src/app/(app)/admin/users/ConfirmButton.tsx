@@ -3,6 +3,7 @@
 import { useRef, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { useConfirm } from "@/components/ConfirmDialog";
+import { buttonVariants } from "@/components/ui/Button";
 
 function Submit({ children, className, onAsk }: { children: ReactNode; className: string; onAsk: () => void }) {
   const { pending } = useFormStatus();
@@ -22,7 +23,7 @@ export default function ConfirmButton({
   ok,
   tone = "primary",
   icon,
-  className = "btn btn-sm",
+  className = buttonVariants({ size: "sm" }),
 }: {
   action: () => Promise<void>;
   children: ReactNode;

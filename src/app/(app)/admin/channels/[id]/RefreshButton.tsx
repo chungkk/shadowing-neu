@@ -2,13 +2,14 @@
 
 import { useFormStatus } from "react-dom";
 import { RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 
 function Submit() {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className="btn btn-sm" disabled={pending} title="Lấy lại danh sách video mới nhất từ YouTube">
+    <Button type="submit" size="sm" disabled={pending} title="Lấy lại danh sách video mới nhất từ YouTube">
       <RefreshCw className={`size-3.5 ${pending ? "animate-spin" : ""}`} aria-hidden /> {pending ? "Đang làm mới…" : "Làm mới"}
-    </button>
+    </Button>
   );
 }
 

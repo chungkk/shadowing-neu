@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { ArrowRight, Keyboard, LogIn } from "lucide-react";
 import { ChristmasTrophyIcon as Trophy } from "@/components/FestiveIcons";
 import PageHeader from "@/components/PageHeader";
@@ -11,6 +10,7 @@ import { LoginLink } from "@/components/auth/LoginDialog";
 import Mascot from "@/components/Mascot";
 import { Gem } from "@/components/PointsBadge";
 import { LeaderboardSkeleton } from "@/components/Skeleton";
+import { ButtonLink, buttonVariants } from "@/components/ui/Button";
 
 export const metadata: Metadata = { title: "Bảng xếp hạng", robots: { index: false, follow: false } };
 
@@ -43,9 +43,9 @@ async function Board() {
               <Gem className="size-4" /> {fmt(me.total)}
             </span>
             {me.rank === null && (
-              <Link href="/tieng-duc" className="btn btn-primary btn-sm max-sm:flex-1">
+              <ButtonLink href="/tieng-duc" variant="primary" size="sm" className="max-sm:flex-1">
                 Luyện chép chính tả ngay <ArrowRight className="size-4" />
-              </Link>
+              </ButtonLink>
             )}
           </div>
         </section>
@@ -60,12 +60,12 @@ async function Board() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-            <LoginLink href="/login?next=/leaderboard" className="btn btn-primary max-sm:flex-1">
+            <LoginLink href="/login?next=/leaderboard" className={buttonVariants({ variant: "primary", className: "max-sm:flex-1" })}>
               <LogIn className="size-4" /> Đăng nhập
             </LoginLink>
-            <Link href="/tieng-duc" className="btn btn-soft max-sm:flex-1">
+            <ButtonLink href="/tieng-duc" variant="soft" className="max-sm:flex-1">
               <Keyboard className="size-4" /> Luyện chép chính tả ngay
-            </Link>
+            </ButtonLink>
           </div>
         </section>
       )}
@@ -75,9 +75,9 @@ async function Board() {
           <Mascot className="size-16" />
           <p className="text-base font-semibold text-foreground">Chưa có ai trên bảng xếp hạng</p>
           <p className="text-sm">Chép chính tả đúng để tích kim cương và trở thành người đầu tiên.</p>
-          <Link href="/tieng-duc" className="btn btn-primary">
+          <ButtonLink href="/tieng-duc" variant="primary">
             Luyện chép chính tả ngay <ArrowRight className="size-4" />
-          </Link>
+          </ButtonLink>
         </div>
       ) : (
         <ol className="card divide-y divide-line overflow-hidden p-0">

@@ -25,6 +25,7 @@ import {
 import type { ComponentType, ReactNode } from "react";
 import { logout } from "@/app/(app)/auth-actions";
 import Avatar, { type AvatarUser } from "./Avatar";
+import { ButtonLink } from "@/components/ui/Button";
 
 type Item = { href: string; label: string; short?: string; icon: ComponentType<{ className?: string }> };
 
@@ -155,12 +156,12 @@ export function HeaderNav() {
 export function ReviewPill({ due }: { due: number }) {
   if (!due) return null;
   return (
-    <Link href="/vocab/notebook?review=1" title={`${due} từ đến hạn ôn — bấm để ôn ngay`} className="btn btn-sm gap-1.5 max-md:hidden">
+    <ButtonLink href="/vocab/notebook?review=1" title={`${due} từ đến hạn ôn — bấm để ôn ngay`} size="sm" className="gap-1.5 max-md:hidden">
       <Layers className="size-3.5 text-muted" /> Ôn tập
       <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-red px-1 text-[10px] leading-none font-bold text-white tabular-nums">
         {due > 99 ? "99+" : due}
       </span>
-    </Link>
+    </ButtonLink>
   );
 }
 

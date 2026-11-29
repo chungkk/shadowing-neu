@@ -1,10 +1,10 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import LessonForm from "../LessonForm";
 import AdminPageHeader from "../_components/AdminPageHeader";
 import { FormSkeleton } from "@/components/Skeleton";
+import { ButtonLink } from "@/components/ui/Button";
 
 /** ?v=<videoId> (bấm "Thêm bài" ở trang kênh) → điền sẵn link và tự lấy phụ đề */
 async function New({ searchParams }: PageProps<"/admin/new">) {
@@ -26,9 +26,9 @@ export default function NewLessonPage(props: PageProps<"/admin/new">) {
         title="Bài học mới"
         description="Dán link YouTube để lấy phụ đề tự động, rà soát câu chữ và chọn trình độ trước khi đăng."
         actions={
-          <Link href="/admin/lessons" className="btn btn-sm">
+          <ButtonLink href="/admin/lessons" size="sm">
             <ArrowLeft className="size-4" aria-hidden /> Danh sách bài học
-          </Link>
+          </ButtonLink>
         }
       />
       <Suspense fallback={<FormSkeleton />}>

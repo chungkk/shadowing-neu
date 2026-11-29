@@ -16,6 +16,7 @@ import Mascot from "@/components/Mascot";
 import PageHeader from "@/components/PageHeader";
 import { DecksSkeleton } from "@/components/Skeleton";
 import { pageMeta } from "@/lib/page-meta";
+import { ButtonLink } from "@/components/ui/Button";
 
 export const metadata: Metadata = pageMeta({
   title: "Từ vựng tiếng Đức Goethe A1, A2, B1 và B2 kèm nghĩa tiếng Việt",
@@ -77,9 +78,9 @@ function NotebookBanner({ notebook }: { notebook: { total: number; due: number }
         <Link href="/vocab/notebook" className="flex min-w-0 flex-1 items-center gap-3">
           {inner}
         </Link>
-        <Link href="/vocab/notebook?review=1" className="btn btn-primary shrink-0 max-[440px]:w-full">
+        <ButtonLink href="/vocab/notebook?review=1" variant="primary" className="shrink-0 max-[440px]:w-full">
           <Layers className="size-4" /> Ôn {notebook.due} từ
-        </Link>
+        </ButtonLink>
       </div>
     );
   return notebook ? (

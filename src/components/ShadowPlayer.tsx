@@ -1,7 +1,6 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
 import {
   Check,
   CircleCheck,
@@ -46,6 +45,7 @@ import { GuestTrialNote, GuestWall, useGuestQuota } from "./GuestQuota";
 import { Gem } from "./PointsBadge";
 import { SoundMark } from "./SoundBars";
 import WordPopup from "./WordPopup";
+import { Button, ButtonLink, IconButton, buttonVariants, iconButtonClass } from "@/components/ui/Button";
 
 type Settings = {
   mode: "segment" | "free"; // dừng sau mỗi câu | phát liên tục
@@ -1211,8 +1211,8 @@ export default function ShadowPlayer({
   const recordLabel = isRecording ? "Dừng ghi" : hasRec ? "Ghi lại" : "Ghi âm";
   const step = dictation ? "dict" : isRecording || gap ? "speak" : playing ? "listen" : recorder.recordings[idx] ? "compare" : seen.has(idx) ? "speak" : "listen";
   // Mỗi bước chỉ 1 nút tô màu: nghe → "Phát" xanh · nói → "Ghi âm" hồng · so sánh → "Câu tiếp theo" xanh
-  const recordCls = isRecording ? "btn-recording" : hasRec ? "" : step === "speak" ? "btn-record" : "btn-soft";
-  const playCls = !dictation && step === "listen" ? "btn-primary" : "btn-soft";
+  const recordVariant = isRecording ? "recording" : hasRec ? undefined : step === "speak" ? "record" : "soft";
+  const playVariant = !dictation && step === "listen" ? "primary" : "soft";
   // Chế độ Shadow = dừng sau mỗi câu + nghỉ để nói (không tự ghi âm — ghi âm chỉ khi bấm nút)
   const shadowOn = settings.mode === "segment" && settings.gapFactor > 0;
   // Đang ở câu cuối (của cả bài, không lọc ⭐) và đã nghe câu đó → hiện thẻ "Xong bài"
@@ -1269,9 +1269,9 @@ export default function ShadowPlayer({
     <div data-step={step} data-sec="de" className="lesson share-wide mx-auto flex w-full max-w-[1800px] flex-col gap-3 p-3 sm:gap-4 sm:p-4 md:p-6">
       {/* Dòng tiêu đề — điện thoại: nút quay lại chỉ còn icon, các nút bật/tắt thành 1 hàng cuộn ngang */}
       <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-        <Link href={backHref} className="btn btn-ghost shrink-0 max-sm:px-2.5" title="Quay lại">
+        <ButtonLink href={backHref} variant="ghost" className="shrink-0 max-sm:px-2.5" title="Quay lại">
           <ChevronLeft className="size-4" /> <span className="max-sm:hidden">Quay lại</span>
-        </Link>
+        </ButtonLink>
         <h1 className="min-w-[min(100%,12rem)] flex-1 font-display text-lg leading-snug font-bold tracking-[-0.02em] text-foreground max-sm:line-clamp-2 sm:truncate sm:text-xl" title={title}>
           {title}
         </h1>
@@ -1324,22 +1324,24 @@ export default function ShadowPlayer({
         {/* Thanh điều khiển ngay dưới video: phát / nghe lại (Shadowing thêm ⚙ cho tốc độ, lặp, nghỉ…) */}
         <div className="flex gap-2 sm:gap-3">
           {/* Điện thoại (Shadowing): nút phát nằm ở thanh dưới đáy */}
-          <button className={`btn btn-lg flex-1 ${playCls} ${dictation ? "" : "max-md:hidden"}`} title="Phát / dừng (Space)" onClick={togglePlay}>
+          <Button size="lg" variant={playVariant} className={`flex-1 ${dictation ? "" : "max-md:hidden"}`} title="Phát / dừng (Space)" onClick={togglePlay}>
             {playing ? <Pause className="size-5" /> : <Play className="size-5" />} {playing ? "Dừng" : "Phát"}
-          </button>
-          <button className="btn btn-lg flex-1" title={dictation ? "Nghe lại câu (Shift+Space)" : "Nghe lại câu"} onClick={() => go(idx)}>
+          </Button>
+          <Button size="lg" className="flex-1" title={dictation ? "Nghe lại câu (Shift+Space)" : "Nghe lại câu"} onClick={() => go(idx)}>
             <RotateCcw className="size-5" /> Nghe lại
-          </button>
+          </Button>
           {!dictation && (
-            <button
-              className={`btn btn-lg size-12 shrink-0 p-0 ${panel === "settings" ? "btn-soft" : ""}`}
+            <Button
+              size="lg"
+              variant={panel === "settings" ? "soft" : undefined}
+              className="size-12 shrink-0 p-0"
               title="Cài đặt (tốc độ, lặp câu, nghỉ để nói…)"
               aria-label="Cài đặt"
               aria-expanded={panel === "settings"}
               onClick={() => setPanel(panel === "settings" ? null : "settings")}
             >
               <Settings2 className="size-5" />
-            </button>
+            </Button>
           )}
         </div>
 
@@ -1438,12 +1440,12 @@ export default function ShadowPlayer({
             <span className="flex-1">
               Tiếp tục từ câu {resumed + 1}/{segments.length}
             </span>
-            <button className="btn btn-ghost btn-sm shrink-0 text-link" onClick={restartProgress}>
+            <Button variant="ghost" size="sm" className="shrink-0 text-link" onClick={restartProgress}>
               Học lại từ đầu
-            </button>
-            <button className="btn-icon size-8 shrink-0 text-muted hover:text-foreground" onClick={() => setResumed(null)} title="Đóng" aria-label="Đóng">
+            </Button>
+            <IconButton className="size-8 shrink-0 text-muted hover:text-foreground" onClick={() => setResumed(null)} title="Đóng" aria-label="Đóng">
               <X className="size-4" />
-            </button>
+            </IconButton>
           </div>
         )}
 
@@ -1457,15 +1459,15 @@ export default function ShadowPlayer({
             </div>
             <div className="flex items-center justify-between gap-2 sm:gap-3">
               <div className="flex items-center gap-0.5">
-                <button className="btn-icon" title="Câu trước (↑)" aria-label="Câu trước" onClick={prev} disabled={prevIdx === undefined}>
+                <IconButton title="Câu trước (↑)" aria-label="Câu trước" onClick={prev} disabled={prevIdx === undefined}>
                   <ChevronLeft className="size-5" />
-                </button>
+                </IconButton>
                 <span className="label whitespace-nowrap text-link max-sm:text-xs">
                   {queue?.includes(idx) ? `Câu ${queue.indexOf(idx) + 1}/${queue.length} · #${idx + 1}` : `Câu ${idx + 1}/${segments.length}`}
                 </span>
-                <button className="btn-icon" title="Câu sau (↓)" aria-label="Câu sau" onClick={next} disabled={nextIdx === undefined}>
+                <IconButton title="Câu sau (↓)" aria-label="Câu sau" onClick={next} disabled={nextIdx === undefined}>
                   <ChevronRight className="size-5" />
-                </button>
+                </IconButton>
               </div>
               <div className="flex items-center gap-2 sm:gap-3">
                 <span className="text-xs whitespace-nowrap text-muted">
@@ -1527,7 +1529,7 @@ export default function ShadowPlayer({
                 ? `Cả bài: đã chép ${doneCount}/${dictTotal} câu. Chép tiếp các câu còn lại theo thứ tự.`
                 : `Bạn đã chép hết ${dictTotal} câu của bài này.`}
             </p>
-            <button className="btn btn-primary btn-lg" onClick={left > 0 ? newRound : restartProgress}>
+            <Button variant="primary" size="lg" onClick={left > 0 ? newRound : restartProgress}>
               {left > 0 ? (
                 <>
                   Lượt mới <ChevronRight className="size-5" />
@@ -1535,7 +1537,7 @@ export default function ShadowPlayer({
               ) : (
                 "Học lại từ đầu"
               )}
-            </button>
+            </Button>
           </div>
         )}
 
@@ -1624,13 +1626,13 @@ export default function ShadowPlayer({
 
             {/* Ghi âm — máy tính; điện thoại dùng thanh dưới đáy. Nút chính đổi theo bước: Ghi âm → Câu tiếp theo */}
             <div className="grid grid-cols-2 gap-3 max-md:hidden">
-              <button className={`btn btn-lg ${recordCls}`} onClick={toggleRecord}>
+              <Button size="lg" variant={recordVariant} onClick={toggleRecord}>
                 {isRecording ? <Square className="size-5" /> : <Mic className="size-5" />}
                 {recordLabel}
-              </button>
-              <button className="btn btn-lg" disabled={!hasRec} onClick={() => playRecording(idx)}>
+              </Button>
+              <Button size="lg" disabled={!hasRec} onClick={() => playRecording(idx)}>
                 <Volume2 className="size-5" /> Nghe bản ghi
-              </button>
+              </Button>
             </div>
 
             {lessonDone ? (
@@ -1646,18 +1648,18 @@ export default function ShadowPlayer({
                 </div>
                 <div className="grid w-full gap-2 sm:grid-cols-2">
                   {allowDictation && (
-                    <button className="btn btn-primary btn-lg sm:col-span-2" onClick={() => changePractice("dictation")}>
+                    <Button variant="primary" size="lg" className="sm:col-span-2" onClick={() => changePractice("dictation")}>
                       <Keyboard className="size-5" /> Chép chính tả bài này
-                    </button>
+                    </Button>
                   )}
                   {loggedIn && (
-                    <Link href="/vocab/notebook?review=1" className={`btn btn-lg ${allowDictation ? "" : "btn-primary"}`}>
+                    <ButtonLink href="/vocab/notebook?review=1" size="lg" variant={allowDictation ? undefined : "primary"}>
                       <Layers className="size-5" /> Ôn từ vựng
-                    </Link>
+                    </ButtonLink>
                   )}
-                  <Link href={backHref} className={`btn btn-lg ${loggedIn ? "" : "sm:col-span-2"}`}>
+                  <ButtonLink href={backHref} size="lg" className={`${loggedIn ? "" : "sm:col-span-2"}`}>
                     Chọn bài khác <ChevronRight className="size-5" />
-                  </Link>
+                  </ButtonLink>
                 </div>
               </div>
             ) : lessonAlmost ? (
@@ -1670,9 +1672,9 @@ export default function ShadowPlayer({
                 </p>
               </div>
             ) : (
-              <button className={`btn btn-lg max-md:hidden ${hasRec ? "btn-primary" : ""}`} disabled={nextIdx === undefined} onClick={next}>
+              <Button size="lg" variant={hasRec ? "primary" : undefined} className="max-md:hidden" disabled={nextIdx === undefined} onClick={next}>
                 Câu tiếp theo <ChevronRight className="size-5" />
-              </button>
+              </Button>
             )}
           </>
         )}
@@ -1681,21 +1683,21 @@ export default function ShadowPlayer({
         {/* Điện thoại: thanh điều khiển dưới đáy (thay thanh điều hướng) — ngón cái với tới, không phải cuộn tìm nút */}
         {!dictation && (
           <div className="fixed inset-x-0 bottom-0 z-40 flex h-[calc(4rem+env(safe-area-inset-bottom))] items-center gap-1 border-t border-line bg-sidebar/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
-            <button className="btn-icon shrink-0" aria-label="Câu trước" onClick={prev} disabled={prevIdx === undefined}>
+            <IconButton className="shrink-0" aria-label="Câu trước" onClick={prev} disabled={prevIdx === undefined}>
               <ChevronLeft className="size-6" />
-            </button>
-            <button className="btn-icon shrink-0" aria-label={playing ? "Dừng" : "Phát câu"} onClick={togglePlay}>
+            </IconButton>
+            <IconButton className="shrink-0" aria-label={playing ? "Dừng" : "Phát câu"} onClick={togglePlay}>
               {playing ? <Pause className="size-6" /> : <Play className="size-6" />}
-            </button>
-            <button className={`btn min-w-0 flex-1 ${recordCls}`} onClick={toggleRecord}>
+            </IconButton>
+            <Button variant={recordVariant} className="min-w-0 flex-1" onClick={toggleRecord}>
               {isRecording ? <Square className="size-5" /> : <Mic className="size-5" />}
               {recordLabel}
-            </button>
-            <button className="btn-icon shrink-0" aria-label="Nghe bản ghi" disabled={!hasRec} onClick={() => playRecording(idx)}>
+            </Button>
+            <IconButton className="shrink-0" aria-label="Nghe bản ghi" disabled={!hasRec} onClick={() => playRecording(idx)}>
               <Volume2 className="size-6" />
-            </button>
+            </IconButton>
             <button
-              className={`shrink-0 ${hasRec ? "btn btn-primary size-10 p-0" : "btn-icon"}`}
+              className={hasRec ? buttonVariants({ variant: "primary", className: "shrink-0 size-10 p-0" }) : iconButtonClass("shrink-0")}
               aria-label="Câu tiếp theo"
               disabled={nextIdx === undefined}
               onClick={next}

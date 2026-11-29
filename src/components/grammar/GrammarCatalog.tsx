@@ -22,6 +22,7 @@ import {
   type GrammarLevel,
 } from "@/lib/grammar";
 import { useGrammarDone } from "@/lib/grammar-progress";
+import { Button, ButtonLink } from "@/components/ui/Button";
 
 function normalizeVi(str: string): string {
   return str
@@ -122,16 +123,17 @@ export default function GrammarCatalog({
         </div>
 
         {nextRecommended && (
-          <Link
+          <ButtonLink
             href={`/ngu-phap/${nextRecommended.slug}`}
-            className="btn btn-primary shrink-0 justify-center"
+            variant="primary"
+            className="shrink-0 justify-center"
           >
             <Sparkles className="size-4" aria-hidden />
             <span className="truncate max-w-[22ch]">
               {completedCount === 0 ? "Bắt đầu bài 1" : `Học tiếp: ${nextRecommended.code}`}
             </span>
             <ArrowRight className="size-4" aria-hidden />
-          </Link>
+          </ButtonLink>
         )}
       </section>
 
@@ -222,17 +224,18 @@ export default function GrammarCatalog({
           <p className="max-w-[44ch] text-sm text-muted">
             Thử từ khóa ngắn hơn (ví dụ: &ldquo;Dativ&rdquo;, &ldquo;Perfekt&rdquo;, &ldquo;Passiv&rdquo;, &ldquo;câu hỏi&rdquo;) hoặc đặt lại bộ lọc.
           </p>
-          <button
+          <Button
             type="button"
             onClick={() => {
               setQuery("");
               setLevel("ALL");
               setStatus("all");
             }}
-            className="btn btn-soft mt-1"
+            variant="soft"
+            className="mt-1"
           >
             Đặt lại bộ lọc
-          </button>
+          </Button>
         </div>
       ) : (
         <div className="flex flex-col gap-9">

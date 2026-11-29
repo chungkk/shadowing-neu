@@ -18,6 +18,7 @@ import { ListSkeleton } from "@/components/Skeleton";
 import AdminPageHeader from "../_components/AdminPageHeader";
 import KpiCard from "../_components/KpiCard";
 import SectionCard from "../_components/SectionCard";
+import { ButtonLink } from "@/components/ui/Button";
 
 const fmt = (n: number) => n.toLocaleString("vi-VN");
 const pct = (ok: number, n: number) => (n ? `${Math.round((ok / n) * 100)}%` : "—");
@@ -285,9 +286,9 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<Record<s
                         {st ? `${fmt(st.learnedCount)} (${fmt(st.users)} người)` : "0"}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <Link href={`/vocab/decks/${d.slug}`} className="btn btn-ghost btn-sm">
+                        <ButtonLink href={`/vocab/decks/${d.slug}`} variant="ghost" size="sm">
                           Mở <ExternalLink className="size-3.5" aria-hidden />
-                        </Link>
+                        </ButtonLink>
                       </td>
                     </tr>
                   );

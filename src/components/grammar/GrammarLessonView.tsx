@@ -27,6 +27,7 @@ import {
 } from "@/lib/grammar";
 import { useGrammarDone } from "@/lib/grammar-progress";
 import { speakGerman, stopSpeaking } from "@/lib/speak";
+import { Button } from "@/components/ui/Button";
 
 function ExampleList({
   title,
@@ -587,13 +588,13 @@ export default function GrammarLessonView({
                 <p className="text-sm font-semibold text-foreground">
                   Bạn đã làm xong {lesson.quiz.length} câu hỏi (đúng {correctCount}/{lesson.quiz.length})!
                 </p>
-                <button
+                <Button
                   type="button"
                   onClick={() => markDone(lesson.slug)}
-                  className="btn btn-primary"
+                  variant="primary"
                 >
                   <CircleCheck className="size-4" aria-hidden /> Đánh dấu đã học xong
-                </button>
+                </Button>
               </div>
             )}
           </section>
@@ -652,15 +653,16 @@ export default function GrammarLessonView({
               {category ? `Chương ${category.order}: ${category.title}` : "Ngữ pháp tiếng Đức"} ·{" "}
               <span className="font-mono font-semibold text-foreground">{lesson.code}</span>
             </div>
-            <button
+            <Button
               type="button"
               onClick={() => toggleDone(lesson.slug)}
               title={done ? "Nhấn để bỏ đánh dấu đã học xong" : "Đánh dấu đã học xong bài này"}
-              className={`btn ${done ? "btn-soft border-ok/40 text-ok-text" : "btn-primary"}`}
+              variant={done ? "soft" : "primary"}
+              className={done ? "border-ok/40 text-ok-text" : undefined}
             >
               <CheckCircle2 className="size-4" aria-hidden />
               {done ? "Đã học xong" : "Đánh dấu đã học xong"}
-            </button>
+            </Button>
           </div>
 
           <nav aria-label="Bài trước và bài tiếp theo" className="grid gap-3 sm:grid-cols-2">
@@ -710,17 +712,16 @@ export default function GrammarLessonView({
 
       {/* ── Cột phụ dính (Desktop TOC + trạng thái) ── */}
       <aside className="hidden lg:sticky lg:top-24 lg:flex lg:flex-col lg:gap-4">
-        <button
+        <Button
           type="button"
           onClick={() => toggleDone(lesson.slug)}
           title={done ? "Nhấn để bỏ đánh dấu đã học xong" : "Đánh dấu đã học xong bài này"}
-          className={`btn w-full justify-center text-xs ${
-            done ? "btn-soft border-ok/40 text-ok-text" : "btn-primary"
-          }`}
+          variant={done ? "soft" : "primary"}
+          className={`w-full justify-center text-xs ${done ? "border-ok/40 text-ok-text" : ""}`}
         >
           <CheckCircle2 className="size-4" aria-hidden />
           {done ? "Đã học xong" : "Đánh dấu đã học xong"}
-        </button>
+        </Button>
 
         <nav aria-label="Mục lục trong bài" className="card flex flex-col gap-2 p-4">
           <div className="text-xs font-bold tracking-wide text-muted uppercase">Trong bài này</div>

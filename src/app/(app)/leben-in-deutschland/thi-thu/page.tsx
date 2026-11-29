@@ -13,6 +13,7 @@ import { StatePicker } from "@/components/lid/StatePicker";
 import { LoginLink } from "@/components/auth/LoginDialog";
 import { ListSkeleton } from "@/components/Skeleton";
 import { JsonLd, breadcrumbLd, quizPageMeta } from "@/lib/laixe/seo";
+import { ButtonLink, buttonVariants } from "@/components/ui/Button";
 
 // Trang bắt đầu thi thử công khai → index; màn làm bài (/lam-bai) và kết quả từng bài (/[id]) thì noindex
 export const metadata: Metadata = quizPageMeta({
@@ -65,11 +66,11 @@ async function Start() {
         </ul>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           {user ? (
-            <Link href="/leben-in-deutschland/thi-thu/lam-bai" prefetch={false} className="btn btn-lg btn-primary">
+            <ButtonLink href="/leben-in-deutschland/thi-thu/lam-bai" prefetch={false} variant="primary" size="lg">
               <Play className="size-4" /> Bắt đầu thi
-            </Link>
+            </ButtonLink>
           ) : (
-            <LoginLink href={`/login?next=${encodeURIComponent("/leben-in-deutschland/thi-thu")}`} className="btn btn-lg btn-primary">
+            <LoginLink href={`/login?next=${encodeURIComponent("/leben-in-deutschland/thi-thu")}`} className={buttonVariants({ variant: "primary", size: "lg" })}>
               <LogIn className="size-4" /> Đăng nhập để thi thử
             </LoginLink>
           )}

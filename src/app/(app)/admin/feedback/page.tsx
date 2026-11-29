@@ -8,6 +8,7 @@ import DeleteButton from "../DeleteButton";
 import AdminPageHeader from "../_components/AdminPageHeader";
 import KpiCard from "../_components/KpiCard";
 import { ListSkeleton } from "@/components/Skeleton";
+import { Button, ButtonLink } from "@/components/ui/Button";
 
 const KIND: Record<FeedbackKind, { label: string; className: string }> = {
   bug: { label: "Báo lỗi", className: "badge-red" },
@@ -129,7 +130,7 @@ async function FeedbackList({ searchParams }: { searchParams: Promise<Record<str
                     {f.device && <span className="font-mono text-xs text-muted">{f.device}</span>}
                     <div className="ml-auto flex flex-wrap items-center gap-1.5">
                       <form action={toggleFeedbackStatus.bind(null, f.id, nextStatus)}>
-                        <button className={`btn btn-sm ${f.status === "open" ? "btn-soft" : "btn-ghost"}`}>
+                        <Button type="submit" size="sm" variant={f.status === "open" ? "soft" : "ghost"}>
                           {f.status === "open" ? (
                             <>
                               <CheckCircle2 className="size-3.5" aria-hidden /> Đánh dấu xong
@@ -139,7 +140,7 @@ async function FeedbackList({ searchParams }: { searchParams: Promise<Record<str
                               <RotateCcw className="size-3.5" aria-hidden /> Mở lại
                             </>
                           )}
-                        </button>
+                        </Button>
                       </form>
                       <DeleteButton action={removeFeedback.bind(null, f.id)} confirmText="Xoá góp ý này?" />
                     </div>
@@ -155,9 +156,9 @@ async function FeedbackList({ searchParams }: { searchParams: Promise<Record<str
             </span>
             <p>{items.length ? "Không có góp ý nào trong mục lọc này." : "Chưa có góp ý nào."}</p>
             {items.length > 0 && status !== "all" && (
-              <Link href={href({ status: "all", kind: "all" })} className="btn btn-sm">
+              <ButtonLink href={href({ status: "all", kind: "all" })} size="sm">
                 Xem tất cả ({items.length})
-              </Link>
+              </ButtonLink>
             )}
           </div>
         )}

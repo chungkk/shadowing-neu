@@ -1,12 +1,12 @@
 'use client';
 
 import Image from 'next/image';
-import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { ArrowRight } from 'lucide-react';
 import type { Service } from '@/lib/company/services';
 import type { Screen } from '@/lib/company/productPages';
 import { useLocale } from '@/components/company/LocaleContext';
+import { ButtonLink } from "@/components/ui/Button";
 
 /** Link chữ "Xem thêm →" như trên trang chủ app (src/app/(app)/page.tsx) */
 export const moreLink = 'inline-flex items-center gap-1 text-sm font-extrabold text-link hover:underline';
@@ -47,10 +47,10 @@ export function StartButton({ service, center = false }: { service: Service; cen
     const copy = service.copy[locale];
     return (
         <div className={`flex flex-col gap-2 ${center ? 'items-center' : 'items-start'}`}>
-            <Link href={service.href} className="btn btn-primary btn-lg max-sm:w-full">
+            <ButtonLink href={service.href} variant="primary" size="lg" className="max-sm:w-full">
                 {copy.action}
                 <ArrowRight className="size-5" />
-            </Link>
+            </ButtonLink>
             <p className="text-sm text-muted">{copy.note}</p>
         </div>
     );

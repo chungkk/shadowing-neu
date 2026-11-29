@@ -4,14 +4,15 @@ import { useRef } from "react";
 import { useFormStatus } from "react-dom";
 import { Trash2 } from "lucide-react";
 import { useConfirm } from "@/components/ConfirmDialog";
+import { Button } from "@/components/ui/Button";
 
 function SubmitButton({ onAsk }: { onAsk: () => void }) {
   const { pending } = useFormStatus();
   return (
-    <button type="button" className="btn btn-red btn-sm" disabled={pending} onClick={onAsk}>
+    <Button type="button" variant="red" size="sm" disabled={pending} onClick={onAsk}>
       <Trash2 className="size-3.5" aria-hidden />
       {pending ? "Đang xoá…" : "Xoá"}
-    </button>
+    </Button>
   );
 }
 

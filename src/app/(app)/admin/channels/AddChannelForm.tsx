@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { Plus } from "lucide-react";
 import { addChannel } from "../actions";
+import { Button } from "@/components/ui/Button";
 
 /** Dán link / @handle kênh → lưu kênh rồi chuyển sang trang video của kênh */
 export default function AddChannelForm() {
@@ -19,10 +20,10 @@ export default function AddChannelForm() {
             inputMode="url"
             required
           />
-          <button className="btn btn-primary shrink-0" disabled={pending}>
+          <Button type="submit" variant="primary" className="shrink-0" disabled={pending}>
             <Plus className="size-4" aria-hidden />
             {pending ? "Đang lấy kênh…" : "Thêm kênh"}
-          </button>
+          </Button>
         </div>
       </label>
       {state.error && (

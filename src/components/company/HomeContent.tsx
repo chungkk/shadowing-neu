@@ -11,6 +11,7 @@ import { useLocale, useT } from '@/components/company/LocaleContext';
 import { Shot, StartButton } from '@/components/company/ProductParts';
 import ProjectForm from '@/components/company/ProjectForm';
 import PageHeader from '@/components/PageHeader';
+import { ButtonLink, buttonVariants } from "@/components/ui/Button";
 
 type Icon = ComponentType<{ className?: string; strokeWidth?: number }>;
 
@@ -158,15 +159,15 @@ function PlatformSection() {
                     <StartButton service={service} />
                     <p className="text-sm text-muted">{t.appNote}</p>
                     <div className="flex flex-wrap items-center gap-2">
-                        <Link href={productPath(service)} className="btn">
+                        <ButtonLink href={productPath(service)}>
                             {t.details} <ArrowRight className="size-4" />
-                        </Link>
-                        <Link href={`${productPath(service)}/support`} className="btn btn-sm">
+                        </ButtonLink>
+                        <ButtonLink href={`${productPath(service)}/support`} size="sm">
                             {t.support}
-                        </Link>
-                        <Link href={`${productPath(service)}/privacy`} className="btn btn-sm">
+                        </ButtonLink>
+                        <ButtonLink href={`${productPath(service)}/privacy`} size="sm">
                             {t.privacy}
-                        </Link>
+                        </ButtonLink>
                     </div>
                 </div>
                 <Shot screen={page.screens[hero]} alt={page.copy[locale].alts[hero]} sizes="(min-width: 1024px) 34rem, 100vw" />
@@ -197,10 +198,10 @@ export default function HomeContent() {
                     }
                     actions={
                         <>
-                            <Link href={PLATFORM.href} className="btn btn-primary btn-lg max-sm:w-full">
+                            <ButtonLink href={PLATFORM.href} variant="primary" size="lg" className="max-sm:w-full">
                                 {t.cta} <ArrowRight className="size-5" />
-                            </Link>
-                            <a href="#auftrag" className="btn btn-lg max-sm:w-full">
+                            </ButtonLink>
+                            <a href="#auftrag" className={buttonVariants({ size: "lg", className: "max-sm:w-full" })}>
                                 {t.ctaProject}
                             </a>
                         </>
@@ -255,12 +256,12 @@ export default function HomeContent() {
                 </h2>
                 <p className="lead max-w-xl">{t.contactDesc}</p>
                 <div className="flex w-full max-w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap">
-                    <a href={`mailto:${SITE.contactEmail}`} className="btn btn-primary btn-lg max-w-full break-all">
+                    <a href={`mailto:${SITE.contactEmail}`} className={buttonVariants({ variant: "primary", size: "lg", className: "max-w-full break-all" })}>
                         <Mail className="size-5 shrink-0" /> {SITE.contactEmail}
                     </a>
-                    <Link href="/support" className="btn btn-lg">
+                    <ButtonLink href="/support" size="lg">
                         {t.supportCenter} <ArrowRight className="size-5" />
-                    </Link>
+                    </ButtonLink>
                 </div>
                 <p className="flex items-center gap-1.5 text-sm text-muted">
                     <MapPin className="size-4" /> {COMPANY.postalCity}

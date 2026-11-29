@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
-import Link from "next/link";
 import { ArrowRight, Check, ChevronLeft, Eye, Lightbulb, List, LogIn, PartyPopper, RotateCcw, Volume2, X } from "lucide-react";
 import { addDeck } from "@/app/(app)/account-actions";
 import { blankExample, checkGuess, fullWord, hintOf, quizOptions, STUDY_MODES, type StudyMode } from "@/lib/deck-study";
@@ -12,6 +11,7 @@ import { speakGerman, stopSpeaking } from "@/lib/speak";
 import { LoginLink } from "./auth/LoginDialog";
 import DeckWords from "./DeckWords";
 import { GuestTrialNote, GuestWall, useGuestQuota } from "./GuestQuota";
+import { Button, ButtonLink, IconButton, buttonVariants } from "@/components/ui/Button";
 
 type Word = DeckWord & { saved: boolean; learned: boolean };
 type Mode = StudyMode | "list";
@@ -49,18 +49,18 @@ function German({ w, className = "" }: { w: DeckWord; className?: string }) {
 
 function SpeakButton({ w, big }: { w: DeckWord; big?: boolean }) {
   return (
-    <button
+    <IconButton
       type="button"
       title="Nghe phát âm (Shift + bấm để nghe chậm)"
       aria-label={`Nghe phát âm ${fullWord(w)}`}
-      className={`btn-icon shrink-0 text-link ${big ? "size-12" : "size-9"}`}
+      className={`shrink-0 text-link ${big ? "size-12" : "size-9"}`}
       onClick={(e) => {
         e.stopPropagation();
         void speakGerman(fullWord(w), { slow: e.shiftKey });
       }}
     >
       <Volume2 className={big ? "size-6" : "size-4"} />
-    </button>
+    </IconButton>
   );
 }
 
@@ -160,9 +160,9 @@ function StudyCard({ w, mode, pool, icon, onDone }: { w: Word; mode: StudyMode; 
   }, [mode, flipped, picked, options, w, result, correct, onDone]);
 
   const next = (
-    <button autoFocus className={`btn h-12 w-full max-w-sm ${correct ? "btn-primary" : "btn-red"}`} onClick={() => onDone(correct)}>
+    <Button autoFocus variant={correct ? "primary" : "red"} className="h-12 w-full max-w-sm" onClick={() => onDone(correct)}>
       Tiếp tục
-    </button>
+    </Button>
   );
 
   // ---- Thẻ lật ----
@@ -191,17 +191,17 @@ function StudyCard({ w, mode, pool, icon, onDone }: { w: Word; mode: StudyMode; 
         <SpeakButton w={w} big />
         {flipped ? (
           <div className="grid w-full max-w-lg grid-cols-2 gap-3">
-            <button className="btn h-12" onClick={() => onDone(false)} title="Phím ←">
+            <Button className="h-12" onClick={() => onDone(false)} title="Phím ←">
               <X className="size-4 text-red-400" /> Chưa thuộc
-            </button>
-            <button autoFocus className="btn btn-primary h-12" onClick={() => onDone(true)} title="Phím →">
+            </Button>
+            <Button autoFocus variant="primary" className="h-12" onClick={() => onDone(true)} title="Phím →">
               <Check className="size-4" /> Đã thuộc
-            </button>
+            </Button>
           </div>
         ) : (
-          <button autoFocus className="btn btn-primary h-12 w-full max-w-lg" onClick={() => setFlipped(true)}>
+          <Button autoFocus variant="primary" className="h-12 w-full max-w-lg" onClick={() => setFlipped(true)}>
             <RotateCcw className="size-4" /> Lật thẻ
-          </button>
+          </Button>
         )}
       </div>
     );
@@ -225,20 +225,20 @@ function StudyCard({ w, mode, pool, icon, onDone }: { w: Word; mode: StudyMode; 
           {options.map((o, idx) => {
             const state = picked === null ? "" : o === right ? "border-ok bg-ok-soft text-ok-text" : o === picked ? "border-red bg-red-soft text-red-400" : "disabled:opacity-50";
             return (
-              <button
+              <Button
                 key={o}
                 disabled={picked !== null}
                 onClick={() => {
                   setPicked(o);
                   if (mode === "reverse" || o === right) void speakGerman(fullWord(w));
                 }}
-                className={`btn min-h-12 justify-start gap-2.5 text-left text-base whitespace-normal normal-case ${state.startsWith("border") ? "disabled:opacity-100" : ""} ${state}`}
+                className={`min-h-12 justify-start gap-2.5 text-left text-base whitespace-normal normal-case ${state.startsWith("border") ? "disabled:opacity-100" : ""} ${state}`}
               >
                 <span className="hidden size-6 shrink-0 items-center justify-center rounded-md border border-current/35 font-mono text-xs opacity-65 sm:inline-flex">
                   {idx + 1}
                 </span>
                 <span>{o}</span>
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -263,14 +263,15 @@ function StudyCard({ w, mode, pool, icon, onDone }: { w: Word; mode: StudyMode; 
       {/* Nghe viết: ảnh lộ đáp án → chỉ hiện biểu tượng chủ đề */}
       <Picture w={mode === "listen" ? { ...w, image: null } : w} icon={icon} />
       {mode === "listen" ? (
-        <button
+        <Button
           type="button"
-          className="btn btn-soft h-14 px-6 text-base"
+          variant="soft"
+          className="h-14 px-6 text-base"
           title="Shift + bấm để nghe chậm"
           onClick={(e) => void speakGerman(fullWord(w), { slow: e.shiftKey })}
         >
           <Volume2 className="size-6" /> Nghe lại
-        </button>
+        </Button>
       ) : (
         <>
           <p className="text-center text-2xl font-extrabold text-link md:text-3xl">{w.meaning}</p>
@@ -292,9 +293,9 @@ function StudyCard({ w, mode, pool, icon, onDone }: { w: Word; mode: StudyMode; 
         >
           <div className="flex items-center justify-center gap-3">
             <span className="min-w-24 rounded-ui border-2 border-dashed border-line-strong px-4 py-2 text-center font-mono tracking-widest text-muted">{hintOf(w, hint)}</span>
-            <button type="button" className="btn btn-soft h-10" onClick={() => setHint((h) => Math.min(h + 1, w.word.length))}>
+            <Button type="button" variant="soft" className="h-10" onClick={() => setHint((h) => Math.min(h + 1, w.word.length))}>
               <Lightbulb className="size-4" /> Gợi ý
-            </button>
+            </Button>
           </div>
           <input
             ref={guessRef}
@@ -307,12 +308,12 @@ function StudyCard({ w, mode, pool, icon, onDone }: { w: Word; mode: StudyMode; 
             spellCheck={false}
           />
           <div className="grid grid-cols-2 gap-3">
-            <button type="button" className="btn h-12" onClick={() => check(true)}>
+            <Button type="button" className="h-12" onClick={() => check(true)}>
               <Eye className="size-4 text-muted" /> Không biết
-            </button>
-            <button className="btn btn-primary h-12" disabled={!input.trim()}>
+            </Button>
+            <Button type="submit" variant="primary" className="h-12" disabled={!input.trim()}>
               <Check className="size-4" /> Kiểm tra
-            </button>
+            </Button>
           </div>
         </form>
       ) : (
@@ -391,17 +392,17 @@ function Session({
         </p>
         <div className="flex flex-wrap justify-center gap-3 max-sm:w-full max-sm:flex-col">
           {!loggedIn && (
-            <LoginLink href={`/login?next=/vocab/decks/${slug}`} className="btn btn-primary btn-lg">
+            <LoginLink href={`/login?next=/vocab/decks/${slug}`} className={buttonVariants({ variant: "primary", size: "lg" })}>
               <LogIn className="size-4" /> Đăng nhập để lưu từ
             </LoginLink>
           )}
-          <button className="btn btn-lg" onClick={onPractice}>
+          <Button size="lg" onClick={onPractice}>
             <RotateCcw className="size-4" /> Ôn lại chủ đề
-          </button>
+          </Button>
           {nextTopic && (
-            <button className={`btn btn-lg ${loggedIn ? "btn-primary" : "btn-soft"}`} onClick={nextTopic}>
+            <Button size="lg" variant={loggedIn ? "primary" : "soft"} onClick={nextTopic}>
               Chủ đề tiếp theo
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -498,9 +499,9 @@ export default function DeckStudy({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <Link href="/vocab" className="btn btn-ghost btn-sm" title="Từ vựng">
+        <ButtonLink href="/vocab" variant="ghost" size="sm" title="Từ vựng">
           <ChevronLeft className="size-4" /> Quay lại
-        </Link>
+        </ButtonLink>
         <h1 className="page-title min-w-0 flex-1 max-sm:basis-full max-sm:text-2xl">{title}</h1>
         {/* Chế độ học */}
         <div role="tablist" aria-label="Chế độ học" className="tabs scroll-row max-sm:w-full max-sm:overflow-x-auto">
@@ -519,9 +520,9 @@ export default function DeckStudy({
           ))}
         </div>
         {study === "flash" && learned > 0 && (
-          <button type="button" className="btn btn-ghost btn-sm text-link" onClick={() => pickMode("quiz")}>
+          <Button type="button" variant="ghost" size="sm" className="text-link" onClick={() => pickMode("quiz")}>
             Tiếp theo: Trắc nghiệm <ArrowRight className="size-4" />
-          </button>
+          </Button>
         )}
       </div>
 

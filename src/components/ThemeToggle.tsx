@@ -3,6 +3,7 @@
 import { useLayoutEffect, useSyncExternalStore } from "react";
 import { Moon, Sun } from "lucide-react";
 import { THEME_COLOR, THEME_KEY, THEME_NEXT, type Theme } from "@/lib/theme";
+import { IconButton } from "@/components/ui/Button";
 
 const listeners = new Set<() => void>();
 
@@ -68,14 +69,14 @@ export default function ThemeToggle() {
 
   const label = LABEL[next];
   return (
-    <button
+    <IconButton
       type="button"
       onClick={toggle}
       title={label}
       aria-label={label}
-      className="btn-icon hit-44 text-muted hover:text-foreground"
+      className="hit-44 text-muted hover:text-foreground"
     >
       {next === "light" ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
-    </button>
+    </IconButton>
   );
 }

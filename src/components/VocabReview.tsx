@@ -27,6 +27,7 @@ import {
 } from "@/lib/review";
 import { stageInfo } from "@/lib/srs";
 import type { VocabItem } from "@/lib/db";
+import { Button, IconButton, iconButtonClass } from "@/components/ui/Button";
 
 // ---- Âm thanh: tiếng báo đúng / sai (giọng đọc tiếng Đức: @/lib/german-voice) ----
 
@@ -125,7 +126,7 @@ function SpeakButton({ text, tts = true, big }: { text: string; tts?: boolean; b
       type="button"
       title="Nghe phát âm (Shift + bấm để nghe chậm)"
       aria-label={`Nghe phát âm ${text}`}
-      className={big ? `${tile} ${tone("idle")} flex size-14 shrink-0 items-center justify-center text-link` : "btn-icon size-8 shrink-0 text-link"}
+      className={big ? `${tile} ${tone("idle")} flex size-14 shrink-0 items-center justify-center text-link` : iconButtonClass("size-8 shrink-0 text-link")}
       onClick={(e) => {
         e.stopPropagation();
         void speakGerman(text, { slow: e.shiftKey });
@@ -541,9 +542,9 @@ export default function VocabReview({
                 ),
               )}
               {!feedback && built.length > 0 && (
-                <button title="Xoá chữ cuối (Backspace)" className="btn-icon size-12 text-muted" onClick={() => setBuilt((b) => b.slice(0, -1))}>
+                <IconButton title="Xoá chữ cuối (Backspace)" aria-label="Xoá chữ cuối" className="size-12 text-muted" onClick={() => setBuilt((b) => b.slice(0, -1))}>
                   <Delete className="size-5" />
-                </button>
+                </IconButton>
               )}
             </div>
           </div>
@@ -675,9 +676,9 @@ export default function VocabReview({
                 ),
               )}
               {!feedback && built.length > 0 && (
-                <button title="Bỏ từ cuối (Backspace)" className="btn-icon size-12 text-muted" onClick={() => setBuilt((b) => b.slice(0, -1))}>
+                <IconButton title="Bỏ từ cuối (Backspace)" aria-label="Bỏ từ cuối" className="size-12 text-muted" onClick={() => setBuilt((b) => b.slice(0, -1))}>
                   <Delete className="size-5" />
-                </button>
+                </IconButton>
               )}
             </div>
           </div>
@@ -741,9 +742,9 @@ export default function VocabReview({
                 </p>
               )}
             </div>
-            <button className={`btn ${ok ? "btn-primary" : "btn-red"} py-3 sm:min-w-40`} onClick={next}>
+            <Button variant={ok ? "primary" : "red"} className="py-3 sm:min-w-40" onClick={next}>
               Tiếp tục
-            </button>
+            </Button>
           </div>
         </div>
       );
@@ -752,36 +753,36 @@ export default function VocabReview({
       <div className="border-t-2 border-line bg-card">
         <div className="pb-safe mx-auto flex w-full max-w-2xl items-center justify-between gap-3 px-4 pt-4 sm:p-6">
           {kind === "intro" ? (
-            <button className="btn btn-primary ml-auto py-3 sm:min-w-40" onClick={next}>
+            <Button variant="primary" className="ml-auto py-3 sm:min-w-40" onClick={next}>
               Đã nhớ, tiếp tục
-            </button>
+            </Button>
           ) : kind === "flash" ? (
             flipped ? (
               <div className="grid flex-1 grid-cols-2 gap-3">
-                <button className="btn py-3" onClick={() => answer(false)}>
+                <Button className="py-3" onClick={() => answer(false)}>
                   <X className="size-4 text-red-400" /> Chưa nhớ
-                </button>
-                <button className="btn btn-primary py-3" onClick={() => answer(true)}>
+                </Button>
+                <Button variant="primary" className="py-3" onClick={() => answer(true)}>
                   <Check className="size-4" /> Đã nhớ
-                </button>
+                </Button>
               </div>
             ) : (
-              <button className="btn btn-primary ml-auto py-3 sm:min-w-40" onClick={() => setFlipped(true)}>
+              <Button variant="primary" className="ml-auto py-3 sm:min-w-40" onClick={() => setFlipped(true)}>
                 Lật thẻ
-              </button>
+              </Button>
             )
           ) : kind === "match" ? (
-            <button className="btn py-3" onClick={() => answer(false)}>
+            <Button className="py-3" onClick={() => answer(false)}>
               Bỏ qua
-            </button>
+            </Button>
           ) : (
             <>
-              <button className="btn py-3 sm:min-w-32" onClick={() => answer(false)}>
+              <Button className="py-3 sm:min-w-32" onClick={() => answer(false)}>
                 Không biết
-              </button>
-              <button className="btn btn-primary py-3 sm:min-w-40" onClick={check} disabled={!canCheck}>
+              </Button>
+              <Button variant="primary" className="py-3 sm:min-w-40" onClick={check} disabled={!canCheck}>
                 Kiểm tra
-              </button>
+              </Button>
             </>
           )}
         </div>
@@ -799,9 +800,9 @@ export default function VocabReview({
     <div className="fixed inset-0 z-50 flex flex-col bg-background">
       {/* Thanh trên: thoát · tiến độ · chuỗi đúng · âm thanh */}
       <div className="mx-auto flex w-full max-w-2xl items-center gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3 sm:pb-4">
-        <button title="Thoát (Esc)" className="btn-icon size-9 shrink-0 text-muted" onClick={() => onClose(changed)}>
+        <IconButton title="Thoát (Esc)" aria-label="Thoát" className="size-9 shrink-0 text-muted" onClick={() => onClose(changed)}>
           <X className="size-6" />
-        </button>
+        </IconButton>
         <div className="progress h-3 flex-1" data-sec="de">
           <div
             className="progress-bar"
@@ -811,9 +812,9 @@ export default function VocabReview({
         <span className={`flex w-12 shrink-0 items-center gap-0.5 font-bold tabular-nums ${combo >= 3 ? "text-amber" : "text-muted"}`} title="Số câu đúng liên tiếp">
           <Flame className="size-5" /> {combo}
         </span>
-        <button title={sound ? "Tắt âm thanh" : "Bật âm thanh"} className="btn-icon size-9 shrink-0" onClick={() => setSound(!sound)}>
+        <IconButton title={sound ? "Tắt âm thanh" : "Bật âm thanh"} aria-label={sound ? "Tắt âm thanh" : "Bật âm thanh"} className="size-9 shrink-0" onClick={() => setSound(!sound)}>
           {sound ? <Volume2 className="size-5" /> : <VolumeX className="size-5 text-muted" />}
-        </button>
+        </IconButton>
       </div>
 
       {!items.length ? (
@@ -822,9 +823,9 @@ export default function VocabReview({
             <PartyPopper className="size-10" strokeWidth={2} />
           </span>
           <p className="font-display text-xl font-bold text-foreground">Không có từ nào cần ôn lúc này</p>
-          <button className="btn btn-primary btn-lg max-sm:w-full" onClick={() => onClose(false)}>
+          <Button variant="primary" size="lg" className="max-sm:w-full" onClick={() => onClose(false)}>
             Quay lại
-          </button>
+          </Button>
         </div>
       ) : done ? (
         <div className="pb-safe flex flex-1 flex-col items-center justify-center gap-6 overflow-y-auto px-4 pt-6 text-center sm:p-6">
@@ -880,13 +881,13 @@ export default function VocabReview({
           )}
           <div className="flex flex-wrap justify-center gap-3 max-sm:w-full max-sm:flex-col-reverse">
             {wrong.length > 0 && (
-              <button className="btn btn-lg" onClick={() => restart(shuffle(wrong.map((g) => ({ ...g.item, stage: g.stage ?? 1 }))))}>
+              <Button size="lg" onClick={() => restart(shuffle(wrong.map((g) => ({ ...g.item, stage: g.stage ?? 1 }))))}>
                 <RotateCcw className="size-4" /> Luyện thêm từ sai
-              </button>
+              </Button>
             )}
-            <button className="btn btn-primary btn-lg sm:min-w-40" onClick={() => onClose(changed)}>
+            <Button variant="primary" size="lg" className="sm:min-w-40" onClick={() => onClose(changed)}>
               Tiếp tục
-            </button>
+            </Button>
           </div>
         </div>
       ) : (

@@ -42,6 +42,7 @@ import KpiCard from "../../_components/KpiCard";
 import MiniBarChart from "../../_components/MiniBarChart";
 import SectionCard from "../../_components/SectionCard";
 import { ago, dateTime, nowMs, PROVIDER_LABEL, sqlTime } from "../format";
+import { Button, ButtonLink, buttonVariants } from "@/components/ui/Button";
 
 const MODULE_LABEL: Record<QuizModule, string> = { fuehrerschein: "Lái xe", lid: "Leben in Deutschland" };
 const FEEDBACK_LABEL: Record<FeedbackKind, string> = { idea: "Góp ý", bug: "Báo lỗi", content: "Nội dung", other: "Khác" };
@@ -94,12 +95,12 @@ async function Detail({ params, searchParams }: PageProps<"/admin/users/[id]">) 
         description={user.email}
         actions={
           <>
-            <a href={`/api/v1/admin/users/${user.id}/export`} className="btn btn-sm" download>
+            <a href={`/api/v1/admin/users/${user.id}/export`} className={buttonVariants({ size: "sm" })} download>
               <Download className="size-4" aria-hidden /> Xuất JSON
             </a>
-            <Link href="/admin/users" className="btn btn-ghost btn-sm">
+            <ButtonLink href="/admin/users" variant="ghost" size="sm">
               <ArrowLeft className="size-4" aria-hidden /> Danh sách
-            </Link>
+            </ButtonLink>
           </>
         }
       />
@@ -244,7 +245,7 @@ async function Detail({ params, searchParams }: PageProps<"/admin/users/[id]">) 
                         text="Xoá mọi câu đã làm, câu đánh dấu và lịch sử thi. Không hoàn tác được."
                         ok="Xoá tiến độ"
                         tone="red"
-                        className="btn btn-sm mt-1 self-start"
+                        className={buttonVariants({ size: "sm", className: "mt-1 self-start" })}
                       >
                         <RotateCcw className="size-3.5" aria-hidden /> Xoá tiến độ
                       </ConfirmButton>
@@ -312,16 +313,16 @@ async function Detail({ params, searchParams }: PageProps<"/admin/users/[id]">) 
                 <div className="flex flex-wrap items-center gap-2">
                   <PasswordButton userId={user.id} email={user.email} />
                   <form action={changeUserRole.bind(null, user.id, user.role === "admin" ? "user" : "admin")}>
-                    <button className="btn btn-sm">
+                    <Button type="submit" size="sm">
                       {user.role === "admin" ? <ShieldOff className="size-4" aria-hidden /> : <ShieldCheck className="size-4" aria-hidden />}
                       {user.role === "admin" ? "Bỏ quyền admin" : "Cấp quyền admin"}
-                    </button>
+                    </Button>
                   </form>
                   <form action={setEmailVerified.bind(null, user.id, !user.emailVerified)}>
-                    <button className="btn btn-sm">
+                    <Button type="submit" size="sm">
                       <BadgeCheck className="size-4" aria-hidden />
                       {user.emailVerified ? "Bỏ xác minh email" : "Đánh dấu đã xác minh"}
-                    </button>
+                    </Button>
                   </form>
                   <ConfirmButton
                     action={logoutUser.bind(null, user.id)}

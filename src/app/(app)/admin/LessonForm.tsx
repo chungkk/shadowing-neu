@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Pause, Play, TriangleAlert } from "lucide-react";
 import { slugify } from "@/lib/slug";
@@ -9,6 +8,7 @@ import { formatTime, keepWordTimings, mergeIntoSentences, parseSubtitleFile, typ
 import { extractVideoId } from "@/lib/youtube-id";
 import { fetchSubtitles, saveLesson, type FetchResult } from "./actions";
 import { LessonPreviewPanel, useLessonPreview } from "./LessonPreview";
+import { Button, ButtonLink } from "@/components/ui/Button";
 
 const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
 
@@ -115,9 +115,9 @@ function LessonFormInner({ initial, presetUrl }: Props) {
               onChange={(e) => setUrl(e.target.value)}
               required
             />
-            <button type="button" className="btn shrink-0" disabled={!url || fetching} onClick={() => load()}>
+            <Button type="button" className="shrink-0" disabled={!url || fetching} onClick={() => load()}>
               {fetching ? "Đang lấy…" : "Lấy phụ đề"}
-            </button>
+            </Button>
           </div>
         </label>
         {fetchError && (
@@ -352,12 +352,12 @@ function LessonFormInner({ initial, presetUrl }: Props) {
       )}
 
       <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 -mx-4 flex gap-2 border-t border-line bg-background/95 px-4 py-3 max-sm:*:flex-1 md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
-        <button className="btn btn-lg btn-primary" disabled={saving || fetching}>
+        <Button type="submit" variant="primary" size="lg" disabled={saving || fetching}>
           {saving ? "Đang lưu…" : "Lưu bài học"}
-        </button>
-        <Link href="/admin/lessons" className="btn btn-lg">
+        </Button>
+        <ButtonLink href="/admin/lessons" size="lg">
           Huỷ
-        </Link>
+        </ButtonLink>
       </div>
     </form>
   );

@@ -4,6 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
 import { extractVideoId } from "@/lib/youtube-id";
+import { Button } from "@/components/ui/Button";
 
 /** Người dùng dán link YouTube → chuyển sang /watch/[videoId], phụ đề được lấy tự động. */
 export default function YouTubeUrlForm({ secondary = false }: { secondary?: boolean }) {
@@ -58,9 +59,9 @@ export default function YouTubeUrlForm({ secondary = false }: { secondary?: bool
             </button>
           )}
         </div>
-        <button className={`btn ${secondary ? "btn-soft" : "btn-primary"}`} disabled={pending || !url.trim()}>
+        <Button type="submit" variant={secondary ? "soft" : "primary"} disabled={pending || !url.trim()}>
           {pending ? "Đang lấy phụ đề…" : secondary ? "Mở video" : "Bắt đầu"}
-        </button>
+        </Button>
       </div>
       {error && (
         <p id="yt-url-error" role="alert" className="field-error text-sm">

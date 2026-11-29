@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Captions, Search } from "lucide-react";
 import { removeTranscripts } from "../actions";
 import DeleteButton from "../DeleteButton";
+import { ButtonLink } from "@/components/ui/Button";
 
 export type SavedVideo = {
   videoId: string;
@@ -87,12 +88,12 @@ export default function TranscriptList({ videos }: { videos: SavedVideo[] }) {
                 </div>
               </div>
               <div className="flex items-center gap-1.5 max-sm:basis-full max-sm:justify-end">
-                <Link href={`/watch/${v.videoId}`} className="btn btn-ghost btn-sm">
+                <ButtonLink href={`/watch/${v.videoId}`} variant="ghost" size="sm">
                   Xem
-                </Link>
-                <Link href={`/admin/transcripts/${v.videoId}`} className="btn btn-sm">
+                </ButtonLink>
+                <ButtonLink href={`/admin/transcripts/${v.videoId}`} size="sm">
                   Sửa
-                </Link>
+                </ButtonLink>
                 <DeleteButton
                   action={removeTranscripts.bind(null, v.videoId)}
                   confirmText={`Xoá phụ đề đã lưu của “${v.title}”? Lần sau có người mở, app sẽ lấy lại từ YouTube / Whisper.`}

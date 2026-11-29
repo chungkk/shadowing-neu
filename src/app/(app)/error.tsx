@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
-import Link from "next/link";
 import { RotateCcw, TriangleAlert } from "lucide-react";
 import Mascot from "@/components/Mascot";
+import { Button, ButtonLink } from "@/components/ui/Button";
 
 export default function Error({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
@@ -28,15 +28,15 @@ export default function Error({ error, retry }: { error: unknown; retry: () => v
           </p>
         )}
         <div className="mt-1 flex w-full flex-col justify-center gap-2 sm:w-auto sm:flex-row">
-          <button className="btn btn-primary" onClick={() => retry()}>
+          <Button variant="primary" onClick={() => retry()}>
             <RotateCcw className="size-4" /> Thử lại
-          </button>
-          <Link href="/" className="btn">
+          </Button>
+          <ButtonLink href="/">
             Về trang chủ
-          </Link>
-          <Link href="/support?lang=vi" className="btn btn-ghost">
+          </ButtonLink>
+          <ButtonLink href="/support?lang=vi" variant="ghost">
             Báo lỗi
-          </Link>
+          </ButtonLink>
         </div>
       </div>
     </main>

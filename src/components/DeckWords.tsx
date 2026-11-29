@@ -7,6 +7,7 @@ import { addDeck } from "@/app/(app)/account-actions";
 import type { DeckWord } from "@/lib/decks";
 import { speakGerman, stopSpeaking } from "@/lib/speak";
 import { LoginLink } from "./auth/LoginDialog";
+import { Button, ButtonLink, IconButton, buttonVariants } from "@/components/ui/Button";
 
 type Word = DeckWord & { saved: boolean; learned: boolean };
 
@@ -109,17 +110,17 @@ export default function DeckWords({
         </label>
 
         {!loggedIn ? (
-          <LoginLink href={`/login?next=/vocab/decks/${slug}`} className="btn btn-primary max-sm:w-full">
+          <LoginLink href={`/login?next=/vocab/decks/${slug}`} className={buttonVariants({ variant: "primary", className: "max-sm:w-full" })}>
             Đăng nhập để thêm vào sổ và ôn tập
           </LoginLink>
         ) : left.length ? (
-          <button className="btn btn-primary max-sm:w-full" disabled={busy === "all"} onClick={() => add(left.map((w) => w.key), true)}>
+          <Button variant="primary" className="max-sm:w-full" disabled={busy === "all"} onClick={() => add(left.map((w) => w.key), true)}>
             {busy === "all" ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />} Thêm {left.length} từ vào sổ
-          </button>
+          </Button>
         ) : (
-          <Link href="/vocab/notebook" className="btn btn-primary max-sm:w-full">
+          <ButtonLink href="/vocab/notebook" variant="primary" className="max-sm:w-full">
             <Layers className="size-4" /> Cả bộ đã ở trong sổ · Ôn tập
-          </Link>
+          </ButtonLink>
         )}
         {msg.ok && (
           <Link href="/vocab/notebook" role="status" className="alert alert-ok hover:underline">
@@ -132,9 +133,9 @@ export default function DeckWords({
       {!filtered.length ? (
         <div className="card empty py-8">
           <p className="font-semibold text-foreground">Không tìm thấy từ khớp “{query}”</p>
-          <button type="button" className="btn btn-sm" onClick={() => setQuery("")}>
+          <Button type="button" size="sm" onClick={() => setQuery("")}>
             Xem tất cả {words.length} từ
-          </button>
+          </Button>
         </div>
       ) : (
         <ul className="card divide-y divide-line overflow-hidden p-0">
@@ -159,25 +160,25 @@ export default function DeckWords({
                     {w.example && <p className="text-sm text-muted italic">{w.example}</p>}
                   </div>
                 </div>
-                <button
+                <IconButton
                   type="button"
                   title="Nghe phát âm (Shift + bấm để nghe chậm)"
                   aria-label={`Nghe phát âm ${spoken}`}
-                  className="btn-icon shrink-0 text-link"
+                  className="shrink-0 text-link"
                   onClick={(e) => void speakGerman(spoken, { slow: e.shiftKey })}
                 >
                   <Volume2 className="size-4" />
-                </button>
+                </IconButton>
                 {loggedIn && (
-                  <button
-                    type="button"
+                  <IconButton
                     title={w.saved ? "Đã có trong sổ" : "Thêm vào sổ"}
+                    aria-label={w.saved ? "Đã có trong sổ" : "Thêm vào sổ"}
                     disabled={w.saved || adding || busy === "all"}
-                    className={`btn-icon shrink-0 ${w.saved ? "tint-ok" : "text-foreground"}`}
+                    className={`shrink-0 ${w.saved ? "tint-ok" : "text-foreground"}`}
                     onClick={() => add([w.key], false)}
                   >
                     {adding ? <Loader2 className="size-4 animate-spin" /> : w.saved ? <Check className="size-5" /> : <Plus className="size-5" />}
-                  </button>
+                  </IconButton>
                 )}
               </li>
             );
@@ -185,9 +186,9 @@ export default function DeckWords({
         </ul>
       )}
       {filtered.length > limit && (
-        <button className="btn self-center max-sm:w-full" onClick={() => setLimit((n) => n + PAGE * 3)}>
+        <Button className="self-center max-sm:w-full" onClick={() => setLimit((n) => n + PAGE * 3)}>
           Xem thêm ({filtered.length - limit} từ)
-        </button>
+        </Button>
       )}
     </div>
   );

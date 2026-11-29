@@ -28,6 +28,7 @@ import type { LessonAccess, LockInfo } from "@/lib/lesson-lock";
 import { channelPath, lessonPath } from "@/lib/slug";
 import LevelBadge from "./LevelBadge";
 import Mascot from "./Mascot";
+import { Button, IconButton, buttonVariants } from "@/components/ui/Button";
 
 const levelCatalogPath = (lv: string) => `/tieng-duc/trinh-do/${lv.toLowerCase()}`;
 
@@ -322,30 +323,30 @@ function ChannelSection({ g, href }: { g: Group; href: string | null }) {
         </ChannelTitle>
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {g.url && (
-            <a href={g.url} target="_blank" rel="noopener noreferrer" className="btn btn-sm btn-ghost text-muted max-sm:px-2" title={`Kênh ${g.name} trên YouTube`}>
+            <a href={g.url} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "ghost", size: "sm", className: "text-muted max-sm:px-2" })} title={`Kênh ${g.name} trên YouTube`}>
               <ExternalLink className="size-3.5" /> <span className="max-sm:sr-only">YouTube</span>
             </a>
           )}
           {canScroll && (
             <div className="hidden items-center gap-1 sm:flex">
-              <button
+              <IconButton
                 type="button"
                 onClick={() => scrollByDir(-1)}
                 disabled={!nav.left}
                 aria-label={`Cuộn trái ${g.name}`}
-                className="btn-icon size-8 rounded-lg border border-line bg-card disabled:opacity-35"
+                className="size-8 rounded-lg border border-line bg-card disabled:opacity-35"
               >
                 <ChevronLeft className="size-4" />
-              </button>
-              <button
+              </IconButton>
+              <IconButton
                 type="button"
                 onClick={() => scrollByDir(1)}
                 disabled={!nav.right}
                 aria-label={`Cuộn phải ${g.name}`}
-                className="btn-icon size-8 rounded-lg border border-line bg-card disabled:opacity-35"
+                className="size-8 rounded-lg border border-line bg-card disabled:opacity-35"
               >
                 <ChevronRight className="size-4" />
-              </button>
+              </IconButton>
             </div>
           )}
         </div>
@@ -528,13 +529,15 @@ export default function LessonGrid({
             sub="Lọc nhanh video bản xứ theo tình huống bạn quan tâm"
           >
             {activeTopic && (
-              <button
+              <Button
                 type="button"
                 onClick={() => setTopicId(null)}
-                className="btn btn-sm btn-ghost text-link"
+                variant="ghost"
+                size="sm"
+                className="text-link"
               >
                 <X className="size-3.5" /> Bỏ lọc chủ đề
-              </button>
+              </Button>
             )}
           </SectionHeader>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -650,9 +653,9 @@ export default function LessonGrid({
                 : "Thử từ khóa khác hoặc bỏ bộ lọc đang chọn."}
             </p>
             {hasActiveFilters && (
-              <button
+              <Button
                 type="button"
-                className="btn btn-sm"
+                size="sm"
                 onClick={() => {
                   setQuery("");
                   setLevel(null);
@@ -661,7 +664,7 @@ export default function LessonGrid({
                 }}
               >
                 Xem tất cả bài học
-              </button>
+              </Button>
             )}
           </div>
         ) : flat ? (

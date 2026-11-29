@@ -14,6 +14,7 @@ import { SITE } from '@/lib/company/site';
 import type { Locale } from '@/components/company/LocaleContext';
 import { ArrowRight, BadgeEuro, ChevronDown, CircleHelp, Cookie, FileText, KeyRound, LifeBuoy, Mail, Settings, ShieldCheck } from 'lucide-react';
 import ConsentSettings from '@/components/company/ConsentSettings';
+import { ButtonLink, buttonVariants } from "@/components/ui/Button";
 
 const LOCALES: Locale[] = ['de', 'en', 'vi'];
 /** Slug kỹ thuật (giữ tên cũ) của sản phẩm chính HalloVN */
@@ -156,7 +157,7 @@ function ContactSection({ id, title, locale, product }: { id: string; title: str
             <div className="flex flex-col gap-2">
                 <CardTitle id={id} icon={Mail}>{title}</CardTitle>
                 <p className="max-w-[65ch] text-sm text-muted">{t.contactDesc}</p>
-                <a href={`mailto:${SITE.contactEmail}`} className="btn btn-sm max-w-full self-start break-all">
+                <a href={`mailto:${SITE.contactEmail}`} className={buttonVariants({ size: "sm", className: "max-w-full self-start break-all" })}>
                     <Mail className="size-4 shrink-0 text-link" /> {SITE.contactEmail}
                 </a>
             </div>
@@ -214,7 +215,7 @@ export function ProductSupport({ slug }: { slug: string }) {
 const consentAfter = (locale: Locale) => ({
     ads: (
         <p>
-            <ConsentSettings label={COPY[locale].consent} className="btn" icon={<Cookie className="size-4 text-muted" />} />
+            <ConsentSettings label={COPY[locale].consent} className={buttonVariants()} icon={<Cookie className="size-4 text-muted" />} />
         </p>
     ),
 });
@@ -275,12 +276,12 @@ export function SupportHub() {
                                         <span className="text-sm text-muted">{product.summary[l]}</span>
                                     </div>
                                     <div className="flex shrink-0 gap-2">
-                                        <Link href={`/${product.slug}/support`} className="btn btn-sm">
+                                        <ButtonLink href={`/${product.slug}/support`} size="sm">
                                             <CircleHelp className="size-4 text-muted" /> {COPY[l].support}
-                                        </Link>
-                                        <Link href={`/${product.slug}/privacy`} className="btn btn-sm">
+                                        </ButtonLink>
+                                        <ButtonLink href={`/${product.slug}/privacy`} size="sm">
                                             <ShieldCheck className="size-4 text-muted" /> {COPY[l].privacy}
-                                        </Link>
+                                        </ButtonLink>
                                     </div>
                                 </li>
                             ))}

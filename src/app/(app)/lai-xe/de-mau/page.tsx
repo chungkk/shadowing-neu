@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import type { Metadata } from "next";
 import { Check } from "lucide-react";
 import { ChristmasFileStackIcon as FileStack } from "@/components/FestiveIcons";
@@ -10,6 +9,7 @@ import { bogenProgress } from "@/lib/db";
 import { BOGEN_COUNT, WEB_BOGEN_LIMIT } from "@/lib/laixe";
 import { JsonLd, breadcrumbLd, quizPageMeta } from "@/lib/laixe/seo";
 import { ListSkeleton } from "@/components/Skeleton";
+import { ButtonLink, buttonVariants } from "@/components/ui/Button";
 
 export const metadata: Metadata = quizPageMeta({
   path: "/lai-xe/de-mau",
@@ -65,18 +65,18 @@ async function Sheets() {
                 ))}
               </span>
               <span className="flex gap-1.5">
-                <Link prefetch={false} rel="nofollow" href={`/lai-xe/de-mau/${n}?mode=lesen`} className="btn btn-sm flex-1">
+                <ButtonLink prefetch={false} rel="nofollow" href={`/lai-xe/de-mau/${n}?mode=lesen`} size="sm" className="flex-1">
                   Đọc
-                </Link>
-                <Link prefetch={false} rel="nofollow" href={`/lai-xe/de-mau/${n}?mode=ueben`} className="btn btn-sm flex-1">
+                </ButtonLink>
+                <ButtonLink prefetch={false} rel="nofollow" href={`/lai-xe/de-mau/${n}?mode=ueben`} size="sm" className="flex-1">
                   Luyện
-                </Link>
+                </ButtonLink>
                 {user ? (
-                  <Link prefetch={false} rel="nofollow" href={`/lai-xe/de-mau/${n}`} className="btn btn-sm btn-primary flex-1">
+                  <ButtonLink prefetch={false} rel="nofollow" href={`/lai-xe/de-mau/${n}`} variant="primary" size="sm" className="flex-1">
                     Thi
-                  </Link>
+                  </ButtonLink>
                 ) : (
-                  <LoginLink href={`/login?next=${encodeURIComponent(`/lai-xe/de-mau/${n}`)}`} className="btn btn-sm btn-primary flex-1" title="Đăng nhập để thi thử có giờ">
+                  <LoginLink href={`/login?next=${encodeURIComponent(`/lai-xe/de-mau/${n}`)}`} className={buttonVariants({ variant: "primary", size: "sm", className: "flex-1" })} title="Đăng nhập để thi thử có giờ">
                     Thi
                   </LoginLink>
                 )}

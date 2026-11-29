@@ -10,6 +10,7 @@ import { ListSkeleton } from "@/components/Skeleton";
 import AdminPageHeader from "../_components/AdminPageHeader";
 import KpiCard from "../_components/KpiCard";
 import SectionCard from "../_components/SectionCard";
+import { ButtonLink } from "@/components/ui/Button";
 
 const fmt = (n: number) => n.toLocaleString("vi-VN");
 
@@ -32,9 +33,9 @@ async function AccessContent() {
         title="Kim cương & Bảng xếp hạng"
         description="Toàn bộ bài học đã đăng đều mở tự do. Kim cương chỉ dùng để tích điểm chính tả trên bảng xếp hạng."
         actions={
-          <Link href="/leaderboard" className="btn btn-sm">
+          <ButtonLink href="/leaderboard" size="sm">
             <Trophy className="size-4" aria-hidden /> Xem bảng xếp hạng
-          </Link>
+          </ButtonLink>
         }
       />
 

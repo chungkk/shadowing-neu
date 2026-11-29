@@ -17,6 +17,7 @@ import {
   ChristmasVideoIcon as ListVideo,
 } from "@/components/FestiveIcons";
 import type { ComponentType } from "react";
+import { Button, IconButton } from "@/components/ui/Button";
 
 export type SidebarCounts = {
   draftLessons: number;
@@ -211,16 +212,17 @@ export default function AdminSidebar({ counts }: { counts: SidebarCounts }) {
     <>
       {/* Mobile / Tablet sticky admin bar (< lg) */}
       <div className="sticky top-14 z-20 flex items-center gap-2 border-b border-line bg-sidebar/95 px-4 py-2.5 backdrop-blur-sm lg:hidden">
-        <button
+        <Button
           type="button"
           onClick={() => setOpen(true)}
-          className="btn btn-sm gap-2 px-2.5"
+          size="sm"
+          className="gap-2 px-2.5"
           aria-expanded={open}
           aria-controls="admin-drawer"
         >
           <Menu className="size-4" aria-hidden />
           Danh mục
-        </button>
+        </Button>
         <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
           <ShieldCheck className="size-4 text-sec-text" aria-hidden />
           <span className="truncate">{title}</span>
@@ -248,9 +250,9 @@ export default function AdminSidebar({ counts }: { counts: SidebarCounts }) {
                 </span>
                 HalloVN Admin
               </span>
-              <button type="button" onClick={() => setOpen(false)} className="btn-icon size-9 rounded-lg text-muted hover:text-foreground" aria-label="Đóng menu">
+              <IconButton type="button" onClick={() => setOpen(false)} className="size-9 rounded-lg text-muted hover:text-foreground" aria-label="Đóng menu">
                 <X className="size-4" />
-              </button>
+              </IconButton>
             </div>
             <NavList pathname={pathname} counts={counts} onNavigate={() => setOpen(false)} />
             <div className="border-t border-line p-3">

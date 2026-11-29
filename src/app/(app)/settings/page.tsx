@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Landmark } from "lucide-react";
 import { ChristmasSettingsIcon as SettingsIcon } from "@/components/FestiveIcons";
 import PageHeader from "@/components/PageHeader";
@@ -10,6 +9,7 @@ import SettingsForms, { Row } from "@/components/SettingsForms";
 import { SettingsSkeleton } from "@/components/Skeleton";
 import { DrivingSettings } from "@/components/laixe/Settings";
 import { classGroups, prefs } from "@/lib/laixe";
+import { ButtonLink } from "@/components/ui/Button";
 
 export const metadata: Metadata = {
   title: "Hồ sơ & cài đặt",
@@ -41,9 +41,9 @@ async function Settings() {
             desc="Chọn tiểu bang (Bundesland), tự đánh dấu câu sai và quản lý tiến độ LiD."
             wide
             action={
-              <Link href="/leben-in-deutschland/cai-dat" className="btn btn-sm">
+              <ButtonLink href="/leben-in-deutschland/cai-dat" size="sm">
                 Cài đặt LiD →
-              </Link>
+              </ButtonLink>
             }
           />
         </>

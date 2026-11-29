@@ -1,10 +1,10 @@
-import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
 import { dueCount, getPoints } from "@/lib/db";
 import PointsBadge from "./PointsBadge";
 import ReminderBell from "./ReminderBell";
 import { LoginLink } from "./auth/LoginDialog";
 import Sidebar, { DeutschOnly, HeaderNav, ReviewPill, UserDropdown } from "./Sidebar";
+import { ButtonLink, buttonVariants } from "@/components/ui/Button";
 
 /** Thanh dưới đáy (điện thoại) có thông tin người dùng */
 export async function SidebarWithUser() {
@@ -24,12 +24,12 @@ export default async function UserMenu() {
   if (!user) {
     return (
       <div className="flex items-center gap-1.5 sm:gap-2">
-        <LoginLink href="/login" className="btn btn-ghost btn-sm text-foreground">
+        <LoginLink href="/login" className={buttonVariants({ variant: "ghost", size: "sm", className: "text-foreground" })}>
           Đăng nhập
         </LoginLink>
-        <Link href="/tieng-duc" className="btn btn-primary btn-sm max-sm:hidden">
+        <ButtonLink href="/tieng-duc" variant="primary" size="sm" className="max-sm:hidden">
           Bắt đầu học
-        </Link>
+        </ButtonLink>
       </div>
     );
   }

@@ -26,6 +26,7 @@ import { speakGerman } from "@/lib/speak";
 import { isDue, stageInfo } from "@/lib/srs";
 import VocabReview from "./VocabReview";
 import WordPopup from "./WordPopup";
+import { Button, IconButton } from "@/components/ui/Button";
 
 const noop = () => () => {};
 /** true sau khi chạy trên trình duyệt (server render dùng ngày UTC để khỏi lệch hydrate) */
@@ -198,22 +199,22 @@ function VocabRow({
         <Stage v={v} now={now} />
       </div>
       <div className="col-start-2 row-start-1 flex items-center gap-1 text-muted lg:col-start-4">
-        <button
+        <IconButton
           type="button"
           title="Nghe phát âm (Shift + bấm để nghe chậm)"
           aria-label={`Nghe phát âm ${wordAudio}`}
-          className={`btn-icon size-8 ${speaking === wordAudio ? "text-accent-text" : "text-muted hover:text-accent-text"}`}
+          className={`size-8 ${speaking === wordAudio ? "text-accent-text" : "text-muted hover:text-accent-text"}`}
           onClick={(e) => onSpeak(wordAudio, e.shiftKey)}
         >
           <Volume2 className="size-4" />
-        </button>
-        <button type="button" title="Dịch nghĩa bằng AI" className="btn-icon size-8 text-muted hover:text-amber" onClick={ai} disabled={aiPending}>
+        </IconButton>
+        <IconButton title="Dịch nghĩa bằng AI" aria-label="Dịch nghĩa bằng AI" className="size-8 text-muted hover:text-amber" onClick={ai} disabled={aiPending}>
           <Sparkles className={`size-4 ${aiPending ? "animate-pulse text-amber" : ""}`} />
-        </button>
+        </IconButton>
         <form action={removeWord.bind(null, v.id)} onSubmit={(e) => !confirm(`Xoá “${v.word}” khỏi sổ từ vựng?`) && e.preventDefault()}>
-          <button title="Xoá" aria-label={`Xoá ${v.word}`} className="btn-icon size-8 text-muted hover:text-red-400">
+          <IconButton title="Xoá" aria-label={`Xoá ${v.word}`} className="size-8 text-muted hover:text-red-400">
             <Trash2 className="size-4" />
-          </button>
+          </IconButton>
         </form>
       </div>
       <div className="col-span-2 min-w-0 lg:col-span-1">
@@ -356,9 +357,9 @@ function AddWordDialog({ onClose }: { onClose: () => void }) {
           <h2 id="add-word-title" className="dialog-title">
             Thêm từ mới
           </h2>
-          <button type="button" className="btn-icon -mt-1 -mr-1 text-muted hover:text-foreground" onClick={onClose} aria-label="Đóng">
+          <IconButton type="button" className="-mt-1 -mr-1 text-muted hover:text-foreground" onClick={onClose} aria-label="Đóng">
             <X className="size-5" />
-          </button>
+          </IconButton>
         </div>
         <div className="dialog-body">
           <label className="field">
@@ -375,9 +376,9 @@ function AddWordDialog({ onClose }: { onClose: () => void }) {
                 maxLength={500}
                 placeholder={aiPending ? "AI đang dịch…" : "Tự ghi nghĩa hoặc bấm AI"}
               />
-              <button type="button" className="btn btn-soft shrink-0" onClick={ai} disabled={!word.trim() || aiPending} title="Tạo nghĩa bằng AI">
+              <Button type="button" variant="soft" className="shrink-0" onClick={ai} disabled={!word.trim() || aiPending} title="Tạo nghĩa bằng AI">
                 <Sparkles className={`size-4 ${aiPending ? "animate-pulse" : ""}`} /> AI
-              </button>
+              </Button>
             </div>
           </label>
           <label className="field">
@@ -393,12 +394,12 @@ function AddWordDialog({ onClose }: { onClose: () => void }) {
           )}
         </div>
         <div className="dialog-actions border-t border-line pt-3">
-          <button type="button" className="btn" onClick={onClose}>
+          <Button type="button" onClick={onClose}>
             Huỷ
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={!word.trim() || saving}>
+          </Button>
+          <Button type="submit" variant="primary" disabled={!word.trim() || saving}>
             <Plus className="size-4" /> {saving ? "Đang lưu…" : "Lưu vào sổ"}
-          </button>
+          </Button>
         </div>
       </form>
     </div>
@@ -521,9 +522,9 @@ export default function VocabList({ items, autoReview = false }: { items: VocabI
         </span>
         <p className="font-display text-lg font-bold text-foreground">Chưa có từ nào</p>
         <p className="max-w-sm">Khi học bài video, bấm vào bất kỳ từ nào để tra nghĩa — hệ thống sẽ tự động lưu vào đây để bạn ôn tập theo lịch SRS.</p>
-        <button className="btn btn-primary btn-lg mt-1 max-sm:w-full" onClick={() => setAdding(true)}>
+        <Button variant="primary" size="lg" className="mt-1 max-sm:w-full" onClick={() => setAdding(true)}>
           <Plus className="size-4" /> Thêm từ
-        </button>
+        </Button>
         {adding && <AddWordDialog onClose={() => setAdding(false)} />}
       </div>
     );
@@ -546,23 +547,24 @@ export default function VocabList({ items, autoReview = false }: { items: VocabI
               }}
             />
           </label>
-          <button
-            className="btn btn-primary h-11 flex-1 sm:flex-none"
+          <Button
+            variant="primary"
+            className="h-11 flex-1 sm:flex-none"
             title={`${due.length} từ đến hạn ôn · ${fresh.length} từ mới`}
             onClick={() => setReview({ title: "Hôm nay", items: today })}
             disabled={now == null || !today.length}
           >
             <CalendarCheck className="size-4" /> Ôn hôm nay ({today.length})
-          </button>
-          <button className="btn h-11" onClick={() => setAdding(true)}>
+          </Button>
+          <Button className="h-11" onClick={() => setAdding(true)}>
             <Plus className="size-4 text-sec-text" /> Thêm từ
-          </button>
-          <button className="btn h-11" onClick={() => setReview({ title: "Tất cả", items: merged })}>
+          </Button>
+          <Button className="h-11" onClick={() => setReview({ title: "Tất cả", items: merged })}>
             <Brain className="size-4 text-amber" /> Ôn tất cả
-          </button>
-          <button className="btn h-11 px-3" title="Tải CSV (nhập vào Anki)" aria-label="Tải CSV (nhập vào Anki)" onClick={() => downloadCsv(merged)}>
+          </Button>
+          <Button className="h-11 px-3" title="Tải CSV (nhập vào Anki)" aria-label="Tải CSV (nhập vào Anki)" onClick={() => downloadCsv(merged)}>
             <Download className="size-4" />
-          </button>
+          </Button>
         </div>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Lọc trạng thái ôn tập">
           {(
@@ -598,12 +600,14 @@ export default function VocabList({ items, autoReview = false }: { items: VocabI
             <div className="flex items-center gap-2">
               <h2 className="font-display text-lg font-bold tracking-[-0.015em]">{dayLabel(day, local)}</h2>
               <span className="badge badge-muted">{list.length} từ</span>
-              <button
-                className="btn btn-ghost btn-sm ml-auto text-muted hover:text-foreground"
+              <Button
+                variant="ghost"
+                size="sm"
+                className="ml-auto text-muted hover:text-foreground"
                 onClick={() => setReview({ title: dayLabel(day, local), items: list })}
               >
                 <Brain className="size-3.5 text-amber" /> Ôn ngày này
-              </button>
+              </Button>
             </div>
             <ul className="card divide-y divide-line overflow-hidden p-0">
               {list.slice(0, room).map((v) => (
@@ -621,9 +625,9 @@ export default function VocabList({ items, autoReview = false }: { items: VocabI
         );
       })}
       {shown.length > limit && (
-        <button className="btn self-center max-sm:w-full" onClick={() => setLimit((n) => n + PAGE * 5)}>
+        <Button className="self-center max-sm:w-full" onClick={() => setLimit((n) => n + PAGE * 5)}>
           Xem thêm ({shown.length - limit} từ)
-        </button>
+        </Button>
       )}
       {!shown.length && <p className="empty py-6">{q ? `Không tìm thấy “${q}”.` : "Không có từ nào trong mục này."}</p>}
       {adding && <AddWordDialog onClose={() => setAdding(false)} />}

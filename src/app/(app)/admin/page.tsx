@@ -33,6 +33,7 @@ import DashboardActivityChart from "./_components/DashboardActivityChart";
 import KpiCard from "./_components/KpiCard";
 import SectionCard from "./_components/SectionCard";
 import { ago, nowMs } from "./users/format";
+import { ButtonLink } from "@/components/ui/Button";
 
 const fmt = (n: number) => n.toLocaleString("vi-VN");
 const pct = (ok: number, n: number) => (n ? `${Math.round((ok / n) * 100)}%` : "—");
@@ -103,12 +104,12 @@ async function Overview() {
         description="Toàn cảnh hoạt động học tập, nội dung 3 trụ cột và các đầu việc cần quản trị trên HalloVN."
         actions={
           <>
-            <Link href="/admin/channels" className="btn btn-sm">
+            <ButtonLink href="/admin/channels" size="sm">
               <Tv className="size-4" aria-hidden /> Kênh YouTube
-            </Link>
-            <Link href="/admin/new" className="btn btn-primary btn-sm">
+            </ButtonLink>
+            <ButtonLink href="/admin/new" variant="primary" size="sm">
               <Plus className="size-4" aria-hidden /> Bài học mới
-            </Link>
+            </ButtonLink>
           </>
         }
       />
@@ -236,9 +237,9 @@ async function Overview() {
                     <p className="text-sm font-semibold text-foreground">{item.title}</p>
                     <p className="text-xs text-muted">{item.sub}</p>
                   </div>
-                  <Link href={item.href} className="btn btn-sm shrink-0">
+                  <ButtonLink href={item.href} size="sm" className="shrink-0">
                     {item.cta} <ArrowRight className="size-3.5" aria-hidden />
-                  </Link>
+                  </ButtonLink>
                 </li>
               ))}
             </ul>

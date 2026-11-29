@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   ExternalLink,
@@ -19,6 +18,7 @@ import {
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { extractChannelInput, extractVideoId } from "@/lib/youtube-id";
 import KokoroLivePlayer, { preloadYouTubeIframeApi, type LiveCue, type LiveVoiceId } from "./KokoroLivePlayer";
+import { Button, ButtonLink, buttonVariants } from "@/components/ui/Button";
 
 export type DubSuggestion = {
   videoId: string;
@@ -736,7 +736,7 @@ export default function YouTubeDubClient({
                 <div
                   role="status"
                   aria-live="polite"
-                  className="btn btn-primary pointer-events-none relative min-w-[168px] flex-1 select-none overflow-hidden tabular-nums sm:flex-none"
+                  className={buttonVariants({ variant: "primary", className: "pointer-events-none relative min-w-[168px] flex-1 select-none overflow-hidden tabular-nums sm:flex-none" })}
                 >
                   <span
                     className="pointer-events-none absolute inset-y-0 left-0 bg-white/20 transition-[width] duration-300 ease-out"
@@ -745,36 +745,37 @@ export default function YouTubeDubClient({
                   <Loader2 className="relative size-4 animate-spin" />
                   <span className="relative">Đang chuẩn bị · {pct}%</span>
                 </div>
-                <button
+                <Button
                   type="button"
                   onClick={() => cancelLoad(true)}
-                  className="btn shrink-0 hover:border-red/40 hover:bg-red-soft hover:text-red-400"
+                  className="shrink-0 hover:border-red/40 hover:bg-red-soft hover:text-red-400"
                   title="Huỷ bài đang tải để dán link khác"
                 >
                   <X className="size-4" />
                   <span>Huỷ</span>
-                </button>
+                </Button>
               </>
             ) : (
               <>
-                <button
+                <Button
                   type="submit"
-                  className="btn btn-primary min-w-[164px] flex-1 shrink-0 sm:flex-none"
+                  variant="primary"
+                  className="min-w-[164px] flex-1 shrink-0 sm:flex-none"
                   disabled={!url.trim()}
                 >
                   <Play className="size-4" />
                   <span>{isSwitchingLink ? "Tải bài này" : "Xem thuyết minh"}</span>
-                </button>
+                </Button>
                 {loading && (
-                  <button
+                  <Button
                     type="button"
                     onClick={() => cancelLoad(false)}
-                    className="btn shrink-0 hover:border-red/40 hover:bg-red-soft hover:text-red-400"
+                    className="shrink-0 hover:border-red/40 hover:bg-red-soft hover:text-red-400"
                     title="Huỷ bài đang tải"
                   >
                     <X className="size-4" />
                     <span>Huỷ</span>
-                  </button>
+                  </Button>
                 )}
               </>
             )}
@@ -907,10 +908,10 @@ export default function YouTubeDubClient({
               </p>
             </div>
             {isAdmin && (
-              <Link href="/admin/channels" className="btn btn-sm">
+              <ButtonLink href="/admin/channels" size="sm">
                 <Tv className="size-3.5" />
                 <span>Quản lý kênh</span>
-              </Link>
+              </ButtonLink>
             )}
           </div>
 
@@ -1002,22 +1003,22 @@ export default function YouTubeDubClient({
                   </div>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <button
+                  <Button
                     type="button"
                     disabled={isLoadingCh}
                     onClick={() => void fetchChannelVideos(activeChannel, true)}
-                    className="btn btn-sm"
+                    size="sm"
                     title="Lấy lại video mới nhất từ YouTube"
                   >
                     <RefreshCw className={`size-3.5 ${isLoadingCh ? "animate-spin" : ""}`} />
                     <span>Làm mới</span>
-                  </button>
+                  </Button>
                   {activeChannel.url && (
                     <a
                       href={activeChannel.url}
                       target="_blank"
                       rel="noreferrer"
-                      className="btn btn-sm"
+                      className={buttonVariants({ size: "sm" })}
                       title="Mở kênh trên YouTube"
                     >
                       <ExternalLink className="size-3.5" />
@@ -1033,13 +1034,14 @@ export default function YouTubeDubClient({
                     <TriangleAlert className="size-4 shrink-0" />
                     <span>{channelErr}</span>
                   </span>
-                  <button
+                  <Button
                     type="button"
                     onClick={() => void fetchChannelVideos(activeChannel, false)}
-                    className="btn btn-sm shrink-0"
+                    size="sm"
+                    className="shrink-0"
                   >
                     Thử lại
-                  </button>
+                  </Button>
                 </div>
               )}
 

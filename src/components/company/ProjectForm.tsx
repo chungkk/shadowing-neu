@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { SITE } from '@/lib/company/site';
 import { useT } from '@/components/company/LocaleContext';
+import { Button } from "@/components/ui/Button";
 
 const COPY = {
     de: {
@@ -131,9 +132,9 @@ export default function ProjectForm() {
                 )}
             </div>
 
-            <button type="submit" className="btn btn-primary btn-lg w-full">
+            <Button type="submit" variant="primary" size="lg" className="w-full">
                 {t.submit}
-            </button>
+            </Button>
             <p className={opened ? 'alert alert-ok block' : 'text-sm text-muted'} aria-live="polite">
                 {opened ? (
                     <>

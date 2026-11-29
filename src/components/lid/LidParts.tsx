@@ -1,8 +1,8 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowLeft, BarChart3, LogIn, Star } from "lucide-react";
 import { LoginLink } from "../auth/LoginDialog";
 import Mascot from "../Mascot";
+import { ButtonLink, buttonVariants } from "@/components/ui/Button";
 
 /**
  * Khung trang chung của phần Leben in Deutschland — cùng kiểu với tab Lái xe:
@@ -34,9 +34,9 @@ export function ExamLoginGate({
 }) {
   return (
     <section className="card flex flex-col gap-5 sm:p-8">
-      <Link href={next} className="btn btn-ghost btn-sm hit-44 -ml-2 self-start text-muted hover:text-foreground">
+      <ButtonLink href={next} variant="ghost" size="sm" className="hit-44 -ml-2 self-start text-muted hover:text-foreground">
         <ArrowLeft className="size-4" /> Thi thử
-      </Link>
+      </ButtonLink>
       <div className="flex items-center gap-4">
         <Mascot className="size-20 sm:size-24" />
         <h1 className="page-title">Thi thử cần tài khoản</h1>
@@ -52,7 +52,7 @@ export function ExamLoginGate({
           {secondBenefit}
         </li>
       </ul>
-      <LoginLink href={`/login?next=${encodeURIComponent(next)}`} className="btn btn-primary btn-lg self-stretch sm:self-start">
+      <LoginLink href={`/login?next=${encodeURIComponent(next)}`} className={buttonVariants({ variant: "primary", size: "lg", className: "self-stretch sm:self-start" })}>
         <LogIn className="size-4" /> Đăng nhập / Đăng ký
       </LoginLink>
     </section>

@@ -22,6 +22,7 @@ import Mascot from "@/components/Mascot";
 import { NoelHeroBeams } from "@/components/NoelAtmosphere";
 import { pageMeta } from "@/lib/page-meta";
 import { SEASONAL_THEME } from "@/lib/theme";
+import { ButtonLink, buttonVariants } from "@/components/ui/Button";
 
 // Trang chủ TĨNH: không đọc DB / cookie → dựng sẵn lúc build.
 // Phong cách Tối giản & Chuyên nghiệp (DESIGN.md): tập trung vào giao diện sản phẩm thật, số liệu thật, phân cấp rõ ràng.
@@ -131,10 +132,10 @@ export default function Home() {
             </p>
 
             <div className="flex w-full flex-col gap-2.5 pt-1 sm:w-auto sm:flex-row">
-              <Link href="/tieng-duc" className="btn btn-primary btn-lg">
+              <ButtonLink href="/tieng-duc" variant="primary" size="lg">
                 Bắt đầu học miễn phí <ArrowRight className="size-4" />
-              </Link>
-              <a href="#san-pham" className="btn btn-lg border-foreground/25">
+              </ButtonLink>
+              <a href="#san-pham" className={buttonVariants({ size: "lg", className: "border-foreground/25" })}>
                 Khám phá HalloVN
               </a>
             </div>
@@ -255,12 +256,12 @@ export default function Home() {
               ))}
             </ul>
             <div className="flex flex-wrap gap-2.5 pt-2">
-              <Link href="/tieng-duc" className="btn btn-primary">
+              <ButtonLink href="/tieng-duc" variant="primary">
                 Khám phá Tiếng Đức <ArrowRight className="size-4" />
-              </Link>
-              <Link href="/vocab" className="btn">
+              </ButtonLink>
+              <ButtonLink href="/vocab">
                 <BookOpen className="size-4 text-muted" /> Kho từ vựng
-              </Link>
+              </ButtonLink>
             </div>
           </div>
 
@@ -338,12 +339,12 @@ export default function Home() {
             ))}
           </ul>
           <div className="mt-auto flex flex-wrap gap-2.5 pt-2">
-            <Link href="/lai-xe" className="btn btn-primary">
+            <ButtonLink href="/lai-xe" variant="primary">
               Luyện thi bằng lái <ArrowRight className="size-4" />
-            </Link>
-            <Link href="/lai-xe/thi-thu" className="btn">
+            </ButtonLink>
+            <ButtonLink href="/lai-xe/thi-thu">
               Thi thử 30 câu
-            </Link>
+            </ButtonLink>
           </div>
         </article>
 
@@ -375,12 +376,12 @@ export default function Home() {
             ))}
           </ul>
           <div className="mt-auto flex flex-wrap gap-2.5 pt-2">
-            <Link href="/leben-in-deutschland" className="btn btn-primary">
+            <ButtonLink href="/leben-in-deutschland" variant="primary">
               Ôn thi LiD <ArrowRight className="size-4" />
-            </Link>
-            <Link href="/leben-in-deutschland/thi-thu" className="btn">
+            </ButtonLink>
+            <ButtonLink href="/leben-in-deutschland/thi-thu">
               Thi thử 33 câu
-            </Link>
+            </ButtonLink>
           </div>
         </article>
       </section>
@@ -454,12 +455,12 @@ export default function Home() {
             </p>
           </div>
           <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row">
-            <LoginLink href="/register" className="btn btn-primary btn-lg">
+            <LoginLink href="/register" className={buttonVariants({ variant: "primary", size: "lg" })}>
               Đăng ký miễn phí
             </LoginLink>
-            <Link href="/lai-xe/thi-thu" className="btn btn-lg">
+            <ButtonLink href="/lai-xe/thi-thu" size="lg">
               Thi thử lái xe ngay
-            </Link>
+            </ButtonLink>
           </div>
           <Mascot className="pointer-events-none absolute right-5 bottom-4 hidden size-20 opacity-90 sm:block" />
         </div>

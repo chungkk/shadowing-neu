@@ -15,6 +15,7 @@ import { summarize } from "@/lib/quiz/types";
 import { ActionCard, ProgressBar } from "@/components/quiz/QuizParts";
 import PageHeader from "@/components/PageHeader";
 import { ListSkeleton } from "@/components/Skeleton";
+import { ButtonLink } from "@/components/ui/Button";
 
 const B_TREE = learnTree(DEFAULT_CLASS);
 
@@ -72,12 +73,12 @@ async function Topics() {
                 </p>
               </div>
               <div className="flex gap-2 max-sm:w-full">
-                <Link href={`/lai-xe/hoc/${part.key}?mode=lesen`} className="btn max-sm:flex-1">
+                <ButtonLink href={`/lai-xe/hoc/${part.key}?mode=lesen`} className="max-sm:flex-1">
                   Đọc cả phần
-                </Link>
-                <Link href={`/lai-xe/hoc/${part.key}`} className="btn btn-soft max-sm:flex-1">
+                </ButtonLink>
+                <ButtonLink href={`/lai-xe/hoc/${part.key}`} variant="soft" className="max-sm:flex-1">
                   Luyện cả phần <ArrowRight className="size-4" />
-                </Link>
+                </ButtonLink>
               </div>
               {user && (
                 <div className="w-full">
@@ -109,12 +110,12 @@ async function Topics() {
                     </summary>
                     <div className="flex flex-col border-t border-line bg-card-2/50">
                       <div className="flex flex-wrap justify-end gap-2 px-4 pt-3 pb-1">
-                        <Link href={`/lai-xe/hoc/${t.id}?mode=lesen`} className="btn btn-sm btn-ghost">
+                        <ButtonLink href={`/lai-xe/hoc/${t.id}?mode=lesen`} variant="ghost" size="sm">
                           Đọc cả chủ đề
-                        </Link>
-                        <Link href={`/lai-xe/hoc/${t.id}`} className="btn btn-sm btn-ghost text-link">
+                        </ButtonLink>
+                        <ButtonLink href={`/lai-xe/hoc/${t.id}`} variant="ghost" size="sm" className="text-link">
                           Luyện cả chủ đề <ArrowRight className="size-3.5" />
-                        </Link>
+                        </ButtonLink>
                       </div>
                       <ul className="flex flex-col px-4 pb-2">
                         {t.chapters.map((c) => {
@@ -135,12 +136,12 @@ async function Topics() {
                                   {user ? `${fmtNum(cs.done)}/` : ""}
                                   {fmtNum(cs.total)} câu
                                 </span>
-                                <Link href={`/lai-xe/hoc/${c.id}?mode=lesen`} className="btn btn-sm">
+                                <ButtonLink href={`/lai-xe/hoc/${c.id}?mode=lesen`} size="sm">
                                   Đọc
-                                </Link>
-                                <Link href={`/lai-xe/hoc/${c.id}`} className="btn btn-sm btn-soft">
+                                </ButtonLink>
+                                <ButtonLink href={`/lai-xe/hoc/${c.id}`} variant="soft" size="sm">
                                   Luyện
-                                </Link>
+                                </ButtonLink>
                               </span>
                             </li>
                           );

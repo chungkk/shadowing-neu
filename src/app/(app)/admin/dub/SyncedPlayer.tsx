@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 
 type DubCue = { start_ms: number; end_ms: number; text: string };
 
@@ -241,13 +242,13 @@ export default function SyncedPlayer({
 
       {/* Compact single-row controls */}
       <div className="flex flex-wrap items-center gap-3 text-xs">
-        <button type="button" className="btn btn-sm btn-primary" disabled={!ready} onClick={toggleSyncPlay}>
+        <Button type="button" variant="primary" size="sm" disabled={!ready} onClick={toggleSyncPlay}>
           {playing ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
           {playing ? "Tạm dừng" : "Phát"}
-        </button>
-        <button type="button" className="btn btn-sm" disabled={!ready} onClick={restart} title="Từ đầu">
+        </Button>
+        <Button type="button" size="sm" disabled={!ready} onClick={restart} title="Từ đầu">
           <RotateCcw className="size-3.5" />
-        </button>
+        </Button>
 
         <label className="flex items-center gap-1.5 text-muted">
           <span>Gốc {origVol}%</span>

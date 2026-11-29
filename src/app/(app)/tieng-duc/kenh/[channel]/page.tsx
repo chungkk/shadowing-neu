@@ -16,6 +16,7 @@ import { channelPath, channelSlug, lessonPath } from "@/lib/slug";
 import LessonGrid from "@/components/LessonGrid";
 import PageHeader from "@/components/PageHeader";
 import { LessonGridSkeleton } from "@/components/Skeleton";
+import { ButtonLink, buttonVariants } from "@/components/ui/Button";
 
 const findChannel = (slug: string) => lessonChannels().find((c) => c.slug === slug) ?? null;
 
@@ -114,12 +115,12 @@ async function ChannelView({ params }: PageProps<"/tieng-duc/kenh/[channel]">) {
           actions={
             <>
               {first && (
-                <Link href={lessonPath(first.slug)} className="btn btn-primary max-sm:w-full">
+                <ButtonLink href={lessonPath(first.slug)} variant="primary" className="max-sm:w-full">
                   Học bài đầu tiên <ArrowRight className="size-4" />
-                </Link>
+                </ButtonLink>
               )}
               {ch.url && (
-                <a href={ch.url} target="_blank" rel="noopener noreferrer" className="btn btn-ghost text-muted max-sm:w-full">
+                <a href={ch.url} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "ghost", className: "text-muted max-sm:w-full" })}>
                   <ExternalLink className="size-4" /> Kênh trên YouTube
                 </a>
               )}

@@ -9,6 +9,7 @@ import { setLicenseClass } from "@/app/(app)/lai-xe/actions";
 import { clientApi } from "@/lib/client-api";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { useConfirm } from "@/components/ConfirmDialog";
+import { Button } from "@/components/ui/Button";
 
 /** Chọn hạng bằng dạng danh sách thả xuống (trang Cài đặt) */
 function ClassSelect({ groups, current, compact }: { groups: { title: string; classes: ClassOption[] }[]; current: string; compact?: boolean }) {
@@ -150,9 +151,9 @@ export function ResetProgress({ module = "fuehrerschein", userId }: { module?: "
   const [ask, confirmDialog] = useConfirm();
   return (
     <div className="flex flex-col items-start gap-2">
-      <button
+      <Button
         type="button"
-        className="btn btn-red"
+        variant="red"
         disabled={busy}
         onClick={async () => {
           const ok = await ask({
@@ -181,7 +182,7 @@ export function ResetProgress({ module = "fuehrerschein", userId }: { module?: "
         }}
       >
         <Trash2 className="size-4" /> Xoá tiến độ
-      </button>
+      </Button>
       {error && (
         <p className="alert alert-err" role="alert">
           {error}

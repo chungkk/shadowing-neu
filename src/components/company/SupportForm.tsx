@@ -6,6 +6,7 @@ import { clientApi } from '@/lib/client-api';
 import { SITE } from '@/lib/company/site';
 import { useLocale, useT } from '@/components/company/LocaleContext';
 import { ChevronDown, CircleAlert, CircleCheck, Loader2, PenLine, Send } from 'lucide-react';
+import { Button } from "@/components/ui/Button";
 
 /** Chủ đề của form; mỗi chủ đề ứng với một loại góp ý của POST /api/v1/feedback (idea | bug | content | other) */
 export type SupportTopic = 'account' | 'bug' | 'idea' | 'content' | 'privacy' | 'other';
@@ -190,9 +191,9 @@ export default function SupportForm({ product, topics = ALL_TOPICS }: SupportFor
                         {t.sentTitle} <span className="font-normal text-foreground">{t.sentDesc}</span>
                     </span>
                 </p>
-                <button type="button" onClick={() => setStatus({ state: 'idle' })} className="btn btn-sm">
+                <Button type="button" onClick={() => setStatus({ state: 'idle' })} size="sm">
                     <PenLine className="size-4" aria-hidden="true" /> {t.another}
-                </button>
+                </Button>
             </div>
         );
     }
@@ -255,10 +256,10 @@ export default function SupportForm({ product, topics = ALL_TOPICS }: SupportFor
                 </p>
             )}
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-                <button type="submit" disabled={sending} className="btn btn-primary btn-lg max-sm:w-full">
+                <Button type="submit" disabled={sending} variant="primary" size="lg" className="max-sm:w-full">
                     {sending ? <Loader2 className="size-5 animate-spin motion-reduce:animate-none" /> : <Send className="size-5" />}
                     {sending ? t.sending : t.send}
-                </button>
+                </Button>
                 <p className="text-xs text-muted">{t.note}</p>
             </div>
         </form>

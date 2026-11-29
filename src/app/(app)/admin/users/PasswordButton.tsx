@@ -4,6 +4,7 @@ import { useActionState, useRef, useState } from "react";
 import { Check, Copy, Dices, KeyRound } from "lucide-react";
 import { resetUserPassword } from "../actions";
 import { useConfirm } from "@/components/ConfirmDialog";
+import { Button } from "@/components/ui/Button";
 
 /** Mật khẩu ngẫu nhiên dễ đọc (bỏ ký tự dễ nhầm: 0/O, 1/l/I) */
 function randomPassword(length = 12) {
@@ -34,9 +35,9 @@ export default function PasswordButton({ userId, email }: { userId: number; emai
 
   return (
     <>
-      <button className={`btn btn-sm ${open ? "btn-soft" : ""}`} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <Button size="sm" variant={open ? "soft" : undefined} aria-expanded={open} onClick={() => setOpen(!open)}>
         <KeyRound className="size-4" /> Đổi mật khẩu
-      </button>
+      </Button>
       {open && (
         <form
           ref={form}
@@ -68,15 +69,15 @@ export default function PasswordButton({ userId, email }: { userId: number; emai
               required
               autoFocus
             />
-            <button type="button" className="btn" title="Tạo mật khẩu ngẫu nhiên" aria-label="Tạo mật khẩu ngẫu nhiên" onClick={() => setPassword(randomPassword())}>
+            <Button type="button" title="Tạo mật khẩu ngẫu nhiên" aria-label="Tạo mật khẩu ngẫu nhiên" onClick={() => setPassword(randomPassword())}>
               <Dices className="size-4" />
-            </button>
-            <button type="button" className="btn" title="Sao chép" aria-label="Sao chép" onClick={copy} disabled={!password}>
+            </Button>
+            <Button type="button" title="Sao chép" aria-label="Sao chép" onClick={copy} disabled={!password}>
               {copied ? <Check className="size-4 text-ok-text" /> : <Copy className="size-4" />}
-            </button>
-            <button className="btn btn-primary" disabled={pending || password.length < 8}>
+            </Button>
+            <Button type="submit" variant="primary" disabled={pending || password.length < 8}>
               {pending ? "Đang lưu…" : "Lưu"}
-            </button>
+            </Button>
           </div>
           {state.error && (
             <p role="alert" className="alert alert-err">

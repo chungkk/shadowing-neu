@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ArrowRight } from "lucide-react";
@@ -16,6 +15,7 @@ import { LidShell } from "@/components/lid/LidParts";
 import { ListSkeleton } from "@/components/Skeleton";
 import Mascot from "@/components/Mascot";
 import PageHeader from "@/components/PageHeader";
+import { ButtonLink } from "@/components/ui/Button";
 
 export const metadata: Metadata = { title: "Thống kê – Leben in Deutschland", robots: { index: false } };
 
@@ -96,9 +96,9 @@ async function Stats() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="section-title">10 bài thi gần nhất</h2>
           {exams.length > 0 && (
-            <Link href="/leben-in-deutschland/cau-sai?tu=bai-thi" className="btn btn-sm btn-soft">
+            <ButtonLink href="/leben-in-deutschland/cau-sai?tu=bai-thi" variant="soft" size="sm">
               Ôn câu sai của bài gần nhất <ArrowRight className="size-3.5" aria-hidden />
-            </Link>
+            </ButtonLink>
           )}
         </div>
         {exams.length ? (
@@ -108,9 +108,9 @@ async function Stats() {
             <Mascot className="size-20" />
             <p className="text-base font-semibold text-foreground">Chưa có bài thi nào.</p>
             <p className="-mt-2">Làm một đề thi thử để xem điểm và ôn lại câu sai ở đây.</p>
-            <Link href="/leben-in-deutschland/thi-thu" className="btn btn-primary">
+            <ButtonLink href="/leben-in-deutschland/thi-thu" variant="primary">
               <Flag className="size-4" /> Thi thử ngay
-            </Link>
+            </ButtonLink>
           </div>
         )}
       </section>

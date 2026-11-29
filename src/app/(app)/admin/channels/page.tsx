@@ -8,6 +8,7 @@ import DeleteButton from "../DeleteButton";
 import AddChannelForm from "./AddChannelForm";
 import AdminPageHeader from "../_components/AdminPageHeader";
 import { ListSkeleton } from "@/components/Skeleton";
+import { ButtonLink, iconButtonClass } from "@/components/ui/Button";
 
 async function Channels() {
   await requireAdmin();
@@ -58,14 +59,14 @@ async function Channels() {
                   </div>
                 </Link>
                 <div className="mt-auto flex items-center gap-1.5 border-t border-line pt-3">
-                  <Link href={`/admin/channels/${c.id}`} className="btn btn-sm flex-1">
+                  <ButtonLink href={`/admin/channels/${c.id}`} size="sm" className="flex-1">
                     Duyệt video
-                  </Link>
+                  </ButtonLink>
                   <a
                     href={`https://www.youtube.com/channel/${c.channelId}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="btn-icon size-8 rounded-lg border border-line text-muted hover:bg-card-2 hover:text-foreground"
+                    className={iconButtonClass("size-8 rounded-lg border border-line text-muted hover:bg-card-2 hover:text-foreground")}
                     title="Mở kênh trên YouTube"
                     aria-label={`${c.title} trên YouTube`}
                   >

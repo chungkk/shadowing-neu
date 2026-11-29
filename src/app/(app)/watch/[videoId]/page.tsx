@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ArrowLeft, TriangleAlert } from "lucide-react";
 import { redirect } from "next/navigation";
 import ShadowPlayer from "@/components/ShadowPlayer";
@@ -14,6 +13,7 @@ import { clientIp } from "@/lib/rate-limit";
 import { lessonPath } from "@/lib/slug";
 import SaveOwnLesson from "@/components/SaveOwnLesson";
 import { ownLessonOfVideo } from "@/lib/db";
+import { ButtonLink } from "@/components/ui/Button";
 
 // Video YouTube bất kỳ người dùng dán vào: không phải nội dung của site (và tạo phụ đề tốn API) → không cho index
 export const metadata: Metadata = {
@@ -48,9 +48,9 @@ async function Watch({ params }: PageProps<"/watch/[videoId]">) {
           <Mascot className="size-24" />
           <h1 className="section-title">Không mở được video này</h1>
           <p role="alert" className="alert alert-err w-full justify-center">{(e as Error).message}</p>
-          <Link href="/tieng-duc" className="btn btn-soft max-sm:w-full">
+          <ButtonLink href="/tieng-duc" variant="soft" className="max-sm:w-full">
             <ArrowLeft className="size-4" /> Về trang học
-          </Link>
+          </ButtonLink>
         </div>
       </main>
     );

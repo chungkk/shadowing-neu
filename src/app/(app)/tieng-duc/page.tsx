@@ -14,6 +14,7 @@ import { RecentVideos } from "@/components/RecentVideos";
 import { pageMeta } from "@/lib/page-meta";
 import { LessonGridSkeleton } from "@/components/Skeleton";
 import OwnLessons from "@/components/OwnLessons";
+import { buttonVariants } from "@/components/ui/Button";
 
 export const metadata: Metadata = pageMeta({
   title: "Học tiếng Đức qua video YouTube – Luyện nghe nói A1–C2",
@@ -83,7 +84,7 @@ export default function DeutschPage() {
         title="Học tiếng Đức qua video"
         sub="Luyện nghe nói từng câu với phụ đề Đức–Việt, ghi âm Shadowing và chép chính tả từ A1 đến C2."
         actions={
-          <a href="#own-video" className="btn btn-soft btn-sm max-sm:w-full">
+          <a href="#own-video" className={buttonVariants({ variant: "soft", size: "sm", className: "max-sm:w-full" })}>
             <Link2 className="size-4" aria-hidden /> Dán link YouTube
           </a>
         }

@@ -19,6 +19,7 @@ import { summarize } from "@/lib/quiz/types";
 import { ActionCard, BigCard, QuizProgress } from "@/components/quiz/QuizParts";
 import PageHeader from "@/components/PageHeader";
 import { ListSkeleton } from "@/components/Skeleton";
+import { ButtonLink } from "@/components/ui/Button";
 
 const TOTAL = totalQuestions();
 const B = classInfo(DEFAULT_CLASS).exam;
@@ -73,9 +74,9 @@ async function Home() {
         sub={`Ôn thi Führerschein hạng ${cls} (${info.vi}) · ${info.exam.questions} câu · ${info.exam.minutes} phút · tối đa ${info.exam.maxErrorPoints} điểm lỗi`}
         meta={<span className="badge badge-gold font-mono tabular-nums">Hạng {cls}</span>}
         actions={
-          <Link href={settingsHref} className="btn btn-sm">
+          <ButtonLink href={settingsHref} size="sm">
             <Settings className="size-3.5" /> {user ? "Đổi hạng" : "Chọn hạng"}
-          </Link>
+          </ButtonLink>
         }
       >
         <QuizProgress {...all} />

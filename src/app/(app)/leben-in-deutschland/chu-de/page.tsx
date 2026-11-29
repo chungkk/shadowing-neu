@@ -17,6 +17,7 @@ import PageHeader from "@/components/PageHeader";
 import { LidShell, Wappen } from "@/components/lid/LidParts";
 import { ListSkeleton } from "@/components/Skeleton";
 import { JsonLd, breadcrumbLd, quizPageMeta } from "@/lib/laixe/seo";
+import { ButtonLink } from "@/components/ui/Button";
 
 export const metadata: Metadata = quizPageMeta({
   path: "/leben-in-deutschland/chu-de",
@@ -43,12 +44,12 @@ function SetCard({ id, title, sub, ids, stats, user, icon }: { id: string; title
           {user ? `${s.done}/` : ""}
           {s.total} câu
         </span>
-        <Link href={`${href}?mode=lesen`} prefetch={false} className="btn btn-sm">
+        <ButtonLink href={`${href}?mode=lesen`} prefetch={false} size="sm">
           Đọc
-        </Link>
-        <Link href={href} prefetch={false} className="btn btn-sm btn-soft">
+        </ButtonLink>
+        <ButtonLink href={href} prefetch={false} variant="soft" size="sm">
           Luyện
-        </Link>
+        </ButtonLink>
       </span>
     </li>
   );
@@ -138,12 +139,12 @@ async function Topics() {
             </span>
           </span>
           <span className="flex gap-2 max-sm:w-full">
-            <Link href="/leben-in-deutschland/hoc?mode=lesen" prefetch={false} className="btn max-sm:flex-1">
+            <ButtonLink href="/leben-in-deutschland/hoc?mode=lesen" prefetch={false} className="max-sm:flex-1">
               Đọc
-            </Link>
-            <Link href="/leben-in-deutschland/hoc" prefetch={false} className="btn btn-primary max-sm:flex-1">
+            </ButtonLink>
+            <ButtonLink href="/leben-in-deutschland/hoc" prefetch={false} variant="primary" className="max-sm:flex-1">
               Luyện <ArrowRight className="size-4" />
-            </Link>
+            </ButtonLink>
           </span>
         </div>
         {user && <ProgressBar {...all} />}

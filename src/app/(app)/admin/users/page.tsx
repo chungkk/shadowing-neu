@@ -9,6 +9,7 @@ import { ChevronRight, Search, Users as UsersIcon, X } from "lucide-react";
 import AdminPageHeader from "../_components/AdminPageHeader";
 import KpiCard from "../_components/KpiCard";
 import { ago, nowMs, PROVIDER_LABEL, sqlTime } from "./format";
+import { Button, ButtonLink } from "@/components/ui/Button";
 
 const DAY = 86_400_000;
 
@@ -98,11 +99,11 @@ async function Users({ searchParams }: PageProps<"/admin/users">) {
             </div>
             {filter !== "all" && <input type="hidden" name="f" value={filter} />}
             {sort !== "new" && <input type="hidden" name="sort" value={sort} />}
-            <button className="btn btn-sm">Tìm</button>
+            <Button type="submit" size="sm">Tìm</Button>
             {q && (
-              <Link href={href({ q: "" })} className="btn btn-ghost btn-sm" aria-label="Xoá tìm kiếm">
+              <ButtonLink href={href({ q: "" })} variant="ghost" size="sm" aria-label="Xoá tìm kiếm">
                 <X className="size-4" />
-              </Link>
+              </ButtonLink>
             )}
           </form>
         </div>
@@ -186,9 +187,9 @@ async function Users({ searchParams }: PageProps<"/admin/users">) {
                       <td className="px-4 py-3 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-2">
                           <span className="font-mono text-xs text-muted tabular-nums">{u.createdAt.slice(0, 10)}</span>
-                          <Link href={`/admin/users/${u.id}`} className="btn btn-ghost btn-sm px-2">
+                          <ButtonLink href={`/admin/users/${u.id}`} variant="ghost" size="sm" className="px-2">
                             Chi tiết
-                          </Link>
+                          </ButtonLink>
                         </div>
                       </td>
                     </tr>

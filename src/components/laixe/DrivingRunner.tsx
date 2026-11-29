@@ -43,6 +43,7 @@ import { ImageLightbox } from "../quiz/ImageLightbox";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { useExamLeaveGuard } from "@/hooks/useExamLeaveGuard";
 import Mascot from "@/components/Mascot";
+import { Button, ButtonLink, IconButton, IconButtonLink, buttonVariants } from "@/components/ui/Button";
 
 /**
  * Màn làm câu hỏi của tab Lái xe và Leben in Deutschland (giống app iOS/Android):
@@ -378,9 +379,9 @@ export default function DrivingRunner({
     return (
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <Link href={backHref} className="btn-icon" aria-label="Quay lại" title="Quay lại">
+          <IconButtonLink href={backHref} aria-label="Quay lại" title="Quay lại">
             <ArrowLeft className="size-5" />
-          </Link>
+          </IconButtonLink>
           <div className="flex min-w-0 flex-1 flex-col">
             <h1 className="page-title">{title}</h1>
             {subtitle && <p className="truncate text-sm text-muted">{subtitle}</p>}
@@ -397,9 +398,9 @@ export default function DrivingRunner({
             </p>
           )}
           {isWrongEmpty && <p className="-mt-2 text-sm text-muted">Các câu làm sai khi luyện tập hoặc thi thử sẽ tự gom về đây để bạn ôn lại.</p>}
-          <Link href={backHref} className="btn">
+          <ButtonLink href={backHref}>
             <ArrowLeft className="size-4" /> Quay lại
-          </Link>
+          </ButtonLink>
         </div>
       </div>
     );
@@ -445,29 +446,28 @@ export default function DrivingRunner({
     <div ref={top} className="quiz-session flex scroll-mt-20 flex-col gap-4">
       {/* Đầu trang */}
       <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-        <Link
+        <IconButtonLink
           href={backHref}
-          className="btn-icon"
           aria-label={mode === "exam" && !submitted ? "Thoát bài thi" : "Quay lại"}
           title={mode === "exam" && !submitted ? "Thoát" : "Quay lại"}
         >
           <ArrowLeft className="size-5" />
-        </Link>
+        </IconButtonLink>
         <div className="flex min-w-0 flex-1 flex-col">
           <h1 className="page-title">{title}</h1>
           {subtitle && <p className="truncate text-sm text-muted">{subtitle}</p>}
         </div>
         {mode === "exam" && !submitted && exam && <Timer minutes={exam.minutes} startedAt={startedAt} onEnd={submit} />}
-        <button
+        <Button
           type="button"
           onClick={() => setShowTr(!showTr)}
           aria-pressed={showTr}
-          className={`btn ${showTr ? "btn-soft" : "btn-ghost"}`}
+          variant={showTr ? "soft" : "ghost"}
           aria-label={showTr ? "Ẩn bản dịch" : "Hiện bản dịch"}
           title="Hiện / ẩn bản dịch"
         >
           <Languages className="size-4" /> <span className="hidden sm:inline">{showTr ? "Ẩn bản dịch" : "Hiện bản dịch"}</span>
-        </button>
+        </Button>
       </div>
 
       {modeLinks && (mode === "lesen" || mode === "ueben") && (
@@ -596,16 +596,16 @@ export default function DrivingRunner({
             <span className="flex-1" />
             {!cfg.single && q.options.length > 0 && !reveal && <span>Có thể có nhiều đáp án đúng</span>}
             {loggedIn && !(fs && isExam) ? (
-              <button
+              <IconButton
                 type="button"
                 onClick={() => toggleMark(q.id)}
                 aria-pressed={marked.has(q.id)}
-                className={`btn-icon hit-44 size-8 ${fs ? "sim-head-icon" : ""}`}
+                className={`hit-44 size-8 ${fs ? "sim-head-icon" : ""}`}
                 aria-label={marked.has(q.id) ? "Bỏ đánh dấu" : "Đánh dấu câu này"}
                 title="Đánh dấu"
               >
                 <Star className={`size-4 ${marked.has(q.id) ? "fill-gold text-gold" : ""}`} />
-              </button>
+              </IconButton>
             ) : null}
           </div>
 
@@ -764,14 +764,16 @@ export default function DrivingRunner({
 
             {(reveal || mode === "ueben") && !videoStep && q.explain && (
               <div className="flex flex-col gap-2">
-                <button
+                <Button
                   type="button"
-                  className={`btn btn-sm self-start ${showExplain ? "btn-soft" : ""}`}
+                  size="sm"
+                  variant={showExplain ? "soft" : undefined}
+                  className="self-start"
                   aria-expanded={showExplain}
                   onClick={() => setShowExplain(!showExplain)}
                 >
                   <Lightbulb className="size-4" /> {showExplain ? "Ẩn giải thích" : "Giải thích"}
-                </button>
+                </Button>
                 {showExplain && (
                   <div className="quiz-explain rise-in">
                     <p className="flex items-center gap-1.5 font-extrabold text-amber">
@@ -795,30 +797,30 @@ export default function DrivingRunner({
               }`}
             >
               {fs ? (
-                <button
+                <Button
                   type="button"
-                  className="btn min-h-12 min-w-12 px-3 sm:hidden"
+                  className="min-h-12 min-w-12 px-3 sm:hidden"
                   onClick={() => go(idx - 1)}
                   disabled={idx === 0}
                   aria-label="Câu trước"
                 >
                   <ChevronLeft className="size-5" />
-                </button>
+                </Button>
               ) : (
                 <>
                   <NavBtn label="Câu đầu" disabled={idx === 0} onClick={() => go(0)} icon={ChevronFirst} hideSm />
                   <NavBtn label="Lùi 10 câu" disabled={idx === 0} onClick={() => go(idx - 10)} icon={ChevronsLeft} hideSm />
-                  <button type="button" className="btn" onClick={() => go(idx - 1)} disabled={idx === 0}>
+                  <Button type="button" onClick={() => go(idx - 1)} disabled={idx === 0}>
                     <ChevronLeft className="size-4" /> Trước
-                  </button>
+                  </Button>
                 </>
               )}
 
               {fs && mode === "lesen" && (
-                <button
+                <Button
                   type="button"
                   onClick={() => setPicker(true)}
-                  className="btn min-h-12 min-w-0 flex-1 sm:hidden"
+                  className="min-h-12 min-w-0 flex-1 sm:hidden"
                   aria-haspopup="dialog"
                   aria-label={`Câu ${idx + 1} trên ${questions.length} — mở bảng chọn câu`}
                 >
@@ -826,36 +828,38 @@ export default function DrivingRunner({
                   <span className="truncate tabular-nums">
                     {idx + 1} / {questions.length}
                   </span>
-                </button>
+                </Button>
               )}
 
               <div className={`flex-1 ${fs ? "max-sm:hidden" : ""}`} />
 
               {mode === "ueben" && !reveal && !videoStep && !cfg.single && (
-                <button
+                <Button
                   type="button"
-                  className="btn btn-primary max-sm:min-h-12 max-sm:flex-1"
+                  variant="primary"
+                  className="max-sm:min-h-12 max-sm:flex-1"
                   onClick={() => check()}
                   disabled={!mine.length}
                 >
                   <Check className="size-4" /> Kiểm tra
-                </button>
+                </Button>
               )}
 
               {mode === "ueben" && reveal && (
                 <>
-                  <button type="button" className="btn max-sm:min-h-12 max-sm:flex-1" onClick={retry}>
+                  <Button type="button" className="max-sm:min-h-12 max-sm:flex-1" onClick={retry}>
                     <RotateCcw className="size-4" /> Làm lại
-                  </button>
+                  </Button>
                   {fs && (
-                    <button
+                    <Button
                       type="button"
-                      className="btn btn-primary max-sm:hidden"
+                      variant="primary"
+                      className="max-sm:hidden"
                       onClick={() => go(idx + 1)}
                       disabled={idx === questions.length - 1}
                     >
                       Câu tiếp <ChevronRight className="size-4" />
-                    </button>
+                    </Button>
                   )}
                 </>
               )}
@@ -863,31 +867,32 @@ export default function DrivingRunner({
               <div className={`flex-1 ${fs ? "max-sm:hidden" : ""}`} />
 
               {mode === "exam" && !submitted && !fs && idx === questions.length - 1 ? (
-                <button type="button" className="btn btn-primary" onClick={askSubmit}>
+                <Button type="button" variant="primary" onClick={askSubmit}>
                   <Flag className="size-4" /> Nộp bài
-                </button>
+                </Button>
               ) : fs ? null : (
-                <button
+                <Button
                   type="button"
-                  className={`btn ${reveal || mode === "exam" ? "btn-primary" : ""}`}
+                  variant={reveal || mode === "exam" ? "primary" : undefined}
                   onClick={() => go(idx + 1)}
                   disabled={idx === questions.length - 1}
                 >
                   Tiếp <ChevronRight className="size-4" />
-                </button>
+                </Button>
               )}
 
               {fs && (
-                <button
+                <Button
                   type="button"
-                  className={`btn min-h-12 min-w-12 px-3 sm:hidden ${reveal && mode !== "lesen" ? "btn-primary" : ""}`}
+                  variant={reveal && mode !== "lesen" ? "primary" : undefined}
+                  className="min-h-12 min-w-12 px-3 sm:hidden"
                   onClick={() => go(idx + 1)}
                   disabled={idx === questions.length - 1}
                   aria-label="Câu tiếp"
                 >
                   {reveal && mode !== "lesen" && <span>Tiếp</span>}
                   <ChevronRight className="size-5" />
-                </button>
+                </Button>
               )}
 
               {!fs && (
@@ -906,9 +911,9 @@ export default function DrivingRunner({
           <span className="font-bold" aria-live="polite">
             {answeredCount === questions.length ? "Đã làm hết các câu — có thể nộp bài." : `Đã làm ${answeredCount}/${questions.length} câu`}
           </span>
-          <button type="button" className="btn btn-primary" onClick={askSubmit}>
+          <Button type="button" variant="primary" onClick={askSubmit}>
             <Flag className="size-4" /> Nộp bài
-          </button>
+          </Button>
         </div>
       )}
 
@@ -1041,9 +1046,9 @@ function QuestionPickerModal({
           <h2 id="lx-picker-title" className="dialog-title">
             Chọn câu nhanh ({idx + 1}/{questions.length})
           </h2>
-          <button type="button" onClick={onClose} aria-label="Đóng" className="btn-icon text-muted hover:text-foreground">
+          <IconButton type="button" onClick={onClose} aria-label="Đóng" className="text-muted hover:text-foreground">
             <X className="size-5" />
-          </button>
+          </IconButton>
         </div>
         <div className="scroll-row -mx-1 flex shrink-0 gap-1.5 px-1 pb-0.5" role="group" aria-label="Lọc câu hỏi">
           {filters.map((f) => (
@@ -1287,9 +1292,9 @@ function NavBtn({
   hideSm?: boolean;
 }) {
   return (
-    <button type="button" className={`btn size-10 p-0 ${hideSm ? "hidden sm:inline-flex" : ""}`} onClick={onClick} disabled={disabled} aria-label={label} title={label}>
+    <Button type="button" className={`size-10 p-0 ${hideSm ? "hidden sm:inline-flex" : ""}`} onClick={onClick} disabled={disabled} aria-label={label} title={label}>
       <Icon className="size-4" />
-    </button>
+    </Button>
   );
 }
 
@@ -1364,9 +1369,9 @@ function Media({
           />
         )}
         {mode === "ueben" && checked && (
-          <button type="button" onClick={onReplay} className="btn btn-sm btn-soft">
+          <Button type="button" onClick={onReplay} variant="soft" size="sm">
             <Play className="size-4" /> Xem lại video
-          </button>
+          </Button>
         )}
       </div>
     );
@@ -1741,18 +1746,18 @@ function ResultBar({
         <div className={`progress-bar ${result.passed ? "bg-ok" : "bg-red"}`} style={{ width: `${pct}%` }} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={onNewExam} className="btn btn-primary">
+        <Button type="button" onClick={onNewExam} variant="primary">
           <RotateCw className="size-4" /> Thi đề mới
-        </button>
+        </Button>
         {loggedIn && wrongCount > 0 && (
           savingExam ? (
-            <span className="btn pointer-events-none opacity-60" aria-disabled="true">
+            <span className={buttonVariants({ className: "pointer-events-none opacity-60" })} aria-disabled="true">
               <RotateCcw className="size-4" /> Đang lưu câu sai…
             </span>
           ) : (
-            <Link href={`${base}/cau-sai?tu=bai-thi`} prefetch={false} className="btn">
+            <ButtonLink href={`${base}/cau-sai?tu=bai-thi`} prefetch={false}>
               <RotateCcw className="size-4" /> Ôn lại câu sai ({wrongCount})
-            </Link>
+            </ButtonLink>
           )
         )}
       </div>

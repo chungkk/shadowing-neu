@@ -27,6 +27,7 @@ import { clientApi } from "@/lib/client-api";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import type { Reminder, RemindersResponse, ReminderSection } from "@/lib/reminders";
 import Mascot from "./Mascot";
+import { Button, IconButton } from "@/components/ui/Button";
 
 type IconComp = ComponentType<{ className?: string }>;
 
@@ -281,10 +282,10 @@ export default function ReminderBell({ userId }: { userId: number }) {
 
   return (
     <div ref={box} className="md:relative">
-      <button
+      <IconButton
         ref={btnRef}
         type="button"
-        className={`btn-icon relative size-9 rounded-lg transition-colors hover:bg-card-2 ${open ? "bg-card-2 text-foreground" : "text-muted hover:text-foreground"}`}
+        className={`relative size-9 rounded-lg transition-colors hover:bg-card-2 ${open ? "bg-card-2 text-foreground" : "text-muted hover:text-foreground"}`}
         aria-label={unseen ? `Thông báo — ${unseen} mới` : "Thông báo"}
         aria-expanded={open}
         aria-controls={panelId}
@@ -296,7 +297,7 @@ export default function ReminderBell({ userId }: { userId: number }) {
             {unseen > 9 ? "9+" : unseen}
           </span>
         )}
-      </button>
+      </IconButton>
 
       {open && (
         <div id={panelId} className="absolute inset-x-3 top-full z-50 pt-1.5 md:inset-x-auto md:right-0 md:w-[376px] md:pt-2">
@@ -361,9 +362,9 @@ export default function ReminderBell({ userId }: { userId: number }) {
               {visibleItems === null && error ? (
                 <div className="flex flex-col items-start gap-2.5 p-4 text-sm">
                   <p className="text-muted">Không tải được thông báo — kiểm tra kết nối mạng.</p>
-                  <button type="button" className="btn btn-sm" onClick={() => load(true)}>
+                  <Button type="button" size="sm" onClick={() => load(true)}>
                     Thử lại
-                  </button>
+                  </Button>
                 </div>
               ) : visibleItems === null ? (
                 <LoadingSkeleton />
@@ -376,9 +377,9 @@ export default function ReminderBell({ userId }: { userId: number }) {
                     <p className="text-sm font-semibold text-foreground">Đang tắt toàn bộ thông báo</p>
                     <p className="text-xs text-muted">Bật lại các phần bạn đang học để nhận nhắc nhở cơ bản.</p>
                   </div>
-                  <button type="button" onClick={() => setMuted([])} className="btn btn-sm mt-1">
+                  <Button type="button" onClick={() => setMuted([])} size="sm" className="mt-1">
                     Bật lại tất cả
-                  </button>
+                  </Button>
                 </div>
               ) : !hasAnyItem ? (
                 data?.started ? (

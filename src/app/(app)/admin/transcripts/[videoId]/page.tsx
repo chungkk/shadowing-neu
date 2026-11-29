@@ -9,6 +9,7 @@ import type { Transcript } from "@/lib/youtube";
 import TranscriptForm from "../TranscriptForm";
 import AdminPageHeader from "../../_components/AdminPageHeader";
 import { FormSkeleton } from "@/components/Skeleton";
+import { ButtonLink } from "@/components/ui/Button";
 
 async function Edit({ params, searchParams }: PageProps<"/admin/transcripts/[videoId]">) {
   await requireAdmin();
@@ -37,12 +38,12 @@ async function Edit({ params, searchParams }: PageProps<"/admin/transcripts/[vid
         description={current.t.title}
         actions={
           <>
-            <Link href={`/watch/${videoId}`} className="btn btn-ghost btn-sm">
+            <ButtonLink href={`/watch/${videoId}`} variant="ghost" size="sm">
               <Play className="size-4" aria-hidden /> Xem video
-            </Link>
-            <Link href="/admin/transcripts" className="btn btn-sm">
+            </ButtonLink>
+            <ButtonLink href="/admin/transcripts" size="sm">
               <ArrowLeft className="size-4" aria-hidden /> Kho phụ đề
-            </Link>
+            </ButtonLink>
           </>
         }
       />

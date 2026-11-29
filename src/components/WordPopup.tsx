@@ -9,6 +9,7 @@ import { Bookmark, BookmarkMinus, ExternalLink, Lightbulb, Loader2, Lock, Play, 
 import { locatePhrase } from "@/lib/phrase-match";
 import { clientApi } from "@/lib/client-api";
 import { speakGerman, stopSpeaking } from "@/lib/speak";
+import { Button, IconButton, buttonVariants } from "@/components/ui/Button";
 
 /** Nghĩa 1 từ theo ngữ cảnh câu (POST /word) */
 type WordInfo = { word: string; meaning: string };
@@ -297,17 +298,17 @@ export default function WordPopup({
                 <Bookmark className="size-3 fill-current" /> {justAutoSaved ? "Đã tự lưu" : "Đã lưu"}
               </span>
             )}
-            <button
+            <IconButton
               {...speakProps(word)}
               title="Nghe phát âm (giữ hoặc Shift + bấm để nghe chậm)"
               aria-label="Nghe phát âm"
-              className={`btn-icon press rounded-full ${speaking === word ? "bg-accent text-on-accent" : "tint-accent"}`}
+              className={`press rounded-full ${speaking === word ? "bg-accent text-on-accent" : "tint-accent"}`}
             >
               <Volume2 className="size-[18px]" />
-            </button>
-            <button onClick={close} title="Đóng (Esc)" aria-label="Đóng" className="btn-icon -mr-2 text-muted hover:text-foreground">
+            </IconButton>
+            <IconButton onClick={close} title="Đóng (Esc)" aria-label="Đóng" className="-mr-2 text-muted hover:text-foreground">
               <X className="size-5" />
-            </button>
+            </IconButton>
           </div>
           {loggedIn &&
             (resolvedMeaning ? (
@@ -328,7 +329,7 @@ export default function WordPopup({
               Xem nghĩa của từ
             </div>
             <p className="text-sm leading-5 text-muted">Đăng nhập hoặc đăng ký miễn phí để xem nghĩa của từ trong câu và lưu từ vựng.</p>
-            <LoginLink href={`/login?next=${encodeURIComponent(pathname)}`} className="btn btn-primary self-start">
+            <LoginLink href={`/login?next=${encodeURIComponent(pathname)}`} className={buttonVariants({ variant: "primary", className: "self-start" })}>
               Đăng nhập / Đăng ký
             </LoginLink>
           </div>
@@ -557,7 +558,7 @@ export default function WordPopup({
                   />
                 </label>
               )}
-              <button onClick={save} disabled={saving} className={`btn btn-block min-h-11 font-bold ${saved ? "" : "btn-primary"}`}>
+              <Button onClick={save} disabled={saving} block variant={saved ? undefined : "primary"} className="min-h-11 font-bold">
                 {saving ? (
                   <Loader2 className="size-[17px] animate-spin" />
                 ) : saved ? (
@@ -566,7 +567,7 @@ export default function WordPopup({
                   <Bookmark className="size-[17px] fill-current" />
                 )}
                 {saved ? "Bỏ lưu khỏi sổ từ vựng" : "Lưu vào sổ từ vựng"}
-              </button>
+              </Button>
             </div>
           </>
         )}
@@ -679,9 +680,9 @@ function ErrorRow({ text, onRetry }: { text: string; onRetry: () => void }) {
   return (
     <div role="alert" className="alert alert-err items-center">
       <span className="flex-1">{text}</span>
-      <button onClick={onRetry} className="btn btn-sm shrink-0">
+      <Button onClick={onRetry} size="sm" className="shrink-0">
         Thử lại
-      </button>
+      </Button>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ComponentType, ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Lock } from "lucide-react";
 import PageHeader, { type Sec } from "@/components/PageHeader";
+import { ButtonLink } from "@/components/ui/Button";
 
 /** Thanh tiến độ nhỏ: phần xanh = đang đúng, đỏ = đang sai */
 export function ProgressBar({ total, ok, wrong }: { total: number; ok: number; wrong: number }) {
@@ -165,9 +166,9 @@ export function SubHeader({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <Link href={back} className="btn btn-ghost btn-sm hit-44 -ml-2 self-start text-muted hover:text-foreground">
+      <ButtonLink href={back} variant="ghost" size="sm" className="hit-44 -ml-2 self-start text-muted hover:text-foreground">
         <ArrowLeft className="size-4" /> {backLabel}
-      </Link>
+      </ButtonLink>
       <PageHeader sec={sec} compact icon={icon} title={title} sub={sub} meta={meta} actions={actions}>
         {children}
       </PageHeader>

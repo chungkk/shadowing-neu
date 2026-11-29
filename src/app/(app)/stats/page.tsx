@@ -15,6 +15,7 @@ import { requireUser } from "@/lib/auth";
 import { accountStats } from "@/lib/account-stats";
 import AccountStats from "@/components/AccountStats";
 import { SettingsSkeleton } from "@/components/Skeleton";
+import { ButtonLink } from "@/components/ui/Button";
 
 export const metadata: Metadata = { title: "Thành tích", robots: { index: false } };
 
@@ -28,9 +29,9 @@ async function Stats() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="label">Tiếp tục học</p>
           {stats.due > 0 && (
-            <Link href="/vocab/notebook?review=1" className="btn btn-primary btn-sm">
+            <ButtonLink href="/vocab/notebook?review=1" variant="primary" size="sm">
               <Layers className="size-3.5" /> Ôn {stats.due} từ đến hạn ngay
-            </Link>
+            </ButtonLink>
           )}
         </div>
         <div className="grid gap-2.5 sm:grid-cols-3">

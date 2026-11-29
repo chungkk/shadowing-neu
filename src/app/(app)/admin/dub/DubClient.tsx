@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import SyncedPlayer from "./SyncedPlayer";
 import KokoroLivePlayer, { type LiveCue, type LiveVoiceId } from "@/components/KokoroLivePlayer";
+import { Button, buttonVariants } from "@/components/ui/Button";
 
 type DubVoice = { id: string; label: string; cloned?: boolean };
 type DubHealth = {
@@ -278,9 +279,10 @@ export default function DubClient() {
               </option>
             ))}
           </select>
-          <button
+          <Button
             type="submit"
-            className="btn btn-primary relative shrink-0 overflow-hidden tabular-nums"
+            variant="primary"
+            className="relative shrink-0 overflow-hidden tabular-nums"
             disabled={submitting || !url.trim() || (!voice.startsWith("piper:") && status?.enabled === false)}
           >
             {submitting && prep && (
@@ -291,7 +293,7 @@ export default function DubClient() {
             )}
             {submitting ? <Loader2 className="relative size-4 animate-spin" /> : <Play className="size-4" />}
             <span className="relative">{submitting ? (prep ? `Đang dịch ${prep.pct}%` : "Đang dịch…") : "Thuyết minh"}</span>
-          </button>
+          </Button>
         </div>
 
         {submitting && prep && (
@@ -392,9 +394,9 @@ export default function DubClient() {
               <div className="flex flex-col gap-2 sm:col-span-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-muted">Dán nội dung .SRT / .ASS:</span>
-                  <button type="button" className="btn btn-sm" onClick={() => fileInputRef.current?.click()}>
+                  <Button type="button" size="sm" onClick={() => fileInputRef.current?.click()}>
                     <Upload className="size-3.5" /> Chọn file
-                  </button>
+                  </Button>
                   <input ref={fileInputRef} type="file" accept=".srt,.ass,.vtt,.txt" className="hidden" onChange={handleFileUpload} />
                 </div>
                 <textarea
@@ -452,11 +454,11 @@ export default function DubClient() {
               <div className="flex items-center gap-2">
                 <a
                   href={`/api/v1/admin/dub/jobs/${selectedJob.id}/download?type=${selectedMode}&dl=1`}
-                  className="btn btn-sm"
+                  className={buttonVariants({ size: "sm" })}
                 >
                   <Download className="size-3.5" /> {selectedMode.toUpperCase()}
                 </a>
-                <a href={`/api/v1/admin/dub/jobs/${selectedJob.id}/download?type=srt`} className="btn btn-sm">
+                <a href={`/api/v1/admin/dub/jobs/${selectedJob.id}/download?type=srt`} className={buttonVariants({ size: "sm" })}>
                   <FileText className="size-3.5" /> SRT
                 </a>
               </div>
@@ -545,20 +547,21 @@ export default function DubClient() {
                   {j.status === "done" && (
                     <a
                       href={`/api/v1/admin/dub/jobs/${j.id}/download?type=${mode}&dl=1`}
-                      className="btn btn-sm shrink-0"
+                      className={buttonVariants({ size: "sm", className: "shrink-0" })}
                       title={`Tải ${mode.toUpperCase()}`}
                     >
                       <Download className="size-3.5" />
                     </a>
                   )}
-                  <button
+                  <Button
                     type="button"
-                    className="btn btn-sm shrink-0 text-muted hover:text-red-400"
+                    size="sm"
+                    className="shrink-0 text-muted hover:text-red-400"
                     onClick={() => void handleDelete(j.id)}
                     title="Xoá"
                   >
                     <Trash2 className="size-3.5" />
-                  </button>
+                  </Button>
                 </div>
               );
             })}

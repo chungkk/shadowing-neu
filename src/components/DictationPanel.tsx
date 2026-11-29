@@ -7,6 +7,7 @@ import { emitPoints } from "@/lib/points";
 import { useIsTouchPhone, useKeyboardInset } from "@/hooks/useKeyboardInset";
 import Mascot from "./Mascot";
 import { Gem } from "./PointsBadge";
+import { Button } from "@/components/ui/Button";
 
 type BoxState = WordState | "hint";
 const PRAISE = ["Tuyệt vời!", "Chính xác!", "Giỏi lắm!", "Xuất sắc!", "Quá chuẩn!"];
@@ -422,8 +423,10 @@ export default function DictationPanel({
       >
         {/* Cảm ứng, đang gõ: Enter trên bàn phím đã là "Kiểm tra" → nút chính thành "Nghe lại" cho dễ bấm */}
         {!result.done && (
-          <button
-            className="btn btn-primary btn-lg min-w-0 flex-[1.4] whitespace-nowrap max-sm:gap-1.5 max-sm:px-2.5 pointer-fine:hidden"
+          <Button
+            variant="primary"
+            size="lg"
+            className="min-w-0 flex-[1.4] whitespace-nowrap max-sm:gap-1.5 max-sm:px-2.5 pointer-fine:hidden"
             onMouseDown={keepFocus}
             onClick={() => {
               onReplay();
@@ -431,9 +434,9 @@ export default function DictationPanel({
             }}
           >
             <RotateCcw className="size-4" /> Nghe lại
-          </button>
+          </Button>
         )}
-        <button className={`btn btn-primary btn-lg flex-[2] ${result.done ? "" : "pointer-coarse:hidden"}`} onMouseDown={keepFocus} onClick={submit} disabled={result.done && !hasNext}>
+        <Button variant="primary" size="lg" className={`flex-[2] ${result.done ? "" : "pointer-coarse:hidden"}`} onMouseDown={keepFocus} onClick={submit} disabled={result.done && !hasNext}>
           {result.done ? (
             <>
               Câu tiếp theo <ChevronRight className="size-5" />
@@ -441,23 +444,24 @@ export default function DictationPanel({
           ) : (
             "Kiểm tra"
           )}
-        </button>
+        </Button>
         {result.done ? (
-          <button className="btn btn-lg min-w-0 flex-1" onClick={retry}>
+          <Button size="lg" className="min-w-0 flex-1" onClick={retry}>
             <RotateCcw className="size-4" /> Làm lại
-          </button>
+          </Button>
         ) : (
           <>
           {/* Cảm ứng: mắt trên từng ô quá nhỏ và sát ô gõ (dễ bấm nhầm bị trừ điểm) → nút riêng xem từ đang chọn */}
-          <button className="btn btn-lg min-w-0 flex-1 whitespace-nowrap max-sm:gap-1.5 max-sm:px-2.5 pointer-fine:hidden" onMouseDown={keepFocus} onClick={() => reveal([activeSlot])} title={`Xem từ đang chọn (${hintCost})`}>
+          <Button size="lg" className="min-w-0 flex-1 whitespace-nowrap max-sm:gap-1.5 max-sm:px-2.5 pointer-fine:hidden" onMouseDown={keepFocus} onClick={() => reveal([activeSlot])} title={`Xem từ đang chọn (${hintCost})`}>
             <Eye className="size-4" /> Xem từ
-          </button>
-          <button className="btn btn-lg flex-1 whitespace-nowrap pointer-coarse:hidden" onMouseDown={keepFocus} onClick={revealAll} title={`Hiện cả câu (mỗi từ chưa gõ đúng: ${hintCost})`}>
+          </Button>
+          <Button size="lg" className="flex-1 whitespace-nowrap pointer-coarse:hidden" onMouseDown={keepFocus} onClick={revealAll} title={`Hiện cả câu (mỗi từ chưa gõ đúng: ${hintCost})`}>
             <Eye className="size-4" /> Hiện tất cả
             {onHint && <span className="text-xs font-normal opacity-80">(−{POINTS_HINT} 💎/từ)</span>}
-          </button>
-          <button
-            className="btn btn-lg min-w-0 flex-1 whitespace-nowrap max-sm:gap-1 max-sm:px-2.5 pointer-fine:hidden"
+          </Button>
+          <Button
+            size="lg"
+            className="min-w-0 flex-1 whitespace-nowrap max-sm:gap-1 max-sm:px-2.5 pointer-fine:hidden"
             onMouseDown={keepFocus}
             onClick={() => {
               if (hasWrongTyped) breakStreak();
@@ -466,7 +470,7 @@ export default function DictationPanel({
             disabled={!hasNext}
           >
             Câu sau <ChevronRight className="size-5" />
-          </button>
+          </Button>
           </>
         )}
       </div>

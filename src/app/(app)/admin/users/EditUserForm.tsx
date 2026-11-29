@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { editUser } from "../actions";
+import { Button } from "@/components/ui/Button";
 
 /** Sửa tên / email của người dùng (đổi email không cần mã xác nhận) */
 export default function EditUserForm({ userId, name, email }: { userId: number; name: string; email: string }) {
@@ -20,9 +21,9 @@ export default function EditUserForm({ userId, name, email }: { userId: number; 
       </div>
       <p className="text-xs text-muted">Đổi email ở đây không gửi mã xác nhận — email mới được coi là đã xác minh.</p>
       <div className="flex flex-wrap items-center gap-2">
-        <button className="btn btn-primary btn-sm" disabled={pending}>
+        <Button type="submit" variant="primary" size="sm" disabled={pending}>
           {pending ? "Đang lưu…" : "Lưu thông tin"}
-        </button>
+        </Button>
         {state.error && (
           <p role="alert" className="alert alert-err py-1.5 text-sm">
             {state.error}

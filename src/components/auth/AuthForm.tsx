@@ -12,6 +12,7 @@ import {
 } from "@/app/(app)/auth-actions";
 import SocialLogin from "./SocialLogin";
 import Mascot from "../Mascot";
+import { Button } from "@/components/ui/Button";
 
 const ErrorBox = ({ children }: { children?: string }) =>
   children ? (
@@ -32,13 +33,15 @@ function EmailRow({
     <p className="auth-email">
       <Mail className="size-4 shrink-0 text-muted" aria-hidden />
       <span className="min-w-0 flex-1 truncate font-semibold">{email}</span>
-      <button
+      <Button
         type="button"
-        className="btn btn-ghost btn-sm shrink-0 text-link"
+        variant="ghost"
+        size="sm"
+        className="shrink-0 text-link"
         onClick={onChange}
       >
         Đổi
-      </button>
+      </Button>
     </p>
   );
 }
@@ -82,12 +85,16 @@ function EmailStep({
         required
       />
       <ErrorBox>{error}</ErrorBox>
-      <button
-        className="btn btn-primary btn-lg btn-block mt-1"
+      <Button
+        type="submit"
+        variant="primary"
+        size="lg"
+        block
+        className="mt-1"
         disabled={pending}
       >
         {pending ? "Đang kiểm tra…" : "Tiếp tục với email"}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -143,12 +150,16 @@ function LoginForm({
         Quên mật khẩu?
       </Link>
       <ErrorBox>{state.error}</ErrorBox>
-      <button
-        className="btn btn-primary btn-lg btn-block mt-1"
+      <Button
+        type="submit"
+        variant="primary"
+        size="lg"
+        block
+        className="mt-1"
         disabled={pending}
       >
         {pending ? "Đang xử lý…" : "Đăng nhập"}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -238,12 +249,16 @@ function RegisterForm({
           required
         />
         <ErrorBox>{err}</ErrorBox>
-        <button
-          className="btn btn-primary btn-lg btn-block mt-1"
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          block
+          className="mt-1"
           disabled={sending}
         >
           {sending ? "Đang gửi mã…" : "Gửi mã xác nhận"}
-        </button>
+        </Button>
       </form>
     );
   }
@@ -274,12 +289,16 @@ function RegisterForm({
         required
       />
       <ErrorBox>{err}</ErrorBox>
-      <button
-        className="btn btn-primary btn-lg btn-block mt-1"
+      <Button
+        type="submit"
+        variant="primary"
+        size="lg"
+        block
+        className="mt-1"
         disabled={pending || code.length !== 6}
       >
         {pending ? "Đang xử lý…" : "Xác nhận & đăng ký"}
-      </button>
+      </Button>
       <div className="auth-links">
         <button type="button" onClick={() => setStep("info")}>
           <ArrowLeft className="size-4" /> Sửa thông tin

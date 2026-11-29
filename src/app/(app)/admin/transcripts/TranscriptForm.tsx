@@ -1,8 +1,8 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import Link from "next/link";
 import { saveTranscript } from "../actions";
+import { Button, ButtonLink } from "@/components/ui/Button";
 
 export default function TranscriptForm({
   videoId,
@@ -35,12 +35,12 @@ export default function TranscriptForm({
         </p>
       )}
       <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 -mx-4 flex gap-2 border-t border-line bg-background/95 px-4 py-3 max-sm:*:flex-1 md:static md:mx-0 md:border-0 md:bg-transparent md:p-0">
-        <button className="btn btn-lg btn-primary" disabled={saving}>
+        <Button type="submit" variant="primary" size="lg" disabled={saving}>
           {saving ? "Đang lưu…" : "Lưu phụ đề"}
-        </button>
-        <Link href="/admin/transcripts" className="btn btn-lg">
+        </Button>
+        <ButtonLink href="/admin/transcripts" size="lg">
           Huỷ
-        </Link>
+        </ButtonLink>
       </div>
     </form>
   );

@@ -1,5 +1,4 @@
 import { Suspense, type ReactNode } from "react";
-import Link from "next/link";
 import type { Metadata } from "next";
 import { CircleCheck, Clock, ListChecks, LogIn, Play, TriangleAlert } from "lucide-react";
 import {
@@ -14,6 +13,7 @@ import { DEFAULT_CLASS, classInfo, prefs } from "@/lib/laixe";
 import { JsonLd, breadcrumbLd, quizPageMeta } from "@/lib/laixe/seo";
 import { ExamHistory } from "@/components/laixe/ExamHistory";
 import { ListSkeleton } from "@/components/Skeleton";
+import { ButtonLink, buttonVariants } from "@/components/ui/Button";
 
 const B = classInfo(DEFAULT_CLASS).exam;
 
@@ -60,22 +60,22 @@ async function Start() {
         </ul>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           {user ? (
-            <Link href="/lai-xe/thi-thu/lam-bai" prefetch={false} className="btn btn-lg btn-primary">
+            <ButtonLink href="/lai-xe/thi-thu/lam-bai" prefetch={false} variant="primary" size="lg">
               <Play className="size-4" /> Bắt đầu thi
-            </Link>
+            </ButtonLink>
           ) : (
-            <LoginLink href={`/login?next=${encodeURIComponent("/lai-xe/thi-thu")}`} className="btn btn-lg btn-primary">
+            <LoginLink href={`/login?next=${encodeURIComponent("/lai-xe/thi-thu")}`} className={buttonVariants({ variant: "primary", size: "lg" })}>
               <LogIn className="size-4" /> Đăng nhập để thi thử
             </LoginLink>
           )}
           {cls === "B" && (
-            <Link href="/lai-xe/de-mau" className="btn btn-lg">
+            <ButtonLink href="/lai-xe/de-mau" size="lg">
               <FileStack className="size-4" /> Làm đề mẫu chính thức
-            </Link>
+            </ButtonLink>
           )}
-          <Link href="/lai-xe/hang" className="btn btn-lg btn-ghost">
+          <ButtonLink href="/lai-xe/hang" variant="ghost" size="lg">
             Đổi hạng
-          </Link>
+          </ButtonLink>
         </div>
         {!user && <p className="field-hint">Thi thử cần tài khoản (miễn phí) để chấm điểm lỗi, lưu lịch sử và ôn lại câu sai.</p>}
       </section>

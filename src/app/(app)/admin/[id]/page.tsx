@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
@@ -9,6 +8,7 @@ import { toSrt } from "@/lib/subtitles";
 import LessonForm from "../LessonForm";
 import AdminPageHeader from "../_components/AdminPageHeader";
 import { FormSkeleton } from "@/components/Skeleton";
+import { ButtonLink } from "@/components/ui/Button";
 
 async function Edit({ params }: PageProps<"/admin/[id]">) {
   await requireAdmin();
@@ -27,12 +27,12 @@ async function Edit({ params }: PageProps<"/admin/[id]">) {
         description={lesson.title}
         actions={
           <>
-            <Link href={lessonPath(lesson.slug)} className="btn btn-ghost btn-sm">
+            <ButtonLink href={lessonPath(lesson.slug)} variant="ghost" size="sm">
               <ExternalLink className="size-4" aria-hidden /> Xem bài học
-            </Link>
-            <Link href="/admin/lessons" className="btn btn-sm">
+            </ButtonLink>
+            <ButtonLink href="/admin/lessons" size="sm">
               <ArrowLeft className="size-4" aria-hidden /> Danh sách
-            </Link>
+            </ButtonLink>
           </>
         }
       />

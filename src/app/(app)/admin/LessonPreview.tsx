@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw, X } from "lucide-rea
 import type { PlayerHandle } from "@/lib/player";
 import type { Segment } from "@/lib/subtitles";
 import YouTubePlayer from "@/components/YouTubePlayer";
+import { Button } from "@/components/ui/Button";
 
 const RATES = [0.75, 1, 1.25] as const;
 
@@ -205,40 +206,44 @@ export function LessonPreviewPanel({
         <div className="flex flex-wrap items-center gap-1.5">
           {hasSentences && (
             <>
-              <button
+              <Button
                 type="button"
-                className="btn btn-sm px-2"
+                size="sm"
+                className="px-2"
                 title="Câu trước"
                 disabled={preview.activeIdx <= 0}
                 onClick={() => preview.playSentence(preview.activeIdx - 1)}
               >
                 <ChevronLeft className="size-4" aria-hidden />
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className="btn btn-sm btn-primary"
+                variant="primary"
+                size="sm"
                 onClick={() => (preview.playing ? preview.pause() : preview.playSentence(preview.activeIdx))}
               >
                 {preview.playing ? <Pause className="size-3.5" aria-hidden /> : <Play className="size-3.5" aria-hidden />}
                 {preview.playing ? "Tạm dừng" : preview.ready ? "Nghe câu này" : "Đang tải…"}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className="btn btn-sm px-2"
+                size="sm"
+                className="px-2"
                 title="Phát lại câu này"
                 onClick={() => preview.playSentence(preview.activeIdx)}
               >
                 <RotateCcw className="size-3.5" aria-hidden />
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
-                className="btn btn-sm px-2"
+                size="sm"
+                className="px-2"
                 title="Câu tiếp"
                 disabled={preview.activeIdx >= sentences.length - 1}
                 onClick={() => preview.playSentence(preview.activeIdx + 1)}
               >
                 <ChevronRight className="size-4" aria-hidden />
-              </button>
+              </Button>
               <button
                 type="button"
                 className="chip text-xs"
@@ -266,9 +271,9 @@ export function LessonPreviewPanel({
               Câu {preview.activeIdx + 1}/{sentences.length} · {formatPrecise(cur.start)} → {formatPrecise(cur.end)}
             </span>
           )}
-          <button type="button" className="btn btn-sm px-2" title="Ẩn video nghe thử" onClick={preview.close}>
+          <Button type="button" size="sm" className="px-2" title="Ẩn video nghe thử" onClick={preview.close}>
             <X className="size-3.5" aria-hidden />
-          </button>
+          </Button>
         </div>
       </div>
 

@@ -20,6 +20,7 @@ import PageHeader from "@/components/PageHeader";
 import { StatePicker } from "@/components/lid/StatePicker";
 import { Wappen } from "@/components/lid/LidParts";
 import { ListSkeleton } from "@/components/Skeleton";
+import { ButtonLink } from "@/components/ui/Button";
 
 export const metadata: Metadata = quizPageMeta({
   path: "/leben-in-deutschland",
@@ -77,9 +78,9 @@ async function Home() {
           </span>
         }
         actions={
-          <Link href="/leben-in-deutschland/cai-dat" className="btn btn-sm">
+          <ButtonLink href="/leben-in-deutschland/cai-dat" size="sm">
             <Settings className="size-3.5" /> Đổi bang
-          </Link>
+          </ButtonLink>
         }
       >
         <QuizProgress {...all} />

@@ -23,6 +23,7 @@ import { logout } from "@/app/(app)/auth-actions";
 import { clientApi } from "@/lib/client-api";
 import Avatar from "./Avatar";
 import { Gem } from "./PointsBadge";
+import { Button } from "@/components/ui/Button";
 
 function Status({ state }: { state: FormResult }) {
   if (state.error)
@@ -97,9 +98,9 @@ export function Row({
 /** Nút "Đổi" / "Huỷ" của hàng có form mở ra */
 function EditToggle({ open, onToggle, label = "Đổi" }: { open: boolean; onToggle: () => void; label?: string }) {
   return (
-    <button type="button" className="btn btn-sm" aria-expanded={open} onClick={onToggle}>
+    <Button type="button" size="sm" aria-expanded={open} onClick={onToggle}>
       {open ? "Huỷ" : label}
-    </button>
+    </Button>
   );
 }
 
@@ -137,9 +138,9 @@ function NameRow({ name }: { name: string }) {
             <span className="sr-only">Tên hiển thị</span>
             <input name="name" className="input text-foreground" defaultValue={name} maxLength={60} required autoFocus />
           </label>
-          <button className="btn btn-primary" disabled={saving}>
+          <Button type="submit" variant="primary" disabled={saving}>
             {saving ? "Đang lưu…" : "Lưu"}
-          </button>
+          </Button>
         </form>
       )}
       {!open && state.ok && <Status state={state} />}
@@ -160,12 +161,12 @@ function EmailCodeForm({ sentTo, onBack }: { sentTo: string; onBack: () => void 
           Mã xác nhận
           <input name="code" className="input text-foreground tracking-[0.3em] tabular-nums" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required autoFocus />
         </label>
-        <button type="button" className="btn" onClick={onBack}>
+        <Button type="button" onClick={onBack}>
           Quay lại
-        </button>
-        <button className="btn btn-primary" disabled={confirming}>
+        </Button>
+        <Button type="submit" variant="primary" disabled={confirming}>
           {confirming ? "Đang lưu…" : "Xác nhận"}
-        </button>
+        </Button>
       </div>
       <Status state={state} />
     </form>
@@ -229,9 +230,9 @@ function EmailRow({ email: current, hasPassword, fixed }: { email: string; hasPa
             )}
           </div>
           <Status state={{ error }} />
-          <button className="btn btn-primary self-end max-sm:w-full" disabled={sending}>
+          <Button type="submit" variant="primary" className="self-end max-sm:w-full" disabled={sending}>
             {sending ? "Đang gửi mã…" : "Gửi mã xác nhận"}
-          </button>
+          </Button>
         </form>
       )}
       {changed && <Status state={{ ok: "Đã đổi email" }} />}
@@ -291,9 +292,9 @@ function PasswordRow({ hasPassword, fixed }: { hasPassword: boolean; fixed: bool
             </label>
           </div>
           <Status state={state} />
-          <button className="btn btn-primary self-end max-sm:w-full" disabled={saving}>
+          <Button type="submit" variant="primary" className="self-end max-sm:w-full" disabled={saving}>
             {saving ? "Đang lưu…" : hasPassword ? "Đổi mật khẩu" : "Đặt mật khẩu"}
-          </button>
+          </Button>
         </form>
       )}
       {!open && <Status state={state} />}
@@ -323,9 +324,9 @@ function ExportRow() {
       desc="Tài khoản, sổ từ vựng, tiến độ và điểm (JSON) gửi qua email."
       wide
       action={
-        <button className="btn btn-sm" onClick={send} disabled={sending}>
+        <Button size="sm" onClick={send} disabled={sending}>
           {sending ? "Đang gửi…" : "Gửi qua email"}
-        </button>
+        </Button>
       }
     >
       {(state.ok || state.error) && <Status state={state} />}
@@ -450,9 +451,9 @@ export default function SettingsForms({
               </span>
             </button>
             {user.avatarAt && (
-              <button className="btn btn-sm btn-ghost text-xs text-red-400" onClick={removeAvatar} disabled={avatarPending}>
+              <Button variant="ghost" size="sm" className="text-xs text-red-400" onClick={removeAvatar} disabled={avatarPending}>
                 <Trash2 className="size-3.5" /> Xoá ảnh
-              </button>
+              </Button>
             )}
           </div>
           <input
@@ -514,7 +515,7 @@ export default function SettingsForms({
             wide
             action={
               <form action={logout}>
-                <button className="btn btn-sm">Đăng xuất</button>
+                <Button type="submit" size="sm">Đăng xuất</Button>
               </form>
             }
           />
@@ -525,9 +526,9 @@ export default function SettingsForms({
             wide
             action={
               <form action={othersAction}>
-                <button className="btn btn-sm" disabled={loggingOut}>
+                <Button type="submit" size="sm" disabled={loggingOut}>
                   {loggingOut ? "Đang xử lý…" : "Đăng xuất tất cả"}
-                </button>
+                </Button>
               </form>
             }
           >
@@ -545,9 +546,9 @@ export default function SettingsForms({
               wide
               action={
                 !confirmDelete && (
-                  <button className="btn btn-sm settings-danger-btn" onClick={() => setConfirmDelete(true)}>
+                  <Button size="sm" className="settings-danger-btn" onClick={() => setConfirmDelete(true)}>
                     <Trash2 className="size-4" /> Xoá tài khoản
-                  </button>
+                  </Button>
                 )
               }
             >
@@ -560,12 +561,12 @@ export default function SettingsForms({
                   )}
                   <Status state={del} />
                   <div className="dialog-actions mt-0">
-                    <button type="button" className="btn" onClick={() => setConfirmDelete(false)}>
+                    <Button type="button" onClick={() => setConfirmDelete(false)}>
                       Huỷ
-                    </button>
-                    <button className="btn btn-red" disabled={deleting}>
+                    </Button>
+                    <Button type="submit" variant="red" disabled={deleting}>
                       {deleting ? "Đang xoá…" : "Xoá vĩnh viễn"}
-                    </button>
+                    </Button>
                   </div>
                 </form>
               )}

@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import Link from "next/link";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ArrowRight } from "lucide-react";
@@ -16,6 +15,7 @@ import { ResetProgress } from "@/components/laixe/Settings";
 import { ListSkeleton } from "@/components/Skeleton";
 import Mascot from "@/components/Mascot";
 import PageHeader from "@/components/PageHeader";
+import { ButtonLink } from "@/components/ui/Button";
 
 export const metadata: Metadata = { title: "Thống kê · Lý thuyết lái xe", robots: { index: false } };
 
@@ -97,9 +97,9 @@ async function Stats() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="section-title">10 bài thi gần nhất</h2>
           {exams.length > 0 && (
-            <Link href="/lai-xe/cau-sai?tu=bai-thi" className="btn btn-sm btn-soft">
+            <ButtonLink href="/lai-xe/cau-sai?tu=bai-thi" variant="soft" size="sm">
               Ôn câu sai của bài gần nhất <ArrowRight className="size-3.5" aria-hidden />
-            </Link>
+            </ButtonLink>
           )}
         </div>
         {exams.length ? (
@@ -109,9 +109,9 @@ async function Stats() {
             <Mascot className="size-20" />
             <p className="text-base font-semibold text-foreground">Chưa có bài thi nào.</p>
             <p className="-mt-2">Làm một đề thi thử để xem điểm và ôn lại câu sai ở đây.</p>
-            <Link href="/lai-xe/thi-thu" className="btn btn-primary">
+            <ButtonLink href="/lai-xe/thi-thu" variant="primary">
               <Flag className="size-4" /> Thi thử ngay
-            </Link>
+            </ButtonLink>
           </div>
         )}
       </section>
@@ -119,9 +119,9 @@ async function Stats() {
       <section className="card flex flex-col gap-3">
         <h2 className="section-title">Cài đặt</h2>
         <div className="flex flex-wrap items-center gap-3">
-          <Link href="/lai-xe/hang" className="btn">
+          <ButtonLink href="/lai-xe/hang">
             Hạng đang học: {cls}
-          </Link>
+          </ButtonLink>
         </div>
         <ResetProgress />
       </section>

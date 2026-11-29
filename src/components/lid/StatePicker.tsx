@@ -5,6 +5,7 @@ import { CheckCircle2, ChevronRight, MapPin, X } from "lucide-react";
 import { setLidState } from "@/app/(app)/lai-xe/actions";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { Wappen } from "./LidParts";
+import { Button, IconButton, buttonVariants } from "@/components/ui/Button";
 
 type S = { code: string; name: string; capital: string };
 
@@ -37,9 +38,9 @@ export function StatePicker({ states, current, chosen = true, variant = "card" }
   return (
     <>
       {variant === "button" ? (
-        <button type="button" onClick={() => setOpen(true)} className="btn btn-lg" aria-haspopup="dialog">
+        <Button type="button" onClick={() => setOpen(true)} size="lg" aria-haspopup="dialog">
           <MapPin className="size-4" /> {pending ? "Đang đổi…" : "Đổi bang"}
-        </button>
+        </Button>
       ) : (
         <button
           type="button"
@@ -54,7 +55,7 @@ export function StatePicker({ states, current, chosen = true, variant = "card" }
             <span className={`font-display text-lg font-extrabold tracking-[-0.02em] ${chosen ? "truncate" : "leading-tight"}`}>{pending ? "Đang đổi…" : chosen ? (cur?.name ?? current) : "Bạn sống ở bang nào?"}</span>
             <span className="text-sm text-muted">{chosen ? `Bang của bạn · thủ phủ ${cur?.capital ?? ""} · bấm để đổi` : `Chọn bang để học đúng 3 câu riêng của bang trong bài thi · đang tạm dùng ${cur?.name ?? current}`}</span>
           </span>
-          {!chosen && <span className="btn btn-sm pointer-events-none max-sm:hidden">Chọn bang</span>}
+          {!chosen && <span className={buttonVariants({ size: "sm", className: "pointer-events-none max-sm:hidden" })}>Chọn bang</span>}
           <ChevronRight className="size-5 shrink-0 text-muted transition-transform duration-300 ease-[var(--ease-out)] group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden />
         </button>
       )}
@@ -72,9 +73,9 @@ export function StatePicker({ states, current, chosen = true, variant = "card" }
           >
             <div className="dialog-head items-center">
               <h2 className="dialog-title">Chọn bang</h2>
-              <button type="button" onClick={() => setOpen(false)} aria-label="Đóng" className="btn-icon">
+              <IconButton type="button" onClick={() => setOpen(false)} aria-label="Đóng">
                 <X className="size-5" />
-              </button>
+              </IconButton>
             </div>
             <ul className="-mx-2 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-2 pb-1 sm:-mx-3 sm:grid sm:grid-cols-3 sm:gap-2.5 sm:px-3">
               {states.map((s) => {

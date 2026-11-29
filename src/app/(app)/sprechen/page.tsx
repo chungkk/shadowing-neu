@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { ArrowRight, Mic } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
+import { ButtonLink } from "@/components/ui/Button";
 
 // Chưa ra mắt → không cho Google index trang chờ
 export const metadata: Metadata = {
@@ -21,9 +21,9 @@ export default function SprechenPage() {
         meta={<span className="badge badge-gold">Sắp ra mắt</span>}
         sub="Tính năng luyện nói tiếng Đức với người thật đang được hoàn thiện. Trong lúc chờ, bạn có thể luyện nói theo video ngay bây giờ."
         actions={
-          <Link href="/tieng-duc" className="btn btn-primary btn-lg max-sm:w-full">
+          <ButtonLink href="/tieng-duc" variant="primary" size="lg" className="max-sm:w-full">
             Luyện nói với Shadowing <ArrowRight className="size-5" />
-          </Link>
+          </ButtonLink>
         }
       />
     </main>
