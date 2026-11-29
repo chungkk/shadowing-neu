@@ -22,17 +22,7 @@
   const PIPER_PREFETCH_CONCURRENCY = 2;
   const MAX_QUEUE_LAG_SEC = 2.2;
   const EDGE_MAX_CHARS = 600;
-  const TTS_FETCH_TIMEOUT_MS = 12_000;
   const BG_RECONNECT_DELAYS_MS = [2000, 3500, 5000];
-
-  function makeTimeoutSignal(ms) {
-    if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
-      return { signal: AbortSignal.timeout(ms), clear: () => {} };
-    }
-    const ac = new AbortController();
-    const timer = setTimeout(() => ac.abort(), ms);
-    return { signal: ac.signal, clear: () => clearTimeout(timer) };
-  }
 
   const state = {
     settings: { ...DEFAULT_SETTINGS },
@@ -65,8 +55,6 @@
     stopGen: 0,
     bufCache: new Map(),
     inflightTts: new Map(),
-    directTtsDisabled: false,
-    directTtsFailCount: 0,
     lastSpokenIdx: -1,
     lastVideoTime: 0,
     lastPollWall: 0,
@@ -389,53 +377,45 @@
   }
 
   /** Ngôn ngữ gốc video (de/en) → server Piper đọc tên riêng / từ nước ngoài kiểu Đức hay Anh; ngôn ngữ khác → "" */
+  // Từ chức năng hay gặp — giống guessSourceLang ở server (src/lib/dub.ts)
+  const DE_FUNCTION_WORDS = new Set(
+    "und der die das ist nicht ich ein eine mit auf für sie wir es den dem des sich auch aber noch wie wenn dann hat sind war wird zu im bei aus nach oder schon mal".split(" "),
+  );
+  const EN_FUNCTION_WORDS = new Set(
+    "the and is are was were you that this with for not have has what they we it of to in on be do does but if then will would there their".split(" "),
+  );
+  let guessedLang = { cues: null, lang: "" };
+
+  /** Nguồn chỉ báo "auto" (Whisper, file .srt…) → đoán de/en từ câu gốc để Adam đọc tên riêng đúng giọng */
+  function guessLangFromCues(cues) {
+    if (guessedLang.cues === cues) return guessedLang.lang;
+    let de = 0;
+    let en = 0;
+    for (const c of cues.slice(0, 80)) {
+      const t = String(c.orig || "");
+      for (const w of t.toLowerCase().match(/\p{L}+/gu) || []) {
+        if (DE_FUNCTION_WORDS.has(w)) de++;
+        else if (EN_FUNCTION_WORDS.has(w)) en++;
+      }
+      if (/[äöüß]/i.test(t)) de += 2;
+    }
+    const lang = de >= 8 && de >= en * 2 ? "de" : en >= 8 && en >= de * 2 ? "en" : "";
+    guessedLang = { cues, lang };
+    return lang;
+  }
+
   function ttsLang() {
     const base = String(state.sourceLang || "").toLowerCase().replace(/^a\./, "").split(/[-_]/)[0];
-    return base === "de" || base === "en" ? base : "";
+    if (base === "de" || base === "en") return base;
+    if (base && base !== "auto") return "";
+    return guessLangFromCues(state.cues);
   }
 
   async function fetchTtsBuffer(text, voiceId, speed, urgent = false) {
     const cleanText = truncateTtsText(text, EDGE_MAX_CHARS);
     const lang = ttsLang();
-    if (!state.directTtsDisabled && isYouTubeHost()) {
-      const qs = new URLSearchParams({
-        v: String(voiceId),
-        s: Number(speed).toFixed(2),
-        t: cleanText,
-      });
-      if (urgent) qs.set("p", "1");
-      if (lang) qs.set("l", lang);
-      const url = `${state.settings.apiBase}/api/v1/dub/tts?${qs.toString()}`;
-
-      let res = null;
-      let sawNetworkErr = false;
-      for (let attempt = 0; attempt < 2; attempt++) {
-        const tSig = makeTimeoutSignal(TTS_FETCH_TIMEOUT_MS);
-        try {
-          res = await fetch(url, { mode: "cors", credentials: "omit", signal: tSig.signal });
-          if (res.ok || (res.status !== 502 && res.status !== 503 && res.status !== 504)) break;
-        } catch {
-          sawNetworkErr = true;
-          res = null;
-        } finally {
-          tSig.clear();
-        }
-        if (attempt === 0) await new Promise((r) => setTimeout(r, 150));
-      }
-
-      if (res && res.ok) {
-        state.directTtsFailCount = 0;
-        const ab = await res.arrayBuffer();
-        return decodeAudioFast(getAudioCtx(), ab);
-      }
-      // Nếu 429/401/403 (cần Bearer token qua background) hoặc lỗi mạng/CORS liên tiếp >= 3 lần → chuyển sang background
-      if (res && (res.status === 429 || res.status === 401 || res.status === 403)) {
-        state.directTtsDisabled = true;
-      } else if (!res && sawNetworkErr && ++state.directTtsFailCount >= 3) {
-        state.directTtsDisabled = true;
-      }
-    }
-
+    // Luôn tải qua background: fetch từ content script chạy trong khung youtube.com bị Chrome chặn
+    // ("Unsafe attempt to load URL … from frame with URL youtube.com").
     const res = await chrome.runtime.sendMessage({
       type: "hvn:tts",
       text: cleanText,
@@ -480,31 +460,15 @@
     if (existing) {
       // Nếu câu đang chờ từ prefetch nay thành câu cần đọc ngay → báo server ưu tiên đúng mức tốc độ firstSpd
       if (urgent && String(vId).startsWith("piper:")) {
-        if (!state.directTtsDisabled && isYouTubeHost()) {
-          const promoteQs = new URLSearchParams({
-            v: String(vId),
-            s: firstSpd.toFixed(2),
-            t: truncateTtsText(cue.text, EDGE_MAX_CHARS),
-            p: "1",
-            promote: "1",
-          });
-          if (ttsLang()) promoteQs.set("l", ttsLang());
-          void fetch(`${state.settings.apiBase}/api/v1/dub/tts?${promoteQs.toString()}`, {
-            mode: "cors",
-            credentials: "omit",
-            signal: makeTimeoutSignal(4000).signal,
-          }).catch(() => {});
-        } else {
-          void chrome.runtime
-            .sendMessage({
-              type: "hvn:tts-promote",
-              text: truncateTtsText(cue.text, EDGE_MAX_CHARS),
-              voiceId: vId,
-              speed: firstSpd,
-              lang: ttsLang(),
-            })
-            .catch(() => {});
-        }
+        void chrome.runtime
+          .sendMessage({
+            type: "hvn:tts-promote",
+            text: truncateTtsText(cue.text, EDGE_MAX_CHARS),
+            voiceId: vId,
+            speed: firstSpd,
+            lang: ttsLang(),
+          })
+          .catch(() => {});
       }
       return existing;
     }
