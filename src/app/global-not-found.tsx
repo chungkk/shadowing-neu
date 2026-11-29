@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ButtonLink } from "@/components/ui/Button";
 import { Manrope } from "next/font/google";
 import { FORCE_DARK, SEASONAL_THEME, THEME_INIT_SCRIPT } from "@/lib/theme";
 import "./(app)/globals.css";
@@ -40,12 +41,10 @@ export default function GlobalNotFound() {
           <h1 className="page-title mt-2">Không tìm thấy trang này</h1>
           <p className="mt-2 max-w-md text-sm leading-relaxed text-muted">Đường dẫn có thể đã đổi hoặc trang đã được dời đi. Quay lại trang chủ để tiếp tục học.</p>
           <div className="mt-6 flex flex-wrap justify-center gap-2.5">
-            <Link href="/" className="btn btn-primary">
+            <ButtonLink href="/" variant="primary">
               Về trang chủ
-            </Link>
-            <Link href="/about?lang=vi" className="btn">
-              Giới thiệu HalloVN
-            </Link>
+            </ButtonLink>
+            <ButtonLink href="/about?lang=vi">Giới thiệu HalloVN</ButtonLink>
           </div>
         </main>
       </body>

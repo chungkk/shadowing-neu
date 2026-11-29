@@ -59,7 +59,8 @@ styles/
 6. **Có animation thì phải tắt được.** Thêm `@media (prefers-reduced-motion: reduce)` ngay trong cùng file, đặt sau rule gốc.
 7. **Thêm màn mới:** tạo `pages/<tên-màn>.css`, thêm dòng `@import` vào **nhóm 1** trong `globals.css`, rồi thêm một dòng vào bảng ở trên.
    **Thêm thành phần dùng chung mới:** tạo `components/<tên>.css`, import vào **nhóm 4**.
-8. Đổi quy ước thị giác (màu mới, vai trò màu, kiểu thành phần) thì **cập nhật DESIGN.md** trong cùng lần sửa.
+8. **Trong JSX, nút dùng component** `<Button>` / `<ButtonLink>` / `<IconButton>` từ [src/components/ui/Button.tsx](../../../components/ui/Button.tsx), không viết tay `className="btn btn-primary"`. Thêm biến thể nút: thêm class `.btn-<tên>` vào `components/button.css`, rồi thêm một dòng vào `buttonVariants`.
+9. Đổi quy ước thị giác (màu mới, vai trò màu, kiểu thành phần) thì **cập nhật DESIGN.md** trong cùng lần sửa.
 
 ## Vì sao `pages/` đứng đầu và `noel.css` đứng trước tokens
 

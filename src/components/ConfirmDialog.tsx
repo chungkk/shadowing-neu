@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
+import { Button, IconButton } from "@/components/ui/Button";
 
 type Tone = "primary" | "red";
 type Ask = { title: string; text?: ReactNode; ok: string; cancel?: string; tone?: Tone; icon?: ReactNode };
@@ -60,9 +61,9 @@ function ConfirmDialog({ title, text, ok, cancel = "Huỷ", tone = "primary", ic
               {title}
             </h2>
           </div>
-          <button type="button" className="btn-icon -mt-1 -mr-2 text-muted hover:text-foreground" aria-label="Đóng" onClick={() => onDone(false)}>
+          <IconButton className="-mt-1 -mr-2 text-muted hover:text-foreground" aria-label="Đóng" onClick={() => onDone(false)}>
             <X className="size-5" />
-          </button>
+          </IconButton>
         </div>
         {text && (
           <div id="confirm-text" className="dialog-body text-muted">
@@ -70,12 +71,10 @@ function ConfirmDialog({ title, text, ok, cancel = "Huỷ", tone = "primary", ic
           </div>
         )}
         <div className="dialog-actions border-t border-line pt-3">
-          <button type="button" className="btn" onClick={() => onDone(false)}>
-            {cancel}
-          </button>
-          <button type="button" className={`btn ${tone === "red" ? "btn-red" : "btn-primary"}`} onClick={() => onDone(true)}>
+          <Button onClick={() => onDone(false)}>{cancel}</Button>
+          <Button variant={tone} onClick={() => onDone(true)}>
             {ok}
-          </button>
+          </Button>
         </div>
       </div>
     </div>,

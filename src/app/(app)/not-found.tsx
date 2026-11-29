@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, BookMarked, Car, GraduationCap, Landmark, Languages } from "lucide-react";
 import Mascot from "@/components/Mascot";
+import { ButtonLink } from "@/components/ui/Button";
 
 const PLACES = [
   { href: "/tieng-duc", label: "Tiếng Đức – bài học video", icon: Languages },
@@ -35,9 +36,9 @@ export default function NotFound() {
             </li>
           ))}
         </ul>
-        <Link href="/" className="btn btn-primary max-sm:w-full sm:self-start">
+        <ButtonLink href="/" variant="primary" className="max-sm:w-full sm:self-start">
           Về trang chủ
-        </Link>
+        </ButtonLink>
       </div>
     </main>
   );
