@@ -20,6 +20,7 @@ export const buttonVariants = cva("btn", {
       default: "",
       primary: "btn-primary", // hành động chính (xanh lá)
       ink: "btn-ink", // nút đen/trắng tương phản cao
+      inverse: "btn-inverse", // nút trắng trên dải màu header
       soft: "btn-soft", // phụ, nền xanh nhạt
       ghost: "btn-ghost", // không viền, không nền
       amber: "btn-amber",

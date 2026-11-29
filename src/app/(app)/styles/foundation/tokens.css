@@ -101,8 +101,10 @@
   --on-sec: #ffffff;
 }
 
-/* Chế độ tối: Đen Obsidian & Trắng tinh khiết + Xanh lá Emerald sáng rõ */
-:root[data-theme="dark"] {
+/* Chế độ tối: Đen Obsidian & Trắng tinh khiết + Xanh lá Emerald sáng rõ.
+   .on-band dùng chung bộ token tối này cho header/tab con/footer (dải màu luôn tối), xem layout/shell.css */
+:root[data-theme="dark"],
+.on-band {
   color-scheme: dark;
   /* Thang bề mặt: nền (#09090B) → sidebar (#111113) → card (#141417) → card-2/hover (#1C1C21) */
   --background: #09090b;
@@ -181,8 +183,42 @@
   --on-sec: var(--on-accent);
 }
 
+/* Lái xe + Leben in DE: bản sắc "phòng thi" — xanh navy thay cho xanh lá.
+   Chỉ đổi màu nhấn; --ok (đúng) vẫn xanh lá, .theme-fahrschule tự giữ màu riêng. */
 [data-sec="laixe"],
-[data-sec="lid"],
+[data-sec="lid"] {
+  --accent: #1e40af;
+  --accent-dark: #1e3a8a;
+  --accent-text: #1e40af;
+  --accent-soft: #eef2fc;
+  --on-accent: #ffffff;
+  --link: #1e40af;
+  --link-soft: #eef2fc;
+  --on-link: #ffffff;
+  --sec: #1e3a8a;
+  --sec-dark: #172554;
+  --sec-soft: #eef2fc;
+  --sec-text: #1e40af;
+  --on-sec: #ffffff;
+}
+
+[data-theme="dark"] [data-sec="laixe"],
+[data-theme="dark"] [data-sec="lid"] {
+  --accent: #7ea3ff;
+  --accent-dark: #3b63d6;
+  --accent-text: #a8c0ff;
+  --accent-soft: #111a36;
+  --on-accent: #0a1330;
+  --link: #a8c0ff;
+  --link-soft: #111a36;
+  --on-link: #0a1330;
+  --sec: #7ea3ff;
+  --sec-dark: #3b63d6;
+  --sec-soft: #111a36;
+  --sec-text: #a8c0ff;
+  --on-sec: #0a1330;
+}
+
 [data-sec="ink"] {
   --sec: var(--foreground);
   --sec-dark: var(--foreground);
@@ -204,4 +240,39 @@
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
   --shadow-md: 0 6px 20px -4px rgb(0 0 0 / 0.55);
   --shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.72);
+}
+
+/* ═══════════ Dải khung trang (header · tab con · footer) theo khu vực ═══════════
+   Mặc định / Tiếng Đức: xanh lá đậm. Lái xe + LiD: navy (vạch nhấn vàng / cam phân biệt hai mục).
+   Khu vực đọc từ <main data-sec> của trang đang mở. */
+:root {
+  --band: #166534;
+  --band-deep: #135a2e;
+  --band-accent: #86efac;
+  --foot: #0e1411;
+}
+
+:root[data-theme="dark"] {
+  --band: #0f3d24;
+  --band-deep: #0b301c;
+  --foot: #0b2015;
+}
+
+:root:has(main[data-sec="laixe"], main[data-sec="lid"]) {
+  --background: #f3f5f9;
+  --band: #1e3a8a;
+  --band-deep: #1a3279;
+  --band-accent: #fcd34d;
+  --foot: #0c1122;
+}
+
+:root:has(main[data-sec="lid"]) {
+  --band-accent: #fdba74;
+}
+
+:root[data-theme="dark"]:has(main[data-sec="laixe"], main[data-sec="lid"]) {
+  --background: #08090d;
+  --band: #172554;
+  --band-deep: #121d45;
+  --foot: #0c1430;
 }

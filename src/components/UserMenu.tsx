@@ -27,7 +27,7 @@ export default async function UserMenu() {
         <LoginLink href="/login" className={buttonVariants({ variant: "ghost", size: "sm", className: "text-foreground" })}>
           Đăng nhập
         </LoginLink>
-        <ButtonLink href="/tieng-duc" variant="primary" size="sm" className="max-sm:hidden">
+        <ButtonLink href="/tieng-duc" variant="inverse" size="sm" className="max-sm:hidden">
           Bắt đầu học
         </ButtonLink>
       </div>

@@ -46,6 +46,7 @@
   }
 
   .btn-primary,
+  .btn-inverse,
   .btn-ink,
   .btn-amber,
   .btn-red,
@@ -60,6 +61,13 @@
     --fill: var(--accent-dark);
     --fill-hover: color-mix(in srgb, var(--accent-dark) 84%, #000);
     color: var(--on-accent);
+  }
+
+  /* Nút trắng nổi trên dải màu header (chữ = màu dải) */
+  .btn-inverse {
+    --fill: #ffffff;
+    --fill-hover: color-mix(in srgb, #ffffff 86%, var(--band));
+    color: var(--band);
   }
 
   .theme-fahrschule .btn-primary {
@@ -101,6 +109,7 @@
   @media (hover: hover) {
 
     .btn-primary:hover:not(:disabled),
+    .btn-inverse:hover:not(:disabled),
     .btn-ink:hover:not(:disabled),
     .btn-amber:hover:not(:disabled),
     .btn-red:hover:not(:disabled),
@@ -127,7 +136,7 @@
   /* Nền tối: nút chính xanh lá #22C55E + chữ tối đạt AAA; nút đỏ/ghi âm dùng bậc đậm để chữ trắng ≥ 4.5:1 */
   [data-theme="dark"] :where(.btn-primary:not(.theme-fahrschule, .theme-fahrschule *)) {
     --fill: var(--accent);
-    --fill-hover: #34d374;
+    --fill-hover: color-mix(in srgb, var(--accent) 84%, #fff);
     color: var(--on-accent);
   }
 

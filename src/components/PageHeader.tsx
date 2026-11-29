@@ -49,7 +49,9 @@ export default function PageHeader({
               className={`mt-0.5 inline-flex shrink-0 items-center justify-center rounded-xl border ${
                 sec === "de" || sec === "dub"
                   ? "border-accent/25 bg-accent-soft text-accent-text"
-                  : "border-line bg-card text-foreground shadow-[var(--shadow-xs)]"
+                  : sec === "laixe" || sec === "lid"
+                    ? "border-transparent bg-accent text-on-accent shadow-[var(--shadow-xs)]"
+                    : "border-line bg-card text-foreground shadow-[var(--shadow-xs)]"
               } ${compact ? "size-9" : "size-10 sm:size-11"}`}
               aria-hidden
             >

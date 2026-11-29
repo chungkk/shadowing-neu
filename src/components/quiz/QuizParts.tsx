@@ -121,7 +121,7 @@ export function BigCard({
     <Link
       href={href}
       className={`group card card-link flex flex-col gap-4 p-5 sm:p-6 ${
-        primary ? "border-accent/45 bg-accent-soft/45" : ""
+        primary ? "on-band border-transparent bg-[var(--band)] shadow-[var(--shadow-sm)] hover:bg-[var(--band-deep)]" : ""
       }`}
     >
       <div className="flex items-start justify-between gap-3">

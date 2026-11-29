@@ -1,4 +1,44 @@
-/* KHUNG TRANG: lề thanh chia sẻ, ẩn bottom-nav ở màn học/thi, .pb-safe. */
+/* KHUNG TRANG: dải màu header/tab con/footer (.on-band), lề thanh chia sẻ, ẩn bottom-nav ở màn học/thi, .pb-safe. */
+
+/* Dải màu luôn tối: kế thừa bộ token tối (tokens.css), bề mặt trong suốt trên nền dải,
+   màu nhấn = vạch nhấn của khu vực. Popover mở từ header cũng theo giao diện tối. */
+.on-band {
+  --foreground: #ffffff;
+  --muted: rgb(255 255 255 / 0.78);
+  --line: rgb(255 255 255 / 0.14);
+  --border: rgb(255 255 255 / 0.22);
+  --card: rgb(255 255 255 / 0.1);
+  --card-2: rgb(255 255 255 / 0.14);
+  --card-hover: rgb(255 255 255 / 0.14);
+  --accent: var(--band-accent);
+  --accent-text: var(--band-accent);
+  --accent-soft: rgb(255 255 255 / 0.1);
+  --link: var(--band-accent);
+  color: var(--foreground);
+}
+
+.on-band .popover {
+  --card-2: rgb(255 255 255 / 0.07);
+  --card-hover: rgb(255 255 255 / 0.07);
+  --accent-soft: rgb(255 255 255 / 0.08);
+}
+
+.site-header {
+  background-color: var(--band);
+}
+
+.site-subnav {
+  background-color: var(--band-deep);
+}
+
+.site-footer {
+  background-color: var(--foot);
+}
+
+.on-band ::selection {
+  background: var(--band-accent);
+  color: #09090b;
+}
 
 /* Thanh chia sẻ đang mở (máy tính): chừa lề phải */
 @media (min-width: 48rem) and (max-width: 87.99rem) {

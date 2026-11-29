@@ -124,7 +124,7 @@ export default function Sidebar({ user, due = 0 }: { user: NavUser | null; due?:
             className={`relative flex min-w-14 flex-1 flex-col items-center justify-center gap-1 px-1 transition-colors ${active ? "text-foreground" : "text-muted active:text-foreground"
               }`}
           >
-            {active && <span className="absolute top-0 h-0.5 w-6 rounded-full bg-accent" aria-hidden />}
+            {active && <span className="absolute top-0 h-[3px] w-7 rounded-b-full bg-[var(--band)]" aria-hidden />}
             <it.icon className="size-5" />
             <span className={`text-[11px] leading-none ${active ? "font-semibold" : "font-medium"}`}>{it.short ?? it.label}</span>
             {it.href === REVIEW.href && <DueBadge due={due} className="absolute top-1.5 left-1/2 ml-1" />}
@@ -180,7 +180,7 @@ export function HeaderNavFrame({ current }: { current?: string }) {
             key={it.href}
             href={it.href}
             aria-current={on ? "page" : undefined}
-            className={`relative flex items-center text-sm transition-colors duration-150 after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-full after:transition-colors ${on
+            className={`relative flex items-center text-sm transition-colors duration-150 after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:rounded-t-full after:transition-colors ${on
               ? "font-semibold text-foreground after:bg-accent"
               : "font-medium text-muted after:bg-transparent hover:text-foreground"
               }`}
@@ -357,7 +357,7 @@ export function DeutschSubnav() {
 
   if (!sec) return null;
   return (
-    <div className="border-b border-line">
+    <div className="site-subnav on-band">
       <nav
         aria-label={label}
         className="mx-auto flex h-11 w-full max-w-6xl items-stretch gap-5 overflow-x-auto px-4 [scrollbar-width:none] md:px-6 [&::-webkit-scrollbar]:hidden"
@@ -370,7 +370,7 @@ export function DeutschSubnav() {
               href={it.href}
               aria-current={on ? "page" : undefined}
               className={`relative flex shrink-0 items-center text-[13px] whitespace-nowrap transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full ${on
-                ? "font-semibold text-foreground after:bg-foreground"
+                ? "font-semibold text-foreground after:bg-accent"
                 : "font-medium text-muted after:bg-transparent hover:text-foreground"
                 }`}
             >

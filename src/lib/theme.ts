@@ -16,11 +16,11 @@ export const DEFAULT_THEME: Theme = FORCE_DARK ? "dark" : "light";
 /** Thứ tự khi bấm nút đổi giao diện */
 export const THEME_NEXT: Record<Theme, Theme> = { dark: "light", light: "dark" };
 
-/** Màu thanh trình duyệt trên điện thoại, khớp --sidebar của từng giao diện */
+/** Màu thanh trình duyệt trên điện thoại, khớp dải header (--band) mặc định của từng giao diện */
 export const THEME_COLOR: Record<Theme, string> =
   SEASONAL_THEME === "noel"
     ? { light: "#faf9f6", dark: "#060607" }
-    : { light: "#ffffff", dark: "#09090b" };
+    : { light: "#166534", dark: "#0f3d24" };
 
 /** Chạy trong <head> trước khi vẽ trang để tránh chớp sai giao diện khi tải */
 export const THEME_INIT_SCRIPT = FORCE_DARK
