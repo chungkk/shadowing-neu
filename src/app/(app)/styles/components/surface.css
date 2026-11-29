@@ -1,0 +1,121 @@
+/* THÀNH PHẦN · Bề mặt: .card .tile .surface .hero + lớp tương thích cũ (.cover .nhan .sticker). */
+
+@layer components {
+  /* ───── Bề mặt tối giản ─────
+     .card    khung nội dung chính (p-4, bo 14px, viền 1px)
+     .sticker alias giữ tương thích (khung viền 1px không padding — sẽ dọn dần về .card p-0)
+     .tile    ô phụ trong lưới / danh sách (p-3, bo 10px)
+     .surface nền xám dịu bên trong trang / khối phụ
+     .hero    nền nhấn cực nhẹ theo khu vực */
+  .sticker,
+  .card,
+  .tile {
+    background-color: var(--card);
+    border: 1px solid var(--line);
+  }
+
+  /* Nền tối: phân tầng bằng màu bề mặt và viền mảnh */
+  [data-theme="dark"] :where(.sticker, .card, .tile) {
+    box-shadow: none;
+  }
+
+  .sticker,
+  .card {
+    border-radius: var(--radius-lg);
+  }
+
+  .card {
+    padding: 1rem;
+  }
+
+  .tile {
+    border-radius: var(--radius);
+    padding: 0.75rem;
+  }
+
+  .surface {
+    background-color: var(--card-2);
+    border-radius: var(--radius);
+    padding: 0.75rem;
+  }
+
+  .sticker-link,
+  .card-link {
+    transition:
+      transform var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-fast) var(--ease-out),
+      border-color var(--dur-fast) var(--ease-out),
+      background-color var(--dur-fast);
+  }
+
+  @media (hover: hover) {
+
+    .sticker-link:hover,
+    .card-link:hover {
+      border-color: var(--line-strong);
+      box-shadow: var(--shadow-sm);
+    }
+  }
+
+  @media (hover: hover) {
+    [data-theme="dark"] :where(.sticker-link, .card-link):hover {
+      border-color: var(--line-strong);
+      background-color: var(--card-hover);
+      box-shadow: none;
+    }
+  }
+
+  .sticker-link:active,
+  .card-link:active {
+    transform: scale(0.995);
+    box-shadow: none;
+  }
+
+  .hero {
+    --hero: var(--sec);
+    position: relative;
+    overflow: hidden;
+    background-color: color-mix(in srgb, var(--hero) 6%, var(--card));
+    border-color: color-mix(in srgb, var(--hero) 22%, var(--line));
+  }
+
+  /* ───── Lớp tương thích tạm thời cho các trang Phase 3–5 (đã trung hòa tối giản, bỏ gáy vở & viền đôi) ───── */
+  .cover {
+    position: relative;
+    isolation: isolate;
+    background-color: var(--sec-soft);
+    color: var(--foreground);
+    border: 1px solid color-mix(in srgb, var(--sec) 22%, var(--line));
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+
+  .nhan {
+    position: relative;
+    background: var(--card);
+    color: var(--foreground);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 0.875rem 1.125rem;
+  }
+
+  .cover-tag {
+    @apply inline-flex items-center gap-1 rounded-md border border-line bg-card px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-foreground;
+  }
+
+  .nhan-sm {
+    padding: 0.5rem 0.75rem;
+  }
+
+  .nhan-line {
+    border-bottom: 1px solid var(--line);
+  }
+
+  .o-ly {
+    background-color: var(--card-2);
+  }
+
+  .highlight {
+    color: var(--accent-text);
+  }
+}

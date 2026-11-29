@@ -1,0 +1,94 @@
+/* THÀNH PHẦN · Linh vật (Mascot.tsx): .mascot-wow -cheer -think -sleep -sad -zzz. */
+
+@keyframes mascot-wow {
+
+  0%,
+  100% {
+    transform: none;
+  }
+
+  15% {
+    transform: translateY(-18%) scale(1.08);
+  }
+
+  30% {
+    transform: translateY(-18%) rotate(-10deg) scale(1.08);
+  }
+
+  45% {
+    transform: translateY(-18%) rotate(10deg) scale(1.08);
+  }
+
+  60% {
+    transform: translateY(-6%) rotate(-4deg);
+  }
+}
+
+@keyframes mascot-cheer {
+
+  0%,
+  100% {
+    transform: none;
+  }
+
+  40% {
+    transform: translateY(-22%) rotate(-6deg);
+  }
+
+  60% {
+    transform: translateY(-22%) rotate(6deg);
+  }
+}
+
+@keyframes mascot-zzz {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.7);
+  }
+
+  30% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(8px, -14px) scale(1.1);
+  }
+}
+
+.mascot-wow {
+  animation: mascot-wow 0.7s ease-out;
+}
+
+.mascot-cheer {
+  animation: mascot-cheer 0.7s ease-in-out infinite;
+}
+
+.mascot-think {
+  transform: rotate(-8deg);
+  transition: transform 0.3s;
+}
+
+.mascot-sleep {
+  transform: rotate(10deg) translateY(4%);
+  opacity: 0.75;
+  transition: transform 0.3s;
+}
+
+.mascot-sad {
+  transform: translateY(8%) scaleY(0.94);
+  filter: saturate(0.4);
+  transition: transform 0.3s;
+}
+
+.mascot-zzz {
+  animation: mascot-zzz 1.6s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot-wow,
+  .mascot-cheer,
+  .mascot-zzz {
+    animation: none;
+  }
+}

@@ -1,0 +1,131 @@
+/* CHUYỂN ĐỘNG dùng chung: keyframes, .rise-in .sheet-* .gap-bar .shake .page-loader. */
+
+/* ───── Keyframes dùng chung ───── */
+@keyframes shimmer {
+  from {
+    background-position: 120% 0;
+  }
+
+  to {
+    background-position: -120% 0;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 10px) scale(0.97);
+  }
+}
+
+.rise-in {
+  animation: rise-in 320ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 50ms);
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .rise-in,
+  .popover,
+  .toast,
+  .dialog,
+  .dialog-backdrop {
+    animation: none;
+  }
+}
+
+.gap-bar {
+  width: 0;
+  animation-name: fill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes fill {
+  to {
+    width: 100%;
+  }
+}
+
+.sheet-fade {
+  animation: sheet-fade 150ms ease-out;
+}
+
+.sheet-up {
+  animation: sheet-up 240ms var(--ease-out);
+}
+
+@keyframes sheet-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(24%);
+    opacity: 0;
+  }
+}
+
+@media (min-width: 48rem) {
+  .sheet-up {
+    animation-name: sheet-pop;
+  }
+}
+
+@keyframes sheet-pop {
+  from {
+    transform: translateY(10px) scale(0.98);
+    opacity: 0;
+  }
+}
+
+/* ───── Hiệu ứng nhỏ (rung khi sai, loading) ───── */
+.shake {
+  animation: shake 300ms;
+}
+
+@keyframes shake {
+  25% {
+    transform: translateX(-6px);
+  }
+
+  75% {
+    transform: translateX(6px);
+  }
+}
+
+.page-loader {
+  animation: page-loader-in 200ms ease-out 250ms backwards;
+}
+
+@keyframes page-loader-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-loader,
+  .shake,
+  .sheet-fade,
+  .sheet-up {
+    animation: none;
+  }
+}

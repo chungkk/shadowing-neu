@@ -1,0 +1,84 @@
+/* THÀNH PHẦN · Thông báo: .toast-* .alert-*. */
+
+@layer components {
+  .toast {
+    @apply fixed left-1/2 z-[60] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2.5 px-4 py-2.5 text-sm font-semibold;
+    bottom: calc(5rem + env(safe-area-inset-bottom));
+    color: var(--background);
+    background-color: var(--foreground);
+    border: 1px solid color-mix(in srgb, var(--background) 16%, transparent);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-lg);
+    animation: toast-in 240ms var(--ease-out);
+  }
+
+  @media (min-width: 48rem) {
+    .toast {
+      bottom: 1.5rem;
+    }
+  }
+
+  .toast-ok {
+    color: #fff;
+    background-color: var(--ok-dark);
+    border-color: color-mix(in srgb, #fff 16%, transparent);
+  }
+
+  [data-theme="dark"] .toast-ok {
+    background-color: #15803d;
+  }
+
+  .toast-err {
+    color: #fff;
+    background-color: var(--red-dark);
+    border-color: color-mix(in srgb, #fff 16%, transparent);
+  }
+
+  .toast-warn {
+    color: #09090b;
+    background-color: #fbbf24;
+    border-color: color-mix(in srgb, #09090b 14%, transparent);
+  }
+
+  .toast-info {
+    color: var(--background);
+    background-color: var(--foreground);
+    border-color: var(--accent);
+  }
+
+  .alert {
+    @apply flex items-start gap-2.5 px-3.5 py-3 text-sm leading-relaxed;
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--line-strong);
+    background-color: var(--card-2);
+  }
+
+  .alert-ok {
+    color: var(--ok-text);
+    border-color: color-mix(in srgb, var(--ok) 25%, var(--line));
+    border-left-color: var(--ok);
+    background-color: var(--ok-soft);
+  }
+
+  .alert-warn {
+    color: var(--amber);
+    border-color: color-mix(in srgb, var(--gold) 35%, var(--line));
+    border-left-color: var(--gold);
+    background-color: var(--gold-soft);
+  }
+
+  .alert-err {
+    color: var(--red-400);
+    border-color: color-mix(in srgb, var(--red) 28%, var(--line));
+    border-left-color: var(--red);
+    background-color: var(--red-soft);
+  }
+
+  .alert-info {
+    color: var(--foreground);
+    border-color: var(--border);
+    border-left-color: var(--foreground);
+    background-color: var(--card-2);
+  }
+}

@@ -1,0 +1,31 @@
+/* MÀN · Bảng xếp hạng (/leaderboard): .g-rank-*. */
+
+@layer components {
+  /* ───── Bảng xếp hạng (Podium đơn sắc + xanh lá) ───── */
+  .g-rank {
+    @apply flex size-8 shrink-0 items-center justify-center rounded-lg font-mono text-sm font-bold tabular-nums;
+  }
+
+  .g-rank-1 {
+    background-color: var(--foreground);
+    color: var(--background);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+
+  .g-rank-2 {
+    background-color: var(--card-2);
+    color: var(--foreground);
+    border: 1px solid var(--line-strong);
+  }
+
+  .g-rank-3 {
+    background-color: var(--accent-soft);
+    color: var(--accent-text);
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+
+  .g-rank-me {
+    background-color: var(--accent-soft);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+}

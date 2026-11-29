@@ -3,7 +3,7 @@
 Phong cách: **Trắng & Đen tối giản, sắc nét, pha xanh lá Emerald** — lấy cảm hứng từ độ tinh xảo của Linear, sự rõ ràng của Notion và sự thân thiện của Duolingo.
 Người dùng là người Việt đang học tiếng Đức, ôn thi bằng lái (Führerschein) và ôn thi nhập tịch (Leben in Deutschland) — cần độ tương phản chữ cao nhất trên cả điện thoại và máy tính.
 
-Code thật: `src/app/(app)/globals.css` (token + primitive), `src/lib/theme.ts` (Sáng mặc định · Đổi Tối qua `ThemeToggle`), `src/components/PageHeader.tsx`, `src/components/Sidebar.tsx`.
+Code thật: `src/app/(app)/styles/` (token · thành phần · từng màn — quy tắc sửa ở `styles/README.md`; `globals.css` chỉ import), `src/lib/theme.ts` (Sáng mặc định · Đổi Tối qua `ThemeToggle`), `src/components/PageHeader.tsx`, `src/components/Sidebar.tsx`.
 
 ---
 

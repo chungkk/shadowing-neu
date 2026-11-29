@@ -1,0 +1,49 @@
+/* CHỦ ĐỀ · .theme-fahrschule — màn làm câu hỏi Lái xe luôn sáng, mô phỏng phần mềm thi thật. Chỉ ghi đè token. */
+
+/* Màn làm câu hỏi Lái xe: bảo toàn tinh thần phần mềm thi lý thuyết thật (luôn sáng, rõ) */
+.theme-fahrschule,
+[data-theme="dark"] .theme-fahrschule {
+  color-scheme: light;
+  --background: #f2f7f3;
+  --sidebar: #e6f0e8;
+  --foreground: #091710;
+  --ink: #b9d4c2;
+  --line: #cfe0d4;
+  --line-strong: #4a7360;
+  --card: #ffffff;
+  --card-2: #e3efe6;
+  --card-hover: #f3f9f5;
+  --raised: #ffffff;
+  --border: #b6d1be;
+  --muted: #3b5a4b;
+  --link: #15803d;
+  --link-soft: #ecfdf5;
+  --on-link: #ffffff;
+  --accent: #15803d;
+  --accent-dark: #166534;
+  --accent-text: #15803d;
+  --accent-soft: #ecfdf5;
+  --on-accent: #ffffff;
+  --ok: #16a34a;
+  --ok-dark: #15803d;
+  --ok-soft: #dcfce7;
+  --ok-text: #15803d;
+  --amber: #92400e;
+  --amber-dark: #78350f;
+  --gold: #d97706;
+  --gold-dark: #b45309;
+  --gold-soft: #fef3c7;
+  --coral-soft: #ffedd5;
+  --coral-text: #9a3412;
+  --grape-soft: #f3e8ff;
+  --grape-text: #6b21a8;
+  --gem: #047857;
+  --gem-soft: #ecfdf5;
+  --red: #dc2626;
+  --red-dark: #b91c1c;
+  --red-soft: #fef2f2;
+  --red-400: #b91c1c;
+  --red-300: #b91c1c;
+  --shadow-color: 9 23 16;
+  color: var(--foreground);
+}

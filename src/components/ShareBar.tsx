@@ -53,7 +53,7 @@ const round = "flex size-10 cursor-pointer items-center justify-center rounded-f
 
 /**
  * Thanh chia sẻ nổi ở mép phải (máy tính): nút chia sẻ của hệ điều hành, các mạng xã hội, chép link, thu gọn.
- * Đang mở → body có [data-share-open] → nội dung chừa lề phải (globals.css) để thanh không che.
+ * Đang mở → body có [data-share-open] → nội dung chừa lề phải (styles/layout/shell.css) để thanh không che.
  */
 export default function ShareBar() {
   const pathname = usePathname();

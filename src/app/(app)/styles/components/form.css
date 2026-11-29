@@ -1,0 +1,96 @@
+/* THÀNH PHẦN · Ô nhập: .input .input-group .field .check. */
+
+@layer components {
+  /* ───── Ô nhập ───── */
+  .input {
+    @apply min-h-10 px-3.5 py-2 text-base text-foreground outline-none placeholder:text-muted md:text-sm;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background-color: var(--card);
+    transition:
+      border-color var(--dur-fast),
+      box-shadow var(--dur-fast);
+  }
+
+  .input:hover:not(:disabled):not(:focus) {
+    border-color: var(--line-strong);
+  }
+
+  .input:focus,
+  .input:focus-visible {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+
+  .input[aria-invalid="true"] {
+    border-color: var(--red);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--red) 14%, transparent);
+  }
+
+  .input:disabled {
+    @apply cursor-not-allowed opacity-70;
+    background-color: var(--card-2);
+  }
+
+  .input-group {
+    @apply flex min-h-10 items-center gap-2 px-3.5 text-base text-muted md:text-sm;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background-color: var(--card);
+    transition:
+      border-color var(--dur-fast),
+      box-shadow var(--dur-fast);
+  }
+
+  /* Nền tối: ô nhập lõm xuống để nhận diện rõ vùng gõ */
+  [data-theme="dark"] :where(.input, .input-group) {
+    background-color: var(--sidebar);
+  }
+
+  .input-group:hover:not(:focus-within) {
+    border-color: var(--line-strong);
+  }
+
+  .input-group:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+
+  .input-group>input {
+    @apply min-w-0 flex-1 bg-transparent py-2 text-foreground outline-none placeholder:text-muted;
+  }
+
+  .field {
+    @apply flex flex-col gap-1.5 text-sm font-medium text-foreground;
+  }
+
+  .field-hint {
+    @apply text-xs text-muted;
+  }
+
+  .field-error {
+    @apply text-xs font-medium text-red-400;
+  }
+
+  .field select {
+    @apply min-h-10 px-3 py-2 text-base font-normal text-foreground md:text-sm;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background-color: var(--card);
+  }
+
+  .field select:focus-visible {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+
+  .check {
+    @apply flex cursor-pointer items-center gap-2;
+  }
+
+  .check input {
+    @apply size-4 accent-accent;
+  }
+}

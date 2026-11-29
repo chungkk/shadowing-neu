@@ -1,0 +1,207 @@
+/* NỀN TẢNG · Token màu, bo góc, chuyển động, bóng — sáng / tối / màu khu vực (data-sec). Chỉ khai báo biến, không style thành phần. */
+
+/* ═══════════════════ HalloVN · Monochrome Editorial + Emerald Green ═══════════════════
+   Trắng & Đen tối giản, sắc nét, pha xanh lá Emerald cho thương hiệu và điểm nhấn hành động.
+   Xem DESIGN.md để biết đầy đủ quy ước màu, chữ, bề mặt và thành phần.
+
+   MÀU THEO NGHĨA — mỗi màu một việc, không trùng ngữ nghĩa:
+   · trắng / đen (ink)    = nền tảng thị giác chủ đạo, phân tầng bằng sắc độ và viền mảnh
+   · xanh lá (accent/ok)  = thương hiệu HalloVN, nút chính, link, focus, tiến độ, ĐÚNG/hoàn thành
+   · hổ phách (gold)      = nhãn hạng bằng lái, cảnh báo nhẹ, chuỗi ngày
+   · cam đất (coral)      = nhãn Leben in Deutschland, nút ghi âm
+   · tím chàm (grape)     = trình độ C1–C2, cách Akkusativ
+   · đỏ (red)             = SAI / xóa / lỗi / đang ghi âm
+   · ngọc bích (gem)      = kim cương kiếm từ học tập */
+:root {
+  color-scheme: light;
+  /* Bề mặt & mực trung tính (Trắng – Đen) */
+  --background: #fafafa;
+  --sidebar: #ffffff;
+  --foreground: #09090b;
+  --ink: #d4d4d8;
+  --ink-strong: #09090b;
+  --line: #e4e4e7;
+  --line-strong: #a1a1aa;
+  --card: #ffffff;
+  --card-hover: #f4f4f5;
+  --card-2: #f4f4f5;
+  /* Bề mặt lớp nổi (popover, dialog) */
+  --raised: #ffffff;
+  --border: #d4d4d8;
+  --muted: #52525b;
+  /* Thương hiệu & điểm nhấn chính: Xanh lá Emerald */
+  --accent: #16a34a;
+  --accent-dark: #15803d;
+  --accent-text: #15803d;
+  --accent-soft: #ecfdf5;
+  --on-accent: #ffffff;
+  --link: #15803d;
+  --link-soft: #ecfdf5;
+  --on-link: #ffffff;
+  /* Hổ phách: nhãn Lái xe & cảnh báo nhẹ */
+  --gold: #d97706;
+  --gold-dark: #b45309;
+  --gold-soft: #fefce8;
+  --amber: #92400e;
+  --amber-dark: #78350f;
+  /* Cam đất: nhãn LiD & ghi âm */
+  --coral: #ea580c;
+  --coral-dark: #c2410c;
+  --coral-soft: #fff7ed;
+  --coral-text: #c2410c;
+  /* Tím chàm: nhãn trình độ C & ngữ pháp */
+  --grape: #7c3aed;
+  --grape-dark: #6d28d9;
+  --grape-soft: #f5f3ff;
+  --grape-text: #6d28d9;
+  /* Trạng thái đúng / sai */
+  --ok: #16a34a;
+  --ok-dark: #15803d;
+  --ok-soft: #ecfdf5;
+  --ok-text: #15803d;
+  --red: #dc2626;
+  --red-dark: #b91c1c;
+  --red-soft: #fef2f2;
+  --red-400: #b91c1c;
+  --red-300: #dc2626;
+  /* Kim cương & cụm từ */
+  --gem: #059669;
+  --gem-dark: #047857;
+  --gem-soft: #ecfdf5;
+  --phrase: #0f766e;
+  /* Màu dịu cho bước học trong transcript */
+  --aqua: #ecfdf5;
+  /* nghe */
+  --candy: #f4f4f5;
+  /* nói */
+  --candy-dark: #d4d4d8;
+  --sun: #fefce8;
+  /* chép chính tả */
+  --leaf: #dcfce7;
+  /* đúng / so sánh */
+  --stripe: #ffffff;
+  /* Bóng nhẹ cho lớp nổi thật sự */
+  --shadow-color: 9 9 11;
+  --board: var(--card-2);
+  --cell: var(--card);
+  /* Bo góc gọn, kỷ luật */
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.22, 1.15, 0.36, 1);
+  --dur-fast: 140ms;
+  --dur: 200ms;
+  /* Màu nhận diện khu vực hiện tại (đổi qua data-sec) */
+  --sec: var(--accent);
+  --sec-dark: var(--accent-dark);
+  --sec-soft: var(--accent-soft);
+  --sec-text: var(--accent-text);
+  --on-sec: #ffffff;
+}
+
+/* Chế độ tối: Đen Obsidian & Trắng tinh khiết + Xanh lá Emerald sáng rõ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  /* Thang bề mặt: nền (#09090B) → sidebar (#111113) → card (#141417) → card-2/hover (#1C1C21) */
+  --background: #09090b;
+  --sidebar: #111113;
+  --foreground: #fafafa;
+  --ink: #27272a;
+  --ink-strong: #fafafa;
+  --line: #27272a;
+  --line-strong: #52525b;
+  --card: #141417;
+  --card-hover: #1c1c21;
+  --card-2: #1c1c21;
+  --raised: #18181c;
+  --border: #2e2e35;
+  --muted: #a1a1aa;
+  /* Nhấn chính: Xanh lá Emerald #22C55E — chữ tối đạt AAA */
+  --accent: #22c55e;
+  --accent-dark: #16a34a;
+  --accent-text: #4ade80;
+  --accent-soft: #092616;
+  --on-accent: #052010;
+  /* Link & focus: xanh lá sáng dễ đọc trên nền đen */
+  --link: #4ade80;
+  --link-soft: #092616;
+  --on-link: #052010;
+  /* Hổ phách: nhãn Lái xe & cảnh báo nhẹ */
+  --gold: #fbbf24;
+  --gold-dark: #d97706;
+  --gold-soft: #261d0a;
+  --amber: #fcd34d;
+  --amber-dark: #fde68a;
+  /* Cam đất: nhãn LiD & ghi âm */
+  --coral: #fb923c;
+  --coral-dark: #ea580c;
+  --coral-soft: #28170d;
+  --coral-text: #fdba74;
+  /* Tím dịu: C1–C2 & ngữ pháp */
+  --grape: #a78bfa;
+  --grape-dark: #7c3aed;
+  --grape-soft: #1d1633;
+  --grape-text: #c4b5fd;
+  /* Trạng thái đúng / hoàn thành */
+  --ok: #22c55e;
+  --ok-dark: #16a34a;
+  --ok-soft: #092616;
+  --ok-text: #4ade80;
+  /* Trạng thái sai / nguy hiểm */
+  --red: #f87171;
+  --red-dark: #dc2626;
+  --red-soft: #2a1215;
+  --red-400: #f87171;
+  --red-300: #fca5a5;
+  /* Kim cương & cụm từ */
+  --gem: #34d399;
+  --gem-dark: #10b981;
+  --gem-soft: #09261b;
+  --phrase: #2dd4bf;
+  /* Màu nền dịu cho từng bước học trong transcript */
+  --aqua: #092417;
+  --candy: #1f1f24;
+  --candy-dark: #3f3f46;
+  --sun: #241e0d;
+  --leaf: #092616;
+  --stripe: #141417;
+  --shadow-color: 0 0 0;
+  scrollbar-color: #2e2e35 #111113;
+}
+
+/* Màu nhận diện theo khu vực: nhất quán Trắng–Đen–Xanh lá */
+[data-sec="de"],
+[data-sec="dub"] {
+  --sec: var(--accent);
+  --sec-dark: var(--accent-dark);
+  --sec-soft: var(--accent-soft);
+  --sec-text: var(--accent-text);
+  --on-sec: var(--on-accent);
+}
+
+[data-sec="laixe"],
+[data-sec="lid"],
+[data-sec="ink"] {
+  --sec: var(--foreground);
+  --sec-dark: var(--foreground);
+  --sec-soft: var(--card-2);
+  --sec-text: var(--foreground);
+  --on-sec: var(--background);
+}
+
+/* Bóng tinh tế cho lớp nổi */
+:root,
+.theme-fahrschule {
+  --shadow-xs: 0 1px 2px rgb(var(--shadow-color) / 0.05);
+  --shadow-sm: 0 1px 2px rgb(var(--shadow-color) / 0.04), 0 4px 12px -3px rgb(var(--shadow-color) / 0.07);
+  --shadow-md: 0 2px 6px rgb(var(--shadow-color) / 0.05), 0 12px 28px -8px rgb(var(--shadow-color) / 0.14);
+  --shadow-lg: 0 4px 14px rgb(var(--shadow-color) / 0.08), 0 24px 48px -14px rgb(var(--shadow-color) / 0.22);
+}
+
+[data-theme="dark"] {
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-md: 0 6px 20px -4px rgb(0 0 0 / 0.55);
+  --shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.72);
+}

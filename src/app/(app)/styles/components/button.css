@@ -1,0 +1,222 @@
+/* THÀNH PHẦN · Nút: .btn + biến thể (-primary -ink -soft -ghost -red -record…), kích cỡ (-sm -lg -block -icon), .hit-44. */
+
+@layer components {
+  /* ───── Nút ───── */
+  .btn {
+    @apply inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 px-4 py-2 text-sm font-semibold whitespace-nowrap text-foreground select-none;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background-color: var(--card);
+    box-shadow: var(--shadow-xs);
+    transition:
+      transform var(--dur-fast) var(--ease-out),
+      background-color var(--dur-fast),
+      border-color var(--dur-fast),
+      color var(--dur-fast),
+      box-shadow var(--dur-fast);
+  }
+
+  .btn>svg {
+    transition: transform var(--dur) var(--ease-out);
+  }
+
+  @media (hover: hover) {
+    .btn:hover:not(:disabled) {
+      border-color: color-mix(in srgb, var(--foreground) 25%, var(--border));
+      background-color: var(--card-2);
+    }
+
+    .btn:hover:not(:disabled)>svg.lucide-arrow-right:last-child,
+    .btn:hover:not(:disabled)>svg.lucide-chevron-right:last-child {
+      transform: translateX(2px);
+    }
+  }
+
+  .btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  .btn:disabled,
+  .btn[aria-disabled="true"] {
+    @apply cursor-not-allowed text-muted opacity-60;
+    transform: none;
+    border-color: var(--line);
+    background-color: var(--card-2);
+    box-shadow: none;
+  }
+
+  .btn-primary,
+  .btn-ink,
+  .btn-amber,
+  .btn-red,
+  .btn-record,
+  .btn-recording {
+    @apply font-semibold;
+    border-color: transparent;
+    background-color: var(--fill);
+  }
+
+  .btn-primary {
+    --fill: var(--accent-dark);
+    --fill-hover: color-mix(in srgb, var(--accent-dark) 84%, #000);
+    color: var(--on-accent);
+  }
+
+  .theme-fahrschule .btn-primary {
+    --fill: var(--accent);
+    --fill-hover: var(--accent-dark);
+  }
+
+  .btn-ink {
+    --fill: var(--foreground);
+    --fill-hover: color-mix(in srgb, var(--foreground) 86%, var(--background));
+    color: var(--background);
+  }
+
+  .btn-amber {
+    --fill: var(--gold);
+    --fill-hover: var(--gold-dark);
+    color: #09090b;
+  }
+
+  .btn-red {
+    --fill: var(--red);
+    --fill-hover: var(--red-dark);
+    color: #fff;
+  }
+
+  .btn-record {
+    --fill: var(--coral-dark);
+    --fill-hover: color-mix(in srgb, var(--coral-dark) 82%, #000);
+    color: #fff;
+  }
+
+  .btn-recording {
+    --fill: var(--red);
+    --fill-hover: var(--red);
+    color: #fff;
+    animation: rec-ring 1.4s ease-out infinite;
+  }
+
+  @media (hover: hover) {
+
+    .btn-primary:hover:not(:disabled),
+    .btn-ink:hover:not(:disabled),
+    .btn-amber:hover:not(:disabled),
+    .btn-red:hover:not(:disabled),
+    .btn-record:hover:not(:disabled) {
+      border-color: transparent;
+      background-color: var(--fill-hover);
+    }
+  }
+
+  .btn-soft {
+    @apply font-semibold text-accent-text;
+    border-color: color-mix(in srgb, var(--accent) 20%, transparent);
+    background-color: var(--accent-soft);
+    box-shadow: none;
+  }
+
+  @media (hover: hover) {
+    .btn-soft:hover:not(:disabled) {
+      border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+      background-color: color-mix(in srgb, var(--accent) 14%, var(--accent-soft));
+    }
+  }
+
+  /* Nền tối: nút chính xanh lá #22C55E + chữ tối đạt AAA; nút đỏ/ghi âm dùng bậc đậm để chữ trắng ≥ 4.5:1 */
+  [data-theme="dark"] :where(.btn-primary:not(.theme-fahrschule, .theme-fahrschule *)) {
+    --fill: var(--accent);
+    --fill-hover: #34d374;
+    color: var(--on-accent);
+  }
+
+  [data-theme="dark"] :where(.btn-red) {
+    --fill: var(--red-dark);
+    --fill-hover: #b91c1c;
+  }
+
+  [data-theme="dark"] :where(.btn-record) {
+    --fill: #c2410c;
+    --fill-hover: #9a3412;
+  }
+
+  [data-theme="dark"] :where(.btn-recording) {
+    --fill: var(--red-dark);
+    --fill-hover: var(--red-dark);
+  }
+
+  .btn-ghost {
+    border-color: transparent;
+    background-color: transparent;
+    box-shadow: none;
+  }
+
+  @media (hover: hover) {
+    .btn-ghost:hover:not(:disabled) {
+      border-color: transparent;
+      background-color: color-mix(in srgb, var(--foreground) 6%, transparent);
+    }
+  }
+
+  @keyframes rec-ring {
+    0% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--red) 45%, transparent);
+    }
+
+    100% {
+      box-shadow: 0 0 0 10px transparent;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .btn-recording {
+      animation: none;
+    }
+  }
+
+  .btn-sm {
+    @apply min-h-8 gap-1.5 px-3 py-1 text-xs;
+    border-radius: var(--radius-sm);
+  }
+
+  .btn-lg {
+    @apply min-h-11 px-5 py-2.5 text-[0.9375rem];
+  }
+
+  .btn-block {
+    @apply flex w-full;
+  }
+
+  .btn-icon {
+    @apply inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-foreground disabled:cursor-not-allowed disabled:opacity-40;
+    transition:
+      background-color var(--dur-fast),
+      transform var(--dur-fast) var(--ease-out);
+  }
+
+  @media (hover: hover) {
+    .btn-icon:hover:not(:disabled) {
+      background-color: color-mix(in srgb, var(--foreground) 6%, transparent);
+    }
+  }
+
+  .btn-icon:active:not(:disabled) {
+    transform: scale(0.94);
+  }
+
+  /* Vùng chạm ≥ 44px */
+  .hit-44 {
+    position: relative;
+  }
+
+  .hit-44::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}

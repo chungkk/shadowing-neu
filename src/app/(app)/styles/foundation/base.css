@@ -1,0 +1,64 @@
+/* NỀN TẢNG · Style thẻ HTML gốc (html, body, h1–h3, a, focus, selection). */
+
+html {
+  scroll-behavior: smooth;
+  scrollbar-color: color-mix(in srgb, var(--foreground) 20%, transparent) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  -webkit-tap-highlight-color: transparent;
+  text-rendering: optimizeLegibility;
+  caret-color: var(--accent);
+}
+
+button,
+a,
+label,
+select {
+  touch-action: manipulation;
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  /* Đảm bảo dấu chồng tiếng Việt (ệ, ồ, ử, ẫ) không bao giờ bị cắt */
+  :where(h1, h2, h3) {
+    line-height: 1.22;
+  }
+
+  a {
+    text-underline-offset: 0.2em;
+    text-decoration-thickness: 1.5px;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+    color: inherit;
+  }
+
+  ::placeholder {
+    color: color-mix(in srgb, var(--muted) 80%, transparent);
+  }
+}

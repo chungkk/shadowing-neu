@@ -1,4 +1,4 @@
-/* Area CSS: deutsch — Học tiếng Đức: chính tả (DictationPanel), bảng tra từ (WordPopup). */
+/* MÀN · Bài học › Chính tả (DictationPanel): .dict-*. */
 
 @layer components {
   /* ───── Chính tả ───── */
@@ -135,80 +135,63 @@
     background-color: color-mix(in srgb, var(--card) 96%, transparent);
     backdrop-filter: blur(8px);
   }
+}
 
-  /* ───── Bảng tra từ (WordPopup) ───── */
-  .word-sheet::before {
-    margin-top: 0.5rem;
-    margin-bottom: 0;
+.dict-win {
+  animation: dict-win 480ms var(--ease-spring) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+
+@keyframes dict-win {
+  0% {
+    transform: scale(1);
   }
-  .word-meta {
-    @apply flex flex-col gap-1.5 px-3 py-2.5;
-    border-radius: var(--radius);
-    border: 1px solid var(--line);
-    background-color: var(--card-2);
+
+  40% {
+    transform: translateY(-4px) scale(1.08);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent);
   }
-  .word-tip {
-    @apply flex flex-col gap-1.5 p-3;
-    border-radius: var(--radius);
-    border: 1px solid color-mix(in srgb, var(--gold) 32%, var(--line));
-    background-color: color-mix(in srgb, var(--gold-soft) 55%, var(--card));
+
+  100% {
+    transform: none;
   }
-  .word-example {
-    @apply -mx-2 flex cursor-pointer gap-2.5 rounded-xl px-2 py-2 text-left;
-    border: 1px solid transparent;
-    transition:
-      background-color var(--dur-fast),
-      border-color var(--dur-fast),
-      opacity var(--dur-fast);
+}
+
+.dict-stick {
+  animation: dict-stick 260ms var(--ease-spring);
+}
+
+@keyframes dict-stick {
+  from {
+    transform: scale(1.16);
   }
-  .word-example[data-source="video"] {
-    @apply mx-0 px-3 py-2.5;
-    border-color: var(--line);
-    background-color: var(--card-2);
-  }
-  .word-example[data-playing] {
-    border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
-    background-color: var(--accent-soft);
-  }
-  @media (hover: hover) {
-    .word-example:hover {
-      background-color: var(--card-2);
-    }
-    .word-example[data-source="video"]:hover {
-      border-color: var(--line-strong);
-    }
-    .word-example[data-playing]:hover {
-      background-color: var(--accent-soft);
-    }
-  }
-  .word-example:active {
-    opacity: 0.78;
-  }
-  .word-example:focus-visible,
-  .word-sense:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-  .word-sense {
-    @apply flex flex-col gap-1.5 p-3;
-    border-radius: var(--radius);
-    border: 1px solid var(--line);
-    background-color: var(--card);
-    transition:
-      border-color var(--dur-fast),
-      background-color var(--dur-fast);
-  }
-  .word-sense[data-current] {
-    border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
-    background-color: var(--accent-soft);
-  }
-  .word-sense[data-playing] {
-    border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
-    background-color: var(--accent-soft);
-  }
-  @media (hover: hover) {
-    button.word-sense:hover {
-      border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
-    }
+}
+
+.dict-bubble {
+  position: relative;
+}
+
+.dict-bubble::before {
+  content: "";
+  position: absolute;
+  left: -6px;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  background: var(--card);
+  border-left: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.dict-progress {
+  background: var(--accent);
+  transition: width 300ms var(--ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dict-win,
+  .dict-stick {
+    animation: none;
   }
 }

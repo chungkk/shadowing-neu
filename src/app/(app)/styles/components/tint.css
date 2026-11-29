@@ -1,0 +1,80 @@
+/* THÀNH PHẦN · Ô biểu tượng & tô màu: .icon-bubble .tint-* .sound-mark .candy-bar. */
+
+@layer components {
+  /* Thanh tải đơn sắc thay cho candy-bar */
+  .candy-stripe,
+  .candy-bar {
+    background: var(--accent);
+  }
+
+  .sound-mark {
+    @apply inline-flex h-[1em] shrink-0 items-center gap-[0.14em] pr-[0.2em];
+  }
+
+  .sound-mark i {
+    width: 0.2em;
+    border-radius: 99px;
+    background: var(--accent);
+  }
+
+  /* Ô biểu tượng */
+  .icon-bubble {
+    @apply inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-base;
+    background: var(--card-2);
+  }
+
+  .tint-accent {
+    background-color: var(--accent-soft);
+    color: var(--accent-text);
+  }
+
+  .tint-ok {
+    background-color: var(--ok-soft);
+    color: var(--ok-text);
+  }
+
+  .tint-gold {
+    background-color: var(--gold-soft);
+    color: var(--amber);
+  }
+
+  .tint-coral {
+    background-color: var(--coral-soft);
+    color: var(--coral-text);
+  }
+
+  .tint-grape {
+    background-color: var(--grape-soft);
+    color: var(--grape-text);
+  }
+
+  .tint-red {
+    background-color: var(--red-soft);
+    color: var(--red-400);
+  }
+
+  .tint-gem {
+    background-color: var(--gem-soft);
+    color: var(--gem);
+  }
+
+  .tint-link {
+    background-color: var(--link-soft);
+    color: var(--link);
+  }
+
+  .tint-candy {
+    background-color: var(--coral-soft);
+    color: var(--coral-text);
+  }
+
+  .tint-sec {
+    background-color: var(--sec-soft);
+    color: var(--sec-text);
+  }
+
+  .tint-muted {
+    background-color: var(--card-2);
+    color: var(--muted);
+  }
+}

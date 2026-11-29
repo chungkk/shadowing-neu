@@ -28,7 +28,7 @@ import Avatar, { type AvatarUser } from "./Avatar";
 
 type Item = { href: string; label: string; short?: string; icon: ComponentType<{ className?: string }> };
 
-/** Màu nhận diện khu vực (data-sec → --sec trong globals.css) */
+/** Màu nhận diện khu vực (data-sec → --sec trong styles/foundation/tokens.css) */
 export function secOf(href: string): string | undefined {
   if (href.startsWith("/lai-xe")) return "laixe";
   if (href.startsWith("/leben-in-deutschland")) return "lid";

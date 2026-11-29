@@ -30,7 +30,7 @@ export default function InfoLayout({ children }: { children: React.ReactNode }) 
   return (
     <LocaleProvider>
       <InfoSubnav />
-      {/* info-page: phạm vi CSS của các trang thông tin ((app)/globals.css, mục "Trang thông tin") */}
+      {/* info-page: phạm vi CSS của các trang thông tin → styles/pages/info.css */}
       <LocaleMain className="info-page flex-1">{children}</LocaleMain>
     </LocaleProvider>
   );

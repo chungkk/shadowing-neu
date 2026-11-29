@@ -1,0 +1,19 @@
+/* MÀN · Trang chủ: sóng âm .wave-bar. */
+
+.wave-bar {
+  transform-origin: bottom;
+  animation: wave 1.6s var(--ease-out) infinite alternate;
+  animation-delay: calc(var(--i) * 90ms);
+}
+
+@keyframes wave {
+  to {
+    transform: scaleY(0.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wave-bar {
+    animation: none;
+  }
+}

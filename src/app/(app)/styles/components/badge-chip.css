@@ -1,0 +1,104 @@
+/* THÀNH PHẦN · Nhãn & chip: .pill .badge-* .chip. */
+
+@layer components {
+  /* ───── Nhãn & chip ───── */
+  .pill {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium;
+  }
+
+  .badge {
+    @apply inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap;
+    background-color: var(--card-2);
+    color: var(--muted);
+  }
+
+  .badge-wrap {
+    white-space: normal;
+  }
+
+  .badge-accent {
+    background-color: var(--accent-soft);
+    color: var(--accent-text);
+  }
+
+  .badge-ok {
+    background-color: var(--ok-soft);
+    color: var(--ok-text);
+  }
+
+  .badge-gold {
+    background-color: var(--gold-soft);
+    color: var(--amber);
+  }
+
+  .badge-coral {
+    background-color: var(--coral-soft);
+    color: var(--coral-text);
+  }
+
+  .badge-grape {
+    background-color: var(--grape-soft);
+    color: var(--grape-text);
+  }
+
+  .badge-red {
+    background-color: var(--red-soft);
+    color: var(--red-400);
+  }
+
+  .badge-gem {
+    background-color: var(--gem-soft);
+    color: var(--gem);
+  }
+
+  .badge-link {
+    background-color: var(--link-soft);
+    color: var(--link);
+  }
+
+  .badge-muted {
+    background-color: var(--card-2);
+    color: var(--muted);
+  }
+
+  .chip {
+    @apply inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1 text-sm font-medium whitespace-nowrap text-muted select-none;
+    border: 1px solid var(--line);
+    background-color: var(--card);
+    transition:
+      background-color var(--dur-fast),
+      border-color var(--dur-fast),
+      color var(--dur-fast);
+  }
+
+  @media (hover: hover) {
+    .chip:hover {
+      color: var(--foreground);
+      border-color: var(--border);
+      background-color: var(--card-2);
+    }
+  }
+
+  .chip[aria-pressed="true"],
+  .chip[aria-selected="true"],
+  .chip[aria-current]:not([aria-current="false"]),
+  .chip-on {
+    color: var(--background);
+    border-color: var(--foreground);
+    background-color: var(--foreground);
+    font-weight: 600;
+  }
+
+  [data-theme="dark"] :where(.chip[aria-pressed="true"], .chip[aria-selected="true"], .chip[aria-current]:not([aria-current="false"]), .chip-on) {
+    color: var(--accent-text);
+    border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+    background-color: var(--accent-soft);
+  }
+
+  .chip[aria-pressed="true"] svg,
+  .chip[aria-selected="true"] svg,
+  .chip[aria-current]:not([aria-current="false"]) svg,
+  .chip-on svg {
+    color: inherit;
+  }
+}

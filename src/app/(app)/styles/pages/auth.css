@@ -1,0 +1,71 @@
+/* MÀN · Đăng nhập / đăng ký / quên mật khẩu: .auth-* .social-btn. */
+
+@layer components {
+  /* ───── Đăng nhập / đăng ký ───── */
+  .auth-backdrop {
+    @apply fixed inset-0 z-50 flex overflow-y-auto overscroll-contain sm:p-4 md:p-8;
+    background: rgb(9 9 11 / 0.52);
+    backdrop-filter: blur(4px);
+    animation: sheet-fade 150ms ease-out;
+  }
+  [data-theme="dark"] .auth-backdrop {
+    background: rgb(0 0 0 / 0.72);
+  }
+  .auth-backdrop .auth-card {
+    animation: sheet-pop 220ms var(--ease-out);
+  }
+  @media (max-width: 39.99rem) {
+    .auth-backdrop .auth-card {
+      animation-name: sheet-up;
+    }
+  }
+  .auth-card {
+    @apply relative w-full overflow-hidden;
+    background-color: var(--raised);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+  }
+  .auth-backdrop .auth-card {
+    box-shadow: var(--shadow-lg);
+  }
+  .auth-subtitle {
+    @apply mt-1.5 text-sm leading-relaxed text-muted;
+  }
+  .auth-close {
+    @apply absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3 z-20 inline-flex size-9 items-center justify-center rounded-lg text-muted;
+    transition:
+      background-color var(--dur-fast),
+      color var(--dur-fast);
+  }
+  .auth-close:hover {
+    color: var(--foreground);
+    background: var(--card-2);
+  }
+  .auth-email {
+    @apply flex min-h-11 items-center gap-2 py-1 pr-1 pl-3 text-sm;
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    background: var(--card-2);
+  }
+  .auth-code {
+    @apply text-center font-mono text-2xl font-bold tracking-[0.45em];
+    padding-left: calc(1rem + 0.22em);
+  }
+  .auth-links {
+    @apply flex items-center justify-between gap-3 text-sm font-medium;
+  }
+  .auth-links button,
+  .auth-links a {
+    @apply inline-flex min-h-10 items-center gap-1 rounded-lg px-1 text-link hover:underline disabled:cursor-not-allowed disabled:text-muted disabled:no-underline;
+  }
+  .social-btn {
+    @apply font-semibold;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-backdrop,
+  .auth-backdrop .auth-card {
+    animation: none;
+  }
+}

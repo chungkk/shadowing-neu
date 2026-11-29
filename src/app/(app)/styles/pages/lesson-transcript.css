@@ -1,0 +1,57 @@
+/* MÀN · Bài học › Transcript (ShadowPlayer): .lesson[data-step] .trow-*. */
+
+@layer components {
+  /* Màn học: dòng transcript tối giản */
+  .lesson {
+    --stage: var(--aqua);
+  }
+
+  .lesson[data-step="speak"] {
+    --stage: var(--candy);
+  }
+
+  .lesson[data-step="compare"] {
+    --stage: var(--leaf);
+  }
+
+  .lesson[data-step="dict"] {
+    --stage: var(--sun);
+  }
+
+  .lesson:has([data-dict="check"]) {
+    --stage: var(--candy);
+  }
+
+  .lesson:has([data-dict="done"]) {
+    --stage: var(--leaf);
+  }
+
+  .trow {
+    @apply relative flex cursor-pointer items-start gap-2.5 rounded-lg border border-transparent px-2.5 py-2.5 transition-colors hover:bg-card-2;
+  }
+
+  .trow-on {
+    z-index: 1;
+    border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+    box-shadow: inset 3px 0 0 var(--accent);
+    background: color-mix(in srgb, var(--stage) 75%, var(--card));
+  }
+
+  @media (hover: hover) {
+    .trow-on:hover {
+      background: color-mix(in srgb, var(--stage) 85%, var(--card));
+    }
+  }
+
+  .trow-dot {
+    @apply relative flex size-6 shrink-0 items-center justify-center rounded-md border border-line bg-card text-xs font-semibold text-muted tabular-nums;
+  }
+
+  .trow-passed {
+    @apply border-ok bg-ok text-white;
+  }
+
+  .trow-on .trow-dot {
+    @apply border-transparent bg-transparent;
+  }
+}

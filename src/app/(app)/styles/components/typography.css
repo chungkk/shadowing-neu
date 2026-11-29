@@ -1,0 +1,44 @@
+/* THÀNH PHẦN · Chữ & khung trang: .label .display .lead .muted .page .page-title .section-title. */
+
+@layer components {
+  /* ───── Typography scale ───── */
+  .label {
+    @apply text-xs font-semibold tracking-[0.06em] text-muted uppercase;
+  }
+
+  .display {
+    @apply font-display font-extrabold;
+    font-size: clamp(1.95rem, 1.35rem + 2.3vw, 3rem);
+    line-height: 1.16;
+    letter-spacing: -0.03em;
+  }
+
+  .lead {
+    @apply text-[0.9375rem] leading-relaxed text-muted sm:text-base;
+  }
+
+  .muted {
+    @apply text-muted;
+  }
+
+  /* Khung trang chuẩn */
+  .page {
+    @apply mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 md:px-6 md:py-8;
+  }
+
+  .page-narrow {
+    @apply max-w-3xl;
+  }
+
+  .page-title {
+    @apply font-display font-bold;
+    font-size: clamp(1.4rem, 1.2rem + 0.8vw, 1.85rem);
+    line-height: 1.24;
+    letter-spacing: -0.025em;
+  }
+
+  .section-title {
+    @apply font-display text-lg leading-snug font-bold sm:text-[1.25rem];
+    letter-spacing: -0.015em;
+  }
+}

@@ -1,0 +1,32 @@
+/* KHUNG TRANG: lề thanh chia sẻ, ẩn bottom-nav ở màn học/thi, .pb-safe. */
+
+/* Thanh chia sẻ đang mở (máy tính): chừa lề phải */
+@media (min-width: 48rem) and (max-width: 87.99rem) {
+  body:has([data-share-open]) .share-gutter {
+    padding-right: 4rem;
+  }
+}
+
+@media (min-width: 88rem) {
+  body:has([data-share-open]):has(.share-wide) .share-gutter {
+    padding-right: 4rem;
+  }
+}
+
+/* Màn học / màn làm bài thi: ẩn bottom-nav điện thoại, thu gọn footer */
+body:has(.lesson) .bottom-nav,
+body:has(.quiz-session) .bottom-nav {
+  display: none;
+}
+
+body:has(.quiz-session) .app-shell {
+  padding-bottom: 0;
+}
+
+body:has(.lesson) .site-footer {
+  margin-top: 2rem;
+}
+
+.pb-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}

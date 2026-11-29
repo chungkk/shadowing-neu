@@ -1,0 +1,20 @@
+/* MÀN · Thành tích (/stats): .stats-*. */
+
+@layer components {
+  /* ───── Thành tích ───── */
+  .stats-gem {
+    @apply flex items-center gap-4 p-4 sm:p-5;
+    border-radius: var(--radius-lg);
+    border: 1px solid color-mix(in srgb, var(--gem) 22%, var(--line));
+    color: var(--gem-dark);
+    background: var(--gem-soft);
+  }
+  [data-theme="dark"] .stats-gem {
+    color: var(--gem);
+  }
+  .stats-gem-icon {
+    @apply inline-flex size-12 shrink-0 items-center justify-center rounded-xl sm:size-14;
+    background: var(--card);
+    border: 1px solid var(--line);
+  }
+}
