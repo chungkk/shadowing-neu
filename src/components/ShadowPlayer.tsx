@@ -1310,7 +1310,7 @@ export default function ShadowPlayer({
             className={
               mediaHidden || typing
                 ? "h-0 overflow-hidden"
-                : "overflow-hidden rounded-ui border border-line bg-background max-md:sticky max-md:top-14 max-md:z-20 max-sm:-mx-3 max-md:rounded-none max-md:border-x-0 sm:max-md:-mx-4 sm:max-md:top-15"
+                : "overflow-hidden rounded-ui border border-line bg-background max-md:sticky max-md:top-14 max-md:z-20 max-sm:-mx-3 max-md:rounded-none max-md:border-x-0 sm:max-md:-mx-4"
             }
           >
           {/* Chính tả: tắt phụ đề YouTube (phụ đề = đáp án) */}

@@ -73,9 +73,9 @@ export default function ThemeToggle() {
       onClick={toggle}
       title={label}
       aria-label={label}
-      className="btn-icon hit-44 border border-line bg-card text-foreground hover:border-line-strong hover:bg-card-2"
+      className="btn-icon hit-44 text-muted hover:text-foreground"
     >
-      {next === "light" ? <Sun className="size-[17px] text-foreground" /> : <Moon className="size-[17px] text-foreground" />}
+      {next === "light" ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
     </button>
   );
 }

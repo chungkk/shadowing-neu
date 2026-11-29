@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import {
   ChristmasAdminIcon as ShieldCheck,
   ChristmasBookIcon as BookOpen,
@@ -98,7 +98,7 @@ function useCurrent(items: Item[]) {
 function DueBadge({ due, className = "" }: { due: number; className?: string }) {
   if (!due) return null;
   return (
-    <span className={`flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red px-1 text-[10px] leading-none font-bold text-white tabular-nums ring-2 ring-sidebar ${className}`}>
+    <span className={`flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red px-1 text-[10px] leading-none font-bold text-white tabular-nums ring-2 ring-background ${className}`}>
       {due > 99 ? "99+" : due}
     </span>
   );
@@ -120,17 +120,13 @@ export default function Sidebar({ user, due = 0 }: { user: NavUser | null; due?:
             data-sec={secOf(it.href)}
             aria-label={`${it.short && it.short !== it.label ? `${it.short} – ${it.label}` : it.label}${it.href === REVIEW.href && due ? ` — ${due} từ đến hạn ôn` : ""}`}
             aria-current={active ? "page" : undefined}
-            className={`group relative flex h-14 min-w-14 flex-1 flex-col items-center justify-center gap-1 rounded-xl px-1 transition-colors ${active ? "text-foreground" : "text-muted active:text-foreground"
+            className={`relative flex min-w-14 flex-1 flex-col items-center justify-center gap-1 px-1 transition-colors ${active ? "text-foreground" : "text-muted active:text-foreground"
               }`}
           >
-            <span
-              className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150 ${active ? "bg-foreground text-background" : "group-active:bg-card-2"
-                }`}
-            >
-              <it.icon className="size-[18px]" />
-            </span>
-            <span className={`text-[11px] leading-none ${active ? "font-bold text-foreground" : "font-medium"}`}>{it.short ?? it.label}</span>
-            {it.href === REVIEW.href && <DueBadge due={due} className="absolute top-1 left-1/2 ml-1.5" />}
+            {active && <span className="absolute top-0 h-0.5 w-6 rounded-full bg-accent" aria-hidden />}
+            <it.icon className="size-5" />
+            <span className={`text-[11px] leading-none ${active ? "font-semibold" : "font-medium"}`}>{it.short ?? it.label}</span>
+            {it.href === REVIEW.href && <DueBadge due={due} className="absolute top-1.5 left-1/2 ml-1" />}
           </Link>
         );
       })}
@@ -140,7 +136,7 @@ export default function Sidebar({ user, due = 0 }: { user: NavUser | null; due?:
 
 function SidebarFrame({ children }: { children?: ReactNode }) {
   return (
-    <nav className="bottom-nav fixed inset-x-0 bottom-0 z-40 flex h-[calc(4rem+env(safe-area-inset-bottom))] items-center justify-around gap-0.5 overflow-x-auto border-t border-line bg-sidebar/95 px-1.5 pb-[env(safe-area-inset-bottom)] backdrop-blur-md *:shrink-0 md:hidden">
+    <nav className="bottom-nav fixed inset-x-0 bottom-0 z-40 flex h-[calc(4rem+env(safe-area-inset-bottom))] items-stretch justify-around gap-0.5 overflow-x-auto border-t border-line bg-background/95 px-1.5 pb-[env(safe-area-inset-bottom)] backdrop-blur-md *:shrink-0 md:hidden">
       {children}
     </nav>
   );
@@ -175,23 +171,20 @@ export function DeutschOnly({ children }: { children: ReactNode }) {
 
 export function HeaderNavFrame({ current }: { current?: string }) {
   return (
-    <nav aria-label="Các phần chính" className="flex items-center gap-1 max-md:hidden">
+    <nav aria-label="Các phần chính" className="flex h-full items-stretch gap-6 max-md:hidden">
       {HEADER_ITEMS.map((it) => {
         const on = it.href === current;
         return (
           <Link
             key={it.href}
             href={it.href}
-            data-sec={secOf(it.href)}
             aria-current={on ? "page" : undefined}
-            className={`group relative flex h-9 items-center gap-2 rounded-lg border px-3 text-sm transition-colors duration-150 ${on
-              ? "border-foreground bg-foreground font-semibold text-background"
-              : "border-transparent font-medium text-muted hover:bg-card-2 hover:text-foreground"
+            className={`relative flex items-center text-sm transition-colors duration-150 after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-full after:transition-colors ${on
+              ? "font-semibold text-foreground after:bg-accent"
+              : "font-medium text-muted after:bg-transparent hover:text-foreground"
               }`}
           >
-            <it.icon className={`size-4 ${on ? "text-background" : "text-muted group-hover:text-foreground"}`} />
-            <span>{it.label}</span>
-            {on && <span className="size-1.5 rounded-full bg-accent" aria-hidden />}
+            {it.label}
           </Link>
         );
       })}
@@ -250,15 +243,7 @@ export function UserDropdown({ user }: { user: NavUser }) {
     };
   }, [open]);
 
-  const trigger = (
-    <>
-      <span className="flex flex-col items-end leading-tight max-lg:hidden">
-        <span className="text-[11px] text-muted">{greeting}</span>
-        <span className="max-w-36 truncate text-sm font-semibold">{user.name}</span>
-      </span>
-      <Avatar user={user} className="size-8 text-sm sm:size-9" />
-    </>
-  );
+  const trigger = <Avatar user={user} className="size-8 text-sm" />;
 
   const item = (it: Item) => (
     <Link
@@ -277,34 +262,31 @@ export function UserDropdown({ user }: { user: NavUser }) {
     <div ref={box} className="relative" onPointerEnter={(e) => e.pointerType === "mouse" && show()} onPointerLeave={(e) => e.pointerType === "mouse" && hide()}>
       <button
         type="button"
-        className={`flex cursor-pointer items-center gap-2 rounded-lg p-1 transition-colors hover:bg-card-2 sm:py-1 sm:pr-2 sm:pl-2.5 ${open ? "bg-card-2" : ""}`}
+        className={`hit-44 flex cursor-pointer items-center rounded-full p-0.5 ring-2 transition-[box-shadow] ${open ? "ring-line-strong" : "ring-transparent hover:ring-line"}`}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Tài khoản ${user.name}`}
         onClick={() => setOpen((o) => !o)}
       >
         {trigger}
-        <ChevronDown className={`size-3.5 text-muted transition-transform duration-150 max-lg:hidden ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
         <div className="absolute top-full right-0 z-50 w-64 max-w-[calc(100vw-1.5rem)] pt-1.5">
           <div role="menu" className="popover flex max-h-[calc(100dvh-6rem)] flex-col gap-0.5 overflow-y-auto">
-            <div className="mb-1 flex items-center gap-2.5 rounded-lg border border-line bg-card-2 px-3 py-2.5">
-              <Avatar user={user} className="size-10 text-base ring-1 ring-line" />
+            <div className="flex items-center gap-2.5 px-3 pt-1.5 pb-2.5">
+              <Avatar user={user} className="size-9 text-sm" />
               <div className="min-w-0">
+                <p className="text-xs leading-tight text-muted">{greeting}</p>
                 <p className="truncate text-sm leading-tight font-semibold">{user.name}</p>
-                <p className={`badge mt-1 ${admin ? "bg-foreground text-background" : "badge-accent"}`}>{admin ? "Quản trị viên" : "Học viên"}</p>
               </div>
             </div>
-            <p className="menu-label">Cá nhân</p>
+            <div className="menu-sep" />
             {USER_ITEMS.map(item)}
             <div className="menu-sep" />
-            <p className="menu-label">Học tập & ôn tập</p>
             {LEARN_QUICK.map(item)}
             {admin && (
               <>
                 <div className="menu-sep" />
-                <p className="menu-label">Quản trị</p>
                 {ADMIN_ITEMS.map(item)}
               </>
             )}
@@ -374,19 +356,27 @@ export function DeutschSubnav() {
 
   if (!sec) return null;
   return (
-    <div data-sec={sec} className="border-b border-line bg-sidebar/95 backdrop-blur-sm">
-      <nav aria-label={label} className="tabs-line mx-auto w-full max-w-6xl border-b-0 px-4 md:px-6">
-        {items.map((it) => (
-          <Link
-            key={it.href}
-            href={it.href}
-            aria-current={it.href === current ? "page" : undefined}
-            className="tab px-2.5 py-2.5 text-xs sm:px-3 sm:text-sm"
-          >
-            <it.icon className={`size-4 ${it.href === current ? "text-accent-text" : "text-muted"}`} />
-            {it.label}
-          </Link>
-        ))}
+    <div className="border-b border-line">
+      <nav
+        aria-label={label}
+        className="mx-auto flex h-11 w-full max-w-6xl items-stretch gap-5 overflow-x-auto px-4 [scrollbar-width:none] md:px-6 [&::-webkit-scrollbar]:hidden"
+      >
+        {items.map((it) => {
+          const on = it.href === current;
+          return (
+            <Link
+              key={it.href}
+              href={it.href}
+              aria-current={on ? "page" : undefined}
+              className={`relative flex shrink-0 items-center text-[13px] whitespace-nowrap transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full ${on
+                ? "font-semibold text-foreground after:bg-foreground"
+                : "font-medium text-muted after:bg-transparent hover:text-foreground"
+                }`}
+            >
+              {it.label}
+            </Link>
+          );
+        })}
       </nav>
     </div>
   );

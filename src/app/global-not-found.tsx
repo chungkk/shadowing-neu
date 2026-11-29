@@ -22,7 +22,7 @@ export default function GlobalNotFound() {
       </head>
       <body className="flex min-h-screen flex-col">
         <header className="border-b border-line bg-sidebar">
-          <div className="mx-auto flex h-14 w-full max-w-6xl items-center px-4 sm:h-15 md:px-6">
+          <div className="mx-auto flex h-14 w-full max-w-6xl items-center px-4 md:px-6">
             <Link href="/" aria-label="HalloVN — trang chủ" className="flex items-center gap-2 rounded-lg pr-1">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/mascot.svg" alt="" className="size-8" />

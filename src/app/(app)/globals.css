@@ -617,9 +617,14 @@ select {
   }
 
   .btn-primary {
+    --fill: var(--accent-dark);
+    --fill-hover: color-mix(in srgb, var(--accent-dark) 84%, #000);
+    color: var(--on-accent);
+  }
+
+  .theme-fahrschule .btn-primary {
     --fill: var(--accent);
     --fill-hover: var(--accent-dark);
-    color: var(--on-accent);
   }
 
   .btn-ink {
@@ -641,8 +646,8 @@ select {
   }
 
   .btn-record {
-    --fill: var(--coral);
-    --fill-hover: var(--coral-dark);
+    --fill: var(--coral-dark);
+    --fill-hover: color-mix(in srgb, var(--coral-dark) 82%, #000);
     color: #fff;
   }
 
@@ -692,8 +697,8 @@ select {
   }
 
   [data-theme="dark"] :where(.btn-record) {
-    --fill: var(--coral-dark);
-    --fill-hover: #c2410c;
+    --fill: #c2410c;
+    --fill-hover: #9a3412;
   }
 
   [data-theme="dark"] :where(.btn-recording) {
@@ -1269,6 +1274,10 @@ select {
     border-color: color-mix(in srgb, #fff 16%, transparent);
   }
 
+  [data-theme="dark"] .toast-ok {
+    background-color: #15803d;
+  }
+
   .toast-err {
     color: #fff;
     background-color: var(--red-dark);
@@ -1317,10 +1326,10 @@ select {
   }
 
   .alert-info {
-    color: var(--accent-text);
-    border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
-    border-left-color: var(--accent);
-    background-color: var(--accent-soft);
+    color: var(--foreground);
+    border-color: var(--border);
+    border-left-color: var(--foreground);
+    background-color: var(--card-2);
   }
 
   /* ───── Bảng xếp hạng (Podium đơn sắc + xanh lá) ───── */
@@ -1560,17 +1569,8 @@ body:has(.quiz-session) .app-shell {
   padding-bottom: 0;
 }
 
-body:has(.lesson) .footer-cols {
-  display: none;
-}
-
-body:has(.lesson) .footer-inner {
-  padding-block: 1rem;
-}
-
-body:has(.lesson) .footer-legal {
-  border-top: 0;
-  padding-top: 0;
+body:has(.lesson) .site-footer {
+  margin-top: 2rem;
 }
 
 .pb-safe {

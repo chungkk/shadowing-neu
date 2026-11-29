@@ -210,7 +210,7 @@ export default function AdminSidebar({ counts }: { counts: SidebarCounts }) {
   return (
     <>
       {/* Mobile / Tablet sticky admin bar (< lg) */}
-      <div className="sticky top-14 z-20 flex items-center gap-2 border-b border-line bg-sidebar/95 px-4 py-2.5 backdrop-blur-sm sm:top-15 lg:hidden">
+      <div className="sticky top-14 z-20 flex items-center gap-2 border-b border-line bg-sidebar/95 px-4 py-2.5 backdrop-blur-sm lg:hidden">
         <button
           type="button"
           onClick={() => setOpen(true)}
@@ -265,7 +265,7 @@ export default function AdminSidebar({ counts }: { counts: SidebarCounts }) {
       {/* Desktop Left Sidebar (lg+) */}
       <aside
         aria-label="Điều hướng khu quản trị"
-        className="hidden w-60 shrink-0 flex-col border-r border-line bg-sidebar lg:sticky lg:top-15 lg:flex lg:h-[calc(100dvh-3.75rem)]"
+        className="hidden w-60 shrink-0 flex-col border-r border-line bg-sidebar lg:sticky lg:top-14 lg:flex lg:h-[calc(100dvh-3.5rem)]"
       >
         <div className="flex items-center gap-2.5 border-b border-line px-4 py-3.5">
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sec-soft text-sec-text">

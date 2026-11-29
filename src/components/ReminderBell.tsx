@@ -292,7 +292,7 @@ export default function ReminderBell({ userId }: { userId: number }) {
       >
         <Bell className="size-[19px]" />
         {!!unseen && (
-          <span className="absolute -top-0.5 -right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red px-1 font-mono text-[10px] leading-none font-bold text-white tabular-nums ring-2 ring-sidebar">
+          <span className="absolute -top-0.5 -right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red px-1 font-mono text-[10px] leading-none font-bold text-white tabular-nums ring-2 ring-background">
             {unseen > 9 ? "9+" : unseen}
           </span>
         )}
