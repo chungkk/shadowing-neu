@@ -411,12 +411,33 @@
     return guessLangFromCues(state.cues);
   }
 
+  // Reload/cập nhật tiện ích khi tab đang mở → content script cũ mất kết nối, mọi chrome.runtime.* đều lỗi
+  const STALE_EXT_MSG = "Tiện ích HalloVN vừa được cập nhật — hãy tải lại trang (F5) để tiếp tục thuyết minh.";
+
+  function extensionAlive() {
+    try {
+      return Boolean(chrome.runtime?.id);
+    } catch {
+      return false;
+    }
+  }
+
+  async function sendToBackground(msg) {
+    if (!extensionAlive()) throw new Error(STALE_EXT_MSG);
+    try {
+      return await chrome.runtime.sendMessage(msg);
+    } catch (e) {
+      if (!extensionAlive() || /context invalidated/i.test(e?.message || "")) throw new Error(STALE_EXT_MSG);
+      throw e;
+    }
+  }
+
   async function fetchTtsBuffer(text, voiceId, speed, urgent = false) {
     const cleanText = truncateTtsText(text, EDGE_MAX_CHARS);
     const lang = ttsLang();
     // Luôn tải qua background: fetch từ content script chạy trong khung youtube.com bị Chrome chặn
     // ("Unsafe attempt to load URL … from frame with URL youtube.com").
-    const res = await chrome.runtime.sendMessage({
+    const res = await sendToBackground({
       type: "hvn:tts",
       text: cleanText,
       voiceId,
@@ -460,8 +481,7 @@
     if (existing) {
       // Nếu câu đang chờ từ prefetch nay thành câu cần đọc ngay → báo server ưu tiên đúng mức tốc độ firstSpd
       if (urgent && String(vId).startsWith("piper:")) {
-        void chrome.runtime
-          .sendMessage({
+        void sendToBackground({
             type: "hvn:tts-promote",
             text: truncateTtsText(cue.text, EDGE_MAX_CHARS),
             voiceId: vId,
@@ -494,6 +514,10 @@
         }
         return buf;
       } catch (e) {
+        if (e?.message === STALE_EXT_MSG) {
+          stopForStaleExtension();
+          return null;
+        }
         state.error = e?.message || "Lỗi tải âm thanh thuyết minh.";
         renderHud();
         return null;
@@ -1342,7 +1366,14 @@
     const connectAttempt = () => {
       if (state.streamRunId !== runId || !state.enabled) return;
       closePort();
-      const port = chrome.runtime.connect({ name: "hvn-dub-stream" });
+      let port;
+      try {
+        if (!extensionAlive()) throw new Error(STALE_EXT_MSG);
+        port = chrome.runtime.connect({ name: "hvn-dub-stream" });
+      } catch {
+        stopForStaleExtension();
+        return;
+      }
       state.port = port;
 
       port.onMessage.addListener((msg) => {
@@ -1614,6 +1645,13 @@
     state.inflightTts.clear();
     detachVideo();
     updateYtButton();
+    renderHud();
+  }
+
+  /** Dừng hẳn (không báo lỗi từng câu) và nhắc tải lại trang */
+  function stopForStaleExtension() {
+    stopDubbing();
+    state.error = STALE_EXT_MSG;
     renderHud();
   }
 
