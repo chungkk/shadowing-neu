@@ -3,6 +3,8 @@
  * dùng chung cho web và app di động.
  */
 
+import { isProperNoun } from "./proper-nouns";
+
 export type DictationLevel = "cloze" | "easy" | "hard";
 
 /** Chuẩn hoá mức chính tả (giá trị cũ "normal" hoặc lạ → fallback "easy") */
@@ -38,7 +40,7 @@ export type WordState =
   | "wrong" // gõ từ khác
   | "missing" // chưa gõ / bỏ sót
   | "revealed" // người học bấm xem (tính là lỗi)
-  | "given"; // từ hiện sẵn (từ đầu câu, hoặc ~40% từ giữ lại ở chế độ Điền từ): không phải chép, không tính điểm, không tính lỗi
+  | "given"; // từ hiện sẵn (từ đầu câu, hoặc từ chức năng như ich, der, und… ở chế độ Điền từ): không phải chép, không tính điểm, không tính lỗi
 
 export type CheckedWord = { text: string; state: WordState; typed?: string };
 
@@ -81,36 +83,74 @@ export function splitWords(text: string): string[] {
  * Các vị trí từ hiện sẵn (không phải chép, không tính điểm):
  * - Câu ≤ 1 từ: không hiện sẵn từ nào (vẫn phải chép).
  * - Dễ / Khó: chỉ hiện từ đầu câu (index 0).
- * - Điền từ ("cloze"): hiện từ đầu câu + giữ lại ~40% từ (ẩn ~60% còn lại), chia đều theo từng đoạn của câu,
- *   tất định theo nội dung câu để web / app / server chấm điểm khớp nhau 100%.
+ * - Điền từ ("cloze"): hiện từ đầu câu + các từ chức năng dễ đoán (đại từ, mạo từ, giới từ, liên từ, trợ động từ,
+ *   tiểu từ, con số, tên người / địa danh…) và ẩn các từ mang nghĩa (danh từ, động từ, tính từ, trạng từ…). Câu toàn từ mang nghĩa vẫn giữ
+ *   lại vài từ ngắn nhất (ẩn tối đa ~80%); câu toàn từ chức năng thì ẩn từ dài nhất.
+ *   Tất định theo nội dung câu để web / app / server chấm điểm khớp nhau 100%.
  */
+const FUNCTION_WORDS = new Set(
+  (
+    // Đại từ nhân xưng / phản thân / bất định
+    "ich du er sie es wir ihr mich dich sich mir dir ihm ihn uns euch ihnen man " +
+    // Sở hữu
+    "mein meine meinen meinem meiner meines dein deine deinen deinem deiner deines sein seine seinen seinem seiner seines " +
+    "ihre ihren ihrem ihrer ihres unser unsere unseren unserem unserer unseres euer eure euren eurem eurer eures " +
+    // Mạo từ / chỉ định / nghi vấn
+    "der die das den dem des ein eine einen einem einer eines kein keine keinen keinem keiner keines " +
+    "dies diese dieser diesen diesem dieses jede jeder jeden jedem jedes welche welcher welchen welchem welches " +
+    "was wer wen wem wessen wo wie wann warum wohin woher " +
+    // Giới từ (+ dạng rút gọn)
+    "in an auf mit von zu bei nach aus für über unter vor hinter neben zwischen durch gegen ohne um bis seit ab " +
+    "im am ins ans aufs zum zur vom beim " +
+    // Liên từ
+    "und oder aber denn sondern dass daß weil wenn als ob obwohl damit da so auch " +
+    // sein / haben / werden
+    "bin bist ist sind seid war warst waren wart gewesen habe hast hat haben habt hatte hattest hatten hattet " +
+    "werde wirst wird werden werdet wurde wurdest wurden wurdet " +
+    // Tiểu từ / trạng từ rất thường gặp
+    "ja nein doch mal noch schon nur sehr hier dann jetzt nun mehr ganz eben halt gar " +
+    "oh ah äh ähm hm okay ok"
+  )
+    .split(" ")
+    .map(normalizeWord),
+);
+
+/** Từ hiện sẵn ở chế độ Điền từ: từ chức năng, con số, tên riêng (người, địa danh, tổ chức) */
+const isFunctionWord = (w: string) => {
+  const k = normalizeWord(w);
+  return FUNCTION_WORDS.has(k) || /^\d+$/.test(k) || isProperNoun(w);
+};
+
 export function givenWordIndices(reference: string, level: DictationLevel = "easy"): Set<number> {
-  const n = splitWords(reference).length;
+  const words = splitWords(reference);
+  const n = words.length;
   if (n <= 1) return new Set();
   const given = new Set<number>([0]);
   if (level !== "cloze") return given;
 
-  const hiddenCount = Math.min(n - 1, Math.max(1, Math.round(n * 0.6)));
-  const extraGiven = n - 1 - hiddenCount;
-  if (extraGiven <= 0) return given;
-
-  // FNV-1a 32-bit hash từ nội dung câu
-  let h = 2166136261;
-  for (let i = 0; i < reference.length; i++) {
-    h ^= reference.charCodeAt(i);
-    h = Math.imul(h, 16777619);
+  const content: number[] = [];
+  for (let k = 1; k < n; k++) {
+    if (isFunctionWord(words[k])) given.add(k);
+    else content.push(k);
   }
 
-  const pool = n - 1; // các vị trí 1..n-1
-  for (let b = 0; b < extraGiven; b++) {
-    let lo = 1 + Math.floor((b * pool) / extraGiven);
-    const hi = 1 + Math.floor(((b + 1) * pool) / extraGiven) - 1;
-    // Tránh để 2 từ đầu câu (0 và 1) hiện liền nhau khi bucket đầu có thể chọn từ vị trí 2
-    if (b === 0 && lo === 1 && hi > lo) lo = 2;
-    h ^= h << 13;
-    h ^= h >>> 17;
-    h ^= h << 5;
-    given.add(lo + ((h >>> 0) % (hi - lo + 1)));
+  const len = (k: number) => normalizeWord(words[k]).length;
+  if (!content.length) {
+    // Toàn từ chức năng: vẫn ẩn 1 từ (dài nhất, gần cuối câu nếu bằng nhau)
+    let best = 1;
+    for (let k = 2; k < n; k++) if (len(k) >= len(best)) best = k;
+    given.delete(best);
+    return given;
+  }
+
+  // Ẩn tối đa ~80% số từ: trả lại các từ mang nghĩa ngắn nhất
+  const maxHidden = Math.max(1, Math.floor(n * 0.8));
+  const extra = content.length - maxHidden;
+  if (extra > 0) {
+    [...content]
+      .sort((a, b) => len(a) - len(b) || a - b)
+      .slice(0, extra)
+      .forEach((k) => given.add(k));
   }
   return given;
 }

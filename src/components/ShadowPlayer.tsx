@@ -164,7 +164,7 @@ const PRACTICES = [
   ["dictation", "Chính tả"],
 ] as const;
 const DICT_LEVELS = [
-  ["cloze", "Điền từ", "Ẩn 60% từ của câu, không gợi ý"],
+  ["cloze", "Điền từ", "Ẩn các từ mang nghĩa, hiện sẵn từ dễ (ich, du, der, und…), không gợi ý"],
   ["easy", "Dễ", "Ẩn cả câu, gợi ý chữ cái đầu"],
   ["hard", "Khó", "Ẩn cả câu, không gợi ý"],
 ] as const;
