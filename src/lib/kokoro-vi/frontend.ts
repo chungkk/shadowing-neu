@@ -380,6 +380,10 @@ export function toForeignLang(code?: string | null): ForeignLang | undefined {
 const CAPITALIZED = /^\p{Lu}\p{Ll}/u;
 // Danh xưng tiếng Anh: chính nó và tên ngay sau (Mr. Beast, Sir Elton) giữ cách đọc Anh trong video tiếng Đức.
 const EN_HONORIFICS: ReadonlySet<string> = new Set(['mr', 'mrs', 'ms', 'miss', 'sir']);
+// Chữ viết tắt toàn chữ hoa 2–4 ký tự: không có nguyên âm (DPD, GLS) hoặc ≤3 ký tự (EU, USA) → đánh vần.
+// NATO, UNESCO… (dài, có nguyên âm) vẫn đọc như một từ.
+const SPELLED_ACRONYM = /^(?:[A-ZÄÖÜ]{2,3}|[B-DF-HJ-NP-TV-Z]{4})$/u;
+const NOT_SPELLED: ReadonlySet<string> = new Set(['OK']);
 
 export function phonemizeChunks(
   text: string,
@@ -475,7 +479,16 @@ export function phonemizeChunks(
     const hasViDiacritic = VI_DIACRITIC.test(token);
     const hasPron = PRONUNCIATIONS[lower] !== undefined;
     const entry = readEntry(dictionary, token);
-    const isDeAcronym = enableGerman && !enVideo && isGermanAcronym(token);
+    // Video tiếng Đức: mọi chữ viết tắt ngắn (DPD, GLS, EU, USA) đánh vần kiểu Đức, không chỉ danh sách có sẵn
+    const isDeAcronym =
+      enableGerman &&
+      !enVideo &&
+      (isGermanAcronym(token) ||
+        (deVideo &&
+          !hasPron &&
+          SPELLED_ACRONYM.test(token) &&
+          !NOT_SPELLED.has(token) &&
+          !(entry?.kind === 'single' && !entry.isEn)));
     const isDeName =
       deVideo &&
       !hasViDiacritic &&

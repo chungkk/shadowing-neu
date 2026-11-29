@@ -153,7 +153,8 @@ function cacheFileFor(voiceId: ServerPiperVoiceId, speed: number, text: string, 
   const l = effectiveLang(voiceId, lang);
   // Không gợi ý → giữ nguyên khoá cũ để không mất cache đã tạo
   const key = createHash("sha1")
-    .update(`piper-${ver}|${voiceId}|${speed.toFixed(2)}|${text}${l ? `|l=${l}` : ""}`)
+    // r2: video tiếng Đức đánh vần mọi chữ viết tắt ngắn kiểu Đức (DPD, GLS, EU) → bỏ bản cache đọc kiểu Anh
+    .update(`piper-${ver}|${voiceId}|${speed.toFixed(2)}|${text}${l ? `|l=${l}` : ""}${l === "de" ? "|r2" : ""}`)
     .digest("hex");
   return path.join(DUB_TTS_DIR, `${key}.wav`);
 }

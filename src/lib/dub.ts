@@ -550,3 +550,32 @@ export function mergeDubCues(raw: DubCueInput[]): DubCue[] {
     return { ...c, end_ms: Math.max(c.start_ms + 300, end) };
   });
 }
+
+// Từ chức năng rất hay gặp — đủ để phân biệt phụ đề tiếng Đức với tiếng Anh khi nguồn chỉ báo "auto" (Whisper…)
+const DE_FUNCTION_WORDS = new Set(
+  "und der die das ist nicht ich ein eine mit auf für sie wir es den dem des sich auch aber noch wie wenn dann hat sind war wird zu im bei aus nach oder schon mal".split(" "),
+);
+const EN_FUNCTION_WORDS = new Set(
+  "the and is are was were you that this with for not have has what they we it of to in on be do does but if then will would there their".split(" "),
+);
+
+/**
+ * Ngôn ngữ gốc của phụ đề cho TTS (cách đọc tên riêng/chữ viết tắt).
+ * `lang` đã rõ (de, en, vi…) thì giữ nguyên; "auto"/rỗng thì đoán de/en từ câu gốc, không đoán được thì giữ `lang`.
+ */
+export function guessSourceLang(texts: readonly string[], lang?: string): string {
+  const current = String(lang || "").trim().toLowerCase();
+  if (current && current !== "auto") return current;
+  let de = 0;
+  let en = 0;
+  for (const t of texts.slice(0, 80)) {
+    for (const w of t.toLowerCase().match(/\p{L}+/gu) ?? []) {
+      if (DE_FUNCTION_WORDS.has(w)) de++;
+      else if (EN_FUNCTION_WORDS.has(w)) en++;
+    }
+    if (/[äöüß]/i.test(t)) de += 2;
+  }
+  if (de >= 8 && de >= en * 2) return "de";
+  if (en >= 8 && en >= de * 2) return "en";
+  return current || "auto";
+}

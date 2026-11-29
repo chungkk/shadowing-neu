@@ -1,7 +1,7 @@
 import "server-only";
 import { connection } from "next/server";
 import { getCached, setCached } from "./db";
-import { cleanDubCues, dubEnabled, dubJson, mergeDubCues, type DubCue, type DubCueInput } from "./dub";
+import { cleanDubCues, dubEnabled, dubJson, guessSourceLang, mergeDubCues, type DubCue, type DubCueInput } from "./dub";
 import { addPunctuation, lacksPunctuation, punctuationEnabled } from "./punctuate";
 import { cleanSubtitleText, type Segment } from "./subtitles";
 import {
@@ -96,7 +96,13 @@ export function sanitizeCachedLiveDub(r: LiveDubResult | null): LiveDubResult | 
     if (!text) continue;
     cues.push({ ...c, text });
   }
-  return cues.length ? { ...r, cues } : null;
+  if (!cues.length) return null;
+  // Bản cũ lưu "auto" (Whisper) → đoán de/en để TTS đọc tên riêng đúng giọng; server prewarm & client dùng chung giá trị này
+  const sourceLang = guessSourceLang(
+    cues.map((c) => c.orig ?? ""),
+    r.sourceLang,
+  );
+  return { ...r, sourceLang, cues };
 }
 
 function readCachedLiveDub(videoId: string): LiveDubResult | null {
@@ -460,7 +466,7 @@ export async function prepareLiveDub(
       channel = channel || tr.channel || "";
       description = description || tr.description || "";
       rawCues = cleanDubCues(segmentsToCues(tr.segments));
-      sourceLang = looksVietnameseCues(rawCues) ? "vi" : "auto";
+      sourceLang = looksVietnameseCues(rawCues) ? "vi" : guessSourceLang(rawCues.map((c) => c.text), "auto");
     }
 
     if (!rawCues.length) {

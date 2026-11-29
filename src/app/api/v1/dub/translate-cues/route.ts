@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { fail, str } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
 import { getCached, setCached } from "@/lib/db";
-import { cleanDubCues, mergeDubCues, type DubCue, type DubCueInput } from "@/lib/dub";
+import { cleanDubCues, guessSourceLang, mergeDubCues, type DubCue, type DubCueInput } from "@/lib/dub";
 import {
   buildTranslateItems,
   ensurePunctuatedCues,
@@ -359,7 +359,8 @@ export async function POST(req: Request) {
         throw new Error(`Phụ đề video quá dài (${merged.length} câu, tối đa ${maxCues} câu).`);
       }
 
-      const sourceLang = rawLang.startsWith("vi") || looksVi(merged) ? "vi" : rawLang;
+      const sourceLang =
+        rawLang.startsWith("vi") || looksVi(merged) ? "vi" : guessSourceLang(merged.map((c) => c.text), rawLang);
       let cues: LiveDubCue[] = merged;
       let style = null;
       const resultId = ytVideoId || hash.slice(0, 12);
