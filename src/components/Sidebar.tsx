@@ -98,7 +98,7 @@ function useCurrent(items: Item[]) {
 function DueBadge({ due, className = "" }: { due: number; className?: string }) {
   if (!due) return null;
   return (
-    <span className={`flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red px-1 text-[10px] leading-none font-bold text-white tabular-nums ring-2 ring-card ${className}`}>
+    <span className={`flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red px-1 text-[10px] leading-none font-bold text-white tabular-nums ring-2 ring-sidebar ${className}`}>
       {due > 99 ? "99+" : due}
     </span>
   );
@@ -124,12 +124,12 @@ export default function Sidebar({ user, due = 0 }: { user: NavUser | null; due?:
               }`}
           >
             <span
-              className={`flex h-7 w-12 items-center justify-center rounded-lg transition-colors duration-150 ${active ? "bg-sec-soft text-sec-text" : "group-active:bg-card-2"
+              className={`flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150 ${active ? "bg-foreground text-background" : "group-active:bg-card-2"
                 }`}
             >
-              <it.icon className="size-5" />
+              <it.icon className="size-[18px]" />
             </span>
-            <span className={`text-[11px] leading-none ${active ? "font-semibold text-foreground" : "font-medium"}`}>{it.short ?? it.label}</span>
+            <span className={`text-[11px] leading-none ${active ? "font-bold text-foreground" : "font-medium"}`}>{it.short ?? it.label}</span>
             {it.href === REVIEW.href && <DueBadge due={due} className="absolute top-1 left-1/2 ml-1.5" />}
           </Link>
         );
@@ -140,7 +140,7 @@ export default function Sidebar({ user, due = 0 }: { user: NavUser | null; due?:
 
 function SidebarFrame({ children }: { children?: ReactNode }) {
   return (
-    <nav className="bottom-nav fixed inset-x-0 bottom-0 z-40 flex h-[calc(4rem+env(safe-area-inset-bottom))] items-center justify-around gap-0.5 overflow-x-auto border-t border-line bg-sidebar px-1.5 pb-[env(safe-area-inset-bottom)] *:shrink-0 md:hidden">
+    <nav className="bottom-nav fixed inset-x-0 bottom-0 z-40 flex h-[calc(4rem+env(safe-area-inset-bottom))] items-center justify-around gap-0.5 overflow-x-auto border-t border-line bg-sidebar/95 px-1.5 pb-[env(safe-area-inset-bottom)] backdrop-blur-md *:shrink-0 md:hidden">
       {children}
     </nav>
   );
@@ -185,12 +185,13 @@ export function HeaderNavFrame({ current }: { current?: string }) {
             data-sec={secOf(it.href)}
             aria-current={on ? "page" : undefined}
             className={`group relative flex h-9 items-center gap-2 rounded-lg border px-3 text-sm transition-colors duration-150 ${on
-              ? "border-line bg-card-2 font-semibold text-foreground"
-              : "border-transparent font-medium text-muted hover:bg-card hover:text-foreground"
+              ? "border-foreground bg-foreground font-semibold text-background"
+              : "border-transparent font-medium text-muted hover:bg-card-2 hover:text-foreground"
               }`}
           >
-            <it.icon className={`size-4 ${on ? "text-sec-text" : "text-muted group-hover:text-foreground"}`} />
-            {it.label}
+            <it.icon className={`size-4 ${on ? "text-background" : "text-muted group-hover:text-foreground"}`} />
+            <span>{it.label}</span>
+            {on && <span className="size-1.5 rounded-full bg-accent" aria-hidden />}
           </Link>
         );
       })}
@@ -288,11 +289,11 @@ export function UserDropdown({ user }: { user: NavUser }) {
       {open && (
         <div className="absolute top-full right-0 z-50 w-64 max-w-[calc(100vw-1.5rem)] pt-1.5">
           <div role="menu" className="popover flex max-h-[calc(100dvh-6rem)] flex-col gap-0.5 overflow-y-auto">
-            <div className="mb-1 flex items-center gap-2.5 rounded-lg bg-card-2 px-3 py-2.5">
+            <div className="mb-1 flex items-center gap-2.5 rounded-lg border border-line bg-card-2 px-3 py-2.5">
               <Avatar user={user} className="size-10 text-base ring-1 ring-line" />
               <div className="min-w-0">
                 <p className="truncate text-sm leading-tight font-semibold">{user.name}</p>
-                <p className={`badge mt-1 ${admin ? "badge-gold" : "badge-accent"}`}>{admin ? "Quản trị viên" : "Học viên"}</p>
+                <p className={`badge mt-1 ${admin ? "bg-foreground text-background" : "badge-accent"}`}>{admin ? "Quản trị viên" : "Học viên"}</p>
               </div>
             </div>
             <p className="menu-label">Cá nhân</p>
@@ -373,7 +374,7 @@ export function DeutschSubnav() {
 
   if (!sec) return null;
   return (
-    <div data-sec={sec} className="border-b border-line bg-sidebar">
+    <div data-sec={sec} className="border-b border-line bg-sidebar/95 backdrop-blur-sm">
       <nav aria-label={label} className="tabs-line mx-auto w-full max-w-6xl border-b-0 px-4 md:px-6">
         {items.map((it) => (
           <Link
@@ -382,7 +383,7 @@ export function DeutschSubnav() {
             aria-current={it.href === current ? "page" : undefined}
             className="tab px-2.5 py-2.5 text-xs sm:px-3 sm:text-sm"
           >
-            <it.icon className={`size-4 ${it.href === current ? "text-sec-text" : "text-muted"}`} />
+            <it.icon className={`size-4 ${it.href === current ? "text-accent-text" : "text-muted"}`} />
             {it.label}
           </Link>
         ))}

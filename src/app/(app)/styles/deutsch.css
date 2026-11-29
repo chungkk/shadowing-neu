@@ -42,11 +42,11 @@
     }
   }
 
-  /* Ô từng từ — nền tối sâu hơn card để dễ nhận diện, viền rõ, độ tương phản cao */
+  /* Ô từng từ — nền xám tro sáng trên giao diện trắng, nền tối sâu trên giao diện đen */
   .dict-box {
     @apply min-h-9 min-w-10 max-w-full rounded-lg px-2.5 py-1 text-center font-mono text-[0.9375rem] font-semibold break-all;
     border: 1.5px dashed color-mix(in srgb, var(--line-strong) 80%, var(--line));
-    background-color: var(--sidebar);
+    background-color: var(--card-2);
     color: var(--muted);
     transition:
       border-color var(--dur-fast),
@@ -54,9 +54,13 @@
       box-shadow var(--dur-fast),
       translate var(--dur-fast) var(--ease-out);
   }
+  [data-theme="dark"] .dict-box {
+    background-color: var(--sidebar);
+  }
   .dict-box[data-typed] {
     border-style: solid;
     border-color: var(--line-strong);
+    background-color: var(--card);
     color: var(--foreground);
   }
   .dict-box[data-state="correct"] {
@@ -90,9 +94,9 @@
   }
   .dict-box[data-active] {
     border-style: solid;
-    border-color: var(--link);
-    background-color: var(--background);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--link) 18%, transparent);
+    border-color: var(--accent);
+    background-color: var(--card);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
   }
   @media (hover: hover) {
     .dict-box[data-tap]:hover {

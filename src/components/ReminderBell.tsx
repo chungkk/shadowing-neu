@@ -26,6 +26,7 @@ import {
 import { clientApi } from "@/lib/client-api";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import type { Reminder, RemindersResponse, ReminderSection } from "@/lib/reminders";
+import Mascot from "./Mascot";
 
 type IconComp = ComponentType<{ className?: string }>;
 
@@ -305,7 +306,7 @@ export default function ReminderBell({ userId }: { userId: number }) {
               <div className="flex min-w-0 items-center gap-2">
                 <h2 className="text-sm font-bold text-foreground">Thông báo</h2>
                 {freshIds.length > 0 && (
-                  <span className="rounded-md bg-link-soft px-1.5 py-0.5 font-mono text-[11px] leading-none font-semibold text-link tabular-nums">
+                  <span className="rounded-md bg-accent-soft px-1.5 py-0.5 font-mono text-[11px] leading-none font-semibold text-accent-text tabular-nums">
                     {freshIds.length} mới
                   </span>
                 )}
@@ -381,22 +382,25 @@ export default function ReminderBell({ userId }: { userId: number }) {
                 </div>
               ) : !hasAnyItem ? (
                 data?.started ? (
-                  <div className="flex flex-col items-center gap-2 px-5 py-7 text-center">
-                    <span className="flex size-10 items-center justify-center rounded-xl bg-ok-soft text-ok-text">
-                      <CheckCircle2 className="size-5" aria-hidden />
-                    </span>
+                  <div className="flex flex-col items-center gap-2.5 px-5 py-7 text-center">
+                    <Mascot className="size-12" />
                     <div className="flex flex-col gap-0.5">
-                      <p className="text-sm font-semibold text-foreground">Hôm nay đã gọn gàng</p>
+                      <p className="flex items-center justify-center gap-1.5 text-sm font-semibold text-foreground">
+                        <CheckCircle2 className="size-4 text-ok-text" aria-hidden /> Hôm nay đã gọn gàng
+                      </p>
                       <p className="text-xs text-muted">Không có chuỗi sắp đứt, từ đến hạn hay bài đang dở.</p>
                     </div>
                   </div>
                 ) : (
                   <div className="flex flex-col gap-3 p-4">
-                    <div className="flex flex-col gap-0.5">
-                      <p className="text-sm font-semibold text-foreground">Chưa có thông báo học tập</p>
-                      <p className="text-xs leading-relaxed text-muted">
-                        Chọn một phần để bắt đầu — từ đến hạn, chuỗi ngày và bài học dở sẽ tự hiện gọn tại đây.
-                      </p>
+                    <div className="flex items-center gap-3">
+                      <Mascot className="size-11 shrink-0" />
+                      <div className="flex flex-col gap-0.5">
+                        <p className="text-sm font-semibold text-foreground">Chưa có thông báo học tập</p>
+                        <p className="text-xs leading-relaxed text-muted">
+                          Chọn một phần để bắt đầu — từ đến hạn, chuỗi ngày và bài học dở sẽ tự hiện tại đây.
+                        </p>
+                      </div>
                     </div>
                     <div className="grid grid-cols-3 gap-1.5">
                       <Link
@@ -462,7 +466,7 @@ export default function ReminderBell({ userId }: { userId: number }) {
                               <span className="line-clamp-1 text-xs text-muted">{r.detail}</span>
                             </span>
                             <span className="mt-1.5 flex shrink-0 items-center gap-1.5">
-                              {fresh && <span className="size-2 rounded-full bg-link" aria-label="Mới" />}
+                              {fresh && <span className="size-2 rounded-full bg-accent" aria-label="Mới" />}
                               <ChevronRight className="size-3.5 text-muted opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
                             </span>
                           </Link>
@@ -521,7 +525,7 @@ export default function ReminderBell({ userId }: { userId: number }) {
                               )}
                             </span>
                             <span className="mt-1.5 flex shrink-0 items-center gap-1.5">
-                              {fresh && <span className="size-2 rounded-full bg-link" aria-label="Mới" />}
+                              {fresh && <span className="size-2 rounded-full bg-accent" aria-label="Mới" />}
                               <ChevronRight className="size-3.5 text-muted opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
                             </span>
                           </Link>

@@ -177,15 +177,15 @@ function LessonCard({ l, className = "" }: { l: Item; className?: string }) {
         />
         {l.isNew && (
           <div className="absolute top-2 left-2 flex items-center gap-1.5">
-            <span className="badge bg-gold px-1.5 py-0.5 text-[11px] font-bold text-[#0b0f14]">
+            <span className="badge bg-accent px-1.5 py-0.5 text-[11px] font-bold text-on-accent shadow-xs">
               Mới
             </span>
           </div>
         )}
-        <LevelBadge level={l.level} className="absolute top-2 right-2 bg-sidebar/92" />
+        <LevelBadge level={l.level} className="absolute top-2 right-2 bg-card/95 backdrop-blur-xs shadow-xs" />
         {l.duration > 0 && (
-          <span className="pill absolute right-2 bottom-2 border border-white/10 bg-background/85 px-2 py-0.5 font-mono text-[11px] text-foreground tabular-nums">
-            <Clock className="size-2.5 text-muted" aria-hidden /> {formatDuration(l.duration)}
+          <span className="pill absolute right-2 bottom-2 border border-white/15 bg-black/80 px-2 py-0.5 font-mono text-[11px] text-white tabular-nums">
+            <Clock className="size-2.5 text-white/75" aria-hidden /> {formatDuration(l.duration)}
           </span>
         )}
       </div>

@@ -21,14 +21,14 @@ export default function GlobalNotFound() {
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="flex min-h-screen flex-col">
-        <header className="border-b border-line bg-card dark:bg-sidebar">
+        <header className="border-b border-line bg-sidebar">
           <div className="mx-auto flex h-14 w-full max-w-6xl items-center px-4 sm:h-15 md:px-6">
             <Link href="/" aria-label="HalloVN — trang chủ" className="flex items-center gap-2 rounded-lg pr-1">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/mascot.svg" alt="" className="size-8" />
               <span className="flex items-center gap-1 font-display text-[1.15rem] leading-none font-extrabold tracking-[-0.03em]">
                 Hallo
-                <span className="rounded bg-accent px-1.5 py-0.5 text-[0.68em] font-bold tracking-normal text-on-accent">VN</span>
+                <span className="rounded-md bg-accent px-1.5 py-0.5 text-[0.68em] font-bold tracking-normal text-on-accent">VN</span>
               </span>
             </Link>
           </div>

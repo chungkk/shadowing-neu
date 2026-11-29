@@ -748,7 +748,7 @@ export default function YouTubeDubClient({
                 <button
                   type="button"
                   onClick={() => cancelLoad(true)}
-                  className="btn shrink-0 hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-500"
+                  className="btn shrink-0 hover:border-red/40 hover:bg-red-soft hover:text-red-400"
                   title="Huỷ bài đang tải để dán link khác"
                 >
                   <X className="size-4" />
@@ -769,7 +769,7 @@ export default function YouTubeDubClient({
                   <button
                     type="button"
                     onClick={() => cancelLoad(false)}
-                    className="btn shrink-0 hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-500"
+                    className="btn shrink-0 hover:border-red/40 hover:bg-red-soft hover:text-red-400"
                     title="Huỷ bài đang tải"
                   >
                     <X className="size-4" />
@@ -856,7 +856,7 @@ export default function YouTubeDubClient({
                 <button
                   type="button"
                   onClick={() => cancelLoad(true)}
-                  className="shrink-0 font-medium text-muted underline-offset-2 transition hover:text-red-500 hover:underline"
+                  className="shrink-0 font-medium text-muted underline-offset-2 transition hover:text-red-400 hover:underline"
                 >
                   Huỷ &amp; dán link khác
                 </button>

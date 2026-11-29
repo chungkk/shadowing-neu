@@ -35,7 +35,7 @@ const CASE_META: { id: CaseTag; label: string; question: string; badgeClass: str
     id: "gen",
     label: "Genitiv",
     question: "Wessen?",
-    badgeClass: "border-amber/30 bg-amber-soft text-amber",
+    badgeClass: "border-gold/30 bg-gold-soft text-amber",
     dotClass: "bg-amber",
   },
 ];

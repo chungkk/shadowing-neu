@@ -266,7 +266,7 @@ function GrammarBlockRenderer({
       const styles =
         block.variant === "warning"
           ? {
-              box: "border-amber/35 bg-amber-soft/30",
+              box: "border-gold/35 bg-gold-soft/55",
               title: "text-amber",
               Icon: AlertTriangle,
             }
@@ -567,8 +567,8 @@ export default function GrammarLessonView({
                       <div
                         className={`rounded-lg border px-3.5 py-2.5 text-xs leading-relaxed sm:text-sm ${
                           isCorrect
-                            ? "border-ok/30 bg-ok-soft/30 text-foreground"
-                            : "border-amber/30 bg-amber-soft/25 text-foreground"
+                            ? "border-ok/30 bg-ok-soft/45 text-foreground"
+                            : "border-gold/35 bg-gold-soft/50 text-foreground"
                         }`}
                       >
                         <strong className={isCorrect ? "text-ok-text" : "text-amber"}>

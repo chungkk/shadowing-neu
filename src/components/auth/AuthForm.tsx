@@ -340,6 +340,7 @@ export default function AuthForm({
             : ""
         }`}
       >
+        <div className="h-1 w-full bg-accent" aria-hidden />
         <CloseButton onClose={onClose} />
 
         <div className="flex flex-col gap-5 px-5 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-8">
@@ -347,7 +348,7 @@ export default function AuthForm({
             <Mascot className="size-8 shrink-0" />
             <span className="flex items-center gap-1 font-display text-base leading-none font-extrabold tracking-[-0.03em]">
               Hallo
-              <span className="rounded bg-accent px-1.5 py-0.5 text-[0.68em] font-bold tracking-normal text-on-accent">VN</span>
+              <span className="rounded-md bg-accent px-1.5 py-0.5 text-[0.68em] font-bold tracking-normal text-on-accent">VN</span>
             </span>
           </div>
 

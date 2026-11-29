@@ -97,7 +97,7 @@
   .quiz-cell[data-state="ok"] {
     border-color: var(--ok);
     background-color: var(--ok);
-    color: #fff;
+    color: var(--on-accent);
   }
   .quiz-cell[data-state="bad"] {
     border-color: var(--red);
@@ -232,7 +232,7 @@
   }
   /* Dải đầu khung câu hỏi: "Câu n/N · mã câu · Punkte" */
   .sim-head {
-    background-color: var(--accent);
+    background-color: #111814;
     color: #fff;
   }
   .sim-tag {

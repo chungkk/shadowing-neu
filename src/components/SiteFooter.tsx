@@ -48,7 +48,7 @@ async function CurrentYear() {
 /** Chân trang tối giản: bề mặt trung tính, đồng bộ sáng & tối, giữ đầy đủ liên kết pháp lý Đức */
 export default function SiteFooter() {
   return (
-    <footer className="site-footer relative mt-14 border-t border-line bg-card dark:bg-sidebar">
+    <footer className="site-footer relative mt-14 border-t border-line bg-sidebar">
       <div className="share-gutter">
         <div className="footer-inner mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 pt-10 pb-8 md:px-6 md:pt-12">
           <div className="footer-cols grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-[1.5fr_1fr_1fr]">
@@ -57,7 +57,7 @@ export default function SiteFooter() {
                 <Mascot className="size-8" />
                 <span className="flex items-center gap-1">
                   Hallo
-                  <span className="rounded bg-accent px-1.5 py-0.5 text-[0.68em] font-bold tracking-normal text-on-accent">VN</span>
+                  <span className="rounded-md bg-accent px-1.5 py-0.5 text-[0.68em] font-bold tracking-normal text-on-accent">VN</span>
                 </span>
               </Link>
               <p className="max-w-xs text-sm leading-relaxed text-muted">

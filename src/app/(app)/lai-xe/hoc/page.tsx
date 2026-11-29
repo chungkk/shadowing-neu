@@ -88,7 +88,7 @@ async function Topics() {
               {part.themes.map((t) => {
                 const ts = summarize(t.ids, stats);
                 return (
-                  <details key={t.id} className="group border-b border-line last:border-b-0 dark:border-border">
+                  <details key={t.id} className="group border-b border-line last:border-b-0">
                     <summary className="flex min-h-14 cursor-pointer list-none flex-col gap-2 px-4 py-3 transition-colors hover:bg-card-2/60 [&::-webkit-details-marker]:hidden">
                       <span className="flex items-center gap-3">
                         <ChevronDown className="size-4 shrink-0 text-muted transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
@@ -106,7 +106,7 @@ async function Topics() {
                         </span>
                       )}
                     </summary>
-                    <div className="flex flex-col border-t border-line bg-card-2/50 dark:border-border">
+                    <div className="flex flex-col border-t border-line bg-card-2/50">
                       <div className="flex flex-wrap justify-end gap-2 px-4 pt-3 pb-1">
                         <Link href={`/lai-xe/hoc/${t.id}?mode=lesen`} className="btn btn-sm btn-ghost">
                           Đọc cả chủ đề

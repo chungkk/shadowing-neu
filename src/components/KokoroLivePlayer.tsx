@@ -1393,7 +1393,7 @@ export default function KokoroLivePlayer({
                 stopSpeech();
                 onRetranslate("repair");
               }}
-              className="flex items-center justify-center gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2 text-xs font-medium text-amber-700 transition hover:bg-amber-500/15 dark:text-amber-300"
+              className="alert alert-warn items-center justify-center py-2 text-xs font-medium transition hover:opacity-90"
             >
               <RefreshCw className="size-3.5 shrink-0" />
               <span>Có {untranslatedCount} câu chưa dịch được — Bấm để dịch bù ngay</span>

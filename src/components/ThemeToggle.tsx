@@ -68,8 +68,14 @@ export default function ThemeToggle() {
 
   const label = LABEL[next];
   return (
-    <button type="button" onClick={toggle} title={label} aria-label={label} className="btn-icon hit-44">
-      {next === "light" ? <Sun className="size-[18px] text-amber" /> : <Moon className="size-[18px] text-muted" />}
+    <button
+      type="button"
+      onClick={toggle}
+      title={label}
+      aria-label={label}
+      className="btn-icon hit-44 border border-line bg-card text-foreground hover:border-line-strong hover:bg-card-2"
+    >
+      {next === "light" ? <Sun className="size-[17px] text-foreground" /> : <Moon className="size-[17px] text-foreground" />}
     </button>
   );
 }

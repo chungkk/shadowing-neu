@@ -220,7 +220,7 @@ export function Lightbox({
     return createPortal(
         // Nền tối có chủ đích (như phòng chiếu ảnh) ở cả giao diện sáng lẫn tối: ảnh chụp màn hình nổi rõ nhất trên nền gần đen.
         // .sheet-fade: hiệu ứng mờ dần có sẵn của design system (tự tắt khi prefers-reduced-motion).
-        <div role="dialog" aria-modal="true" aria-label={t.viewer} className="sheet-fade fixed inset-0 z-[100] flex flex-col bg-[rgb(10_8_10/0.96)] text-white backdrop-blur-xl">
+        <div role="dialog" aria-modal="true" aria-label={t.viewer} className="sheet-fade fixed inset-0 z-[100] flex flex-col bg-black/94 text-white backdrop-blur-xl">
 
             {/* Thanh trên */}
             <div className="relative z-10 flex items-center justify-between gap-3 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:px-5">

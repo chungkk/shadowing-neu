@@ -7,7 +7,7 @@ import MiniBarChart from "./MiniBarChart";
 type Series = "total" | "deutsch" | "laixe" | "lid";
 
 const SERIES: { id: Series; label: string; bar: string }[] = [
-  { id: "total", label: "Tất cả", bar: "bg-link" },
+  { id: "total", label: "Tất cả", bar: "bg-foreground" },
   { id: "deutsch", label: "Tiếng Đức", bar: "bg-accent" },
   { id: "laixe", label: "Lái xe", bar: "bg-gold" },
   { id: "lid", label: "Leben in DE", bar: "bg-coral" },

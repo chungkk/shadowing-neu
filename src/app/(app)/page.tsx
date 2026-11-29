@@ -15,7 +15,6 @@ import {
   ChristmasMicIcon as Mic,
   ChristmasPencilIcon as PencilLine,
   ChristmasSmartphoneIcon as Smartphone,
-  ChristmasSnowflakeIcon,
 } from "@/components/FestiveIcons";
 import type { ComponentType, CSSProperties } from "react";
 import { LoginLink } from "@/components/auth/LoginDialog";
@@ -106,20 +105,25 @@ const wrap = "mx-auto w-full max-w-6xl px-4 md:px-6";
 export default function Home() {
   return (
     <main className="flex flex-col">
-      {/* ── Hero: tối giản, rõ ràng, minh họa bằng preview giao diện thật ── */}
+      {/* ── Hero: Trắng & Đen tối giản, điểm nhấn Xanh lá + Linh vật tắc kè ── */}
       <section className="noel-hero relative overflow-hidden border-b border-line bg-sidebar">
         <NoelHeroBeams />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 opacity-[0.035] [background-image:radial-gradient(var(--foreground)_1px,transparent_1px)] [background-size:22px_22px]"
+        />
         <div className={`${wrap} relative z-10 grid items-center gap-10 py-10 sm:py-14 lg:grid-cols-[1.08fr_0.92fr] lg:gap-12 lg:py-16`}>
           <div className="flex flex-col items-start gap-5">
-            <span className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-3 py-1 text-xs font-medium text-muted">
-              <ChristmasSnowflakeIcon className="size-3.5 text-link" />
+            <span className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-3 py-1 text-xs font-semibold text-foreground shadow-[var(--shadow-xs)]">
+              <span className="size-2 rounded-full bg-accent" aria-hidden />
               {SEASONAL_THEME === "noel"
                 ? "Giáng Sinh an lành · Dành cho người Việt tại Đức · Miễn phí 0 €"
                 : "Dành cho người Việt tại Đức · Miễn phí 0 €"}
             </span>
 
             <h1 className="noel-headline display max-w-[18ch]">
-              Học tiếng Đức. Thi bằng lái. Tự tin hòa nhập tại Đức.
+              Học tiếng Đức. Thi bằng lái.{" "}
+              <span className="text-accent-text">Tự tin hòa nhập tại Đức.</span>
             </h1>
 
             <p className="lead max-w-[48ch]">
@@ -130,21 +134,28 @@ export default function Home() {
               <Link href="/tieng-duc" className="btn btn-primary btn-lg">
                 Bắt đầu học miễn phí <ArrowRight className="size-4" />
               </Link>
-              <a href="#san-pham" className="btn btn-lg">
+              <a href="#san-pham" className="btn btn-ink btn-lg">
                 Khám phá HalloVN
               </a>
             </div>
 
-            <p className="text-xs text-muted">Học thử ngay không cần tài khoản · Một tài khoản đồng bộ Web & App.</p>
+            <div className="flex items-center gap-3 pt-1">
+              <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-line bg-card p-1 shadow-[var(--shadow-xs)]">
+                <Mascot animated className="size-9" />
+              </span>
+              <p className="text-xs leading-relaxed text-muted sm:text-[13px]">
+                Học thử ngay không cần tài khoản · Một tài khoản đồng bộ Web &amp; App.
+              </p>
+            </div>
           </div>
 
           {/* Product UI Preview Composition: mô phỏng 3 màn hình sản phẩm thật */}
           <div className="flex flex-col gap-3" aria-label="Xem trước 3 sản phẩm trên HalloVN">
             {/* Preview 1: Tiếng Đức */}
-            <Link href="/tieng-duc" data-sec="de" className="group card card-link flex flex-col gap-3 p-4">
+            <Link href="/tieng-duc" data-sec="de" className="group card card-link flex flex-col gap-3 border-line bg-card p-4 shadow-[var(--shadow-xs)]">
               <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-2 text-xs font-semibold text-sec-text">
-                  <span className="icon-bubble tint-sec size-6 rounded-md">
+                <span className="inline-flex items-center gap-2 text-xs font-semibold text-accent-text">
+                  <span className="icon-bubble tint-accent size-6 rounded-md">
                     <Languages className="size-3.5" />
                   </span>
                   Tiếng Đức · Shadowing
@@ -168,10 +179,10 @@ export default function Home() {
 
             {/* Preview 2 & 3: Lái xe + LiD */}
             <div className="grid gap-3 sm:grid-cols-2">
-              <Link href="/lai-xe" data-sec="laixe" className="group card card-link flex flex-col gap-2.5 p-4">
+              <Link href="/lai-xe" data-sec="laixe" className="group card card-link flex flex-col gap-2.5 p-4 shadow-[var(--shadow-xs)]">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-sec-text">
-                    <span className="icon-bubble tint-sec size-6 rounded-md">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                    <span className="icon-bubble size-6 rounded-md border border-line bg-card-2 text-foreground">
                       <Car className="size-3.5" />
                     </span>
                     Führerschein
@@ -180,27 +191,27 @@ export default function Home() {
                 </div>
                 <p className="text-sm leading-snug font-semibold text-foreground">Thi thử 30 câu · 45 phút</p>
                 <p className="text-xs leading-relaxed text-muted">Chấm điểm lỗi chuẩn đề Đức, ôn theo chương &amp; giải thích tiếng Việt.</p>
-                <span className="mt-auto inline-flex items-center gap-1 pt-1 text-xs font-semibold text-sec-text">
+                <span className="mt-auto inline-flex items-center gap-1 pt-1 text-xs font-semibold text-accent-text">
                   Luyện ngay <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
                 </span>
               </Link>
 
-              <Link href="/leben-in-deutschland" data-sec="lid" className="group card card-link flex flex-col gap-2.5 p-4">
+              <Link href="/leben-in-deutschland" data-sec="lid" className="group card card-link flex flex-col gap-2.5 p-4 shadow-[var(--shadow-xs)]">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-sec-text">
-                    <span className="icon-bubble tint-sec size-6 rounded-md">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                    <span className="icon-bubble size-6 rounded-md border border-line bg-card-2 text-foreground">
                       <Landmark className="size-3.5" />
                     </span>
                     Leben in DE
                   </span>
-                  <span className="badge badge-coral tabular-nums">17 / 33 đậu</span>
+                  <span className="badge badge-ok tabular-nums">17 / 33 đậu</span>
                 </div>
                 <p className="text-sm leading-snug font-semibold text-foreground">300 câu chung + 10 câu bang</p>
                 <div className="flex flex-col gap-1.5">
                   <div className="progress h-1.5">
-                    <div className="progress-bar" style={{ width: "68%" }} />
+                    <div className="progress-bar bg-accent" style={{ width: "68%" }} />
                   </div>
-                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-sec-text">
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent-text">
                     Ôn thi LiD <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
                   </span>
                 </div>
@@ -321,7 +332,7 @@ export default function Home() {
               "Tự động gom câu sai và câu đánh dấu để ôn tập trung",
             ].map((pt) => (
               <li key={pt} className="flex items-start gap-2.5 py-2.5 first:pt-0 last:pb-0">
-                <Check className="mt-0.5 size-4 shrink-0 text-sec-text" aria-hidden />
+                <Check className="mt-0.5 size-4 shrink-0 text-accent-text" aria-hidden />
                 <span className="text-foreground/90">{pt}</span>
               </li>
             ))}
@@ -358,7 +369,7 @@ export default function Home() {
               "Bật/tắt bản dịch tiếng Việt linh hoạt, ôn nhanh câu hay sai",
             ].map((pt) => (
               <li key={pt} className="flex items-start gap-2.5 py-2.5 first:pt-0 last:pb-0">
-                <Check className="mt-0.5 size-4 shrink-0 text-sec-text" aria-hidden />
+                <Check className="mt-0.5 size-4 shrink-0 text-accent-text" aria-hidden />
                 <span className="text-foreground/90">{pt}</span>
               </li>
             ))}

@@ -90,15 +90,15 @@ export function StatePicker({ states, current, chosen = true, variant = "card" }
                         if (!on) start(() => setLidState(s.code));
                       }}
                       className={`relative flex min-h-14 w-full cursor-pointer items-center gap-4 rounded-ui border px-3 py-2.5 text-left transition-colors sm:flex-col sm:gap-2 sm:px-2 sm:py-3.5 sm:text-center ${
-                        on ? "border-sec bg-sec-soft shadow-[inset_0_0_0_1px_var(--sec)]" : "border-transparent hover:bg-card-2 sm:border-line dark:sm:border-border"
+                        on ? "border-accent bg-accent-soft shadow-[inset_0_0_0_1px_var(--accent)]" : "border-transparent hover:bg-card-2 sm:border-line"
                       }`}
                     >
                       <Wappen code={s.code} className="h-11 w-9 sm:h-13 sm:w-11" />
                       <span className="flex min-w-0 flex-1 flex-col">
-                        <span className={on ? "font-bold text-sec-text" : "font-semibold"}>{s.name}</span>
+                        <span className={on ? "font-bold text-accent-text" : "font-semibold"}>{s.name}</span>
                         <span className="text-sm text-muted">{s.capital}</span>
                       </span>
-                      {on && <CheckCircle2 className="size-6 shrink-0 fill-sec-text text-card sm:absolute sm:top-1.5 sm:right-1.5 sm:size-5" aria-label="Đang chọn" />}
+                      {on && <CheckCircle2 className="size-6 shrink-0 fill-accent-text text-card sm:absolute sm:top-1.5 sm:right-1.5 sm:size-5" aria-label="Đang chọn" />}
                     </button>
                   </li>
                 );

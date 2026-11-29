@@ -120,20 +120,20 @@ export function BigCard({
     <Link
       href={href}
       className={`group card card-link flex flex-col gap-4 p-5 sm:p-6 ${
-        primary ? "border-sec/35 bg-sec-soft/35 dark:bg-sec-soft/45" : ""
+        primary ? "border-accent/45 bg-accent-soft/45" : ""
       }`}
     >
       <div className="flex items-start justify-between gap-3">
-        <span className={`icon-bubble size-10 ${primary ? "bg-sec text-on-sec" : "tint-sec"}`}>
+        <span className={`icon-bubble size-10 ${primary ? "bg-accent text-on-accent" : "border border-line bg-card-2 text-foreground"}`}>
           <Icon className="size-5" strokeWidth={2} />
         </span>
-        {badge && <span className="badge badge-muted font-mono tabular-nums">{badge}</span>}
+        {badge && <span className={`badge font-mono tabular-nums ${primary ? "badge-accent" : "badge-muted"}`}>{badge}</span>}
       </div>
       <div className="flex flex-col gap-1">
         <span className="font-display text-lg leading-snug font-bold tracking-[-0.015em] text-foreground sm:text-xl">{title}</span>
         <span className="text-sm leading-relaxed text-muted">{text}</span>
       </div>
-      <span className="mt-auto inline-flex items-center gap-1.5 pt-1 text-sm font-semibold text-sec-text">
+      <span className={`mt-auto inline-flex items-center gap-1.5 pt-1 text-sm font-semibold ${primary ? "text-accent-text" : "text-foreground"}`}>
         {cta ?? (primary ? "Bắt đầu" : "Mở")}
         <ArrowRight className="size-4 transition-transform duration-200 ease-[var(--ease-out)] group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
       </span>

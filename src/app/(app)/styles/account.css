@@ -4,9 +4,12 @@
   /* ───── Đăng nhập / đăng ký ───── */
   .auth-backdrop {
     @apply fixed inset-0 z-50 flex overflow-y-auto overscroll-contain sm:p-4 md:p-8;
-    background: rgb(15 23 42 / 0.45);
-    backdrop-filter: blur(2px);
+    background: rgb(9 9 11 / 0.52);
+    backdrop-filter: blur(4px);
     animation: sheet-fade 150ms ease-out;
+  }
+  [data-theme="dark"] .auth-backdrop {
+    background: rgb(0 0 0 / 0.72);
   }
   .auth-backdrop .auth-card {
     animation: sheet-pop 220ms var(--ease-out);
@@ -18,8 +21,8 @@
   }
   .auth-card {
     @apply relative w-full overflow-hidden;
-    background-color: var(--card);
-    border: 1px solid var(--line);
+    background-color: var(--raised);
+    border: 1px solid var(--border);
     border-radius: var(--radius-xl);
   }
   .auth-backdrop .auth-card {

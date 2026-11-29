@@ -6,7 +6,7 @@ import { clientApi } from "@/lib/client-api";
 import { POINTS_EVENT, type PointsEvent } from "@/lib/points";
 import { SEASONAL_THEME } from "@/lib/theme";
 
-/** Kim cương điểm pha lê xanh (mùa Giáng Sinh có thêm hoa tuyết & sao vàng) — dùng ở huy hiệu và các chỗ hiện điểm. */
+/** Kim cương điểm ngọc lục bảo (mùa Giáng Sinh có thêm hoa tuyết & sao vàng) — dùng ở huy hiệu và các chỗ hiện điểm. */
 export function Gem({ className = "size-5" }: { className?: string }) {
   const id = useId(); // mỗi viên 1 id gradient riêng
   const outline = "M7.2 3.5h9.6l4.7 5.6L12 21 2.5 9.1z";
@@ -14,16 +14,16 @@ export function Gem({ className = "size-5" }: { className?: string }) {
     <svg viewBox="0 0 24 24" className={className} aria-hidden>
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#bae6fd" />
-          <stop offset="1" stopColor="#0ea5e9" />
+          <stop offset="0" stopColor="#bbf7d0" />
+          <stop offset="1" stopColor="#16a34a" />
         </linearGradient>
       </defs>
       <path d={outline} fill={`url(#${id})`} />
-      <path d="M7.2 3.5h9.6l4.7 5.6H2.5z" fill="#e0f2fe" />
-      <path d="M9.6 9.1 12 3.5l2.4 5.6z" fill="#f8fafc" />
-      <path d="M9.6 9.1h4.8L12 21z" fill="#7dd3fc" />
-      <path d="M14.4 9.1h7.1L12 21z" fill="#0284c7" fillOpacity="0.45" />
-      <path d={outline} fill="none" stroke="#0369a1" strokeWidth="1.3" strokeLinejoin="round" />
+      <path d="M7.2 3.5h9.6l4.7 5.6H2.5z" fill="#dcfce7" />
+      <path d="M9.6 9.1 12 3.5l2.4 5.6z" fill="#f0fdf4" />
+      <path d="M9.6 9.1h4.8L12 21z" fill="#4ade80" />
+      <path d="M14.4 9.1h7.1L12 21z" fill="#15803d" fillOpacity="0.45" />
+      <path d={outline} fill="none" stroke="#15803d" strokeWidth="1.3" strokeLinejoin="round" />
       <path d="M5.6 8.2 7.7 5.6" stroke="#fff" strokeWidth="1.4" strokeLinecap="round" />
       {SEASONAL_THEME === "noel" && (
         <>
@@ -41,7 +41,7 @@ export function Gem({ className = "size-5" }: { className?: string }) {
 const SPARKS = Array.from({ length: 8 }, (_, k) => ({
   a: `${k * 45 + 22}deg`,
   d: `${k % 2 ? 18 : 26}px`,
-  c: k % 3 === 0 ? "var(--gem)" : k % 3 === 1 ? "#f9a8d4" : "#f0f9ff",
+  c: k % 3 === 0 ? "var(--gem)" : k % 3 === 1 ? "var(--accent)" : "var(--foreground)",
 }));
 
 /**

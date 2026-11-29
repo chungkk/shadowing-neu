@@ -53,14 +53,14 @@ function ConfirmDialog({ title, text, ok, cancel = "Huỷ", tone = "primary", ic
         className="dialog outline-none"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="dialog-head">
+        <div className="dialog-head border-b border-line pb-3.5">
           <div className="flex items-center gap-3">
-            {icon && <span className={`icon-bubble ${tone === "red" ? "tint-red" : "tint-accent"}`}>{icon}</span>}
+            {icon && <span className={`icon-bubble border border-line ${tone === "red" ? "tint-red" : "tint-accent"}`}>{icon}</span>}
             <h2 id="confirm-title" className="dialog-title">
               {title}
             </h2>
           </div>
-          <button type="button" className="btn-icon -mt-1 -mr-2" aria-label="Đóng" onClick={() => onDone(false)}>
+          <button type="button" className="btn-icon -mt-1 -mr-2 text-muted hover:text-foreground" aria-label="Đóng" onClick={() => onDone(false)}>
             <X className="size-5" />
           </button>
         </div>
@@ -69,7 +69,7 @@ function ConfirmDialog({ title, text, ok, cancel = "Huỷ", tone = "primary", ic
             {text}
           </div>
         )}
-        <div className="dialog-actions">
+        <div className="dialog-actions border-t border-line pt-3">
           <button type="button" className="btn" onClick={() => onDone(false)}>
             {cancel}
           </button>

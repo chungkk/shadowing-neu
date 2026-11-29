@@ -28,7 +28,7 @@ function OwnVideo() {
     <section id="own-video" aria-labelledby="own-video-title" className="card flex scroll-mt-20 flex-col gap-3.5 p-5 sm:p-6">
       <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
-          <span className="icon-bubble tint-link size-8">
+          <span className="icon-bubble tint-accent size-8">
             <Link2 className="size-4" aria-hidden />
           </span>
           <h2 id="own-video-title" className="text-base font-bold text-foreground">

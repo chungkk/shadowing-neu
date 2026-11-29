@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 export type KpiTone = "ink" | "de" | "laixe" | "lid" | "ok" | "red" | "gem" | "muted";
 
 const TONE_DOT: Record<KpiTone, string> = {
-  ink: "bg-link",
+  ink: "bg-foreground",
   de: "bg-accent",
   laixe: "bg-gold",
   lid: "bg-coral",
@@ -15,7 +15,7 @@ const TONE_DOT: Record<KpiTone, string> = {
 };
 
 const TONE_ICON: Record<KpiTone, string> = {
-  ink: "bg-link-soft text-link",
+  ink: "bg-card-2 text-foreground border border-line",
   de: "bg-accent-soft text-accent-text",
   laixe: "bg-gold-soft text-amber",
   lid: "bg-coral-soft text-coral-text",

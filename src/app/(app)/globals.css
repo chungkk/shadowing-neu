@@ -11,94 +11,95 @@
 /* dark: chỉ theo nút chọn giao diện (data-theme trên <html>), không theo cài đặt của hệ điều hành */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* ═══════════════════ HalloVN · Minimalist & Professional Design System ═══════════════════
-   Tối giản, sắc nét, tập trung tối đa vào chữ và nội dung học (Linear · Notion · Babbel).
+/* ═══════════════════ HalloVN · Monochrome Editorial + Emerald Green ═══════════════════
+   Trắng & Đen tối giản, sắc nét, pha xanh lá Emerald cho thương hiệu và điểm nhấn hành động.
    Xem DESIGN.md để biết đầy đủ quy ước màu, chữ, bề mặt và thành phần.
 
    MÀU THEO NGHĨA — mỗi màu một việc, không trùng ngữ nghĩa:
-   · xanh lam (accent)  = thương hiệu, hành động chính, link, focus, khu Tiếng Đức
-   · hổ phách (gold)    = khu Lái xe, cảnh báo nhẹ, chuỗi ngày
-   · cam đất (coral)    = khu Leben in Deutschland, nút ghi âm
-   · tím chàm (grape)   = trình độ C1–C2
-   · xanh lá (ok)       = ĐÚNG / hoàn thành / đậu — chỉ dùng cho kết quả, không làm màu khu vực
-   · đỏ (red)           = SAI / xóa / lỗi / đang ghi âm
-   · xanh ngọc (gem)    = kim cương kiếm từ học tập */
+   · trắng / đen (ink)    = nền tảng thị giác chủ đạo, phân tầng bằng sắc độ và viền mảnh
+   · xanh lá (accent/ok)  = thương hiệu HalloVN, nút chính, link, focus, tiến độ, ĐÚNG/hoàn thành
+   · hổ phách (gold)      = nhãn hạng bằng lái, cảnh báo nhẹ, chuỗi ngày
+   · cam đất (coral)      = nhãn Leben in Deutschland, nút ghi âm
+   · tím chàm (grape)     = trình độ C1–C2, cách Akkusativ
+   · đỏ (red)             = SAI / xóa / lỗi / đang ghi âm
+   · ngọc bích (gem)      = kim cương kiếm từ học tập */
 :root {
   color-scheme: light;
-  /* Bề mặt & mực trung tính */
-  --background: #f8fafc;
+  /* Bề mặt & mực trung tính (Trắng – Đen) */
+  --background: #fafafa;
   --sidebar: #ffffff;
-  --foreground: #0f172a;
-  --ink: #cbd5e1;
-  --ink-strong: #0f172a;
-  --line: #e2e8f0;
-  --line-strong: #94a3b8;
+  --foreground: #09090b;
+  --ink: #d4d4d8;
+  --ink-strong: #09090b;
+  --line: #e4e4e7;
+  --line-strong: #a1a1aa;
   --card: #ffffff;
-  --card-2: #f1f5f9;
-  /* Bề mặt lớp nổi (popover, dialog); trên nền tối sáng hơn card một bậc */
+  --card-hover: #f4f4f5;
+  --card-2: #f4f4f5;
+  /* Bề mặt lớp nổi (popover, dialog) */
   --raised: #ffffff;
-  --border: #cbd5e1;
-  --muted: #475569;
-  /* Thương hiệu & khu Tiếng Đức: xanh lam sắc nét */
-  --accent: #2563eb;
-  --accent-dark: #1d4ed8;
-  --accent-text: #1d4ed8;
-  --accent-soft: #eff6ff;
+  --border: #d4d4d8;
+  --muted: #52525b;
+  /* Thương hiệu & điểm nhấn chính: Xanh lá Emerald */
+  --accent: #16a34a;
+  --accent-dark: #15803d;
+  --accent-text: #15803d;
+  --accent-soft: #ecfdf5;
   --on-accent: #ffffff;
-  --link: #1d4ed8;
-  --link-soft: #eff6ff;
+  --link: #15803d;
+  --link-soft: #ecfdf5;
   --on-link: #ffffff;
-  /* Khu Lái xe & điểm nhấn ấm: hổ phách */
-  --gold: #f59e0b;
-  --gold-dark: #d97706;
-  --gold-soft: #fef3c7;
+  /* Hổ phách: nhãn Lái xe & cảnh báo nhẹ */
+  --gold: #d97706;
+  --gold-dark: #b45309;
+  --gold-soft: #fefce8;
   --amber: #92400e;
   --amber-dark: #78350f;
-  /* Khu Leben in Deutschland & ghi âm: cam đất */
+  /* Cam đất: nhãn LiD & ghi âm */
   --coral: #ea580c;
   --coral-dark: #c2410c;
   --coral-soft: #fff7ed;
   --coral-text: #c2410c;
-  /* Tím chàm: nhãn trình độ C */
-  --grape: #4f46e5;
-  --grape-dark: #4338ca;
-  --grape-soft: #eef2ff;
-  --grape-text: #4338ca;
+  /* Tím chàm: nhãn trình độ C & ngữ pháp */
+  --grape: #7c3aed;
+  --grape-dark: #6d28d9;
+  --grape-soft: #f5f3ff;
+  --grape-text: #6d28d9;
   /* Trạng thái đúng / sai */
   --ok: #16a34a;
   --ok-dark: #15803d;
-  --ok-soft: #f0fdf4;
+  --ok-soft: #ecfdf5;
   --ok-text: #15803d;
   --red: #dc2626;
   --red-dark: #b91c1c;
   --red-soft: #fef2f2;
   --red-400: #b91c1c;
   --red-300: #dc2626;
-  /* Kim cương */
-  --gem: #0284c7;
-  --gem-dark: #0369a1;
-  --gem-soft: #f0f9ff;
-  --phrase: #0284c7;
+  /* Kim cương & cụm từ */
+  --gem: #059669;
+  --gem-dark: #047857;
+  --gem-soft: #ecfdf5;
+  --phrase: #0f766e;
   /* Màu dịu cho bước học trong transcript */
-  --aqua: #dbeafe;
+  --aqua: #ecfdf5;
   /* nghe */
-  --candy: #ffedd5;
+  --candy: #f4f4f5;
   /* nói */
-  --candy-dark: #fdba74;
-  --sun: #fef3c7;
+  --candy-dark: #d4d4d8;
+  --sun: #fefce8;
   /* chép chính tả */
   --leaf: #dcfce7;
   /* đúng / so sánh */
   --stripe: #ffffff;
   /* Bóng nhẹ cho lớp nổi thật sự */
-  --shadow-color: 15 23 42;
+  --shadow-color: 9 9 11;
   --board: var(--card-2);
   --cell: var(--card);
   /* Bo góc gọn, kỷ luật */
-  --radius-sm: 6px;
-  --radius: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 18px;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring: cubic-bezier(0.22, 1.15, 0.36, 1);
   --dur-fast: 140ms;
@@ -111,204 +112,119 @@
   --on-sec: #ffffff;
 }
 
-/* Chế độ tối: than tối sạch, tương phản chữ cao, viền hairline rõ */
-/* Chế độ tối mặc định: Modern Dark EdTech (#0B0F14 → #101720 → #151D28 → #1C2735, viền #263241) */
+/* Chế độ tối: Đen Obsidian & Trắng tinh khiết + Xanh lá Emerald sáng rõ */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  /* Thang bề mặt: nền → card → card-2 → --raised (popover/dialog). Mỗi bậc sáng hơn rõ, vì bóng đổ gần như vô hình trên nền tối */
-  --background: #090b10;
-  --sidebar: #0e1118;
-  /* Bề mặt & mực trung tính */
-  --background: #0b0f14;
-  --sidebar: #101720;
-  --foreground: #f1f5f9;
-  --ink: #2d3548;
-  --ink: #263241;
-  --ink-strong: #f1f5f9;
-  --line: #232a39;
-  --line-strong: #5b6680;
-  --card: #13171f;
-  --card-2: #1c212d;
-  --raised: #191e29;
-  --border: #353e53;
-  --muted: #9aa8bc;
-  --accent: #3b82f6;
-  --accent-dark: #2563eb;
-  --accent-text: #60a5fa;
-  --accent-soft: #15223d;
-  --on-accent: #ffffff;
-  --link: #60a5fa;
-  --link-soft: #15223d;
-  --on-link: #0b0d12;
-  --line: #263241;
-  --line-strong: #3b4c63;
-  --card: #151d28;
-  --card-hover: #1c2735;
-  --card-2: #1c2735;
-  --raised: #192330;
-  --border: #263241;
-  --muted: #94a3b8;
-  /* Nhấn chính (Primary accent): xanh ngọc lục bảo #22C55E — thân thiện, nổi bật, chữ tối đạt AAA */
+  /* Thang bề mặt: nền (#09090B) → sidebar (#111113) → card (#141417) → card-2/hover (#1C1C21) */
+  --background: #09090b;
+  --sidebar: #111113;
+  --foreground: #fafafa;
+  --ink: #27272a;
+  --ink-strong: #fafafa;
+  --line: #27272a;
+  --line-strong: #52525b;
+  --card: #141417;
+  --card-hover: #1c1c21;
+  --card-2: #1c1c21;
+  --raised: #18181c;
+  --border: #2e2e35;
+  --muted: #a1a1aa;
+  /* Nhấn chính: Xanh lá Emerald #22C55E — chữ tối đạt AAA */
   --accent: #22c55e;
   --accent-dark: #16a34a;
   --accent-text: #4ade80;
-  --accent-soft: #102a1e;
-  --on-accent: #07130c;
-  /* Nhấn phụ (Secondary accent): xanh da trời #38BDF8 — link, B1–B2, cụm từ, kim cương */
-  --link: #38bdf8;
-  --link-soft: #0f2537;
-  --on-link: #07131d;
-  /* Cảnh báo & khu Lái xe: vàng hổ phách #FBBF24 */
+  --accent-soft: #092616;
+  --on-accent: #052010;
+  /* Link & focus: xanh lá sáng dễ đọc trên nền đen */
+  --link: #4ade80;
+  --link-soft: #092616;
+  --on-link: #052010;
+  /* Hổ phách: nhãn Lái xe & cảnh báo nhẹ */
   --gold: #fbbf24;
   --gold-dark: #d97706;
-  --gold-soft: #2b210d;
-  --gold-soft: #261f0e;
+  --gold-soft: #261d0a;
   --amber: #fcd34d;
   --amber-dark: #fde68a;
-  /* Khu Leben in Deutschland & ghi âm: cam ấm dịu */
+  /* Cam đất: nhãn LiD & ghi âm */
   --coral: #fb923c;
-  --coral-dark: #c2410c;
-  --coral-soft: #2c1a10;
   --coral-dark: #ea580c;
-  --coral-soft: #271a12;
+  --coral-soft: #28170d;
   --coral-text: #fdba74;
-  --grape: #818cf8;
-  --grape-dark: #6366f1;
-  --grape-soft: #1c1e3d;
-  --grape-text: #a5b4fc;
-  /* Nhãn trình độ C1–C2: tím dịu */
+  /* Tím dịu: C1–C2 & ngữ pháp */
   --grape: #a78bfa;
   --grape-dark: #7c3aed;
-  --grape-soft: #1d1a33;
+  --grape-soft: #1d1633;
   --grape-text: #c4b5fd;
   /* Trạng thái đúng / hoàn thành */
   --ok: #22c55e;
   --ok-dark: #16a34a;
-  --ok-soft: #0e2619;
-  --ok-soft: #102a1e;
+  --ok-soft: #092616;
   --ok-text: #4ade80;
-  --red: #ef4444;
-  /* Trạng thái sai / cảnh báo nguy hiểm (#F87171) */
+  /* Trạng thái sai / nguy hiểm */
   --red: #f87171;
   --red-dark: #dc2626;
-  --red-soft: #2d1418;
-  --red-soft: #2b1519;
+  --red-soft: #2a1215;
   --red-400: #f87171;
   --red-300: #fca5a5;
   /* Kim cương & cụm từ */
-  --gem: #38bdf8;
-  --gem-dark: #0284c7;
-  --gem-soft: #0f2537;
-  --phrase: #38bdf8;
-  --aqua: #172544;
-  --candy: #331e14;
-  --candy-dark: #5c3522;
-  --sun: #302510;
-  --leaf: #112b1d;
-  --stripe: #13171f;
+  --gem: #34d399;
+  --gem-dark: #10b981;
+  --gem-soft: #09261b;
+  --phrase: #2dd4bf;
   /* Màu nền dịu cho từng bước học trong transcript */
-  --aqua: #112622;
-  --candy: #261c14;
-  --candy-dark: #4b3421;
-  --sun: #262011;
-  --leaf: #102a1e;
-  --stripe: #151d28;
+  --aqua: #092417;
+  --candy: #1f1f24;
+  --candy-dark: #3f3f46;
+  --sun: #241e0d;
+  --leaf: #092616;
+  --stripe: #141417;
   --shadow-color: 0 0 0;
-  scrollbar-color: var(--border) var(--sidebar);
-  scrollbar-color: #263241 #101720;
+  scrollbar-color: #2e2e35 #111113;
 }
 
-/* Màu nhận diện theo khu vực */
-[data-sec="de"] {
+/* Màu nhận diện theo khu vực: nhất quán Trắng–Đen–Xanh lá */
+[data-sec="de"],
+[data-sec="dub"] {
   --sec: var(--accent);
   --sec-dark: var(--accent-dark);
   --sec-soft: var(--accent-soft);
   --sec-text: var(--accent-text);
-  --on-sec: #ffffff;
   --on-sec: var(--on-accent);
 }
 
-[data-sec="laixe"] {
-  --sec: var(--gold-dark);
-  --sec-dark: #b45309;
-  --sec-soft: var(--gold-soft);
-  --sec-text: var(--amber);
-  --on-sec: #ffffff;
-}
-
-[data-theme="dark"] [data-sec="laixe"] {
-  --sec: var(--gold);
-  --sec-dark: var(--gold-dark);
-  --on-sec: #0b0d12;
-  --on-sec: #0b0f14;
-}
-
-[data-sec="lid"] {
-  --sec: var(--coral);
-  --sec-dark: var(--coral-dark);
-  --sec-soft: var(--coral-soft);
-  --sec-text: var(--coral-text);
-  --on-sec: #ffffff;
-}
-
-[data-theme="dark"] [data-sec="lid"] {
-  --on-sec: #0b0d12;
-  --on-sec: #0b0f14;
-}
-
-[data-sec="dub"] {
-  --sec: var(--grape);
-  --sec-dark: var(--grape-dark);
-  --sec-soft: var(--grape-soft);
-  --sec-text: var(--grape-text);
-  --on-sec: #ffffff;
-}
-
-[data-theme="dark"] [data-sec="dub"] {
-  --on-sec: #0b0f14;
-}
-
+[data-sec="laixe"],
+[data-sec="lid"],
 [data-sec="ink"] {
-  --sec: #334155;
-  --sec-dark: #1e293b;
+  --sec: var(--foreground);
+  --sec-dark: var(--foreground);
   --sec-soft: var(--card-2);
   --sec-text: var(--foreground);
-  --on-sec: #ffffff;
-}
-
-[data-theme="dark"] [data-sec="ink"] {
-  --sec: #475569;
-  --sec-dark: #334155;
-  --sec: #38bdf8;
-  --sec-dark: #0ea5e9;
-  --sec-soft: #0f2537;
-  --sec-text: #38bdf8;
-  --on-sec: #07131d;
+  --on-sec: var(--background);
 }
 
 /* Màn làm câu hỏi Lái xe: bảo toàn tinh thần phần mềm thi lý thuyết thật (luôn sáng, rõ) */
 .theme-fahrschule,
 [data-theme="dark"] .theme-fahrschule {
   color-scheme: light;
-  --background: #e8f5ec;
-  --sidebar: #dceee2;
-  --foreground: #0f291c;
-  --ink: #b9dcc6;
-  --line: #cde7d6;
+  --background: #f2f7f3;
+  --sidebar: #e6f0e8;
+  --foreground: #091710;
+  --ink: #b9d4c2;
+  --line: #cfe0d4;
   --line-strong: #4a7360;
   --card: #ffffff;
-  --card-2: #d8eee0;
-  --card-hover: #f0f9f3;
+  --card-2: #e3efe6;
+  --card-hover: #f3f9f5;
   --raised: #ffffff;
-  --border: #b9dcc6;
+  --border: #b6d1be;
   --muted: #3b5a4b;
-  --link: #1d4ed8;
-  --link-soft: #dbeafe;
+  --link: #15803d;
+  --link-soft: #ecfdf5;
   --on-link: #ffffff;
-  --accent: #2563eb;
-  --accent-dark: #1d4ed8;
-  --accent-text: #1d4ed8;
-  --accent-soft: #eff6ff;
+  --accent: #15803d;
+  --accent-dark: #166534;
+  --accent-text: #15803d;
+  --accent-soft: #ecfdf5;
   --on-accent: #ffffff;
   --ok: #16a34a;
   --ok-dark: #15803d;
@@ -316,21 +232,21 @@
   --ok-text: #15803d;
   --amber: #92400e;
   --amber-dark: #78350f;
-  --gold: #f59e0b;
-  --gold-dark: #d97706;
+  --gold: #d97706;
+  --gold-dark: #b45309;
   --gold-soft: #fef3c7;
   --coral-soft: #ffedd5;
   --coral-text: #9a3412;
   --grape-soft: #f3e8ff;
   --grape-text: #6b21a8;
-  --gem: #0369a1;
-  --gem-soft: #e0f2fe;
+  --gem: #047857;
+  --gem-soft: #ecfdf5;
   --red: #dc2626;
   --red-dark: #b91c1c;
   --red-soft: #fef2f2;
   --red-400: #b91c1c;
   --red-300: #b91c1c;
-  --shadow-color: 15 41 28;
+  --shadow-color: 9 23 16;
   color: var(--foreground);
 }
 
@@ -338,18 +254,15 @@
 :root,
 .theme-fahrschule {
   --shadow-xs: 0 1px 2px rgb(var(--shadow-color) / 0.05);
-  --shadow-sm: 0 1px 2px rgb(var(--shadow-color) / 0.04), 0 4px 10px -3px rgb(var(--shadow-color) / 0.08);
-  --shadow-md: 0 2px 6px rgb(var(--shadow-color) / 0.05), 0 12px 24px -8px rgb(var(--shadow-color) / 0.14);
-  --shadow-lg: 0 4px 12px rgb(var(--shadow-color) / 0.06), 0 24px 48px -16px rgb(var(--shadow-color) / 0.24);
+  --shadow-sm: 0 1px 2px rgb(var(--shadow-color) / 0.04), 0 4px 12px -3px rgb(var(--shadow-color) / 0.07);
+  --shadow-md: 0 2px 6px rgb(var(--shadow-color) / 0.05), 0 12px 28px -8px rgb(var(--shadow-color) / 0.14);
+  --shadow-lg: 0 4px 14px rgb(var(--shadow-color) / 0.08), 0 24px 48px -14px rgb(var(--shadow-color) / 0.22);
 }
 
 [data-theme="dark"] {
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35), 0 4px 12px -4px rgb(0 0 0 / 0.45);
-  --shadow-md: 0 2px 6px rgb(0 0 0 / 0.4), 0 16px 32px -10px rgb(0 0 0 / 0.65);
-  --shadow-lg: 0 4px 12px rgb(0 0 0 / 0.45), 0 28px 56px -16px rgb(0 0 0 / 0.8);
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.28);
-  --shadow-md: 0 4px 16px -4px rgb(0 0 0 / 0.45);
-  --shadow-lg: 0 12px 32px -8px rgb(0 0 0 / 0.6);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-md: 0 6px 20px -4px rgb(0 0 0 / 0.55);
+  --shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.72);
 }
 
 @theme inline {
@@ -456,7 +369,6 @@ select {
 @layer base {
   :focus-visible {
     outline: 2px solid var(--accent);
-    outline: 2px solid var(--link);
     outline-offset: 2px;
   }
 
@@ -503,10 +415,8 @@ select {
     border: 1px solid var(--line);
   }
 
-  /* Nền tối: mép trên hắt sáng rất nhẹ để khối nổi khỏi nền mà không cần bóng */
-  /* Nền tối: phân tầng bằng màu bề mặt và viền mảnh #263241 thay vì bóng nặng */
+  /* Nền tối: phân tầng bằng màu bề mặt và viền mảnh */
   [data-theme="dark"] :where(.sticker, .card, .tile) {
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.035);
     box-shadow: none;
   }
 
@@ -543,14 +453,13 @@ select {
 
     .sticker-link:hover,
     .card-link:hover {
-      border-color: color-mix(in srgb, var(--foreground) 22%, var(--line));
+      border-color: var(--line-strong);
       box-shadow: var(--shadow-sm);
     }
   }
 
   @media (hover: hover) {
     [data-theme="dark"] :where(.sticker-link, .card-link):hover {
-      background-color: color-mix(in srgb, var(--foreground) 3%, var(--card));
       border-color: var(--line-strong);
       background-color: var(--card-hover);
       box-shadow: none;
@@ -618,16 +527,12 @@ select {
 
   .display {
     @apply font-display font-extrabold;
-    font-size: clamp(2rem, 1.35rem + 2.8vw, 3.35rem);
+    font-size: clamp(1.95rem, 1.35rem + 2.3vw, 3rem);
     line-height: 1.16;
     letter-spacing: -0.03em;
-    font-size: clamp(1.85rem, 1.35rem + 2.1vw, 2.85rem);
-    line-height: 1.18;
-    letter-spacing: -0.025em;
   }
 
   .lead {
-    @apply text-base leading-relaxed text-muted sm:text-[1.0625rem];
     @apply text-[0.9375rem] leading-relaxed text-muted sm:text-base;
   }
 
@@ -646,16 +551,12 @@ select {
 
   .page-title {
     @apply font-display font-bold;
-    font-size: clamp(1.5rem, 1.25rem + 1vw, 2rem);
-    line-height: 1.22;
-    letter-spacing: -0.025em;
     font-size: clamp(1.4rem, 1.2rem + 0.8vw, 1.85rem);
     line-height: 1.24;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
   }
 
   .section-title {
-    @apply font-display text-lg leading-snug font-bold sm:text-xl;
     @apply font-display text-lg leading-snug font-bold sm:text-[1.25rem];
     letter-spacing: -0.015em;
   }
@@ -705,6 +606,7 @@ select {
   }
 
   .btn-primary,
+  .btn-ink,
   .btn-amber,
   .btn-red,
   .btn-record,
@@ -720,10 +622,16 @@ select {
     color: var(--on-accent);
   }
 
+  .btn-ink {
+    --fill: var(--foreground);
+    --fill-hover: color-mix(in srgb, var(--foreground) 86%, var(--background));
+    color: var(--background);
+  }
+
   .btn-amber {
     --fill: var(--gold);
     --fill-hover: var(--gold-dark);
-    color: #0f172a;
+    color: #09090b;
   }
 
   .btn-red {
@@ -748,6 +656,7 @@ select {
   @media (hover: hover) {
 
     .btn-primary:hover:not(:disabled),
+    .btn-ink:hover:not(:disabled),
     .btn-amber:hover:not(:disabled),
     .btn-red:hover:not(:disabled),
     .btn-record:hover:not(:disabled) {
@@ -758,37 +667,32 @@ select {
 
   .btn-soft {
     @apply font-semibold text-accent-text;
-    border-color: color-mix(in srgb, var(--accent) 18%, transparent);
+    border-color: color-mix(in srgb, var(--accent) 20%, transparent);
     background-color: var(--accent-soft);
     box-shadow: none;
   }
 
   @media (hover: hover) {
     .btn-soft:hover:not(:disabled) {
-      border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+      border-color: color-mix(in srgb, var(--accent) 34%, transparent);
       background-color: color-mix(in srgb, var(--accent) 14%, var(--accent-soft));
     }
   }
 
-  /* Nền tối: màu nhấn sáng để làm chữ/viền, còn mảng nền dưới chữ trắng dùng bậc đậm để đạt AA (≥4.5:1) */
-  /* Nền tối: nút chính dùng trực tiếp Primary Accent (#22C55E) + chữ đậm (#07130C) đạt chuẩn AAA; nút đỏ/ghi âm dùng bậc đậm để chữ trắng ≥ 4.5:1 */
+  /* Nền tối: nút chính xanh lá #22C55E + chữ tối đạt AAA; nút đỏ/ghi âm dùng bậc đậm để chữ trắng ≥ 4.5:1 */
   [data-theme="dark"] :where(.btn-primary:not(.theme-fahrschule, .theme-fahrschule *)) {
-    --fill: var(--accent-dark);
-    --fill-hover: color-mix(in srgb, var(--accent-dark) 86%, #000);
     --fill: var(--accent);
-    --fill-hover: #2dd46c;
+    --fill-hover: #34d374;
     color: var(--on-accent);
   }
 
   [data-theme="dark"] :where(.btn-red) {
     --fill: var(--red-dark);
-    --fill-hover: color-mix(in srgb, var(--red-dark) 86%, #000);
     --fill-hover: #b91c1c;
   }
 
   [data-theme="dark"] :where(.btn-record) {
     --fill: var(--coral-dark);
-    --fill-hover: color-mix(in srgb, var(--coral-dark) 86%, #000);
     --fill-hover: #c2410c;
   }
 
@@ -979,8 +883,6 @@ select {
 
   .trow-on {
     z-index: 1;
-    border-color: color-mix(in srgb, var(--accent) 28%, var(--line));
-    background: color-mix(in srgb, var(--stage) 55%, var(--card));
     border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
     box-shadow: inset 3px 0 0 var(--accent);
     background: color-mix(in srgb, var(--stage) 75%, var(--card));
@@ -988,7 +890,6 @@ select {
 
   @media (hover: hover) {
     .trow-on:hover {
-      background: color-mix(in srgb, var(--stage) 65%, var(--card));
       background: color-mix(in srgb, var(--stage) 85%, var(--card));
     }
   }
@@ -1024,9 +925,7 @@ select {
   .input:focus-visible {
     outline: none;
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
-    border-color: var(--link);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--link) 18%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
   }
 
   .input[aria-invalid="true"] {
@@ -1049,10 +948,8 @@ select {
       box-shadow var(--dur-fast);
   }
 
-  /* Nền tối: ô nhập lõm xuống (tối hơn card) để nhận ra là chỗ gõ */
-  /* Nền tối: ô nhập tối hơn bề mặt card (#0B0F14 pha #151D28) để nhận diện rõ vùng gõ */
+  /* Nền tối: ô nhập lõm xuống để nhận diện rõ vùng gõ */
   [data-theme="dark"] :where(.input, .input-group) {
-    background-color: color-mix(in srgb, var(--background) 55%, var(--card));
     background-color: var(--sidebar);
   }
 
@@ -1062,9 +959,7 @@ select {
 
   .input-group:focus-within {
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
-    border-color: var(--link);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--link) 18%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
   }
 
   .input-group>input {
@@ -1252,16 +1147,20 @@ select {
   /* ───── Popup / Dialog / Toast / Alert ───── */
   .dialog-backdrop {
     @apply fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6;
-    background: rgb(15 23 42 / 0.45);
-    backdrop-filter: blur(2px);
+    background: rgb(9 9 11 / 0.52);
+    backdrop-filter: blur(4px);
     animation: sheet-fade 160ms ease-out;
+  }
+
+  [data-theme="dark"] .dialog-backdrop {
+    background: rgb(0 0 0 / 0.72);
   }
 
   .dialog {
     @apply relative flex max-h-[92dvh] w-full max-w-md flex-col gap-4 overflow-y-auto p-5 text-foreground sm:p-6;
     padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
     background-color: var(--raised);
-    border: 1px solid var(--line);
+    border: 1px solid var(--border);
     border-radius: var(--radius-xl) var(--radius-xl) 0 0;
     box-shadow: var(--shadow-lg);
     animation: sheet-up 240ms var(--ease-out);
@@ -1276,8 +1175,8 @@ select {
 
   .dialog::before {
     content: "";
-    @apply mx-auto -mt-1 mb-1 block h-1 w-9 shrink-0 rounded-full md:hidden;
-    background: var(--border);
+    @apply mx-auto -mt-1 mb-1 block h-1 w-10 shrink-0 rounded-full md:hidden;
+    background: color-mix(in srgb, var(--line-strong) 65%, transparent);
   }
 
   .dialog-lg {
@@ -1290,7 +1189,7 @@ select {
 
   .dialog-title {
     @apply font-display text-lg leading-snug font-bold sm:text-xl;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.02em;
   }
 
   .dialog-body {
@@ -1316,7 +1215,7 @@ select {
   .popover {
     @apply z-40 min-w-48 p-1.5 text-sm text-foreground;
     background-color: var(--raised);
-    border: 1px solid var(--line);
+    border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-md);
     animation: pop-in 150ms var(--ease-out);
@@ -1330,7 +1229,7 @@ select {
 
   .menu-item:hover,
   .menu-item:focus-visible {
-    background-color: color-mix(in srgb, var(--foreground) 7%, transparent);
+    background-color: var(--card-2);
   }
 
   .menu-item[aria-current="page"] {
@@ -1348,10 +1247,11 @@ select {
   }
 
   .toast {
-    @apply fixed left-1/2 z-[60] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2.5 px-4 py-2.5 text-sm font-medium;
+    @apply fixed left-1/2 z-[60] flex max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-2.5 px-4 py-2.5 text-sm font-semibold;
     bottom: calc(5rem + env(safe-area-inset-bottom));
     color: var(--background);
     background-color: var(--foreground);
+    border: 1px solid color-mix(in srgb, var(--background) 16%, transparent);
     border-radius: var(--radius);
     box-shadow: var(--shadow-lg);
     animation: toast-in 240ms var(--ease-out);
@@ -1366,42 +1266,89 @@ select {
   .toast-ok {
     color: #fff;
     background-color: var(--ok-dark);
+    border-color: color-mix(in srgb, #fff 16%, transparent);
   }
 
   .toast-err {
     color: #fff;
     background-color: var(--red-dark);
+    border-color: color-mix(in srgb, #fff 16%, transparent);
+  }
+
+  .toast-warn {
+    color: #09090b;
+    background-color: #fbbf24;
+    border-color: color-mix(in srgb, #09090b 14%, transparent);
+  }
+
+  .toast-info {
+    color: var(--background);
+    background-color: var(--foreground);
+    border-color: var(--accent);
   }
 
   .alert {
     @apply flex items-start gap-2.5 px-3.5 py-3 text-sm leading-relaxed;
     border-radius: var(--radius);
     border: 1px solid var(--line);
+    border-left: 3px solid var(--line-strong);
     background-color: var(--card-2);
   }
 
   .alert-ok {
     color: var(--ok-text);
     border-color: color-mix(in srgb, var(--ok) 25%, var(--line));
+    border-left-color: var(--ok);
     background-color: var(--ok-soft);
   }
 
   .alert-warn {
     color: var(--amber);
     border-color: color-mix(in srgb, var(--gold) 35%, var(--line));
+    border-left-color: var(--gold);
     background-color: var(--gold-soft);
   }
 
   .alert-err {
     color: var(--red-400);
-    border-color: color-mix(in srgb, var(--red) 25%, var(--line));
+    border-color: color-mix(in srgb, var(--red) 28%, var(--line));
+    border-left-color: var(--red);
     background-color: var(--red-soft);
   }
 
   .alert-info {
     color: var(--accent-text);
-    border-color: color-mix(in srgb, var(--accent) 22%, var(--line));
+    border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
+    border-left-color: var(--accent);
     background-color: var(--accent-soft);
+  }
+
+  /* ───── Bảng xếp hạng (Podium đơn sắc + xanh lá) ───── */
+  .g-rank {
+    @apply flex size-8 shrink-0 items-center justify-center rounded-lg font-mono text-sm font-bold tabular-nums;
+  }
+
+  .g-rank-1 {
+    background-color: var(--foreground);
+    color: var(--background);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+
+  .g-rank-2 {
+    background-color: var(--card-2);
+    color: var(--foreground);
+    border: 1px solid var(--line-strong);
+  }
+
+  .g-rank-3 {
+    background-color: var(--accent-soft);
+    color: var(--accent-text);
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  }
+
+  .g-rank-me {
+    background-color: var(--accent-soft);
+    box-shadow: inset 3px 0 0 var(--accent);
   }
 
   /* ───── Dữ liệu ───── */

@@ -8,6 +8,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getLeaderboard } from "@/lib/db";
 import Avatar from "@/components/Avatar";
 import { LoginLink } from "@/components/auth/LoginDialog";
+import Mascot from "@/components/Mascot";
 import { Gem } from "@/components/PointsBadge";
 import { LeaderboardSkeleton } from "@/components/Skeleton";
 
@@ -71,9 +72,7 @@ async function Board() {
 
       {top.length === 0 ? (
         <div className="card empty">
-          <span className="icon-bubble tint-gold size-12 rounded-xl">
-            <Trophy className="size-6" />
-          </span>
+          <Mascot className="size-16" />
           <p className="text-base font-semibold text-foreground">Chưa có ai trên bảng xếp hạng</p>
           <p className="text-sm">Chép chính tả đúng để tích kim cương và trở thành người đầu tiên.</p>
           <Link href="/tieng-duc" className="btn btn-primary">

@@ -1037,11 +1037,11 @@ function QuestionPickerModal({
         onClick={(e) => e.stopPropagation()}
         className="dialog dialog-lg max-h-[82dvh] gap-3 overflow-hidden outline-none"
       >
-        <div className="dialog-head items-center">
+        <div className="dialog-head items-center border-b border-line pb-3">
           <h2 id="lx-picker-title" className="dialog-title">
             Chọn câu nhanh ({idx + 1}/{questions.length})
           </h2>
-          <button type="button" onClick={onClose} aria-label="Đóng" className="btn-icon">
+          <button type="button" onClick={onClose} aria-label="Đóng" className="btn-icon text-muted hover:text-foreground">
             <X className="size-5" />
           </button>
         </div>

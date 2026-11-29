@@ -352,11 +352,11 @@ function AddWordDialog({ onClose }: { onClose: () => void }) {
           });
         }}
       >
-        <div className="dialog-head">
+        <div className="dialog-head border-b border-line pb-3">
           <h2 id="add-word-title" className="dialog-title">
             Thêm từ mới
           </h2>
-          <button type="button" className="btn-icon -mt-1 -mr-1 text-muted" onClick={onClose} aria-label="Đóng">
+          <button type="button" className="btn-icon -mt-1 -mr-1 text-muted hover:text-foreground" onClick={onClose} aria-label="Đóng">
             <X className="size-5" />
           </button>
         </div>
@@ -369,7 +369,7 @@ function AddWordDialog({ onClose }: { onClose: () => void }) {
             Nghĩa
             <div className="flex gap-2">
               <input
-                className={`${field} font-bold text-amber`}
+                className={`${field} font-bold text-accent-text`}
                 value={meaning}
                 onChange={(e) => setMeaning(e.target.value)}
                 maxLength={500}
@@ -392,7 +392,7 @@ function AddWordDialog({ onClose }: { onClose: () => void }) {
             </p>
           )}
         </div>
-        <div className="dialog-actions">
+        <div className="dialog-actions border-t border-line pt-3">
           <button type="button" className="btn" onClick={onClose}>
             Huỷ
           </button>

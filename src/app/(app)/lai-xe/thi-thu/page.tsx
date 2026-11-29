@@ -52,7 +52,7 @@ async function Start() {
         </div>
         <ul className="grid gap-x-6 sm:grid-cols-2">
           {rules.map((r, i) => (
-            <li key={i} className="flex items-start gap-3 border-b border-line py-3 text-[0.95rem] leading-snug last:border-b-0 sm:[&:nth-last-child(2)]:border-b-0 dark:border-border">
+            <li key={i} className="flex items-start gap-3 border-b border-line py-3 text-[0.95rem] leading-snug last:border-b-0 sm:[&:nth-last-child(2)]:border-b-0">
               <r.icon className="mt-0.5 size-5 shrink-0 text-sec-text" aria-hidden />
               <span>{r.text}</span>
             </li>

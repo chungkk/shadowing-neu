@@ -84,7 +84,7 @@ export default function ShareBar() {
       <button
         title="Hiện nút chia sẻ"
         aria-label="Hiện nút chia sẻ"
-        className="fixed top-1/2 right-0 z-30 flex -translate-y-1/2 cursor-pointer flex-col items-center gap-1.5 rounded-l-xl border border-r-0 border-line bg-card px-2 py-3 text-muted shadow-[var(--shadow-md)] transition-colors hover:text-link max-md:hidden dark:border-border"
+        className="fixed top-1/2 right-0 z-30 flex -translate-y-1/2 cursor-pointer flex-col items-center gap-1.5 rounded-l-xl border border-r-0 border-line bg-card/95 px-2 py-3 text-muted shadow-[var(--shadow-md)] backdrop-blur-sm transition-colors hover:border-line-strong hover:text-accent-text max-md:hidden"
         onClick={() => setOpen(true)}
       >
         <ChevronLeft className="size-4" />
@@ -97,7 +97,7 @@ export default function ShareBar() {
     <aside
       data-share-open
       aria-label="Chia sẻ trang này"
-      className="fixed top-1/2 right-0 z-30 flex -translate-y-1/2 flex-col items-center gap-2 rounded-l-2xl border border-r-0 border-line bg-card p-2 shadow-[var(--shadow-md)] max-md:hidden dark:border-border"
+      className="fixed top-1/2 right-0 z-30 flex -translate-y-1/2 flex-col items-center gap-2 rounded-l-2xl border border-r-0 border-line bg-card/95 p-2 shadow-[var(--shadow-md)] backdrop-blur-sm max-md:hidden"
     >
       <button title="Chia sẻ" aria-label="Chia sẻ" className={`${round} bg-accent-soft text-accent-text hover:bg-accent hover:text-on-accent`} onClick={shareNative}>
         <Share2 className="size-[18px]" />

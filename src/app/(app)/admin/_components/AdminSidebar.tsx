@@ -165,12 +165,12 @@ function NavList({
                 aria-current={active ? "page" : undefined}
                 className={`group relative flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors ${
                   active
-                    ? "bg-sec-soft font-semibold text-sec-text"
+                    ? "bg-card-2 font-semibold text-foreground"
                     : "font-medium text-muted hover:bg-card-2 hover:text-foreground"
                 }`}
               >
-                {active && <span aria-hidden className="absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full bg-sec" />}
-                <item.icon className={`size-4 shrink-0 ${active ? "text-sec-text" : "text-muted group-hover:text-foreground"}`} />
+                {active && <span aria-hidden className="absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full bg-accent" />}
+                <item.icon className={`size-4 shrink-0 ${active ? "text-accent-text" : "text-muted group-hover:text-foreground"}`} />
                 <span className="min-w-0 flex-1 truncate">{item.label}</span>
                 {badge && (
                   <span className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px] leading-none font-semibold tabular-nums ${BADGE_CLASS[badge.tone]}`}>
@@ -239,7 +239,7 @@ export default function AdminSidebar({ counts }: { counts: SidebarCounts }) {
       {/* Mobile Drawer */}
       {open && (
         <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Điều hướng quản trị" id="admin-drawer">
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-[1px]" onClick={() => setOpen(false)} />
+          <div className="fixed inset-0 bg-black/65 backdrop-blur-xs" onClick={() => setOpen(false)} />
           <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col border-r border-line bg-sidebar">
             <div className="flex items-center justify-between border-b border-line px-4 py-3">
               <span className="inline-flex items-center gap-2 text-sm font-bold text-foreground">

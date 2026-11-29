@@ -46,9 +46,11 @@ export default function PageHeader({
         <div className="flex min-w-0 items-start gap-3 sm:gap-3.5">
           {Icon && (
             <span
-              className={`mt-0.5 inline-flex shrink-0 items-center justify-center rounded-xl border border-line bg-sec-soft text-sec-text ${
-                compact ? "size-9" : "size-10 sm:size-11"
-              }`}
+              className={`mt-0.5 inline-flex shrink-0 items-center justify-center rounded-xl border ${
+                sec === "de" || sec === "dub"
+                  ? "border-accent/25 bg-accent-soft text-accent-text"
+                  : "border-line bg-card text-foreground shadow-[var(--shadow-xs)]"
+              } ${compact ? "size-9" : "size-10 sm:size-11"}`}
               aria-hidden
             >
               <Icon className={compact ? "size-[18px]" : "size-5"} strokeWidth={2} />
@@ -70,7 +72,11 @@ export default function PageHeader({
         {(actions || mascot) && (
           <div className="flex shrink-0 flex-wrap items-center gap-2.5 sm:justify-end">
             {actions}
-            {mascot && <Mascot className="pointer-events-none hidden size-12 opacity-90 sm:block" />}
+            {mascot && (
+              <span className="hidden items-center justify-center rounded-2xl border border-line bg-card p-1.5 shadow-[var(--shadow-xs)] sm:inline-flex">
+                <Mascot className="pointer-events-none size-11" />
+              </span>
+            )}
           </div>
         )}
       </div>

@@ -545,7 +545,7 @@ export default function WordPopup({
             </div>
 
             {/* Lưu từ + công tắc tự lưu vào hàng đợi ôn (khi mở trong bài học) */}
-            <div className="flex shrink-0 flex-col gap-2 border-t border-line px-5 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <div className="flex shrink-0 flex-col gap-2 border-t border-line bg-sidebar/80 px-5 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))]">
               {onAutoSaveChange && (
                 <label className="check cursor-pointer justify-between text-xs font-semibold text-muted">
                   <span>Tự lưu từ đã tra vào sổ từ vựng</span>
@@ -590,13 +590,13 @@ function markWord(sentence: string, word: string, parts?: string[]) {
   return i < 0 ? sentence : `${sentence.slice(0, i)}**${sentence.slice(i, i + word.length)}**${sentence.slice(i + word.length)}`;
 }
 
-/** Hiện chữ, phần **…** tô vàng đậm */
+/** Hiện chữ, phần **…** tô đậm màu nhấn xanh lá */
 function Rich({ text, className }: { text: string; className?: string }) {
   return (
     <span className={`block ${className ?? ""}`}>
       {text.split(/\*\*(.+?)\*\*/g).map((part, i) =>
         i % 2 ? (
-          <b key={i} className="font-extrabold text-amber">
+          <b key={i} className="font-extrabold text-accent-text">
             {part}
           </b>
         ) : (

@@ -89,9 +89,9 @@ export function GuestTrialNote({ area, quota, extra }: { area: GuestArea; quota:
   const pathname = usePathname();
   const { unit } = GUEST_LIMITS[area];
   return (
-    <p className="alert block font-medium">
-      Bạn đang học thử — còn <b className="tabular-nums">{quota.left}/{quota.limit}</b> {unit} hôm nay.{" "}
-      <LoginLink href={`/login?next=${encodeURIComponent(pathname)}`} className="font-extrabold text-accent-text underline">
+    <p className="alert alert-info block font-medium">
+      Bạn đang học thử — còn <b className="font-mono tabular-nums">{quota.left}/{quota.limit}</b> {unit} hôm nay.{" "}
+      <LoginLink href={`/login?next=${encodeURIComponent(pathname)}`} className="font-bold text-foreground underline underline-offset-2 hover:text-accent-text">
         Đăng nhập
       </LoginLink>{" "}
       để học không giới hạn{extra ? `, ${extra}` : ""}.
@@ -122,26 +122,26 @@ export function GuestWall({
   return (
     <div className="dialog-backdrop">
       <div className="dialog max-w-sm" role="dialog" aria-modal="true" aria-label={exam ? "Thi thử cần tài khoản" : "Hết lượt học thử"}>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3.5 rounded-xl border border-line bg-card-2 p-3.5">
           <Mascot animated className="size-14 shrink-0" />
-          <div>
+          <div className="min-w-0">
             <p className="dialog-title">{exam ? "Thi thử cần tài khoản" : "Học tốt lắm!"}</p>
-            <p className="text-sm text-muted">
+            <p className="mt-0.5 text-sm leading-snug text-muted">
               {exam ? "Đăng nhập để làm bài thi, xem điểm và lịch sử các lần thi." : `Bạn đã học thử ${quota.limit} ${unit} ${name} hôm nay.`}
             </p>
           </div>
         </div>
         <p className="text-sm font-semibold">Đăng ký miễn phí để học tiếp không giới hạn:</p>
-        <ul className="flex flex-col gap-1.5 text-sm">
-          <li className="flex items-start gap-2">
+        <ul className="flex flex-col gap-2 text-sm">
+          <li className="flex items-start gap-2.5">
             <BarChart3 className="mt-0.5 size-4 shrink-0 text-accent-text" /> Lưu tiến độ, mở lại đúng chỗ trên mọi máy
           </li>
-          <li className="flex items-start gap-2">
+          <li className="flex items-start gap-2.5">
             <Star className="mt-0.5 size-4 shrink-0 text-accent-text" /> Đánh dấu câu khó, ôn lại câu sai
           </li>
           {/* Leben in Deutschland / Lái xe chưa tặng kim cương — không hứa điều chưa có */}
           {area !== "lid" && area !== "fuehrerschein" && (
-            <li className="flex items-start gap-2">
+            <li className="flex items-start gap-2.5">
               <Gem className="mt-0.5 size-4 shrink-0 text-gem" /> Nhận kim cương khi học, leo bảng xếp hạng
             </li>
           )}

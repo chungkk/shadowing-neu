@@ -42,7 +42,7 @@ export function ImageLightbox({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[120] flex flex-col items-center justify-center bg-black/85 p-3 backdrop-blur-xs sm:p-6"
+      className="fixed inset-0 z-[120] flex flex-col items-center justify-center bg-black/92 p-3 backdrop-blur-md sm:p-6"
       onClick={onClose}
     >
       <div
@@ -59,7 +59,7 @@ export function ImageLightbox({
           onClick={onClose}
           aria-label="Đóng hình phóng to"
           title="Đóng (Esc)"
-          className="mb-2 flex size-10 items-center justify-center self-end rounded-full bg-white/15 text-white transition-colors hover:bg-white/25"
+          className="mb-2 flex size-10 items-center justify-center self-end rounded-full bg-white/12 text-white ring-1 ring-white/20 transition-colors hover:bg-white/22 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
         >
           <X className="size-5" />
         </button>
