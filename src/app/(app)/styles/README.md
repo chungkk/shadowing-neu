@@ -12,6 +12,7 @@ styles/
 │   └── base.css           thẻ HTML gốc: html, body, h1–h3, a, focus
 ├── themes/              CHỦ ĐỀ — chỉ ghi đè biến
 │   ├── fahrschule.css     màn làm bài Lái xe (luôn sáng)
+│   ├── admin.css          khu quản trị /admin kiểu Flat Able (.theme-admin)
 │   └── noel.css           mùa Noel (bật/tắt ở src/lib/theme.ts)
 ├── components/          THÀNH PHẦN DÙNG CHUNG — dùng ở nhiều màn
 │   ├── surface.css        .card .tile .surface .hero (+ .cover .nhan cũ)
@@ -39,7 +40,8 @@ styles/
     ├── settings.css           Cài đặt                   .settings-*
     ├── stats.css              Thành tích                .stats-*
     ├── leaderboard.css        Bảng xếp hạng             .g-rank-*
-    └── info.css               Thông tin & pháp lý       .info-page .faq-* .legal-*
+    ├── info.css               Thông tin & pháp lý       .info-page .faq-* .legal-*
+    └── admin.css              Quản trị /admin           .admin-*
 ```
 
 ## Quy tắc sửa — làm theo thứ tự này
@@ -50,7 +52,7 @@ styles/
    | Một màu, độ bo góc hay bóng ở **mọi nơi** | `foundation/tokens.css` (nhớ sửa cả khối sáng `:root` lẫn khối tối `[data-theme="dark"]`) |
    | Hình dạng của **một loại thành phần** ở mọi màn (nút, ô nhập, popup…) | file tương ứng trong `components/` |
    | Chỉ **một màn** | file của màn đó trong `pages/` |
-   | Một chủ đề riêng (Lái xe, Noel) | `themes/` |
+   | Một chủ đề riêng (Lái xe, Admin, Noel) | `themes/` |
 2. **Mỗi lần sửa chỉ đụng một file**, kiểm tra trên trình duyệt (sáng + tối, điện thoại + máy tính) rồi mới sang file tiếp theo.
 3. **Không thêm mã màu mới** (`#16a34a`…) vào `components/` và `pages/`. Vài mã cũ còn sót, gặp đâu thì dọn đó. Dùng biến `var(--accent)`, `var(--line)`… Cần màu mới thì thêm biến vào `tokens.css` (cả sáng lẫn tối) rồi map trong `tailwind-theme.css` nếu muốn dùng làm class Tailwind.
    Ngoại lệ: `themes/` và các màu mô phỏng phần mềm thi trong `pages/laixe-sim.css` (đã gom thành biến `--sim-*`).

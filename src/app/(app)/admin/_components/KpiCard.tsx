@@ -3,26 +3,27 @@ import type { ReactNode } from "react";
 
 export type KpiTone = "ink" | "de" | "laixe" | "lid" | "ok" | "red" | "gem" | "muted";
 
-const TONE_DOT: Record<KpiTone, string> = {
-  ink: "bg-foreground",
-  de: "bg-accent",
-  laixe: "bg-gold",
-  lid: "bg-coral",
-  ok: "bg-ok",
-  red: "bg-red",
-  gem: "bg-gem",
-  muted: "bg-muted",
+/* Màu biểu tượng và vạch mép trên của thẻ chỉ số (kiểu flat-card của Flat Able) */
+const TONE_TEXT: Record<KpiTone, string> = {
+  ink: "text-foreground",
+  de: "text-accent-text",
+  laixe: "text-gold",
+  lid: "text-coral",
+  ok: "text-ok-text",
+  red: "text-red-400",
+  gem: "text-gem",
+  muted: "text-muted",
 };
 
-const TONE_ICON: Record<KpiTone, string> = {
-  ink: "bg-card-2 text-foreground border border-line",
-  de: "bg-accent-soft text-accent-text",
-  laixe: "bg-gold-soft text-amber",
-  lid: "bg-coral-soft text-coral-text",
-  ok: "bg-ok-soft text-ok-text",
-  red: "bg-red-soft text-red-400",
-  gem: "bg-gem-soft text-gem",
-  muted: "bg-card-2 text-muted",
+const TONE_TOP: Record<KpiTone, string> = {
+  ink: "border-t-line-strong",
+  de: "border-t-accent",
+  laixe: "border-t-gold",
+  lid: "border-t-coral",
+  ok: "border-t-ok",
+  red: "border-t-red",
+  gem: "border-t-gem",
+  muted: "border-t-line-strong",
 };
 
 export default function KpiCard({
@@ -41,29 +42,29 @@ export default function KpiCard({
   href?: string;
 }) {
   const inner = (
-    <div className="flex h-full flex-col justify-between gap-2.5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-2 text-xs font-semibold text-muted">
-          <span aria-hidden className={`size-2 rounded-full ${TONE_DOT[tone]}`} />
-          {label}
-        </span>
-        {icon && <span className={`flex size-7 shrink-0 items-center justify-center rounded-lg ${TONE_ICON[tone]}`}>{icon}</span>}
-      </div>
-      <div className="flex flex-col gap-0.5">
+    <div className="flex h-full items-stretch">
+      {icon && (
+        <div className={`admin-kpi-icon [&_svg]:size-7 ${TONE_TEXT[tone]}`} aria-hidden>
+          {icon}
+        </div>
+      )}
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 px-4 py-3.5">
         <div className="font-mono text-2xl leading-tight font-bold tracking-tight text-foreground tabular-nums">
           {typeof value === "number" ? value.toLocaleString("vi-VN") : value}
         </div>
+        <span className="text-sm font-semibold text-foreground">{label}</span>
         {sub && <p className="text-xs leading-snug text-muted">{sub}</p>}
       </div>
     </div>
   );
 
+  const cls = `card admin-panel block p-0 ${TONE_TOP[tone]}`;
   if (href) {
     return (
-      <Link href={href} className="card card-link block p-4">
+      <Link href={href} className={`${cls} card-link`}>
         {inner}
       </Link>
     );
   }
-  return <div className="card p-4">{inner}</div>;
+  return <div className={cls}>{inner}</div>;
 }

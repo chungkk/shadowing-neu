@@ -1,0 +1,79 @@
+/* CHỦ ĐỀ · .theme-admin — khu quản trị /admin theo phong cách Flat Able:
+   menu trái xanh than, nền xám dịu, thẻ phẳng bo góc nhỏ có vạch màu ngọc ở mép trên, nhấn xanh ngọc.
+   Chỉ ghi đè token; hình dạng menu / thẻ nằm ở pages/admin.css. */
+
+.theme-admin {
+  color-scheme: light;
+  /* Bề mặt */
+  --background: #eef1f4;
+  --sidebar: #ffffff;
+  --foreground: #263238;
+  --ink: #cfd8dc;
+  --ink-strong: #263238;
+  --line: #e2e5e8;
+  --line-strong: #b0bec5;
+  --card: #ffffff;
+  --card-hover: #f5f7f9;
+  --card-2: #f3f5f7;
+  --raised: #ffffff;
+  --border: #d6dce1;
+  --muted: #546e7a;
+  /* Nhấn chính: xanh ngọc (đậm hơn #1abc9c để chữ trắng trên nút đạt AA) */
+  --accent: #12866f;
+  --accent-dark: #0f6f5c;
+  --accent-text: #0f7a65;
+  --accent-soft: #e5f6f2;
+  --on-accent: #ffffff;
+  --link: #0f7a65;
+  --link-soft: #e5f6f2;
+  --on-link: #ffffff;
+  /* Bo góc vuông vắn kiểu bảng quản trị */
+  --radius-sm: 3px;
+  --radius: 4px;
+  --radius-lg: 5px;
+  --radius-xl: 8px;
+  /* Riêng khu quản trị */
+  --admin-nav: #2c3e50;
+  --admin-nav-2: #34495e;
+  --admin-nav-line: rgb(255 255 255 / 0.08);
+  --admin-nav-text: #d0dcda;
+  --admin-nav-muted: #8fa3b3;
+  --admin-nav-strong: #ffffff;
+  --admin-nav-active: #1abc9c;
+  --admin-top: #8cddcd;
+  --admin-shadow: 0 2px 1px rgb(0 0 0 / 0.05);
+}
+
+[data-theme="dark"] .theme-admin {
+  color-scheme: dark;
+  --background: #17212b;
+  --sidebar: #1f2b37;
+  --foreground: #e3e9ee;
+  --ink: #2f3f4f;
+  --ink-strong: #e3e9ee;
+  --line: #2c3b4a;
+  --line-strong: #4f6475;
+  --card: #1f2b37;
+  --card-hover: #263544;
+  --card-2: #263544;
+  --raised: #223140;
+  --border: #364859;
+  --muted: #9fb0bd;
+  --accent: #1abc9c;
+  --accent-dark: #16a085;
+  --accent-text: #48d1b2;
+  --accent-soft: #11332d;
+  --on-accent: #04221c;
+  --link: #48d1b2;
+  --link-soft: #11332d;
+  --on-link: #04221c;
+  --admin-nav: #121a22;
+  --admin-nav-2: #1b2631;
+  --admin-nav-line: rgb(255 255 255 / 0.06);
+  --admin-nav-text: #c6d2dc;
+  --admin-nav-muted: #7d909f;
+  --admin-nav-strong: #ffffff;
+  --admin-nav-active: #1abc9c;
+  --admin-top: #1d6b5c;
+  --admin-shadow: none;
+}

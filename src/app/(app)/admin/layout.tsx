@@ -20,11 +20,11 @@ async function AdminSidebarData() {
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
-    <div data-sec="ink" className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col lg:flex-row">
+    <div data-sec="ink" className="theme-admin admin-shell flex w-full flex-1 flex-col text-foreground lg:flex-row">
       <Suspense fallback={<AdminSidebarSkeleton />}>
         <AdminSidebarData />
       </Suspense>
-      <main className="flex min-w-0 flex-1 flex-col gap-6 px-4 py-5 md:px-6 md:py-7 lg:px-8">
+      <main className="mx-auto flex w-full max-w-[1320px] min-w-0 flex-1 flex-col gap-6 px-4 py-5 md:px-6 md:py-7 lg:px-8">
         {children}
       </main>
     </div>

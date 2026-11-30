@@ -1,0 +1,130 @@
+/* MÀN · Khu quản trị (/admin) theo phong cách Flat Able: .admin-*.
+   Token màu nằm ở themes/admin.css (.theme-admin). */
+
+@layer components {
+  /* ───── Khung trang ───── */
+  .admin-shell {
+    background-color: var(--background);
+  }
+
+  /* ───── Menu trái xanh than ───── */
+  .admin-nav {
+    background-color: var(--admin-nav);
+    color: var(--admin-nav-text);
+  }
+  .admin-nav-head {
+    @apply flex items-center gap-2.5 px-4;
+    border-bottom: 1px solid var(--admin-nav-line);
+  }
+  .admin-nav-logo {
+    @apply flex size-8 shrink-0 items-center justify-center;
+    border-radius: var(--radius);
+    background-color: var(--admin-nav-active);
+    color: var(--admin-nav);
+  }
+  .admin-nav-title {
+    color: var(--admin-nav-strong);
+  }
+  .admin-nav-caption {
+    @apply px-5 pt-1 pb-1.5 text-[11px] font-semibold tracking-[0.08em] uppercase;
+    color: var(--admin-nav-muted);
+  }
+  .admin-nav-link {
+    @apply relative flex min-h-10 items-center gap-3 px-5 py-2 text-sm font-medium;
+    color: var(--admin-nav-text);
+    transition:
+      background-color var(--dur-fast),
+      color var(--dur-fast);
+  }
+  .admin-nav-link svg {
+    color: var(--admin-nav-muted);
+    transition: color var(--dur-fast);
+  }
+  .admin-nav-link:hover,
+  .admin-nav-link:focus-visible {
+    background-color: var(--admin-nav-2);
+    color: var(--admin-nav-strong);
+    outline: none;
+  }
+  .admin-nav-link:hover svg,
+  .admin-nav-link:focus-visible svg {
+    color: var(--admin-nav-strong);
+  }
+  .admin-nav-link[aria-current="page"] {
+    @apply font-semibold;
+    background-color: var(--admin-nav-2);
+    color: var(--admin-nav-strong);
+  }
+  .admin-nav-link[aria-current="page"]::before {
+    content: "";
+    @apply absolute top-0 bottom-0 left-0 w-[3px];
+    background-color: var(--admin-nav-active);
+  }
+  .admin-nav-link[aria-current="page"] svg {
+    color: var(--admin-nav-active);
+  }
+  .admin-nav-foot {
+    border-top: 1px solid var(--admin-nav-line);
+  }
+  .admin-nav-badge {
+    @apply shrink-0 rounded-full px-2 py-0.5 font-mono text-[11px] leading-none font-bold tabular-nums;
+  }
+  .admin-nav-badge-warn {
+    background-color: var(--gold);
+    color: var(--admin-nav);
+  }
+  .admin-nav-badge-red {
+    background-color: var(--red);
+    color: var(--admin-nav-strong);
+  }
+  .admin-nav-badge-ok {
+    background-color: var(--admin-nav-active);
+    color: var(--admin-nav);
+  }
+  .admin-nav-badge-muted {
+    background-color: var(--admin-nav-2);
+    color: var(--admin-nav-text);
+  }
+
+  /* ───── Thẻ phẳng: vạch ngọc mép trên + bóng mảnh, không viền bên ───── */
+  .admin-panel.card {
+    border-width: 0;
+    border-top: 3px solid var(--admin-top);
+    box-shadow: var(--admin-shadow);
+  }
+  [data-theme="dark"] .admin-panel.card {
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--admin-top);
+  }
+  .admin-panel-head {
+    @apply flex flex-wrap items-center justify-between gap-2 px-5 py-3.5;
+    border-bottom: 1px solid var(--line);
+  }
+  .admin-panel-title {
+    @apply relative pl-3 text-[0.9375rem] font-semibold;
+    color: var(--foreground);
+  }
+  .admin-panel-title::before {
+    content: "";
+    @apply absolute top-0.5 bottom-0.5 left-0 w-[3px] rounded-full;
+    background-color: var(--accent);
+  }
+
+  /* ───── Thẻ chỉ số kiểu flat-card: ô biểu tượng | số liệu ───── */
+  .admin-kpi-icon {
+    @apply flex w-16 shrink-0 items-center justify-center sm:w-20;
+    border-right: 1px solid var(--line);
+  }
+
+  /* ───── Tiêu đề trang + đường dẫn ───── */
+  .admin-crumbs {
+    @apply flex flex-wrap items-center gap-1.5 text-xs;
+    color: var(--muted);
+  }
+  .admin-crumbs a:hover {
+    color: var(--accent-text);
+  }
+  .admin-crumb-sep {
+    color: var(--line-strong);
+  }
+}

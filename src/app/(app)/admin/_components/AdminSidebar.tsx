@@ -121,10 +121,10 @@ const GROUPS: NavGroup[] = [
 ];
 
 const BADGE_CLASS = {
-  warn: "bg-gold-soft text-amber border border-gold/25",
-  red: "bg-red-soft text-red-400 border border-red/25",
-  ok: "bg-ok-soft text-ok-text border border-ok/25",
-  muted: "bg-card-2 text-muted border border-line",
+  warn: "admin-nav-badge admin-nav-badge-warn",
+  red: "admin-nav-badge admin-nav-badge-red",
+  ok: "admin-nav-badge admin-nav-badge-ok",
+  muted: "admin-nav-badge admin-nav-badge-muted",
 } as const;
 
 function isActive(item: NavItem, pathname: string): boolean {
@@ -151,10 +151,10 @@ function NavList({
   onNavigate?: () => void;
 }) {
   return (
-    <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-4">
+    <div className="flex flex-1 flex-col gap-4 overflow-y-auto py-4">
       {GROUPS.map((group) => (
-        <div key={group.title} className="flex flex-col gap-1">
-          <p className="px-2.5 pb-1 text-[11px] font-semibold tracking-[0.07em] text-muted uppercase">{group.title}</p>
+        <div key={group.title} className="flex flex-col">
+          <p className="admin-nav-caption">{group.title}</p>
           {group.items.map((item) => {
             const active = isActive(item, pathname);
             const badge = item.badge?.(counts) ?? null;
@@ -164,20 +164,11 @@ function NavList({
                 href={item.href}
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
-                className={`group relative flex min-h-10 items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors ${
-                  active
-                    ? "bg-card-2 font-semibold text-foreground"
-                    : "font-medium text-muted hover:bg-card-2 hover:text-foreground"
-                }`}
+                className="admin-nav-link"
               >
-                {active && <span aria-hidden className="absolute top-2 bottom-2 left-0 w-[3px] rounded-r-full bg-accent" />}
-                <item.icon className={`size-4 shrink-0 ${active ? "text-accent-text" : "text-muted group-hover:text-foreground"}`} />
+                <item.icon className="size-4 shrink-0" />
                 <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                {badge && (
-                  <span className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px] leading-none font-semibold tabular-nums ${BADGE_CLASS[badge.tone]}`}>
-                    {badge.text}
-                  </span>
-                )}
+                {badge && <span className={BADGE_CLASS[badge.tone]}>{badge.text}</span>}
               </Link>
             );
           })}
@@ -211,7 +202,7 @@ export default function AdminSidebar({ counts }: { counts: SidebarCounts }) {
   return (
     <>
       {/* Mobile / Tablet sticky admin bar (< lg) */}
-      <div className="sticky top-14 z-20 flex items-center gap-2 border-b border-line bg-sidebar/95 px-4 py-2.5 backdrop-blur-sm lg:hidden">
+      <div className="sticky top-14 z-20 flex items-center gap-2 border-b border-line bg-card px-4 py-2.5 shadow-xs lg:hidden">
         <Button
           type="button"
           onClick={() => setOpen(true)}
@@ -223,15 +214,12 @@ export default function AdminSidebar({ counts }: { counts: SidebarCounts }) {
           <Menu className="size-4" aria-hidden />
           Danh mục
         </Button>
-        <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
-          <ShieldCheck className="size-4 text-sec-text" aria-hidden />
+        <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-semibold text-foreground">
+          <ShieldCheck className="size-4 shrink-0 text-accent-text" aria-hidden />
           <span className="truncate">{title}</span>
         </span>
         {counts.openFeedback > 0 && (
-          <Link
-            href="/admin/feedback"
-            className="ml-auto inline-flex items-center gap-1 rounded-md border border-red/25 bg-red-soft px-2 py-1 font-mono text-xs font-semibold text-red-400 tabular-nums"
-          >
+          <Link href="/admin/feedback" className="admin-nav-badge admin-nav-badge-red ml-auto inline-flex items-center gap-1 py-1">
             <MessageSquare className="size-3" aria-hidden />
             {counts.openFeedback}
           </Link>
@@ -242,21 +230,26 @@ export default function AdminSidebar({ counts }: { counts: SidebarCounts }) {
       {open && (
         <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Điều hướng quản trị" id="admin-drawer">
           <div className="fixed inset-0 bg-black/65 backdrop-blur-xs" onClick={() => setOpen(false)} />
-          <aside className="relative z-10 flex w-72 max-w-[85vw] flex-col border-r border-line bg-sidebar">
-            <div className="flex items-center justify-between border-b border-line px-4 py-3">
-              <span className="inline-flex items-center gap-2 text-sm font-bold text-foreground">
-                <span className="flex size-7 items-center justify-center rounded-lg bg-sec-soft text-sec-text">
+          <aside className="admin-nav relative z-10 flex w-72 max-w-[85vw] flex-col">
+            <div className="admin-nav-head justify-between py-3">
+              <span className="admin-nav-title inline-flex items-center gap-2.5 text-sm font-bold">
+                <span className="admin-nav-logo">
                   <ShieldCheck className="size-4" aria-hidden />
                 </span>
                 HalloVN Admin
               </span>
-              <IconButton type="button" onClick={() => setOpen(false)} className="size-9 rounded-lg text-muted hover:text-foreground" aria-label="Đóng menu">
+              <IconButton
+                type="button"
+                onClick={() => setOpen(false)}
+                className="size-9 rounded-md text-[color:var(--admin-nav-text)] hover:bg-[color:var(--admin-nav-2)] hover:text-[color:var(--admin-nav-strong)]"
+                aria-label="Đóng menu"
+              >
                 <X className="size-4" />
               </IconButton>
             </div>
             <NavList pathname={pathname} counts={counts} onNavigate={() => setOpen(false)} />
-            <div className="border-t border-line p-3">
-              <Link href="/" onClick={() => setOpen(false)} className="flex min-h-10 items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted transition-colors hover:bg-card-2 hover:text-foreground">
+            <div className="admin-nav-foot py-2">
+              <Link href="/" onClick={() => setOpen(false)} className="admin-nav-link">
                 <ArrowLeft className="size-4" aria-hidden /> Về trang học HalloVN
               </Link>
             </div>
@@ -267,23 +260,20 @@ export default function AdminSidebar({ counts }: { counts: SidebarCounts }) {
       {/* Desktop Left Sidebar (lg+) */}
       <aside
         aria-label="Điều hướng khu quản trị"
-        className="hidden w-60 shrink-0 flex-col border-r border-line bg-sidebar lg:sticky lg:top-14 lg:flex lg:h-[calc(100dvh-3.5rem)]"
+        className="admin-nav hidden w-60 shrink-0 flex-col lg:sticky lg:top-14 lg:flex lg:h-[calc(100dvh-3.5rem)]"
       >
-        <div className="flex items-center gap-2.5 border-b border-line px-4 py-3.5">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sec-soft text-sec-text">
+        <div className="admin-nav-head py-3.5">
+          <span className="admin-nav-logo">
             <ShieldCheck className="size-4" aria-hidden />
           </span>
           <div className="min-w-0">
-            <p className="truncate text-sm leading-tight font-bold text-foreground">Quản trị viên</p>
-            <p className="truncate text-[11px] text-muted">HalloVN Control Center</p>
+            <p className="admin-nav-title truncate text-sm leading-tight font-bold">Quản trị viên</p>
+            <p className="truncate text-[11px] text-[color:var(--admin-nav-muted)]">HalloVN Control Center</p>
           </div>
         </div>
         <NavList pathname={pathname} counts={counts} />
-        <div className="border-t border-line p-3">
-          <Link
-            href="/"
-            className="flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-xs font-medium text-muted transition-colors hover:bg-card-2 hover:text-foreground"
-          >
+        <div className="admin-nav-foot py-2">
+          <Link href="/" className="admin-nav-link text-xs">
             <ArrowLeft className="size-3.5" aria-hidden /> Về trang học HalloVN
           </Link>
         </div>
@@ -294,11 +284,11 @@ export default function AdminSidebar({ counts }: { counts: SidebarCounts }) {
 
 export function AdminSidebarSkeleton() {
   return (
-    <aside className="hidden w-60 shrink-0 border-r border-line bg-sidebar p-4 lg:block" aria-hidden>
-      <div className="h-9 rounded-lg bg-card-2" />
+    <aside className="admin-nav hidden w-60 shrink-0 p-4 lg:block" aria-hidden>
+      <div className="h-9 rounded-md bg-[color:var(--admin-nav-2)]" />
       <div className="mt-6 flex flex-col gap-2">
         {Array.from({ length: 8 }).map((_, i) => (
-          <div key={i} className="h-8 rounded-lg bg-card-2/70" />
+          <div key={i} className="h-8 rounded-md bg-[color:var(--admin-nav-2)] opacity-70" />
         ))}
       </div>
     </aside>

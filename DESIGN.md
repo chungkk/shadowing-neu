@@ -14,7 +14,7 @@ Mặc định giao diện **Sáng (Trắng & Đen)**, có nút chuyển sang ch�
 | Vai trò | Token | Sáng (Light - Mặc định) | Tối (Dark) | Dùng cho |
 |---|---|---|---|---|
 | Nền chính | `--background` | `#FAFAFA` | `#09090B` | nền toàn trang |
-| Bề mặt phụ trắng | `--sidebar` | `#FFFFFF` | `#111113` | hero trang chủ, trang 404, khung Admin (header/subnav/bottom nav/footer dùng `--background`, xem mục 5) |
+| Bề mặt phụ trắng | `--sidebar` | `#FFFFFF` | `#111113` | hero trang chủ, trang 404 (header/subnav/bottom nav/footer dùng `--background`, xem mục 5) |
 | Bề mặt thẻ | `--card` | `#FFFFFF` | `#141417` | card, tile, khung bài học |
 | Bề mặt phụ / hover | `--card-2` · `--card-hover` | `#F4F4F5` | `#1C1C21` | trạng thái hover thẻ, `.surface`, header bảng |
 | Lớp nổi (Popup / Dialog) | `--raised` | `#FFFFFF` | `#18181C` | `.dialog`, `.popover`, `.auth-card` |
@@ -50,6 +50,7 @@ Mặc định giao diện **Sáng (Trắng & Đen)**, có nút chuyển sang ch�
 ## 4. Màn đặc biệt được bảo toàn
 
 - **`.theme-fahrschule`** (màn câu hỏi & thi thử Lái xe): giữ giao diện sáng mô phỏng phần mềm thi lý thuyết thật, đồng bộ xanh lá & đen sắc nét.
+- **`.theme-admin`** (khu quản trị `/admin`, phong cách Flat Able): menu trái xanh than `--admin-nav` (`#2C3E50`, tối `#121A22`), mục đang mở có vạch và biểu tượng xanh ngọc `--admin-nav-active` (`#1ABC9C`); nền trang xám dịu `#EEF1F4` (tối `#17212B`); nhấn chính xanh ngọc `#12866F` (tối `#1ABC9C`); bo góc 3–5px. Thẻ `SectionCard` / `KpiCard` dùng `.admin-panel`: bỏ viền bên, vạch 3px mép trên (`--admin-top`, thẻ chỉ số tô theo màu nghĩa), bóng mảnh. Token ở `styles/themes/admin.css`, hình dạng ở `styles/pages/admin.css`.
 
 ---
 
