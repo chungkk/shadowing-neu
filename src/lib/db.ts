@@ -42,6 +42,8 @@ export const TTS_DIR = path.join(path.dirname(DB_PATH), "tts");
 function open() {
   mkdirSync(path.dirname(DB_PATH), { recursive: true });
   const db = new DatabaseSync(DB_PATH, { timeout: 5000 }); // chờ tối đa 5s nếu DB đang bị khoá
+  // WAL: đọc không chặn ghi, ghi không fsync mỗi lệnh (NORMAL vẫn an toàn khi app sập, chỉ có thể mất vài giao dịch cuối nếu mất điện)
+  db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;");
   db.exec(`
     CREATE TABLE IF NOT EXISTS lessons (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -865,25 +867,33 @@ export function setUserRole(id: number, role: Role) {
 }
 
 export function deleteUser(id: number) {
-  deleteOAuthLinks(id);
-  conn().prepare("DELETE FROM vocab WHERE user_id = ?").run(id);
-  conn().prepare("DELETE FROM vocab_examples WHERE user_id = ?").run(id);
-  conn().prepare("DELETE FROM starred_sentences WHERE user_id = ?").run(id);
-  conn().prepare("DELETE FROM deck_learned WHERE user_id = ?").run(id);
-  conn().prepare("DELETE FROM quiz_answers WHERE user_id = ?").run(id);
-  conn().prepare("DELETE FROM quiz_bookmarks WHERE user_id = ?").run(id);
-  conn().prepare("DELETE FROM quiz_exams WHERE user_id = ?").run(id);
-  conn().prepare("DELETE FROM quiz_prefs WHERE user_id = ?").run(id);
-  conn().prepare("DELETE FROM progress WHERE user_id = ?").run(id);
-  conn().prepare("DELETE FROM crazy_reps WHERE user_id = ?").run(id);
-  conn().prepare("DELETE FROM dict_points WHERE user_id = ?").run(id);
-  conn().prepare("DELETE FROM dict_hints WHERE user_id = ?").run(id);
-  conn().prepare("DELETE FROM dict_point_events WHERE user_id = ?").run(id);
-  conn().prepare("DELETE FROM review_events WHERE user_id = ?").run(id);
-  conn().prepare("DELETE FROM lesson_unlocks WHERE user_id = ?").run(id);
-  for (const r of conn().prepare("SELECT id FROM lessons WHERE owner_id = ?").all(id) as { id: number }[]) deleteLesson(r.id); // bài riêng của người này
-  conn().prepare("UPDATE feedback SET user_id = NULL, email = '' WHERE user_id = ?").run(id); // giữ nội dung góp ý, bỏ liên kết người gửi
-  conn().prepare("DELETE FROM users WHERE id = ?").run(id);
+  const db = conn();
+  db.exec("BEGIN");
+  try {
+    deleteOAuthLinks(id);
+    conn().prepare("DELETE FROM vocab WHERE user_id = ?").run(id);
+    conn().prepare("DELETE FROM vocab_examples WHERE user_id = ?").run(id);
+    conn().prepare("DELETE FROM starred_sentences WHERE user_id = ?").run(id);
+    conn().prepare("DELETE FROM deck_learned WHERE user_id = ?").run(id);
+    conn().prepare("DELETE FROM quiz_answers WHERE user_id = ?").run(id);
+    conn().prepare("DELETE FROM quiz_bookmarks WHERE user_id = ?").run(id);
+    conn().prepare("DELETE FROM quiz_exams WHERE user_id = ?").run(id);
+    conn().prepare("DELETE FROM quiz_prefs WHERE user_id = ?").run(id);
+    conn().prepare("DELETE FROM progress WHERE user_id = ?").run(id);
+    conn().prepare("DELETE FROM crazy_reps WHERE user_id = ?").run(id);
+    conn().prepare("DELETE FROM dict_points WHERE user_id = ?").run(id);
+    conn().prepare("DELETE FROM dict_hints WHERE user_id = ?").run(id);
+    conn().prepare("DELETE FROM dict_point_events WHERE user_id = ?").run(id);
+    conn().prepare("DELETE FROM review_events WHERE user_id = ?").run(id);
+    conn().prepare("DELETE FROM lesson_unlocks WHERE user_id = ?").run(id);
+    for (const r of conn().prepare("SELECT id FROM lessons WHERE owner_id = ?").all(id) as { id: number }[]) deleteLesson(r.id); // bài riêng của người này
+    conn().prepare("UPDATE feedback SET user_id = NULL, email = '' WHERE user_id = ?").run(id); // giữ nội dung góp ý, bỏ liên kết người gửi
+    conn().prepare("DELETE FROM users WHERE id = ?").run(id);
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
   rmSync(path.join(AVATAR_DIR, String(id)), { force: true }); // ảnh đại diện
 }
 
@@ -1481,7 +1491,15 @@ export function saveTranslations(rows: { key: string; text: string; translation:
   const stmt = conn().prepare(
     "INSERT OR REPLACE INTO translations (key, text, translation, provider) VALUES (?, ?, ?, ?)",
   );
-  for (const r of rows) stmt.run(r.key, r.text, r.translation, r.provider);
+  const db = conn();
+  db.exec("BEGIN");
+  try {
+    for (const r of rows) stmt.run(r.key, r.text, r.translation, r.provider);
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
 }
 
 // ---- Tiến độ học ----

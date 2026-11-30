@@ -36,7 +36,7 @@ const NAMES = new Set(
     "badenwuerttemberg baden wuerttemberg schleswigholstein mecklenburgvorpommern mecklenburg vorpommern " +
     "sachsenanhalt anhalt westfalen rheinland ruhrgebiet ruhrpott franken schwaben allgaeu pfalz eifel harz " +
     "schwarzwald odenwald sauerland emsland ostfriesland lausitz erzgebirge tirol vorarlberg kaernten steiermark " +
-    "salzburg burgenland niederoesterreich oberoesterreich sylt ruegen helgoland usedom bodensee alpen " +
+    "muensterland vogtland havelland salzburg burgenland niederoesterreich oberoesterreich sylt ruegen helgoland usedom bodensee alpen " +
     // Sông
     "rhein main donau elbe oder weser mosel neckar spree havel isar inn saale ems ruhr themse seine " +
     // Thành phố
@@ -47,6 +47,8 @@ const NAMES = new Set(
     "leverkusen heidelberg darmstadt solingen regensburg paderborn ingolstadt wuerzburg ulm heilbronn wolfsburg " +
     "goettingen pforzheim offenbach bottrop trier recklinghausen reutlingen koblenz bremerhaven jena erlangen " +
     "konstanz cottbus schwerin weimar passau bamberg bayreuth marburg giessen tuebingen flensburg stralsund " +
+    // Thành phố đuôi -ingen (đuôi này không đoán tự động vì trùng danh động từ: Singen, Springen, Bringen…)
+    "esslingen boeblingen sindelfingen sigmaringen tuttlingen balingen nuertingen memmingen kitzingen meiningen " +
     "wien graz linz innsbruck klagenfurt zuerich genf basel bern lausanne luzern " +
     "paris london rom mailand madrid barcelona lissabon amsterdam rotterdam bruessel prag warschau budapest " +
     "kopenhagen stockholm oslo helsinki moskau kiew kyjiw athen istanbul ankara dublin edinburgh venedig neapel " +
@@ -54,7 +56,7 @@ const NAMES = new Set(
     "mumbai hanoi saigon bangkok dubai jerusalem teheran bagdad kairo sydney toronto " +
     // Tên người hay gặp (chính trị, lịch sử, tên gọi phổ biến)
     "merkel scholz merz habeck lindner baerbock steinmeier soeder weidel wagenknecht pistorius faeser lauterbach " +
-    "kohl schroeder adenauer brandt bismarck hitler goethe schiller luther beethoven mozart einstein marx " +
+    "schroeder adenauer brandt bismarck hitler goethe schiller luther beethoven mozart einstein marx " +
     "trump biden obama harris putin selenskyj macron sunak starmer erdogan xi " +
     "peter paul thomas michael andreas stefan stephan christian martin markus marcus frank juergen klaus " +
     "wolfgang hans uwe dieter guenter karl heinz horst lukas lucas leon jonas felix maximilian max ben noah elias " +
@@ -63,7 +65,7 @@ const NAMES = new Set(
     "christina sandra nicole petra sabine claudia andrea susanne monika ursula birgit anja nina jana clara " +
     "klara emily lina ella johanna paula charlotte luisa amelie greta tina eva " +
     "friedrich olaf robert annalena angela alice sahra boris nancy markus wladimir joe donald emmanuel kamala " +
-    "barack recep rishi keir ursula ludwig wilhelm otto helmut gerhard konrad willy albert sigmund ernst georg " +
+    "barack recep rishi keir ursula ludwig wilhelm otto helmut gerhard konrad willy albert sigmund georg " +
     "heinrich joachim norbert rainer bernd ralf holger kai jens lars sven dirk carsten torsten oliver patrick " +
     "marcel dennis kevin nico moritz paul emil oskar anton theo henry lars mathias matthias josef franz fritz " +
     "elisabeth helga ingrid renate gisela karin heike silke stefanie kathrin melanie jessica vanessa jennifer"
@@ -73,15 +75,17 @@ const NAMES = new Set(
 );
 
 /** Danh từ chung có đuôi giống địa danh — không coi là tên riêng */
-const SUFFIX_EXCEPTIONS = new Set(
-  (
-    "land ausland inland festland bundesland heimatland vaterland umland hinterland ackerland niemandsland " +
-    "burg dorf stadt hausen berg gebirge eisberg weinberg"
-  ).split(" "),
-);
+const SUFFIX_EXCEPTIONS = new Set("burg burgs dorf dorfs hausen furt furts".split(" "));
 
-/** Đuôi địa danh tiếng Đức (Rheinland, Hamburg, Düsseldorf, Göttingen, Recklinghausen…) */
-const PLACE_SUFFIX = /(land|landen|lands|burg|burgs|dorf|dorfs|hausen|ingen|furt|furts|stedt|sted)$/;
+/** Danh từ / tính từ thường trùng tên riêng sau khi bỏ đuôi (Hammer → Hamm + er) */
+const NOT_NAMES = new Set("hammer".split(" "));
+
+/**
+ * Đuôi địa danh tiếng Đức (Hamburg, Düsseldorf, Recklinghausen, Erfurt…).
+ * Không dùng -land / -ingen: trùng quá nhiều danh từ thường (Ausland, Nachbarland, Singen, Springen…) —
+ * các địa danh đuôi này nằm sẵn trong NAMES.
+ */
+const PLACE_SUFFIX = /(burg|burgs|dorf|dorfs|hausen|furt|furts|stedt|sted)$/;
 
 export function isProperNoun(word: string): boolean {
   const raw = word.replace(/[^\p{L}\p{N}-]/gu, "").replace(/-$/, "");
@@ -91,16 +95,12 @@ export function isProperNoun(word: string): boolean {
   if (/^\p{Lu}[\p{Lu}\p{Ll}]*\p{Lu}[\p{Lu}\p{Ll}]*$/u.test(raw) && raw.length <= 6) return true;
 
   const k = norm(raw);
-  if (k.length < 3) return false;
+  if (k.length < 3 || NOT_NAMES.has(k)) return false;
   // Dạng sở hữu / biến cách: Deutschlands, Berliner (tính từ), Niederlanden…
   const variants = [k, k.replace(/s$/, ""), k.replace(/n$/, "")];
   // Tính từ / dân cư từ địa danh: Berliner, Münchnern… (gốc ≥ 4 chữ để tránh "Timer", "Innern")
   for (const suf of ["er", "ern"]) if (k.endsWith(suf) && k.length - suf.length >= 4) variants.push(k.slice(0, -suf.length));
   if (variants.some((v) => NAMES.has(v))) return true;
 
-  if (PLACE_SUFFIX.test(k) && !SUFFIX_EXCEPTIONS.has(k) && !/(ungen|dingen|lingen)$/.test(k)) {
-    // Danh từ ghép đuôi -land kiểu "Bundesland" đã loại; còn lại: Rheinland, Saarland, Emsland…
-    return !/(bundes|heimat|vater|ausland|inland)land/.test(k);
-  }
-  return false;
+  return PLACE_SUFFIX.test(k) && !SUFFIX_EXCEPTIONS.has(k);
 }

@@ -30,8 +30,12 @@ const BOT_USER_AGENTS = [
   'go-http-client',
 ];
 
-// App Secret Key (can be configured in Vercel environment variables)
-const VALID_APP_KEY = process.env.FUEHRERSCHEIN_APP_KEY || 'dt_app_2026_sec_7f9c2d1b8e4a605f';
+// Khoá app chỉ lấy từ biến môi trường, không để giá trị dự phòng trong mã nguồn.
+// Thiếu biến → không request nào được coi là app đã xác thực (vẫn chạy, nhưng theo hạn mức thấp của caller không key).
+const VALID_APP_KEY = process.env.FUEHRERSCHEIN_APP_KEY || null;
+if (!VALID_APP_KEY && process.env.NODE_ENV === 'production') {
+  console.error('[laixe/guard] Thiếu FUEHRERSCHEIN_APP_KEY — app lái xe sẽ bị áp hạn mức của caller không có key');
+}
 
 interface RateLimitEntry {
   count: number;
@@ -123,7 +127,7 @@ export function fuehrerscheinGuard(request: NextRequest): NextResponse {
   // 3. Xác thực App Key & Dual-Mode (Bước 2, 3, 4)
   let isAppAuthenticated = false;
 
-  if (clientAppKey) {
+  if (clientAppKey && VALID_APP_KEY) {
     if (clientAppKey === VALID_APP_KEY) {
       isAppAuthenticated = true;
     } else {

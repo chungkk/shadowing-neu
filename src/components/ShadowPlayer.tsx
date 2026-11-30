@@ -1341,10 +1341,10 @@ export default function ShadowPlayer({
         </div>
 
         {!dictation && panel === "settings" && (
-          <div className="surface rise-in grid gap-3 text-sm min-[400px]:grid-cols-2 sm:p-4">
+          <div className="surface rise-in grid grid-cols-1 gap-3 text-sm min-[400px]:grid-cols-2 sm:p-4">
             <p className="label text-muted min-[400px]:col-span-2">Cài đặt luyện nói</p>
             {/* Điện thoại: các nút bật/tắt của đầu màn chuyển vào đây */}
-            <div className="flex flex-wrap gap-2 md:hidden min-[400px]:col-span-2">{toggles}</div>
+            <div className="flex min-w-0 flex-wrap gap-2 md:hidden min-[400px]:col-span-2 [&_.tabs]:flex-wrap">{toggles}</div>
             <label className="field">
               Tốc độ phát
               <select

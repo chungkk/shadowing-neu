@@ -310,14 +310,14 @@ export default function Home() {
       </section>
 
       {/* ── Sản phẩm 2 & 3: Führerschein & Leben in Deutschland (tách biệt rõ ràng) ── */}
-      <section aria-label="Luyện thi lý thuyết và quốc tịch" className={`${wrap} grid gap-6 py-4 md:grid-cols-2`}>
+      <section aria-label="Luyện thi lý thuyết và quốc tịch" className={`${wrap} grid grid-cols-1 gap-6 py-4 md:grid-cols-2`}>
         {/* Führerschein */}
         <article data-sec="laixe" className="card flex flex-col gap-5 p-6 sm:p-7">
           <div className="flex items-start justify-between gap-3">
-            <span className="badge badge-gold">
+            <span className="badge badge-gold min-w-0 whitespace-normal">
               <Car className="size-3.5" /> Führerschein · 13 hạng bằng (Hạng B: 1.169 câu)
             </span>
-            <span className="font-mono text-xs text-muted tabular-nums">1.700+ câu</span>
+            <span className="shrink-0 font-mono text-xs whitespace-nowrap text-muted tabular-nums">1.700+ câu</span>
           </div>
           <div className="flex flex-col gap-2">
             <h2 className="font-display text-xl font-bold tracking-[-0.02em] sm:text-2xl">Luyện thi lý thuyết bằng lái xe Đức</h2>
@@ -351,10 +351,10 @@ export default function Home() {
         {/* Leben in Deutschland */}
         <article data-sec="lid" className="card flex flex-col gap-5 p-6 sm:p-7">
           <div className="flex items-start justify-between gap-3">
-            <span className="badge badge-coral">
+            <span className="badge badge-coral min-w-0 whitespace-normal">
               <Landmark className="size-3.5" /> Leben in Deutschland · BAMF 2025
             </span>
-            <span className="font-mono text-xs text-muted tabular-nums">300 + 10 câu</span>
+            <span className="shrink-0 font-mono text-xs whitespace-nowrap text-muted tabular-nums">300 + 10 câu</span>
           </div>
           <div className="flex flex-col gap-2">
             <h2 className="font-display text-xl font-bold tracking-[-0.02em] sm:text-2xl">Ôn thi nhập tịch &amp; hội nhập</h2>

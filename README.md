@@ -94,7 +94,7 @@ Khôi phục: dừng app trên Coolify, rồi trên VPS giải nén bản backup
 
 ```bash
 docker run --rm -v mmmxvvm5awcsrqv8wdadovea-shadow-data:/data -v ~/restore:/r:ro node:24-slim \
-  sh -c 'rm -f /data/shadow.db-journal && cp /r/shadow.db /data/shadow.db && cp -r /r/avatars/. /data/avatars/ && chown -R 1000:1000 /data/shadow.db /data/avatars'
+  sh -c 'rm -f /data/shadow.db-journal /data/shadow.db-wal /data/shadow.db-shm && cp /r/shadow.db /data/shadow.db && cp -r /r/avatars/. /data/avatars/ && chown -R 1000:1000 /data/shadow.db /data/avatars'
 ```
 
 ### Whisper: tạo phụ đề bằng AI (tuỳ chọn)
