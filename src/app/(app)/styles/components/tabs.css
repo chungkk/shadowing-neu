@@ -29,6 +29,14 @@
     box-shadow: var(--shadow-xs);
   }
 
+  /* Công tắc trong nhóm .tabs (bật nhiều nút cùng lúc): bật → chữ + nền xanh nhạt */
+  .tabs .tab-toggle[aria-checked="true"] {
+    @apply font-semibold;
+    color: var(--accent-text);
+    background-color: var(--accent-soft);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
+  }
+
   .tabs-line {
     @apply flex items-end gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden;
     border-bottom: 1px solid var(--line);

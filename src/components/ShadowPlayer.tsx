@@ -134,6 +134,16 @@ function Toggle({
   );
 }
 
+/** Nút bật/tắt gọn nằm trong 1 nhóm `.tabs` (thanh tuỳ chọn hiển thị ở đầu bài): bật → nền xanh nhạt */
+function ViewToggle({ on, onToggle, icon: Icon, label, title }: { on: boolean; onToggle: () => void; icon: typeof Star; label: string; title?: string }) {
+  return (
+    <button role="switch" aria-checked={on} onClick={onToggle} title={title} className="tab tab-toggle">
+      <Icon className="size-4" aria-hidden />
+      {label}
+    </button>
+  );
+}
+
 /** Nhóm nút chọn 1 trong nhiều (Shadowing/Chính tả, Điền từ/Dễ/Khó…) */
 function Segmented<T extends string>({
   options,
@@ -1225,42 +1235,30 @@ export default function ShadowPlayer({
   const toggleShadow = () =>
     update(shadowOn ? { gapFactor: 0 } : { mode: "segment", gapFactor: 1.2 });
 
+  // Tuỳ chọn hiển thị gom vào 1 nhóm. Ẩn chữ / Câu đánh dấu chỉ có ở Shadowing (Chính tả không hiện thay vì để nút mờ)
   const toggles = (
-    <>
-      <Toggle
+    <div role="group" aria-label="Tuỳ chọn hiển thị" className="tabs">
+      <ViewToggle
         on={mediaHidden}
         onToggle={() => update(dictation ? { dictHideMedia: !mediaHidden } : { hideMedia: !mediaHidden })}
         icon={VideoOff}
         label="Ẩn video"
         title="Ẩn video — chỉ nghe tiếng"
       />
-      {/* Ẩn chữ / Câu ⭐ chỉ dùng cho Shadowing — Chính tả vẫn giữ nút (mờ) để các nút không nhảy chỗ khi đổi chế độ */}
-      <Toggle
-        on={settings.hideText && !dictation}
-        onToggle={toggleHideText}
-        icon={EyeOff}
-        label="Ẩn chữ"
-        disabled={dictation}
-        title={dictation ? "Chỉ dùng ở chế độ Shadowing" : "Ẩn chữ — chỉ nghe rồi nói theo (H)"}
-      />
-      <Toggle
+      {!dictation && (
+        <ViewToggle on={settings.hideText} onToggle={toggleHideText} icon={EyeOff} label="Ẩn chữ" title="Ẩn chữ — chỉ nghe rồi nói theo (H)" />
+      )}
+      <ViewToggle
         on={settings.showTranslation}
         onToggle={() => update({ showTranslation: !settings.showTranslation })}
         icon={Languages}
         label="Bản dịch"
         title="Hiện bản dịch tiếng Việt dưới mỗi câu"
       />
-      {loggedIn && (
-        <Toggle
-          on={starredOnly}
-          onToggle={toggleStarredOnly}
-          icon={Star}
-          label="Câu ⭐"
-          disabled={dictation}
-          title={dictation ? "Chỉ dùng ở chế độ Shadowing" : "Chỉ hiện câu đã đánh dấu ⭐"}
-        />
+      {loggedIn && !dictation && (
+        <ViewToggle on={starredOnly} onToggle={toggleStarredOnly} icon={Star} label="Câu đánh dấu" title="Chỉ hiện câu đã đánh dấu ⭐" />
       )}
-    </>
+    </div>
   );
 
   // Dòng đang học trong transcript đổi màu theo việc người học cần làm lúc này (tắc kè đổi màu) — `step` tính ở trên
@@ -1276,15 +1274,12 @@ export default function ShadowPlayer({
           {title}
         </h1>
         {level && <LevelBadge level={level} />}
+        {/* Tuỳ chọn hiển thị đứng trước, chọn chế độ ở ngoài cùng bên phải để nút chế độ không nhảy chỗ khi đổi chế độ.
+            Điện thoại: chế độ chiếm cả hàng, tuỳ chọn xuống hàng dưới; Shadowing thì tuỳ chọn nằm trong ⚙ */}
+        <div className={`flex max-sm:order-last max-sm:basis-full ${dictation ? "" : "max-md:hidden"}`}>{toggles}</div>
         {allowDictation && (
           <Segmented options={PRACTICES} value={settings.practice} onChange={changePractice} label="Chế độ luyện" className="max-sm:w-full max-sm:*:flex-1" />
         )}
-        {/* Điện thoại + Shadowing: các nút bật/tắt nằm trong ⚙ (đầu màn chỉ còn tiêu đề + chế độ) */}
-        <div
-          className={`scroll-row flex gap-2 max-sm:-mx-3 max-sm:basis-full max-sm:px-3 max-sm:*:px-3 max-sm:*:py-1.5 sm:flex-wrap ${dictation ? "" : "max-md:hidden"}`}
-        >
-          {toggles}
-        </div>
       </div>
 
       {!loggedIn && (
