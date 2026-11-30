@@ -95,14 +95,14 @@ function PrimaryButton({ title, onPress, busy, disabled }: { title: string; onPr
       style={({ pressed }) => ({
         height: 52,
         borderRadius: 12,
-        backgroundColor: C.accent,
+        backgroundColor: C.buttonBg,
         alignItems: "center",
         justifyContent: "center",
         opacity: busy || disabled ? 0.6 : 1,
         transform: [{ scale: pressed ? 0.97 : 1 }],
       })}
     >
-      {busy ? <ActivityIndicator color="#fff" /> : <Text style={{ color: "#fff", fontSize: 17, fontWeight: "700" }}>{title}</Text>}
+      {busy ? <ActivityIndicator color={C.onAccent} /> : <Text style={{ color: C.onAccent, fontSize: 17, fontWeight: "700" }}>{title}</Text>}
     </Pressable>
   );
 }
@@ -558,7 +558,7 @@ export function AuthForm() {
             height: 52,
             marginTop: 2,
             borderRadius: 12,
-            backgroundColor: C.accent,
+            backgroundColor: C.buttonBg,
             alignItems: "center",
             justifyContent: "center",
             opacity: busy || (codeStep && code.length !== 6) ? 0.6 : 1,
@@ -566,9 +566,9 @@ export function AuthForm() {
           })}
         >
           {busy ? (
-            <ActivityIndicator color="#fff" />
+            <ActivityIndicator color={C.onAccent} />
           ) : (
-            <Text style={{ color: "#fff", fontSize: 17, fontWeight: "800" }}>
+            <Text style={{ color: C.onAccent, fontSize: 17, fontWeight: "800" }}>
               {codeStep ? t("auth.confirm") : isRegister ? t("auth.sendCode") : t("login")}
             </Text>
           )}

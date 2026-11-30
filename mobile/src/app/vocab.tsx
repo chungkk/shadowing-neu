@@ -44,7 +44,7 @@ function NotebookBanner({ notebook, loggedIn, error }: { notebook: Notebook | nu
         backgroundColor: pressed ? C.card2 : C.card,
       })}
     >
-      <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: C.accent, alignItems: "center", justifyContent: "center" }}>
+      <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: C.accentDark, alignItems: "center", justifyContent: "center" }}>
         <SymbolView name="book.closed.fill" size={26} tintColor="#fff" />
       </View>
       <View style={{ flex: 1, gap: 3 }}>
@@ -71,12 +71,12 @@ function NotebookBanner({ notebook, loggedIn, error }: { notebook: Notebook | nu
             paddingHorizontal: 12,
             height: 34,
             borderRadius: 99,
-            backgroundColor: C.accent,
+            backgroundColor: C.buttonBg,
             opacity: pressed ? 0.8 : 1,
           })}
         >
-          <SymbolView name="rectangle.stack" size={13} tintColor="#fff" />
-          <Text style={{ color: "#fff", fontWeight: "700", fontSize: 14 }}>{t("vocab.reviewDue", { n: due })}</Text>
+          <SymbolView name="rectangle.stack" size={13} tintColor={C.onAccent} />
+          <Text style={{ color: C.onAccent, fontWeight: "700", fontSize: 14 }}>{t("vocab.reviewDue", { n: due })}</Text>
         </Pressable>
       ) : (
         <SymbolView name="chevron.right" size={15} tintColor={C.muted} />
@@ -212,8 +212,8 @@ export default function VocabTab() {
           <View key={s.title} style={{ gap: 12, marginTop: 8 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
               <Text style={{ flexShrink: 1, color: C.text, fontSize: 22, fontWeight: "800" }}>{s.title}</Text>
-              <View style={{ minWidth: 28, height: 24, paddingHorizontal: 8, borderRadius: 12, backgroundColor: C.accent, alignItems: "center", justifyContent: "center" }}>
-                <Text style={{ color: "#fff", fontSize: 13, fontWeight: "800" }}>{s.data.length}</Text>
+              <View style={{ minWidth: 28, height: 24, paddingHorizontal: 8, borderRadius: 12, backgroundColor: C.accentSoft, alignItems: "center", justifyContent: "center" }}>
+                <Text style={{ color: C.accentText, fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{s.data.length}</Text>
               </View>
             </View>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: GAP }}>

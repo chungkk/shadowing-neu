@@ -576,7 +576,7 @@ export function WordSheet({
                     alignItems: "center",
                     justifyContent: "center",
                     gap: 8,
-                    backgroundColor: saved ? C.card2 : C.accent,
+                    backgroundColor: saved ? C.card2 : C.buttonBg,
                     borderWidth: saved ? 1 : 0,
                     borderColor: C.border,
                     opacity: pressed ? 0.85 : 1,
@@ -584,11 +584,11 @@ export function WordSheet({
                   })}
                 >
                   {saving ? (
-                    <ActivityIndicator color={saved ? C.text : "#fff"} />
+                    <ActivityIndicator color={saved ? C.text : C.onAccent} />
                   ) : (
-                    <SymbolView name={saved ? "bookmark.slash" : "bookmark.fill"} size={17} tintColor={saved ? C.text : "#fff"} />
+                    <SymbolView name={saved ? "bookmark.slash" : "bookmark.fill"} size={17} tintColor={saved ? C.text : C.onAccent} />
                   )}
-                  <Text style={{ color: saved ? C.text : "#fff", fontWeight: "700", fontSize: 16 }}>
+                  <Text style={{ color: saved ? C.text : C.onAccent, fontWeight: "700", fontSize: 16 }}>
                     {saved ? t("word.unsave") : t("word.saveToVocab")}
                   </Text>
                 </Pressable>
@@ -695,11 +695,11 @@ function SpeakButton({ active, onPress, onLongPress, label }: { active: boolean;
         borderRadius: 19,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: active ? C.accent : alpha(C.accent, 0.15),
+        backgroundColor: active ? C.buttonBg : C.accentSoft,
         transform: [{ scale: pressed ? 0.92 : 1 }],
       })}
     >
-      <SymbolView name={active ? "speaker.wave.3.fill" : "speaker.wave.2.fill"} size={16} tintColor={active ? "#fff" : C.accentText} />
+      <SymbolView name={active ? "speaker.wave.3.fill" : "speaker.wave.2.fill"} size={16} tintColor={active ? C.onAccent : C.accentText} />
     </Pressable>
   );
 }
@@ -733,8 +733,8 @@ function GuestCta({ title, body, action, onPress }: { title: string; body: strin
         <Text style={{ color: C.text, fontWeight: "800", fontSize: 16 }}>{title}</Text>
       </View>
       <Text style={{ color: C.muted, lineHeight: 20 }}>{body}</Text>
-      <Pressable onPress={onPress} style={{ alignSelf: "flex-start", backgroundColor: C.accent, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 10 }}>
-        <Text style={{ color: "#fff", fontWeight: "800" }}>{action}</Text>
+      <Pressable onPress={onPress} style={{ alignSelf: "flex-start", backgroundColor: C.buttonBg, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 10 }}>
+        <Text style={{ color: C.onAccent, fontWeight: "800" }}>{action}</Text>
       </Pressable>
     </View>
   );

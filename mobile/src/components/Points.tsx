@@ -30,7 +30,7 @@ export function Gem({ size = 20 }: { size?: number }) {
 const SPARKS = themed(() => Array.from({ length: 8 }, (_, k) => {
   const a = ((k * 45 + 22) * Math.PI) / 180;
   const d = k % 2 ? 16 : 24;
-  return { x: Math.cos(a) * d, y: Math.sin(a) * d, c: k % 3 === 0 ? C.gem : k % 3 === 1 ? "#f9a8d4" : "#f0f9ff" };
+  return { x: Math.cos(a) * d, y: Math.sin(a) * d, c: k % 3 === 0 ? C.gem : k % 3 === 1 ? C.accent : C.text };
 }));
 const POP_MS = 1100;
 
@@ -38,7 +38,7 @@ const POP_MS = 1100;
  * Huy hiệu tổng điểm. `earned` tăng (vừa được điểm) → kim cương nảy, tia lấp lánh, "+`gain`" bật lên ngay cạnh kim cương rồi mờ dần.
  * Giảm chuyển động → chỉ "+`gain`" hiện rồi mờ.
  */
-export function PointsPill({ total, earned, gain = 0 }: { total: number; earned: number; gain?: number }) {
+export function PointsPill({ total, earned, gain = 0, onBand = false }: { total: number; earned: number; gain?: number; onBand?: boolean }) {
   const { lang } = useI18n();
   const reduce = useReduceMotion();
   const [bump] = useState(() => new Animated.Value(0));
@@ -64,13 +64,13 @@ export function PointsPill({ total, earned, gain = 0 }: { total: number; earned:
         flexDirection: "row",
         alignItems: "center",
         gap: 5,
-        paddingLeft: 3,
+        paddingLeft: 4,
         paddingRight: 9,
-        paddingVertical: 3,
-        borderRadius: 999,
+        paddingVertical: 4,
+        borderRadius: 10,
         borderWidth: 1,
-        borderColor: alpha(C.gem, 0.35),
-        backgroundColor: alpha(C.gem, 0.1),
+        borderColor: onBand ? "rgba(255,255,255,0.22)" : alpha(C.gem, 0.3),
+        backgroundColor: onBand ? "rgba(255,255,255,0.12)" : C.gemSoft,
       }}
     >
       <Animated.Text
@@ -81,10 +81,10 @@ export function PointsPill({ total, earned, gain = 0 }: { total: number; earned:
           position: "absolute",
           right: "100%",
           marginRight: 6,
-          color: C.gem,
+          color: onBand ? "#86efac" : C.gem,
           fontFamily: FONT,
           fontSize: 16,
-          fontWeight: "900",
+          fontWeight: "800",
           textShadowColor: alpha(C.gem, 0.6),
           textShadowRadius: 10,
           textShadowOffset: { width: 0, height: 0 },
@@ -124,7 +124,7 @@ export function PointsPill({ total, earned, gain = 0 }: { total: number; earned:
           </View>
         )}
       </View>
-      <Text style={{ color: C.gem, fontWeight: "800", fontSize: 14, fontVariant: ["tabular-nums"] }}>
+      <Text style={{ color: onBand ? "#86efac" : C.gem, fontWeight: "700", fontSize: 14, fontVariant: ["tabular-nums"] }}>
         {total.toLocaleString(lang === "de" ? "de-DE" : "vi-VN")}
       </Text>
     </View>
@@ -132,7 +132,7 @@ export function PointsPill({ total, earned, gain = 0 }: { total: number; earned:
 }
 
 /** Huy hiệu tổng điểm trên đầu các tab (như thanh trên cùng của web): mở tab → lấy số mới nhất; khách không hiện */
-export function PointsBadge() {
+export function PointsBadge({ onBand = false }: { onBand?: boolean }) {
   const { user } = useAuth();
   const { t } = useI18n();
   const id = user?.id;
@@ -155,7 +155,7 @@ export function PointsBadge() {
   if (total === null) return null;
   return (
     <Pressable onPress={() => router.push("/leaderboard")} hitSlop={8} accessibilityRole="button" accessibilityLabel={t("board.title")}>
-      <PointsPill total={total} earned={0} />
+      <PointsPill total={total} earned={0} onBand={onBand} />
     </Pressable>
   );
 }

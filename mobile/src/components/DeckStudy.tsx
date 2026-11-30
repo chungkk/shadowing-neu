@@ -408,14 +408,14 @@ export function StudySession({
           <Button
             title={t("study.practice")}
             variant={!loggedIn || nextTopic ? "plain" : "primary"}
-            icon={<SymbolView name="arrow.counterclockwise" size={15} tintColor={!loggedIn || nextTopic ? C.text : "#fff"} />}
+            icon={<SymbolView name="arrow.counterclockwise" size={15} tintColor={!loggedIn || nextTopic ? C.text : C.onAccent} />}
             onPress={onPractice}
           />
           {nextTopic && (
             <Button
               title={t("study.nextTopic", { title: nextTopic.title })}
               variant="primary"
-              icon={<SymbolView name="arrow.right" size={15} tintColor="#fff" />}
+              icon={<SymbolView name="arrow.right" size={15} tintColor={C.onAccent} />}
               onPress={nextTopic.onPress}
             />
           )}
@@ -454,9 +454,9 @@ export function ModeBar({ mode, onChange }: { mode: Mode; onChange: (m: Mode) =>
           onPress={() => onChange(m)}
           accessibilityRole="button"
           accessibilityState={{ selected: mode === m }}
-          style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 99, backgroundColor: mode === m ? C.accent : C.card2 }}
+          style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 99, backgroundColor: mode === m ? C.buttonBg : C.card2 }}
         >
-          <Text style={{ color: mode === m ? "#fff" : C.text, fontWeight: "700", fontSize: 14 }}>{modeLabel(m, t)}</Text>
+          <Text style={{ color: mode === m ? C.onAccent : C.text, fontWeight: "700", fontSize: 14 }}>{modeLabel(m, t)}</Text>
         </Pressable>
       ))}
     </ScrollView>

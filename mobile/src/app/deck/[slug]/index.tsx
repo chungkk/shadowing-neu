@@ -497,7 +497,7 @@ export default function DeckScreen() {
                   <Button
                     title={t("decks.addAll", { n: left })}
                     variant="primary"
-                    icon={<SymbolView name="plus" size={15} tintColor="#fff" />}
+                    icon={<SymbolView name="plus" size={15} tintColor={C.onAccent} />}
                     onPress={addAll}
                     loading={busy === "all"}
                   />
@@ -505,7 +505,7 @@ export default function DeckScreen() {
                   <Button
                     title={t("decks.allSaved")}
                     variant="primary"
-                    icon={<SymbolView name="rectangle.stack" size={15} tintColor="#fff" />}
+                    icon={<SymbolView name="rectangle.stack" size={15} tintColor={C.onAccent} />}
                     onPress={() => router.push("/review")}
                   />
                 )}

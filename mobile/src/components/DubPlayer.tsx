@@ -1038,11 +1038,11 @@ export default function DubPlayer({
             })}
           >
             {warmingFirst || (!ytReady && !ytErr) ? (
-              <ActivityIndicator size="small" color={ytReady ? "#fff" : C.muted} />
+              <ActivityIndicator size="small" color={ytReady ? sec.onSec : C.muted} />
             ) : (
-              <SymbolView name={playing ? "pause.fill" : "play.fill"} size={14} tintColor={ytErr ? C.muted : "#fff"} weight="bold" />
+              <SymbolView name={playing ? "pause.fill" : "play.fill"} size={14} tintColor={ytErr ? C.muted : sec.onSec} weight="bold" />
             )}
-            <Text style={{ color: !ytReady || ytErr ? C.muted : "#fff", fontSize: 14, fontWeight: "800" }}>
+            <Text style={{ color: !ytReady || ytErr ? C.muted : sec.onSec, fontSize: 14, fontWeight: "800" }}>
               {playing ? t("dub.pause") : t("dub.play")}
             </Text>
           </Pressable>

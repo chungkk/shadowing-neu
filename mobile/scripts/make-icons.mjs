@@ -10,9 +10,8 @@ const sharp = require("sharp");
 const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "assets", "images");
 const WEB_OUT = path.join(process.cwd(), "src", "app");
 
-// Bìa vở xanh lam phẳng của design system "Nhãn vở" (DESIGN.md): không gradient; gáy băng dính đậm hơn bên trái
-const BG_LO = "#2a4fe0";
-const SPINE = "#1d3bb8";
+// Nền xanh lá đậm phẳng của design system Monochrome Editorial + Emerald Green (DESIGN.md)
+const BG_LO = "#166534";
 
 // Linh vật tắc kè đeo tai nghe (nền trong suốt, khung 1024); tâm hình nằm ở CX, CY.
 const MASCOT = (await readFile(path.join(OUT, "mascot.svg"), "utf8")).replace(/^<svg[^>]*>|<\/svg>\s*$/g, "");
@@ -38,7 +37,7 @@ const svg = (body, bg = "") => `<svg xmlns="http://www.w3.org/2000/svg" width="1
   ${body}
 </svg>`;
 
-const DARK_BG = `<rect width="1024" height="1024" fill="${BG_LO}"/><rect width="104" height="1024" fill="${SPINE}"/>`;
+const DARK_BG = `<rect width="1024" height="1024" fill="${BG_LO}"/>`;
 const WEB_MARK = headMark();
 
 /** Giữ lại nét sáng làm độ đục: icon đơn sắc vẫn thấy mặt thay vì một khối đặc. */

@@ -127,7 +127,7 @@ export default function GrammarCatalogScreen() {
             title={`${completedCount > 0 ? t("grammar.continue") : t("grammar.start")}: ${nextLesson.code} · ${nextLesson.title}`}
             variant="primary"
             onPress={() => router.push(`/grammar/${nextLesson.slug}` as Href)}
-            icon={<SymbolView name="arrow.right.circle.fill" size={16} tintColor="#fff" />}
+            icon={<SymbolView name="arrow.right.circle.fill" size={16} tintColor={C.onAccent} />}
           />
         )}
       </Card>

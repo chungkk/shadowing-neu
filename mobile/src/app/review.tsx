@@ -176,13 +176,13 @@ function ListenButtons({ word }: { word: string }) {
           width: 104,
           height: 104,
           borderRadius: 16,
-          backgroundColor: C.accent,
+          backgroundColor: C.buttonBg,
           alignItems: "center",
           justifyContent: "center",
           transform: [{ scale: pressed ? 0.97 : 1 }],
         })}
       >
-        <SymbolView name="speaker.wave.3.fill" size={48} tintColor="#fff" />
+        <SymbolView name="speaker.wave.3.fill" size={48} tintColor={C.onAccent} />
       </Pressable>
       <Tile onPress={() => say(word, true)} style={{ width: 60, height: 60 }}>
         <SymbolView name="tortoise.fill" size={26} tintColor={C.phrase} />

@@ -21,7 +21,7 @@ import {
 } from "react-native";
 import { DISPLAY, Text } from "@/components/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Button, CoverTag, ErrorText, Input, Nhan, Segmented, styles } from "@/components/ui";
+import { Button, ErrorText, Input, Segmented, styles } from "@/components/ui";
 import { AuthForm } from "@/components/AuthForm";
 import { ICON, Row, Section } from "@/components/SettingsList";
 import {
@@ -38,7 +38,7 @@ import { useSwitchTheme } from "@/components/ThemeRoot";
 import { useAuth } from "@/lib/auth";
 import { useDueCount } from "@/lib/due";
 import { openLegal } from "@/lib/legal";
-import { C, SEC, useScheme, useThemePref } from "@/lib/theme";
+import { C, STICKER, useScheme, useThemePref } from "@/lib/theme";
 import { LANGS, useI18n } from "@/lib/i18n";
 import { FORM_MAX, useLayout } from "@/lib/layout";
 import { germanVoices, speakGerman, stopSpeaking } from "@/lib/speak";
@@ -156,7 +156,7 @@ function Avatar({ user }: { user: User }) {
           width: 72,
           height: 72,
           borderRadius: 36,
-          backgroundColor: C.accent,
+          backgroundColor: C.accentDark,
           borderWidth: 3,
           borderColor: C.accentSoft,
           alignItems: "center",
@@ -260,30 +260,8 @@ function ProfileCard({
     stats && Object.values(stats.mastery).reduce((a, b) => a + b, 0); // như web: không tính câu ⭐
   const num = (n: number | null | undefined) =>
     n === null || n === undefined ? "—" : String(n);
-  const ink = SEC.ink;
   return (
-    <View>
-      {/* Bìa vở mực của khu tài khoản (như PageHeader sec="ink" của web) */}
-      <View
-        style={{
-          backgroundColor: ink.sec,
-          borderRadius: 16,
-          overflow: "hidden",
-          height: 76,
-          paddingLeft: 26,
-          paddingRight: 14,
-          paddingTop: 14,
-          flexDirection: "row",
-          justifyContent: "space-between",
-        }}
-      >
-        <View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 12, backgroundColor: ink.secDark }} />
-        <SymbolView name="person.crop.square.fill" size={26} tintColor={ink.onSec} weight="semibold" style={{ opacity: 0.9 }} />
-        <CoverTag icon={user.role === "admin" ? "key.fill" : "graduationcap.fill"}>
-          {user.role === "admin" ? t("acc.admin") : t("acc.student")}
-        </CoverTag>
-      </View>
-      <Nhan style={{ marginTop: -36, marginHorizontal: 10, padding: 0, paddingHorizontal: 0, gap: 0, overflow: "hidden" }}>
+    <View style={{ backgroundColor: C.card, borderRadius: 16, ...STICKER, overflow: "hidden" }}>
       <View
         style={{
           flexDirection: "row",
@@ -294,29 +272,41 @@ function ProfileCard({
       >
         <Avatar user={user} />
         <View style={{ flex: 1, gap: 3 }}>
-          <Text
-            style={{ color: C.text, fontFamily: DISPLAY, fontSize: 22, fontWeight: "800", letterSpacing: -0.4 }}
-            numberOfLines={1}
-            accessibilityRole="header"
-          >
-            {user.name}
-          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Text
+              style={{ flexShrink: 1, color: C.text, fontFamily: DISPLAY, fontSize: 20, fontWeight: "800", letterSpacing: -0.4 }}
+              numberOfLines={1}
+              accessibilityRole="header"
+            >
+              {user.name}
+            </Text>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 4,
+                backgroundColor: user.role === "admin" ? C.accentSoft : C.card2,
+                borderRadius: 6,
+                paddingHorizontal: 7,
+                paddingVertical: 2,
+              }}
+            >
+              <SymbolView
+                name={user.role === "admin" ? "key.fill" : "graduationcap.fill"}
+                size={11}
+                tintColor={user.role === "admin" ? C.accentText : C.muted}
+              />
+              <Text style={{ color: user.role === "admin" ? C.accentText : C.muted, fontSize: 11, fontWeight: "700" }}>
+                {user.role === "admin" ? t("acc.admin") : t("acc.student")}
+              </Text>
+            </View>
+          </View>
           <Text style={{ color: C.muted, fontSize: 14 }} numberOfLines={1}>
             {user.email}
           </Text>
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 8,
-              marginTop: 4,
-              flexWrap: "wrap",
-            }}
-          >
-            <Text style={{ color: C.muted, fontSize: 12 }} numberOfLines={1}>
-              {t("acc.memberSince", { date: monthYear(user.createdAt, lang) })}
-            </Text>
-          </View>
+          <Text style={{ color: C.muted, fontSize: 12, marginTop: 2 }} numberOfLines={1}>
+            {t("acc.memberSince", { date: monthYear(user.createdAt, lang) })}
+          </Text>
         </View>
       </View>
       <Pressable
@@ -363,7 +353,6 @@ function ProfileCard({
           />
         </View>
       </Pressable>
-      </Nhan>
     </View>
   );
 }
@@ -436,7 +425,7 @@ function SettingsSection() {
       {voices !== null && (
         <Row
           icon="waveform"
-          iconBg={C.accent}
+          iconBg={ICON.ok}
           title={t("voice.title")}
           value={t("voice.auto")}
           chevron={false}
@@ -1057,7 +1046,7 @@ export default function SettingsScreen() {
               <Row
                 first
                 icon="book.closed.fill"
-                iconBg={C.accent}
+                iconBg={ICON.ok}
                 title={t("tabs.vocab")}
                 value={due ? t("decks.due", { n: due }) : undefined}
                 valueColor={C.amber}

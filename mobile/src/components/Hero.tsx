@@ -4,7 +4,7 @@ import { haptic } from "@/lib/haptics";
 import { useI18n } from "@/lib/i18n";
 import { useLayout } from "@/lib/layout";
 import { speakGerman } from "@/lib/speak";
-import { C } from "@/lib/theme";
+import { C, STICKER, alpha } from "@/lib/theme";
 import { Mascot } from "./Mascot";
 import { useReduceMotion } from "./Points";
 import { Text } from "./Text";
@@ -36,7 +36,7 @@ export function Hero({ meta }: { meta?: string }) {
     ]).start();
   };
 
-  const size = tablet ? 96 : 76;
+  const size = tablet ? 68 : 54;
   return (
     <PageHeader
       sec="de"
@@ -44,21 +44,36 @@ export function Hero({ meta }: { meta?: string }) {
       title={t("lessons.title")}
       sub={t("lessons.subtitle")}
       meta={
-        <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end", gap: 6, marginRight: size - 6 }}>
+        <>
           {meta && <CoverTag icon="play.rectangle.fill">{meta}</CoverTag>}
-          <View style={{ backgroundColor: C.gold, borderRadius: 12, borderBottomRightRadius: 3, paddingHorizontal: 10, paddingVertical: 3 }}>
-            <Text style={{ color: "#16203a", fontWeight: "700", fontSize: 13 }} accessibilityLiveRegion="polite">
+          <View
+            style={{
+              backgroundColor: C.accentSoft,
+              borderWidth: 1,
+              borderColor: alpha(C.accent, 0.28),
+              borderRadius: 999,
+              paddingHorizontal: 10,
+              paddingVertical: 3,
+            }}
+          >
+            <Text style={{ color: C.accentText, fontWeight: "700", fontSize: 12 }} accessibilityLiveRegion="polite">
               {said < 0 ? t("hero.hello") : PHRASES[said]}
             </Text>
           </View>
-        </View>
+        </>
       }
       aside={
-        <Pressable onPress={poke} accessibilityRole="button" accessibilityLabel={PHRASES[(said + 1) % PHRASES.length]} hitSlop={6}>
+        <Pressable
+          onPress={poke}
+          accessibilityRole="button"
+          accessibilityLabel={PHRASES[(said + 1) % PHRASES.length]}
+          hitSlop={6}
+          style={{ backgroundColor: C.card, ...STICKER, borderRadius: 16, padding: 4 }}
+        >
           <Animated.View
             style={{
               transform: [
-                { translateY: hop.interpolate({ inputRange: [0, 1], outputRange: [0, -14] }) },
+                { translateY: hop.interpolate({ inputRange: [0, 1], outputRange: [0, -10] }) },
                 { rotate: hop.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "-8deg"] }) },
               ],
             }}

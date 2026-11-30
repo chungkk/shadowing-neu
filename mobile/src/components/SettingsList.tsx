@@ -9,14 +9,14 @@ import { C, STICKER } from "@/lib/theme";
  * Ô biểu tượng màu đặc kiểu Cài đặt iOS — chỉ dùng màu thương hiệu (DESIGN.md), cố định ở cả sáng / tối để biểu tượng trắng luôn rõ
  */
 export const ICON = {
-  blue: "#2a4fe0",
-  gold: "#a67000",
-  coral: "#e5533d",
-  grape: "#6a4ae0",
-  gem: "#0b7aa6",
-  ok: "#1a7f45",
-  red: "#d92d35",
-  slate: "#5a6175",
+  blue: "#16a34a",
+  gold: "#d97706",
+  coral: "#ea580c",
+  grape: "#7c3aed",
+  gem: "#059669",
+  ok: "#15803d",
+  red: "#dc2626",
+  slate: "#52525b",
 } as const;
 
 /** Nhóm kiểu Cài đặt iOS: tiêu đề nhỏ · khung bo góc chứa các dòng · chú thích bên dưới */

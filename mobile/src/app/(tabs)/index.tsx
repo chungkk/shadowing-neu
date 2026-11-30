@@ -34,7 +34,7 @@ import { useLayout } from "@/lib/layout";
 import { usePoints } from "@/lib/points";
 import { mergeProgress, useLocalProgress } from "@/lib/progress";
 import { removeWatch, useRecentWatches } from "@/lib/watchRecent";
-import { C, LEVELS, R, STICKER, alpha } from "@/lib/theme";
+import { C, LEVELS, R, STICKER, alpha, isDark } from "@/lib/theme";
 
 const STALE_MS = 5 * 60_000;
 const CONTINUE_SHOWN = 3;
@@ -159,8 +159,8 @@ const isNew = (l: LessonSummary) => {
 function NewBadge() {
   const { t } = useI18n();
   return (
-    <View style={{ backgroundColor: C.gold, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 1 }}>
-      <Text style={{ color: "#16203a", fontWeight: "700", fontSize: 11 }}>{t("lessons.newest")}</Text>
+    <View style={{ backgroundColor: C.goldSoft, borderWidth: 1, borderColor: alpha(C.gold, 0.3), borderRadius: 6, paddingHorizontal: 7, paddingVertical: 1 }}>
+      <Text style={{ color: C.amber, fontWeight: "700", fontSize: 11 }}>{t("lessons.newest")}</Text>
     </View>
   );
 }
@@ -175,7 +175,7 @@ function AccessBadge({ l, size, inset = 8 }: { l: LessonSummary; size: number; i
     );
   if (l.access === "free")
     return (
-      <View style={{ position: "absolute", top: inset, left: inset, backgroundColor: C.ok, borderRadius: 6, paddingHorizontal: inset, paddingVertical: 2 }} pointerEvents="none">
+      <View style={{ position: "absolute", top: inset, left: inset, backgroundColor: C.okDark, borderRadius: 6, paddingHorizontal: inset, paddingVertical: 2 }} pointerEvents="none">
         <Text style={{ color: "#fff", fontWeight: "800", fontSize: 11 }}>{t("lock.free")}</Text>
       </View>
     );
@@ -322,7 +322,7 @@ function LessonCard({ l, width, p }: { l: LessonSummary; width: number; p?: Prog
         <AccessBadge l={l} size={30} />
         {!l.published && l.ownerId == null && (
           <View style={{ position: "absolute", bottom: 8, left: 8, backgroundColor: C.gold, borderRadius: 6, paddingHorizontal: 6 }}>
-            <Text style={{ color: "#16203a", fontWeight: "800", fontSize: 12 }}>{t("lessons.draft")}</Text>
+            <Text style={{ color: "#09090b", fontWeight: "800", fontSize: 12 }}>{t("lessons.draft")}</Text>
           </View>
         )}
       </View>
@@ -367,6 +367,10 @@ function EmptyState({ title, text, action }: { title: string; text?: string; act
 }
 
 function Chip({ label, count, active, onPress }: { label: string; count?: number; active: boolean; onPress: () => void }) {
+  const dark = isDark();
+  const activeBg = dark ? C.accentSoft : C.text;
+  const activeBorder = dark ? alpha(C.accent, 0.55) : C.text;
+  const activeFg = dark ? C.accentText : C.background;
   return (
     <Pressable
       onPress={() => {
@@ -382,15 +386,15 @@ function Chip({ label, count, active, onPress }: { label: string; count?: number
         gap: 6,
         height: 36,
         paddingHorizontal: 14,
-        borderRadius: 18,
+        borderRadius: 10,
         borderWidth: 1,
-        borderColor: active ? C.text : C.border,
-        backgroundColor: active ? C.text : pressed ? C.card2 : C.card,
+        borderColor: active ? activeBorder : C.line,
+        backgroundColor: active ? activeBg : pressed ? C.card2 : C.card,
       })}
     >
-      <Text style={{ color: active ? C.background : C.text, fontWeight: "700", fontSize: 14 }}>{label}</Text>
+      <Text style={{ color: active ? activeFg : C.text, fontWeight: active ? "700" : "600", fontSize: 14 }}>{label}</Text>
       {count !== undefined && (
-        <Text style={{ color: active ? alpha(C.background, 0.7) : C.muted, fontWeight: "600", fontSize: 13, fontVariant: ["tabular-nums"] }}>
+        <Text style={{ color: active ? alpha(activeFg, 0.75) : C.muted, fontWeight: "600", fontSize: 13, fontVariant: ["tabular-nums"] }}>
           {count}
         </Text>
       )}
@@ -681,12 +685,12 @@ export default function LessonsScreen() {
               height: 44,
               paddingHorizontal: 14,
               borderRadius: R.md,
-              backgroundColor: ytUrl.trim() ? C.accent : C.card2,
+              backgroundColor: ytUrl.trim() ? C.buttonBg : C.card2,
               alignItems: "center",
               justifyContent: "center",
             }}
           >
-            <SymbolView name="play.fill" size={16} tintColor={ytUrl.trim() ? "#fff" : C.muted} />
+            <SymbolView name="play.fill" size={16} tintColor={ytUrl.trim() ? C.onAccent : C.muted} />
           </Pressable>
         </View>
         <ErrorText>{ytErr}</ErrorText>

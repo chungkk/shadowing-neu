@@ -955,12 +955,12 @@ export default function NotebookScreen() {
                     paddingHorizontal: 14,
                     height: 36,
                     borderRadius: 99,
-                    backgroundColor: counts.due ? C.accent : C.card2,
+                    backgroundColor: counts.due ? C.buttonBg : C.card2,
                     opacity: pressed ? 0.8 : 1,
                   })}
                 >
-                  <SymbolView name="rectangle.stack" size={14} tintColor={counts.due ? "#fff" : C.text} />
-                  <Text style={{ color: counts.due ? "#fff" : C.text, fontWeight: "700", fontSize: 14 }}>
+                  <SymbolView name="rectangle.stack" size={14} tintColor={counts.due ? C.onAccent : C.text} />
+                  <Text style={{ color: counts.due ? C.onAccent : C.text, fontWeight: "700", fontSize: 14 }}>
                     {counts.due ? t("vocab.reviewDue", { n: counts.due }) : t("vocab.review")}
                   </Text>
                 </Pressable>
@@ -1071,7 +1071,7 @@ export default function NotebookScreen() {
                 <Button
                   title={t("vocab.add")}
                   variant="primary"
-                  icon={<SymbolView name="plus" size={15} tintColor="#fff" />}
+                  icon={<SymbolView name="plus" size={15} tintColor={C.onAccent} />}
                   onPress={() => router.push("/vocab-add")}
                   style={{ marginTop: 6 }}
                 />

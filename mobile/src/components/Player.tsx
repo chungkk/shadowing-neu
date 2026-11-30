@@ -41,7 +41,7 @@ import { CONTENT_MAX, useLayout } from "@/lib/layout";
 import { addPoints, setPointsTotal, usePoints } from "@/lib/points";
 import { noteProgress, progressSaved } from "@/lib/progress";
 import { prefetchGerman } from "@/lib/speak";
-import { C, R, alpha, stageBg } from "@/lib/theme";
+import { C, R, alpha, isDark, stageBg } from "@/lib/theme";
 import { DictationPanel, type DictDraft } from "./DictationPanel";
 import { Mascot } from "./Mascot";
 import { Gem, PointsPill } from "./Points";
@@ -159,9 +159,9 @@ function ChipGroup<T extends string>({ icon, hint, options, value, onChange }: {
           onPress={() => onChange(v)}
           accessibilityRole="radio"
           accessibilityState={{ selected: v === value }}
-          style={{ height: 28, paddingHorizontal: 11, borderRadius: 14, justifyContent: "center", backgroundColor: v === value ? C.accent : "transparent" }}
+          style={{ height: 28, paddingHorizontal: 11, borderRadius: 14, justifyContent: "center", backgroundColor: v === value ? C.buttonBg : "transparent" }}
         >
-          <Text style={{ color: v === value ? "#fff" : C.muted, fontSize: 13, fontWeight: "700" }}>{label}</Text>
+          <Text style={{ color: v === value ? C.onAccent : C.muted, fontSize: 13, fontWeight: "700" }}>{label}</Text>
         </Pressable>
       ))}
     </View>
@@ -1333,8 +1333,8 @@ export default function Player({
               marginBottom: 10,
               padding: tablet ? 16 : 14,
               borderRadius: 16,
-              borderWidth: index === idx ? 1.5 : 1,
-              borderColor: index === idx ? alpha(C.text, 0.55) : C.line,
+              borderWidth: 1,
+              borderColor: index === idx ? alpha(C.accent, 0.45) : C.line,
               backgroundColor: index === idx ? stageBg(stage) : "transparent",
               gap: 6,
             }}
@@ -1452,9 +1452,9 @@ export default function Player({
           onPress={togglePlay}
           accessibilityRole="button"
           accessibilityLabel={playing ? t("player.a11yPause") : t("player.a11yPlay")}
-          style={({ pressed }) => ({ width: tablet ? 56 : 48, height: tablet ? 56 : 48, borderRadius: tablet ? 28 : 24, backgroundColor: C.accent, alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.92 : 1 }] })}
+          style={({ pressed }) => ({ width: tablet ? 56 : 48, height: tablet ? 56 : 48, borderRadius: tablet ? 28 : 24, backgroundColor: C.buttonBg, alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.92 : 1 }] })}
         >
-          <SymbolView name={playing ? "pause.fill" : "play.fill"} size={tablet ? 24 : 20} tintColor="#fff" />
+          <SymbolView name={playing ? "pause.fill" : "play.fill"} size={tablet ? 24 : 20} tintColor={C.onAccent} />
         </Pressable>
         <IconButton icon="forward.end.fill" label={t("player.a11yNext")} onPress={next} disabled={nextIdx === undefined} />
         {!dictation && (
@@ -1466,9 +1466,9 @@ export default function Player({
               }}
               accessibilityRole="button"
               accessibilityLabel={recState.isRecording ? t("player.a11yStopRecord") : t("player.a11yRecord")}
-              style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: recState.isRecording ? C.red : C.coral, alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.92 : 1 }] })}
+              style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: recState.isRecording ? (isDark() ? C.redDark : C.red) : C.coralBtn, alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.92 : 1 }] })}
             >
-              <SymbolView name={recState.isRecording ? "stop.fill" : "mic.fill"} size={18} tintColor={recState.isRecording ? "#fff" : "#16203a"} />
+              <SymbolView name={recState.isRecording ? "stop.fill" : "mic.fill"} size={18} tintColor="#ffffff" />
             </Pressable>
             <IconButton icon="speaker.wave.2.fill" label={t("player.a11yPlayRecording")} onPress={() => playRecording(idx)} disabled={!recordings[idx]} />
           </>

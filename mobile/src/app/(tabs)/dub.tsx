@@ -193,7 +193,7 @@ export default function DubTab() {
   const videos = selectedChannel ? channelVideos[selectedChannel.key] ?? [] : [];
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top"]}>
+    <SafeAreaView style={styles.screen} edges={[]}>
       <BrandBar />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView
@@ -262,8 +262,7 @@ export default function DubTab() {
               disabled={!url.trim() || submittingChannel}
               loading={submittingChannel}
               onPress={submit}
-              style={{ backgroundColor: url.trim() ? sec.sec : C.card2, borderColor: url.trim() ? sec.sec : C.line }}
-              icon={<SymbolView name="play.fill" size={16} tintColor={url.trim() ? "#fff" : C.muted} weight="bold" />}
+              icon={<SymbolView name="play.fill" size={16} tintColor={!url.trim() || submittingChannel ? C.muted : C.onAccent} weight="bold" />}
             />
 
             <Text style={{ color: C.muted, fontSize: 13, lineHeight: 19 }}>{t("dub.hint")}</Text>

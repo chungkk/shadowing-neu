@@ -125,7 +125,7 @@ export default function FeedbackScreen() {
           </View>
         )}
 
-        <Button title={t("fb.send")} variant="primary" icon={<SymbolView name="paperplane.fill" size={15} tintColor="#fff" />} onPress={send} loading={sending} disabled={!canSend} />
+        <Button title={t("fb.send")} variant="primary" icon={<SymbolView name="paperplane.fill" size={15} tintColor={canSend ? C.onAccent : C.muted} />} onPress={send} loading={sending} disabled={!canSend} />
 
         <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
           <SymbolView name="info.circle" size={14} tintColor={C.muted} style={{ marginTop: 2 }} />

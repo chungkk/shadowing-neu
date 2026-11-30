@@ -5,9 +5,9 @@ import { SymbolView, type SFSymbol } from "expo-symbols";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BrandBar } from "@/components/Brand";
 import { Text } from "@/components/Text";
-import { IconBubble, Nhan, PageHeader, styles } from "@/components/ui";
+import { IconBubble, PageHeader, styles } from "@/components/ui";
 import { haptic } from "@/lib/haptics";
-import { C, SEC, STICKER, type Sec } from "@/lib/theme";
+import { BAND, C, STICKER, type BandZone, type Sec } from "@/lib/theme";
 import { CONTENT_MAX, useLayout } from "@/lib/layout";
 import type { RunMode } from "@/lib/quiz/run";
 import type { QuizModule } from "@/lib/quiz/store";
@@ -16,12 +16,22 @@ import { useL } from "@/lib/quiz/strings";
 export const openRun = (module: QuizModule, mode: RunMode, scope: string) => router.push({ pathname: "/quiz/run", params: { module, mode, scope } });
 
 /** Khung tab Lái xe / LiD: thanh thương hiệu + cột cuộn */
-export function QuizTabScreen({ children, refreshing, onRefresh }: { children: ReactNode; refreshing?: boolean; onRefresh?: () => void }) {
+export function QuizTabScreen({
+  zone = "default",
+  children,
+  refreshing,
+  onRefresh,
+}: {
+  zone?: BandZone;
+  children: ReactNode;
+  refreshing?: boolean;
+  onRefresh?: () => void;
+}) {
   const { tablet } = useLayout();
   const PAD = tablet ? 24 : 16;
   return (
     <SafeAreaView style={styles.screen} edges={[]}>
-      <BrandBar />
+      <BrandBar zone={zone} />
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{
@@ -66,7 +76,7 @@ export function ProgressBar({ ok, wrong, total }: { ok: number; wrong: number; t
   );
 }
 
-/** Đầu tab Lái xe / LiD: bìa vở màu khu vực + nhãn vở (tiêu đề · lựa chọn hiện tại · tiến độ), nút cài đặt dán trên bìa */
+/** Đầu tab Lái xe / LiD: PageHeader phẳng kiểu Linear/Notion + thanh tiến độ gọn + nút cài đặt */
 export function HeroCard({
   sec,
   icon,
@@ -85,7 +95,7 @@ export function HeroCard({
   settingsLabel?: string;
 }) {
   const L = useL();
-  const s = SEC[sec];
+  const pct = summary.total ? Math.round((summary.ok / summary.total) * 100) : 0;
   return (
     <PageHeader
       sec={sec}
@@ -106,47 +116,53 @@ export function HeroCard({
               flexDirection: "row",
               alignItems: "center",
               gap: 6,
-              height: 34,
-              paddingHorizontal: 12,
-              borderRadius: 10,
-              backgroundColor: pressed ? "rgba(255,255,255,0.75)" : "rgba(255,255,255,0.9)",
+              height: 32,
+              paddingHorizontal: 10,
+              borderRadius: 8,
+              borderWidth: 1,
+              borderColor: C.border,
+              backgroundColor: pressed ? C.card2 : C.card,
             })}
           >
-            <SymbolView name="slider.horizontal.3" size={15} tintColor="#16203a" weight="semibold" />
-            <Text style={{ color: "#16203a", fontWeight: "700", fontSize: 13 }}>{L("Tuỳ chọn", "Optionen")}</Text>
+            <SymbolView name="slider.horizontal.3" size={14} tintColor={C.text} weight="semibold" />
+            <Text style={{ color: C.text, fontWeight: "600", fontSize: 13 }}>{L("Tuỳ chọn", "Optionen")}</Text>
           </Pressable>
         )
       }
     >
-      <View style={{ gap: 8, marginTop: 4 }}>
+      <View style={{ gap: 8 }}>
         <ProgressBar ok={summary.ok} wrong={summary.wrong} total={summary.total} />
-        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Stat value={`${summary.done}/${summary.total}`} label={L("đã làm", "bearbeitet")} color={s.secText} />
-          <Stat value={String(summary.ok)} label={L("đang đúng", "richtig")} color={C.okText} />
-          <Stat value={String(summary.wrong)} label={L("đang sai", "falsch")} color={C.redText} />
+        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: C.ok }} />
+            <Text style={{ color: C.muted, fontSize: 12 }}>
+              {L("Đúng", "Richtig")} <Text style={{ color: C.text, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{summary.ok}</Text>
+            </Text>
+          </View>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: C.red }} />
+            <Text style={{ color: C.muted, fontSize: 12 }}>
+              {L("Sai", "Falsch")} <Text style={{ color: C.text, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{summary.wrong}</Text>
+            </Text>
+          </View>
+          <Text style={{ marginLeft: "auto", color: C.muted, fontSize: 12, fontVariant: ["tabular-nums"] }}>
+            <Text style={{ color: C.text, fontWeight: "700" }}>{summary.done}</Text>/{summary.total} ({pct}%)
+          </Text>
         </View>
       </View>
     </PageHeader>
   );
 }
 
-function Stat({ value, label, color = C.text }: { value: string; label: string; color?: string }) {
-  return (
-    <View style={{ alignItems: "center", flex: 1 }}>
-      <Text style={{ color, fontSize: 18, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{value}</Text>
-      <Text style={{ color: C.muted, fontSize: 12 }}>{label}</Text>
-    </View>
-  );
-}
-
 /**
- * Thẻ lớn (Học · Thi thử) như hai cuốn vở: bìa màu phẳng có gáy đậm bên trái, nhãn nhỏ ghi tên.
- * tone: "sec" = màu khu vực (học) · "ink" = bìa mực (thi — nghiêm túc hơn)
+ * Thẻ hành động chính (Học · Thi thử) khớp BigCard của web:
+ * tone: "sec" = thẻ phẳng trắng/obsidian viền mảnh · "ink" = thẻ chính nền xanh rừng đậm (#0f3f27 / #0b2e1b) chữ trắng
  */
 export function BigTile({ icon, sec, tone = "sec", title, subtitle, onPress }: { icon: SFSymbol; sec: Sec; tone?: "sec" | "ink"; title: string; subtitle?: string; onPress: () => void }) {
   const { tablet } = useLayout();
   const big = useBigType();
-  const s = SEC[tone === "ink" ? "ink" : sec];
+  const primary = tone === "ink";
+  const band = BAND[sec === "lid" ? "lid" : "laixe"];
   return (
     <Pressable
       onPress={() => {
@@ -157,29 +173,44 @@ export function BigTile({ icon, sec, tone = "sec", title, subtitle, onPress }: {
       accessibilityLabel={[title, subtitle].filter(Boolean).join(", ")}
       style={({ pressed }) => ({
         flex: 1,
-        minHeight: tablet ? 210 : 168,
+        minHeight: tablet ? 180 : 152,
         borderRadius: 16,
-        overflow: "hidden",
-        backgroundColor: s.sec,
-        paddingLeft: 22,
-        paddingRight: 12,
-        paddingVertical: 14,
+        borderWidth: 1,
+        borderColor: primary ? "rgba(255,255,255,0.15)" : C.line,
+        backgroundColor: primary ? (pressed ? band.deep : band.bg) : pressed ? C.card2 : C.card,
+        padding: 16,
         justifyContent: "space-between",
-        transform: [{ scale: pressed ? 0.97 : 1 }],
+        gap: 14,
+        transform: [{ scale: pressed ? 0.98 : 1 }],
       })}
     >
-      <View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 10, backgroundColor: s.secDark }} />
-      <SymbolView name={icon} size={tablet ? 34 : 28} tintColor={s.onSec} weight="semibold" />
-      <Nhan small style={{ marginTop: 12 }}>
-        <Text style={{ color: C.text, fontSize: tablet ? 19 : 16, fontWeight: "700", lineHeight: tablet ? 24 : 21 }} numberOfLines={big ? 4 : 2}>
+      <View
+        style={{
+          width: 40,
+          height: 40,
+          borderRadius: 12,
+          borderWidth: 1,
+          borderColor: primary ? "rgba(255,255,255,0.15)" : C.line,
+          backgroundColor: primary ? "rgba(255,255,255,0.12)" : C.card2,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <SymbolView name={icon} size={20} tintColor={primary ? "#ffffff" : C.text} weight="semibold" />
+      </View>
+      <View style={{ gap: 4 }}>
+        <Text
+          style={{ color: primary ? "#ffffff" : C.text, fontSize: tablet ? 19 : 16, fontWeight: "700", lineHeight: tablet ? 24 : 21 }}
+          numberOfLines={big ? 4 : 2}
+        >
           {title}
         </Text>
         {!!subtitle && (
-          <Text style={{ color: C.muted, fontSize: 12, lineHeight: 16 }} numberOfLines={2}>
+          <Text style={{ color: primary ? "rgba(255,255,255,0.8)" : C.muted, fontSize: 12, lineHeight: 17 }} numberOfLines={2}>
             {subtitle}
           </Text>
         )}
-      </Nhan>
+      </View>
     </Pressable>
   );
 }

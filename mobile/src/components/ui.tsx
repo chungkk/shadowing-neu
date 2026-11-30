@@ -8,18 +8,19 @@ import { C, LEVEL_COLORS, R, SEC, STICKER, alpha, isDark, themed, type Sec } fro
 import { DISPLAY, Text, TextInput } from "./Text";
 
 /**
- * Thành phần dùng chung theo design system "Nhãn vở" (DESIGN.md của web) — bản native:
- * phẳng, viền 1px, bo 12/16, không bóng cứng; bấm = co nhẹ (scale .97) + rung nhẹ; vùng chạm ≥ 44pt.
+ * Thành phần dùng chung theo design system "Monochrome Editorial + Emerald Green" (DESIGN.md của web) — bản native:
+ * phẳng, viền mảnh 1px, bo 12/16, không bóng cứng; bấm = co nhẹ (scale .97) + rung nhẹ; vùng chạm ≥ 44pt.
  */
 
-type Variant = "primary" | "amber" | "red" | "plain" | "soft";
+type Variant = "primary" | "ink" | "amber" | "red" | "plain" | "soft";
 
 const VARIANTS = themed((): Record<Variant, { bg: string; fg: string; border: string }> => ({
-  primary: { bg: C.accent, fg: "#fff", border: C.accent },
-  amber: { bg: C.gold, fg: "#16203a", border: C.gold },
-  red: { bg: C.red, fg: "#fff", border: C.red },
+  primary: { bg: C.buttonBg, fg: C.onAccent, border: C.buttonBg },
+  ink: { bg: C.text, fg: C.background, border: C.text },
+  amber: { bg: C.gold, fg: "#09090b", border: C.gold },
+  red: { bg: isDark() ? C.redDark : C.red, fg: "#ffffff", border: isDark() ? C.redDark : C.red },
   plain: { bg: C.card, fg: C.text, border: C.border },
-  soft: { bg: C.accentSoft, fg: C.accentText, border: C.accentSoft },
+  soft: { bg: C.accentSoft, fg: C.accentText, border: alpha(C.accent, 0.24) },
 }));
 
 /** Bấm: co nhẹ như .btn:active của web */
@@ -83,8 +84,8 @@ export function Cta({
   loading?: boolean;
   style?: ViewStyle;
 }) {
-  const bg = tone === "primary" ? C.accent : tone === "danger" ? C.red : tone === "amber" ? C.gold : C.card;
-  const fg = tone === "neutral" ? C.text : tone === "amber" ? "#16203a" : "#fff";
+  const bg = tone === "primary" ? C.buttonBg : tone === "danger" ? (isDark() ? C.redDark : C.red) : tone === "amber" ? C.gold : C.card;
+  const fg = tone === "neutral" ? C.text : tone === "amber" ? "#09090b" : tone === "primary" ? C.onAccent : "#ffffff";
   return (
     <Pressable
       onPress={() => {
@@ -157,12 +158,12 @@ export function Segmented<T extends string>({
   );
 }
 
-/** Nhãn trình độ — góc 6px như mẩu băng dính (.badge) */
+/** Nhãn trình độ — khớp LevelBadge của web (A xanh lá · B đơn sắc · C tím) */
 export function LevelBadge({ level, style }: { level: string; style?: ViewStyle }) {
   const c = LEVEL_COLORS[level[0]] ?? LEVEL_COLORS.A;
   return (
-    <View style={[{ backgroundColor: c.bg, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 1 }, style]}>
-      <Text style={{ color: c.fg, fontWeight: "700", fontSize: 13 }}>{level}</Text>
+    <View style={[{ backgroundColor: c.bg, borderWidth: 1, borderColor: c.border, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 1 }, style]}>
+      <Text style={{ color: c.fg, fontWeight: "700", fontSize: 13, fontVariant: ["tabular-nums"] }}>{level}</Text>
     </View>
   );
 }
@@ -200,9 +201,8 @@ export function IconBubble({ name, color = C.accentText, bg = C.accentSoft, size
 }
 
 /**
- * Đầu màn chữ ký "bìa vở + nhãn vở" (PageHeader của web) — bản native, gọn hơn:
- * khối bìa màu khu vực có gáy băng dính đậm bên trái; nhãn trắng viền đôi dán chồng lên mép dưới bìa, tiêu đề nằm trên nhãn.
- * Dùng ở màn chính của mỗi tab / khu; màn làm bài, màn học không dùng.
+ * Đầu trang tối giản kiểu Linear / Notion (khớp src/components/PageHeader.tsx của web):
+ * không bìa màu lớn hay nhãn chồng — ô icon bo góc cạnh tiêu đề + mô tả + meta + đường kẻ mảnh 1px ở đáy.
  */
 export function PageHeader({
   sec = "de",
@@ -217,56 +217,72 @@ export function PageHeader({
   title: string;
   sub?: ReactNode;
   icon?: SFSymbol;
-  /** Mẩu nhãn nhỏ trên bìa, góc phải (số liệu, hạng…) */
+  /** Mẩu nhãn / nút phụ gọn cạnh tiêu đề hoặc góc phải */
   meta?: ReactNode;
-  /** Thứ ngồi trên mép nhãn, góc phải (linh vật) */
+  /** Linh vật trang trí gọn bên phải */
   aside?: ReactNode;
   children?: ReactNode;
 }) {
-  const s = SEC[sec];
+  const iconBox =
+    sec === "de" || sec === "dub"
+      ? { bg: C.accentSoft, border: alpha(C.accent, 0.25), fg: C.accentText }
+      : sec === "laixe" || sec === "lid"
+        ? { bg: C.accent, border: "transparent", fg: C.onAccent }
+        : { bg: C.card, border: C.line, fg: C.text };
   return (
-    <View>
-      {/* Bìa cao theo nội dung (meta xuống dòng khi chữ to) + chừa 44pt cho nhãn dán chồng lên mép dưới */}
-      <View style={{ backgroundColor: s.sec, borderRadius: R.lg, overflow: "hidden", minHeight: 92, paddingLeft: 26, paddingRight: 14, paddingTop: 14, paddingBottom: 44, flexDirection: "row", justifyContent: "space-between", gap: 10 }}>
-        <View style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 12, backgroundColor: s.secDark }} />
-        {icon ? <SymbolView name={icon} size={30} tintColor={s.onSec} weight="semibold" style={{ opacity: 0.92 }} /> : <View />}
-        {meta && <View style={{ flexDirection: "row", gap: 6, alignItems: "flex-start", flexShrink: 1, flexWrap: "wrap", justifyContent: "flex-end" }}>{meta}</View>}
-      </View>
-      <View style={{ marginTop: -38, marginHorizontal: 10 }}>
-        {aside && <View style={{ position: "absolute", right: 8, top: -58, zIndex: 2 }}>{aside}</View>}
-        <Nhan>
-          <Text style={{ color: C.text, fontFamily: DISPLAY, fontWeight: "800", fontSize: 28, lineHeight: 33, letterSpacing: -0.6 }} accessibilityRole="header">
+    <View style={{ paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: C.line, gap: 12 }}>
+      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
+        {icon && (
+          <View
+            style={{
+              width: 42,
+              height: 42,
+              marginTop: 2,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: iconBox.border,
+              backgroundColor: iconBox.bg,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <SymbolView name={icon} size={20} tintColor={iconBox.fg} weight="semibold" />
+          </View>
+        )}
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={{ color: C.text, fontFamily: DISPLAY, fontWeight: "800", fontSize: 24, lineHeight: 30, letterSpacing: -0.5 }} accessibilityRole="header">
             {title}
           </Text>
-          {sub ? typeof sub === "string" ? <Text style={{ color: C.muted, fontSize: 15, lineHeight: 21 }}>{sub}</Text> : sub : null}
-          {children}
-        </Nhan>
+          {sub ? typeof sub === "string" ? <Text style={{ color: C.muted, fontSize: 14, lineHeight: 20 }}>{sub}</Text> : sub : null}
+          {meta && <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, marginTop: 4 }}>{meta}</View>}
+        </View>
+        {aside && <View style={{ flexShrink: 0 }}>{aside}</View>}
       </View>
-    </View>
-  );
-}
-
-/** Nhãn vở trắng viền đôi (.nhan) */
-export function Nhan({ children, small, style }: { children: ReactNode; small?: boolean; style?: ViewStyle }) {
-  return (
-    <View
-      style={[
-        { backgroundColor: C.card, borderWidth: small ? 1.5 : 2, borderColor: alpha(C.text, 0.9), borderRadius: small ? 14 : 18, padding: small ? 10 : 14, paddingHorizontal: small ? 12 : 16, gap: 6 },
-        style,
-      ]}
-    >
-      <View pointerEvents="none" style={{ position: "absolute", inset: small ? 3 : 4, borderWidth: 1, borderColor: alpha(C.text, 0.28), borderRadius: small ? 11 : 14 }} />
       {children}
     </View>
   );
 }
 
-/** Mẩu nhãn dán trên bìa màu (.cover-tag) */
+/** Khung phẳng mảnh (giữ export tên cũ để tương thích ngược, bỏ viền đôi kiểu nhãn vở) */
+export function Nhan({ children, small, style }: { children: ReactNode; small?: boolean; style?: ViewStyle }) {
+  return (
+    <View
+      style={[
+        { backgroundColor: C.card, ...STICKER, borderRadius: small ? 12 : 16, padding: small ? 10 : 14, paddingHorizontal: small ? 12 : 16, gap: 6 },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+
+/** Nhãn nhỏ gọn (.badge) */
 export function CoverTag({ children, icon }: { children: ReactNode; icon?: SFSymbol }) {
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "rgba(255,255,255,0.9)", borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 }}>
-      {icon && <SymbolView name={icon} size={12} tintColor="#16203a" weight="bold" />}
-      <Text style={{ color: "#16203a", fontSize: 12, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{children}</Text>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: C.card2, borderWidth: 1, borderColor: C.line, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 }}>
+      {icon && <SymbolView name={icon} size={12} tintColor={C.muted} weight="semibold" />}
+      <Text style={{ color: C.text, fontSize: 12, fontWeight: "600", fontVariant: ["tabular-nums"] }}>{children}</Text>
     </View>
   );
 }
@@ -451,7 +467,7 @@ export function ActionSheetModal({
 
 export const styles = themed(() =>
   StyleSheet.create({
-    // Giấy trắng ấm phẳng như web (không chấm bi, không vầng sáng)
+    // Nền phẳng tối giản như web (#fafafa / #09090b)
     screen: { flex: 1, backgroundColor: C.background },
     btn: {
       flexDirection: "row",
@@ -460,7 +476,7 @@ export const styles = themed(() =>
       gap: 8,
       minHeight: 48,
       borderRadius: R.md,
-      borderWidth: 1.5,
+      borderWidth: 1,
       paddingVertical: 12,
       paddingHorizontal: 16,
     },
@@ -468,14 +484,14 @@ export const styles = themed(() =>
     seg: { flexDirection: "row", backgroundColor: C.card2, borderRadius: R.md, padding: 3, alignSelf: "center", borderWidth: 1, borderColor: C.line },
     segItem: { borderRadius: 9, minHeight: 34, justifyContent: "center", paddingHorizontal: 16 },
     segOn: isDark()
-      ? { backgroundColor: "#283559", boxShadow: "0 1px 3px rgba(0,0,0,0.4)" }
-      : { backgroundColor: C.card, boxShadow: "0 1px 3px rgba(22,32,58,0.14)" },
+      ? { backgroundColor: C.raised, borderWidth: 1, borderColor: C.border, boxShadow: "0 1px 2px rgba(0,0,0,0.35)" }
+      : { backgroundColor: C.card, borderWidth: 1, borderColor: C.line, boxShadow: "0 1px 2px rgba(9,9,11,0.06)" },
     segText: { fontWeight: "700", fontSize: 14 },
     card: { backgroundColor: C.card, ...STICKER, borderRadius: R.lg, padding: 16, gap: 12 },
     input: {
       backgroundColor: C.card,
       borderColor: C.border,
-      borderWidth: 1.5,
+      borderWidth: 1,
       borderRadius: R.md,
       paddingHorizontal: 14,
       paddingVertical: 12,

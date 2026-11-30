@@ -44,7 +44,7 @@ const isReminderNew = (r: Reminder, seen: SeenMap, today: string) => {
 };
 
 /** Chuông nhắc học trong BrandBar: hiện số việc mới/chưa xem (giống Web), cho phép tắt nhắc từng phần */
-export function ReminderBell() {
+export function ReminderBell({ onBand = false, accentColor }: { onBand?: boolean; accentColor?: string }) {
   const { user } = useAuth();
   const { lang, t } = useI18n();
   const uid = user?.id ?? null;
@@ -155,17 +155,27 @@ export function ReminderBell() {
         accessibilityLabel={t("remind.bellTitle")}
         hitSlop={4}
         style={({ pressed }) => ({
-          width: 40,
-          height: 40,
-          borderRadius: 12,
+          width: 38,
+          height: 38,
+          borderRadius: 10,
           borderWidth: 1,
-          borderColor: C.border,
-          backgroundColor: pressed ? C.card2 : C.card,
+          borderColor: onBand ? "rgba(255,255,255,0.2)" : C.border,
+          backgroundColor: onBand
+            ? pressed
+              ? "rgba(255,255,255,0.18)"
+              : "rgba(255,255,255,0.1)"
+            : pressed
+              ? C.card2
+              : C.card,
           alignItems: "center",
           justifyContent: "center",
         })}
       >
-        <SymbolView name={badge > 0 ? "bell.badge.fill" : "bell"} size={18} tintColor={badge > 0 ? C.accentText : C.text} />
+        <SymbolView
+          name={badge > 0 ? "bell.badge.fill" : "bell"}
+          size={18}
+          tintColor={onBand ? (badge > 0 ? (accentColor ?? "#86efac") : "#ffffff") : badge > 0 ? C.accentText : C.text}
+        />
         {badge > 0 && (
           <View
             style={{

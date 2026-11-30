@@ -45,6 +45,7 @@ export default function LidTab() {
 
   return (
     <QuizTabScreen
+      zone="lid"
       refreshing={refreshing}
       onRefresh={
         user

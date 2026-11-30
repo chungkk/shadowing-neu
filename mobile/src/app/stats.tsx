@@ -16,8 +16,8 @@ const CHART_H = 96;
 /** Mức thành thạo có thứ tự → sắc độ 1 màu xanh (tối → sáng = thạo hơn); "Mới lưu" xám trung tính */
 const MASTERY_FILL = themed((): Record<Mastery, string> =>
   isDark()
-    ? { saved: C.border, learning: "#2f7a4d", active: "#4fb077", mastered: "#8adea6" } // nền tối: thạo hơn thì sáng hơn
-    : { saved: "#ecd3bb", learning: "#86c79a", active: "#17803f", mastered: "#0e5a2b" },
+    ? { saved: C.border, learning: "#166534", active: "#16a34a", mastered: "#4ade80" }
+    : { saved: "#e4e4e7", learning: "#86efac", active: "#16a34a", mastered: "#166534" },
 );
 const MASTERY_ORDER: Mastery[] = ["saved", "learning", "active", "mastered"];
 

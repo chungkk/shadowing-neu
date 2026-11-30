@@ -663,13 +663,13 @@ export function QuizRunner({
         <NavBtn icon="chevron.left" label={L("Câu trước", "Zurück")} disabled={idx === 0} onPress={() => go(idx - 1)} />
         <View style={{ flex: 1, alignItems: "center" }}>
           {mode === "ueben" && !reveal && !videoStep && !single && (
-            <BarBtn title={L("Kiểm tra", "Prüfen")} bg={C.gold} fg="#16203a" disabled={!mine.length} onPress={() => check()} />
+            <BarBtn title={L("Kiểm tra", "Prüfen")} bg={C.buttonBg} fg={C.onAccent} disabled={!mine.length} onPress={() => check()} />
           )}
           {mode === "ueben" && reveal && (
             <BarBtn title={L("Làm lại", "Nochmal")} bg={C.card} fg={C.text} onPress={retry} />
           )}
           {mode === "exam" && !submitted && (
-            <BarBtn title={`${L("Nộp bài", "Abgeben")} · ${answeredCount}/${questions.length}`} bg={C.red} fg="#fff" onPress={askSubmit} />
+            <BarBtn title={`${L("Nộp bài", "Abgeben")} · ${answeredCount}/${questions.length}`} bg={isDark() ? C.redDark : C.red} fg="#fff" onPress={askSubmit} />
           )}
         </View>
         <NavBtn icon="chevron.right" label={L("Câu sau", "Weiter")} disabled={idx === questions.length - 1} onPress={() => go(idx + 1)} primary={reveal || mode === "exam"} />
@@ -827,11 +827,11 @@ function Translation({ text }: { text: string }) {
 }
 
 const CELL_TONE = (): Record<Cell, { bg: string; fg: string }> => ({
-  ok: { bg: C.ok, fg: "#fff" },
-  bad: { bg: C.red, fg: "#fff" },
+  ok: { bg: C.okDark, fg: "#fff" },
+  bad: { bg: isDark() ? C.redDark : C.red, fg: "#fff" },
   "ok-old": { bg: alpha(C.ok, 0.22), fg: C.text },
   "bad-old": { bg: alpha(C.red, 0.22), fg: C.text },
-  answered: isDark() ? { bg: C.gold, fg: "#16203a" } : { bg: alpha(C.gold, 0.55), fg: "#16203a" },
+  answered: isDark() ? { bg: C.gold, fg: "#09090b" } : { bg: C.goldSoft, fg: C.amber },
   empty: { bg: C.card, fg: C.muted },
 });
 
@@ -969,7 +969,7 @@ function OptionRow({
           }}
         >
           {ticked ? (
-            <SymbolView name="checkmark" size={16} weight="heavy" tintColor="#fff" />
+            <SymbolView name="checkmark" size={16} weight="heavy" tintColor={reveal ? "#fff" : C.onAccent} />
           ) : (
             <Text style={{ color: C.muted, fontWeight: "800" }}>{n + 1}</Text>
           )}
@@ -1193,8 +1193,8 @@ function VideoGate({
           {L("Không tải được video. Kiểm tra mạng rồi bấm xem lại.", "Video konnte nicht geladen werden. Prüfe dein Internet und starte es erneut.")}
         </Text>
       )}
-      <BarBtn title={L(`Xem video (còn ${left} lần)`, `Video starten (noch ${left}×)`)} bg="#0000a8" fg="#fff" disabled={left <= 0 || playing} onPress={start} wide />
-      {count > 0 && <BarBtn title={L("Sang câu hỏi", "Zur Aufgabenstellung")} bg={C.accent} fg="#fff" onPress={onAnswer} wide />}
+      <BarBtn title={L(`Xem video (còn ${left} lần)`, `Video starten (noch ${left}×)`)} bg={C.text} fg={C.background} disabled={left <= 0 || playing} onPress={start} wide />
+      {count > 0 && <BarBtn title={L("Sang câu hỏi", "Zur Aufgabenstellung")} bg={C.buttonBg} fg={C.onAccent} onPress={onAnswer} wide />}
       <Text style={{ color: C.muted, fontSize: 13, textAlign: "center" }}>
         {L("Xem ít nhất 1 lần mới sang câu hỏi được; sang câu hỏi rồi thì không xem lại video.", "Mindestens einmal ansehen; nach dem Wechsel zur Aufgabe ist das Video gesperrt.")}
       </Text>
@@ -1306,16 +1306,16 @@ function NavBtn({ icon, label, disabled, onPress, primary }: { icon: SFSymbol; l
         width: 52,
         height: 48,
         borderRadius: 12,
-        borderWidth: 1.5,
-        borderColor: primary ? C.accent : C.border,
-        backgroundColor: primary ? C.accent : C.card,
+        borderWidth: 1,
+        borderColor: primary ? C.buttonBg : C.border,
+        backgroundColor: primary ? C.buttonBg : C.card,
         alignItems: "center",
         justifyContent: "center",
         opacity: disabled ? 0.35 : 1,
         transform: [{ scale: pressed ? 0.97 : 1 }],
       })}
     >
-      <SymbolView name={icon} size={18} weight="bold" tintColor={primary ? "#fff" : C.text} />
+      <SymbolView name={icon} size={18} weight="bold" tintColor={primary ? C.onAccent : C.text} />
     </Pressable>
   );
 }

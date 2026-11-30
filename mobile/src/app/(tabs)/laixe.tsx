@@ -42,6 +42,7 @@ export default function LaixeTab() {
 
   return (
     <QuizTabScreen
+      zone="laixe"
       refreshing={refreshing}
       onRefresh={
         user
