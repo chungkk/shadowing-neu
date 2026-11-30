@@ -263,12 +263,12 @@ export default function DictationPanel({
           {streak >= 2 && (
             <span
               key={streak}
-              title={`Chuỗi ${streak} từ đúng liên tiếp${onHint ? ` — từ đúng tiếp theo +${comboPoints(streak + 1)} 💎` : ""} (sai hoặc xem từ sẽ về 0)`}
+              title={`Chuỗi ${streak} từ đúng liên tiếp${onHint ? ` — từ đúng tiếp theo +${comboPoints(streak + 1)} kim cương` : ""} (sai hoặc xem từ sẽ về 0)`}
               className={`dict-combo shrink-0 ${streak >= 10 ? "dict-combo-max" : streak >= 5 ? "dict-combo-hot" : ""}`}
             >
               <Flame className="size-3.5 shrink-0" aria-hidden />
               {streak}
-              {onHint && comboPoints(streak) > 1 && <span>· +{comboPoints(streak)}💎</span>}
+              {onHint && comboPoints(streak) > 1 && <span className="inline-flex items-center gap-0.5">· +{comboPoints(streak)}<Gem className="size-3.5" /></span>}
             </span>
           )}
         </div>
@@ -460,7 +460,7 @@ export default function DictationPanel({
           </Button>
           <Button size="lg" className="flex-1 whitespace-nowrap pointer-coarse:hidden" onMouseDown={keepFocus} onClick={revealAll} title={`Hiện cả câu (mỗi từ chưa gõ đúng: ${hintCost})`}>
             <Eye className="size-4" /> Hiện tất cả
-            {onHint && <span className="text-xs font-normal opacity-80">(−{POINTS_HINT} 💎/từ)</span>}
+            {onHint && <span className="text-xs font-normal opacity-80">(−{POINTS_HINT} <Gem className="inline-block size-3.5 align-[-2px]" />/từ)</span>}
           </Button>
           <Button
             size="lg"

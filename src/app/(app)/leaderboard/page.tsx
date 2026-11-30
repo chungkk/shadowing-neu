@@ -115,7 +115,7 @@ export default function LeaderboardPage() {
         icon={Trophy}
         compact
         title="Bảng xếp hạng"
-        sub="Xếp theo tổng kim cương từ luyện chép chính tả: đúng 1 từ +1 💎, chuỗi đúng liên tiếp thưởng tới +4 💎/từ, bấm xem từ −2 💎."
+        sub="Xếp theo tổng kim cương từ luyện chép chính tả: đúng 1 từ +1, chuỗi đúng liên tiếp thưởng tới +4/từ, bấm xem từ −2."
       />
       <Suspense fallback={<LeaderboardSkeleton />}>
         <Board />

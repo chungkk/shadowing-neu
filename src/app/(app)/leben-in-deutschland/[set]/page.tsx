@@ -88,7 +88,10 @@ async function SetView({ params, searchParams }: P) {
 export default function Page(props: P) {
   return (
     <LidShell>
-      <SetLd params={props.params} />
+      {/* JSON-LD đọc params → để trong Suspense cho khung trang prerender được */}
+      <Suspense>
+        <SetLd params={props.params} />
+      </Suspense>
       <Suspense fallback={<ListSkeleton rows={4} />}>
         <SetView {...props} />
       </Suspense>

@@ -1,9 +1,11 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronRight, GraduationCap } from "lucide-react";
 import LevelBadge from "@/components/LevelBadge";
 import PageHeader from "@/components/PageHeader";
+import { ListSkeleton } from "@/components/Skeleton";
 import GrammarLessonView from "@/components/grammar/GrammarLessonView";
 import {
   ALL_GRAMMAR_LESSONS,
@@ -36,7 +38,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   });
 }
 
-export default async function GrammarLessonPage({ params }: PageProps) {
+async function GrammarLessonContent({ params }: PageProps) {
   const { slug } = await params;
   const lesson = getGrammarLesson(slug);
   if (!lesson) notFound();
@@ -45,7 +47,7 @@ export default async function GrammarLessonPage({ params }: PageProps) {
   const { prev, next } = getAdjacentLessons(lesson.slug);
 
   return (
-    <main className="page gap-6" data-sec="de">
+    <>
       {/* Đường dẫn phân cấp */}
       <nav
         aria-label="Đường dẫn"
@@ -98,6 +100,17 @@ export default async function GrammarLessonPage({ params }: PageProps) {
       />
 
       <GrammarLessonView lesson={lesson} category={category} prev={prev} next={next} />
+    </>
+  );
+}
+
+/* params đọc trong Suspense: khung trang + skeleton prerender được, nội dung bài stream vào sau */
+export default function GrammarLessonPage(props: PageProps) {
+  return (
+    <main className="page gap-6" data-sec="de">
+      <Suspense fallback={<ListSkeleton rows={5} />}>
+        <GrammarLessonContent {...props} />
+      </Suspense>
     </main>
   );
 }

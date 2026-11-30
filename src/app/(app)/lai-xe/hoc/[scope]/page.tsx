@@ -88,7 +88,10 @@ async function Learn({ params, searchParams }: P) {
 export default function Page(props: P) {
   return (
     <main className="page" data-sec="laixe">
-      <ScopeLd params={props.params} />
+      {/* JSON-LD đọc params → để trong Suspense cho khung trang prerender được */}
+      <Suspense>
+        <ScopeLd params={props.params} />
+      </Suspense>
       <Suspense fallback={<ListSkeleton rows={4} />}>
         <Learn {...props} />
       </Suspense>
