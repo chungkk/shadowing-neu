@@ -16,7 +16,8 @@ const LINKS = [
   { href: "/impressum?lang=vi", label: "Impressum" },
 ];
 
-const linkClass = "text-muted underline-offset-4 transition-colors hover:text-foreground hover:underline";
+// min-h: vùng bấm ≥24px trên desktop, ≥40px trên điện thoại
+const linkClass = "inline-flex min-h-6 items-center max-md:min-h-10 text-muted underline-offset-4 transition-colors hover:text-foreground hover:underline";
 
 function Contact() {
   return (
@@ -49,7 +50,7 @@ export default function SiteFooter() {
             </p>
           </div>
           <div className="flex flex-col gap-3 border-t border-line pt-5 md:flex-row md:items-center md:justify-between md:gap-6">
-            <nav aria-label="Thông tin & pháp lý" className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <nav aria-label="Thông tin & pháp lý" className="flex flex-wrap items-center gap-x-4 gap-y-0 md:gap-y-2">
               {LINKS.map((l) => (
                 <Link key={l.href} href={l.href} className={linkClass}>
                   {l.label}

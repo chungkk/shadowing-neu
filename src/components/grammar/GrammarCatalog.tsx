@@ -205,7 +205,7 @@ export default function GrammarCatalog({
                 href={`#chuong-${cat.id}`}
                 className="inline-flex items-center gap-1.5 rounded-full border border-line bg-sidebar px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:border-line-strong hover:text-foreground"
               >
-                <span className="font-mono text-[11px] font-bold text-accent-text">{cat.order}</span>
+                <span className="font-mono text-xs font-bold text-accent-text">{cat.order}</span>
                 <span>{cat.title}</span>
               </a>
             ))}
@@ -285,7 +285,7 @@ export default function GrammarCatalog({
                       <div className="flex flex-col gap-2">
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            <span className="rounded-md border border-line bg-sidebar px-2 py-0.5 font-mono text-[11px] font-bold text-foreground">
+                            <span className="rounded-md border border-line bg-sidebar px-2 py-0.5 font-mono text-xs font-bold text-foreground">
                               {lesson.code}
                             </span>
                             <LevelBadge level={lesson.level} />
@@ -316,7 +316,7 @@ export default function GrammarCatalog({
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-3 border-t border-line/70 pt-2.5 text-[11px] text-muted">
+                      <div className="flex items-center gap-3 border-t border-line/70 pt-2.5 text-xs text-muted">
                         <span>{lesson.sectionCount} phần kiến thức</span>
                         {lesson.quizCount > 0 && (
                           <span className="inline-flex items-center gap-1">

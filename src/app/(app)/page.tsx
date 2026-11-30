@@ -161,7 +161,7 @@ export default function Home() {
                   </span>
                   Tiếng Đức · Shadowing
                 </span>
-                <span className="font-mono text-[11px] text-muted tabular-nums">Câu 3 / 24 · 0,75×</span>
+                <span className="font-mono text-xs text-muted tabular-nums">Câu 3 / 24 · 0,75×</span>
               </div>
               <div className="flex items-center gap-3">
                 <span className="flex h-7 shrink-0 items-end gap-[2.5px]" aria-hidden>

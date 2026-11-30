@@ -177,14 +177,14 @@ function LessonCard({ l, className = "" }: { l: Item; className?: string }) {
         />
         {l.isNew && (
           <div className="absolute top-2 left-2 flex items-center gap-1.5">
-            <span className="badge bg-accent px-1.5 py-0.5 text-[11px] font-bold text-on-accent shadow-xs">
+            <span className="badge bg-accent px-1.5 py-0.5 text-xs font-bold text-on-accent shadow-xs">
               Mới
             </span>
           </div>
         )}
         <LevelBadge level={l.level} className="absolute top-2 right-2 bg-card/95 backdrop-blur-xs shadow-xs" />
         {l.duration > 0 && (
-          <span className="pill absolute right-2 bottom-2 border border-white/15 bg-black/80 px-2 py-0.5 font-mono text-[11px] text-white tabular-nums">
+          <span className="pill absolute right-2 bottom-2 border border-white/15 bg-black/80 px-2 py-0.5 font-mono text-xs text-white tabular-nums">
             <Clock className="size-2.5 text-white/75" aria-hidden /> {formatDuration(l.duration)}
           </span>
         )}
@@ -198,7 +198,7 @@ function LessonCard({ l, className = "" }: { l: Item; className?: string }) {
         </div>
 
         <div className="mt-auto flex flex-col gap-2 pt-1">
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-muted">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-muted">
             <span className="inline-flex items-center gap-1 rounded-md border border-line bg-sidebar px-1.5 py-0.5 text-foreground/85">
               <Mic className="size-3 text-accent-text" aria-hidden /> Shadowing
             </span>
@@ -207,7 +207,7 @@ function LessonCard({ l, className = "" }: { l: Item; className?: string }) {
                 <Keyboard className="size-3 text-link" aria-hidden /> Chính tả
               </span>
             )}
-            <span className="ml-auto font-mono text-[11px] text-muted tabular-nums">{l.sentences} câu</span>
+            <span className="ml-auto font-mono text-xs text-muted tabular-nums">{l.sentences} câu</span>
           </div>
 
           {l.percent >= 100 || l.completed > 0 ? (

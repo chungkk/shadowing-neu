@@ -84,6 +84,7 @@ export default function ShareBar() {
       <button
         title="Hiện nút chia sẻ"
         aria-label="Hiện nút chia sẻ"
+        data-share-collapsed
         className="fixed top-1/2 right-0 z-30 flex -translate-y-1/2 cursor-pointer flex-col items-center gap-1.5 rounded-l-xl border border-r-0 border-line bg-card/95 px-2 py-3 text-muted shadow-[var(--shadow-md)] backdrop-blur-sm transition-colors hover:border-line-strong hover:text-accent-text max-md:hidden"
         onClick={() => setOpen(true)}
       >

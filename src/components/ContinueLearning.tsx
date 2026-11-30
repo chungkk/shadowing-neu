@@ -32,7 +32,7 @@ export default function ContinueLearning({ userId }: { userId: number }) {
                   alt=""
                   className="size-full object-cover transition duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
                 />
-                <span className="badge absolute top-2 left-2 border border-line bg-sidebar/90 text-[11px] text-foreground">
+                <span className="badge absolute top-2 left-2 border border-line bg-sidebar/90 text-xs text-foreground">
                   {modeLabel}
                 </span>
                 <div className="absolute inset-x-0 bottom-0 h-1.5 bg-background/80">

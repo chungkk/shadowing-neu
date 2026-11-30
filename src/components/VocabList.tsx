@@ -181,7 +181,7 @@ function VocabRow({
     <li className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 px-4 py-3 lg:grid-cols-[14rem_14rem_minmax(0,1fr)_auto] lg:items-start">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-1.5">
-          {article && <span className={`badge ${GENDER_BADGE[article]} px-1.5 py-0 text-[11px]`}>{article}</span>}
+          {article && <span className={`badge ${GENDER_BADGE[article]} px-1.5 py-0 text-xs`}>{article}</span>}
           <button
             type="button"
             onClick={() => onOpenDetail({ ...v, examples }, saved)}
@@ -297,11 +297,11 @@ function VocabRow({
                       </button>
                     </div>
                     {ex.sourceUrl ? (
-                      <Link href={ex.sourceUrl} className="ml-5 flex min-w-0 items-center gap-1 self-start text-[11px] font-bold text-link hover:underline">
+                      <Link href={ex.sourceUrl} className="ml-5 flex min-w-0 items-center gap-1 self-start text-xs font-bold text-link hover:underline">
                         <ExternalLink className="size-2.5 shrink-0" /> <span className="truncate">{ex.sourceTitle || "Mở bài"}</span>
                       </Link>
                     ) : (
-                      ex.sourceTitle && <p className="ml-5 truncate text-[11px] text-muted">{ex.sourceTitle}</p>
+                      ex.sourceTitle && <p className="ml-5 truncate text-xs text-muted">{ex.sourceTitle}</p>
                     )}
                   </li>
                 ))}

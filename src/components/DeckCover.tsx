@@ -30,7 +30,7 @@ export default function DeckCover({ deck, big, className = "" }: { deck: Pick<De
             <span className={`font-display leading-none font-bold tracking-[-0.03em] ${color.badge} ${big ? "text-5xl" : "text-2xl sm:text-3xl"}`}>
               {deck.level || "Aa"}
             </span>
-            <span className="text-[11px] font-medium tracking-wider text-muted uppercase">Wortschatz</span>
+            <span className="text-xs font-medium tracking-wider text-muted uppercase">Wortschatz</span>
           </div>
         </>
       )}

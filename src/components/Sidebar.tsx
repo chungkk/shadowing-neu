@@ -100,7 +100,7 @@ export default function Sidebar({ user, due = 0 }: { user: NavUser | null; due?:
           >
             {active && <span className="absolute top-0 h-[3px] w-7 rounded-b-full bg-[var(--band)]" aria-hidden />}
             <it.icon className="size-5" />
-            <span className={`text-[11px] leading-none ${active ? "font-semibold" : "font-medium"}`}>{it.short ?? it.label}</span>
+            <span className={`text-xs leading-none tracking-[-0.01em] whitespace-nowrap ${active ? "font-semibold" : "font-medium"}`}>{it.short ?? it.label}</span>
             {it.href === REVIEW.href && <DueBadge due={due} className="absolute top-1.5 left-1/2 ml-1" />}
           </Link>
         );

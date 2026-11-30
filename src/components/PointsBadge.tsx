@@ -97,7 +97,7 @@ export default function PointsBadge({ initial }: { initial: number }) {
     <Link
       href="/leaderboard"
       title="Điểm chính tả — đúng 1 từ +1 (chuỗi đúng liên tiếp thưởng tới +4/từ), bấm xem từ −2 · Xem bảng xếp hạng"
-      className="relative inline-flex h-8 items-center gap-1.5 rounded-lg border border-gem/20 bg-gem-soft pr-2.5 pl-1.5 text-sm font-bold text-gem tabular-nums transition-colors select-none hover:border-gem/40"
+      className="hit-44 relative inline-flex h-8 items-center gap-1.5 rounded-lg border border-gem/20 bg-gem-soft pr-2.5 pl-1.5 text-sm font-bold text-gem tabular-nums transition-colors select-none hover:border-gem/40"
     >
       <span className="relative inline-flex">
         <span key={`c${bump}`} className={bump ? "points-bump" : undefined}>

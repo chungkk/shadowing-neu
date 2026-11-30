@@ -285,7 +285,7 @@ export default function ReminderBell({ userId }: { userId: number }) {
       <IconButton
         ref={btnRef}
         type="button"
-        className={`relative size-9 rounded-lg transition-colors hover:bg-card-2 ${open ? "bg-card-2 text-foreground" : "text-muted hover:text-foreground"}`}
+        className={`hit-44 relative size-9 rounded-lg transition-colors hover:bg-card-2 ${open ? "bg-card-2 text-foreground" : "text-muted hover:text-foreground"}`}
         aria-label={unseen ? `Thông báo — ${unseen} mới` : "Thông báo"}
         aria-expanded={open}
         aria-controls={panelId}

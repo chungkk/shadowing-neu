@@ -81,6 +81,13 @@
   }
 }
 
+/* Thanh chia sẻ đang thu gọn (tab nhỏ mép phải): màn trải rộng toàn khổ (bài học, quản trị) chừa lề để tab không đè nội dung */
+@media (min-width: 48rem) {
+  body:has([data-share-collapsed]):is(:has(.lesson), :has(.admin-shell)) .share-gutter {
+    padding-right: 2.5rem;
+  }
+}
+
 /* Màn học / màn làm bài thi: ẩn bottom-nav điện thoại, thu gọn footer */
 body:has(.lesson) .bottom-nav,
 body:has(.quiz-session) .bottom-nav {

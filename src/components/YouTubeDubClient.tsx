@@ -832,7 +832,7 @@ export default function YouTubeDubClient({
                       }`}
                   >
                     <span>{v.name}</span>
-                    <span className={`text-[11px] font-normal ${active ? "text-sec-text/80" : "text-muted/80"}`}>
+                    <span className={`text-xs font-normal ${active ? "text-sec-text/80" : "text-muted/80"}`}>
                       {v.tag}
                     </span>
                   </button>
@@ -882,7 +882,7 @@ export default function YouTubeDubClient({
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-3 text-[11px] text-muted">
+              <div className="flex items-center justify-between gap-3 text-xs text-muted">
                 <span>Video sẽ tự mở ngay khi sẵn sàng</span>
                 <button
                   type="button"
@@ -986,7 +986,7 @@ export default function YouTubeDubClient({
                         {ch.title}
                       </span>
                       {ch.handle && (
-                        <span className={`truncate text-[11px] leading-tight ${active ? "text-sec-text/80" : "text-muted"}`}>
+                        <span className={`truncate text-xs leading-tight ${active ? "text-sec-text/80" : "text-muted"}`}>
                           {prettyHandle(ch.handle)}
                         </span>
                       )}
@@ -1030,7 +1030,7 @@ export default function YouTubeDubClient({
                   )}
                   <div className="min-w-0">
                     <p className="truncate text-xs font-bold text-foreground sm:text-sm">{activeChannel.title}</p>
-                    <p className="text-[11px] text-muted">
+                    <p className="text-xs text-muted">
                       {isLoadingCh && !activeVideos
                         ? "Đang tải danh sách video mới nhất…"
                         : activeVideos
@@ -1122,12 +1122,12 @@ export default function YouTubeDubClient({
                             </span>
                           </div>
                           {dur && (
-                            <span className="absolute right-1.5 bottom-1.5 rounded bg-black/75 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white tabular-nums">
+                            <span className="absolute right-1.5 bottom-1.5 rounded bg-black/75 px-1.5 py-0.5 font-mono text-xs font-semibold text-white tabular-nums">
                               {dur}
                             </span>
                           )}
                           {(isLoadingThis || isPlayingThis) && (
-                            <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-md bg-sec px-1.5 py-0.5 text-[10px] font-semibold text-on-sec shadow-xs">
+                            <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-md bg-sec px-1.5 py-0.5 text-xs font-semibold text-on-sec shadow-xs">
                               {isLoadingThis ? (
                                 <>
                                   <Loader2 className="size-3 animate-spin" />
@@ -1230,7 +1230,7 @@ export default function YouTubeDubClient({
                         className="size-full object-cover transition duration-300 group-hover:scale-[1.03]"
                       />
                       {loadingVideoId === r.videoId && (
-                        <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-md bg-black/75 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                        <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-md bg-black/75 px-1.5 py-0.5 text-xs font-semibold text-white">
                           <Loader2 className="size-3 animate-spin" />
                           Đang tải
                         </span>
@@ -1279,7 +1279,7 @@ export default function YouTubeDubClient({
                     className="size-full object-cover transition duration-300 group-hover:scale-[1.03]"
                   />
                   {item.meta && (
-                    <span className="absolute top-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                    <span className="absolute top-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 text-xs font-semibold text-white">
                       {item.meta}
                     </span>
                   )}

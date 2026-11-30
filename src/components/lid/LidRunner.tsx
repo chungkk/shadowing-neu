@@ -717,7 +717,7 @@ function QuestionPicker({
                 >
                   <span className={`w-10 shrink-0 font-bold tabular-nums ${on ? "text-accent-text" : "text-muted"}`}>{i + 1}</span>
                   <span className={`line-clamp-2 min-w-0 flex-1 text-sm ${on ? "font-bold" : ""}`}>{x.q}</span>
-                  {skipped && <span className="ml-2 shrink-0 text-[11px] font-bold text-red-400">Bỏ trống</span>}
+                  {skipped && <span className="ml-2 shrink-0 text-xs font-bold text-red-400">Bỏ trống</span>}
                   {marked.has(x.id) && <Star className="ml-2 size-3.5 shrink-0 fill-gold text-gold" aria-label="Đã đánh dấu" />}
                   {s && <span className={`ml-2 size-2.5 shrink-0 rounded-full ${dot[s]}`} aria-label={s === "ok" ? "Đúng" : s === "bad" ? "Sai" : "Đã trả lời"} />}
                 </button>

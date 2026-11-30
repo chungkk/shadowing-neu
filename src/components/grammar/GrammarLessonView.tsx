@@ -44,7 +44,7 @@ function ExampleList({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      {title && <h4 className="text-xs font-bold tracking-wide text-muted uppercase">{title}</h4>}
+      {title && <h3 className="text-xs font-bold tracking-wide text-muted uppercase">{title}</h3>}
       <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
         {items.map((item, idx) => {
           const normalKey = `${keyPrefix}-${idx}-n`;
@@ -78,7 +78,7 @@ function ExampleList({
                   onClick={() => onSpeak(slowKey, cleanDe, true)}
                   aria-label={isSlowPlaying ? "Dừng đọc chậm" : `Nghe chậm: ${cleanDe}`}
                   title="Nghe chậm 0,7×"
-                  className={`inline-flex h-9 items-center justify-center rounded-lg border px-2 font-mono text-[11px] font-semibold transition-colors ${
+                  className={`inline-flex h-9 items-center justify-center rounded-lg border px-2 font-mono text-xs font-semibold transition-colors ${
                     isSlowPlaying
                       ? "border-accent bg-accent-soft text-accent-text"
                       : "border-line bg-sidebar text-muted hover:border-line-strong hover:text-foreground"
@@ -207,7 +207,7 @@ function GrammarBlockRenderer({
       return (
         <div className="flex flex-col gap-2.5">
           {block.title && (
-            <h4 className="text-xs font-bold tracking-wide text-muted uppercase">{block.title}</h4>
+            <h3 className="text-xs font-bold tracking-wide text-muted uppercase">{block.title}</h3>
           )}
           <ol className="flex flex-col gap-2.5">
             {block.items.map((item, idx) => {
@@ -302,9 +302,9 @@ function GrammarBlockRenderer({
       return (
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="flex flex-col gap-2 rounded-xl border border-line bg-card p-4">
-            <h4 className="border-b border-line pb-2 text-sm font-bold text-accent-text">
+            <h3 className="border-b border-line pb-2 text-sm font-bold text-accent-text">
               <GrammarText text={block.leftTitle} />
-            </h4>
+            </h3>
             <ul className="flex flex-col gap-1.5 text-xs leading-relaxed text-foreground/90 sm:text-sm">
               {block.leftItems.map((item, idx) => (
                 <li key={idx} className="flex items-start gap-2">
@@ -317,9 +317,9 @@ function GrammarBlockRenderer({
             </ul>
           </div>
           <div className="flex flex-col gap-2 rounded-xl border border-line bg-card p-4">
-            <h4 className="border-b border-line pb-2 text-sm font-bold text-link">
+            <h3 className="border-b border-line pb-2 text-sm font-bold text-link">
               <GrammarText text={block.rightTitle} />
-            </h4>
+            </h3>
             <ul className="flex flex-col gap-1.5 text-xs leading-relaxed text-foreground/90 sm:text-sm">
               {block.rightItems.map((item, idx) => (
                 <li key={idx} className="flex items-start gap-2">
@@ -338,7 +338,7 @@ function GrammarBlockRenderer({
       return (
         <div className="flex flex-col gap-2">
           {block.title && (
-            <h4 className="text-xs font-bold tracking-wide text-muted uppercase">{block.title}</h4>
+            <h3 className="text-xs font-bold tracking-wide text-muted uppercase">{block.title}</h3>
           )}
           <ul className="flex flex-col gap-2 rounded-xl border border-line bg-card p-4 text-xs leading-relaxed text-foreground/90 sm:text-sm">
             {block.items.map((item, idx) => (
@@ -420,7 +420,7 @@ export default function GrammarLessonView({
                 href={`#${sec.id}`}
                 className="inline-flex items-center gap-1.5 rounded-full border border-line bg-sidebar px-3 py-1.5 text-xs font-medium text-muted hover:border-line-strong hover:text-foreground"
               >
-                <span className="font-mono text-[11px] font-bold text-accent-text">{idx + 1}</span>
+                <span className="font-mono text-xs font-bold text-accent-text">{idx + 1}</span>
                 <span>{sec.heading}</span>
               </a>
             ))}
@@ -673,7 +673,7 @@ export default function GrammarLessonView({
               >
                 <ArrowLeft className="size-4 shrink-0 text-muted" aria-hidden />
                 <div className="min-w-0">
-                  <div className="text-[11px] font-semibold text-muted">Bài trước · {prev.code}</div>
+                  <div className="text-xs font-semibold text-muted">Bài trước · {prev.code}</div>
                   <div className="truncate text-sm font-bold text-foreground">{prev.title}</div>
                 </div>
               </Link>
@@ -687,7 +687,7 @@ export default function GrammarLessonView({
                 className="card card-link flex items-center justify-between gap-3 p-4 text-right sm:justify-end"
               >
                 <div className="min-w-0">
-                  <div className="text-[11px] font-semibold text-muted">Bài tiếp theo · {next.code}</div>
+                  <div className="text-xs font-semibold text-muted">Bài tiếp theo · {next.code}</div>
                   <div className="truncate text-sm font-bold text-foreground">{next.title}</div>
                 </div>
                 <ArrowRight className="size-4 shrink-0 text-accent-text" aria-hidden />
@@ -698,7 +698,7 @@ export default function GrammarLessonView({
                 className="card card-link flex items-center justify-end gap-3 p-4 text-right"
               >
                 <div className="min-w-0">
-                  <div className="text-[11px] font-semibold text-muted">Hoàn tất lộ trình</div>
+                  <div className="text-xs font-semibold text-muted">Hoàn tất lộ trình</div>
                   <div className="truncate text-sm font-bold text-accent-text">
                     Quay lại mục lục 9 chương
                   </div>
@@ -732,7 +732,7 @@ export default function GrammarLessonView({
                   href={`#${sec.id}`}
                   className="flex items-start gap-2 rounded-lg px-2 py-1.5 text-muted transition-colors hover:bg-surface hover:text-foreground"
                 >
-                  <span className="font-mono text-[11px] font-bold text-accent-text">{idx + 1}.</span>
+                  <span className="font-mono text-xs font-bold text-accent-text">{idx + 1}.</span>
                   <span className="leading-snug">{sec.heading}</span>
                 </a>
               </li>
@@ -743,7 +743,7 @@ export default function GrammarLessonView({
                   href="#tom-tat-nhanh"
                   className="flex items-start gap-2 rounded-lg px-2 py-1.5 text-muted transition-colors hover:bg-surface hover:text-foreground"
                 >
-                  <span className="font-mono text-[11px] font-bold text-ok-text">✓</span>
+                  <span className="font-mono text-xs font-bold text-ok-text">✓</span>
                   <span>Tóm tắt nhanh</span>
                 </a>
               </li>
@@ -754,7 +754,7 @@ export default function GrammarLessonView({
                   href="#bai-tap-nhanh"
                   className="flex items-start gap-2 rounded-lg px-2 py-1.5 text-muted transition-colors hover:bg-surface hover:text-foreground"
                 >
-                  <span className="font-mono text-[11px] font-bold text-link">?</span>
+                  <span className="font-mono text-xs font-bold text-link">?</span>
                   <span>Bài tập ({lesson.quiz.length} câu)</span>
                 </a>
               </li>

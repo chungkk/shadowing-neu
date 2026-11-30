@@ -63,4 +63,11 @@
     @apply font-semibold text-foreground;
     border-color: var(--sec);
   }
+
+  /* Màn cảm ứng: tab cao 40px (cộng lề hộp .tabs ≈ 50px vùng chạm), desktop giữ 32px gọn */
+  @media (pointer: coarse) {
+    .tab {
+      @apply min-h-10;
+    }
+  }
 }

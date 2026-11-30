@@ -1793,7 +1793,7 @@ export default function ShadowPlayer({
                     )}
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
-                    <span className="font-mono text-[11px] leading-5 text-muted tabular-nums">{formatTime(s.start)}</span>
+                    <span className="font-mono text-xs leading-5 text-muted tabular-nums">{formatTime(s.start)}</span>
                     <div className="flex items-center gap-1.5">
                       {recorder.recordings[i] && (
                         <button

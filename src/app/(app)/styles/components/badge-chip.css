@@ -101,4 +101,11 @@
   .chip-on svg {
     color: inherit;
   }
+
+  /* Màn cảm ứng: chip cao 40px cho dễ chạm, desktop giữ 32px gọn */
+  @media (pointer: coarse) {
+    .chip {
+      @apply min-h-10;
+    }
+  }
 }

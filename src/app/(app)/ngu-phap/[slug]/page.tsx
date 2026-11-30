@@ -89,7 +89,7 @@ export default async function GrammarLessonPage({ params }: PageProps) {
         }
         meta={
           <>
-            <span className="rounded-md border border-line bg-sidebar px-2 py-0.5 font-mono text-[11px] font-bold text-foreground">
+            <span className="rounded-md border border-line bg-sidebar px-2 py-0.5 font-mono text-xs font-bold text-foreground">
               {lesson.code}
             </span>
             <LevelBadge level={lesson.level} />
