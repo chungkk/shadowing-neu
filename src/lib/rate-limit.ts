@@ -36,4 +36,14 @@ export function aiAllowed(user: { id: number; role?: string }): boolean {
   if (user.role === "admin") return true;
   return allow(`ai:10m:${user.id}`, 200, 10 * 60_000) && allow(`ai:day:${user.id}`, 2000, 24 * 3600_000);
 }
-export const AI_LIMIT_MSG = "Bạn dùng AI quá nhiều trong thời gian ngắn, thử lại sau ít phút nhé.";
+/**
+ * Trần chung cho MỌI khách chưa đăng nhập cộng lại (mỗi ngày): hạn mức theo IP không chặn được người đổi IP liên tục (proxy / VPN)
+ * → chặn tổng chi phí AI từ khách. Hết trần thì khách phải đăng nhập (người đã đăng nhập vẫn tính hạn mức riêng theo tài khoản).
+ * Chỉ gọi khi hạn mức theo IP đã qua, để lượt bị chặn theo IP không ăn vào trần chung.
+ */
+const GUEST_DAILY_CAP = { dub: 150, translate: 1500 } as const;
+export function guestAiAllowed(kind: keyof typeof GUEST_DAILY_CAP): boolean {
+  return allow(`guest:${kind}:day`, GUEST_DAILY_CAP[kind], 24 * 3600_000);
+}
+
+export const AI_LIMIT_MSG ="Bạn dùng AI quá nhiều trong thời gian ngắn, thử lại sau ít phút nhé.";

@@ -1,7 +1,7 @@
 import { getCurrentUser } from "@/lib/auth";
 import { hasUncachedSentences, translateSentences, translationEnabled } from "@/lib/translate";
 import { body, fail } from "@/lib/api";
-import { allow, clientIp } from "@/lib/rate-limit";
+import { allow, clientIp, guestAiAllowed } from "@/lib/rate-limit";
 
 // Giới hạn số lần gọi: khách 30 lần / 10 phút, đã đăng nhập 120 lần / 10 phút (chỉ tính khi cần gọi AI)
 const WINDOW_MS = 10 * 60 * 1000;
@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   if (hasUncachedSentences(sentences)) {
     if (!translationEnabled()) return fail("Server chưa cấu hình AI để dịch.", 503);
     const user = await getCurrentUser();
-    if (!allow(user ? `tr:u:${user.id}` : `tr:ip:${await clientIp()}`, user ? 120 : 30, WINDOW_MS)) {
+    if (!allow(user ? `tr:u:${user.id}` : `tr:ip:${await clientIp()}`, user ? 120 : 30, WINDOW_MS) || (!user && !guestAiAllowed("translate"))) {
       return fail("Dịch quá nhiều trong thời gian ngắn, thử lại sau ít phút.", 429);
     }
   }

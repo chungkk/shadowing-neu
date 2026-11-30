@@ -1,3 +1,5 @@
+import { canViewLesson } from "@/lib/access";
+import { getCurrentUser } from "@/lib/auth";
 import { getLessonBySlug } from "@/lib/db";
 import { lessonPath } from "@/lib/slug";
 
@@ -8,7 +10,8 @@ import { lessonPath } from "@/lib/slug";
  */
 export async function GET(req: Request, ctx: RouteContext<"/[slug]">) {
   const lesson = getLessonBySlug((await ctx.params).slug);
-  if (!lesson) return notFoundPage();
+  // Bài nháp / bài riêng người khác → 404 như slug lạ (không cho dò xem bài có tồn tại không)
+  if (!lesson || !canViewLesson(await getCurrentUser(), lesson)) return notFoundPage();
   // Location tương đối: sau proxy (Coolify) req.url có thể mang host nội bộ
   return new Response(null, { status: 308, headers: { Location: `${lessonPath(lesson.slug)}${new URL(req.url).search}` } });
 }

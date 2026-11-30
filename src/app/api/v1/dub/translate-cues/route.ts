@@ -24,7 +24,7 @@ import {
 import { prewarmDubAudio } from "@/lib/dub-tts-prewarm";
 import { isEdgeVoice, normalizeEdgeSpeed, warmEdgeSocket } from "@/lib/edge-tts";
 import { isServerPiperVoice, warmPiperVoice } from "@/lib/piper-tts";
-import { allow, clientIp } from "@/lib/rate-limit";
+import { allow, clientIp, guestAiAllowed } from "@/lib/rate-limit";
 import type { Word } from "@/lib/subtitles";
 import { isDubSkip, translateForDubbingSmart, translationEnabled } from "@/lib/translate";
 import { extractVideoId } from "@/lib/youtube-id";
@@ -275,7 +275,7 @@ export async function POST(req: Request) {
     const key = user ? `u:${user.id}` : `ip:${ip}`;
     const ok10m = allow(`dub:10m:${key}`, user ? 15 : 5, 10 * 60_000);
     const okDay = allow(`dub:day:${key}`, user ? 60 : 15, 24 * 3600_000);
-    if (!ok10m || !okDay) {
+    if (!ok10m || !okDay || (!user && !guestAiAllowed("dub"))) {
       return fail(
         user
           ? "Bạn mở quá nhiều video mới trong thời gian ngắn. Thử lại sau ít phút nhé."
