@@ -70,10 +70,11 @@ async function updateCommand(): Promise<[string, string[]] | null> {
   const bin = await findBin();
   if (!bin) return null;
   if (bin.includes("/Cellar/")) return ["brew", ["upgrade", "yt-dlp"]];
-  // Script do pip tạo: dòng đầu là "#!<python của venv>"
-  const python = (await readFile(bin, "utf8").catch(() => "")).match(/^#!(\S+python[\d.]*)/)?.[1];
-  if (python && existsSync(path.join(path.dirname(python), "pip")))
-    return [python, ["-m", "pip", "install", "--no-cache-dir", "--disable-pip-version-check", "-U", "yt-dlp[default]"]];
+  // Tìm python3 / python ngay cạnh binary trong cùng venv (không tin đường dẫn #! có thể bị sửa)
+  const dir = path.dirname(bin);
+  const python = [path.join(dir, "python3"), path.join(dir, "python")].find((p) => existsSync(p));
+  if (python && existsSync(path.join(dir, "pip")))
+    return [python, ["-m", "pip", "install", "--no-cache-dir", "--disable-pip-version-check", "--only-binary", ":all:", "-U", "yt-dlp"]];
   return null;
 }
 

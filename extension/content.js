@@ -1261,11 +1261,12 @@
   // ---------------- Streaming from Background ----------------
 
   function closePort() {
-    if (state.port) {
+    const p = state.port;
+    state.port = null;
+    if (p) {
       try {
-        state.port.disconnect();
+        p.disconnect();
       } catch {}
-      state.port = null;
     }
   }
 
@@ -1378,6 +1379,7 @@
 
       port.onMessage.addListener((msg) => {
         if (state.streamRunId !== runId || !state.enabled) return;
+        if (msg.type === "ping") return;
 
         if (msg.type === "progress") {
           if (!becameReady) {
@@ -1505,7 +1507,33 @@
       });
 
       port.onDisconnect.addListener(() => {
-        if (state.port === port) state.port = null;
+        if (state.port !== port) return;
+        state.port = null;
+        if (state.streamRunId !== runId || !state.enabled) return;
+        if (!extensionAlive()) {
+          stopForStaleExtension();
+          return;
+        }
+        if (becameReady && bgAttempt < BG_RECONNECT_DELAYS_MS.length) {
+          const delay = BG_RECONNECT_DELAYS_MS[bgAttempt++];
+          if (state.bgProgress) state.bgProgress = { ...state.bgProgress, reconnecting: true };
+          renderHud();
+          setTimeout(connectAttempt, delay);
+          return;
+        }
+        if (!becameReady && bgAttempt < 1) {
+          bgAttempt++;
+          setTimeout(connectAttempt, 600);
+          return;
+        }
+        state.loading = false;
+        state.loadingStage = "";
+        state.pausedForLoad = false;
+        state.bgProgress = null;
+        state.error = "Kết nối thuyết minh bị gián đoạn, hãy bấm thử lại.";
+        if (!becameReady) state.enabled = false;
+        updateYtButton();
+        renderHud();
       });
 
       port.postMessage({

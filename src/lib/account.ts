@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { envAdminEmail, hashPassword, verifyPassword, type User } from "./auth";
+import { envAdminEmail, hashPassword, MAX_PASSWORD_LEN, verifyPassword, type User } from "./auth";
 import {
   bumpEmailCodeAttempts,
   appleRefreshTokens,
@@ -61,6 +61,7 @@ async function checkSignup(input: SignupInput): Promise<string | null> {
   if (name.length > 60) return "Tên tối đa 60 ký tự";
   if (!validEmail(email)) return "Email không hợp lệ";
   if (input.password.length < 8) return "Mật khẩu cần ít nhất 8 ký tự";
+  if (input.password.length > MAX_PASSWORD_LEN) return `Mật khẩu tối đa ${MAX_PASSWORD_LEN} ký tự`;
   if (!(await lookupQuota())) return TOO_MANY_TRIES;
   // Email admin chỉ đăng nhập bằng ADMIN_PASSWORD, không cho ai đăng ký chiếm trước
   if (email === envAdminEmail() || emailTaken(email)) return "Email này đã được đăng ký";
@@ -283,6 +284,7 @@ export async function sendPasswordReset(input: { email: string; lang?: string | 
 export async function resetPasswordWithCode(input: { email: string; code: string; password: string }): Promise<number | string> {
   const email = input.email.trim().toLowerCase();
   if (input.password.length < 8) return "Mật khẩu mới cần ít nhất 8 ký tự";
+  if (input.password.length > MAX_PASSWORD_LEN) return `Mật khẩu tối đa ${MAX_PASSWORD_LEN} ký tự`;
   const key = resetKey(email);
   const codeError = verifyCode(key, input.code.trim());
   if (codeError) return codeError;

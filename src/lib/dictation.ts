@@ -155,6 +155,35 @@ export function givenWordIndices(reference: string, level: DictationLevel = "eas
   return given;
 }
 
+/**
+ * Thuật toán Điền từ cũ (trước commit c580736): giữ từ đầu câu + ~40% từ chia đều theo FNV-1a.
+ * Chỉ dùng phía server (/api/v1/points) khi app di động bản cũ chưa gửi `clozeV: 2`.
+ */
+export function legacyClozeGivenIndices(reference: string): Set<number> {
+  const n = splitWords(reference).length;
+  if (n <= 1) return new Set();
+  const given = new Set<number>([0]);
+  const hiddenCount = Math.min(n - 1, Math.max(1, Math.round(n * 0.6)));
+  const extraGiven = n - 1 - hiddenCount;
+  if (extraGiven <= 0) return given;
+  let h = 2166136261;
+  for (let i = 0; i < reference.length; i++) {
+    h ^= reference.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const pool = n - 1;
+  for (let b = 0; b < extraGiven; b++) {
+    let lo = 1 + Math.floor((b * pool) / extraGiven);
+    const hi = 1 + Math.floor(((b + 1) * pool) / extraGiven) - 1;
+    if (b === 0 && lo === 1 && hi > lo) lo = 2;
+    h ^= h << 13;
+    h ^= h >>> 17;
+    h ^= h << 5;
+    given.add(lo + ((h >>> 0) % (hi - lo + 1)));
+  }
+  return given;
+}
+
 /** Số từ phải chép của 1 câu (bỏ qua các từ hiện sẵn theo mức độ) */
 export function dictationWordCount(text: string, level: DictationLevel = "easy"): number {
   const n = splitWords(text).length;
@@ -282,8 +311,9 @@ export function checkSlots(
   slots: readonly string[],
   revealed: ReadonlySet<number> = new Set(),
   level: DictationLevel = "easy",
+  legacyCloze = false,
 ): CheckResult {
-  const given = givenWordIndices(reference, level);
+  const given = level === "cloze" && legacyCloze ? legacyClozeGivenIndices(reference) : givenWordIndices(reference, level);
   const words = splitWords(reference).map((text, k): CheckedWord => {
     if (given.has(k)) return { text, state: "given" };
     if (revealed.has(k)) return { text, state: "revealed" };

@@ -1,15 +1,13 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { Landmark } from "lucide-react";
 import { ChristmasSettingsIcon as SettingsIcon } from "@/components/FestiveIcons";
 import PageHeader from "@/components/PageHeader";
 import { envAdminEmail, requireUser } from "@/lib/auth";
 import { getPoints } from "@/lib/db";
-import SettingsForms, { Row } from "@/components/SettingsForms";
+import SettingsForms, { LidSettingsRow } from "@/components/SettingsForms";
 import { SettingsSkeleton } from "@/components/Skeleton";
 import { DrivingSettings } from "@/components/laixe/Settings";
 import { classGroups, prefs } from "@/lib/laixe";
-import { ButtonLink } from "@/components/ui/Button";
 
 export const metadata: Metadata = {
   title: "Hồ sơ & cài đặt",
@@ -35,17 +33,7 @@ async function Settings() {
       learning={
         <>
           <DrivingSettings groups={classGroups()} current={cls} />
-          <Row
-            icon={Landmark}
-            title="Leben in Deutschland"
-            desc="Chọn tiểu bang (Bundesland), tự đánh dấu câu sai và quản lý tiến độ LiD."
-            wide
-            action={
-              <ButtonLink href="/leben-in-deutschland/cai-dat" size="sm">
-                Cài đặt LiD →
-              </ButtonLink>
-            }
-          />
+          <LidSettingsRow />
         </>
       }
     />

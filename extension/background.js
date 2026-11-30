@@ -136,7 +136,8 @@ chrome.runtime.onConnect.addListener((port) => {
           return;
         }
         if (msg.type === "done") gotDone = true;
-        if (msg.type !== "ping") safePost(msg);
+        // Chuyển tiếp cả "ping" qua Port để đặt lại bộ đếm 30s ngủ của MV3 Service Worker
+        safePost(msg);
       };
 
       while (true) {

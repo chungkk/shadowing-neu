@@ -89,6 +89,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(siteJsonLd()) }} />
       </head>
       <body className="flex min-h-full">
+        <a href="#noi-dung" className="skip-link">
+          Bỏ qua tới nội dung chính
+        </a>
         <NoelAtmosphere />
         <Suspense>
           <ZoneSync />
@@ -117,7 +120,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </div>
             <NoelHeaderLights />
           </header>
-          <div className="share-gutter flex min-w-0 flex-1 flex-col">
+          <div id="noi-dung" className="share-gutter flex min-w-0 flex-1 flex-col scroll-mt-14">
             {children}
           </div>
           <SiteFooter />

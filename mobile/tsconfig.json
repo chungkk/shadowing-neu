@@ -16,6 +16,7 @@
     "expo-env.d.ts",
     "../src/lib/subtitles.ts",
     "../src/lib/dictation.ts",
+    "../src/lib/proper-nouns.ts",
     "../src/lib/youtube-id.ts",
     "../src/lib/lesson-lock.ts",
     "../src/lib/phrase-match.ts",

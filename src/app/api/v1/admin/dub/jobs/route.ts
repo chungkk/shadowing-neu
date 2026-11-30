@@ -35,7 +35,7 @@ export async function POST(req: Request) {
   if (admin instanceof Response) return admin;
   if (!dubEnabled()) return fail("Chưa cấu hình VIENEU_DUB_URL.", 503);
 
-  const b = await body<CreateBody>(req);
+  const b = await body<CreateBody>(req, 5 * 1024 * 1024);
   const videoId = extractVideoId(str(b.url).trim());
   if (!videoId) return fail("Link YouTube không hợp lệ.");
   const url = `https://www.youtube.com/watch?v=${videoId}`;

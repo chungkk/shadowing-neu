@@ -3,7 +3,7 @@ import { Animated, Easing, Pressable, View } from "react-native";
 import { Image } from "expo-image";
 import { Text, TextInput } from "./Text";
 import { SymbolView } from "expo-symbols";
-import { checkSlots, comboPoints, hintFor, isOpenWord, nextOpenSlot, POINTS_HINT, slotForTyped, slotsFromInput, splitWords, type DictationLevel, type WordState } from "@shared/dictation";
+import { checkSlots, comboPoints, dictationWordCount, givenWordIndices, hintFor, isOpenWord, nextOpenSlot, POINTS_HINT, slotForTyped, slotsFromInput, splitWords, type DictationLevel, type WordState } from "@shared/dictation";
 import { AnimatedMascot } from "./Mascot";
 import { Gem, useReduceMotion } from "./Points";
 import { Button } from "./ui";
@@ -87,22 +87,25 @@ export function DictationPanel({
   const { t } = useI18n();
   const { tablet } = useLayout();
   const refWords = useMemo(() => splitWords(text), [text]);
-  // Có nháp → dựng lại đúng như lúc rời đi; chỉ có kết quả đã lưu → hiện đủ câu (các ô điền sẵn câu gốc)
+  const targetTotal = useMemo(() => dictationWordCount(text, level), [text, level]);
+  const savedForLevel = saved && saved.total >= targetTotal ? saved : undefined;
+  // Có nháp → dựng lại đúng như lúc rời đi; chỉ có kết quả đã lưu → hiện đủ câu cho mức độ hiện tại
   const [slots, setSlots] = useState(() => {
+    const given = givenWordIndices(text, level);
     if (draft) {
       const s = slotsFromInput(text, draft.input);
-      return saved ? s.map((v, k) => v || refWords[k]) : s;
+      return savedForLevel ? s.map((v, k) => v || (given.has(k) ? "" : refWords[k])) : s;
     }
-    return saved ? refWords : refWords.map(() => "");
+    return savedForLevel ? refWords.map((w, k) => (given.has(k) ? "" : w)) : refWords.map(() => "");
   });
   const [revealed, setRevealed] = useState<Set<number>>(() => new Set(draft?.revealed ?? []));
   const result = useMemo(() => checkSlots(text, slots, revealed, level), [text, slots, revealed, level]);
-  const [checked, setChecked] = useState(() => !!saved || (!!draft && result.done));
+  const [checked, setChecked] = useState(() => !!savedForLevel || (!!draft && result.done));
   const [active, setActive] = useState(() => nextOpenSlot(result.words, result.words.length - 1)); // ô đang gõ
   const activeSlot = !result.done && result.words[active] && !isOpenWord(result.words[active]) ? nextOpenSlot(result.words, active) : active;
-  const [reported, setReported] = useState(!!saved);
+  const [reported, setReported] = useState(!!savedForLevel);
   // Điểm hiển thị: lần làm này (nếu vừa làm xong) hoặc điểm đã lưu
-  const [score, setScore] = useState(saved);
+  const [score, setScore] = useState(savedForLevel);
   const [gained, setGained] = useState(0); // điểm vừa được ở câu này
   const [stuck, setStuck] = useState(-1); // ô vừa gõ đúng → hiệu ứng dán sticker
   // Linh vật học cùng: gõ đúng 1 từ thì nhảy, kiểm tra còn sai thì lắc đầu, vừa xong câu thì bật cao
@@ -143,7 +146,7 @@ export function DictationPanel({
       setReported(true);
       setChecked(true);
       setScore({ correct: r.correct, total: r.total });
-      setSlots(r.words.map((w, k) => (w.state === "given" ? w.text : baseSlots[k] ?? "")));
+      setSlots(baseSlots);
       hop(18);
       onDone(r.correct, r.total);
     }

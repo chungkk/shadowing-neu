@@ -37,6 +37,17 @@
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
   }
 
+  /* Khi .tabs đặt trong .surface (cùng nền --card-2): nâng nền lên --card để tách lớp rõ */
+  .surface .tabs {
+    background-color: var(--card);
+  }
+
+  .surface .tabs .tab[aria-selected="true"],
+  .surface .tabs .tab[aria-current="page"],
+  .surface .tabs .tab-on {
+    background-color: var(--card-2);
+  }
+
   .tabs-line {
     @apply flex items-end gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden;
     border-bottom: 1px solid var(--line);

@@ -36,6 +36,8 @@ export const envAdminEmail = () => process.env.ADMIN_EMAIL?.trim().toLowerCase()
 
 // ---- Mật khẩu ----
 
+export const MAX_PASSWORD_LEN = 256;
+
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);
   const hash = await scryptAsync(password, salt, 64, SCRYPT_V2);
@@ -43,6 +45,7 @@ export async function hashPassword(password: string): Promise<string> {
 }
 
 export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  if (password.length > MAX_PASSWORD_LEN) return false;
   const parts = stored.split(":");
   const v2 = parts[0] === "v2";
   const [saltHex, hashHex] = v2 ? parts.slice(1) : parts;
@@ -74,7 +77,7 @@ const LOCK_MS = 10 * 60 * 1000;
  * Email trùng ADMIN_EMAIL → so với ADMIN_PASSWORD và tự tạo / cập nhật tài khoản admin.
  */
 export async function authenticate(email: string, password: string): Promise<number | string> {
-  if (email.length > 254) return "Sai email hoặc mật khẩu"; // email thật không dài hơn → không giữ khoá rác trong RAM
+  if (email.length > 254 || password.length > MAX_PASSWORD_LEN) return "Sai email hoặc mật khẩu"; // tránh giữ khoá rác / băm chuỗi quá dài
   const ip = await clientIp();
   if (!allow(`login:ip:${ip}`, MAX_IP_TRIES, LOCK_MS)) return "Thử quá nhiều lần, chờ ít phút.";
   const now = Date.now();
@@ -101,6 +104,9 @@ export async function authenticate(email: string, password: string): Promise<num
         u?.role === "admin" && (await verifyPassword(password, u.passwordHash))
           ? u.id
           : upsertEnvAdmin(email, await hashPassword(password));
+    } else {
+      // Băm giả để thời gian phản hồi sai mật khẩu của ADMIN_EMAIL giống tài khoản thường
+      await verifyPassword(password, DUMMY_HASH);
     }
   } else {
     const u = getUserWithHash({ email });
@@ -110,6 +116,11 @@ export async function authenticate(email: string, password: string): Promise<num
 
   if (userId === null) return "Sai email hoặc mật khẩu";
   failures.delete(pair);
+  const emailFail = failures.get(email);
+  if (emailFail) {
+    if (emailFail.count <= 1) failures.delete(email);
+    else failures.set(email, { count: emailFail.count - 1, until: emailFail.until });
+  }
   return userId;
 }
 
@@ -191,10 +202,12 @@ export async function logoutEverywhere(userId: number) {
 /** Đổi mật khẩu (không áp dụng cho admin cố định — mật khẩu lấy từ ADMIN_PASSWORD) */
 export async function changePassword(user: User, current: string, next: string): Promise<string | null> {
   if (user.email === envAdminEmail()) return "Mật khẩu admin chính lấy từ biến ADMIN_PASSWORD trên server.";
+  if (!allow(`pw-change:u:${user.id}`, 10, LOCK_MS)) return "Thử quá nhiều lần, chờ ít phút.";
   const u = getUserWithHash({ id: user.id });
   // Tài khoản Google / Apple chưa có mật khẩu → đặt mật khẩu lần đầu, không cần mật khẩu cũ
   if (!u || (u.hasPassword && !(await verifyPassword(current, u.passwordHash)))) return "Mật khẩu hiện tại không đúng";
   if (next.length < 8) return "Mật khẩu mới cần ít nhất 8 ký tự";
+  if (next.length > MAX_PASSWORD_LEN) return `Mật khẩu tối đa ${MAX_PASSWORD_LEN} ký tự`;
   setUserPassword(user.id, await hashPassword(next));
   await createSession(user.id); // phiên hiện tại ký lại bằng mật khẩu mới, các thiết bị khác bị đăng xuất
   notifyPasswordChanged(user);
@@ -207,6 +220,7 @@ export async function changePassword(user: User, current: string, next: string):
  */
 export async function adminSetPassword(userId: number, next: string): Promise<string | null> {
   if (next.length < 8) return "Mật khẩu mới cần ít nhất 8 ký tự";
+  if (next.length > MAX_PASSWORD_LEN) return `Mật khẩu tối đa ${MAX_PASSWORD_LEN} ký tự`;
   setUserPassword(userId, await hashPassword(next));
   const target = getUserWithHash({ id: userId });
   if (target) notifyPasswordChanged(target);

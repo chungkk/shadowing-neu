@@ -51,7 +51,8 @@ ENV NODE_ENV=production \
     PORT=3000 \
     HOSTNAME=0.0.0.0 \
     DATABASE_PATH=/app/data/shadow.db \
-    PATH=/opt/yt-dlp/bin:$PATH \
+    YTDLP_PATH=/opt/yt-dlp/bin/yt-dlp \
+    PATH=$PATH:/opt/yt-dlp/bin \
     BGUTIL_SERVER_HOME=/opt/bgutil/server
 
 COPY --from=build --chown=node:node /app/.next/standalone ./

@@ -58,7 +58,7 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/v1/youtube/
   if (locked) return locked;
   const res = await saveUploadedTranscript(
     videoId,
-    await body<{ title: unknown; track: unknown; tracks: unknown; segments: unknown }>(req),
+    await body<{ title: unknown; track: unknown; tracks: unknown; segments: unknown }>(req, 5 * 1024 * 1024),
     user.id,
   );
   return typeof res === "string" ? fail(res) : Response.json(res, { status: 201 });

@@ -1,6 +1,10 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { clientIp } from '@/lib/crawl-guard';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+
+const safeKeyEqual = (a: string, b: string) =>
+  timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest());
 
 // Bảo vệ API câu hỏi lái xe cho app iOS/Android (chuyển từ middleware.ts của ckk-biz, giữ nguyên luật)
 
@@ -128,7 +132,7 @@ export function fuehrerscheinGuard(request: NextRequest): NextResponse {
   let isAppAuthenticated = false;
 
   if (clientAppKey && VALID_APP_KEY) {
-    if (clientAppKey === VALID_APP_KEY) {
+    if (safeKeyEqual(clientAppKey, VALID_APP_KEY)) {
       isAppAuthenticated = true;
     } else {
       // Có gửi key nhưng key sai -> Chặn ngay

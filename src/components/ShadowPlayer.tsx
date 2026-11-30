@@ -102,22 +102,19 @@ function Toggle({
   icon: Icon,
   label,
   title,
-  disabled,
 }: {
   on: boolean;
   onToggle: () => void;
   icon: typeof Star;
   label: ReactNode;
   title?: string;
-  disabled?: boolean;
 }) {
   return (
     <button
       role="switch"
       aria-checked={on}
-      className={`chip disabled:cursor-not-allowed disabled:opacity-50 ${on ? "chip-on" : ""}`}
+      className={`chip ${on ? "chip-on" : ""}`}
       onClick={onToggle}
-      disabled={disabled}
       title={title}
     >
       <Icon className={`size-4 ${on ? "text-current" : "text-muted"}`} />
@@ -292,10 +289,12 @@ export default function ShadowPlayer({
   const [dictEpoch, setDictEpoch] = useState(0); // "Học lại từ đầu" → dựng lại ô chính tả
   const [dictPick, setDictPick] = useState<number[]>([]); // lượt chính tả đang làm: các câu chưa chép, lần lượt từ đầu đến cuối bài
   const [pointIdx, setPointIdx] = useState<Set<number>>(new Set()); // câu đã được tính điểm (server + vừa được) — mỗi câu chỉ 1 lần
+  const [openPointIdx, setOpenPointIdx] = useState<Set<number>>(new Set()); // câu mới tính điểm một phần (Điền từ) — sang Dễ/Khó kiếm nốt
   const awardedWords = useRef<Record<number, number>>({}); // số từ đúng đã tính điểm của các câu chưa khép — đọc ngay khi gõ nhanh
   const hintedWords = useRef<Record<number, number>>({}); // số từ đã bấm xem của từng câu — không cho làm lại để kiếm lại
   const streakRef = useRef(0); // chuỗi từ đúng liên tiếp hiện tại
   const pointsLoaded = useRef(false); // đã tải streak & điểm ban đầu từ server chưa
+  const streakSynced = useRef(false); // streakRef đã được đồng bộ từ server ít nhất 1 lần chưa
   const streakBrokenLocally = useRef(false); // đã làm đứt chuỗi trước khi GET /points về
   const pointsQueue = useRef<Promise<unknown>>(Promise.resolve()); // xếp hàng POST /points tuần tự (FIFO)
   const pendingPointsOps = useRef(0);
@@ -943,6 +942,7 @@ export default function ShadowPlayer({
   // ---- Điểm chính tả: đúng 1 từ +1 cơ bản, chuỗi đúng liên tiếp thưởng tới +4/từ; sai / bấm xem reset chuỗi; bấm xem −2 ----
   useEffect(() => {
     pointsLoaded.current = false;
+    streakSynced.current = false;
     streakBrokenLocally.current = false;
     if (!syncPoints) return;
     let alive = true;
@@ -950,7 +950,15 @@ export default function ShadowPlayer({
       .then((r) => {
         if (!alive) return;
         pointsLoaded.current = true;
-        awardedWords.current = { ...(r.openWords ?? r.open), ...awardedWords.current };
+        const openMap = r.openWords ?? r.open;
+        awardedWords.current = { ...openMap, ...awardedWords.current };
+        setOpenPointIdx(
+          new Set(
+            Object.entries(awardedWords.current)
+              .filter(([, w]) => w > 0)
+              .map(([k]) => Number(k)),
+          ),
+        );
         if (r.hinted) {
           for (const [k, n] of Object.entries(r.hinted)) {
             const idxNum = Number(k);
@@ -958,6 +966,7 @@ export default function ShadowPlayer({
           }
         }
         if (typeof r.streak === "number" && pendingPointsOps.current === 0 && !streakBrokenLocally.current && streakRef.current === 0) {
+          streakSynced.current = true;
           streakRef.current = r.streak;
           setDictStreak(r.streak);
         }
@@ -974,7 +983,7 @@ export default function ShadowPlayer({
     const prevWords = awardedWords.current[i] ?? 0;
     const hinted = hintedWords.current[i] ?? 0;
     const maxWords = dictationWordCount(texts[i] ?? "", "easy");
-    const levelCap = Math.max(prevWords, total - hinted);
+    const levelCap = Math.max(prevWords, total);
     const sentenceCap = Math.max(prevWords, maxWords - hinted);
     const effectiveCorrect = Math.min(correct, levelCap, sentenceCap);
     const newWords = effectiveCorrect - prevWords;
@@ -984,10 +993,15 @@ export default function ShadowPlayer({
     awardedWords.current[i] = effectiveCorrect;
     streakRef.current = nextStreak;
     setDictStreak(nextStreak);
-    if (effectiveCorrect >= sentenceCap) setPointIdx((s) => new Set(s).add(i));
+    if (effectiveCorrect >= sentenceCap) {
+      setPointIdx((s) => new Set(s).add(i));
+      setOpenPointIdx((s) => (s.has(i) ? new Set([...s].filter((k) => k !== i)) : s));
+    } else if (effectiveCorrect > 0) {
+      setOpenPointIdx((s) => new Set(s).add(i));
+    }
     if (!syncPoints) return 0;
     const gain = comboGain(prevStreak, newWords);
-    const sendStreak = pointsLoaded.current || streakBrokenLocally.current ? nextStreak : undefined;
+    const sendStreak = streakSynced.current || streakBrokenLocally.current ? nextStreak : undefined;
     setEarned((e) => ({ ...e, [i]: (e[i] ?? 0) + gain }));
     enqueuePoints(() =>
       clientApi<{ total: number; streak?: number; gain?: number }>("/points", {
@@ -998,6 +1012,7 @@ export default function ShadowPlayer({
           input,
           revealed,
           level: settings.dictLevel,
+          ...(settings.dictLevel === "cloze" ? { clozeV: 2 } : {}),
           ...(sendStreak !== undefined ? { streak: sendStreak } : {}),
           tz: new Date().getTimezoneOffset(),
         },
@@ -1010,6 +1025,7 @@ export default function ShadowPlayer({
           if (pendingPointsOps.current === 1) {
             emitPoints({ total: r.total });
             if (typeof r.streak === "number") {
+              streakSynced.current = true;
               streakRef.current = r.streak;
               setDictStreak(r.streak);
             }
@@ -1017,10 +1033,12 @@ export default function ShadowPlayer({
         })
         .catch(() => {
           // Chưa lưu được → bỏ điểm tạm tính, từ đúng tiếp theo của câu này sẽ tính lại cả phần này
-          awardedWords.current[i] = Math.max(0, (awardedWords.current[i] ?? effectiveCorrect) - newWords);
+          const rolledBack = Math.max(0, (awardedWords.current[i] ?? effectiveCorrect) - newWords);
+          awardedWords.current[i] = rolledBack;
           streakRef.current = Math.max(0, streakRef.current - newWords);
           setDictStreak(streakRef.current);
           setPointIdx((s) => new Set([...s].filter((k) => k !== i)));
+          if (rolledBack === 0) setOpenPointIdx((s) => new Set([...s].filter((k) => k !== i)));
           setEarned((e) => ({ ...e, [i]: Math.max((e[i] ?? 0) - gain, 0) }));
           emitPoints({ delta: -gain });
         }),
@@ -1155,7 +1173,7 @@ export default function ShadowPlayer({
         title={on ? "Bỏ đánh dấu câu" : "Đánh dấu câu"}
         aria-label={on ? "Bỏ đánh dấu câu" : "Đánh dấu câu"}
         aria-pressed={on}
-        className={`inline-flex cursor-pointer items-center justify-center rounded-full transition-[color,transform] duration-200 ease-spring hover:scale-110 motion-reduce:transition-none motion-reduce:hover:scale-100 ${on ? "text-amber" : "text-muted hover:text-foreground"}`}
+        className={`hit-44 -m-1.5 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full transition-[color,background-color,transform] hover:bg-card-2 duration-200 ease-spring hover:scale-110 motion-reduce:transition-none motion-reduce:hover:scale-100 ${on ? "text-amber" : "text-muted hover:text-foreground"}`}
         onClick={(e) => {
           e.stopPropagation();
           void toggleStar(text);
@@ -1169,7 +1187,7 @@ export default function ShadowPlayer({
     <button
       title="Xem / ẩn chữ câu này"
       aria-label={revealed.has(i) ? "Ẩn chữ câu này" : "Xem chữ câu này"}
-      className="inline-flex cursor-pointer items-center justify-center text-muted transition-colors hover:text-foreground"
+      className="hit-44 -m-1.5 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted transition-colors hover:bg-card-2 hover:text-foreground"
       onClick={(e) => {
         e.stopPropagation();
         setRevealed((r) => {
@@ -1276,7 +1294,7 @@ export default function ShadowPlayer({
         {level && <LevelBadge level={level} />}
         {/* Tuỳ chọn hiển thị đứng trước, chọn chế độ ở ngoài cùng bên phải để nút chế độ không nhảy chỗ khi đổi chế độ.
             Điện thoại: chế độ chiếm cả hàng, tuỳ chọn xuống hàng dưới; Shadowing thì tuỳ chọn nằm trong ⚙ */}
-        <div className={`flex max-sm:order-last max-sm:basis-full ${dictation ? "" : "max-md:hidden"}`}>{toggles}</div>
+        <div className={`flex max-sm:order-last max-sm:basis-full max-sm:*:w-full max-sm:[&_.tabs>*]:flex-1 ${dictation ? "" : "max-md:hidden"}`}>{toggles}</div>
         {allowDictation && (
           <Segmented options={PRACTICES} value={settings.practice} onChange={changePractice} label="Chế độ luyện" className="max-sm:w-full max-sm:*:flex-1" />
         )}
@@ -1297,7 +1315,7 @@ export default function ShadowPlayer({
       )}
       <GuestWall area="shadow" quota={quota} backHref={backHref} />
 
-      <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,0.9fr)]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,0.9fr)]">
         {/* Cột 1: video + điều khiển */}
         {/* Điện thoại: bỏ khung (contents) để video dính trên cùng suốt khi cuộn xuống câu / transcript */}
         <div className="card flex flex-col gap-3 self-start max-md:contents sm:gap-4">
@@ -1344,7 +1362,7 @@ export default function ShadowPlayer({
           <div className="surface rise-in grid grid-cols-1 gap-3 text-sm min-[400px]:grid-cols-2 sm:p-4">
             <p className="label text-muted min-[400px]:col-span-2">Cài đặt luyện nói</p>
             {/* Điện thoại: các nút bật/tắt của đầu màn chuyển vào đây */}
-            <div className="flex min-w-0 flex-wrap gap-2 md:hidden min-[400px]:col-span-2 [&_.tabs]:flex-wrap">{toggles}</div>
+            <div className="min-w-0 md:hidden min-[400px]:col-span-2 [&_.tabs]:grid [&_.tabs]:w-full [&_.tabs]:grid-cols-2">{toggles}</div>
             <label className="field">
               Tốc độ phát
               <select
@@ -1475,7 +1493,7 @@ export default function ShadowPlayer({
               </div>
             </div>
             <DictationPanel
-              key={`${idx}-${dictEpoch}`}
+              key={`${idx}-${settings.dictLevel}-${dictEpoch}`}
               text={current.text}
               level={settings.dictLevel}
               onReplay={() => go(idx)}
@@ -1762,11 +1780,15 @@ export default function ShadowPlayer({
                     {dictation && dictDone[i] && (
                       <span className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-ok-text">
                         <Check className="size-3.5" /> {dictDone[i].correct}/{dictDone[i].total}
-                        {pointIdx.has(i) && (
-                          <span title="Câu này đã được tính kim cương">
+                        {pointIdx.has(i) ? (
+                          <span title="Câu này đã được tính đủ kim cương">
                             <Gem className="ml-1 size-4" />
                           </span>
-                        )}
+                        ) : openPointIdx.has(i) ? (
+                          <span title="Đã tính kim cương phần Điền từ — sang Dễ/Khó để nhận nốt">
+                            <Gem className="ml-1 size-4 opacity-55" />
+                          </span>
+                        ) : null}
                       </span>
                     )}
                   </div>

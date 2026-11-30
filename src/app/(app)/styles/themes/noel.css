@@ -625,4 +625,11 @@ body:has(.theme-fahrschule) .noel-spotlights {
       inset 0 1px 0 rgb(255 248 235 / 0.08),
       var(--shadow-lg);
   }
+
+  /* Công tắc bật/tắt trong .tabs ở chủ đề Noel: tương phản rõ giữa nút bật và nền nhóm */
+  [data-season="noel"] .tabs .tab-toggle[aria-checked="true"] {
+    color: var(--on-accent);
+    background-color: var(--accent);
+    box-shadow: var(--shadow-xs);
+  }
 }

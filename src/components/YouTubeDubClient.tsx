@@ -1127,7 +1127,7 @@ export default function YouTubeDubClient({
                             </span>
                           )}
                           {(isLoadingThis || isPlayingThis) && (
-                            <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-md bg-sec px-1.5 py-0.5 text-[10px] font-semibold text-white shadow-xs">
+                            <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-md bg-sec px-1.5 py-0.5 text-[10px] font-semibold text-on-sec shadow-xs">
                               {isLoadingThis ? (
                                 <>
                                   <Loader2 className="size-3 animate-spin" />

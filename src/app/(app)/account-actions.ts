@@ -10,7 +10,7 @@ import { addDeckEntries, getDeck } from "@/lib/decks";
 import { translateSentences, translationEnabled } from "@/lib/translate";
 import { translateWord } from "@/lib/word";
 import { exerciseName } from "@/lib/review";
-import { AI_LIMIT_MSG, aiAllowed } from "@/lib/rate-limit";
+import { AI_LIMIT_MSG, aiAllowed, allow } from "@/lib/rate-limit";
 
 export type FormResult = { error?: string; ok?: string };
 
@@ -79,6 +79,7 @@ export async function deleteAvatar() {
 export async function deleteAccount(_: FormResult, formData: FormData): Promise<FormResult> {
   const user = await requireUser("/settings");
   if (user.email === envAdminEmail()) return { error: "Không thể xoá tài khoản admin chính." };
+  if (!allow(`acct-del:u:${user.id}`, 10, 10 * 60 * 1000)) return { error: "Thử quá nhiều lần, chờ ít phút." };
   const u = getUserWithHash({ id: user.id });
   if (!u || (u.hasPassword && !(await verifyPassword(String(formData.get("password") ?? ""), u.passwordHash))))
     return { error: "Mật khẩu không đúng" };

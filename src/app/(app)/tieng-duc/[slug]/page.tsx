@@ -345,8 +345,10 @@ export async function generateMetadata({ params }: PageProps<"/tieng-duc/[slug]"
 
 export default function Page(props: PageProps<"/tieng-duc/[slug]">) {
   return (
-    <Suspense fallback={<PlayerSkeleton />}>
-      <LessonView {...props} />
-    </Suspense>
+    <main className="flex min-w-0 flex-1 flex-col">
+      <Suspense fallback={<PlayerSkeleton />}>
+        <LessonView {...props} />
+      </Suspense>
+    </main>
   );
 }

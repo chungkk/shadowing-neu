@@ -2,6 +2,7 @@ import { editProfile, removeAccount } from "@/lib/account";
 import { getUserById, getUserWithHash, setUserLang } from "@/lib/db";
 import { envAdminEmail, tokenForApp, verifyPassword } from "@/lib/auth";
 import { apiUser, appLang, body, fail, publicUser, str } from "@/lib/api";
+import { allow } from "@/lib/rate-limit";
 
 /** GET → thông tin tài khoản; app (Bearer) nhận thêm token mới (gia hạn 30 ngày mỗi lần mở app → dùng thường xuyên thì không bao giờ bị đăng xuất) */
 export async function GET() {
@@ -35,6 +36,7 @@ export async function DELETE(req: Request) {
   const user = await apiUser();
   if (user instanceof Response) return user;
   if (user.email === envAdminEmail()) return fail("Không thể xoá tài khoản admin chính.");
+  if (!allow(`acct-del:u:${user.id}`, 10, 10 * 60 * 1000)) return fail("Thử quá nhiều lần, chờ ít phút.", 429);
   const b = await body<{ password: string }>(req);
   const u = getUserWithHash({ id: user.id });
   if (!u || (u.hasPassword && !(await verifyPassword(str(b.password), u.passwordHash)))) return fail("Mật khẩu không đúng");

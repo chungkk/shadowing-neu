@@ -50,6 +50,7 @@ export async function POST(req: Request) {
     input?: string;
     revealed?: number[];
     level?: string;
+    clozeV?: number;
     hints?: number;
     streak?: number;
     resetStreak?: boolean;
@@ -80,7 +81,7 @@ export async function POST(req: Request) {
   const level = normalizeDictLevel(b.level);
   const check =
     input.length <= sentence.length * 2 + 200
-      ? checkSlots(sentence, slotsFromInput(sentence, input), new Set(revealed), level)
+      ? checkSlots(sentence, slotsFromInput(sentence, input), new Set(revealed), level, level === "cloze" && b.clozeV !== 2)
       : null;
   if (!check?.correct) return fail("Câu chép chưa đúng");
   const maxWords = dictationWordCount(sentence, "easy");

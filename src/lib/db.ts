@@ -61,6 +61,7 @@ function open() {
       data TEXT NOT NULL,
       expires_at INTEGER -- ms, NULL = không hết hạn
     );
+    CREATE INDEX IF NOT EXISTS idx_transcript_cache_expires ON transcript_cache(expires_at) WHERE expires_at IS NOT NULL;
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       email TEXT NOT NULL UNIQUE,
@@ -427,6 +428,7 @@ function open() {
       throw e;
     }
   }
+  db.prepare("DELETE FROM transcript_cache WHERE expires_at IS NOT NULL AND expires_at < ?").run(Date.now());
   return db;
 }
 
@@ -635,10 +637,21 @@ export function getCached<T>(key: string): T | null {
   return JSON.parse(r.data);
 }
 
+let lastCachePrune = 0;
+
 export function setCached(key: string, data: unknown, ttlMs: number | null) {
-  conn()
-    .prepare("INSERT OR REPLACE INTO transcript_cache (key, data, expires_at, updated_at) VALUES (?, ?, ?, ?)")
-    .run(key, JSON.stringify(data), ttlMs === null ? null : Date.now() + ttlMs, Date.now());
+  const now = Date.now();
+  const db = conn();
+  db.prepare("INSERT OR REPLACE INTO transcript_cache (key, data, expires_at, updated_at) VALUES (?, ?, ?, ?)").run(
+    key,
+    JSON.stringify(data),
+    ttlMs === null ? null : now + ttlMs,
+    now,
+  );
+  if (now - lastCachePrune > 3600_000) {
+    lastCachePrune = now;
+    db.prepare("DELETE FROM transcript_cache WHERE expires_at IS NOT NULL AND expires_at < ?").run(now);
+  }
 }
 
 // ---- Kênh YouTube đã lưu (trang admin "Kênh") ----
@@ -695,7 +708,7 @@ export type SavedTranscript = {
   updatedAt: number | null;
 };
 
-const SAVED_WHERE = "(key LIKE 'ytp:%' OR key LIKE 'yt:%:whisper' OR key LIKE 'yt:%:whisper-v2')";
+const SAVED_WHERE = "(key GLOB 'ytp:*' OR key GLOB 'yt:*:whisper' OR key GLOB 'yt:*:whisper-v2')";
 
 export function listSavedTranscripts(): SavedTranscript[] {
   const rows = conn()
@@ -712,8 +725,8 @@ export function listSavedTranscripts(): SavedTranscript[] {
 export function savedTranscriptKeys(videoId: string): string[] {
   return (
     conn()
-      .prepare(`SELECT key FROM transcript_cache WHERE ${SAVED_WHERE} AND (key LIKE ? OR key = ? OR key = ?)`)
-      .all(`ytp:${videoId}:%`, `yt:${videoId}:whisper`, `yt:${videoId}:whisper-v2`) as { key: string }[]
+      .prepare(`SELECT key FROM transcript_cache WHERE ${SAVED_WHERE} AND (key GLOB ? OR key = ? OR key = ?)`)
+      .all(`ytp:${videoId}:*`, `yt:${videoId}:whisper`, `yt:${videoId}:whisper-v2`) as { key: string }[]
   ).map((r) => r.key);
 }
 
@@ -1740,7 +1753,7 @@ export function awardDictWords(
       db.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM dict_hints WHERE user_id = ? AND source = ? AND idx = ?").get(userId, source, idx) as { n: number }
     ).n;
     const maxTotal = Math.max(totalWords, sentenceMaxWords);
-    const levelCap = Math.max(prevWords, totalWords - hinted);
+    const levelCap = Math.max(prevWords, totalWords);
     const sentenceCap = Math.max(prevWords, maxTotal - hinted);
     const effectiveCorrect = Math.min(correctWords, levelCap, sentenceCap);
     if ((cur && !cur.open) || effectiveCorrect <= prevWords) {

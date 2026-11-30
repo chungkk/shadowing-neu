@@ -11,6 +11,7 @@ import {
   CircleCheck,
   Download,
   KeyRound,
+  Landmark,
   LogOut,
   Mail,
   MonitorSmartphone,
@@ -23,7 +24,7 @@ import { logout } from "@/app/(app)/auth-actions";
 import { clientApi } from "@/lib/client-api";
 import Avatar from "./Avatar";
 import { Gem } from "./PointsBadge";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 
 function Status({ state }: { state: FormResult }) {
   if (state.error)
@@ -60,6 +61,23 @@ function Group({ id, title, desc, danger, children }: { id: string; title: strin
  * 1 hàng cài đặt: bên trái tên + mô tả, giữa giá trị hiện tại, phải nút. `children` (form sửa) mở ra bên dưới hàng.
  * Điện thoại: xếp dọc, nút xuống dưới.
  */
+/** Dòng cài đặt LiD — để ở file client vì icon là component (trang server không truyền được hàm sang client) */
+export function LidSettingsRow() {
+  return (
+    <Row
+      icon={Landmark}
+      title="Leben in Deutschland"
+      desc="Chọn tiểu bang (Bundesland), tự đánh dấu câu sai và quản lý tiến độ LiD."
+      wide
+      action={
+        <ButtonLink href="/leben-in-deutschland/cai-dat" size="sm">
+          Cài đặt LiD →
+        </ButtonLink>
+      }
+    />
+  );
+}
+
 export function Row({
   icon: Icon,
   title,

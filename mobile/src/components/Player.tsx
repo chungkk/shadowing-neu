@@ -263,10 +263,12 @@ export default function Player({
   const [pointsEarned, setPointsEarned] = useState(0);
   const [pointsGain, setPointsGain] = useState(0);
   const [pointIdx, setPointIdx] = useState<Set<number>>(new Set());
+  const [openPointIdx, setOpenPointIdx] = useState<Set<number>>(new Set());
   const awardedWords = useRef<Record<number, number>>({});
   const hintedWords = useRef<Record<number, number>>({});
   const streakRef = useRef(0);
   const pointsLoaded = useRef(false);
+  const streakSynced = useRef(false);
   const streakBrokenLocally = useRef(false);
   const pointsQueue = useRef<Promise<unknown>>(Promise.resolve());
   const pendingPointsOps = useRef(0);
@@ -789,6 +791,7 @@ export default function Player({
   // ---- Điểm chính tả ----
   useEffect(() => {
     pointsLoaded.current = false;
+    streakSynced.current = false;
     streakBrokenLocally.current = false;
     if (isWatch || !earnPoints || !user) return;
     let alive = true;
@@ -799,7 +802,15 @@ export default function Player({
         if (!alive || !r.idx) return;
         pointsLoaded.current = true;
         if (pendingPointsOps.current === 0) setPointsTotal(user.id, r.total);
-        awardedWords.current = { ...(r.openWords ?? r.open), ...awardedWords.current };
+        const openMap = r.openWords ?? r.open;
+        awardedWords.current = { ...openMap, ...awardedWords.current };
+        setOpenPointIdx(
+          new Set(
+            Object.entries(awardedWords.current)
+              .filter(([, w]) => w > 0)
+              .map(([k]) => Number(k)),
+          ),
+        );
         if (r.hinted) {
           for (const [k, n] of Object.entries(r.hinted)) {
             const idxNum = Number(k);
@@ -807,6 +818,7 @@ export default function Player({
           }
         }
         if (typeof r.streak === "number" && pendingPointsOps.current === 0 && !streakBrokenLocally.current && streakRef.current === 0) {
+          streakSynced.current = true;
           streakRef.current = r.streak;
           setDictStreak(r.streak);
         }
@@ -823,7 +835,7 @@ export default function Player({
     const prevWords = awardedWords.current[i] ?? 0;
     const hinted = hintedWords.current[i] ?? 0;
     const maxWords = dictationWordCount(texts[i] ?? "", "easy");
-    const levelCap = Math.max(prevWords, total - hinted);
+    const levelCap = Math.max(prevWords, total);
     const sentenceCap = Math.max(prevWords, maxWords - hinted);
     const effectiveCorrect = Math.min(correct, levelCap, sentenceCap);
     const newWords = effectiveCorrect - prevWords;
@@ -834,10 +846,15 @@ export default function Player({
     streakRef.current = nextStreak;
     setDictStreak(nextStreak);
     if (!earnPoints) return 0;
-    if (effectiveCorrect >= sentenceCap) setPointIdx((s) => new Set(s).add(i));
+    if (effectiveCorrect >= sentenceCap) {
+      setPointIdx((s) => new Set(s).add(i));
+      setOpenPointIdx((s) => (s.has(i) ? new Set([...s].filter((k) => k !== i)) : s));
+    } else if (effectiveCorrect > 0) {
+      setOpenPointIdx((s) => new Set(s).add(i));
+    }
     if (!user) return 0;
     const gain = comboGain(prevStreak, newWords);
-    const sendStreak = pointsLoaded.current || streakBrokenLocally.current ? nextStreak : undefined;
+    const sendStreak = streakSynced.current || streakBrokenLocally.current ? nextStreak : undefined;
     setEarned((e) => ({ ...e, [i]: (e[i] ?? 0) + gain }));
     addPoints(user.id, gain);
     setPointsGain(gain);
@@ -851,6 +868,7 @@ export default function Player({
           input,
           revealed: revealedArr,
           level: dictLevel,
+          ...(dictLevel === "cloze" ? { clozeV: 2 } : {}),
           ...(sendStreak !== undefined ? { streak: sendStreak } : {}),
           tz: new Date().getTimezoneOffset(),
         },
@@ -863,16 +881,19 @@ export default function Player({
           if (pendingPointsOps.current === 1) {
             setPointsTotal(user.id, r.total);
             if (typeof r.streak === "number") {
+              streakSynced.current = true;
               streakRef.current = r.streak;
               setDictStreak(r.streak);
             }
           }
         })
         .catch(() => {
-          awardedWords.current[i] = Math.max(0, (awardedWords.current[i] ?? effectiveCorrect) - newWords);
+          const rolledBack = Math.max(0, (awardedWords.current[i] ?? effectiveCorrect) - newWords);
+          awardedWords.current[i] = rolledBack;
           streakRef.current = Math.max(0, streakRef.current - newWords);
           setDictStreak(streakRef.current);
           setPointIdx((s) => new Set([...s].filter((k) => k !== i)));
+          if (rolledBack === 0) setOpenPointIdx((s) => new Set([...s].filter((k) => k !== i)));
           setEarned((e) => ({ ...e, [i]: Math.max((e[i] ?? 0) - gain, 0) }));
           addPoints(user.id, -gain);
         }),
@@ -1177,11 +1198,15 @@ export default function Player({
                 {queue?.includes(idx) ? t("player.roundOf", { i: queue.indexOf(idx) + 1, n: queue.length }) : t("player.sentenceOf", { i: idx + 1, n: segments.length })}
               </Label>
               <Text style={{ color: C.muted, fontSize: 12 }}>#{idx + 1}</Text>
-              {pointIdx.has(idx) && (
+              {pointIdx.has(idx) ? (
                 <View accessible accessibilityLabel={t("dict.scored")}>
                   <Gem size={16} />
                 </View>
-              )}
+              ) : openPointIdx.has(idx) ? (
+                <View accessible accessibilityLabel={t("dict.scored")} style={{ opacity: 0.55 }}>
+                  <Gem size={16} />
+                </View>
+              ) : null}
               <View style={{ flex: 1 }} />
               {earnPoints && !isWatch && points !== null && <PointsPill total={points} earned={pointsEarned} gain={pointsGain} />}
               {!!user && (
@@ -1212,7 +1237,7 @@ export default function Player({
           </View>
           <View onLayout={(e) => (dictPanelY.current.panel = e.nativeEvent.layout.y)}>
             <DictationPanel
-              key={`${idx}-${dictEpoch}`}
+              key={`${idx}-${dictLevel}-${dictEpoch}`}
               autoFocus={kbOpen}
               text={current.text}
               level={dictLevel}
