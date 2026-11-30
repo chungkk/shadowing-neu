@@ -1,4 +1,4 @@
-import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-audio";
+import { createAudioPlayer, setAudioModeAsync, setIsAudioActiveAsync, type AudioPlayer } from "expo-audio";
 import { Stack, useFocusEffect } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { SymbolView, type SFSymbol } from "expo-symbols";
@@ -12,6 +12,7 @@ import { ActionSheetModal, ErrorText, Label } from "./ui";
 import {
   DUB_VOICES,
   fetchFittedDubCue,
+  isDubVoiceId,
   setDubSourceLang,
   setDubVoice,
   type DubBgProgress,
@@ -26,38 +27,44 @@ import { C, R, SEC, alpha } from "@/lib/theme";
 const SPEEDS = [1, 1.15, 1.25, 1.35] as const;
 const DUB_VOL_LEVELS = [100, 60, 0] as const;
 
-/** Các mức âm lượng tiếng gốc khi chỉnh được thật (Android, hoặc iOS khi Web Audio chạy). */
-const ORIG_LEVELS = [0, 15, 30, 60, 100] as const;
-/** iOS khi không có Web Audio: WebKit khoá âm lượng video, chỉ tắt/bật được. */
-const ORIG_TOGGLE = [0, 100] as const;
+/** Các mức âm lượng tiếng gốc trên Android (chỉnh được âm lượng thật). */
+const ORIG_LEVELS = [0, 15, 30, 50, 100] as const;
+/** iOS dự phòng (khi Web Audio không chạy): 0 = tắt, 25 = nhỏ qua AVAudioSession duckOthers (~20–25%), 100 = bật 100%. */
+const ORIG_IOS_LEVELS = [0, 25, 100] as const;
 
-type GainStatus = "native" | "pending" | "ok" | "unsupported";
-const GAIN_MSG = "__dubgain:";
+/** Tiền tố trạng thái GainNode gửi về RN qua kênh `playbackRateChange` của react-native-youtube-iframe. */
+const GAIN_MSG = "__dubGain:";
+/**
+ * iOS bỏ qua `video.volume` trong WKWebView. Thử chỉnh âm lượng tiếng gốc bằng Web Audio:
+ * nối `<video>` trong iframe YouTube qua GainNode. Một số luồng (HLS) cho ra im lặng — khi đó
+ * kết quả là "silent" và app chuyển về cách duckOthers. Lỗi này nhớ trong phiên chạy app.
+ */
+let iosWebAudioBroken = false;
 
-function buildShim(allowGain: boolean, mutedInit: boolean): string {
-  return `
+const YT_DUB_SHIM = `
 (function () {
   if (window.top !== window) return;
-  window.__dubMuted = ${mutedInit ? "true" : "false"};
-  window.__dubVol = 100;
-  function sendGain() {
-    try {
-      var f = window.player && player.getIframe && player.getIframe();
-      if (f && f.contentWindow) f.contentWindow.postMessage(JSON.stringify({ __dubSetGain: window.__dubVol / 100 }), "*");
-    } catch (_) {}
+  window.__dubMuted = true;
+  var FORWARD_GAIN = ${Platform.OS === "ios" ? "true" : "false"};
+  function toFrame(v) {
+    if (!FORWARD_GAIN) return;
+    var f = document.querySelector("iframe");
+    if (f && f.contentWindow) f.contentWindow.postMessage(JSON.stringify({ __dubGain: v }), "*");
   }
   window.addEventListener("message", function (e) {
     if (typeof e.data !== "string") return;
     try {
       var m = JSON.parse(e.data);
-      if (!m) return;
-      if (m.__dubGain) {
-        if (m.__dubGain === "hello") sendGain();
-        else if (window.ReactNativeWebView)
-          window.ReactNativeWebView.postMessage(JSON.stringify({ eventType: "playerQualityChange", data: "${GAIN_MSG}" + m.__dubGain }));
+      // iframe có thể nạp sau lệnh setVolume: gửi lại mức hiện tại khi iframe báo sẵn sàng
+      if (m && m.__dubGainHello) {
+        if (typeof window.__dubGain === "number") toFrame(window.__dubGain);
         return;
       }
-      if (!window.player || !m.eventName) return;
+      if (m && typeof m.__dubGainState === "string") {
+        window.ReactNativeWebView.postMessage(JSON.stringify({ eventType: "playbackRateChange", data: "${GAIN_MSG}" + m.__dubGainState }));
+        return;
+      }
+      if (!window.player || !m || !m.eventName) return;
       switch (m.eventName) {
         case "playVideo": player.playVideo(); break;
         case "pauseVideo": player.pauseVideo(); break;
@@ -65,14 +72,15 @@ function buildShim(allowGain: boolean, mutedInit: boolean): string {
         case "unMuteVideo": window.__dubMuted = false; player.unMute(); break;
         case "setVolume":
           if (m.meta && typeof m.meta.volume === "number") {
-            window.__dubVol = m.meta.volume;
             player.setVolume(m.meta.volume);
-            sendGain();
+            window.__dubGain = m.meta.volume / 100;
+            toFrame(window.__dubGain);
           }
           break;
       }
     } catch (_) {}
   });
+
   (function hookPlayer() {
     if (!window.player || typeof player.getPlayerState !== "function") return setTimeout(hookPlayer, 250);
     if (window.__dubMuted) { try { player.mute(); } catch (_) {} }
@@ -87,75 +95,72 @@ function buildShim(allowGain: boolean, mutedInit: boolean): string {
   })();
 })();
 (function () {
-  if (!${allowGain ? "true" : "false"} || window.top === window) return;
+  if (window.top === window) return;
   if (!/(^|\\.)youtube(-nocookie)?\\.com$/.test(location.hostname)) return;
-  var AC = window.AudioContext || window.webkitAudioContext;
-  var ctx = null, gainNode = null, gain = 1, reported = false;
-  function post(s) { try { window.parent.postMessage(JSON.stringify({ __dubGain: s }), "*"); } catch (_) {} }
+  if (window.__dubGainInit) return;
+  window.__dubGainInit = true;
+  var target = 1, ctx = null, gain = null, analyser = null, wired = null, state = "", heard = false, silentMs = 0;
+  function report(s) {
+    if (s === state) return;
+    state = s;
+    try { window.parent.postMessage(JSON.stringify({ __dubGainState: s }), "*"); } catch (_) {}
+  }
+  function wire() {
+    var v = document.querySelector("video");
+    if (!v) return;
+    if (wired === v) return;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) { report("unsupported"); return; }
+    try {
+      // YouTube đôi khi thay thẻ <video> (quảng cáo/đổi chất lượng): nối lại thẻ mới vào cùng AudioContext
+      if (!ctx) ctx = new AC();
+      heard = false;
+      silentMs = 0;
+      var src = ctx.createMediaElementSource(v);
+      gain = ctx.createGain();
+      gain.gain.value = target;
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 2048;
+      src.connect(gain);
+      gain.connect(ctx.destination);
+      src.connect(analyser);
+      wired = v;
+      v.addEventListener("play", function () { if (ctx.state !== "running") ctx.resume(); });
+      if (!v.paused && ctx.state !== "running") ctx.resume();
+      report("wired");
+    } catch (e) {
+      report("error");
+    }
+  }
+  // Kiểm tra tín hiệu thật: ~5 giây phát có tiếng (không mute) mà toàn số 0 → WebKit trả im lặng
+  var buf = new Float32Array(2048);
+  setInterval(function () {
+    if (target < 0.999 && !wired) wire();
+    if (!wired || heard || !analyser) return;
+    var v = wired;
+    if (v.paused || v.muted || v.readyState < 3) return;
+    if (ctx.state !== "running") { ctx.resume(); }
+    analyser.getFloatTimeDomainData(buf);
+    for (var i = 0; i < buf.length; i++) {
+      if (Math.abs(buf[i]) > 1e-4) { heard = true; report("ok"); return; }
+    }
+    silentMs += 250;
+    if (silentMs >= 5000) report("silent");
+  }, 250);
   window.addEventListener("message", function (e) {
-    if (typeof e.data !== "string" || e.data.indexOf("__dubSetGain") < 0) return;
+    if (typeof e.data !== "string" || e.data.indexOf("__dubGain") < 0) return;
     try {
       var m = JSON.parse(e.data);
-      if (typeof m.__dubSetGain !== "number") return;
-      gain = Math.max(0, Math.min(1, m.__dubSetGain));
-      if (gainNode) gainNode.gain.setTargetAtTime(gain, ctx.currentTime, 0.04);
+      if (typeof m.__dubGain !== "number") return;
+      target = Math.max(0, Math.min(1, m.__dubGain));
+      if (gain) gain.gain.value = target;
+      else if (target < 0.999) wire();
     } catch (_) {}
   });
-  function watchSilence(v, an) {
-    var buf = new Float32Array(an.fftSize), flat = 0;
-    var iv = setInterval(function () {
-      if (v.paused || v.muted || gain <= 0.01 || v.readyState < 3 || ctx.state !== "running") return;
-      an.getFloatTimeDomainData(buf);
-      var mx = 0;
-      for (var i = 0; i < buf.length; i++) { var a = Math.abs(buf[i]); if (a > mx) mx = a; }
-      if (mx > 0.0001) { clearInterval(iv); post("verified"); return; }
-      if (++flat >= 12) { clearInterval(iv); post("silent"); }
-    }, 500);
-  }
-  function tryHook(v) {
-    if (v.__dubHooked || v.__dubTrying) return;
-    var src = v.currentSrc || v.src || "";
-    if (!src) return;
-    if (!AC || src.indexOf("blob:") !== 0) { if (!reported) { reported = true; post("unsupported"); } return; }
-    v.__dubTrying = true;
-    if (!ctx) ctx = new AC();
-    var resumed = ctx.state === "running" ? Promise.resolve() : ctx.resume();
-    Promise.race([resumed, new Promise(function (r) { setTimeout(r, 1200); })]).then(function () {
-      v.__dubTrying = false;
-      if (ctx.state !== "running") { post("suspended"); return; }
-      var s = ctx.createMediaElementSource(v);
-      gainNode = ctx.createGain();
-      gainNode.gain.value = gain;
-      s.connect(gainNode);
-      gainNode.connect(ctx.destination);
-      var an = ctx.createAnalyser();
-      an.fftSize = 2048;
-      s.connect(an);
-      v.__dubHooked = true;
-      reported = true;
-      post("ok");
-      post("hello");
-      watchSilence(v, an);
-    }).catch(function () { v.__dubTrying = false; post("unsupported"); });
-  }
-  (function findVideo() {
-    var v = document.querySelector("video");
-    if (!v) return setTimeout(findVideo, 400);
-    if (!v.__dubListen) {
-      v.__dubListen = true;
-      v.addEventListener("playing", function () {
-        if (ctx && ctx.state !== "running") ctx.resume().catch(function () {});
-        tryHook(v);
-      });
-    }
-    if (!v.paused) tryHook(v);
-    if (!v.__dubHooked) setTimeout(findVideo, 1500);
-  })();
-  post("hello");
+  try { window.parent.postMessage(JSON.stringify({ __dubGainHello: 1 }), "*"); } catch (_) {}
 })();
 true;
 `;
-}
 
 function Pill({
   icon,
@@ -203,7 +208,7 @@ export default function DubPlayer({
   title,
   sourceLang,
   cues,
-  initialVoice = "edge:vi-VN-NamMinhNeural",
+  initialVoice = "piper:adam_bua",
   onVoiceChange,
   bgProgress = null,
   bgStatus = null,
@@ -245,6 +250,7 @@ export default function DubPlayer({
   const pausedCueRef = useRef<{ cueIndex: number; voiceId: DubVoiceId; speed: number } | null>(null);
 
   const [playing, setPlaying] = useState(false);
+  const [ytPlayNudge, setYtPlayNudge] = useState(false);
   const [ytReady, setYtReady] = useState(false);
   const ytReadyRef = useRef(false);
   const ytStateRef = useRef<string>("");
@@ -252,19 +258,22 @@ export default function DubPlayer({
   const warmGenRef = useRef(0);
   const mountedRef = useRef(true);
   const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const nudgeTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const lastNativePlayAtRef = useRef(0);
+  const lastAutoResumeAtRef = useRef(0);
   const [voiceMenuOpen, setVoiceMenuOpen] = useState(false);
   const [warmingFirst, setWarmingFirst] = useState(false);
-  const [voiceId, setVoiceId] = useState<DubVoiceId>(initialVoice);
+  const [voiceId, setVoiceId] = useState<DubVoiceId>(() => (isDubVoiceId(initialVoice) ? initialVoice : "piper:adam_bua"));
   const [speedIdx, setSpeedIdx] = useState(1); // mặc định 1.15x
-  const [origVol, setOrigVol] = useState(0);
-  const [gainStatus, setGainStatus] = useState<GainStatus>(Platform.OS === "ios" ? "pending" : "native");
-  const [gainAllowed, setGainAllowed] = useState(Platform.OS === "ios");
-  const [playerKey, setPlayerKey] = useState(0);
-  const [playerStart, setPlayerStart] = useState(0);
-  const [origMutedInit, setOrigMutedInit] = useState(true);
-  const origMutedInitRef = useRef(true);
-  const shim = useMemo(() => buildShim(gainAllowed, origMutedInit), [gainAllowed, origMutedInit]);
-  const canGain = gainStatus === "native" || gainStatus === "ok";
+  const [origVol, setOrigVol] = useState(() => (iosWebAudioBroken ? 25 : 50)); // mặc định tiếng gốc 50%
+  const [webAudioBroken, setWebAudioBroken] = useState(iosWebAudioBroken);
+  const [ytKey, setYtKey] = useState(0);
+  const resumeAtRef = useRef<number | null>(null);
+  const canGain = Platform.OS !== "ios" || !webAudioBroken;
+  const iosDuck = Platform.OS === "ios" && webAudioBroken && origVol > 0 && origVol < 100;
+  const iosDuckRef = useRef(false);
+  const appliedDuckRef = useRef(false);
+  const focusedRef = useRef(false);
   const [dubVol, setDubVol] = useState<number>(100);
   const [showOrig, setShowOrig] = useState(false);
   const [activeCueIdx, setActiveCueIdx] = useState(-1);
@@ -286,7 +295,6 @@ export default function DubPlayer({
   useEffect(() => {
     stateRef.current = { voiceId, speed, dubVol, cues, playing };
     activeCueIdxRef.current = activeCueIdx;
-    origMutedInitRef.current = origVol <= 0;
   });
 
   // Remap các chỉ số đang phát/đã đọc theo `start_ms` khi danh sách `cues` co lại (do `done` bỏ câu [SKIP])
@@ -311,44 +319,68 @@ export default function DubPlayer({
     if (pausedCueRef.current) pausedCueRef.current.cueIndex = remap(pausedCueRef.current.cueIndex);
   }, [cues]);
 
-  useEffect(() => {
-    void setAudioModeAsync({
-      playsInSilentMode: true,
-      allowsRecording: false,
-      interruptionMode: "mixWithOthers",
-    }).catch(() => {});
+  const ensureDubAudioSession = useCallback(async (duck = iosDuckRef.current) => {
+    const nextMode = duck ? "duckOthers" : "mixWithOthers";
+    const wasDucked = appliedDuckRef.current;
+    const p = audioRef.current;
+    const resumeCueAfterUnduck = wasDucked && !duck && Boolean(p?.playing);
+    try {
+      if (stateRef.current.playing) {
+        lastNativePlayAtRef.current = Date.now();
+      }
+      // Trên iOS, để nhả trạng thái duckOthers về âm lượng 100% phải deactivate session (notifyOthersOnDeactivation) trước
+      if (wasDucked && !duck) {
+        if (resumeCueAfterUnduck) {
+          try {
+            p?.pause();
+          } catch {}
+        }
+        await setIsAudioActiveAsync(false).catch(() => {});
+      }
+      await setAudioModeAsync({
+        playsInSilentMode: true,
+        allowsRecording: false,
+        interruptionMode: nextMode,
+      });
+      appliedDuckRef.current = duck;
+      await setIsAudioActiveAsync(true);
+      if (resumeCueAfterUnduck && mountedRef.current && stateRef.current.playing) {
+        try {
+          p?.play();
+        } catch {}
+      }
+    } catch {}
   }, []);
 
-  const onGainMessage = useCallback((msg: string) => {
-    if (!msg.startsWith(GAIN_MSG)) return;
-    const status = msg.slice(GAIN_MSG.length);
-    if (status === "ok" || status === "verified") {
-      setGainStatus("ok");
-    } else if (status === "unsupported") {
-      setGainStatus((s) => (s === "ok" ? s : "unsupported"));
-    } else if (status === "silent") {
-      setGainStatus("unsupported");
-      setGainAllowed(false);
-      setOrigVol((v) => (v > 0 ? 100 : 0));
-      setOrigMutedInit(origMutedInitRef.current);
-      setPlayerStart(Math.floor(lastYtTimeRef.current));
-      ytReadyRef.current = false;
-      setYtReady(false);
-      setPlayerKey((k) => k + 1);
-    }
+  useEffect(() => {
+    iosDuckRef.current = iosDuck;
+    if (!focusedRef.current || appliedDuckRef.current === iosDuck) return;
+    void ensureDubAudioSession(iosDuck);
+  }, [iosDuck, ensureDubAudioSession]);
+
+  const nudgeYoutubePlay = useCallback(() => {
+    clearTimeout(nudgeTimerRef.current);
+    setYtPlayNudge(true);
+    nudgeTimerRef.current = setTimeout(() => {
+      if (mountedRef.current) setYtPlayNudge(false);
+    }, 60);
   }, []);
 
   const stopDub = useCallback(() => {
     speakGenRef.current += 1;
+    clearTimeout(nudgeTimerRef.current);
+    setYtPlayNudge(false);
     playingCueRef.current = null;
     pausedCueRef.current = null;
     try {
       audioRef.current?.pause();
-    } catch {}
+    } catch { }
   }, []);
 
   const pauseDub = useCallback(() => {
     speakGenRef.current += 1;
+    clearTimeout(nudgeTimerRef.current);
+    setYtPlayNudge(false);
     const p = audioRef.current;
     if (p && playingCueRef.current && !pausedCueRef.current) {
       const hasRemaining = p.playing || (p.duration > 0 && p.currentTime < p.duration - 0.15);
@@ -358,7 +390,7 @@ export default function DubPlayer({
     }
     try {
       p?.pause();
-    } catch {}
+    } catch { }
   }, []);
 
   const resumeDub = useCallback(async () => {
@@ -396,7 +428,7 @@ export default function DubPlayer({
       for (let k = paused.cueIndex + 1; k <= Math.min(list.length - 1, paused.cueIndex + 4); k++) {
         void fetchFittedDubCue(list, k, vId, spd);
       }
-    } catch {}
+    } catch { }
   }, []);
 
   useEffect(() => {
@@ -408,32 +440,65 @@ export default function DubPlayer({
       mountedRef.current = false;
       warmGenRef.current += 1;
       clearTimeout(scrollTimerRef.current);
+      clearTimeout(nudgeTimerRef.current);
       stopDub();
       try {
         p.remove();
-      } catch {}
+      } catch { }
       audioRef.current = null;
+      if (appliedDuckRef.current) {
+        appliedDuckRef.current = false;
+        void setIsAudioActiveAsync(false)
+          .catch(() => {})
+          .then(() =>
+            setAudioModeAsync({
+              playsInSilentMode: true,
+              allowsRecording: false,
+              interruptionMode: "mixWithOthers",
+            }),
+          )
+          .catch(() => {});
+      }
     };
   }, [stopDub]);
 
   useEffect(() => {
     const sub = AppState.addEventListener("change", (st) => {
-      if (st !== "active" && stateRef.current.playing) {
+      if (st === "active") {
+        void ensureDubAudioSession();
+      } else if (stateRef.current.playing) {
+        stateRef.current.playing = false;
         setPlaying(false);
         pauseDub();
       }
     });
     return () => sub.remove();
-  }, [pauseDub]);
+  }, [ensureDubAudioSession, pauseDub]);
 
   useFocusEffect(
-    useCallback(
-      () => () => {
+    useCallback(() => {
+      focusedRef.current = true;
+      void ensureDubAudioSession(iosDuckRef.current);
+      return () => {
+        focusedRef.current = false;
+        stateRef.current.playing = false;
         setPlaying(false);
         pauseDub();
-      },
-      [pauseDub],
-    ),
+        if (appliedDuckRef.current) {
+          appliedDuckRef.current = false;
+          void setIsAudioActiveAsync(false)
+            .catch(() => {})
+            .then(() =>
+              setAudioModeAsync({
+                playsInSilentMode: true,
+                allowsRecording: false,
+                interruptionMode: "mixWithOthers",
+              }),
+            )
+            .catch(() => {});
+        }
+      };
+    }, [ensureDubAudioSession, pauseDub]),
   );
 
   useEffect(() => {
@@ -457,7 +522,7 @@ export default function DubPlayer({
     if (activeCueIdx >= 0 && listRef.current) {
       try {
         listRef.current.scrollToIndex({ index: activeCueIdx, viewPosition: 0.25, animated: true });
-      } catch {}
+      } catch { }
     }
   }, [activeCueIdx]);
 
@@ -509,11 +574,6 @@ export default function DubPlayer({
     }
 
     try {
-      await setAudioModeAsync({
-        playsInSilentMode: true,
-        allowsRecording: false,
-        interruptionMode: "mixWithOthers",
-      }).catch(() => {});
       if (myGen !== speakGenRef.current || !stateRef.current.playing) {
         rollbackIfStillCurrent();
         return;
@@ -521,6 +581,7 @@ export default function DubPlayer({
       if (lastSpokenIdxRef.current !== cueIndex || stateRef.current.voiceId !== vId) return;
       pausedCueRef.current = null;
       playingCueRef.current = { cueIndex, voiceId: vId, speed: spd };
+      p.pause();
       p.replace({ uri: file.uri });
       const curVol = stateRef.current.dubVol;
       p.muted = curVol <= 0;
@@ -531,8 +592,9 @@ export default function DubPlayer({
       const estAudioSec = isPiper ? Math.max(0, file.size - 44) / 44100 : file.size / 6000;
       const squeeze = slotSec > 0 && estAudioSec > slotSec ? Math.min(1.16, estAudioSec / slotSec) : 1;
       p.setPlaybackRate(squeeze, "high");
+      lastNativePlayAtRef.current = Date.now();
       p.play();
-    } catch {}
+    } catch { }
   }, [t]);
 
   useEffect(() => {
@@ -625,11 +687,14 @@ export default function DubPlayer({
     haptic.tap();
     if (playing) {
       warmGenRef.current += 1;
+      stateRef.current.playing = false;
       setPlaying(false);
       pauseDub();
       return;
     }
     const myWarmGen = ++warmGenRef.current;
+    await ensureDubAudioSession();
+    if (!mountedRef.current || myWarmGen !== warmGenRef.current || ytErr) return;
     // Tải trước câu sắp đọc để video & giọng Việt bắt đầu khớp nhau
     const targetIdx = activeCueIdx >= 0 ? activeCueIdx : cues.findIndex((c) => !c.pending && c.text.trim());
     if (targetIdx >= 0 && lastSpokenIdxRef.current < targetIdx) {
@@ -648,6 +713,7 @@ export default function DubPlayer({
       }
     }
     if (!mountedRef.current || myWarmGen !== warmGenRef.current || ytErr) return;
+    stateRef.current.playing = true;
     setPlaying(true);
   };
 
@@ -655,6 +721,7 @@ export default function DubPlayer({
     if (ytErr || !ytReadyRef.current) return;
     haptic.tap();
     warmGenRef.current += 1;
+    void ensureDubAudioSession();
     stopDub();
     lastSpokenIdxRef.current = -1;
     lastYtTimeRef.current = 0;
@@ -662,6 +729,7 @@ export default function DubPlayer({
     pendingSeekRef.current = { targetSec: 0, until: Date.now() + 1500 };
     setActiveCueIdx(-1);
     ytRef.current?.seekTo(0, true);
+    stateRef.current.playing = true;
     setPlaying(true);
   };
 
@@ -671,6 +739,7 @@ export default function DubPlayer({
     if (!cue) return;
     haptic.tap();
     warmGenRef.current += 1;
+    void ensureDubAudioSession();
     stopDub();
     lastSpokenIdxRef.current = -1;
     const targetSec = cue.start_ms / 1000;
@@ -680,6 +749,7 @@ export default function DubPlayer({
     pendingSeekRef.current = { targetSec, until: Date.now() + 1500 };
     setActiveCueIdx(index);
     ytRef.current?.seekTo(targetSec, true);
+    stateRef.current.playing = true;
     setPlaying(true);
   };
 
@@ -710,8 +780,25 @@ export default function DubPlayer({
     setVoiceMenuOpen(true);
   };
 
+  // Kết quả thử GainNode từ iframe YouTube (chỉ iOS). Câm/lỗi → về cách duckOthers và nạp lại player,
+  // vì <video> đã nối vào Web Audio thì không gỡ ra được nữa.
+  const onGainState = (s: string) => {
+    if (__DEV__) console.log("[dub] webaudio gain:", s);
+    if (Platform.OS !== "ios" || iosWebAudioBroken) return;
+    if (s !== "silent" && s !== "error" && s !== "unsupported") return;
+    iosWebAudioBroken = true;
+    setWebAudioBroken(true);
+    setOrigVol((v) => (v <= 0 ? 0 : v >= 100 ? 100 : 25));
+    resumeAtRef.current = lastYtTimeRef.current;
+    stopDub();
+    lastSpokenIdxRef.current = -1;
+    ytReadyRef.current = false;
+    setYtReady(false);
+    setYtKey((k) => k + 1);
+  };
+
   const cycleOrigVol = () => {
-    const levels: readonly number[] = canGain ? ORIG_LEVELS : ORIG_TOGGLE;
+    const levels: readonly number[] = canGain ? ORIG_LEVELS : ORIG_IOS_LEVELS;
     setOrigVol((v) => levels.find((l) => l > v) ?? 0);
   };
 
@@ -733,13 +820,14 @@ export default function DubPlayer({
       title,
       url: `https://hallovn.de/thuyet-minh?v=${videoId}`,
       message: `${title}\nhttps://hallovn.de/thuyet-minh?v=${videoId}`,
-    }).catch(() => {});
+    }).catch(() => { });
   };
 
   const onYtError = (codeStr: string) => {
     const code = codeStr ? Number(codeStr) : NaN;
     warmGenRef.current += 1;
     stopDub();
+    stateRef.current.playing = false;
     setPlaying(false);
     if (codeStr === "embed_not_allowed" || code === 101 || code === 150) {
       setYtErr(t("dub.ytBlocked", { code: Number.isFinite(code) ? code : 150 }));
@@ -758,7 +846,13 @@ export default function DubPlayer({
   const voiceObj = DUB_VOICES.find((v) => v.id === voiceId) ?? DUB_VOICES[0];
   const voiceLabel = t(voiceObj.shortKey);
   const origLabel =
-    origVol <= 0 ? t("dub.origOff") : !canGain || origVol >= 100 ? t("dub.origOn") : t("dub.origPct", { n: origVol });
+    origVol <= 0
+      ? t("dub.origOff")
+      : origVol >= 100
+        ? t("dub.origOn")
+        : canGain
+          ? t("dub.origPct", { n: origVol })
+          : t("dub.origLow");
   const dubLabel = dubVol <= 0 ? t("dub.dubMuted") : dubVol < 100 ? t("dub.dubVol", { n: dubVol }) : t("dub.dubOn");
 
   const showBgFailedInProgress = !!(bgProgress && bgProgress.done < bgProgress.total && bgStatus === "failed");
@@ -772,14 +866,14 @@ export default function DubPlayer({
     >
       <View style={{ width: videoWidth, height: Math.round((videoWidth * 9) / 16), backgroundColor: "#000" }}>
         <YoutubePlayer
-          key={playerKey}
+          key={ytKey}
           ref={ytRef}
           height={Math.round((videoWidth * 9) / 16)}
           width={videoWidth}
           videoId={videoId}
-          play={playing}
+          play={playing && !ytPlayNudge}
           mute={origVol <= 0}
-          volume={origVol > 0 ? origVol : 100}
+          volume={canGain ? (origVol > 0 ? origVol : 100) : 100}
           initialPlayerParams={{
             rel: false,
             controls: true,
@@ -787,29 +881,60 @@ export default function DubPlayer({
             iv_load_policy: 3,
             showClosedCaptions: false,
             preventFullScreen: true,
-            start: playerStart,
           }}
           webViewProps={{
-            injectedJavaScript: shim,
-            injectedJavaScriptForMainFrameOnly: false,
+            injectedJavaScript: YT_DUB_SHIM,
+            // iOS: chèn cả vào iframe YouTube để thử GainNode; khi đã hỏng thì chỉ chèn khung chính
+            injectedJavaScriptForMainFrameOnly: Platform.OS !== "ios" || webAudioBroken,
             allowsInlineMediaPlayback: true,
             mediaPlaybackRequiresUserAction: false,
           }}
           onReady={() => {
             ytReadyRef.current = true;
             setYtReady(true);
+            const resumeAt = resumeAtRef.current;
+            if (resumeAt != null) {
+              resumeAtRef.current = null;
+              lastYtTimeRef.current = resumeAt;
+              lastPollWallRef.current = 0;
+              pendingSeekRef.current = { targetSec: resumeAt, until: Date.now() + 1500 };
+              ytRef.current?.seekTo(resumeAt, true);
+            }
+          }}
+          onPlaybackRateChange={(r: unknown) => {
+            if (typeof r === "string" && r.startsWith(GAIN_MSG)) onGainState(r.slice(GAIN_MSG.length));
           }}
           onError={onYtError}
-          onPlaybackQualityChange={onGainMessage}
           onChangeState={(s: string) => {
             ytStateRef.current = s;
             if (s === PLAYER_STATES.PLAYING) {
+              stateRef.current.playing = true;
               setPlaying(true);
+              if (Platform.OS === "ios" && iosDuckRef.current) {
+                lastNativePlayAtRef.current = Date.now();
+                void setIsAudioActiveAsync(true).catch(() => {});
+              }
               void resumeDub();
-            } else if (s === PLAYER_STATES.PAUSED || s === PLAYER_STATES.BUFFERING) {
-              if (s === PLAYER_STATES.PAUSED) setPlaying(false);
+            } else if (s === PLAYER_STATES.BUFFERING) {
+              pauseDub();
+            } else if (s === PLAYER_STATES.PAUSED) {
+              const now = Date.now();
+              if (
+                Platform.OS === "ios" &&
+                stateRef.current.playing &&
+                AppState.currentState === "active" &&
+                now - lastNativePlayAtRef.current < 650 &&
+                now - lastAutoResumeAtRef.current > 2500
+              ) {
+                lastAutoResumeAtRef.current = now;
+                nudgeYoutubePlay();
+                return;
+              }
+              stateRef.current.playing = false;
+              setPlaying(false);
               pauseDub();
             } else if (s === PLAYER_STATES.ENDED) {
+              stateRef.current.playing = false;
               setPlaying(false);
               stopDub();
               lastSpokenIdxRef.current = -1;
@@ -835,8 +960,9 @@ export default function DubPlayer({
               setEngineErr("");
               if (activeCueIdx >= 0) {
                 lastSpokenIdxRef.current = activeCueIdx;
-                setPlaying(true);
                 stateRef.current.playing = true;
+                setPlaying(true);
+                if (ytStateRef.current !== PLAYER_STATES.PLAYING) nudgeYoutubePlay();
                 void speakCue(activeCueIdx);
               }
             }}
@@ -871,6 +997,7 @@ export default function DubPlayer({
           onPress={() => {
             haptic.tap();
             stopDub();
+            stateRef.current.playing = false;
             setPlaying(false);
             onRepair();
           }}
@@ -1070,7 +1197,7 @@ export default function DubPlayer({
           <Pill icon="waveform" label={voiceLabel} on onPress={pickVoice} />
           <Pill icon="gauge.with.dots.needle.67percent" label={`${speed.toFixed(2).replace(/\.00$/, "")}×`} onPress={cycleSpeed} />
           <Pill
-            icon={origVol <= 0 ? "speaker.slash" : origVol < 50 && canGain ? "speaker.wave.1" : "speaker.wave.2"}
+            icon={origVol <= 0 ? "speaker.slash" : origVol < 50 ? "speaker.wave.1" : "speaker.wave.2"}
             label={origLabel}
             on={origVol > 0}
             onPress={cycleOrigVol}
@@ -1091,6 +1218,7 @@ export default function DubPlayer({
               disabled={repairing || !!(bgProgress && bgProgress.done < bgProgress.total)}
               onPress={() => {
                 stopDub();
+                stateRef.current.playing = false;
                 setPlaying(false);
                 onRetranslate();
               }}
@@ -1116,12 +1244,12 @@ export default function DubPlayer({
       onScrollToIndexFailed={({ index, averageItemLength }) => {
         try {
           listRef.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
-        } catch {}
+        } catch { }
         clearTimeout(scrollTimerRef.current);
         scrollTimerRef.current = setTimeout(() => {
           try {
             listRef.current?.scrollToIndex({ index, viewPosition: 0.25, animated: true });
-          } catch {}
+          } catch { }
         }, 100);
       }}
       ListHeaderComponent={

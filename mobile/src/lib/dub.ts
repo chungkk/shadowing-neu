@@ -15,10 +15,10 @@ export const DUB_VOICES: readonly {
   id: DubVoiceId;
   shortKey: "dub.voiceMale" | "dub.voiceFemale" | "dub.voiceAdam" | "dub.voiceLacPhi" | "dub.voiceEva";
 }[] = [
-  { id: "edge:vi-VN-NamMinhNeural", shortKey: "dub.voiceMale" },
-  { id: "edge:vi-VN-HoaiMyNeural", shortKey: "dub.voiceFemale" },
+  // { id: "edge:vi-VN-NamMinhNeural", shortKey: "dub.voiceMale" },
+  // { id: "edge:vi-VN-HoaiMyNeural", shortKey: "dub.voiceFemale" },
   { id: "piper:adam_bua", shortKey: "dub.voiceAdam" },
-  { id: "piper:lac_phi", shortKey: "dub.voiceLacPhi" },
+  // { id: "piper:lac_phi", shortKey: "dub.voiceLacPhi" },
   { id: "piper:vtv2_thuyetminh", shortKey: "dub.voiceEva" },
 ];
 
@@ -28,7 +28,7 @@ export function isDubVoiceId(v: unknown): v is DubVoiceId {
 
 const VOICE_KEY = "dub-voice";
 const voiceListeners = new Set<() => void>();
-let currentVoice: DubVoiceId = "edge:vi-VN-NamMinhNeural";
+let currentVoice: DubVoiceId = "piper:adam_bua";
 let voiceLoaded = false;
 let voiceDirty = false;
 let voicePromise: Promise<DubVoiceId> | null = null;

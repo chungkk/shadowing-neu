@@ -96,7 +96,7 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
 }
 
 /** Nút tròn sáng / tối ở thanh trên cùng, như web */
-export function ThemeToggle() {
+export function ThemeToggle({ onBand = false }: { onBand?: boolean } = {}) {
   const { t } = useI18n();
   const scheme = useScheme();
   const switchTo = useSwitchTheme();
@@ -114,16 +114,26 @@ export function ThemeToggle() {
       style={({ pressed }) => ({
         width: 40,
         height: 40,
-        borderRadius: 12,
+        borderRadius: onBand ? 10 : 12,
         borderWidth: 1,
-        borderColor: C.border,
-        backgroundColor: pressed ? C.card2 : C.card,
+        borderColor: onBand ? "rgba(255,255,255,0.2)" : C.border,
+        backgroundColor: onBand
+          ? pressed
+            ? "rgba(255,255,255,0.18)"
+            : "rgba(255,255,255,0.1)"
+          : pressed
+            ? C.card2
+            : C.card,
         alignItems: "center",
         justifyContent: "center",
         transform: [{ scale: pressed ? 0.97 : 1 }],
       })}
     >
-      <SymbolView name={dark ? "sun.max.fill" : "moon.fill"} size={19} tintColor={dark ? C.gold : C.text} />
+      <SymbolView
+        name={dark ? "sun.max.fill" : "moon.fill"}
+        size={onBand ? 18 : 19}
+        tintColor={onBand ? (dark ? "#fcd34d" : "#ffffff") : dark ? C.gold : C.text}
+      />
     </Pressable>
   );
 }
