@@ -1,64 +1,44 @@
 import "server-only";
 import { createHash } from "node:crypto";
+import {
+  hasAnyTranslateProvider,
+  markProviderFailure,
+  nextChatJsonProviders,
+  nextDubProviders,
+  nextTranslateProviders,
+  type LlmProvider,
+} from "./ai-providers";
 import { getTranslations, saveTranslations } from "./db";
 
 /**
  * Dịch câu tiếng Đức → tiếng Việt, rẻ nhất có thể:
  *   1. Kho bản dịch trong SQLite (mỗi câu chỉ dịch 1 lần, dùng chung mọi bài / người học)
- *   2. Mô hình nhỏ trên Groq (dùng chung key với Whisper)
- *   3. Câu nào mô hình nhỏ chưa dịch (trả lại nguyên tiếng Đức) → mô hình lớn hơn trên Groq
- *   4. ChatGPT (OpenAI) làm dự phòng cuối
- * Cả hai đều lỗi → ném lỗi; giao diện vẫn còn link Google Translate.
+ *   2. Tầng mô hình nhỏ luân phiên 50/50 giữa Groq và Google AI Studio (Gemini Flash-Lite), lỗi/429 tự chuyển sang bên kia
+ *   3. Câu nào tầng nhỏ chưa dịch (trả lại nguyên tiếng Đức) → tầng lớn luân phiên 50/50 (Groq 120b ↔ Gemini 3.8 Flash)
+ *   4. ChatGPT (OpenAI) làm dự phòng cuối (nếu cấu hình OPENAI_API_KEY)
+ * Tất cả đều lỗi → ném lỗi; giao diện vẫn còn link Google Translate.
  *
  * Biến môi trường (tuỳ chọn):
- * - TRANSLATE_MODEL           mô hình Groq (mặc định "openai/gpt-oss-20b")
- * - TRANSLATE_RETRY_MODEL     mô hình Groq dịch lại câu bị lỗi (mặc định "openai/gpt-oss-120b")
- * - DUB_TRANSLATE_MODEL       mô hình Groq riêng cho thuyết minh (mặc định dùng TRANSLATE_RETRY_MODEL = "openai/gpt-oss-120b")
- * - DUB_TRANSLATE_PREFER      đặt "openai" nếu muốn thuyết minh ưu tiên OpenAI trước Groq 120b
- * - TRANSLATE_API_URL/KEY     endpoint chat completions chính (mặc định suy ra từ TRANSCRIBE_API_URL/KEY)
- * - OPENAI_API_KEY            bật ChatGPT dự phòng
- * - OPENAI_TRANSLATE_MODEL    mô hình ChatGPT (mặc định "gpt-5-mini")
+ * - GEMINI_API_KEY / GEMINI_API_KEYS           key Google AI Studio (nhiều key cách nhau dấu phẩy)
+ * - GEMINI_TRANSLATE_MODEL                     mô hình Gemini tầng nhỏ (mặc định "gemini-3.5-flash-lite")
+ * - GEMINI_RETRY_MODEL                         mô hình Gemini tầng lớn (mặc định "gemini-3.8-flash")
+ * - GEMINI_DUB_MODEL                           mô hình Gemini riêng cho thuyết minh (mặc định dùng GEMINI_RETRY_MODEL)
+ * - CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_AI_TOKEN tài khoản Cloudflare Workers AI (hoặc CLOUDFLARE_AI_ACCOUNTS=acc1:tok1,acc2:tok2)
+ * - CLOUDFLARE_TRANSLATE_MODEL                 mô hình Cloudflare tầng nhỏ (mặc định "@cf/google/gemma-4-26b-a4b-it")
+ * - CLOUDFLARE_RETRY_MODEL                     mô hình Cloudflare tầng lớn (mặc định "@cf/aisingapore/gemma-sea-lion-v4-27b-it")
+ * - TRANSLATE_MODEL                            mô hình Groq tầng nhỏ (mặc định "openai/gpt-oss-20b")
+ * - TRANSLATE_RETRY_MODEL                      mô hình Groq tầng lớn (mặc định "openai/gpt-oss-120b")
+ * - DUB_TRANSLATE_MODEL                        mô hình Groq riêng cho thuyết minh (mặc định dùng TRANSLATE_RETRY_MODEL)
+ * - TRANSLATE_PREFER                           "round-robin" (mặc định chia đều) | "groq" | "gemini" | "cloudflare"
+ * - DUB_TRANSLATE_PREFER                       đặt "openai" | "groq" | "gemini" | "cloudflare" nếu muốn cố định ưu tiên thuyết minh
+ * - TRANSLATE_API_URL/KEY                      endpoint chat completions Groq chính (mặc định suy ra từ TRANSCRIBE_API_URL/KEY)
+ * - OPENAI_API_KEY                             bật ChatGPT dự phòng cuối
+ * - OPENAI_TRANSLATE_MODEL                     mô hình ChatGPT (mặc định "gpt-5-mini")
  */
 
-type Provider = { name: string; url: string; key: string; model: string; extra?: object };
+type Provider = LlmProvider;
 
-function providers(): Provider[] {
-  const list: Provider[] = [];
-  const groqKey = process.env.TRANSLATE_API_KEY ?? process.env.TRANSCRIBE_API_KEY;
-  const groqUrl =
-    process.env.TRANSLATE_API_URL ??
-    process.env.TRANSCRIBE_API_URL?.replace(/\/audio\/transcriptions$/, "/chat/completions") ??
-    "https://api.groq.com/openai/v1/chat/completions";
-  if (groqKey && !groqUrl.includes("api.openai.com")) {
-    for (const model of new Set([
-      process.env.TRANSLATE_MODEL ?? "openai/gpt-oss-20b",
-      process.env.TRANSLATE_RETRY_MODEL ?? "openai/gpt-oss-120b",
-    ])) {
-      list.push({
-        name: `groq:${model}`,
-        url: groqUrl,
-        key: groqKey,
-        model,
-        extra: { reasoning_effort: "low", temperature: 0.2 },
-      });
-    }
-  }
-  const openaiKey = process.env.OPENAI_API_KEY;
-  if (openaiKey) {
-    const openaiModel = process.env.OPENAI_TRANSLATE_MODEL ?? "gpt-5-mini";
-    list.push({
-      name: "openai",
-      url: "https://api.openai.com/v1/chat/completions",
-      key: openaiKey,
-      model: openaiModel,
-      // Mô hình suy luận (gpt-5*, o*) mặc định nghĩ lâu → dễ quá 45s; dịch phụ đề không cần
-      extra: /^(gpt-5|o\d)/.test(openaiModel) ? { reasoning_effort: "low" } : undefined,
-    });
-  }
-  return list;
-}
-
-export const translationEnabled = () => providers().length > 0;
+export const translationEnabled = () => hasAnyTranslateProvider();
 
 const PROMPT =
   "Bạn là người dịch phụ đề tiếng Đức sang tiếng Việt cho người học tiếng Đức. " +
@@ -221,7 +201,7 @@ const keyOf = (text: string) => "vi:" + createHash("sha1").update(text.trim()).d
 class FormatError extends Error {}
 
 function parseJsonLoose(raw: string): unknown {
-  const trimmed = raw.trim();
+  const trimmed = raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
   const stripped = trimmed.startsWith("```")
     ? trimmed
         .replace(/^```(?:json)?\s*/i, "")
@@ -229,6 +209,34 @@ function parseJsonLoose(raw: string): unknown {
         .trim()
     : trimmed;
   return JSON.parse(stripped || "{}");
+}
+
+/**
+ * Gửi yêu cầu Chat Completions; riêng Cloudflare Workers AI nếu trả 400 do JSON Mode chưa hỗ trợ trên
+ * model/prompt đó thì tự thử lại 1 lần không kèm `response_format` (prompt đã yêu cầu trả JSON chặt chẽ).
+ */
+async function fetchChatCompletion(
+  p: Provider,
+  bodyObj: Record<string, unknown>,
+  signal: AbortSignal,
+): Promise<Response> {
+  const send = (payload: Record<string, unknown>) =>
+    fetch(p.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${p.key}` },
+      body: JSON.stringify(payload),
+      signal,
+    });
+  const res = await send(bodyObj);
+  if (p.vendor === "cloudflare" && res.status === 400 && "response_format" in bodyObj) {
+    const errText = await res.clone().text().catch(() => "");
+    if (!/Workers Paid|\b5035\b|Unauthorized|Invalid/i.test(errText)) {
+      const rest = { ...bodyObj };
+      delete rest.response_format;
+      return send(rest);
+    }
+  }
+  return res;
 }
 
 function extractTranslations(providerName: string, rawContent: string, expectedCount: number): string[] {
@@ -259,12 +267,16 @@ function extractTranslations(providerName: string, rawContent: string, expectedC
   return out as string[];
 }
 
-async function callProvider(p: Provider, sentences: string[], systemPrompt = PROMPT): Promise<string[]> {
+async function callProvider(
+  p: Provider,
+  sentences: string[],
+  systemPrompt = PROMPT,
+  allowRetry429 = true,
+): Promise<string[]> {
   for (let attempt = 0; ; attempt++) {
-    const res = await fetch(p.url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${p.key}` },
-      body: JSON.stringify({
+    const res = await fetchChatCompletion(
+      p,
+      {
         model: p.model,
         response_format: { type: "json_object" },
         messages: [
@@ -272,15 +284,24 @@ async function callProvider(p: Provider, sentences: string[], systemPrompt = PRO
           { role: "user", content: JSON.stringify({ s: Object.fromEntries(sentences.map((x, i) => [i + 1, x])) }) },
         ],
         ...p.extra,
-      }),
-      signal: AbortSignal.timeout(45_000),
-    });
-    if (res.status === 429 && attempt < 1) {
-      const wait = Math.min(Number(res.headers.get("retry-after")) || 1.5, 4);
-      await new Promise((r) => setTimeout(r, wait * 1000));
-      continue;
+      },
+      AbortSignal.timeout(45_000),
+    );
+    if (res.status === 429) {
+      const errText = await res.text();
+      markProviderFailure(p, 429, res.headers.get("retry-after"), Date.now(), errText);
+      if (allowRetry429 && attempt < 1 && !/10,?000\s*neurons|daily free allocation|\b(3036|4006)\b/i.test(errText)) {
+        const wait = Math.min(Number(res.headers.get("retry-after")) || 1.5, 4);
+        await new Promise((r) => setTimeout(r, wait * 1000));
+        continue;
+      }
+      throw new Error(`${p.name} 429: ${errText.slice(0, 200)}`);
     }
-    if (!res.ok) throw new Error(`${p.name} ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    if (!res.ok) {
+      const errText = await res.text();
+      markProviderFailure(p, res.status, res.headers.get("retry-after"), Date.now(), errText);
+      throw new Error(`${p.name} ${res.status}: ${errText.slice(0, 200)}`);
+    }
     const data: { choices?: { message?: { content?: string } }[] } = await res.json();
     // Thiếu câu nào hoặc JSON lỗi = ném FormatError để chia đôi lô dịch lại
     return extractTranslations(p.name, data.choices?.[0]?.message?.content ?? "{}", sentences.length);
@@ -299,16 +320,18 @@ async function translateBatch(
   const result = sentences.map(() => ({ out: "", provider: "" }));
   let todo = sentences.map((_, i) => i);
   let formatError = false;
-  const list = providers();
+  const list = nextTranslateProviders();
   if (!list.length) throw new Error("Server chưa cấu hình AI để dịch.");
 
-  for (const p of list) {
+  for (let idx = 0; idx < list.length; idx++) {
+    const p = list[idx];
     if (!todo.length) break;
     try {
       const out = await callProvider(
         p,
         todo.map((i) => sentences[i]),
         systemPrompt,
+        idx === list.length - 1,
       );
       todo.forEach((i, k) => {
         if (looksTranslated(sentences[i], out[k])) result[i] = { out: out[k], provider: p.name };
@@ -478,9 +501,9 @@ async function buildDubStyleCard(
   if (items.length <= 3) return null;
   const { transcript, truncated } = buildTranscriptForStyle(items);
   const cleanedDesc = cleanVideoDescription(description, 600);
-  // Dùng đúng danh sách model thuyết minh (Groq 120b / DUB_TRANSLATE_MODEL → OpenAI) để không rơi xuống 20b
-  // và đặt timeout mỗi provider 9s để kịp failover trong hạn STYLE_CARD_DEADLINE_MS.
-  const styleProviders = dubProviders().map((p) => ({
+  // Dùng đúng danh sách model thuyết minh (Groq 120b ↔ Gemini 3.8 Flash → OpenAI) để không rơi xuống tầng nhỏ
+  // và đặt timeout mỗi provider 12s để kịp failover trong hạn STYLE_CARD_DEADLINE_MS.
+  const styleProviders = nextDubProviders().map((p) => ({
     ...p,
     extra:
       p.extra && "temperature" in p.extra
@@ -501,7 +524,7 @@ async function buildDubStyleCard(
         transcript,
       },
       isStyleCard,
-      { providersList: styleProviders, timeoutMs: 9_000, signal },
+      { providersList: styleProviders, timeoutMs: 12_000, signal },
     );
     const cleanList = (arr: unknown, max: number) =>
       Array.isArray(arr)
@@ -604,12 +627,12 @@ async function callSmartDubProvider(
   payload: object,
   expectedCount: number,
   fastFailover = false,
+  isLastProvider = true,
 ): Promise<string[]> {
   for (let attempt = 0; ; attempt++) {
-    const res = await fetch(p.url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${p.key}` },
-      body: JSON.stringify({
+    const res = await fetchChatCompletion(
+      p,
+      {
         model: p.model,
         response_format: { type: "json_object" },
         messages: [
@@ -617,63 +640,35 @@ async function callSmartDubProvider(
           { role: "user", content: JSON.stringify(payload) },
         ],
         ...p.extra,
-      }),
-      signal: AbortSignal.timeout(fastFailover ? 20_000 : 35_000),
-    });
-    // Lô đầu (fastFailover): nếu 429 bắt chờ > 2s → chuyển ngay sang provider kế tiếp thay vì treo người dùng chờ 12s
+      },
+      AbortSignal.timeout(fastFailover ? 20_000 : 35_000),
+    );
+    // Khi có provider dự phòng ở sau: 429 sẽ chuyển ngay sang bên kia thay vì chờ (trừ khi retry-after ≤ 1s ở lần đầu)
     if (res.status === 429) {
+      const errText = await res.text();
       const retryAfter = Number(res.headers.get("retry-after")) || 0;
-      const maxAttempts = fastFailover ? 1 : 2;
-      if (attempt < maxAttempts && (!fastFailover || retryAfter <= 2)) {
+      markProviderFailure(p, 429, res.headers.get("retry-after"), Date.now(), errText);
+      const isDailyCap = /10,?000\s*neurons|daily free allocation|\b(3036|4006)\b/i.test(errText);
+      const canWait =
+        !isDailyCap &&
+        (isLastProvider
+          ? attempt < (fastFailover ? 1 : 2) && (!fastFailover || retryAfter <= 2)
+          : retryAfter > 0 && retryAfter <= 1 && attempt === 0);
+      if (canWait) {
         const wait = Math.min(retryAfter || 1.5 * (attempt + 1), fastFailover ? 2 : 6);
         await new Promise((r) => setTimeout(r, wait * 1000));
         continue;
       }
+      throw new Error(`${p.name} 429: ${errText.slice(0, 200)}`);
     }
-    if (!res.ok) throw new Error(`${p.name} ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    if (!res.ok) {
+      const errText = await res.text();
+      markProviderFailure(p, res.status, res.headers.get("retry-after"), Date.now(), errText);
+      throw new Error(`${p.name} ${res.status}: ${errText.slice(0, 200)}`);
+    }
     const data: { choices?: { message?: { content?: string } }[] } = await res.json();
     return extractTranslations(p.name, data.choices?.[0]?.message?.content ?? "{}", expectedCount);
   }
-}
-
-function dubProviders(): Provider[] {
-  // Thuyết minh ưu tiên mô hình lớn để tiếng Việt tự nhiên, không dùng mô hình nhỏ 20b:
-  // mặc định Groq 120b (nhanh, rẻ, temperature 0.45 cho văn nói tự nhiên) → dự phòng OpenAI.
-  // Có thể đặt DUB_TRANSLATE_PREFER=openai nếu muốn ưu tiên OpenAI trước, hoặc DUB_TRANSLATE_MODEL để đổi mô hình Groq.
-  const groqList: Provider[] = [];
-  const groqKey = process.env.TRANSLATE_API_KEY ?? process.env.TRANSCRIBE_API_KEY;
-  const groqUrl =
-    process.env.TRANSLATE_API_URL ??
-    process.env.TRANSCRIBE_API_URL?.replace(/\/audio\/transcriptions$/, "/chat/completions") ??
-    "https://api.groq.com/openai/v1/chat/completions";
-  if (groqKey && !groqUrl.includes("api.openai.com")) {
-    const dubModel = process.env.DUB_TRANSLATE_MODEL ?? process.env.TRANSLATE_RETRY_MODEL ?? "openai/gpt-oss-120b";
-    groqList.push({
-      name: `groq:${dubModel}`,
-      url: groqUrl,
-      key: groqKey,
-      model: dubModel,
-      extra: { reasoning_effort: "low", temperature: 0.45 },
-    });
-  }
-
-  const openaiList: Provider[] = [];
-  const openaiKey = process.env.OPENAI_API_KEY;
-  if (openaiKey) {
-    const openaiModel = process.env.OPENAI_TRANSLATE_MODEL ?? "gpt-5-mini";
-    const isReasoning = /^(gpt-5|o\d)/.test(openaiModel);
-    openaiList.push({
-      name: "openai",
-      url: "https://api.openai.com/v1/chat/completions",
-      key: openaiKey,
-      model: openaiModel,
-      extra: isReasoning ? { reasoning_effort: "low" } : { temperature: 0.45 },
-    });
-  }
-
-  return process.env.DUB_TRANSLATE_PREFER === "openai"
-    ? [...openaiList, ...groqList]
-    : [...groqList, ...openaiList];
 }
 
 async function translateSmartDubChunk(
@@ -685,7 +680,7 @@ async function translateSmartDubChunk(
   fastFailover = false,
   prevViCtx: string[] = [],
 ): Promise<string[]> {
-  const list = dubProviders();
+  const list = nextDubProviders();
   if (!list.length) throw new Error("Server chưa cấu hình AI để dịch.");
 
   const result = chunk.map(() => "");
@@ -708,14 +703,22 @@ async function translateSmartDubChunk(
     ...(nextCtx.length ? { next: nextCtx } : {}),
   });
 
-  for (const p of list) {
+  for (let idx = 0; idx < list.length; idx++) {
+    const p = list[idx];
     if (!todo.length) break;
     try {
-      const out = await callSmartDubProvider(p, systemPrompt, makePayload(todo), todo.length, fastFailover);
-      todo.forEach((idx, k) => {
-        if (looksTranslated(chunk[idx].text, out[k])) result[idx] = out[k];
+      const out = await callSmartDubProvider(
+        p,
+        systemPrompt,
+        makePayload(todo),
+        todo.length,
+        fastFailover,
+        idx === list.length - 1,
+      );
+      todo.forEach((i, k) => {
+        if (looksTranslated(chunk[i].text, out[k])) result[i] = out[k];
       });
-      todo = todo.filter((idx) => !result[idx]);
+      todo = todo.filter((i) => !result[i]);
       if (todo.length) console.error(`[dub-smart] ${p.name}: ${todo.length} câu chưa dịch, thử tiếp`);
     } catch (e) {
       if (e instanceof FormatError) formatError = true;
@@ -772,8 +775,8 @@ async function translateSmartDubChunkRetry(
 }
 
 const CHUNK_RETRY_DELAY_MS = 2_500;
-/** Thời hạn chờ đọc toàn bộ phụ đề sinh Style Bible (đủ thời gian failover Groq → OpenAI) trước khi bỏ qua. */
-const STYLE_CARD_DEADLINE_MS = 16_000;
+/** Thời hạn chờ đọc toàn bộ phụ đề sinh Style Bible (đủ thời gian failover Groq ↔ Gemini → OpenAI) trước khi bỏ qua. */
+const STYLE_CARD_DEADLINE_MS = 20_000;
 
 const FIRST_DUB_BATCH = 10; // Lô đầu 10 câu (~45–60s đầu) dịch siêu nhanh (~1.5–2.5s) để mở video gần như tức thì
 const NEXT_DUB_BATCH = 25; // Các lô sau 25 câu — cân bằng giữa tốc độ và tránh chạm trần TPM / cắt cụt JSON
@@ -1131,28 +1134,16 @@ export async function chatJson<T>(
   valid: (x: unknown) => x is T,
   opts: { prefer?: "openai" | "large"; timeoutMs?: number; providersList?: Provider[]; signal?: AbortSignal } = {},
 ): Promise<T & { provider: string }> {
-  let list: Provider[];
-  if (opts.providersList) {
-    list = opts.providersList;
-  } else {
-    const all = providers();
-    // prefer "openai": ChatGPT trước (chậm hơn nhưng tiếng Việt tự nhiên nhất) → Groq lớn → Groq nhỏ
-    // prefer "large":  Groq lớn trước (nhanh, đủ chính xác cho nội dung dài) → ChatGPT → Groq nhỏ
-    const small = process.env.TRANSLATE_MODEL ?? "openai/gpt-oss-20b";
-    const rank = (p: Provider) =>
-      p.model === small ? 2 : opts.prefer === "openai" ? (p.name === "openai" ? 0 : 1) : p.name === "openai" ? 1 : 0;
-    list = opts.prefer ? [...all].sort((a, b) => rank(a) - rank(b)) : all;
-  }
+  const list = opts.providersList ?? nextChatJsonProviders(opts.prefer);
   if (!list.length) throw new Error("Server chưa cấu hình AI để dịch.");
   for (const p of list) {
     if (opts.signal?.aborted) break;
     const timeoutSig = AbortSignal.timeout(opts.timeoutMs ?? 30_000);
     const sig = opts.signal ? AbortSignal.any([timeoutSig, opts.signal]) : timeoutSig;
     try {
-      const res = await fetch(p.url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${p.key}` },
-        body: JSON.stringify({
+      const res = await fetchChatCompletion(
+        p,
+        {
           model: p.model,
           response_format: { type: "json_object" },
           messages: [
@@ -1160,10 +1151,14 @@ export async function chatJson<T>(
             { role: "user", content: JSON.stringify(user) },
           ],
           ...p.extra,
-        }),
-        signal: sig,
-      });
-      if (!res.ok) throw new Error(`${p.name} ${res.status}: ${(await res.text()).slice(0, 200)}`);
+        },
+        sig,
+      );
+      if (!res.ok) {
+        const errText = await res.text();
+        markProviderFailure(p, res.status, res.headers.get("retry-after"), Date.now(), errText);
+        throw new Error(`${p.name} ${res.status}: ${errText.slice(0, 200)}`);
+      }
       const data: { choices?: { message?: { content?: string } }[] } = await res.json();
       const parsed: unknown = parseJsonLoose(data.choices?.[0]?.message?.content ?? "{}");
       if (valid(parsed)) return { ...parsed, provider: p.name };

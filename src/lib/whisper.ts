@@ -1,16 +1,20 @@
 import "server-only";
+import { hasAnyWhisperProvider, markProviderFailure, nextWhisperProviders, type WhisperProvider } from "./ai-providers";
 import type { Segment, Word } from "./subtitles";
 
-// API tương thích OpenAI Whisper. Mặc định OpenAI; có thể đổi sang Groq (nhanh + rẻ) qua .env.local
-const API_URL = process.env.TRANSCRIBE_API_URL ?? "https://api.openai.com/v1/audio/transcriptions";
-const API_KEY = process.env.TRANSCRIBE_API_KEY ?? process.env.OPENAI_API_KEY;
-const MODEL = process.env.TRANSCRIBE_MODEL ?? "whisper-1";
+/**
+ * Nhận dạng giọng nói (Whisper):
+ * - Mặc định xoay vòng 50/50 giữa 2 model độc lập trên Groq (whisper-large-v3 ↔ whisper-large-v3-turbo)
+ *   để gấp đôi hạn mức miễn phí, và tự động chuyển dự phòng sang Cloudflare Workers AI (@cf/openai/whisper-large-v3-turbo)
+ *   khi Groq báo 429 / lỗi.
+ * - Không tự dùng OPENAI_API_KEY trả phí trừ khi đặt WHISPER_OPENAI_FALLBACK=1 hoặc trỏ TRANSCRIBE_API_URL tới OpenAI.
+ */
 
-/** Giới hạn file của Whisper API (OpenAI/Groq free tier: 25MB) */
+/** Giới hạn file của Whisper API (Groq/OpenAI free tier: 25MB) */
 export const WHISPER_MAX_BYTES = 24 * 1024 * 1024;
 
-// Có key (OpenAI/Groq) hoặc tự đặt URL (server Whisper offline, không cần key) → bật Whisper
-export const whisperEnabled = () => !!(API_KEY || process.env.TRANSCRIBE_API_URL);
+// Có Groq / Cloudflare / server Whisper offline (hoặc OpenAI khi bật rõ) → bật Whisper
+export const whisperEnabled = () => hasAnyWhisperProvider();
 
 // Đuôi file Whisper API (Groq/OpenAI) chấp nhận. Groq chỉ xét ĐUÔI TÊN FILE: tên "blob" / không đuôi → lỗi 400
 // "file must be one of the following types", dù nội dung là m4a hợp lệ.
@@ -58,7 +62,7 @@ export function whisperFilename(head: Uint8Array, filename: string, mime: string
 export type WhisperVersion = "v1" | "v2";
 export const whisperVersion = (): WhisperVersion => (process.env.WHISPER_VERSION === "v1" ? "v1" : "v2");
 
-/** Gửi 1 file audio lên Whisper, trả về segment có timestamp (đã cộng offset giây) + phiên bản đã dùng.
+/** Gửi 1 file audio lên Whisper (tự xoay vòng Groq v3 ↔ turbo → dự phòng Cloudflare), trả về segment có timestamp + phiên bản đã dùng.
  *  `language`: mặc định "de" (bài học tiếng Đức); truyền `null` để Whisper tự nhận diện ngôn ngữ (thuyết minh đa ngôn ngữ). */
 export async function transcribeAudio(
   audio: Blob,
@@ -66,7 +70,8 @@ export async function transcribeAudio(
   offset = 0,
   { prompt, version = whisperVersion(), language = "de" }: { prompt?: string; version?: WhisperVersion; language?: string | null } = {},
 ): Promise<{ segments: Segment[]; version: WhisperVersion }> {
-  if (!whisperEnabled()) throw new Error("Chưa cấu hình Whisper trong .env.local (xem README).");
+  const list = nextWhisperProviders();
+  if (!list.length) throw new Error("Chưa cấu hình Whisper trong .env.local (xem README).");
 
   const head = new Uint8Array(await audio.slice(0, 16).arrayBuffer());
   const name = whisperFilename(head, filename, audio.type);
@@ -76,88 +81,166 @@ export async function transcribeAudio(
     throw new Error(`File ghi âm không đúng định dạng audio hỗ trợ (${filename || "không tên"}, ${audio.type || "không rõ kiểu"}).`);
   }
 
-  if (version === "v2") {
+  const cleanPrompt = prompt?.replace(/\s+/g, " ").trim().slice(0, 200) || undefined;
+  let base64Cache: string | null = null;
+  let lastErr: Error = new Error("Không nhận dạng được giọng nói lúc này.");
+
+  for (let idx = 0; idx < list.length; idx++) {
+    const p = list[idx];
+    if (p.maxBytes && audio.size > p.maxBytes) {
+      lastErr = new Error(
+        `File audio (${(audio.size / (1024 * 1024)).toFixed(1)}MB) vượt giới hạn an toàn của ${p.name}.`,
+      );
+      if (idx < list.length - 1) console.error(`[whisper] bỏ qua ${p.name}:`, lastErr.message);
+      continue;
+    }
+
     try {
-      return { segments: await transcribeV2(audio, name, offset, prompt, language), version };
+      const raw =
+        p.protocol === "cloudflare-json"
+          ? await callCloudflareWhisper(
+              p,
+              (base64Cache ??= Buffer.from(await audio.arrayBuffer()).toString("base64")),
+              cleanPrompt,
+              language,
+              { sent: name, type: audio.type, size: audio.size },
+            )
+          : await callOpenAiMultipart(p, audio, name, version === "v2", cleanPrompt, language);
+
+      return buildWhisperResult(raw, offset, version, cleanPrompt);
     } catch (e) {
-      console.error("[whisper] v2 lỗi, chạy lại bằng v1:", (e as Error).message);
+      lastErr = e instanceof Error ? e : new Error(String(e));
+      if (idx < list.length - 1) {
+        console.error(`[whisper] ${p.name} lỗi, chuyển sang dự phòng:`, lastErr.message);
+      }
     }
   }
-  return { segments: await transcribeV1(audio, name, offset, language), version: "v1" };
+
+  throw lastErr;
 }
 
-async function callApi(body: FormData, info: object) {
-  const res = await fetch(API_URL, {
+type RawWord = { word: string; start: number; end: number };
+type NormalizedWhisper = { segments: RawSegment[]; words: RawWord[] };
+
+async function callOpenAiMultipart(
+  p: WhisperProvider,
+  audio: Blob,
+  name: string,
+  wantWords: boolean,
+  prompt: string | undefined,
+  language: string | null,
+): Promise<NormalizedWhisper> {
+  const send = async (withWords: boolean): Promise<Response> => {
+    const body = new FormData();
+    body.append("file", audio, name);
+    body.append("model", p.model);
+    if (language) body.append("language", language);
+    body.append("response_format", "verbose_json");
+    body.append("timestamp_granularities[]", "segment");
+    if (withWords) {
+      body.append("timestamp_granularities[]", "word");
+      if (prompt) body.append("prompt", prompt);
+    }
+    return fetch(p.url, {
+      method: "POST",
+      headers: p.key ? { Authorization: `Bearer ${p.key}` } : {},
+      body,
+      // Tránh treo kết nối Whisper vô hạn làm kẹt inflight cho videoId trên server
+      signal: AbortSignal.timeout(180_000),
+    });
+  };
+
+  let res = await send(wantWords);
+  // Server Whisper tự host có thể chưa hỗ trợ timestamp_granularities[]=word → thử lại v1 trên cùng server
+  if (!res.ok && wantWords && p.vendor === "custom" && res.status === 400) {
+    res = await send(false);
+  }
+  if (!res.ok) {
+    const detail = await res.text();
+    markProviderFailure(p, res.status, res.headers.get("retry-after"), Date.now(), detail);
+    console.error("[whisper]", p.name, res.status, { sent: name, type: audio.type, size: audio.size }, detail.slice(0, 300));
+    throw new Error(`Lỗi API nhận dạng giọng nói (${p.name} ${res.status}): ${detail}`);
+  }
+  const data: { segments?: RawSegment[]; words?: RawWord[] } = await res.json();
+  return { segments: data.segments ?? [], words: data.words ?? [] };
+}
+
+async function callCloudflareWhisper(
+  p: WhisperProvider,
+  base64Audio: string,
+  prompt: string | undefined,
+  language: string | null,
+  info: object,
+): Promise<NormalizedWhisper> {
+  const res = await fetch(p.url, {
     method: "POST",
-    headers: API_KEY ? { Authorization: `Bearer ${API_KEY}` } : {},
-    body,
-    // Tránh treo kết nối Whisper vô hạn làm kẹt inflight cho videoId trên server
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${p.key}` },
+    body: JSON.stringify({
+      audio: base64Audio,
+      ...(language ? { language } : {}),
+      ...(prompt ? { initial_prompt: prompt } : {}),
+    }),
     signal: AbortSignal.timeout(180_000),
   });
   if (!res.ok) {
     const detail = await res.text();
-    console.error("[whisper]", res.status, info, detail.slice(0, 300));
-    throw new Error(`Lỗi API nhận dạng giọng nói (${res.status}): ${detail}`);
+    markProviderFailure(p, res.status, res.headers.get("retry-after"), Date.now(), detail);
+    console.error("[whisper]", p.name, res.status, info, detail.slice(0, 300));
+    throw new Error(`Lỗi API nhận dạng giọng nói (${p.name} ${res.status}): ${detail}`);
   }
-  return res.json();
+  const data: { result?: { segments?: (RawSegment & { words?: RawWord[] })[] } } = await res.json();
+  const rawSegs = data.result?.segments ?? [];
+  const words = rawSegs.flatMap((s) => s.words ?? []);
+  return { segments: rawSegs, words };
 }
 
-// ---- v1 (code cũ, giữ nguyên) ----
-
-async function transcribeV1(audio: Blob, name: string, offset: number, language: string | null = "de"): Promise<Segment[]> {
-  const body = new FormData();
-  body.append("file", audio, name);
-  body.append("model", MODEL);
-  if (language) body.append("language", language);
-  body.append("response_format", "verbose_json");
-  body.append("timestamp_granularities[]", "segment");
-
-  const data: { segments?: RawSegment[] } = await callApi(body, { v: 1, sent: name, type: audio.type, size: audio.size });
-  return filterHallucinations(data.segments ?? []).map((s) => ({
-    start: s.start + offset,
-    end: s.end + offset,
-    text: s.text.trim(),
-  }));
-}
-
-// ---- v2: thời gian từng từ (+ prompt tuỳ chọn — app KHÔNG dùng, xem ghi chú ở whisperVersion) ----
-
-type RawWord = { word: string; start: number; end: number };
-
-async function transcribeV2(audio: Blob, name: string, offset: number, prompt?: string, language: string | null = "de"): Promise<Segment[]> {
-  const body = new FormData();
-  body.append("file", audio, name);
-  body.append("model", MODEL);
-  if (language) body.append("language", language);
-  body.append("response_format", "verbose_json");
-  body.append("timestamp_granularities[]", "segment");
-  body.append("timestamp_granularities[]", "word");
-  // Prompt của Whisper tối đa ~224 token; chỉ là gợi ý từ vựng / văn phong (câu tiếng Đức có dấu câu đầy đủ)
-  const p = prompt?.replace(/\s+/g, " ").trim().slice(0, 200);
-  if (p) body.append("prompt", p);
-
-  const data: { segments?: RawSegment[]; words?: RawWord[] } = await callApi(body, {
-    v: 2,
-    sent: name,
-    type: audio.type,
-    size: audio.size,
-  });
-  const words = (data.words ?? []).filter((w) => w.word?.trim() && Number.isFinite(w.start));
-  if (!words.length) throw new Error("API không trả về thời gian từng từ.");
-
+function buildWhisperResult(
+  raw: NormalizedWhisper,
+  offset: number,
+  version: WhisperVersion,
+  prompt: string | undefined,
+): { segments: Segment[]; version: WhisperVersion } {
   // Whisper đôi khi chép lại nguyên prompt vào chỗ im lặng / có nhạc → bỏ
-  const pn = p ? norm(p) : "";
-  const segs = filterHallucinations(data.segments ?? []).filter((s) => !pn || norm(s.text) !== pn);
-  return segs.map((s) => {
-    const inSeg = words.filter((w) => w.start >= s.start - 0.05 && w.start < s.end);
-    const text = s.text.trim();
-    return {
-      start: s.start + offset,
-      end: s.end + offset,
-      text,
-      ...(inSeg.length ? { words: attachWordTimes(text, inSeg, s.start, s.end).map(([t, w, e]): Word => (e === undefined ? [t + offset, w] : [t + offset, w, e + offset])) } : {}),
-    };
-  });
+  const pn = prompt ? norm(prompt) : "";
+  const segs = filterHallucinations(raw.segments).filter((s) => !pn || norm(s.text) !== pn);
+
+  if (version === "v2") {
+    const words = raw.words.filter((w) => w.word?.trim() && Number.isFinite(w.start));
+    if (words.length > 0) {
+      return {
+        version: "v2",
+        segments: segs.map((s) => {
+          const inSeg = words.filter((w) => w.start >= s.start - 0.05 && w.start < s.end);
+          const text = s.text.trim();
+          return {
+            start: s.start + offset,
+            end: s.end + offset,
+            text,
+            ...(inSeg.length
+              ? {
+                  words: attachWordTimes(text, inSeg, s.start, s.end).map(
+                    ([t, w, e]): Word => (e === undefined ? [t + offset, w] : [t + offset, w, e + offset]),
+                  ),
+                }
+              : {}),
+          };
+        }),
+      };
+    }
+    if (segs.length > 0) {
+      // Đã nhận được segments nhưng API không trả thời gian từng từ → trả v1 ngay, không cần upload lại audio
+      return {
+        version: "v1",
+        segments: segs.map((s) => ({ start: s.start + offset, end: s.end + offset, text: s.text.trim() })),
+      };
+    }
+    return { segments: [], version: "v2" };
+  }
+
+  return {
+    version: "v1",
+    segments: segs.map((s) => ({ start: s.start + offset, end: s.end + offset, text: s.text.trim() })),
+  };
 }
 
 const norm = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");

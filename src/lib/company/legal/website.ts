@@ -100,7 +100,7 @@ const body: Record<Locale, LegalSection[]> = {
             id: 'ai',
             title: 'KI-Funktionen und Sprachausgabe',
             blocks: [
-                'Für Übersetzungen, Wortbedeutungen, Satzzeichen in automatischen Untertiteln und das Erstellen von Untertiteln aus der Tonspur eines Videos senden wir den jeweiligen deutschen Text bzw. die Tonspur an KI-Dienste (Groq, Inc. und OpenAI). Für die Sprachausgabe deutscher Wörter und Sätze nutzen wir je nach Konfiguration ElevenLabs, Microsoft Azure (Speech) oder OpenAI.',
+                'Für Übersetzungen, Wortbedeutungen, Satzzeichen in automatischen Untertiteln und das Erstellen von Untertiteln aus der Tonspur eines Videos senden wir den jeweiligen deutschen Text bzw. die Tonspur an KI-Dienste (Groq, Inc., Google Gemini API, Cloudflare Workers AI und OpenAI). Für die Sprachausgabe deutscher Wörter und Sätze nutzen wir je nach Konfiguration ElevenLabs, Microsoft Azure (Speech) oder OpenAI.',
                 'Dabei übermitteln wir nur Lerninhalte, nicht Ihren Namen, Ihre E-Mail-Adresse oder Ihre Nutzer-ID. Die Ergebnisse speichern wir zwischen und nutzen sie für alle Lernenden; sie enthalten keine personenbezogenen Daten. Ohne Konto liest die Website Sätze mit der eingebauten Sprachausgabe Ihres Browsers vor.',
                 'KI-Ergebnisse dienen nur als Lernhilfe und können Fehler enthalten. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.',
             ],
@@ -113,7 +113,7 @@ const body: Record<Locale, LegalSection[]> = {
                 {
                     list: [
                         '**Nachsprechen (Shadowing):** Ihre Aufnahmen bleiben auf Ihrem Gerät, damit Sie sie anhören und vergleichen können. Auf der Website liegen sie nur im Speicher der geöffneten Seite. Sie werden nicht hochgeladen.',
-                        '**Aussprachebewertung:** Soweit diese Funktion angeboten wird, wird die Aufnahme eines einzelnen Satzes an unseren Server und von dort an einen Transkriptionsdienst (Groq oder OpenAI) gesendet. Der erkannte Text wird mit dem Originalsatz verglichen; die Aufnahme wird nicht gespeichert.',
+                        '**Aussprachebewertung:** Soweit diese Funktion angeboten wird, wird die Aufnahme eines einzelnen Satzes an unseren Server und von dort an einen Transkriptionsdienst (Groq, Cloudflare Workers AI oder OpenAI) gesendet. Der erkannte Text wird mit dem Originalsatz verglichen; die Aufnahme wird nicht gespeichert.',
                         `**Sprechräume:** Dies ist eine optionale Funktion, die beim Öffnen eine direkte Peer-to-Peer-Verbindung (WebRTC) zwischen den Geräten der Teilnehmer nutzt. Unser Server vermittelt nur den Verbindungsaufbau und speichert Räume ausschließlich im Arbeitsspeicher. Für den Aufbau werden STUN-Server von Google genutzt; dabei sehen Google und die anderen Teilnehmer technisch Ihre IP-Adresse. Wenn eine direkte Verbindung nicht möglich ist, kann der Ton verschlüsselt über einen Relay-Server (TURN) weitergeleitet werden. Wir zeichnen Gespräche nicht auf.`,
                         `**Spracherkennung des Geräts:** Falls die App die Spracherkennung des Betriebssystems verwendet, verarbeitet Apple bzw. Google die Audiodaten nach deren eigenen Bestimmungen.`,
                     ],
@@ -172,7 +172,7 @@ const body: Record<Locale, LegalSection[]> = {
                         'E-Mail-Versand und Postfach: Google (Gmail/Google Workspace)',
                         'Anmeldung: Google (Mit Google anmelden), Apple (Mit Apple anmelden)',
                         'Videos und Vorschaubilder: YouTube (Google Ireland Limited)',
-                        'KI-Dienste: Groq, Inc. und OpenAI (nur Texte und Tonspuren von Lerninhalten bzw. einzelne Aufnahmen zur Aussprachebewertung)',
+                        'KI-Dienste: Groq, Inc., Google (Gemini API), Cloudflare (Workers AI) und OpenAI (nur Texte und Tonspuren von Lerninhalten bzw. einzelne Aufnahmen zur Aussprachebewertung)',
                         'Sprachausgabe: ElevenLabs, Microsoft Azure, OpenAI (nur Lerninhalte)',
                         'Sprechräume: STUN-Server von Google; ggf. ein Relay-Server (TURN)',
                         'Werbung (nur Website): Google Ireland Limited (Google AdSense)',
@@ -273,7 +273,7 @@ const body: Record<Locale, LegalSection[]> = {
             id: 'ai',
             title: 'AI features and text-to-speech',
             blocks: [
-                'For translations, word meanings, punctuation in automatic subtitles and creating subtitles from a video’s audio track, we send the German text or the audio track to AI services (Groq, Inc. and OpenAI). For reading German words and sentences aloud we use ElevenLabs, Microsoft Azure (Speech) or OpenAI, depending on configuration.',
+                'For translations, word meanings, punctuation in automatic subtitles and creating subtitles from a video’s audio track, we send the German text or the audio track to AI services (Groq, Inc., Google Gemini API, Cloudflare Workers AI and OpenAI). For reading German words and sentences aloud we use ElevenLabs, Microsoft Azure (Speech) or OpenAI, depending on configuration.',
                 'We only send learning content, not your name, email address or user ID. We cache the results and use them for all learners; they contain no personal data. Without an account, the website reads sentences aloud with your browser’s built-in voice.',
                 'AI results are only a learning aid and may contain errors. The legal basis is Art. 6(1)(b) GDPR.',
             ],
@@ -286,7 +286,7 @@ const body: Record<Locale, LegalSection[]> = {
                 {
                     list: [
                         '**Shadowing:** Your recordings stay on your device so you can listen and compare. On the website they are only held in the memory of the open page. They are not uploaded.',
-                        '**Pronunciation scoring:** Where this feature is offered, the recording of a single sentence is sent to our server and from there to a transcription service (Groq or OpenAI). The recognised text is compared with the original sentence; the recording is not stored.',
+                        '**Pronunciation scoring:** Where this feature is offered, the recording of a single sentence is sent to our server and from there to a transcription service (Groq, Cloudflare Workers AI or OpenAI). The recognised text is compared with the original sentence; the recording is not stored.',
                         '**Speaking rooms (Sprechräume):** This optional feature, when opened, uses a direct peer-to-peer connection (WebRTC) between the participants’ devices. Our server only arranges the connection and keeps rooms in memory only. Google STUN servers are used to set up the connection, so Google and the other participants can technically see your IP address. If a direct connection is not possible, the audio may be relayed in encrypted form through a relay server (TURN). We do not record conversations.',
                         '**Device speech recognition:** If the app uses the operating system’s speech recognition, Apple or Google processes the audio under their own terms.',
                     ],
@@ -345,7 +345,7 @@ const body: Record<Locale, LegalSection[]> = {
                         'Sending email and mailbox: Google (Gmail/Google Workspace)',
                         'Sign-in: Google (Sign in with Google), Apple (Sign in with Apple)',
                         'Videos and thumbnails: YouTube (Google Ireland Limited)',
-                        'AI services: Groq, Inc. and OpenAI (only texts and audio tracks of learning content or single recordings for pronunciation scoring)',
+                        'AI services: Groq, Inc., Google (Gemini API), Cloudflare (Workers AI) and OpenAI (only texts and audio tracks of learning content or single recordings for pronunciation scoring)',
                         'Text-to-speech: ElevenLabs, Microsoft Azure, OpenAI (learning content only)',
                         'Speaking rooms: Google STUN servers; possibly a relay server (TURN)',
                         'Advertising (website only): Google Ireland Limited (Google AdSense)',
@@ -446,7 +446,7 @@ const body: Record<Locale, LegalSection[]> = {
             id: 'ai',
             title: 'Tính năng AI và giọng đọc',
             blocks: [
-                'Để dịch, tra nghĩa từ, thêm dấu câu cho phụ đề tự động và tạo phụ đề từ âm thanh của video, chúng tôi gửi văn bản tiếng Đức hoặc âm thanh đó tới dịch vụ AI (Groq, Inc. và OpenAI). Để đọc từ và câu tiếng Đức, chúng tôi dùng ElevenLabs, Microsoft Azure (Speech) hoặc OpenAI tuỳ cấu hình.',
+                'Để dịch, tra nghĩa từ, thêm dấu câu cho phụ đề tự động và tạo phụ đề từ âm thanh của video, chúng tôi gửi văn bản tiếng Đức hoặc âm thanh đó tới dịch vụ AI (Groq, Inc., Google Gemini API, Cloudflare Workers AI và OpenAI). Để đọc từ và câu tiếng Đức, chúng tôi dùng ElevenLabs, Microsoft Azure (Speech) hoặc OpenAI tuỳ cấu hình.',
                 'Chúng tôi chỉ gửi nội dung học, không gửi tên, email hay mã người dùng của bạn. Kết quả được lưu đệm và dùng chung cho mọi người học; chúng không chứa dữ liệu cá nhân. Khi chưa đăng nhập, trang web đọc câu bằng giọng có sẵn của trình duyệt.',
                 'Kết quả của AI chỉ để hỗ trợ học và có thể chưa chính xác. Cơ sở pháp lý là Điều 6 khoản 1 điểm b GDPR.',
             ],
@@ -459,7 +459,7 @@ const body: Record<Locale, LegalSection[]> = {
                 {
                     list: [
                         '**Nói đuổi (Shadowing):** Bản ghi nằm trên thiết bị của bạn để nghe lại và so sánh. Trên trang web, bản ghi chỉ nằm trong bộ nhớ của trang đang mở. Bản ghi không được tải lên.',
-                        '**Chấm phát âm:** Khi tính năng này được cung cấp, bản ghi của một câu được gửi tới máy chủ của chúng tôi và từ đó tới dịch vụ chuyển giọng nói thành văn bản (Groq hoặc OpenAI). Văn bản nhận được được so với câu gốc; bản ghi không được lưu.',
+                        '**Chấm phát âm:** Khi tính năng này được cung cấp, bản ghi của một câu được gửi tới máy chủ của chúng tôi và từ đó tới dịch vụ chuyển giọng nói thành văn bản (Groq, Cloudflare Workers AI hoặc OpenAI). Văn bản nhận được được so với câu gốc; bản ghi không được lưu.',
                         '**Phòng luyện nói (Sprechräume):** Đây là tính năng khi mở sẽ sử dụng kết nối ngang hàng (peer-to-peer qua WebRTC) trực tiếp giữa các thiết bị của người tham gia. Máy chủ của chúng tôi chỉ giúp kết nối và giữ thông tin phòng trong bộ nhớ tạm. Để kết nối, máy chủ STUN của Google được dùng; vì vậy về mặt kỹ thuật Google và những người cùng phòng thấy được địa chỉ IP của bạn. Nếu không kết nối trực tiếp được, âm thanh có thể được chuyển tiếp ở dạng mã hoá qua máy chủ trung gian (TURN). Chúng tôi không ghi âm cuộc trò chuyện.',
                         '**Nhận dạng giọng nói của thiết bị:** Nếu ứng dụng dùng tính năng nhận dạng giọng nói của hệ điều hành, Apple hoặc Google xử lý âm thanh theo điều khoản của họ.',
                     ],
@@ -518,7 +518,7 @@ const body: Record<Locale, LegalSection[]> = {
                         'Gửi email và hộp thư: Google (Gmail/Google Workspace)',
                         'Đăng nhập: Google (Đăng nhập bằng Google), Apple (Đăng nhập bằng Apple)',
                         'Video và ảnh xem trước: YouTube (Google Ireland Limited)',
-                        'Dịch vụ AI: Groq, Inc. và OpenAI (chỉ văn bản và âm thanh của nội dung học, hoặc bản ghi một câu để chấm phát âm)',
+                        'Dịch vụ AI: Groq, Inc., Google (Gemini API), Cloudflare (Workers AI) và OpenAI (chỉ văn bản và âm thanh của nội dung học, hoặc bản ghi một câu để chấm phát âm)',
                         'Giọng đọc: ElevenLabs, Microsoft Azure, OpenAI (chỉ nội dung học)',
                         'Phòng luyện nói: máy chủ STUN của Google; có thể có máy chủ trung gian (TURN)',
                         'Quảng cáo (chỉ trên trang web): Google Ireland Limited (Google AdSense)',

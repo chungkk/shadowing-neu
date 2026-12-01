@@ -1,29 +1,24 @@
 import "server-only";
+import { hasAnyPunctuateProvider, markProviderFailure, nextPunctuateProviders } from "./ai-providers";
 import type { Segment, Word } from "./subtitles";
 
 /**
  * Thêm dấu câu cho phụ đề tự động của YouTube (nhiều video không có dấu chấm, phẩy nào
  * → không chia được thành câu). Gửi phần CHỮ (không gửi audio) cho một mô hình ngôn ngữ
- * tương thích OpenAI (mặc định Groq, dùng chung key với Whisper), rồi ráp dấu câu /
- * chữ hoa trở lại đúng từng từ gốc — chữ và thời gian từng từ giữ nguyên như YouTube.
+ * tương thích OpenAI (luân phiên đều Groq ↔ Google AI Studio / Gemini ↔ Cloudflare Workers AI, lỗi/429 tự dự phòng),
+ * rồi ráp dấu câu / chữ hoa trở lại đúng từng từ gốc — chữ và thời gian từng từ giữ nguyên như YouTube.
  *
  * Biến môi trường (tuỳ chọn):
- * - PUNCTUATE_MODEL    mô hình (mặc định "openai/gpt-oss-120b"; đặt "off" để tắt)
- * - PUNCTUATE_API_URL  endpoint chat completions (mặc định suy ra từ TRANSCRIBE_API_URL)
+ * - PUNCTUATE_MODEL         mô hình Groq (mặc định "openai/gpt-oss-20b"; đặt "off" để tắt hẳn)
+ * - GEMINI_PUNCTUATE_MODEL  mô hình Gemini (mặc định GEMINI_TRANSLATE_MODEL = "gemini-3.5-flash-lite"; đặt "off" để tắt Gemini)
+ * - CLOUDFLARE_PUNCTUATE_MODEL mô hình Cloudflare (mặc định CLOUDFLARE_TRANSLATE_MODEL; đặt "off" để tắt Cloudflare)
+ * - PUNCTUATE_API_URL/KEY   endpoint chat completions tuỳ chỉnh (mặc định suy ra từ TRANSCRIBE_API_URL/KEY)
  */
-// Mặc định dùng gpt-oss-20b (nhanh gấp 2–3× cho tác vụ chấm câu và tách riêng hạn mức TPM với 120b dùng để dịch)
-const MODEL = process.env.PUNCTUATE_MODEL ?? "openai/gpt-oss-20b";
-const API_KEY = process.env.PUNCTUATE_API_KEY ?? process.env.TRANSCRIBE_API_KEY;
-const API_URL =
-  process.env.PUNCTUATE_API_URL ??
-  process.env.TRANSCRIBE_API_URL?.replace(/\/audio\/transcriptions$/, "/chat/completions") ??
-  "https://api.groq.com/openai/v1/chat/completions";
-
 const CHUNK = 450; // số từ mỗi lần gửi (tăng để giảm số vòng gọi LLM khi khôi phục dấu câu)
 const OVERLAP = 40; // gửi thêm vài chục từ phía sau làm ngữ cảnh, để cuối khúc không bị chấm sai
 const PARALLEL = 5;
 
-export const punctuationEnabled = () => !!API_KEY && MODEL !== "off";
+export const punctuationEnabled = () => hasAnyPunctuateProvider();
 
 const PROMPT_DE =
   "Du setzt Satzzeichen in automatisch erzeugte deutsche Untertitel. Füge Punkt, Komma, Fragezeichen " +
@@ -76,31 +71,61 @@ function align(original: string[], output: string[]): string[] {
 }
 
 async function callModel(text: string, systemPrompt: string): Promise<string> {
-  for (let attempt = 0; ; attempt++) {
-    const res = await fetch(API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${API_KEY}` },
-      body: JSON.stringify({
-        model: MODEL,
-        temperature: 0,
-        reasoning_effort: "low",
-        messages: [
-          { role: "system", content: systemPrompt },
-          { role: "user", content: text },
-        ],
-      }),
-      signal: AbortSignal.timeout(30_000),
-    });
-    // Gói miễn phí giới hạn số request / phút → chờ rồi thử lại
-    if (res.status === 429 && attempt < 3) {
-      const wait = Math.min(Number(res.headers.get("retry-after")) || 2 ** attempt * 2, 20);
-      await new Promise((r) => setTimeout(r, wait * 1000));
-      continue;
+  const list = nextPunctuateProviders();
+  if (!list.length) throw new Error("Chưa cấu hình AI thêm dấu câu.");
+
+  let lastErr: Error = new Error("Không thêm được dấu câu lúc này.");
+  for (let idx = 0; idx < list.length; idx++) {
+    const p = list[idx];
+    const isLast = idx === list.length - 1;
+    try {
+      for (let attempt = 0; ; attempt++) {
+        const res = await fetch(p.url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${p.key}` },
+          body: JSON.stringify({
+            model: p.model,
+            messages: [
+              { role: "system", content: systemPrompt },
+              { role: "user", content: text },
+            ],
+            ...p.extra,
+          }),
+          signal: AbortSignal.timeout(30_000),
+        });
+        // Gặp 429: nếu còn provider dự phòng → chuyển ngay; nếu là provider cuối → chờ rồi thử lại
+        if (res.status === 429) {
+          const errText = await res.text();
+          markProviderFailure(p, 429, res.headers.get("retry-after"), Date.now(), errText);
+          const isDailyCap = /10,?000\s*neurons|daily free allocation|\b(3036|4006)\b/i.test(errText);
+          if (!isLast || isDailyCap) {
+            lastErr = new Error(`Lỗi API thêm dấu câu (${p.name} 429)`);
+            break;
+          }
+          if (attempt < 2) {
+            const wait = Math.min(Number(res.headers.get("retry-after")) || 2 ** attempt * 2, 15);
+            await new Promise((r) => setTimeout(r, wait * 1000));
+            continue;
+          }
+        }
+        if (!res.ok) {
+          const errText = await res.text();
+          markProviderFailure(p, res.status, res.headers.get("retry-after"), Date.now(), errText);
+          lastErr = new Error(`Lỗi API thêm dấu câu (${p.name} ${res.status}): ${errText.slice(0, 200)}`);
+          break;
+        }
+        const data: { choices?: { message?: { content?: string } }[] } = await res.json();
+        const content = (data.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+        if (content || !text.trim()) return content;
+        lastErr = new Error(`Lỗi API thêm dấu câu (${p.name}): trả về rỗng`);
+        break;
+      }
+    } catch (e) {
+      lastErr = e instanceof Error ? e : new Error(String(e));
     }
-    if (!res.ok) throw new Error(`Lỗi API thêm dấu câu (${res.status}): ${(await res.text()).slice(0, 200)}`);
-    const data: { choices?: { message?: { content?: string } }[] } = await res.json();
-    return data.choices?.[0]?.message?.content?.trim() ?? "";
+    if (!isLast) console.error("[punctuate] chuyển provider dự phòng:", lastErr.message);
   }
+  throw lastErr;
 }
 
 /** Trả về bản phụ đề có dấu câu (giữ nguyên số từ + thời gian). Lỗi → trả về bản gốc. */

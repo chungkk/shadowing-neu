@@ -2,8 +2,14 @@ import { Suspense } from "react";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { CheckCircle2, Database, FolderOpen, HardDrive, Languages, MinusCircle, Server } from "lucide-react";
+import {
+  describeActiveTranslateProviders,
+  describeActiveWhisperProviders,
+  hasAnyTranslateProvider,
+} from "@/lib/ai-providers";
 import { requireAdmin } from "@/lib/auth";
 import { adminSystemStats, AVATAR_DIR, DB_PATH, TTS_DIR } from "@/lib/db";
+import { whisperEnabled } from "@/lib/whisper";
 import { ListSkeleton } from "@/components/Skeleton";
 import AdminPageHeader from "../_components/AdminPageHeader";
 import KpiCard from "../_components/KpiCard";
@@ -60,7 +66,8 @@ async function SystemContent() {
     { name: "Gửi email (SMTP)", ok: Boolean(env.SMTP_HOST && env.SMTP_USER), detail: "Xác minh email & quên mật khẩu" },
     { name: "Đăng nhập Google", ok: Boolean(env.GOOGLE_CLIENT_ID), detail: "Google OAuth 2.0" },
     { name: "Đăng nhập Apple", ok: Boolean(env.APPLE_CLIENT_ID || env.APPLE_BUNDLE_ID), detail: "Sign in with Apple" },
-    { name: "Dịch / AI Whisper", ok: Boolean(env.OPENAI_API_KEY || env.GROQ_API_KEY || env.DEEPL_API_KEY), detail: "Whisper / dịch câu tự động" },
+    { name: "Phụ đề AI (Whisper)", ok: whisperEnabled(), detail: describeActiveWhisperProviders() },
+    { name: "Dịch & Từ điển AI", ok: hasAnyTranslateProvider(), detail: describeActiveTranslateProviders() },
     { name: "Trình lấy video yt-dlp", ok: hasBinary(env.YTDLP_PATH || "yt-dlp"), detail: env.YTDLP_PATH ? "Đường dẫn tuỳ chỉnh" : "Trong PATH hệ thống" },
   ];
 
