@@ -53,6 +53,7 @@ export function DictationPanel({
   onReplay,
   onTogglePlay,
   onNext,
+  onRetry,
   onDone,
   hasNext,
   draft,
@@ -71,6 +72,7 @@ export function DictationPanel({
   onReplay: () => void;
   onTogglePlay: () => void; // phím cách khi đang gõ: phát / dừng video
   onNext: () => void;
+  onRetry?: () => void;
   onDone: (correct: number, total: number) => void;
   onEarn?: (correct: number, total: number, input: string, revealed: number[]) => number; // input, revealed: câu đang chép + các từ đã xem, server chấm lại
   streak?: number;
@@ -209,6 +211,7 @@ export function DictationPanel({
     setStuck(-1);
     onDraft(null);
     focusInput();
+    onRetry?.();
   };
   /** Chạm xem các từ ks (bỏ qua từ đã gõ đúng / đã xem) → hiện từ, trừ điểm */
   const reveal = (ks: number[]) => {

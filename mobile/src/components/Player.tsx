@@ -323,11 +323,12 @@ export default function Player({
   const starredOnly = !!user && starFilter && !dictation;
   const shadowModeOn = autoStop && gapFactor > 0;
   const videoWidth = Math.round(width * (split ? 0.58 : tablet && dictation ? 0.6 : 1));
+  const [kbOpen, setKbOpen] = useState(false);
   const playingRef = useRef(false);
-  const live = useRef({ dictation, autoStop, starredOnly, split, repeat, gapFactor, autoNext, rate, idx });
+  const live = useRef({ dictation, autoStop, starredOnly, split, repeat, gapFactor, autoNext, rate, idx, kbOpen });
   useEffect(() => {
     playingRef.current = playing;
-    live.current = { dictation, autoStop, starredOnly, split, repeat, gapFactor, autoNext, rate, idx };
+    live.current = { dictation, autoStop, starredOnly, split, repeat, gapFactor, autoNext, rate, idx, kbOpen };
   });
 
   const markSeen = useCallback((i: number) => {
@@ -423,25 +424,32 @@ export default function Player({
     }
   };
 
-  const [kbOpen, setKbOpen] = useState(false);
   const dictPanelY = useRef({ block: 0, panel: 0 });
+  const scrollToDictPanel = useCallback(() => {
+    if (live.current.dictation && !live.current.split)
+      listRef.current?.scrollToOffset({ offset: Math.max(0, dictPanelY.current.block + dictPanelY.current.panel - 8), animated: true });
+  }, []);
   useEffect(() => {
     const subs = [
       Keyboard.addListener("keyboardWillShow", () => setKbOpen(true)),
       Keyboard.addListener("keyboardWillHide", () => setKbOpen(false)),
-      Keyboard.addListener("keyboardDidShow", () => {
-        if (live.current.dictation && !live.current.split)
-          listRef.current?.scrollToOffset({ offset: Math.max(0, dictPanelY.current.block + dictPanelY.current.panel - 8), animated: true });
-      }),
+      Keyboard.addListener("keyboardDidShow", scrollToDictPanel),
     ];
     return () => subs.forEach((s) => s.remove());
-  }, []);
+  }, [scrollToDictPanel]);
   const typing = kbOpen && dictation && !split;
 
   useEffect(() => {
-    if (dictation || !segments.length) return;
+    if (!segments.length) return;
+    if (dictation) {
+      if (!split) {
+        const offset = live.current.kbOpen ? Math.max(0, dictPanelY.current.block + dictPanelY.current.panel - 8) : 0;
+        listRef.current?.scrollToOffset({ offset, animated: true });
+      }
+      return;
+    }
     listRef.current?.scrollToIndex({ index: idx, viewPosition: 0.3, animated: true });
-  }, [idx, dictation, segments.length]);
+  }, [idx, dictation, split, segments.length]);
 
   const starredIdx = useMemo(() => segments.flatMap((s, i) => (stars.has(s.text.toLowerCase()) ? [i] : [])), [segments, stars]);
   const queue = starredOnly ? starredIdx : dictation ? dictPick : null;
@@ -1244,6 +1252,9 @@ export default function Player({
               onReplay={() => playSegment(idx)}
               onTogglePlay={togglePlay}
               onNext={() => dictNextIdx !== undefined && playSegment(dictNextIdx)}
+              onRetry={() => {
+                if (kbOpen) scrollToDictPanel();
+              }}
               hasNext={dictNextIdx !== undefined}
               onDone={(correct, total) => dictFinished(idx, correct, total)}
               onEarn={!isWatch ? (correct, total, input, revealedArr) => dictEarn(idx, correct, total, input, revealedArr) : undefined}
@@ -1311,7 +1322,7 @@ export default function Player({
       }
       ListHeaderComponent={split ? <View style={{ paddingVertical: 16 }}><Label>{t("player.transcript")}</Label></View> : controls}
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ paddingHorizontal: tablet ? 20 : 16, paddingBottom: typing ? 400 : 40 }}
+      contentContainerStyle={{ paddingHorizontal: tablet ? 20 : 16, paddingBottom: dictation ? 0 : 40 }}
       renderItem={({ item, index }) => {
         const stage = dictation ? C.sun : recState.isRecording ? C.candy : recordings[idx] ? C.leaf : C.aqua;
         const hidden = hideText && !revealed.has(index);

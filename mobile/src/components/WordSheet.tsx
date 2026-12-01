@@ -193,17 +193,31 @@ export function WordSheet({
     }
   }, [word, slide]);
 
+  const speakSeq = useRef(0);
   const [speaking, setSpeaking] = useState<string | null>(null);
   const speak = (text: string, slow = false) => {
+    const seq = ++speakSeq.current;
     setSpeaking(text);
-    speakGerman(text, { slow, onEnd: () => setSpeaking((cur) => (cur === text ? null : cur)) });
+    void speakGerman(text, {
+      slow,
+      onEnd: () => {
+        if (speakSeq.current === seq) setSpeaking(null);
+      },
+    });
   };
 
   useEffect(() => {
     if (!word) return;
+    let alive = true;
+    const seq = ++speakSeq.current;
     setSpeaking(word); // eslint-disable-line react-hooks/set-state-in-effect
-    speakGerman(word, { onEnd: () => setSpeaking((cur) => (cur === word ? null : cur)) });
+    void speakGerman(word, {
+      onEnd: () => {
+        if (alive && speakSeq.current === seq) setSpeaking(null);
+      },
+    });
     return () => {
+      alive = false;
       void stopSpeaking();
     };
   }, [word]);
@@ -211,6 +225,8 @@ export function WordSheet({
   const close = (afterClose?: () => void) => {
     if (closingRef.current) return;
     closingRef.current = true;
+    speakSeq.current++;
+    setSpeaking(null);
     void stopSpeaking();
     Animated.timing(slide, { toValue: 1, duration: 180, useNativeDriver: true }).start(({ finished }) => {
       closingRef.current = false;
@@ -295,7 +311,7 @@ export function WordSheet({
               />
               <Pressable
                 onPress={() => close()}
-                hitSlop={12}
+                hitSlop={{ top: 10, bottom: 10, left: 4, right: 12 }}
                 accessibilityRole="button"
                 accessibilityLabel={t("close")}
                 style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: C.card2 }}
@@ -406,7 +422,17 @@ export function WordSheet({
                         <Pressable
                           onPress={() => speak(detail.data!.lemma)}
                           onLongPress={() => speak(detail.data!.lemma, true)}
-                          style={{ flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, backgroundColor: C.card2 }}
+                          style={{
+                            flexDirection: "row",
+                            alignItems: "center",
+                            gap: 5,
+                            paddingHorizontal: 8,
+                            paddingVertical: 3,
+                            borderRadius: 8,
+                            backgroundColor: C.card2,
+                            borderWidth: 1,
+                            borderColor: speaking === detail.data.lemma ? C.accent : "transparent",
+                          }}
                         >
                           <SymbolView name="speaker.wave.2.fill" size={13} tintColor={C.accentText} />
                           <Text style={{ color: C.text, fontSize: 17, fontWeight: "800" }}>{detail.data.lemma}</Text>
@@ -687,7 +713,7 @@ function SpeakButton({ active, onPress, onLongPress, label }: { active: boolean;
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
-      hitSlop={8}
+      hitSlop={{ top: 8, bottom: 8, left: 8, right: 4 }}
       accessibilityLabel={label}
       style={({ pressed }) => ({
         width: 38,

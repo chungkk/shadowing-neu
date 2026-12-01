@@ -1,4 +1,4 @@
-import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from "expo-audio";
+import { createAudioPlayer, setAudioModeAsync, setIsAudioActiveAsync, type AudioPlayer } from "expo-audio";
 import { Directory, File, Paths } from "expo-file-system";
 import * as Speech from "expo-speech";
 import { API_URL, authHeaders } from "./api";
@@ -95,12 +95,19 @@ function neuralFile(text: string): Promise<File | null> {
 export const prefetchGerman = (text: string) => void neuralFile(text);
 
 let player: AudioPlayer | null = null;
+let loadedUri: string | null = null;
 /** onEnd của lần phát neural đang chạy — gọi đúng 1 lần (hết câu hoặc bị dừng, như onStopped của giọng máy) */
 let playing: (() => void) | undefined;
 let activeNeural = false;
+let activeSpeech = false;
+let playRetry: ReturnType<typeof setTimeout> | undefined;
 let playWatchdog: ReturnType<typeof setTimeout> | undefined;
 let playFallback: (() => void) | undefined;
 const finish = () => {
+  if (playRetry) {
+    clearTimeout(playRetry);
+    playRetry = undefined;
+  }
   if (playWatchdog) {
     clearTimeout(playWatchdog);
     playWatchdog = undefined;
@@ -114,19 +121,51 @@ const finish = () => {
 
 function neuralPlayer() {
   if (!player) {
-    player = createAudioPlayer(null);
+    // keepAudioSessionActive: tránh expo-audio hẹn giờ 100ms tắt AVAudioSession sau pause()/hết câu, gây chập chờn khi bấm nghe lại ngay
+    player = createAudioPlayer(null, { keepAudioSessionActive: true, updateInterval: 100 });
     player.addListener("playbackStatusUpdate", (s) => {
       if (s.didJustFinish) finish();
+      else if (s.error && activeNeural) {
+        loadedUri = null;
+        const fb = playFallback;
+        playFallback = undefined;
+        if (fb) fb();
+        else finish();
+      }
     });
   }
   return player;
+}
+
+/** Chờ AVPlayerItem nạp xong từ đĩa trước khi gọi play() (file local thường chỉ mất ~5–30ms) */
+function waitLoaded(p: AudioPlayer, timeoutMs = 800): Promise<boolean> {
+  if (p.isLoaded) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    let settled = false;
+    const done = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      sub.remove();
+      resolve(ok);
+    };
+    const sub = p.addListener("playbackStatusUpdate", (s) => {
+      if (s.error) done(false);
+      else if (s.isLoaded) done(true);
+    });
+    const timer = setTimeout(() => done(p.isLoaded), timeoutMs);
+    if (p.isLoaded) done(true);
+  });
 }
 
 /** Dừng mọi tiếng đang đọc (neural + giọng máy) */
 async function halt() {
   player?.pause();
   finish();
-  await Speech.stop();
+  if (activeSpeech) {
+    activeSpeech = false;
+    await Speech.stop().catch(() => {});
+  }
 }
 
 /** Mỗi lần đọc / dừng tăng 1 → lần đọc đang chờ (await) mà đã bị dừng hoặc bị lần sau thay thì không phát nữa */
@@ -138,19 +177,27 @@ export async function speakGerman(text: string, opts: { slow?: boolean; speed?: 
   await halt();
   if (my !== gen) return opts.onEnd?.(); // như onStopped của câu bị dừng
   if (!cleaned) return opts.onEnd?.();
-  // Vẫn có tiếng khi gạt công tắc im lặng
-  await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false }).catch(() => {});
+  // Vẫn có tiếng khi gạt công tắc im lặng + kích hoạt AVAudioSession trước khi play() để không bị mất tiếng
+  await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false, interruptionMode: "mixWithOthers" }).catch(() => {});
+  await setIsAudioActiveAsync(true).catch(() => {});
+  if (my !== gen) return opts.onEnd?.();
 
   const speakDevice = async () => {
     const voice = opts.voice ?? (await germanVoices())[0]?.identifier;
     if (my !== gen) return opts.onEnd?.();
+    activeSpeech = true;
+    const done = () => {
+      activeSpeech = false;
+      opts.onEnd?.();
+    };
     Speech.speak(cleaned, {
       language: "de-DE",
       voice,
+      useApplicationAudioSession: true,
       rate: opts.slow ? SLOW_RATE : NORMAL_RATE * (opts.speed ?? 1),
-      onDone: opts.onEnd,
-      onStopped: opts.onEnd,
-      onError: opts.onEnd,
+      onDone: done,
+      onStopped: done,
+      onError: done,
     });
   };
 
@@ -161,32 +208,82 @@ export async function speakGerman(text: string, opts: { slow?: boolean; speed?: 
   if (file) {
     try {
       const p = neuralPlayer();
-      p.replace({ uri: file.uri });
+      if (loadedUri === file.uri && p.isLoaded) {
+        // Cùng file đang sẵn trong AVPlayer → tua về đầu thay vì replace() lại từ đầu
+        await p.seekTo(0, 0, 0);
+      } else {
+        loadedUri = file.uri;
+        p.replace({ uri: file.uri });
+        const ready = await waitLoaded(p);
+        if (my !== gen) return opts.onEnd?.();
+        if (!ready) {
+          loadedUri = null;
+          if (p.currentStatus.error) {
+            try { file.delete(); } catch {}
+          }
+          return await speakDevice();
+        }
+      }
+      if (my !== gen) return opts.onEnd?.();
       p.setPlaybackRate(opts.slow ? SLOW_NEURAL : (opts.speed ?? 1), "high");
       playing = opts.onEnd;
       activeNeural = true;
       playFallback = () => {
         if (my !== gen) return;
+        if (playRetry) {
+          clearTimeout(playRetry);
+          playRetry = undefined;
+        }
+        if (playWatchdog) {
+          clearTimeout(playWatchdog);
+          playWatchdog = undefined;
+        }
+        loadedUri = null;
         activeNeural = false;
         playing = undefined;
         try { file.delete(); } catch {}
         void speakDevice();
       };
-      // Nếu file mp3 lỗi / không bao giờ didJustFinish -> tránh kẹt nút loa, fallback sang giọng máy
+      p.play();
+      // Nếu WebView YouTube vừa dừng và ngắt nhẹ AVAudioSession ngay lúc bấm → kích hoạt lại và phát tiếp
+      playRetry = setTimeout(() => {
+        if (!p.playing && p.currentTime === 0 && activeNeural && my === gen && p.isLoaded) {
+          void setIsAudioActiveAsync(true)
+            .catch(() => {})
+            .then(() => {
+              if (!p.playing && p.currentTime === 0 && activeNeural && my === gen) p.play();
+            });
+        }
+      }, 220);
+      // Phòng hờ nếu quá 1.5s vẫn chưa phát được → chuyển sang giọng máy (chỉ xoá file nếu player báo lỗi giải mã)
       playWatchdog = setTimeout(() => {
         if (!p.playing && activeNeural && my === gen) {
-          const fb = playFallback;
+          if (p.currentTime > 0) {
+            finish();
+            return;
+          }
+          const hadError = !!p.currentStatus.error;
+          loadedUri = null;
+          activeNeural = false;
+          playing = undefined;
           playFallback = undefined;
-          fb?.();
+          if (hadError) {
+            try { file.delete(); } catch {}
+          }
+          void speakDevice();
         }
-      }, 2500);
-      p.play();
+      }, 1500);
       return;
     } catch {
+      if (playRetry) {
+        clearTimeout(playRetry);
+        playRetry = undefined;
+      }
       if (playWatchdog) {
         clearTimeout(playWatchdog);
         playWatchdog = undefined;
       }
+      loadedUri = null;
       playFallback = undefined;
       playing = undefined;
       activeNeural = false;
