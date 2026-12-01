@@ -30,7 +30,9 @@ async function Sheet({ params, searchParams }: P) {
   if (mode === "exam" && !user) {
     return (
       <ExamLoginGate
-        next="/lai-xe/de-mau"
+        next={`/lai-xe/de-mau/${num}`} // đăng nhập xong vào thẳng đề này
+        back="/lai-xe/de-mau"
+        backLabel="Đề mẫu"
         lead={`Đăng ký miễn phí để thi thử Đề mẫu ${num} hạng B (30 câu · bấm giờ như thi thật), chấm điểm lỗi và ôn lại câu sai.`}
         secondBenefit="Lưu kết quả từng đề mẫu và gom câu sai để ôn lại"
       />

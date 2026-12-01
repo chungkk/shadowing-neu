@@ -16,6 +16,7 @@ import { ImageLightbox } from "../quiz/ImageLightbox";
 import { ProgressBar } from "../quiz/QuizParts";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { useExamLeaveGuard } from "@/hooks/useExamLeaveGuard";
+import { useBackHref } from "@/hooks/useBackHref";
 import { Button, ButtonLink, IconButton, IconButtonLink } from "@/components/ui/Button";
 
 /**
@@ -37,6 +38,8 @@ type Props = {
   /** Chữ giữa thanh đầu (học) */
   title: string;
   backHref: string;
+  /** Trang được phép làm đích của nút ← khi người dùng vừa đi từ đó tới (xem useBackHref); không có thì luôn về backHref */
+  backFrom?: readonly string[];
   questions: DrivingQ[];
   /** Người đang đăng nhập (undefined = khách): tiến độ gửi lên tài khoản này, dữ liệu trên máy tách theo người */
   userId?: number;
@@ -53,10 +56,12 @@ type Props = {
 // Mặc định cố định (không tạo mảng / object mới mỗi lần render — dùng để so props đổi)
 const NO_STATS: Record<string, QuizStat> = {};
 const NO_MARKS: string[] = [];
+const NO_FROM: readonly string[] = [];
 
-export default function LidRunner({ mode, title, backHref, questions, userId, stats = NO_STATS, bookmarks = NO_MARKS, exam, review, resumeKey, modeLinks }: Props) {
+export default function LidRunner({ mode, title, backHref: defaultBack, backFrom = NO_FROM, questions, userId, stats = NO_STATS, bookmarks = NO_MARKS, exam, review, resumeKey, modeLinks }: Props) {
   const pathname = usePathname();
   const router = useRouter();
+  const backHref = useBackHref(defaultBack, backFrom);
   const [ask, confirmDialog] = useConfirm();
   const [rawIdx, setIdx] = useState(0);
   // Danh sách câu có thể ngắn lại khi trang được tải lại (vd. Ôn câu sai sau khi làm đúng) → giữ vị trí trong khoảng

@@ -25,17 +25,23 @@ export function Wappen({ code, className = "h-10 w-8" }: { code: string; classNa
 /** Khách mở trang làm bài thi: mời đăng nhập ngay (không phát đề, không chạy đồng hồ) */
 export function ExamLoginGate({
   next,
+  back = next,
+  backLabel = "Thi thử",
   lead = "Đăng ký miễn phí để làm bài thi thử 33 câu như thật, xem điểm và ôn lại câu sai sau mỗi lần thi.",
   secondBenefit = "Tự đánh dấu câu làm sai để ôn lại",
 }: {
+  /** Trang mở ra sau khi đăng nhập */
   next: string;
+  /** Đích của nút ← (mặc định = next) và chữ trên nút */
+  back?: string;
+  backLabel?: string;
   lead?: string;
   secondBenefit?: string;
 }) {
   return (
     <section className="card flex flex-col gap-5 sm:p-8">
-      <ButtonLink href={next} variant="ghost" size="sm" className="hit-44 -ml-2 self-start text-muted hover:text-foreground">
-        <ArrowLeft className="size-4" /> Thi thử
+      <ButtonLink href={back} variant="ghost" size="sm" className="hit-44 -ml-2 self-start text-muted hover:text-foreground">
+        <ArrowLeft className="size-4" /> {backLabel}
       </ButtonLink>
       <div className="flex items-center gap-4">
         <Mascot className="size-20 sm:size-24" />

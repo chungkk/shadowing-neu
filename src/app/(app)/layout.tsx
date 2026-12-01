@@ -15,6 +15,7 @@ import { siteJsonLd, serializeJsonLd } from "@/lib/seo";
 import { ADSENSE_CLIENT, SITE_URL } from "@/lib/site";
 import { DEFAULT_THEME, FORCE_DARK, SEASONAL_THEME, THEME_COLOR, THEME_INIT_SCRIPT, ZONE_INIT_SCRIPT } from "@/lib/theme";
 import ZoneSync from "@/components/ZoneSync";
+import { BackTracker } from "@/hooks/useBackHref";
 import "./globals.css";
 
 // Manrope: rõ nét, thân thiện chuẩn EdTech hiện đại, hỗ trợ đầy đủ dấu tiếng Việt và ký tự Đức (ä, ö, ü, ß)
@@ -95,6 +96,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <NoelAtmosphere />
         <Suspense>
           <ZoneSync />
+        </Suspense>
+        <Suspense>
+          <BackTracker />
         </Suspense>
         <Suspense fallback={<SidebarSkeleton />}>
           <SidebarWithUser />

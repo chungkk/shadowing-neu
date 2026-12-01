@@ -37,6 +37,7 @@ import { emitPoints } from "@/lib/points";
 import { prefetchGerman } from "@/lib/speak";
 import { useRecorder } from "@/hooks/useRecorder";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
+import { useBackHref } from "@/hooks/useBackHref";
 import YouTubePlayer, { type YouTubePlayState } from "./YouTubePlayer";
 import LevelBadge from "./LevelBadge";
 import DictationPanel, { type DictDraft } from "./DictationPanel";
@@ -228,12 +229,15 @@ function SentenceText({
   });
 }
 
+/** Các trang được coi là "danh sách" để nút ← của bài học quay về */
+const BACK_FROM = ["/tieng-duc", "/tieng-duc/kenh/", "/tieng-duc/trinh-do/", "/vocab/notebook"] as const;
+
 export default function ShadowPlayer({
   title,
   level,
   videoId,
   segments: rawSegments,
-  backHref = "/tieng-duc", // danh sách bài học (trang chủ "/" chỉ là trang giới thiệu)
+  backHref: defaultBack = "/tieng-duc", // danh sách bài học (trang chủ "/" chỉ là trang giới thiệu)
   loggedIn = false,
   sourceUrl = null,
   allowDictation = false,
@@ -253,6 +257,8 @@ export default function ShadowPlayer({
   backHref?: string;
   children?: ReactNode; // thông tin thêm hiển thị dưới video
 }) {
+  // ← về đúng danh sách vừa rời (trang kênh, trình độ, danh sách đang lọc, sổ tay từ); mở thẳng thì về danh sách bài học
+  const backHref = useBackHref(defaultBack, BACK_FROM);
   // Đọc cài đặt qua useSyncExternalStore: server và lần hydrate đầu dùng DEFAULTS, không lệch HTML
   const [stored, setStored] = useLocalStorage(SETTINGS_KEY, NO_SETTINGS);
   const settings = useMemo<Settings>(

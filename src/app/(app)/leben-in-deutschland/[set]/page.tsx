@@ -74,6 +74,7 @@ async function SetView({ params, searchParams }: P) {
       mode={mode}
       title={mode === "lesen" ? `${s.title} · Đọc lướt` : s.title}
       backHref="/leben-in-deutschland/chu-de"
+      backFrom={["/leben-in-deutschland", "/leben-in-deutschland/chu-de"]} // bộ câu của bang mở được từ cả trang chính LiD
       questions={await forClient(s.ids)}
       userId={user?.id}
       lang={lang}
