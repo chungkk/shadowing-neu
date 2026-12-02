@@ -62,8 +62,6 @@ export default function LidTab() {
         title="Leben in Deutschland"
         subtitle={L(`Bang: ${st.name} · ${pool.length} câu`, `Bundesland: ${st.name} · ${pool.length} Fragen`)}
         summary={all}
-        onSettings={() => router.push({ pathname: "/quiz/settings", params: { module: "lid" } })}
-        settingsLabel={L("Đổi bang và tuỳ chọn", "Bundesland und Optionen ändern")}
       />
 
       {!stateChosen && (

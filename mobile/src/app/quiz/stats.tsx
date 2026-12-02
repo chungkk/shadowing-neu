@@ -68,7 +68,8 @@ export default function QuizStatsScreen() {
         title={module === "lid" ? "Leben in Deutschland" : L(`Hạng ${prefs.cls}`, `Klasse ${prefs.cls}`)}
         subtitle={history.length ? L(`${history.length} bài thi · đậu ${passed}`, `${history.length} Prüfungen · ${passed} bestanden`) : L("Chưa có bài thi nào", "Noch keine Prüfung")}
         summary={all}
-        onSettings={() => router.push({ pathname: "/quiz/settings", params: { module } })}
+        // LiD: đổi bang chỉ ở tab Cài đặt → Học tập
+        onSettings={module === "lid" ? undefined : () => router.push({ pathname: "/quiz/settings", params: { module } })}
         settingsLabel={L("Cài đặt", "Einstellungen")}
       />
 
