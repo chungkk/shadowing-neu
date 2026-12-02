@@ -6,7 +6,7 @@ import { checkSlots, comboPoints, dictationWordCount, givenWordIndices, hintFor,
 import { emitPoints } from "@/lib/points";
 import { useIsTouchPhone, useKeyboardInset } from "@/hooks/useKeyboardInset";
 import Mascot from "./Mascot";
-import { Gem } from "./PointsBadge";
+import { ExpIcon } from "./PointsBadge";
 import { Button } from "@/components/ui/Button";
 
 type BoxState = WordState | "hint";
@@ -119,7 +119,7 @@ export default function DictationPanel({
   const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault(); // bấm nút không làm đóng bàn phím
   const composing = useRef(false); // đang ghép chữ (bộ gõ, dấu ä…): chưa chấm, chưa nhảy ô
   const revealedCount = result.words.filter((w) => w.state === "revealed").length; // số từ đã bấm xem
-  const hintCost = onHint ? `−${POINTS_HINT} kim cương` : "tính là lỗi";
+  const hintCost = onHint ? `−${POINTS_HINT} Exp` : "tính là lỗi";
 
   const breakStreak = () => {
     if (streak >= 2) setBrokeCombo(true);
@@ -263,12 +263,12 @@ export default function DictationPanel({
           {streak >= 2 && (
             <span
               key={streak}
-              title={`Chuỗi ${streak} từ đúng liên tiếp${onHint ? ` — từ đúng tiếp theo +${comboPoints(streak + 1)} kim cương` : ""} (sai hoặc xem từ sẽ về 0)`}
+              title={`Chuỗi ${streak} từ đúng liên tiếp${onHint ? ` — từ đúng tiếp theo +${comboPoints(streak + 1)} Exp` : ""} (sai hoặc xem từ sẽ về 0)`}
               className={`dict-combo shrink-0 ${streak >= 10 ? "dict-combo-max" : streak >= 5 ? "dict-combo-hot" : ""}`}
             >
               <Flame className="size-3.5 shrink-0" aria-hidden />
               {streak}
-              {onHint && comboPoints(streak) > 1 && <span className="inline-flex items-center gap-0.5">· +{comboPoints(streak)}<Gem className="size-3.5" /></span>}
+              {onHint && comboPoints(streak) > 1 && <span className="inline-flex items-center gap-0.5">· +{comboPoints(streak)}<ExpIcon className="size-3.5" /></span>}
             </span>
           )}
         </div>
@@ -402,7 +402,7 @@ export default function DictationPanel({
       <p className="text-xs text-muted">
         {gained > 0 && (
           <span className="badge badge-gem mr-1.5">
-            <Gem className="size-3.5" /> +{gained} kim cương{lastGain > 1 ? ` (combo +${lastGain})` : ""}
+            <ExpIcon className="size-3.5" /> +{gained} Exp{lastGain > 1 ? ` (combo +${lastGain})` : ""}
           </span>
         )}
         {brokeCombo && streak === 0 && (
@@ -460,7 +460,7 @@ export default function DictationPanel({
           </Button>
           <Button size="lg" className="flex-1 whitespace-nowrap pointer-coarse:hidden" onMouseDown={keepFocus} onClick={revealAll} title={`Hiện cả câu (mỗi từ chưa gõ đúng: ${hintCost})`}>
             <Eye className="size-4" /> Hiện tất cả
-            {onHint && <span className="text-xs font-normal opacity-80">(−{POINTS_HINT} <Gem className="inline-block size-3.5 align-[-2px]" />/từ)</span>}
+            {onHint && <span className="text-xs font-normal opacity-80">(−{POINTS_HINT} <ExpIcon className="inline-block size-3.5 align-[-2px]" />/từ)</span>}
           </Button>
           <Button
             size="lg"

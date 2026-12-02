@@ -312,7 +312,7 @@ async function LessonView({ params }: PageProps<"/tieng-duc/[slug]">) {
           <div className="surface flex flex-col gap-1.5 text-sm">
             {draft && <span className="badge badge-gold self-start">Bản nháp — chỉ admin xem được</span>}
             {own && (
-              <span className="badge badge-gem self-start whitespace-normal">Bài học riêng của bạn — chỉ bạn thấy · lưu tiến độ, không tính kim cương</span>
+              <span className="badge badge-gem self-start whitespace-normal">Bài học riêng của bạn — chỉ bạn thấy · lưu tiến độ, không tính Exp</span>
             )}
             {lesson.description && <p className="whitespace-pre-line text-muted">{lesson.description}</p>}
           </div>

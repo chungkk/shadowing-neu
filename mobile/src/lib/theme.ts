@@ -49,7 +49,7 @@ const LIGHT = {
   okSoft: "#ecfdf5",
   okText: "#15803d",
   phrase: "#0f766e", // cụm từ cố định AI tìm thấy
-  gem: "#059669", // kim cương ngọc lục bảo
+  gem: "#059669", // Exp ngọc lục bảo
   gemFill: "#059669",
   gemDark: "#047857",
   gemSoft: "#ecfdf5",

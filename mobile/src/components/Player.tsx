@@ -44,7 +44,7 @@ import { prefetchGerman } from "@/lib/speak";
 import { C, R, alpha, isDark, stageBg } from "@/lib/theme";
 import { DictationPanel, type DictDraft } from "./DictationPanel";
 import { Mascot } from "./Mascot";
-import { Gem, PointsPill } from "./Points";
+import { ExpIcon, PointsPill } from "./Points";
 import { Text } from "./Text";
 import { WordSheet } from "./WordSheet";
 import { Button, Label, Segmented } from "./ui";
@@ -1165,7 +1165,7 @@ export default function Player({
       )}
       {roundDone && roundPoints !== 0 && (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Gem size={22} />
+          <ExpIcon size={22} />
           <Text style={{ color: C.gem, fontSize: 15, fontWeight: "800" }}>{t("dict.roundPoints", { n: roundPoints > 0 ? `+${roundPoints}` : `−${-roundPoints}` })}</Text>
         </View>
       )}
@@ -1206,11 +1206,11 @@ export default function Player({
               <Text style={{ color: C.muted, fontSize: 12 }}>#{idx + 1}</Text>
               {pointIdx.has(idx) ? (
                 <View accessible accessibilityLabel={t("dict.scored")}>
-                  <Gem size={16} />
+                  <ExpIcon size={16} />
                 </View>
               ) : openPointIdx.has(idx) ? (
                 <View accessible accessibilityLabel={t("dict.scored")} style={{ opacity: 0.55 }}>
-                  <Gem size={16} />
+                  <ExpIcon size={16} />
                 </View>
               ) : null}
               <View style={{ flex: 1 }} />

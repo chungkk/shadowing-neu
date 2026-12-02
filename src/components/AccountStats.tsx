@@ -11,10 +11,10 @@ import {
   ChristmasVideoIcon as PlayCircle,
 } from "./FestiveIcons";
 import { clientApi } from "@/lib/client-api";
-import { Gem } from "./PointsBadge";
+import { ExpIcon } from "./PointsBadge";
 
 export type AccountStatsData = {
-  points: number; // tổng kim cương (điểm chính tả)
+  points: number; // tổng Exp (điểm chính tả)
   words: number; // số từ trong sổ (không tính câu ⭐)
   mastered: number; // từ đã thuộc
   due: number; // từ tới hạn ôn
@@ -62,7 +62,7 @@ function Tile({
 const fmt = (n: number) => n.toLocaleString("vi-VN");
 
 /**
- * Thành tích học tập trên trang Cài đặt: kim cương, chuỗi ngày, sổ từ, bài đã học, câu đã chép.
+ * Thành tích học tập trên trang Cài đặt: Exp, chuỗi ngày, sổ từ, bài đã học, câu đã chép.
  * Số không phụ thuộc múi giờ có sẵn từ server; "hôm nay" và chuỗi ngày tính theo giờ máy → tải thêm /stats.
  */
 export default function AccountStats({ stats }: { stats: AccountStatsData }) {
@@ -92,18 +92,18 @@ export default function AccountStats({ stats }: { stats: AccountStatsData }) {
           <Trophy className="size-5 shrink-0 text-muted" aria-hidden /> Thành tích học tập
         </h2>
         <p className="mt-1 text-sm leading-relaxed text-muted">
-          Mỗi từ chép chính tả đúng được +1 kim cương (chuỗi đúng liên tiếp thưởng tới +4/từ, sai sẽ reset chuỗi), mỗi lần bấm xem từ −2.
+          Mỗi từ chép chính tả đúng được +1 Exp (chuỗi đúng liên tiếp thưởng tới +4/từ, sai sẽ reset chuỗi), mỗi lần bấm xem từ −2.
         </p>
       </div>
 
       <div className="stats-gem">
         <span className="stats-gem-icon" aria-hidden>
-          <Gem className="size-8 sm:size-9" />
+          <ExpIcon className="size-8 sm:size-9" />
         </span>
         <div className="flex min-w-0 flex-1 flex-wrap items-end justify-between gap-x-4 gap-y-1">
           <p className="flex flex-col">
             <span className="font-display text-4xl leading-none font-extrabold tracking-[-0.03em] tabular-nums sm:text-5xl">{fmt(points)}</span>
-            <span className="mt-1 text-sm font-semibold">kim cương</span>
+            <span className="mt-1 text-sm font-semibold">Exp</span>
           </p>
           {!!today && (
             <span className="badge badge-gem bg-card">

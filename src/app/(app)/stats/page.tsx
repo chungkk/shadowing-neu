@@ -93,7 +93,7 @@ async function Stats() {
 export default function StatsPage() {
   return (
     <main className="page page-narrow">
-      <PageHeader sec="ink" compact icon={Trophy} title="Tiến độ & thành tích" sub="Tổng quan kim cương, chuỗi ngày ôn và lối tắt vào việc học tiếp theo." />
+      <PageHeader sec="ink" compact icon={Trophy} title="Tiến độ & thành tích" sub="Tổng quan Exp, chuỗi ngày ôn và lối tắt vào việc học tiếp theo." />
       <Suspense fallback={<SettingsSkeleton />}>
         <Stats />
       </Suspense>

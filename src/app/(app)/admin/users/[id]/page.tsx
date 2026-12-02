@@ -19,7 +19,7 @@ import {
 } from "@/lib/db";
 import { ListSkeleton } from "@/components/Skeleton";
 import Avatar from "@/components/Avatar";
-import { Gem } from "@/components/PointsBadge";
+import { ExpIcon } from "@/components/PointsBadge";
 import {
   ArrowLeft,
   BadgeCheck,
@@ -129,10 +129,10 @@ async function Detail({ params, searchParams }: PageProps<"/admin/users/[id]">) 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KpiCard
           tone="gem"
-          label="Kim cương"
+          label="Exp"
           value={
             <span className="inline-flex items-center gap-1.5 text-gem">
-              <Gem className="size-5" /> {stats.points.total.toLocaleString("vi-VN")}
+              <ExpIcon className="size-5" /> {stats.points.total.toLocaleString("vi-VN")}
             </span>
           }
           sub={

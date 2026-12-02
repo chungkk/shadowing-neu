@@ -2,7 +2,7 @@ import { router, Stack } from "expo-router";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/Text";
-import { Gem } from "@/components/Points";
+import { ExpIcon } from "@/components/Points";
 import { Button, ErrorText, styles } from "@/components/ui";
 import { api, type Rate, type Stats } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -205,7 +205,7 @@ export default function StatsScreen() {
             )}
             {s.points && (
               <Tile
-                icon={<Gem size={24} />}
+                icon={<ExpIcon size={24} />}
                 color={C.gem}
                 value={s.points.total.toLocaleString("vi-VN")}
                 label={`${t("stats.points")}${s.points.today ? ` · ${t("stats.pointsToday", { n: s.points.today > 0 ? `+${s.points.today}` : `−${-s.points.today}` })}` : ""}`}

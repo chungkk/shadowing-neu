@@ -43,7 +43,7 @@ import LevelBadge from "./LevelBadge";
 import DictationPanel, { type DictDraft } from "./DictationPanel";
 import Mascot from "./Mascot";
 import { GuestTrialNote, GuestWall, useGuestQuota } from "./GuestQuota";
-import { Gem } from "./PointsBadge";
+import { ExpIcon } from "./PointsBadge";
 import { SoundMark } from "./SoundBars";
 import WordPopup from "./WordPopup";
 import { Button, ButtonLink, IconButton, buttonVariants, iconButtonClass } from "@/components/ui/Button";
@@ -249,7 +249,7 @@ export default function ShadowPlayer({
   loggedIn?: boolean; // đã đăng nhập → tra từ, cụm từ, lưu từ / đánh dấu câu, đồng bộ tiến độ
   sourceUrl?: string | null; // trang hiện tại (/lesson/1), lưu kèm từ vựng để mở lại
   allowDictation?: boolean; // bài admin bật Chính tả; video tự dán chỉ Shadowing
-  earnPoints?: boolean; // false: bài riêng — chép chính tả không được / không mất kim cương
+  earnPoints?: boolean; // false: bài riêng — chép chính tả không được / không mất Exp
   videoId: string;
   segments: Segment[];
   backHref?: string;
@@ -1309,7 +1309,7 @@ export default function ShadowPlayer({
           area="shadow"
           quota={quota}
           extra={
-            allowDictation && earnPoints ? "tra từ, lưu tiến độ và nhận kim cương" : "tra từ và lưu tiến độ"
+            allowDictation && earnPoints ? "tra từ, lưu tiến độ và nhận Exp" : "tra từ và lưu tiến độ"
           }
         />
       )}
@@ -1534,7 +1534,7 @@ export default function ShadowPlayer({
             )}
             {roundDone && roundPoints !== 0 && (
               <p className="badge badge-gem gap-2 self-start py-1 pr-3 pl-1.5 text-sm">
-                <Gem className="size-5" /> {roundPoints > 0 ? `+${roundPoints}` : `−${-roundPoints}`} kim cương lượt này
+                <ExpIcon className="size-5" /> {roundPoints > 0 ? `+${roundPoints}` : `−${-roundPoints}`} Exp lượt này
               </p>
             )}
             <p className="text-sm text-muted">
@@ -1781,12 +1781,12 @@ export default function ShadowPlayer({
                       <span className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-ok-text">
                         <Check className="size-3.5" /> {dictDone[i].correct}/{dictDone[i].total}
                         {pointIdx.has(i) ? (
-                          <span title="Câu này đã được tính đủ kim cương">
-                            <Gem className="ml-1 size-4" />
+                          <span title="Câu này đã được tính đủ Exp">
+                            <ExpIcon className="ml-1 size-4" />
                           </span>
                         ) : openPointIdx.has(i) ? (
-                          <span title="Đã tính kim cương phần Điền từ — sang Dễ/Khó để nhận nốt">
-                            <Gem className="ml-1 size-4 opacity-55" />
+                          <span title="Đã tính Exp phần Điền từ — sang Dễ/Khó để nhận nốt">
+                            <ExpIcon className="ml-1 size-4 opacity-55" />
                           </span>
                         ) : null}
                       </span>

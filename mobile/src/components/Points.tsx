@@ -22,9 +22,9 @@ export function useReduceMotion() {
   return on;
 }
 
-/** Kim cương điểm — cùng hình với bản web (assets/images/gem.svg) */
-export function Gem({ size = 20 }: { size?: number }) {
-  return <Image source={require("@/assets/images/gem.svg")} style={{ width: size, height: size }} />;
+/** Biểu tượng Exp — cùng hình với bản web (assets/images/exp.svg) */
+export function ExpIcon({ size = 20 }: { size?: number }) {
+  return <Image source={require("@/assets/images/exp.svg")} style={{ width: size, height: size }} />;
 }
 
 const SPARKS = themed(() => Array.from({ length: 8 }, (_, k) => {
@@ -35,7 +35,7 @@ const SPARKS = themed(() => Array.from({ length: 8 }, (_, k) => {
 const POP_MS = 1100;
 
 /**
- * Huy hiệu tổng điểm. `earned` tăng (vừa được điểm) → kim cương nảy, tia lấp lánh, "+`gain`" bật lên ngay cạnh kim cương rồi mờ dần.
+ * Huy hiệu tổng điểm. `earned` tăng (vừa được điểm) → Exp nảy, tia lấp lánh, "+`gain`" bật lên ngay cạnh Exp rồi mờ dần.
  * Giảm chuyển động → chỉ "+`gain`" hiện rồi mờ.
  */
 export function PointsPill({ total, earned, gain = 0, onBand = false }: { total: number; earned: number; gain?: number; onBand?: boolean }) {
@@ -101,7 +101,7 @@ export function PointsPill({ total, earned, gain = 0, onBand = false }: { total:
       </Animated.Text>
       <View>
         <Animated.View style={{ transform: [{ scale }, { rotate }] }}>
-          <Gem size={20} />
+          <ExpIcon size={20} />
         </Animated.View>
         {!reduce && (
           <View pointerEvents="none" style={{ position: "absolute", left: "50%", top: "50%", width: 0, height: 0 }}>

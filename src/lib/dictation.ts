@@ -19,7 +19,7 @@ export function normalizeDictLevel(v: unknown, fallback: DictationLevel = "easy"
 export const POINTS_CORRECT = 1;
 export const POINTS_HINT = 2;
 
-/** Điểm kim cương cho từ đúng thứ `streak` liên tiếp (streak ≥ 1): 1–2 → +1, 3–4 → +2, 5–9 → +3, 10+ → +4 */
+/** Điểm Exp cho từ đúng thứ `streak` liên tiếp (streak ≥ 1): 1–2 → +1, 3–4 → +2, 5–9 → +3, 10+ → +4 */
 export function comboPoints(streak: number): number {
   if (streak >= 10) return 4;
   if (streak >= 5) return 3;

@@ -10,7 +10,7 @@ import { POINTS_CORRECT } from "./dictation";
 import { mergeIntoSentences } from "./subtitles";
 import { type LessonAccess, type LockInfo } from "./lesson-lock";
 
-/** Quyền học bài: mọi bài đã đăng đều mở tự do; kim cương chỉ tích điểm cho bảng xếp hạng */
+/** Quyền học bài: mọi bài đã đăng đều mở tự do; Exp chỉ tích điểm cho bảng xếp hạng */
 
 export type LockSettings = { enabled: boolean; free: number[] };
 
@@ -20,7 +20,7 @@ export function saveLockSettings(_s: LockSettings) {
   void _s;
 }
 
-/** Tổng số kim cương tối đa có thể kiếm được từ toàn bộ các bài đã đăng có bật Chính tả */
+/** Tổng số Exp tối đa có thể kiếm được từ toàn bộ các bài đã đăng có bật Chính tả */
 export function earnableFreePoints(): number {
   return listLessons()
     .filter((l) => l.dictation)
@@ -41,14 +41,14 @@ export function lessonsFor(userId: number | null) {
 
 /**
  * Câu idx (sau khi gộp, như màn học) của bài có bật Chính tả mà người này được xem — null = không có. Để server chấm lại trước khi cộng điểm.
- * Bài riêng (tự tạo) không tính kim cương xếp hạng để đảm bảo công bằng trên bảng xếp hạng.
+ * Bài riêng (tự tạo) không tính Exp xếp hạng để đảm bảo công bằng trên bảng xếp hạng.
  */
 export function dictationSentenceFor(user: User, lessonId: number, idx: number): string | null {
   const l = getLesson(lessonId);
   return l?.dictation && !l.ownerId && canViewLesson(user, l) ? (mergeIntoSentences(l.segments)[idx]?.text ?? null) : null;
 }
 
-/** Nguồn này có tính kim cương chính tả không (chỉ bài của site có bật Chính tả — bài riêng thì không) */
+/** Nguồn này có tính Exp chính tả không (chỉ bài của site có bật Chính tả — bài riêng thì không) */
 export function sourceEarnsPoints(source: string): boolean {
   const [, kind, id] = source.split("/");
   if (kind !== "lesson" || !/^\d+$/.test(id)) return false;

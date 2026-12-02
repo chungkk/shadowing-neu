@@ -23,7 +23,7 @@ import { deleteAccount, deleteAvatar, logoutOtherDevices, requestEmailChange, su
 import { logout } from "@/app/(app)/auth-actions";
 import { clientApi } from "@/lib/client-api";
 import Avatar from "./Avatar";
-import { Gem } from "./PointsBadge";
+import { ExpIcon } from "./PointsBadge";
 import { Button, ButtonLink } from "@/components/ui/Button";
 
 function Status({ state }: { state: FormResult }) {
@@ -397,7 +397,7 @@ function SectionNav({ ids }: { ids: string[] }) {
 }
 
 /**
- * Trang cài đặt: menu mục (trái) + các nhóm: Hồ sơ (ảnh, tên, kim cương) · Học tập (`learning`) · Tài khoản & bảo mật (tên, email, mật khẩu)
+ * Trang cài đặt: menu mục (trái) + các nhóm: Hồ sơ (ảnh, tên, Exp) · Học tập (`learning`) · Tài khoản & bảo mật (tên, email, mật khẩu)
  * · Thiết bị & dữ liệu (đăng xuất, xuất dữ liệu) · Xoá tài khoản
  */
 export default function SettingsForms({
@@ -408,7 +408,7 @@ export default function SettingsForms({
 }: {
   user: { id: number; name: string; email: string; admin: boolean; createdAt: string; avatarAt: number | null; hasPassword: boolean };
   fixedAdmin: boolean; // admin chính: email + mật khẩu lấy từ biến môi trường
-  points: number; // kim cương hiện có
+  points: number; // Exp hiện có
   learning?: ReactNode; // cài đặt luyện thi (hạng bằng lái) — các hàng trong nhóm Học tập
 }) {
   const { hasPassword } = user;
@@ -453,7 +453,7 @@ export default function SettingsForms({
       <SectionNav ids={ids} />
 
       <div className="flex min-w-0 flex-col gap-8">
-        {/* Hồ sơ: ảnh đại diện (bấm để đổi) + tên, email, vai trò + kim cương */}
+        {/* Hồ sơ: ảnh đại diện (bấm để đổi) + tên, email, vai trò + Exp */}
         <section id="ho-so" aria-label="Hồ sơ" className="card scroll-mt-24 flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:gap-6 sm:p-6">
           <div className="flex flex-col items-center gap-2 max-sm:self-center">
             <button
@@ -502,10 +502,10 @@ export default function SettingsForms({
             )}
           </div>
           <Link href="/stats" className="settings-gem card-link" title="Xem thống kê học tập">
-            <Gem className="size-7" />
+            <ExpIcon className="size-7" />
             <span className="flex flex-col leading-tight">
               <span className="font-display text-2xl font-extrabold tabular-nums">{fmt(points)}</span>
-              <span className="text-xs font-semibold">kim cương</span>
+              <span className="text-xs font-semibold">Exp</span>
             </span>
             <span className="ml-auto flex items-center gap-0.5 pl-1.5 text-xs font-bold">
               <BarChart3 className="size-3.5 sm:hidden" /> Thống kê <ChevronRight className="size-3.5" />
@@ -560,7 +560,7 @@ export default function SettingsForms({
             <Row
               icon={ShieldAlert}
               title="Xoá tài khoản"
-              desc="Xoá vĩnh viễn tài khoản, sổ từ vựng, tiến độ và kim cương. Không thể hoàn tác."
+              desc="Xoá vĩnh viễn tài khoản, sổ từ vựng, tiến độ và Exp. Không thể hoàn tác."
               wide
               action={
                 !confirmDelete && (

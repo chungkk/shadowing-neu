@@ -5,7 +5,7 @@ import { Text, TextInput } from "./Text";
 import { SymbolView } from "expo-symbols";
 import { checkSlots, comboPoints, dictationWordCount, givenWordIndices, hintFor, isOpenWord, nextOpenSlot, POINTS_HINT, slotForTyped, slotsFromInput, splitWords, type DictationLevel, type WordState } from "@shared/dictation";
 import { AnimatedMascot } from "./Mascot";
-import { Gem, useReduceMotion } from "./Points";
+import { ExpIcon, useReduceMotion } from "./Points";
 import { Button } from "./ui";
 import { C, STICKER, alpha, themed } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
@@ -442,7 +442,7 @@ export function DictationPanel({
             backgroundColor: alpha(C.gem, 0.15),
           }}
         >
-          <Gem size={16} />
+          <ExpIcon size={16} />
           <Text style={{ color: C.gem, fontWeight: "800", fontSize: 12 }}>{t("dict.point", { n: gained })}</Text>
         </View>
       )}

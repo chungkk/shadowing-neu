@@ -64,7 +64,7 @@ const body: Record<Locale, LegalSection[]> = {
                     list: [
                         'Deutsch: Vokabelheft mit Notizen und Beispielsätzen, markierte Sätze, Fortschritt je Lektion und Video, Diktat-Ergebnisse sowie Wiederholungsplan und -verlauf.',
                         'Führerschein-Theorie und Leben in Deutschland: beantwortete Fragen (richtig/falsch), Merkliste, Probeprüfungen und Einstellungen wie Führerscheinklasse oder Bundesland.',
-                        'Motivation: Punkte, Diamanten und Lernserie. Punkte und Diamanten haben keinen Geldwert.',
+                        'Motivation: Punkte, Exp und Lernserie. Punkte und Exp haben keinen Geldwert.',
                     ],
                 },
                 'Daraus erstellen wir die Erinnerungen in der Glocke (Website) und in der App. Tägliche Erinnerungen der App sind lokale Mitteilungen, die die App selbst auf Ihrem Gerät plant; einen Push-Dienst nutzen wir nicht.',
@@ -237,7 +237,7 @@ const body: Record<Locale, LegalSection[]> = {
                     list: [
                         'German: vocabulary book with notes and example sentences, starred sentences, progress per lesson and video, dictation results, and review schedule and history.',
                         'Driving theory and Leben in Deutschland: answered questions (right/wrong), saved questions, mock exams and settings such as licence class or federal state.',
-                        'Motivation: points, diamonds and learning streak. Points and diamonds have no monetary value.',
+                        'Motivation: points, Exp and learning streak. Points and Exp have no monetary value.',
                     ],
                 },
                 'We use this data for the reminders in the bell (website) and in the app. The app’s daily reminders are local notifications scheduled by the app on your device; we do not use a push service.',
@@ -410,7 +410,7 @@ const body: Record<Locale, LegalSection[]> = {
                     list: [
                         'Tiếng Đức: sổ từ vựng kèm ghi chú và câu ví dụ, câu đã đánh dấu, tiến độ từng bài học và video, kết quả chép chính tả, lịch và lịch sử ôn tập.',
                         'Lý thuyết lái xe và Leben in Deutschland: câu đã trả lời (đúng/sai), câu đã lưu, bài thi thử và cài đặt như hạng bằng lái hoặc bang.',
-                        'Động lực học: điểm, kim cương và chuỗi ngày học. Điểm và kim cương không có giá trị tiền tệ.',
+                        'Động lực học: điểm, Exp và chuỗi ngày học. Điểm và Exp không có giá trị tiền tệ.',
                     ],
                 },
                 'Từ dữ liệu này, chúng tôi tạo nhắc nhở ở biểu tượng chuông (trang web) và trong ứng dụng. Nhắc học hằng ngày của ứng dụng là thông báo cục bộ do ứng dụng tự lên lịch trên máy bạn; chúng tôi không dùng dịch vụ push.',

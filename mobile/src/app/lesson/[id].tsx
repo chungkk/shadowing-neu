@@ -7,7 +7,7 @@ import { Text } from "@/components/Text";
 import { Image } from "expo-image";
 import { LessonSheet } from "@/components/LessonSheet";
 import Player from "@/components/Player";
-import { Gem } from "@/components/Points";
+import { ExpIcon } from "@/components/Points";
 import { ActionSheetModal, Button, LevelBadge } from "@/components/ui";
 import { api, ApiError, thumb, type Lesson, type LessonSummary, type LockInfo } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -82,7 +82,7 @@ function LockedView({ lesson, lock, onUnlocked }: Locked & { onUnlocked: () => P
       ) : (
         <>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <Gem size={18} />
+            <ExpIcon size={18} />
             <Text style={{ flex: 1, color: C.muted, fontSize: 15, lineHeight: 21 }}>
               {t("lock.price", { price: fmt(lock.price), points: fmt(lock.points) })}
             </Text>

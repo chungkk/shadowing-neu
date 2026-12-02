@@ -8,7 +8,7 @@ import { getLeaderboard } from "@/lib/db";
 import Avatar from "@/components/Avatar";
 import { LoginLink } from "@/components/auth/LoginDialog";
 import Mascot from "@/components/Mascot";
-import { Gem } from "@/components/PointsBadge";
+import { ExpIcon } from "@/components/PointsBadge";
 import { LeaderboardSkeleton } from "@/components/Skeleton";
 import { ButtonLink, buttonVariants } from "@/components/ui/Button";
 
@@ -29,7 +29,7 @@ async function Board() {
             {me.rank === null ? (
               <>
                 <p className="text-lg leading-tight font-bold">Chưa có hạng</p>
-                <p className="mt-0.5 text-sm text-muted">Chép chính tả đúng để tích kim cương và lên bảng xếp hạng.</p>
+                <p className="mt-0.5 text-sm text-muted">Chép chính tả đúng để tích Exp và lên bảng xếp hạng.</p>
               </>
             ) : (
               <>
@@ -40,7 +40,7 @@ async function Board() {
           </div>
           <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
             <span className="badge badge-gem shrink-0 gap-1.5 px-3 py-1.5 text-sm tabular-nums max-sm:justify-center">
-              <Gem className="size-4" /> {fmt(me.total)}
+              <ExpIcon className="size-4" /> {fmt(me.total)}
             </span>
             {me.rank === null && (
               <ButtonLink href="/tieng-duc" variant="primary" size="sm" className="max-sm:flex-1">
@@ -56,7 +56,7 @@ async function Board() {
               Đăng nhập &amp; luyện chép chính tả để ghi tên lên bảng xếp hạng
             </p>
             <p className="mt-1 text-sm text-muted">
-              Tích kim cương qua từng câu tiếng Đức và đua Top cùng {players > 0 ? `${fmt(players)} học viên` : "cộng đồng HalloVN"}.
+              Tích Exp qua từng câu tiếng Đức và đua Top cùng {players > 0 ? `${fmt(players)} học viên` : "cộng đồng HalloVN"}.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
@@ -74,7 +74,7 @@ async function Board() {
         <div className="card empty">
           <Mascot className="size-16" />
           <p className="text-base font-semibold text-foreground">Chưa có ai trên bảng xếp hạng</p>
-          <p className="text-sm">Chép chính tả đúng để tích kim cương và trở thành người đầu tiên.</p>
+          <p className="text-sm">Chép chính tả đúng để tích Exp và trở thành người đầu tiên.</p>
           <ButtonLink href="/tieng-duc" variant="primary">
             Luyện chép chính tả ngay <ArrowRight className="size-4" />
           </ButtonLink>
@@ -96,7 +96,7 @@ async function Board() {
                   {mine && <span className="badge badge-accent ml-2 align-middle">Bạn</span>}
                 </span>
                 <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-gem tabular-nums">
-                  <Gem className="size-4" /> {fmt(r.total)}
+                  <ExpIcon className="size-4" /> {fmt(r.total)}
                 </span>
               </li>
             );
@@ -115,7 +115,7 @@ export default function LeaderboardPage() {
         icon={Trophy}
         compact
         title="Bảng xếp hạng"
-        sub="Xếp theo tổng kim cương từ luyện chép chính tả: đúng 1 từ +1, chuỗi đúng liên tiếp thưởng tới +4/từ, bấm xem từ −2."
+        sub="Xếp theo tổng Exp từ luyện chép chính tả: đúng 1 từ +1, chuỗi đúng liên tiếp thưởng tới +4/từ, bấm xem từ −2."
       />
       <Suspense fallback={<LeaderboardSkeleton />}>
         <Board />

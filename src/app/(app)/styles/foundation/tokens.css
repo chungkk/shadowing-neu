@@ -11,7 +11,7 @@
    · cam đất (coral)      = nhãn Leben in Deutschland, nút ghi âm
    · tím chàm (grape)     = trình độ C1–C2, cách Akkusativ
    · đỏ (red)             = SAI / xóa / lỗi / đang ghi âm
-   · ngọc bích (gem)      = kim cương kiếm từ học tập */
+   · ngọc bích (gem)      = Exp kiếm từ học tập */
 :root {
   color-scheme: light;
   /* Bề mặt & mực trung tính (Trắng – Đen) */
@@ -64,7 +64,7 @@
   --red-soft: #fef2f2;
   --red-400: #b91c1c;
   --red-300: #dc2626;
-  /* Kim cương & cụm từ */
+  /* Exp & cụm từ */
   --gem: #059669;
   --gem-dark: #047857;
   --gem-soft: #ecfdf5;
@@ -157,7 +157,7 @@
   --red-soft: #2a1215;
   --red-400: #f87171;
   --red-300: #fca5a5;
-  /* Kim cương & cụm từ */
+  /* Exp & cụm từ */
   --gem: #34d399;
   --gem-dark: #10b981;
   --gem-soft: #09261b;

@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, BarChart3, Gem, LogIn, RotateCcw, Star } from "lucide-react";
+import { ArrowLeft, BarChart3, LogIn, RotateCcw, Star } from "lucide-react";
+import { ExpIcon } from "./PointsBadge";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { LoginLink } from "./auth/LoginDialog";
 import Mascot from "./Mascot";
@@ -139,10 +140,10 @@ export function GuestWall({
           <li className="flex items-start gap-2.5">
             <Star className="mt-0.5 size-4 shrink-0 text-accent-text" /> Đánh dấu câu khó, ôn lại câu sai
           </li>
-          {/* Leben in Deutschland / Lái xe chưa tặng kim cương — không hứa điều chưa có */}
+          {/* Leben in Deutschland / Lái xe chưa tặng Exp — không hứa điều chưa có */}
           {area !== "lid" && area !== "fuehrerschein" && (
             <li className="flex items-start gap-2.5">
-              <Gem className="mt-0.5 size-4 shrink-0 text-gem" /> Nhận kim cương khi học, leo bảng xếp hạng
+              <ExpIcon className="mt-0.5 size-4 shrink-0" /> Nhận Exp khi học, leo bảng xếp hạng
             </li>
           )}
         </ul>

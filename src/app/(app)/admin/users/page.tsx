@@ -4,7 +4,7 @@ import { requireAdmin } from "@/lib/auth";
 import { adminListUsers, type AdminUserRow } from "@/lib/db";
 import { ListSkeleton } from "@/components/Skeleton";
 import Avatar from "@/components/Avatar";
-import { Gem } from "@/components/PointsBadge";
+import { ExpIcon } from "@/components/PointsBadge";
 import { ChevronRight, Search, Users as UsersIcon, X } from "lucide-react";
 import AdminPageHeader from "../_components/AdminPageHeader";
 import KpiCard from "../_components/KpiCard";
@@ -27,7 +27,7 @@ type FilterKey = keyof typeof FILTERS;
 const SORTS = {
   new: { label: "Mới đăng ký", cmp: (a, b) => sqlTime(b.createdAt) - sqlTime(a.createdAt) },
   active: { label: "Hoạt động gần đây", cmp: (a, b) => (b.lastActive ?? 0) - (a.lastActive ?? 0) },
-  points: { label: "Kim cương", cmp: (a, b) => b.points - a.points },
+  points: { label: "Exp", cmp: (a, b) => b.points - a.points },
   vocab: { label: "Số từ", cmp: (a, b) => b.vocab - a.vocab },
   name: { label: "Tên A–Z", cmp: (a, b) => a.name.localeCompare(b.name, "vi") },
 } satisfies Record<string, { label: string; cmp: (a: AdminUserRow, b: AdminUserRow) => number }>;
@@ -138,7 +138,7 @@ async function Users({ searchParams }: PageProps<"/admin/users">) {
                     <th className="px-4 py-2.5">Người dùng</th>
                     <th className="px-3 py-2.5">Trạng thái</th>
                     <th className="px-3 py-2.5">Hoạt động</th>
-                    <th className="px-3 py-2.5 text-right">Kim cương</th>
+                    <th className="px-3 py-2.5 text-right">Exp</th>
                     <th className="px-3 py-2.5">Tiến độ học</th>
                     <th className="px-4 py-2.5 text-right">Đăng ký</th>
                   </tr>
@@ -177,7 +177,7 @@ async function Users({ searchParams }: PageProps<"/admin/users">) {
                       </td>
                       <td className="px-3 py-3 text-right font-mono text-xs font-semibold text-gem whitespace-nowrap tabular-nums">
                         <span className="inline-flex items-center gap-1">
-                          <Gem className="size-3.5" /> {u.points.toLocaleString("vi-VN")}
+                          <ExpIcon className="size-3.5" /> {u.points.toLocaleString("vi-VN")}
                         </span>
                       </td>
                       <td className="px-3 py-3 font-mono text-xs text-muted whitespace-nowrap tabular-nums">
@@ -217,7 +217,7 @@ async function Users({ searchParams }: PageProps<"/admin/users">) {
                       <div className="flex flex-wrap gap-x-3 gap-y-0.5 font-mono text-xs tabular-nums">
                         <span className={u.lastActive ? "font-semibold" : "text-muted"}>{ago(u.lastActive, now)}</span>
                         <span className="inline-flex items-center gap-0.5 font-semibold text-gem">
-                          <Gem className="size-3.5" /> {u.points}
+                          <ExpIcon className="size-3.5" /> {u.points}
                         </span>
                         <span className="text-muted">{u.vocab} từ</span>
                         <span className="text-muted">{u.lessons} bài</span>

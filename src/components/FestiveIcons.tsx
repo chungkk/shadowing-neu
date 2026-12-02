@@ -507,7 +507,7 @@ export function ChristmasUsersIcon({ className = "size-5", strokeWidth = 1.85, .
   );
 }
 
-/** 34. Khoá bài & Kim cương — Ổ khoá gắn nơ quà đỏ */
+/** 34. Khoá bài & Exp — Ổ khoá gắn nơ quà đỏ */
 export function ChristmasLockIcon({ className = "size-5", strokeWidth = 1.85, ...p }: FestiveIconProps) {
   if (SEASONAL_THEME !== "noel") return <Lock className={className} strokeWidth={strokeWidth} aria-hidden {...p} />;
   return (

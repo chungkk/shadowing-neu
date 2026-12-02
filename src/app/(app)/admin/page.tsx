@@ -261,7 +261,7 @@ async function Overview() {
             {[
               { href: "/admin/new", label: "Tạo bài học YouTube mới", sub: "Dán link & lấy phụ đề tự động", icon: Plus },
               { href: "/admin/channels", label: "Duyệt video từ Kênh", sub: `${fmt(stats.lessons.channels)} kênh đã lưu`, icon: Tv },
-              { href: "/admin/access", label: "Kim cương & Xếp hạng", sub: "Mọi bài đều mở · tích điểm xếp hạng", icon: Lock },
+              { href: "/admin/access", label: "Exp & Xếp hạng", sub: "Mọi bài đều mở · tích điểm xếp hạng", icon: Lock },
               { href: "/admin/catalog", label: "Kho nội dung chuẩn", sub: "Lái xe · LiD · Từ vựng · Ngữ pháp", icon: BookOpenCheck },
             ].map((q) => (
               <Link

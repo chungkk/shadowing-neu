@@ -1392,7 +1392,7 @@ export function unlockedLessonIds(userId: number): Set<number> {
   );
 }
 
-/** Các bài người này đã trả để mở (kim cương hoặc lượt chọn) — bài bị ẩn sau đó vẫn học được */
+/** Các bài người này đã trả để mở (Exp hoặc lượt chọn) — bài bị ẩn sau đó vẫn học được */
 export function paidLessonIds(userId: number): Set<number> {
   return new Set(
     (conn().prepare("SELECT lesson_id FROM lesson_unlocks WHERE user_id = ? AND kind IN ('buy', 'pick')").all(userId) as { lesson_id: number }[]).map((r) => r.lesson_id),
@@ -1576,7 +1576,7 @@ export function resetProgress(userId: number, source: string, finished: boolean)
 export type Points = { total: number; today: number }; // today: điểm hôm nay (theo giờ máy người học) — có thể âm
 
 /**
- * Điểm = cộng của các câu đúng − điểm trừ khi xem từ (kim cương thuần tuý tích điểm cho bảng xếp hạng, không bị trừ khi mở/lưu bài).
+ * Điểm = cộng của các câu đúng − điểm trừ khi xem từ (Exp thuần tuý tích điểm cho bảng xếp hạng, không bị trừ khi mở/lưu bài).
  * tzOffset: phút, như Date.getTimezoneOffset() (VN = -420)
  */
 export function getPoints(userId: number, tzOffset = 0, now = Date.now()): Points {
@@ -1607,7 +1607,7 @@ export function getLeaderboard(userId: number, limit = 50): Leaderboard {
          SELECT user_id, SUM(pts) AS total FROM (
            SELECT user_id, pts FROM dict_points
            UNION ALL SELECT user_id, -n * pts FROM dict_hints
-         ) GROUP BY user_id -- xếp theo kim cương kiếm được: tiền mở bài không trừ hạng
+         ) GROUP BY user_id -- xếp theo Exp kiếm được: tiền mở bài không trừ hạng
        ) t JOIN users u ON u.id = t.user_id
        WHERE t.total > 0
        ORDER BY t.total DESC, u.id`,
@@ -1774,7 +1774,7 @@ const rate = (rows: { grade: string }[]): Rate => ({ n: rows.length, ok: rows.fi
 
 /**
  * Chuỗi ngày học (tính tới hôm nay, hoặc hôm qua nếu hôm nay chưa học) + hôm nay đã học chưa.
- * Ngày có học = ôn từ, học bộ từ hoặc chép chính tả được điểm — cùng nguồn với "+N kim cương" ở TodayStrip.
+ * Ngày có học = ôn từ, học bộ từ hoặc chép chính tả được điểm — cùng nguồn với "+N Exp" ở TodayStrip.
  * Lấy mọi ngày có học (không giới hạn 90 ngày) để chuỗi dài không bị cắt. Nhẹ hơn getStats — dùng cho chuông nhắc nhở.
  */
 export function streakInfo(userId: number, tzOffset: number, now = Date.now()): { streak: number; studiedToday: boolean } {
@@ -1815,7 +1815,7 @@ export function getStats(userId: number, tzOffset: number, now = Date.now()): St
   });
   // Chuỗi ngày: hôm nay chưa ôn thì vẫn giữ chuỗi tới hôm qua.
   // Lấy mọi ngày có học (không chỉ 90 ngày như trên) để chuỗi dài hơn 90 ngày không bị cắt.
-  // Ngày có học = ôn từ, học bộ từ hoặc chép chính tả được điểm — cùng nguồn với "+N kim cương" ở TodayStrip
+  // Ngày có học = ôn từ, học bộ từ hoặc chép chính tả được điểm — cùng nguồn với "+N Exp" ở TodayStrip
   const { streak, studiedToday } = streakInfo(userId, tzOffset, now);
 
   const words = listVocab(userId);
@@ -2056,7 +2056,7 @@ const LAST_ACTIVE_SQL = `(SELECT MAX(t) FROM (
 export type AdminUserRow = User & {
   providers: OAuthProvider[]; // đăng nhập bằng Google / Apple
   lastActive: number | null; // ms, null = chưa học gì
-  points: number; // kim cương hiện có (như huy hiệu)
+  points: number; // Exp hiện có (như huy hiệu)
   vocab: number; // số từ trong sổ
   lessons: number; // số bài / video đã học
   quiz: number; // số câu Lái xe + LiD đã trả lời
@@ -2164,7 +2164,7 @@ export function userFeedback(userId: number): { id: number; kind: FeedbackKind; 
   ).map((r) => ({ id: r.id, kind: r.kind, message: r.message, device: r.device, createdAt: r.created_at }));
 }
 
-/** Số bài đã mở khoá + kim cương đã trả */
+/** Số bài đã mở khoá + Exp đã trả */
 export function userUnlockSummary(userId: number): { count: number; spent: number } {
   return conn().prepare("SELECT COUNT(*) AS count, COALESCE(SUM(cost), 0) AS spent FROM lesson_unlocks WHERE user_id = ?").get(userId) as {
     count: number;

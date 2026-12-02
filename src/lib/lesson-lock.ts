@@ -1,5 +1,5 @@
 /**
- * Mọi bài học đã đăng đều mở tự do; kim cương chỉ dùng làm điểm tích luỹ trên bảng xếp hạng.
+ * Mọi bài học đã đăng đều mở tự do; Exp chỉ dùng làm điểm tích luỹ trên bảng xếp hạng.
  * Giữ các hằng số và kiểu dữ liệu để tương thích ngược với API và ứng dụng di động.
  */
 

@@ -5,7 +5,7 @@ import { pageMetadata } from '@/lib/company/seo';
 export const metadata: Metadata = pageMetadata({
     title: 'Häufige Fragen & Support',
     description:
-        'Antworten zu HalloVN: kostenloses Konto, Anmeldung mit Google oder Apple, Passwort vergessen, Gastzugang, Vokabelheft, Diamanten, Sprache und Konto löschen. Fehler melden und Kontakt.',
+        'Antworten zu HalloVN: kostenloses Konto, Anmeldung mit Google oder Apple, Passwort vergessen, Gastzugang, Vokabelheft, Exp, Sprache und Konto löschen. Fehler melden und Kontakt.',
     path: '/shadowing/support',
 });
 

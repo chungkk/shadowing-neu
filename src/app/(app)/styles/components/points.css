@@ -1,6 +1,6 @@
-/* THÀNH PHẦN · Hiệu ứng điểm & kim cương (PointsBadge, tia sáng .pt-* dùng cả ở DictationPanel). */
+/* THÀNH PHẦN · Hiệu ứng điểm & Exp (PointsBadge, tia sáng .pt-* dùng cả ở DictationPanel). */
 
-/* ───── Hiệu ứng điểm chính tả & kim cương ───── */
+/* ───── Hiệu ứng điểm chính tả & Exp ───── */
 .pt-burst {
   position: absolute;
   pointer-events: none;

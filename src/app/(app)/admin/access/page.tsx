@@ -11,7 +11,7 @@ import AdminPageHeader from "../_components/AdminPageHeader";
 import KpiCard from "../_components/KpiCard";
 import SectionCard from "../_components/SectionCard";
 import { ButtonLink } from "@/components/ui/Button";
-import { Gem } from "@/components/PointsBadge";
+import { ExpIcon } from "@/components/PointsBadge";
 
 const fmt = (n: number) => n.toLocaleString("vi-VN");
 
@@ -30,9 +30,9 @@ async function AccessContent() {
   return (
     <>
       <AdminPageHeader
-        crumbs={[{ label: "Vận hành & Hệ thống" }, { label: "Kim cương & Xếp hạng" }]}
-        title="Kim cương & Bảng xếp hạng"
-        description="Toàn bộ bài học đã đăng đều mở tự do. Kim cương chỉ dùng để tích điểm chính tả trên bảng xếp hạng."
+        crumbs={[{ label: "Vận hành & Hệ thống" }, { label: "Exp & Xếp hạng" }]}
+        title="Exp & Bảng xếp hạng"
+        description="Toàn bộ bài học đã đăng đều mở tự do. Exp chỉ dùng để tích điểm chính tả trên bảng xếp hạng."
         actions={
           <ButtonLink href="/leaderboard" size="sm">
             <Trophy className="size-4" aria-hidden /> Xem bảng xếp hạng
@@ -42,7 +42,7 @@ async function AccessContent() {
 
       <SectionCard
         title="Chế độ truy cập bài học"
-        description="Mọi bài học đã đăng đều mở tự do cho tất cả người học. Kim cương: đúng 1 từ +1, chuỗi đúng liên tiếp thưởng tới +4/từ (3–4: +2, 5–9: +3, 10+: +4), sai hoặc bấm xem từ (−2) sẽ reset chuỗi."
+        description="Mọi bài học đã đăng đều mở tự do cho tất cả người học. Exp: đúng 1 từ +1, chuỗi đúng liên tiếp thưởng tới +4/từ (3–4: +2, 5–9: +3, 10+: +4), sai hoặc bấm xem từ (−2) sẽ reset chuỗi."
       >
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="badge badge-ok gap-1.5">
@@ -53,15 +53,15 @@ async function AccessContent() {
       </SectionCard>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiCard tone="gem" label="Tổng kim cương cơ bản thư viện" value={earnable} sub={`Từ ${fmt(dictLessons)} bài bật Dictation`} icon={<Coins className="size-4" aria-hidden />} />
+        <KpiCard tone="gem" label="Tổng Exp cơ bản thư viện" value={earnable} sub={`Từ ${fmt(dictLessons)} bài bật Dictation`} icon={<Coins className="size-4" aria-hidden />} />
         <KpiCard tone="de" label="Học viên có hạng" value={board.players} sub="Có điểm chính tả > 0" icon={<Users className="size-4" aria-hidden />} href="/leaderboard" />
         <KpiCard tone="ink" label="Dẫn đầu hiện tại" value={board.top[0]?.total ?? 0} sub={board.top[0] ? board.top[0].name : "Chưa có ai"} icon={<Trophy className="size-4" aria-hidden />} href="/leaderboard" />
         <KpiCard tone="laixe" label="Bài riêng tự tạo" value={stats.own} sub="Không tính điểm xếp hạng" icon={<Sparkles className="size-4" aria-hidden />} href="/admin/lessons?tab=own" />
       </div>
 
       <SectionCard
-        title="Điểm kim cương cơ bản theo từng bài học (chưa tính thưởng combo)"
-        description={`Tổng cộng ${fmt(lessons.length)} bài đã đăng, sắp xếp theo lượng kim cương cơ bản từ cao xuống thấp.`}
+        title="Exp cơ bản theo từng bài học (chưa tính thưởng combo)"
+        description={`Tổng cộng ${fmt(lessons.length)} bài đã đăng, sắp xếp theo lượng Exp cơ bản từ cao xuống thấp.`}
         aside={
           <Link href="/admin/lessons" className="text-xs font-semibold text-link hover:underline">
             Về danh sách bài học →
@@ -86,9 +86,9 @@ async function AccessContent() {
                     </div>
                   </div>
                   {l.dictation ? (
-                    <span className="badge badge-gem font-mono tabular-nums">+{fmt(pts)} <Gem className="size-3.5" /></span>
+                    <span className="badge badge-gem font-mono tabular-nums">+{fmt(pts)} <ExpIcon className="size-3.5" /></span>
                   ) : (
-                    <span className="badge badge-muted">Tắt Dictation (0 kim cương)</span>
+                    <span className="badge badge-muted">Tắt Dictation (0 Exp)</span>
                   )}
                 </li>
               );

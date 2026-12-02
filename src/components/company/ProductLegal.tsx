@@ -37,7 +37,7 @@ const COPY = {
         hubIntro: 'Hilfe zu HalloVN – Deutschlernen, Grammatik, Vokabeln, Führerscheintheorie und Leben in Deutschland.',
         quick: 'Schnelle Hilfe',
         quickLinks: [
-            { href: '/shadowing/support', label: 'Häufige Fragen zu HalloVN', desc: 'Konto, Gastzugang, Vokabelheft, Diamanten, Sprache und mehr' },
+            { href: '/shadowing/support', label: 'Häufige Fragen zu HalloVN', desc: 'Konto, Gastzugang, Vokabelheft, Exp, Sprache und mehr' },
             { href: '/forgot-password', label: 'Passwort vergessen', desc: 'Code per E-Mail anfordern und neues Passwort setzen' },
             { href: '/settings', label: 'Kontoeinstellungen', desc: 'E-Mail, Passwort, Datenkopie und Konto löschen (nach Anmeldung)' },
             { href: '/shadowing/privacy', label: 'Datenschutz bei HalloVN', desc: 'Welche Daten gespeichert werden und Ihre Rechte' },
@@ -66,7 +66,7 @@ const COPY = {
         hubIntro: 'Help with HalloVN – learning German, grammar, vocabulary, driving theory and Leben in Deutschland.',
         quick: 'Quick help',
         quickLinks: [
-            { href: '/shadowing/support', label: 'HalloVN FAQ', desc: 'Account, guest access, vocabulary book, diamonds, language and more' },
+            { href: '/shadowing/support', label: 'HalloVN FAQ', desc: 'Account, guest access, vocabulary book, Exp, language and more' },
             { href: '/forgot-password', label: 'Forgot password', desc: 'Get a code by email and set a new password' },
             { href: '/settings', label: 'Account settings', desc: 'Email, password, data copy and account deletion (after signing in)' },
             { href: '/shadowing/privacy', label: 'HalloVN privacy', desc: 'What data is stored and your rights' },
@@ -95,7 +95,7 @@ const COPY = {
         hubIntro: 'Hỗ trợ cho HalloVN – học tiếng Đức, ngữ pháp, từ vựng, ôn lý thuyết lái xe và Leben in Deutschland.',
         quick: 'Trợ giúp nhanh',
         quickLinks: [
-            { href: '/shadowing/support', label: 'Câu hỏi thường gặp về HalloVN', desc: 'Tài khoản, học thử khi chưa đăng nhập, sổ từ, kim cương, ngôn ngữ…' },
+            { href: '/shadowing/support', label: 'Câu hỏi thường gặp về HalloVN', desc: 'Tài khoản, học thử khi chưa đăng nhập, sổ từ, Exp, ngôn ngữ…' },
             { href: '/forgot-password', label: 'Quên mật khẩu', desc: 'Nhận mã qua email và đặt mật khẩu mới' },
             { href: '/settings', label: 'Cài đặt tài khoản', desc: 'Email, mật khẩu, bản sao dữ liệu và xoá tài khoản (sau khi đăng nhập)' },
             { href: '/shadowing/privacy', label: 'Bảo mật tại HalloVN', desc: 'Dữ liệu nào được lưu và quyền của bạn' },

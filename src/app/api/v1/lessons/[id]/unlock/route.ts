@@ -3,8 +3,8 @@ import { unlockLesson } from "@/lib/access";
 import { apiUser, body, fail } from "@/lib/api";
 
 /**
- * POST { expected?: "pick" | "buy" } → mở khoá bài: dùng 1 lượt chọn miễn phí, hết lượt thì trừ kim cương (lib/lesson-lock.ts).
- * → { kind: "pick" | "buy" | null (đã mở sẵn), lock } · 402 không đủ kim cương · 409 expected = "pick" mà đã hết lượt (không trừ gì)
+ * POST { expected?: "pick" | "buy" } → mở khoá bài: dùng 1 lượt chọn miễn phí, hết lượt thì trừ Exp (lib/lesson-lock.ts).
+ * → { kind: "pick" | "buy" | null (đã mở sẵn), lock } · 402 không đủ Exp · 409 expected = "pick" mà đã hết lượt (không trừ gì)
  */
 export async function POST(req: NextRequest, ctx: RouteContext<"/api/v1/lessons/[id]/unlock">) {
   const user = await apiUser();

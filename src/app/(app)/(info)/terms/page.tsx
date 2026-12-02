@@ -28,7 +28,7 @@ const de = (
             wir können das Angebot jederzeit ändern, erweitern oder einschränken.
         </p>
         <p>
-            Punkte, Diamanten, Ranglisten und ähnliche Spielelemente dienen allein der Motivation. Sie haben keinen Geldwert, können nicht
+            Punkte, Exp, Ranglisten und ähnliche Spielelemente dienen allein der Motivation. Sie haben keinen Geldwert, können nicht
             gekauft, verkauft oder ausgezahlt werden und begründen keinen Anspruch.
         </p>
 
@@ -133,7 +133,7 @@ const en = (
             restrict the service at any time.
         </p>
         <p>
-            Points, diamonds, leaderboards and similar game elements are for motivation only. They have no monetary value, cannot be bought,
+            Points, Exp, leaderboards and similar game elements are for motivation only. They have no monetary value, cannot be bought,
             sold or paid out, and do not give rise to any claim.
         </p>
 
@@ -237,7 +237,7 @@ const vi = (
             có quyền yêu cầu một nội dung hay tính năng cụ thể; chúng tôi có thể thay đổi, mở rộng hoặc thu hẹp dịch vụ bất cứ lúc nào.
         </p>
         <p>
-            Điểm, kim cương, bảng xếp hạng và các yếu tố trò chơi tương tự chỉ nhằm tạo động lực. Chúng không có giá trị tiền tệ, không thể
+            Điểm, Exp, bảng xếp hạng và các yếu tố trò chơi tương tự chỉ nhằm tạo động lực. Chúng không có giá trị tiền tệ, không thể
             mua, bán hay quy đổi thành tiền và không làm phát sinh bất kỳ quyền yêu cầu nào.
         </p>
 

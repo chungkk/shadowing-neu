@@ -23,7 +23,7 @@ Một tài khoản, miễn phí, viết cho người Việt: học tiếng Đứ
 - Tiếng Đức: danh sách video theo trình độ, màn học shadowing (transcript, ghi âm, chính tả), sổ từ vựng, bộ thẻ từ, ôn từ, nói (Sprechen).
 - Lái xe: học theo chương/hạng, câu sai, đánh dấu, đề mẫu, thi thử 30 câu (màn làm bài mô phỏng phần mềm thi thật), thống kê.
 - Leben in Deutschland: chọn bang, chủ đề, thi thử 33 câu, câu sai, đánh dấu, thống kê.
-- Bảng xếp hạng, kim cương chỉ kiếm từ học.
+- Bảng xếp hạng, Exp chỉ kiếm từ học.
 - Tài khoản, cài đặt, thống kê; khu admin (bài học, transcript, người dùng, góp ý); các trang thông tin/pháp lý.
 - App mobile React Native riêng trong mobile/ (không thuộc phạm vi web).
 

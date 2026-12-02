@@ -29,7 +29,7 @@ Thay thế cặp `LIGHT` và `DARK` hiện tại của hệ *"Nhãn vở"* bằn
 | `grape` / `grapeDark` / `grapeSoft` / `grapeText` | `#6a4ae0` / `#4f33bd` / `#efeaff` / `#5236c4` | `#4f46e5` / `#4338ca` / `#eef2ff` / `#4338ca` | Khu **Trò chơi** |
 | `ok` / `okSoft` / `okText` | `#1a7f45` / `#e3f5ea` / `#136136` | `#16a34a` / `#f0fdf4` / `#15803d` | **Chỉ dùng cho Đúng / Hoàn thành / Đậu** |
 | `red` / `redText` / `redSoft` | `#d92d35` / `#c4242b` / `#fde7e7` | `#dc2626` / `#b91c1c` / `#fef2f2` | Sai / Xóa / Đang ghi âm |
-| `gem` / `gemFill` / `gemDark` / `gemSoft` / `phrase` | `#0b7aa6` / `#075a7b` / `#e1f3fa` | `#0284c7` / `#0284c7` / `#0369a1` / `#f0f9ff` / `#0284c7` | Kim cương & cụm từ |
+| `gem` / `gemFill` / `gemDark` / `gemSoft` / `phrase` | `#0b7aa6` / `#075a7b` / `#e1f3fa` | `#0284c7` / `#0284c7` / `#0369a1` / `#f0f9ff` / `#0284c7` | Exp & cụm từ |
 | `aqua` / `candy` / `sun` / `leaf` | `#b9ccff` / `#ffb4a8` / `#ffe08a` / `#a6e6be` | `#dbeafe` / `#ffedd5` / `#fef3c7` / `#dcfce7` | Bước học transcript |
 
 ### Dark Palette (`DARK`)

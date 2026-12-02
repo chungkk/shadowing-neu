@@ -25,7 +25,7 @@ export function Wordmark({ size = 20, onBand = false, accentColor }: { size?: nu
   );
 }
 
-/** Thanh trên cùng các tab (.site-header.on-band): dải màu khu vực + linh vật + HalloVN · kim cương · chuông · sáng/tối */
+/** Thanh trên cùng các tab (.site-header.on-band): dải màu khu vực + linh vật + HalloVN · Exp · chuông · sáng/tối */
 export function BrandBar({ zone = "default" }: { zone?: BandZone }) {
   const { top } = useSafeAreaInsets();
   const [focused, setFocused] = useState(false);

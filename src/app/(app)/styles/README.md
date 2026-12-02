@@ -25,7 +25,7 @@ styles/
 │   ├── overlay.css        .dialog .popover .menu-*
 │   ├── feedback.css       .toast-* .alert-*
 │   ├── data.css           .table .progress .stat .empty .skeleton kbd
-│   ├── points.css         hiệu ứng điểm/kim cương .pt-* .points-*
+│   ├── points.css         hiệu ứng điểm/Exp .pt-* .points-*
 │   └── mascot.css         linh vật .mascot-*
 ├── motion/animations.css  keyframes dùng chung, .rise-in .sheet-* .shake .page-loader
 ├── layout/shell.css       khung trang: lề thanh chia sẻ, ẩn bottom-nav ở màn học/thi

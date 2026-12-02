@@ -4,7 +4,7 @@ import { Image } from "expo-image";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/Text";
-import { Gem } from "@/components/Points";
+import { ExpIcon } from "@/components/Points";
 import { Button, ErrorText, styles } from "@/components/ui";
 import { api, avatarSource, type Leaderboard, type LeaderboardEntry } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -54,7 +54,7 @@ function BoardRow({ r, first, mine, url }: { r: LeaderboardEntry; first: boolean
         {r.name}
         {mine && <Text style={{ color: C.accentText }}> ({t("board.you")})</Text>}
       </Text>
-      <Gem size={18} />
+      <ExpIcon size={18} />
       <Text style={{ color: C.gem, fontSize: 15, fontWeight: "800", fontVariant: ["tabular-nums"] }}>{fmt(r.total)}</Text>
     </View>
   );
@@ -126,7 +126,7 @@ export default function LeaderboardScreen() {
                       </Text>
                     )}
                   </View>
-                  <Gem size={22} />
+                  <ExpIcon size={22} />
                   <Text style={{ color: C.gem, fontSize: 18, fontWeight: "800", fontVariant: ["tabular-nums"] }}>{fmt(board.me.total)}</Text>
                 </View>
                 {board.me.rank === null && <Button title={t("board.startCta")} variant="primary" onPress={() => router.push("/")} />}
