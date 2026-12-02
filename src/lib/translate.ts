@@ -1164,7 +1164,9 @@ export async function chatJson<T>(
       if (valid(parsed)) return { ...parsed, provider: p.name };
       throw new Error(`${p.name}: trả về sai định dạng`);
     } catch (e) {
-      console.error("[chatJson]", (e as Error).message);
+      console.error("[chatJson]", p.name, (e as Error).message);
+      // Quá giờ = model đang nghẽn → tạm nghỉ 60s như lỗi 503, lượt sau không phải chờ lại
+      if (timeoutSig.aborted && !opts.signal?.aborted) markProviderFailure(p, 503);
       if (opts.signal?.aborted) break;
     }
   }

@@ -5,7 +5,7 @@ import { chatJson } from "./translate";
 
 /**
  * Dịch nghĩa 1 từ tiếng Đức theo ngữ cảnh câu, bằng lời nói hằng ngày (tiếng Việt / Anh / Đức đơn giản — theo giao diện app).
- * Chỉ dùng Groq và Gemini, luân phiên đều: model lớn trước (nghĩa chuẩn, sát), model nhỏ dự phòng khi cái trước lỗi.
+ * Chỉ dùng Groq và Gemini, luân phiên đều: Groq 120b ↔ Gemini Flash-Lite, Groq 20b dự phòng. Chờ mỗi model tối đa 4s (chi tiết 12s).
  * Kết quả lưu trong kho bản dịch (bảng translations, khoá "wordm:<lang>:…") → mỗi từ trong mỗi câu chỉ hỏi AI 1 lần.
  */
 
@@ -38,7 +38,7 @@ export async function translateWord(word: string, sentence: string, lang: WordLa
   const cached = getTranslations([key]).get(key);
   if (cached) return { word, meaning: cached };
 
-  const { meaning, provider } = await chatJson(prompt(lang), { word, sentence }, isMeaning, { prefer: "groq-gemini" });
+  const { meaning, provider } = await chatJson(prompt(lang), { word, sentence }, isMeaning, { prefer: "groq-gemini", timeoutMs: 4_000 });
   const m = meaning.trim();
   saveTranslations([{ key, text: `${word} | ${sentence}`, translation: m, provider }]);
   return { word, meaning: m };
@@ -117,7 +117,7 @@ export async function wordDetail(word: string, sentence: string, lang: WordLang)
       }
     } catch {}
   }
-  const { provider, ...r } = await chatJson(detailPrompt(lang), { word, sentence }, isDetail, { prefer: "groq-gemini" });
+  const { provider, ...r } = await chatJson(detailPrompt(lang), { word, sentence }, isDetail, { prefer: "groq-gemini", timeoutMs: 12_000 });
   const d: WordDetail = {
     lemma: r.lemma.trim(),
     ipa: txt((r as Record<string, unknown>).ipa).slice(0, 120),

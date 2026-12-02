@@ -484,7 +484,7 @@ export function nextTranslateProviders(env: EnvLike = process.env, now = Date.no
 
 /**
  * Danh sách nhà cung cấp cho `chatJson` (từ điển, chi tiết từ, danh từ, cụm từ cố định):
- * - prefer "groq-gemini": chỉ Groq ↔ Gemini, tầng lớn luân phiên đều → tầng nhỏ (bấm vào từ)
+ * - prefer "groq-gemini": chỉ Groq ↔ Gemini: Groq 120b ↔ Gemini Flash-Lite luân phiên đều → Groq 20b (bấm vào từ, ưu tiên nhanh)
  * - prefer "large":  tầng lớn luân phiên đều → OpenAI → tầng nhỏ luân phiên đều
  * - mặc định:        tầng nhỏ luân phiên đều → tầng lớn luân phiên đều → OpenAI
  */
@@ -505,7 +505,8 @@ export function nextChatJsonProviders(
   const groqSmallModel = env.TRANSLATE_MODEL ?? DEFAULT_GROQ_SMALL_MODEL;
   const groqLargeModel = env.TRANSLATE_RETRY_MODEL ?? DEFAULT_GROQ_LARGE_MODEL;
   const geminiSmallModel = env.GEMINI_TRANSLATE_MODEL ?? DEFAULT_GEMINI_SMALL_MODEL;
-  const geminiLargeModel = env.GEMINI_RETRY_MODEL ?? DEFAULT_GEMINI_LARGE_MODEL;
+  // Bấm vào từ cần nhanh: Gemini dùng Flash-Lite ngay ở lượt đầu (Flash lớn hay nghẽn / treo)
+  const geminiLargeModel = only ? geminiSmallModel : (env.GEMINI_RETRY_MODEL ?? DEFAULT_GEMINI_LARGE_MODEL);
   const cfSmallModel = env.CLOUDFLARE_TRANSLATE_MODEL ?? DEFAULT_CLOUDFLARE_SMALL_MODEL;
   const cfLargeModel = env.CLOUDFLARE_RETRY_MODEL ?? DEFAULT_CLOUDFLARE_LARGE_MODEL;
   const openaiModel = env.OPENAI_TRANSLATE_MODEL ?? DEFAULT_OPENAI_MODEL;

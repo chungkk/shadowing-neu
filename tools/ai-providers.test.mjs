@@ -95,17 +95,15 @@ test("nextChatJsonProviders respects prefer=groq-gemini and prefer=large with 50
     f1.map((p) => p.name),
     [
       `groq:${DEFAULT_GROQ_LARGE_MODEL}`,
-      `gemini:${DEFAULT_GEMINI_LARGE_MODEL}`,
-      `groq:${DEFAULT_GROQ_SMALL_MODEL}`,
       `gemini:${DEFAULT_GEMINI_SMALL_MODEL}`,
+      `groq:${DEFAULT_GROQ_SMALL_MODEL}`,
     ],
   );
   assert.deepEqual(
     f2.map((p) => p.name),
     [
-      `gemini:${DEFAULT_GEMINI_LARGE_MODEL}`,
-      `groq:${DEFAULT_GROQ_LARGE_MODEL}`,
       `gemini:${DEFAULT_GEMINI_SMALL_MODEL}`,
+      `groq:${DEFAULT_GROQ_LARGE_MODEL}`,
       `groq:${DEFAULT_GROQ_SMALL_MODEL}`,
     ],
   );
