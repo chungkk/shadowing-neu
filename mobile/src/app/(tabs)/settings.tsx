@@ -9,6 +9,7 @@ import {
   ActionSheetIOS,
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
   LayoutAnimation,
   Linking,
   Platform,
@@ -1040,20 +1041,22 @@ export default function SettingsScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={[]}>
       <BrandBar />
-      <ScrollView
-        style={{ flex: 1 }}
-        automaticallyAdjustKeyboardInsets
-        contentContainerStyle={{
-          width: "100%",
-          maxWidth: FORM_MAX,
-          alignSelf: "center",
-          padding: 16,
-          paddingTop: tablet ? 40 : 16,
-          gap: 24,
-          paddingBottom: 120, // chừa chỗ cho thanh tab nổi
-        }}
-        keyboardShouldPersistTaps="handled"
-      >
+      {/* iOS: ScrollView tự chừa bàn phím; Android không hỗ trợ automaticallyAdjustKeyboardInsets nên cần padding */}
+      <KeyboardAvoidingView behavior="padding" enabled={Platform.OS === "android"} style={{ flex: 1 }}>
+        <ScrollView
+          style={{ flex: 1 }}
+          automaticallyAdjustKeyboardInsets
+          contentContainerStyle={{
+            width: "100%",
+            maxWidth: FORM_MAX,
+            alignSelf: "center",
+            padding: 16,
+            paddingTop: tablet ? 40 : 16,
+            gap: 24,
+            paddingBottom: 120, // chừa chỗ cho thanh tab nổi
+          }}
+          keyboardShouldPersistTaps="handled"
+        >
           <Text style={styles.h1}>{t("tabs.settings")}</Text>
           {ready && (
             <Section>
@@ -1105,6 +1108,7 @@ export default function SettingsScreen() {
             )}
           </View>
         </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

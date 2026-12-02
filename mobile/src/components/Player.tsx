@@ -20,7 +20,6 @@ import {
   KeyboardAvoidingView,
   Linking,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -1349,7 +1348,10 @@ export default function Player({
         }}
         onError={onYtError}
         onChangeState={(s: PLAYER_STATES) => {
-          if (s === PLAYER_STATES.PLAYING) setPlaying(true);
+          if (s === PLAYER_STATES.PLAYING) {
+            setYtErrState(null); // phát lại được → bỏ lớp báo lỗi
+            setPlaying(true);
+          }
           else if (s === PLAYER_STATES.PAUSED) setPlaying(false);
           else if (s === PLAYER_STATES.ENDED) onSegmentEnd();
         }}
@@ -1556,12 +1558,7 @@ export default function Player({
           headerRight: headerRight ? () => headerRight : undefined,
         }}
       />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        keyboardVerticalOffset={headerHeight}
-        enabled={!split}
-        style={{ flex: 1, flexDirection: split ? "row" : "column" }}
-      >
+      <KeyboardAvoidingView behavior="padding" enabled={!split} style={{ flex: 1, flexDirection: split ? "row" : "column" }}>
         <View style={split ? { width: videoWidth, borderRightWidth: 1, borderRightColor: C.border } : { flex: 1 }}>
           {topBanner}
           {video}

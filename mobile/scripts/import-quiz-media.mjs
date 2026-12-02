@@ -53,7 +53,9 @@ const lidPaths = new Set();
 for (const q of [...lidData.general, ...Object.values(lidData.state).flat()]) if (q.image) lidPaths.add(q.image);
 
 const lidDir = path.join(app, "assets/quiz/lid");
-fresh(lidDir);
+// Chỉ xoá ảnh câu hỏi; giữ thư mục con wappen/ (huy hiệu bang, wappen.ts dùng trực tiếp)
+fs.mkdirSync(lidDir, { recursive: true });
+for (const f of fs.readdirSync(lidDir, { withFileTypes: true })) if (f.isFile()) fs.rmSync(path.join(lidDir, f.name));
 const lid = [];
 const lidMissing = [];
 for (const p of [...lidPaths].sort()) {
@@ -84,6 +86,6 @@ ${entries(lid)}
 `,
 );
 
-const size = (dir) => fs.readdirSync(dir).reduce((n, f) => n + fs.statSync(path.join(dir, f)).size, 0);
+const size = (dir) => fs.readdirSync(dir, { withFileTypes: true }).reduce((n, f) => (f.isFile() ? n + fs.statSync(path.join(dir, f.name)).size : n), 0);
 console.log(`Lái xe: ${laixe.length}/${urls.size} ảnh trong app (${(size(laixeDir) / 1e6).toFixed(1)} MB), còn lại tải từ mạng`);
 console.log(`LiD: ${lid.length}/${lidPaths.size} ảnh (${(size(lidDir) / 1e6).toFixed(1)} MB)${lidMissing.length ? ` · thiếu: ${lidMissing.join(", ")}` : ""}`);
