@@ -179,7 +179,6 @@ export default function Player({
   headerRight,
   topBanner,
   allowDictation = false,
-  isWatch = false,
   earnPoints = true,
 }: {
   title: string;
@@ -189,7 +188,6 @@ export default function Player({
   headerRight?: ReactNode;
   topBanner?: ReactNode;
   allowDictation?: boolean;
-  isWatch?: boolean;
   earnPoints?: boolean;
 }) {
   const { user } = useAuth();
@@ -350,10 +348,10 @@ export default function Player({
     streakBrokenLocally.current = true;
     streakRef.current = 0;
     setDictStreak(0);
-    if (user && earnPoints && !isWatch && (hadStreak || !pointsLoaded.current)) {
+    if (user && earnPoints && (hadStreak || !pointsLoaded.current)) {
       enqueuePoints(() => api("/points", { method: "POST", body: { resetStreak: true, tz: new Date().getTimezoneOffset() } }).then(() => {}));
     }
-  }, [user, earnPoints, isWatch, enqueuePoints]);
+  }, [user, earnPoints, enqueuePoints]);
 
   const checkLeaveDraft = useCallback(
     (leavingIdx: number) => {
@@ -756,7 +754,7 @@ export default function Player({
 
   useEffect(() => {
     progressLoaded.current = false;
-    if (isWatch || !user || !segments.length) return;
+    if (!user || !segments.length) return;
     let alive = true;
     api<{ progress: Progress | null }>(`/progress?source=${encodeURIComponent(sourceUrl)}`)
       .then(({ progress: p }) => {
@@ -794,14 +792,14 @@ export default function Player({
     return () => {
       alive = false;
     };
-  }, [isWatch, user, sourceUrl, segments.length, texts, allowDictation]);
+  }, [user, sourceUrl, segments.length, texts, allowDictation]);
 
   // ---- Điểm chính tả ----
   useEffect(() => {
     pointsLoaded.current = false;
     streakSynced.current = false;
     streakBrokenLocally.current = false;
-    if (isWatch || !earnPoints || !user) return;
+    if (!earnPoints || !user) return;
     let alive = true;
     api<Points & { idx?: number[]; open?: Record<number, number>; openWords?: Record<number, number>; hinted?: Record<number, number>; streak?: number }>(
       `/points?source=${encodeURIComponent(sourceUrl)}&tz=${new Date().getTimezoneOffset()}`,
@@ -836,10 +834,10 @@ export default function Player({
     return () => {
       alive = false;
     };
-  }, [isWatch, earnPoints, user, sourceUrl]);
+  }, [earnPoints, user, sourceUrl]);
 
   const dictEarn = (i: number, correct: number, total: number, input: string, revealedArr: number[]) => {
-    if (isWatch || pointIdx.has(i)) return 0;
+    if (pointIdx.has(i)) return 0;
     const prevWords = awardedWords.current[i] ?? 0;
     const hinted = hintedWords.current[i] ?? 0;
     const maxWords = dictationWordCount(texts[i] ?? "", "easy");
@@ -914,7 +912,7 @@ export default function Player({
     streakBrokenLocally.current = true;
     streakRef.current = 0;
     setDictStreak(0);
-    if (!user || isWatch || !earnPoints) return;
+    if (!user || !earnPoints) return;
     hintedWords.current[i] = (hintedWords.current[i] ?? 0) + n;
     const cost = n * POINTS_HINT;
     setSpent((s) => ({ ...s, [i]: (s[i] ?? 0) + n }));
@@ -942,7 +940,7 @@ export default function Player({
   }, []);
 
   useEffect(() => {
-    if (isWatch || !user || !progressLoaded.current || !segments.length) return;
+    if (!user || !progressLoaded.current || !segments.length) return;
     const mode = dictation ? "dictation" : "shadow";
     const total = segments.length;
     const seq = noteProgress(user.id, sourceUrl, {
@@ -964,7 +962,7 @@ export default function Player({
     };
     const id = setTimeout(flushProgress, 1500);
     return () => clearTimeout(id);
-  }, [isWatch, user, sourceUrl, title, idx, segments.length, dictation, dictLevel, dictDone, seen, dictPick, dictDrafts, flushProgress, serverCompleted, lessonEnded, roundDone]);
+  }, [user, sourceUrl, title, idx, segments.length, dictation, dictLevel, dictDone, seen, dictPick, dictDrafts, flushProgress, serverCompleted, lessonEnded, roundDone]);
 
   useEffect(() => flushProgress, [flushProgress]);
 
@@ -995,7 +993,7 @@ export default function Player({
     pause();
     stopAt.current = null;
     pendingSave.current = null;
-    if (!isWatch && user) {
+    if (user) {
       const seq = noteProgress(user.id, sourceUrl, null);
       const doneN = Object.keys(dictDone).length;
       const finished = dictation ? dictTotal > 0 && doneN >= dictTotal : new Set(seen).add(idx).size >= segments.length;
@@ -1216,7 +1214,7 @@ export default function Player({
                 </View>
               ) : null}
               <View style={{ flex: 1 }} />
-              {earnPoints && !isWatch && points !== null && <PointsPill total={points} earned={pointsEarned} gain={pointsGain} />}
+              {earnPoints && points !== null && <PointsPill total={points} earned={pointsEarned} gain={pointsGain} />}
               {!!user && (
                 <Pressable
                   onPress={() => toggleStar(current.text)}
@@ -1257,10 +1255,10 @@ export default function Player({
               }}
               hasNext={dictNextIdx !== undefined}
               onDone={(correct, total) => dictFinished(idx, correct, total)}
-              onEarn={!isWatch ? (correct, total, input, revealedArr) => dictEarn(idx, correct, total, input, revealedArr) : undefined}
+              onEarn={(correct, total, input, revealedArr) => dictEarn(idx, correct, total, input, revealedArr)}
               streak={dictStreak}
               onBreakStreak={dictBreakStreak}
-              onHint={user && earnPoints && !isWatch ? (n) => dictHint(idx, n) : undefined}
+              onHint={user && earnPoints ? (n) => dictHint(idx, n) : undefined}
               onWord={pickWord}
               translation={
                 showTr ? tr[current.text] || (current.text in tr ? t("player.trFailed") : trError ? `⚠ ${trError}` : t("player.translating")) : undefined

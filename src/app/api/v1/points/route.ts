@@ -8,10 +8,10 @@ import { allow } from "@/lib/rate-limit";
 /**
  * Điểm chính tả của người đang đăng nhập: gõ đúng 1 từ → +1 điểm cơ bản, đúng liên tiếp thưởng combo (3–4: +2, 5–9: +3, 10+: +4/từ),
  * sai hoặc bấm xem gợi ý → chuỗi về 0; mỗi từ bấm xem → −2 điểm. Mỗi từ của câu chỉ tính điểm 1 lần.
- * source: "/lesson/<id>" hoặc "/watch/<videoId>" (như /progress) · tz: phút, như Date.getTimezoneOffset() — để tính "hôm nay".
+ * source: "/lesson/<id>" (như /progress) · tz: phút, như Date.getTimezoneOffset() — để tính "hôm nay".
  */
 
-const SOURCE_RE = /^\/(lesson|watch)\/[\w-]{1,64}$/;
+const SOURCE_RE = /^\/lesson\/[\w-]{1,64}$/;
 
 const tzOf = (v: unknown) => (Number.isFinite(Number(v)) && Math.abs(Number(v)) <= 840 ? Number(v) : 0);
 

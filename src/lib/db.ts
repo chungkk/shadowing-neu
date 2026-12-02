@@ -517,11 +517,6 @@ export function getLesson(id: number): Lesson | null {
   return { ...rest, segments: JSON.parse(r.segments!) };
 }
 
-/** Các bài đã đăng dùng video này (để khoá bài không bị lách qua /watch/<videoId>) */
-export function publishedLessonsByVideo(videoId: string): { id: number; slug: string }[] {
-  return conn().prepare("SELECT id, slug FROM lessons WHERE video_id = ? AND published = 1 ORDER BY id").all(videoId) as { id: number; slug: string }[];
-}
-
 export function getLessonBySlug(slug: string): Lesson | null {
   const r = conn().prepare("SELECT id FROM lessons WHERE slug = ?").get(slug) as { id: number } | undefined;
   return r ? getLesson(r.id) : null;
@@ -583,50 +578,6 @@ export function listOwnLessons(userId: number): LessonSummary[] {
     )
     .all(userId) as Row[];
   return rows.map((r) => ({ ...toSummary(r), ...lessonStats(r.id) }));
-}
-
-/** Bài riêng của người này làm từ video này (mỗi video 1 bài) */
-export function ownLessonOfVideo(userId: number, videoId: string): { id: number; slug: string } | null {
-  return (conn().prepare("SELECT id, slug FROM lessons WHERE owner_id = ? AND video_id = ? ORDER BY id LIMIT 1").get(userId, videoId) as
-    | { id: number; slug: string }
-    | undefined) ?? null;
-}
-
-/**
- * Tạo bài riêng (khi `cost > 0` sẽ trừ `cost` kim cương vào lesson_unlocks kind 'own') trong 1 giao dịch:
- * đọc điểm và ghi cùng lúc nên 2 request song song không tạo 2 bài / không trừ quá số đang có.
- * Bài luôn ẩn (published = 0) và có Chính tả. Không đủ điểm → "points", đã có bài của video này → bài đó.
- */
-export function createOwnLesson(
-  userId: number,
-  l: { title: string; videoId: string; segments: Segment[] },
-  cost: number,
-): { id: number; slug: string; created: boolean } | "points" {
-  const db = conn();
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    const existing = ownLessonOfVideo(userId, l.videoId);
-    if (existing) {
-      db.exec("COMMIT");
-      return { ...existing, created: false };
-    }
-    if (cost > 0 && getPoints(userId).total < cost) {
-      db.exec("COMMIT");
-      return "points";
-    }
-    const slug = uniqueSlug(db, `rieng ${l.title}`.slice(0, 80), null);
-    const id = Number(
-      db
-        .prepare("INSERT INTO lessons (title, slug, video_id, description, level, segments, published, dictation, owner_id) VALUES (?, ?, ?, '', 'B1', ?, 0, 1, ?)")
-        .run(l.title, slug, l.videoId, JSON.stringify(l.segments), userId).lastInsertRowid,
-    );
-    db.prepare("INSERT INTO lesson_unlocks (user_id, lesson_id, kind, cost, at) VALUES (?, ?, 'own', ?, ?)").run(userId, id, cost, Date.now());
-    db.exec("COMMIT");
-    return { id, slug, created: true };
-  } catch (e) {
-    db.exec("ROLLBACK");
-    throw e;
-  }
 }
 
 export function getCached<T>(key: string): T | null {
@@ -1432,7 +1383,7 @@ export function setSetting(key: string, value: unknown) {
 
 // ---- Bài đã mở khoá ----
 
-export type UnlockKind = "pick" | "buy" | "legacy" | "own"; // own: tiền tạo bài riêng (createOwnLesson)
+export type UnlockKind = "pick" | "buy" | "legacy" | "own"; // own: bài riêng (tính năng tạo đã bỏ)
 
 /** Các bài người này đã mở khoá */
 export function unlockedLessonIds(userId: number): Set<number> {
@@ -1591,7 +1542,7 @@ export function saveProgress(userId: number, p: Omit<Progress, "updatedAt" | "co
          dict_drafts = excluded.dict_drafts, updated_at = excluded.updated_at`,
     )
     .run(userId, p.source, p.title, p.idx, p.total, p.mode, p.dictLevel, JSON.stringify(p.dictDone), JSON.stringify(p.seen), JSON.stringify(p.dictPick), p.dictRoundAt, JSON.stringify(p.dictDrafts), Date.now());
-  // Chỉ giữ MAX_PROGRESS bài học gần nhất / người (source /watch/<id> là tuỳ ý → không giới hạn thì DB phình mãi)
+  // Chỉ giữ MAX_PROGRESS bài học gần nhất / người (không giới hạn thì DB phình mãi)
   conn()
     .prepare(
       `DELETE FROM progress WHERE user_id = ? AND source NOT IN

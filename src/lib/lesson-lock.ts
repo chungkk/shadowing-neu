@@ -5,7 +5,6 @@
 
 export const FREE_PICKS = 0;
 export const LESSON_PRICE = 0;
-export const OWN_LESSON_PRICE = 0;
 
 /** open = mở tự do · các giá trị còn lại giữ cho kiểu dữ liệu tương thích ngược */
 export type LessonAccess = "open" | "free" | "unlocked" | "locked";

@@ -17,7 +17,7 @@ export const percent = (p: Progress) => {
 export function unfinished(userId: number, limit = 4) {
   const lessons = new Map([...lessonsFor(userId), ...listOwnLessons(userId)].map((l) => [String(l.id), l]));
   return listProgress(userId)
-    // Video tự dán không còn lưu tiến độ (chỉ bài riêng mới lưu) → bỏ tiến độ /watch cũ, mở lại cũng không học tiếp được
+    // Trang /watch (video tự dán) đã bỏ → không hiện tiến độ cũ của nó
     .filter((p) => percent(p) < 100 && !p.source.startsWith("/watch/"))
     .map((p) => {
       const [, kind, id] = p.source.split("/");

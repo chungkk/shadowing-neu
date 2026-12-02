@@ -11,12 +11,11 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FREE_PICKS } from "@shared/lesson-lock";
-import { extractVideoId } from "@shared/youtube-id";
 import { BrandBar } from "@/components/Brand";
 import { Hero } from "@/components/Hero";
 import { Mascot } from "@/components/Mascot";
 import { DISPLAY, Text } from "@/components/Text";
-import { Button, Card, ErrorText, Input, LevelBadge, styles } from "@/components/ui";
+import { Button, Input, LevelBadge, styles } from "@/components/ui";
 import {
   api,
   getLessonsVersion,
@@ -33,8 +32,7 @@ import { useI18n, type TFn } from "@/lib/i18n";
 import { useLayout } from "@/lib/layout";
 import { usePoints } from "@/lib/points";
 import { mergeProgress, useLocalProgress } from "@/lib/progress";
-import { removeWatch, useRecentWatches } from "@/lib/watchRecent";
-import { C, LEVELS, R, STICKER, alpha, isDark } from "@/lib/theme";
+import { C, LEVELS, STICKER, alpha, isDark } from "@/lib/theme";
 
 const STALE_MS = 5 * 60_000;
 const CONTINUE_SHOWN = 3;
@@ -464,7 +462,6 @@ export default function LessonsScreen() {
   const { user } = useAuth();
   const me = user?.id ?? null;
   const due = useDueCount();
-  const recentWatches = useRecentWatches();
 
   const [lessons, setLessons] = useState<LessonSummary[] | null>(null);
   const [ownLessons, setOwnLessons] = useState<{ user: number | null; list: LessonSummary[] }>({ user: null, list: [] });
@@ -477,8 +474,6 @@ export default function LessonsScreen() {
   const [query, setQuery] = useState("");
   const [dictOnly, setDictOnly] = useState(false);
   const [groupBy, setGroupBy] = useState<"level" | "channel">("level");
-  const [ytUrl, setYtUrl] = useState("");
-  const [ytErr, setYtErr] = useState("");
 
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
@@ -537,7 +532,7 @@ export default function LessonsScreen() {
         .map((p) => {
           const [, kind, id] = p.source.split("/");
           const lesson = kind === "lesson" ? lessonById.get(id) : undefined;
-          return { p, kind, id, lesson, videoId: lesson?.videoId };
+          return { p, id, lesson, videoId: lesson?.videoId };
         })
         .filter((x): x is typeof x & { videoId: string } => !!x.videoId && (!level || x.lesson?.level === level))
         .slice(0, CONTINUE_MAX),
@@ -630,23 +625,6 @@ export default function LessonsScreen() {
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
   };
 
-  const openPastedYoutube = () => {
-    const vid = extractVideoId(ytUrl.trim());
-    if (!vid) {
-      setYtErr(t("lessons.pasteInvalid"));
-      return;
-    }
-    setYtErr("");
-    setYtUrl("");
-    router.push(`/watch/${vid}`);
-  };
-
-  const ownSet = useMemo(() => new Set(myOwnLessons.map((l) => l.videoId)), [myOwnLessons]);
-  const filteredRecent = useMemo(
-    () => recentWatches.filter((r) => !ownSet.has(r.videoId)),
-    [recentWatches, ownSet],
-  );
-
   const header = (
     <View style={{ gap: 14, paddingTop: tablet ? 20 : 12, paddingBottom: 4 }}>
       <Hero meta={lessons ? t("lessons.count", { n: all.length }) : undefined} />
@@ -658,43 +636,6 @@ export default function LessonsScreen() {
         {!!user && <NavPill icon="brain.head.profile" label={t("lessons.navReview")} badge={due} onPress={() => router.push("/review")} />}
         <NavPill icon="trophy.fill" label={t("lessons.navLeaderboard")} onPress={() => router.push("/leaderboard")} />
       </ScrollView>
-
-      {/* Dán link YouTube bất kỳ */}
-      <Card style={{ padding: 12, gap: 8 }}>
-        <Text style={{ color: C.text, fontSize: 14, fontWeight: "700" }}>{t("lessons.pasteTitle")}</Text>
-        <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-          <View style={{ flex: 1 }}>
-            <Input
-              value={ytUrl}
-              onChangeText={(v) => {
-                setYtUrl(v);
-                if (ytErr) setYtErr("");
-              }}
-              placeholder={t("lessons.pastePlaceholder")}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="url"
-              returnKeyType="go"
-              onSubmitEditing={openPastedYoutube}
-            />
-          </View>
-          <Pressable
-            onPress={openPastedYoutube}
-            disabled={!ytUrl.trim()}
-            style={{
-              height: 44,
-              paddingHorizontal: 14,
-              borderRadius: R.md,
-              backgroundColor: ytUrl.trim() ? C.buttonBg : C.card2,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <SymbolView name="play.fill" size={16} tintColor={ytUrl.trim() ? C.onAccent : C.muted} />
-          </Pressable>
-        </View>
-        <ErrorText>{ytErr}</ErrorText>
-      </Card>
 
       {!!error && lessons && (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, backgroundColor: alpha(C.red, 0.1), borderWidth: 1, borderColor: alpha(C.red, 0.35) }}>
@@ -711,7 +652,7 @@ export default function LessonsScreen() {
         <View style={{ gap: 10 }}>
           <SectionTitle title={t("lessons.continueHeading")} />
           <View style={{ backgroundColor: C.card, borderRadius: 16, ...STICKER, overflow: "hidden" }}>
-            {(showAll ? continuing : continuing.slice(0, CONTINUE_SHOWN)).map(({ p, kind, id, lesson, videoId }, i, arr) => (
+            {(showAll ? continuing : continuing.slice(0, CONTINUE_SHOWN)).map(({ p, id, lesson, videoId }, i, arr) => (
               <ContinueRow
                 key={p.source}
                 p={p}
@@ -719,7 +660,7 @@ export default function LessonsScreen() {
                 dictation={!!lesson?.dictation}
                 videoId={videoId}
                 last={i === arr.length - 1 && continuing.length <= CONTINUE_SHOWN}
-                onPress={() => router.push(kind === "lesson" ? `/lesson/${id}` : `/watch/${id}`)}
+                onPress={() => router.push(`/lesson/${id}`)}
               />
             ))}
             {continuing.length > CONTINUE_SHOWN && (
@@ -742,38 +683,6 @@ export default function LessonsScreen() {
       {/* Bài học riêng của bạn */}
       {myOwnLessons.length > 0 && (
         <Shelf title={t("lessons.ownHeading")} lessons={myOwnLessons} cardWidth={shelfCard} pad={PAD} progressOf={progressOf} />
-      )}
-
-      {/* Video đã mở gần đây */}
-      {filteredRecent.length > 0 && (
-        <View style={{ gap: 8 }}>
-          <SectionTitle title={t("lessons.recentHeading")} count={filteredRecent.length} />
-          <View style={{ backgroundColor: C.card, borderRadius: 16, ...STICKER, overflow: "hidden" }}>
-            {filteredRecent.map((item, i) => (
-              <Pressable
-                key={item.videoId}
-                onPress={() => router.push(`/watch/${item.videoId}`)}
-                style={({ pressed }) => ({
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 10,
-                  padding: 10,
-                  backgroundColor: pressed ? C.card2 : "transparent",
-                  borderTopWidth: i === 0 ? 0 : 1,
-                  borderTopColor: C.line,
-                })}
-              >
-                <Image source={thumb(item.videoId)} style={{ width: 76, aspectRatio: 16 / 9, borderRadius: 6, backgroundColor: C.card2 }} contentFit="cover" />
-                <Text style={{ flex: 1, color: C.text, fontSize: 13, fontWeight: "600" }} numberOfLines={2}>
-                  {item.title}
-                </Text>
-                <Pressable onPress={() => removeWatch(item.videoId)} hitSlop={8} style={{ padding: 4 }}>
-                  <SymbolView name="xmark.circle.fill" size={16} tintColor={C.muted} />
-                </Pressable>
-              </Pressable>
-            ))}
-          </View>
-        </View>
       )}
 
       {/* Tìm kiếm & Bộ lọc thư viện */}

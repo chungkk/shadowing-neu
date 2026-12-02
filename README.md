@@ -55,7 +55,6 @@ hallovn.de/                    # repo (GitHub: chungkk/shadowing-neu), máy Mac:
 Phần tiếng Đức (shadowing):
 
 - **Bài học do admin đăng**: danh sách trên trang chủ, lọc theo cấp độ A1–C2.
-- **Tự luyện với YouTube**: người dùng dán link → `/watch/[videoId]`, phụ đề tiếng Đức được lấy tự động (ưu tiên phụ đề thủ công, nếu không có thì dùng sub tự động).
 
 ## Chạy
 
@@ -71,9 +70,9 @@ npm run dev                  # http://localhost:3000
 Quản lý tài khoản (cấp/bỏ quyền admin, xoá) ở `/admin/users`.
 
 **Phân quyền:**
-- **Khách**: học bài admin đăng, dán link YouTube (phụ đề YouTube).
-- **Học viên** (tự đăng ký ở `/register`): như khách + tạo phụ đề bằng Whisper (tốn tiền API nên cần đăng nhập).
-- **Admin**: như học viên + tạo/sửa/xoá bài học, quản lý người dùng.
+- **Khách**: học bài admin đăng.
+- **Học viên** (tự đăng ký ở `/register`): như khách + lưu tiến độ, sổ từ.
+- **Admin**: như học viên + tạo/sửa/xoá bài học (tạo phụ đề bằng Whisper nếu cần), quản lý người dùng.
 
 1. **+ Bài mới** → dán link YouTube → **Lấy phụ đề** (tự điền tiêu đề + phụ đề dạng SRT).
 2. Sửa lại chính tả / dấu câu / thời gian ngay trong ô SRT nếu cần (sub tự động hay sai).

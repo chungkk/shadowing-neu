@@ -1,6 +1,6 @@
 import "server-only";
 import { connection } from "next/server";
-import { cleanSegmentWords, cleanSubtitleText, normalize, parseYouTubeXml, type Segment } from "./subtitles";
+import { parseYouTubeXml, type Segment } from "./subtitles";
 import { getCached, setCached } from "./db";
 import { transcribeAudio, whisperEnabled, whisperVersion, WHISPER_MAX_BYTES, type WhisperVersion } from "./whisper";
 import { addPunctuation, lacksPunctuation, punctuationEnabled } from "./punctuate";
@@ -46,8 +46,6 @@ function germanOnly(t: Transcript | null): Transcript | null {
     tracks: [...t.tracks.filter(isGerman), ...(hasMix ? [MIX_TRACK] : []), ...(hasWhisper ? Object.values(WHISPER_TRACKS) : [])],
   };
 }
-/** Khách (không phải admin) chỉ lấy được phụ đề mới cho video tối đa 30 phút (video dài: tải audio / Whisper hay lỗi, tốn tiền) */
-export const MAX_VIDEO_SECONDS = 30 * 60;
 
 const WHISPER_TRACKS: Record<WhisperVersion, Track> = {
   v1: { languageCode: WHISPER, name: "🤖 Whisper v1", auto: false },
@@ -437,9 +435,6 @@ const FETCH_MAX = 10; // video mới / người (hoặc IP với khách) / 10 ph
 const FETCH_WINDOW = 10 * 60_000;
 const WHISPER_PER_DAY = 5; // lần chạy Whisper / người / ngày
 const MAX_CONCURRENT_FETCHES = 3; // số lần lấy phụ đề chạy cùng lúc trên server
-const UPLOADS_PER_DAY = 20; // phụ đề app gửi lên / người / ngày
-const UPLOAD_MAX_SEGMENTS = 5_000; // ~ video vài giờ
-const UPLOAD_MAX_CHARS = 300_000;
 
 // Để ở globalThis → dùng chung giữa các route (mỗi route có bản module riêng)
 const gy = globalThis as unknown as { __ytInflight?: Map<string, Promise<Transcript>>; __ytActive?: { n: number } };
@@ -553,7 +548,7 @@ async function fetchTranscript(
   return runWhisper(lang === WHISPER ? "v1" : lang === WHISPER_V2 ? "v2" : whisperVersion());
 }
 
-/** Phụ đề đã lưu (không gọi YouTube) — app hỏi trước khi tự lấy trên điện thoại */
+/** Phụ đề đã lưu (không gọi YouTube) */
 export async function getSavedTranscript(videoId: string): Promise<Transcript | null> {
   await connection();
   return (
@@ -561,82 +556,6 @@ export async function getSavedTranscript(videoId: string): Promise<Transcript | 
     germanOnly(getCached<Transcript>(`yt:${videoId}:${defaultWhisper()}`)) ??
     germanOnly(getCached<Transcript>(`yt:${videoId}:${defaultWhisper() === WHISPER ? WHISPER_V2 : WHISPER}`))
   );
-}
-
-/**
- * Lưu phụ đề app lấy được trên điện thoại (IP nhà mạng nên YouTube không chặn như VPS).
- * Chỉ nhận phụ đề tiếng Đức, kiểm tra dữ liệu, thêm dấu câu nếu là phụ đề tự động chưa có dấu câu.
- * Video đã có phụ đề lưu sẵn thì giữ bản cũ (admin xoá được ở trang "Phụ đề đã lưu").
- */
-export async function saveUploadedTranscript(
-  videoId: string,
-  input: { title?: unknown; track?: unknown; tracks?: unknown; segments?: unknown },
-  userId: number,
-): Promise<Transcript | string> {
-  const existing = await getSavedTranscript(videoId);
-  if (existing) return existing;
-
-  const isTrack = (t: unknown): t is Track =>
-    !!t &&
-    typeof (t as Track).languageCode === "string" &&
-    typeof (t as Track).name === "string" &&
-    typeof (t as Track).auto === "boolean";
-  const track = input.track;
-  if (!isTrack(track) || !isGerman(track)) return "Chỉ nhận phụ đề tiếng Đức";
-  const tracks = (Array.isArray(input.tracks) ? input.tracks : []).filter(isTrack).filter(isGerman).slice(0, 10);
-  const title = typeof input.title === "string" ? input.title.trim().slice(0, 200) : "";
-  const raw = Array.isArray(input.segments) ? input.segments : [];
-  if (!title || !raw.length || raw.length > UPLOAD_MAX_SEGMENTS) return "Dữ liệu phụ đề không hợp lệ";
-  // Phụ đề gửi lên được dùng chung cho mọi người (và thêm dấu câu bằng LLM) → giới hạn mỗi người
-  if (!allow(`ytupload:${userId}`, UPLOADS_PER_DAY, 24 * 3600_000)) return "Bạn đã gửi quá nhiều phụ đề hôm nay";
-
-  const segments: Segment[] = [];
-  for (const r of raw as Segment[]) {
-    const ok =
-      r &&
-      Number.isFinite(r.start) &&
-      Number.isFinite(r.end) &&
-      r.start >= 0 &&
-      r.end >= r.start &&
-      r.end < 24 * 3600 &&
-      typeof r.text === "string" &&
-      r.text.length <= 500;
-    if (!ok) return "Dữ liệu phụ đề không hợp lệ";
-    const rawWords = Array.isArray(r.words)
-      ? r.words.filter((w): w is [number, string] => Number.isFinite(w?.[0]) && typeof w?.[1] === "string")
-      : undefined;
-    if (rawWords?.length) {
-      const cleaned = cleanSegmentWords(rawWords, r.text);
-      if (!cleaned.text) continue;
-      segments.push({
-        start: cleaned.words?.[0]?.[0] ?? r.start,
-        end: r.end,
-        text: cleaned.text,
-        ...(cleaned.words?.length ? { words: cleaned.words } : {}),
-      });
-    } else {
-      const text = cleanSubtitleText(r.text);
-      if (!text) continue;
-      segments.push({ start: r.start, end: r.end, text });
-    }
-  }
-
-  if (segments.reduce((n, s) => n + s.text.length, 0) > UPLOAD_MAX_CHARS) return "Phụ đề quá dài";
-  let clean = normalize(segments);
-  if (!clean.length) return "Phụ đề trống";
-  if (track.auto && punctuationEnabled() && lacksPunctuation(clean)) clean = await addPunctuation(clean);
-
-  const result: Transcript = {
-    videoId,
-    title,
-    track,
-    tracks: tracks.some((t) => t.languageCode === track.languageCode) ? tracks : [track, ...tracks],
-    segments: clean,
-    contributedBy: userId,
-  };
-  setCached(`ytp:${videoId}:default`, result, null);
-  setCached(`ytp:${videoId}:${track.languageCode}`, result, null);
-  return result;
 }
 
 /**

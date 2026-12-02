@@ -379,7 +379,7 @@ export function WordSheet({
                       <View style={{ gap: 10 }}>
                         <Text style={sectionLabel}>{t("word.extraExamples")}</Text>
                         {shown.extraExamples.map((ex) => {
-                          const srcMatch = ex.sourceUrl?.match(/^\/(lesson|watch)\/([\w-]+)$/);
+                          const srcMatch = ex.sourceUrl?.match(/^\/lesson\/([\w-]+)$/);
                           return (
                             <ExampleRow
                               key={ex.id}
@@ -390,7 +390,7 @@ export function WordSheet({
                               onLongPress={() => speak(ex.context, true)}
                               onOpenSource={
                                 srcMatch
-                                  ? () => close(() => router.push(srcMatch[1] === "lesson" ? `/lesson/${srcMatch[2]}` : `/watch/${srcMatch[2]}`))
+                                  ? () => close(() => router.push(`/lesson/${srcMatch[1]}`))
                                   : undefined
                               }
                             />

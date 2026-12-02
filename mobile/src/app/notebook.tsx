@@ -244,8 +244,8 @@ function VocabRow({
   const [speaking, setSpeaking] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState("");
-  // "/lesson/3" → màn hình bài trong app; "/watch/abc" → màn hình video
-  const source = v.sourceUrl?.match(/^\/(lesson|watch)\/([\w-]+)$/);
+  // "/lesson/3" → màn hình bài trong app
+  const source = v.sourceUrl?.match(/^\/lesson\/([\w-]+)$/);
   // Câu đánh dấu sao ở màn học: lưu nguyên câu, không có câu ví dụ. Có khoảng trắng + có câu ví dụ = cụm từ đã lưu
   const kind = kindOf(v);
   const sentence = kind === "sentence";
@@ -439,7 +439,7 @@ function VocabRow({
                 {t("vocab.moreExamples", { n: v.examples.length })}
               </Text>
               {v.examples.map((ex) => {
-                const exSource = ex.sourceUrl?.match(/^\/(lesson|watch)\/([\w-]+)$/);
+                const exSource = ex.sourceUrl?.match(/^\/lesson\/([\w-]+)$/);
                 return (
                   <View key={ex.id} style={{ backgroundColor: C.background, padding: 12, borderRadius: 12, gap: 6 }}>
                     <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
@@ -462,7 +462,7 @@ function VocabRow({
                       <Pressable
                         style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
                         hitSlop={8}
-                        onPress={() => router.push(exSource[1] === "lesson" ? `/lesson/${exSource[2]}` : `/watch/${exSource[2]}`)}
+                        onPress={() => router.push(`/lesson/${exSource[1]}`)}
                       >
                         <SymbolView name="arrow.up.right" size={11} tintColor={C.muted} />
                         <Text style={{ flex: 1, color: C.muted, fontSize: 13, fontWeight: "600" }} numberOfLines={1}>
@@ -481,7 +481,7 @@ function VocabRow({
               <Pressable
                 style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 6 }}
                 hitSlop={8}
-                onPress={() => router.push(source[1] === "lesson" ? `/lesson/${source[2]}` : `/watch/${source[2]}`)}
+                onPress={() => router.push(`/lesson/${source[1]}`)}
               >
                 <SymbolView name="arrow.up.right" size={12} tintColor={C.muted} />
                 <Text style={{ flex: 1, color: C.muted, fontSize: 14, fontWeight: "600" }} numberOfLines={1}>

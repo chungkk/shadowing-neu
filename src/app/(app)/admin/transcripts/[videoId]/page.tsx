@@ -38,7 +38,7 @@ async function Edit({ params, searchParams }: PageProps<"/admin/transcripts/[vid
         description={current.t.title}
         actions={
           <>
-            <ButtonLink href={`/watch/${videoId}`} variant="ghost" size="sm">
+            <ButtonLink href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noopener" variant="ghost" size="sm">
               <Play className="size-4" aria-hidden /> Xem video
             </ButtonLink>
             <ButtonLink href="/admin/transcripts" size="sm">

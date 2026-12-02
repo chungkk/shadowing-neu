@@ -72,7 +72,7 @@ export function pathOfReminder(r: Reminder): string {
     case "streak":
       return r.href.includes("review") ? "/review" : "/"; // có từ đến hạn → ôn luôn, không thì về trang Tiếng Đức
     case "lesson":
-      return r.ref ?? "/"; // "/lesson/3" | "/watch/<videoId>" — trùng route của app
+      return r.ref ?? "/"; // "/lesson/3" — trùng route của app
     case "deck":
       return r.ref ? `/deck/${encodeURIComponent(r.ref)}` : "/vocab";
     case "chapter": {

@@ -44,7 +44,7 @@ export type LessonSummary = {
 export type LockInfo = { enabled: boolean; loggedIn: boolean; picksLeft: number; price: number; points: number };
 export type Lesson = Omit<LessonSummary, "segmentCount"> & { segments: Segment[] };
 
-/** Tiến độ học 1 bài (GET/PUT /progress) — source: "/lesson/3" | "/watch/<videoId>" */
+/** Tiến độ học 1 bài (GET/PUT /progress) — source: "/lesson/3" */
 export type DictResult = { correct: number; total: number };
 export type Progress = {
   source: string;
@@ -85,17 +85,6 @@ export type Points = { total: number; today: number };
 /** Bảng xếp hạng (GET /leaderboard): me.rank null = chưa có hạng */
 export type LeaderboardEntry = { rank: number; id: number; name: string; total: number };
 export type Leaderboard = { top: LeaderboardEntry[]; me: { rank: number | null; total: number }; players: number };
-
-export type Track = { languageCode: string; name: string; auto: boolean };
-export type Transcript = {
-  videoId: string;
-  title: string;
-  track: Track;
-  tracks: Track[];
-  segments: Segment[];
-  ownLessonId?: number | null;
-  ownLessonSlug?: string | null;
-};
 
 /** Nghĩa 1 từ theo ngữ cảnh câu, kiểu nói hằng ngày (POST /word) */
 export type WordInfo = { word: string; meaning: string };

@@ -82,8 +82,8 @@ const shadowing: ProductPage = {
             sections: [
                 {
                     title: 'Deutsch mit echten Videos',
-                    body: 'Die Bibliothek sammelt Videos aus dem deutschen Alltag: Nachrichten, Reportagen und Lernvideos, jeweils mit Niveau und Anzahl der Sätze. Oder du fügst einen YouTube-Link ein und übst mit genau dem Video, das dich interessiert.',
-                    points: ['Lektionen nach Niveau filtern', 'Jedes YouTube-Video mit deutschen Untertiteln wird zur Übung', 'Alle Lektionen sind frei zugänglich'],
+                    body: 'Die Bibliothek sammelt Videos aus dem deutschen Alltag: Nachrichten, Reportagen und Lernvideos, jeweils mit Niveau und Anzahl der Sätze.',
+                    points: ['Lektionen nach Niveau filtern', 'Alle Lektionen sind frei zugänglich'],
                     link: { href: '/tieng-duc', label: 'Zu den Lektionen' },
                 },
                 {
@@ -123,7 +123,7 @@ const shadowing: ProductPage = {
                 },
             ],
             alts: [
-                'Startseite des Deutschbereichs mit Feld für einen YouTube-Link und der Bibliothek der Lektionen',
+                'Startseite des Deutschbereichs mit der Bibliothek der Lektionen',
                 'Eine Lektion mit Video, aktuellem Satz, Aufnahme-Knopf und Transkript',
                 'Die Wortlisten Goethe A1, A2 und B1',
             ],
@@ -133,7 +133,7 @@ const shadowing: ProductPage = {
                 { q: 'Was kostet HalloVN?', a: 'Nichts. Das Konto ist kostenlos, es gibt keine Käufe und alle Video-Lektionen sind frei zugänglich. Beim Diktat sammelst du Diamanten als Punkte für die Bestenliste.' },
                 { q: 'Brauche ich ein Konto?', a: 'Zum Ausprobieren nicht. Mit einem Konto wird dein Fortschritt gespeichert, du hast ein eigenes Vokabelheft und siehst deine Statistik in allen Bereichen.' },
                 { q: 'In welcher Sprache ist die Oberfläche?', a: 'Die Oberfläche, die Bedeutungen und die Übersetzungen sind auf Vietnamesisch. Videos, Transkripte und Prüfungsfragen sind auf Deutsch, so wie in der Prüfung.' },
-                { q: 'Welche Videos kann ich nutzen?', a: 'Die Lektionen der Bibliothek oder jedes YouTube-Video mit deutschen Untertiteln, dessen Link du einfügst. Die Videos bleiben Eigentum ihrer Urheber auf YouTube.' },
+                { q: 'Welche Videos kann ich nutzen?', a: 'Die Lektionen der Bibliothek. Die Videos bleiben Eigentum ihrer Urheber auf YouTube.' },
                 { q: 'Gibt es eine App?', a: 'HalloVN funktioniert direkt im Browser, auch auf dem Handy. Eine App für iOS und Android mit demselben Konto ist in Arbeit.' },
             ],
         },
@@ -149,8 +149,8 @@ const shadowing: ProductPage = {
             sections: [
                 {
                     title: 'German with real videos',
-                    body: 'The library collects videos from everyday German life: news, documentaries and learning videos, each with its level and number of sentences. Or paste a YouTube link and practise with exactly the video you care about.',
-                    points: ['Filter lessons by level', 'Any YouTube video with German subtitles becomes an exercise', 'All lessons are open to everyone'],
+                    body: 'The library collects videos from everyday German life: news, documentaries and learning videos, each with its level and number of sentences.',
+                    points: ['Filter lessons by level', 'All lessons are open to everyone'],
                     link: { href: '/tieng-duc', label: 'Go to the lessons' },
                 },
                 {
@@ -190,7 +190,7 @@ const shadowing: ProductPage = {
                 },
             ],
             alts: [
-                'The German section with a field for a YouTube link and the lesson library',
+                'The German section with the lesson library',
                 'A lesson with video, current sentence, record button and transcript',
                 'The Goethe A1, A2 and B1 word lists',
             ],
@@ -200,7 +200,7 @@ const shadowing: ProductPage = {
                 { q: 'How much does HalloVN cost?', a: 'Nothing. The account is free, there are no purchases and all video lessons are open to everyone. In dictation mode you collect diamonds as points for the leaderboard.' },
                 { q: 'Do I need an account?', a: 'Not to try it out. With an account your progress is saved, you get your own vocabulary notebook and you see your statistics in every section.' },
                 { q: 'What language is the interface in?', a: 'The interface, meanings and translations are in Vietnamese. Videos, transcripts and exam questions are in German, just like in the exam.' },
-                { q: 'Which videos can I use?', a: 'The library lessons, or any YouTube video with German subtitles whose link you paste in. The videos remain the property of their creators on YouTube.' },
+                { q: 'Which videos can I use?', a: 'The library lessons. The videos remain the property of their creators on YouTube.' },
                 { q: 'Is there an app?', a: 'HalloVN works right in the browser, on your phone too. An app for iOS and Android using the same account is in the works.' },
             ],
         },
@@ -216,8 +216,8 @@ const shadowing: ProductPage = {
             sections: [
                 {
                     title: 'Tiếng Đức qua video thật',
-                    body: 'Thư viện gồm video đời sống ở Đức: thời sự, phóng sự và video học tiếng, mỗi bài ghi rõ trình độ và số câu. Hoặc dán link YouTube để luyện với đúng video bạn thích.',
-                    points: ['Lọc bài học theo trình độ', 'Video YouTube nào có phụ đề tiếng Đức cũng thành bài luyện', 'Tất cả bài học đều mở tự do'],
+                    body: 'Thư viện gồm video đời sống ở Đức: thời sự, phóng sự và video học tiếng, mỗi bài ghi rõ trình độ và số câu.',
+                    points: ['Lọc bài học theo trình độ', 'Tất cả bài học đều mở tự do'],
                     link: { href: '/tieng-duc', label: 'Xem bài học' },
                 },
                 {
@@ -257,7 +257,7 @@ const shadowing: ProductPage = {
                 },
             ],
             alts: [
-                'Trang tiếng Đức với ô dán link YouTube và thư viện bài học',
+                'Trang tiếng Đức với thư viện bài học',
                 'Một bài học với video, câu hiện tại, nút ghi âm và transcript',
                 'Các bộ từ vựng Goethe A1, A2 và B1',
             ],
@@ -267,7 +267,7 @@ const shadowing: ProductPage = {
                 { q: 'HalloVN có mất phí không?', a: 'Không. Tài khoản miễn phí, không có mua bán gì và toàn bộ bài học video đều mở tự do. Khi chép chính tả bạn tích kim cương làm điểm trên bảng xếp hạng.' },
                 { q: 'Có cần tài khoản không?', a: 'Học thử thì không cần. Có tài khoản thì tiến độ được lưu lại, bạn có sổ từ vựng riêng và xem được thống kê ở mọi phần.' },
                 { q: 'Giao diện dùng ngôn ngữ gì?', a: 'Giao diện, nghĩa từ và bản dịch bằng tiếng Việt. Video, transcript và câu hỏi thi giữ nguyên tiếng Đức như khi thi thật.' },
-                { q: 'Luyện được với những video nào?', a: 'Các bài trong thư viện, hoặc bất kỳ video YouTube có phụ đề tiếng Đức mà bạn dán link vào. Video vẫn thuộc quyền sở hữu của tác giả trên YouTube.' },
+                { q: 'Luyện được với những video nào?', a: 'Các bài trong thư viện. Video vẫn thuộc quyền sở hữu của tác giả trên YouTube.' },
                 { q: 'Có app cho điện thoại không?', a: 'HalloVN dùng được ngay trên trình duyệt, kể cả trên điện thoại. App cho iOS và Android dùng chung tài khoản đang được phát triển.' },
             ],
         },

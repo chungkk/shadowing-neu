@@ -241,16 +241,14 @@ export default function ShadowPlayer({
   loggedIn = false,
   sourceUrl = null,
   allowDictation = false,
-  saveProgress = true,
   earnPoints = true,
   children,
 }: {
   title: string;
   level?: string;
   loggedIn?: boolean; // đã đăng nhập → tra từ, cụm từ, lưu từ / đánh dấu câu, đồng bộ tiến độ
-  sourceUrl?: string | null; // trang hiện tại (/lesson/1, /watch/…), lưu kèm từ vựng để mở lại
+  sourceUrl?: string | null; // trang hiện tại (/lesson/1), lưu kèm từ vựng để mở lại
   allowDictation?: boolean; // bài admin bật Chính tả; video tự dán chỉ Shadowing
-  saveProgress?: boolean; // false: video tự dán — học thử, không lưu tiến độ (muốn lưu → tạo bài học riêng)
   earnPoints?: boolean; // false: bài riêng — chép chính tả không được / không mất kim cương
   videoId: string;
   segments: Segment[];
@@ -361,10 +359,10 @@ export default function ShadowPlayer({
     streakBrokenLocally.current = true;
     streakRef.current = 0;
     setDictStreak(0);
-    if (loggedIn && sourceUrl && saveProgress && earnPoints && (hadStreak || !pointsLoaded.current)) {
+    if (loggedIn && sourceUrl && earnPoints && (hadStreak || !pointsLoaded.current)) {
       enqueuePoints(() => clientApi("/points", { method: "POST", body: { resetStreak: true, tz: new Date().getTimezoneOffset() } }).then(() => {}));
     }
-  }, [loggedIn, sourceUrl, saveProgress, earnPoints, enqueuePoints]);
+  }, [loggedIn, sourceUrl, earnPoints, enqueuePoints]);
 
   const checkLeaveDraft = useCallback(
     (fromIdx: number) => {
@@ -890,7 +888,7 @@ export default function ShadowPlayer({
   };
 
   // ---- Tiến độ học: lưu theo tài khoản, đồng bộ với app (chỉ khi gộp câu — app luôn gộp nên số câu mới khớp) ----
-  const syncProgress = loggedIn && !!sourceUrl && saveProgress;
+  const syncProgress = loggedIn && !!sourceUrl;
   const syncPoints = syncProgress && earnPoints;
   const [resumed, setResumed] = useState<number | null>(null);
   const progressLoaded = useRef(false);
@@ -1311,11 +1309,7 @@ export default function ShadowPlayer({
           area="shadow"
           quota={quota}
           extra={
-            !saveProgress
-              ? "tra từ và lưu thành bài học riêng"
-              : allowDictation && earnPoints
-                ? "tra từ, lưu tiến độ và nhận kim cương"
-                : "tra từ và lưu tiến độ"
+            allowDictation && earnPoints ? "tra từ, lưu tiến độ và nhận kim cương" : "tra từ và lưu tiến độ"
           }
         />
       )}

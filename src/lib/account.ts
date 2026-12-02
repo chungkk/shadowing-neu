@@ -389,7 +389,7 @@ export function editProfile(user: User, input: { name: string; email?: string })
   return null;
 }
 
-/** Lưu từ vựng; chỉ nhận link nguồn nội bộ (/lesson/…, /watch/…). Trả về mục vừa lưu hoặc lỗi */
+/** Lưu từ vựng; chỉ nhận link nguồn nội bộ (/lesson/…). Trả về mục vừa lưu hoặc lỗi */
 export function addWord(
   user: User,
   input: { word: string; context?: string; sourceUrl?: string | null; sourceTitle?: string },
@@ -397,7 +397,7 @@ export function addWord(
   // Có khoảng trắng = cụm từ → cho dài hơn 1 từ
   const word = input.word.trim().slice(0, input.word.trim().includes(" ") ? 500 : 80);
   if (!word) return "Từ trống";
-  const sourceUrl = input.sourceUrl && /^\/(lesson|watch)\/[\w-]+$/.test(input.sourceUrl) ? input.sourceUrl : null;
+  const sourceUrl = input.sourceUrl && /^\/lesson\/[\w-]+$/.test(input.sourceUrl) ? input.sourceUrl : null;
   return saveVocab(
     user.id,
     { word, context: (input.context ?? "").slice(0, 500), sourceUrl, sourceTitle: (input.sourceTitle ?? "").slice(0, 200) },
@@ -410,7 +410,7 @@ export function addWord(
 export function addStar(user: User, input: { text: string; sourceUrl?: string | null; sourceTitle?: string }): StarredSentence | string {
   const text = input.text.trim().slice(0, 500);
   if (!text) return "Câu trống";
-  const sourceUrl = input.sourceUrl && /^\/(lesson|watch)\/[\w-]+$/.test(input.sourceUrl) ? input.sourceUrl : null;
+  const sourceUrl = input.sourceUrl && /^\/lesson\/[\w-]+$/.test(input.sourceUrl) ? input.sourceUrl : null;
   return starSentence(user.id, { text, sourceUrl, sourceTitle: (input.sourceTitle ?? "").slice(0, 200) });
 }
 

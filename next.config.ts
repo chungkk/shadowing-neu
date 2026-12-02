@@ -40,6 +40,8 @@ const nextConfig: NextConfig = {
     // Khu Trò chơi đã bỏ: link cũ (đã được index) → Từ vựng
     { source: "/games", destination: "/vocab", permanent: true },
     { source: "/games/:path*", destination: "/vocab", permanent: true },
+    // Trang tự luyện bằng link YouTube đã bỏ: link cũ (kể cả nguồn lưu trong sổ từ) → thư viện bài
+    { source: "/watch/:path*", destination: "/tieng-duc", permanent: true },
     // Tab Lái xe: link cũ của chương / ôn câu sai
     { source: "/lai-xe/:c(\\d\\.\\d\\.\\d{2})", destination: "/lai-xe/hoc/:c", permanent: true },
     { source: "/lai-xe/on-tap", destination: "/lai-xe/cau-sai", permanent: true },

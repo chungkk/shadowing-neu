@@ -48,7 +48,7 @@ export function dictationSentenceFor(user: User, lessonId: number, idx: number):
   return l?.dictation && !l.ownerId && canViewLesson(user, l) ? (mergeIntoSentences(l.segments)[idx]?.text ?? null) : null;
 }
 
-/** Nguồn này có tính kim cương chính tả không (chỉ bài của site có bật Chính tả — video tự dán / bài riêng thì không) */
+/** Nguồn này có tính kim cương chính tả không (chỉ bài của site có bật Chính tả — bài riêng thì không) */
 export function sourceEarnsPoints(source: string): boolean {
   const [, kind, id] = source.split("/");
   if (kind !== "lesson" || !/^\d+$/.test(id)) return false;
@@ -70,12 +70,6 @@ export function lockInfo(user: User | null): LockInfo {
     price: 0,
     points: user ? getPoints(user.id).total : 0,
   };
-}
-
-export function lockedLessonOfVideo(_user: User | null, _videoId: string): { id: number; slug: string } | null {
-  void _user;
-  void _videoId;
-  return null;
 }
 
 export function lockedSource(_user: User | null, _source: string): boolean {

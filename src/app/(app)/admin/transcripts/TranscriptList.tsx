@@ -88,7 +88,7 @@ export default function TranscriptList({ videos }: { videos: SavedVideo[] }) {
                 </div>
               </div>
               <div className="flex items-center gap-1.5 max-sm:basis-full max-sm:justify-end">
-                <ButtonLink href={`/watch/${v.videoId}`} variant="ghost" size="sm">
+                <ButtonLink href={`https://www.youtube.com/watch?v=${v.videoId}`} target="_blank" rel="noopener" variant="ghost" size="sm">
                   Xem
                 </ButtonLink>
                 <ButtonLink href={`/admin/transcripts/${v.videoId}`} size="sm">

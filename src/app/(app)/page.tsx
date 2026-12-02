@@ -245,7 +245,7 @@ export default function Home() {
               Học tiếng Đức tự nhiên qua video của người bản xứ
             </h2>
             <p className="text-sm leading-relaxed text-muted sm:text-[0.9375rem]">
-              Không học thuộc lòng khô khan. Chọn bài theo trình độ hoặc dán link YouTube bạn thích để luyện nghe, nói theo (shadowing), chép chính tả và lưu từ mới vào sổ ôn tập.
+              Không học thuộc lòng khô khan. Chọn bài theo trình độ để luyện nghe, nói theo (shadowing), chép chính tả và lưu từ mới vào sổ ôn tập.
             </p>
             <ul className="grid w-full gap-2 text-sm text-foreground sm:grid-cols-2">
               {["Video bản xứ có phụ đề từng câu", "Ghi âm & so sánh phát âm", "Chép chính tả kiểm tra từng từ", "Kho từ Goethe A1–B1 & ôn SRS"].map((item) => (

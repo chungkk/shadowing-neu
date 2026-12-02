@@ -130,12 +130,7 @@ const vi = {
   "lessons.groupLevel": "Theo trình độ",
   "lessons.groupChannel": "Theo kênh",
   "lessons.otherChannel": "Kênh khác",
-  "lessons.pasteTitle": "Luyện với video YouTube bất kỳ",
-  "lessons.pastePlaceholder": "Dán link YouTube có phụ đề tiếng Đức…",
-  "lessons.pasteOpen": "Mở bài học",
-  "lessons.pasteInvalid": "Link YouTube không hợp lệ.",
   "lessons.ownHeading": "Bài học riêng của bạn",
-  "lessons.recentHeading": "Video đã mở gần đây",
   "lessons.navGrammar": "Ngữ pháp",
   "lessons.navVocab": "Từ vựng",
   "lessons.navReview": "Ôn tập",
@@ -159,10 +154,6 @@ const vi = {
   "grammar.quizCheck": "Kiểm tra đáp án",
   "grammar.quizRetry": "Làm lại bài tập",
 
-  "watch.saveOwn": "Lưu thành bài học riêng",
-  "watch.savingOwn": "Đang tạo bài học riêng…",
-  "watch.savedOwn": "Đã lưu bài học riêng — mở để chép chính tả & lưu tiến độ",
-  "watch.openOwn": "Mở bài học riêng",
 
   "player.shadowMode": "Shadow",
   "player.hideMedia": "Ẩn video",
@@ -249,8 +240,6 @@ const vi = {
   // YouTube
 
   // Xem video
-  "watch.finding": "Đang tìm phụ đề…",
-  "watch.noSubs": "Video này chưa có phụ đề tiếng Đức trong thư viện. Hãy chọn một bài trong tab Bài học.",
 
   // Màn học
   "player.shadowing": "Shadowing",
@@ -775,8 +764,6 @@ const vi = {
   "grammar.quizChip": "Bài tập ({n})",
   "grammar.backToCatalog": "Về mục lục",
   "grammar.resetFilter": "Đặt lại bộ lọc",
-  "watch.autoCaption": "Phụ đề tự động",
-  "watch.whisper": "Tạo từ âm thanh (Whisper)",
   "watch.privateNotice": "Bài học riêng của bạn — không công khai và không tính điểm xếp hạng.",
   "study.doneGuestHint": "Đăng nhập để lưu từ vào sổ và giữ tiến độ học lâu dài.",
   "remind.allMuted": "Bạn đã tắt nhắc nhở cho mọi khu vực.",
@@ -907,12 +894,7 @@ const de: Dict = {
   "lessons.groupLevel": "Nach Niveau",
   "lessons.groupChannel": "Nach Kanal",
   "lessons.otherChannel": "Weitere Kanäle",
-  "lessons.pasteTitle": "Mit beliebigem YouTube-Video lernen",
-  "lessons.pastePlaceholder": "YouTube-Link mit deutschen Untertiteln einfügen…",
-  "lessons.pasteOpen": "Lektion öffnen",
-  "lessons.pasteInvalid": "Ungültiger YouTube-Link.",
   "lessons.ownHeading": "Deine eigenen Lektionen",
-  "lessons.recentHeading": "Zuletzt geöffnete Videos",
   "lessons.navGrammar": "Grammatik",
   "lessons.navVocab": "Wortschatz",
   "lessons.navReview": "Wiederholen",
@@ -936,10 +918,6 @@ const de: Dict = {
   "grammar.quizCheck": "Antworten prüfen",
   "grammar.quizRetry": "Neu versuchen",
 
-  "watch.saveOwn": "Als eigene Lektion speichern",
-  "watch.savingOwn": "Eigene Lektion wird erstellt…",
-  "watch.savedOwn": "Als eigene Lektion gespeichert – für Diktat & Fortschritt öffnen",
-  "watch.openOwn": "Eigene Lektion öffnen",
 
   "player.shadowMode": "Shadow",
   "player.hideMedia": "Video aus",
@@ -1024,8 +1002,6 @@ const de: Dict = {
   "lessons.emptyHint": "Neue Lektionen erscheinen hier.",
 
 
-  "watch.finding": "Untertitel werden gesucht…",
-  "watch.noSubs": "Für dieses Video gibt es in der Bibliothek noch keine deutschen Untertitel. Wähle eine Lektion im Tab Lektionen.",
 
   "player.shadowing": "Shadowing",
   "player.dictation": "Diktat",
@@ -1556,8 +1532,6 @@ const de: Dict = {
   "grammar.quizChip": "Kurztest ({n})",
   "grammar.backToCatalog": "Zur Übersicht",
   "grammar.resetFilter": "Filter zurücksetzen",
-  "watch.autoCaption": "Automatische Untertitel",
-  "watch.whisper": "Aus Audio erstellt (Whisper)",
   "watch.privateNotice": "Deine eigene Lektion – privat und ohne Ranglistenpunkte.",
   "study.doneGuestHint": "Melde dich an, um Wörter zu speichern und deinen Fortschritt zu behalten.",
   "remind.allMuted": "Du hast Erinnerungen für alle Bereiche stummgeschaltet.",
