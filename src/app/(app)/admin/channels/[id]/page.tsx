@@ -1,11 +1,12 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CircleCheck, ExternalLink, Plus, Tv } from "lucide-react";
+import { ArrowLeft, CircleCheck, ExternalLink, Tv } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
-import { getChannel, lessonsByVideoIds, saveChannel } from "@/lib/db";
+import { getChannel, LEVELS, lessonsByVideoIds, saveChannel } from "@/lib/db";
 import { channelIdVideosUrl, ytdlpChannel } from "@/lib/ytdlp";
 import { refreshChannelVideos, removeChannel } from "../../actions";
+import QuickAdd from "./QuickAdd";
 import RefreshButton from "./RefreshButton";
 import DeleteButton from "../../DeleteButton";
 import AdminPageHeader from "../../_components/AdminPageHeader";
@@ -120,9 +121,7 @@ async function Videos({ params, searchParams }: PageProps<"/admin/channels/[id]"
                       </ButtonLink>
                     </>
                   ) : (
-                    <ButtonLink href={`/admin/new?v=${v.id}`} variant="primary" size="sm" className="ml-auto">
-                      <Plus className="size-3.5" aria-hidden /> Thêm bài
-                    </ButtonLink>
+                    <QuickAdd videoId={v.id} title={v.title} levels={LEVELS} editHref={`/admin/new?v=${v.id}&back=${encodeURIComponent(filterHref(filter))}`} />
                   )}
                 </div>
               </li>

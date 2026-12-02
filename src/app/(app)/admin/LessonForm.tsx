@@ -25,7 +25,7 @@ export type LessonFormValues = {
   segments?: Segment[];
 };
 
-type Props = { initial?: LessonFormValues; presetUrl?: string };
+type Props = { initial?: LessonFormValues; presetUrl?: string; backTo?: string };
 
 /**
  * presetUrl: bài mới từ trang kênh YouTube — điền sẵn link và tự lấy phụ đề khi mở.
@@ -37,7 +37,7 @@ export default function LessonForm(props: Props) {
   return <LessonFormInner key={`${bfcacheId}:${props.initial?.id ?? ""}:${props.presetUrl ?? ""}`} {...props} />;
 }
 
-function LessonFormInner({ initial, presetUrl }: Props) {
+function LessonFormInner({ initial, presetUrl, backTo }: Props) {
   const [state, formAction, saving] = useActionState(saveLesson, {});
   const [fetching, startFetch] = useTransition();
   const [url, setUrl] = useState(initial?.url ?? presetUrl ?? "");
@@ -100,6 +100,7 @@ function LessonFormInner({ initial, presetUrl }: Props) {
   return (
     <form action={formAction} className="flex flex-col gap-4">
       {initial?.id && <input type="hidden" name="id" value={initial.id} />}
+      {backTo && <input type="hidden" name="back" value={backTo} />}
       {info?.lang && <input type="hidden" name="track" value={info.lang} />}
 
       <div className="card flex flex-col gap-3">
@@ -355,7 +356,7 @@ function LessonFormInner({ initial, presetUrl }: Props) {
         <Button type="submit" variant="primary" size="lg" disabled={saving || fetching}>
           {saving ? "Đang lưu…" : "Lưu bài học"}
         </Button>
-        <ButtonLink href="/admin/lessons" size="lg">
+        <ButtonLink href={backTo ?? "/admin/lessons"} size="lg">
           Huỷ
         </ButtonLink>
       </div>

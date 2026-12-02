@@ -1,17 +1,18 @@
 import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
+import { channelBack } from "@/lib/channel-back";
 import LessonForm from "../LessonForm";
 import AdminPageHeader from "../_components/AdminPageHeader";
 import { FormSkeleton } from "@/components/Skeleton";
 import { ButtonLink } from "@/components/ui/Button";
 
-/** ?v=<videoId> (bấm "Thêm bài" ở trang kênh) → điền sẵn link và tự lấy phụ đề */
+/** ?v=<videoId>&back=<trang kênh> (bấm "Soạn kỹ" ở trang kênh) → điền sẵn link, tự lấy phụ đề, lưu xong về lại trang kênh */
 async function New({ searchParams }: PageProps<"/admin/new">) {
   await requireAdmin();
-  const v = (await searchParams).v;
+  const { v, back } = await searchParams;
   const videoId = typeof v === "string" && /^[\w-]{11}$/.test(v) ? v : null;
-  return <LessonForm presetUrl={videoId ? `https://www.youtube.com/watch?v=${videoId}` : undefined} />;
+  return <LessonForm presetUrl={videoId ? `https://www.youtube.com/watch?v=${videoId}` : undefined} backTo={channelBack(back)} />;
 }
 
 export default function NewLessonPage(props: PageProps<"/admin/new">) {

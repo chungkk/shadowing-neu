@@ -8,6 +8,7 @@ import { extractVideoId, getYouTubeTranscript, type Transcript } from "@/lib/you
 import { keepWordTimings, parseSubtitleFile, toSrt, type Segment } from "@/lib/subtitles";
 import { prewarmPhrases } from "@/lib/phrases";
 import { removeAccount, validEmail } from "@/lib/account";
+import { channelBack } from "@/lib/channel-back";
 import { slugify } from "@/lib/slug";
 import { saveChannel, deleteChannel, getChannel } from "@/lib/db";
 import { channelIdVideosUrl, channelVideosUrl, clearChannelCache, ytdlpChannel, YtdlpMissingError } from "@/lib/ytdlp";
@@ -95,7 +96,7 @@ export async function saveLesson(_: FormState, formData: FormData): Promise<Form
   if (id) updateLesson(id, lesson);
   else createLesson(lesson);
   prewarmPhrases(segments);
-  redirect("/admin/lessons");
+  redirect(channelBack(formData.get("back")) ?? "/admin/lessons");
 }
 
 export async function removeLesson(id: number) {
