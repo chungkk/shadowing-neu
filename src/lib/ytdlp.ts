@@ -15,7 +15,8 @@ import { parseSubtitleFile, parseYouTubeXml, type Segment } from "./subtitles";
  * - YTDLP_JS_RUNTIMES   JS runtime cho yt-dlp (mặc định "node"; để trống = dùng mặc định của yt-dlp)
  * - BGUTIL_SERVER_HOME  thư mục server/ của bgutil-ytdlp-pot-provider (chế độ script)
  * - BGUTIL_BASE_URL     URL server HTTP của bgutil (chế độ HTTP, vd. http://bgutil:4416)
- * - YTDLP_COOKIES       file cookies.txt (Netscape) của tài khoản YouTube, khi PO token vẫn chưa đủ
+ * - YTDLP_COOKIES       file cookies.txt (Netscape), mặc định data/youtube-cookies.txt nếu có.
+ *                       CHỈ dùng để thử lại khi video bị giới hạn độ tuổi (tránh lộ tài khoản qua mọi request)
  * - YTDLP_PROXY         proxy cho yt-dlp (vd. socks5://user:pass@host:1080)
  * - YTDLP_AUTO_UPDATE   "0" = tắt tự nâng cấp yt-dlp (mặc định bật, xem phần "Tự nâng cấp" bên dưới)
  */
@@ -34,10 +35,16 @@ function commonArgs(): string[] {
   if (env.BGUTIL_SERVER_HOME && existsSync(path.join(env.BGUTIL_SERVER_HOME, "build")))
     args.push("--extractor-args", `youtubepot-bgutilscript:server_home=${env.BGUTIL_SERVER_HOME}`);
   if (env.BGUTIL_BASE_URL) args.push("--extractor-args", `youtubepot-bgutilhttp:base_url=${env.BGUTIL_BASE_URL}`);
-  if (env.YTDLP_COOKIES) args.push("--cookies", env.YTDLP_COOKIES);
   if (env.YTDLP_PROXY) args.push("--proxy", env.YTDLP_PROXY);
   return args;
 }
+
+function cookiesFile(): string | null {
+  const file = process.env.YTDLP_COOKIES || path.join(/*turbopackIgnore: true*/ process.cwd(), "data", "youtube-cookies.txt");
+  return existsSync(/*turbopackIgnore: true*/ file) ? file : null;
+}
+
+const AGE_LIMIT_RE = /Sign in to confirm your age/i;
 
 // ---- Tự nâng cấp ----
 // YouTube đổi cơ chế liên tục, yt-dlp cũ vài tháng là hỏng (vd. "HTTP Error 403: Forbidden").
@@ -122,8 +129,28 @@ async function withUpdate<T>(fn: () => Promise<T>): Promise<T> {
 class YtdlpTimeoutError extends Error {}
 /** Lỗi không phải do yt-dlp cũ (video quá dài, không có phụ đề…) → nâng cấp cũng vô ích */
 class YtdlpUserError extends Error {}
+/** Video giới hạn độ tuổi, cookies (nếu có) cũng không xem được — thông báo hiện thẳng cho người dùng */
+export class AgeLimitedError extends YtdlpUserError {}
 
-function run(args: string[], timeout: number): Promise<string> {
+/** Chạy yt-dlp; video giới hạn độ tuổi → thử lại 1 lần bằng cookies (nếu có) */
+async function run(args: string[], timeout: number): Promise<string> {
+  try {
+    return await runOnce(args, timeout);
+  } catch (e) {
+    if (!AGE_LIMIT_RE.test((e as Error).message)) throw e;
+    const cookies = cookiesFile();
+    if (cookies) {
+      try {
+        return await runOnce(["--cookies", cookies, ...args], timeout);
+      } catch (err) {
+        if (!AGE_LIMIT_RE.test((err as Error).message)) throw err;
+      }
+    }
+    throw new AgeLimitedError("Video bị YouTube giới hạn độ tuổi, hãy chọn video khác.");
+  }
+}
+
+function runOnce(args: string[], timeout: number): Promise<string> {
   return new Promise((resolve, reject) => {
     // turbopackIgnore: yt-dlp là chương trình hệ thống, không phải file trong dự án → không để Next chép cả dự án vào bản build
     execFile(

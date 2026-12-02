@@ -14,6 +14,7 @@ import {
 } from "./translate";
 import { whisperEnabled } from "./whisper";
 import { fetchAnyYouTubeSubtitles, transcribeAnyYouTubeAudio, VideoTooLongError } from "./youtube";
+import { AgeLimitedError } from "./ytdlp";
 
 export type LiveDubCue = DubCue & {
   /** Câu gốc trước khi dịch (nếu video không phải tiếng Việt) */
@@ -442,7 +443,7 @@ export async function prepareLiveDub(
         skipPunctuate: true,
         preferOriginal: preferOrig,
       }).catch((e) => {
-        if (e instanceof VideoTooLongError) throw e;
+        if (e instanceof VideoTooLongError || e instanceof AgeLimitedError) throw e;
         return null;
       });
       if (anySub && anySub.segments.length) {

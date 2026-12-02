@@ -193,12 +193,12 @@ docker exec -it <container> yt-dlp -v --js-runtimes node \
 Phải thấy `PO Token Providers: … bgutil:script-node-2.0.2` và `Generating a … PO Token`. Log lỗi của yt-dlp
 được in ra stdout của app với tiền tố `[yt-dlp]`.
 
-**Nếu vẫn báo "…kein Bot…" / "Sign in to confirm"**: PO token không vượt được chặn theo IP. Thêm một trong hai
-(xem `.env.example`):
+**Nếu vẫn báo "…kein Bot…" / "Sign in to confirm"**: PO token không vượt được chặn theo IP. Đổi IP bằng
+`YTDLP_PROXY=socks5://…` (proxy IP dân dụng).
 
-- `YTDLP_COOKIES=/app/data/youtube-cookies.txt`: cookies (Netscape) của **tài khoản phụ**, xuất từ trình duyệt
-  ẩn danh theo [hướng dẫn của yt-dlp](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies).
-- `YTDLP_PROXY=socks5://…`: proxy IP dân dụng.
+**Video giới hạn độ tuổi** ("Sign in to confirm your age"): app thử lại 1 lần bằng cookies (Netscape) của **tài khoản phụ** ở
+`data/youtube-cookies.txt` (đổi bằng `YTDLP_COOKIES`), xuất từ trình duyệt ẩn danh theo [hướng dẫn của yt-dlp](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies).
+Cookies không được gắn vào các lệnh khác.
 
 yt-dlp tự nâng cấp lúc chạy (mỗi 24 giờ, và ngay khi lệnh yt-dlp bị lỗi; tắt bằng `YTDLP_AUTO_UPDATE=0`) — xem `src/lib/ytdlp.ts`. Muốn đổi bản bgutil: sửa
 `ARG BGUTIL_VERSION` trong Dockerfile.
