@@ -87,6 +87,25 @@ export async function clearAllReminderMutes(uid?: number | null): Promise<Remind
   return next;
 }
 
+/** Xoá toàn bộ tuỳ chọn nhắc học & lịch sử đã xem của tài khoản khỏi máy (khi xoá tài khoản) */
+export async function clearUserReminderPrefs(uid: number | null) {
+  const muteKey = muteKeyFor(uid);
+  const seenKey = seenKeyFor(uid);
+  mutesByKey.delete(muteKey);
+  loadedMuteKeys.delete(muteKey);
+  if (seenKey) {
+    seenByKey.delete(seenKey);
+    loadedSeenKeys.delete(seenKey);
+  }
+  activeUid = null;
+  emit();
+  await Promise.all([
+    SecureStore.deleteItemAsync(muteKey).catch(() => {}),
+    SecureStore.deleteItemAsync(LEGACY_MUTES_KEY).catch(() => {}),
+    ...(seenKey ? [SecureStore.deleteItemAsync(seenKey).catch(() => {})] : []),
+  ]);
+}
+
 export async function loadReminderSeen(uid?: number | null): Promise<SeenMap> {
   const key = seenKeyFor(uid);
   if (!key) return EMPTY_SEEN;

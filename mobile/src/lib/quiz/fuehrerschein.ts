@@ -29,12 +29,24 @@ export type ClassInfo = { id: ClassId; name: string; description: string; vi: st
 export const classInfo = (id: ClassId): ClassInfo => ({ id, ...(data.classes as Record<string, Omit<ClassInfo, "id">>)[id] });
 
 const ALL = data.questions;
-const BY_ID = new Map(ALL.map((q) => [q.id, q]));
-const CLASS_IDS = new Map<ClassId, Raw[]>(CLASS_ORDER.map((c) => [c, ALL.filter((q) => q.cls.split(",").includes(c))]));
+let byIdCache: Map<string, Raw> | null = null;
+let classIdsCache: Map<ClassId, Raw[]> | null = null;
 
-export const hasQuestion = (id: string) => BY_ID.has(id);
+function byId(): Map<string, Raw> {
+  if (!byIdCache) byIdCache = new Map(ALL.map((q) => [q.id, q]));
+  return byIdCache;
+}
+
+function classMap(): Map<ClassId, Raw[]> {
+  if (!classIdsCache) {
+    classIdsCache = new Map<ClassId, Raw[]>(CLASS_ORDER.map((c) => [c, ALL.filter((q) => q.cls.split(",").includes(c))]));
+  }
+  return classIdsCache;
+}
+
+export const hasQuestion = (id: string) => byId().has(id);
 export const isGrund = (id: string) => id.startsWith("1.");
-export const classQuestions = (cls: ClassId) => CLASS_IDS.get(cls)!;
+export const classQuestions = (cls: ClassId) => classMap().get(cls)!;
 export const classQuestionIds = (cls: ClassId) => classQuestions(cls).map((q) => q.id);
 export const catalogDate = () => data.date;
 
@@ -116,8 +128,9 @@ const optionOrder = (q: Raw, shuffled: boolean) => {
 
 /** Câu theo thứ tự `ids` kèm bản dịch; `orders` = thứ tự lựa chọn đã dùng (xem lại bài thi), không có thì xáo mới */
 export function questions(ids: string[], orders?: Record<string, number[]>): DrivingQ[] {
+  const map = byId();
   return ids.flatMap((id) => {
-    const q = BY_ID.get(id);
+    const q = map.get(id);
     if (!q) return [];
     const saved = orders?.[id];
     const order = saved && saved.length === q.options.length ? saved : optionOrder(q, !orders);

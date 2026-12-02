@@ -1,11 +1,49 @@
-import { DefaultTheme, Stack, ThemeProvider } from "expo-router";
+import { setAudioModeAsync } from "expo-audio";
+import { DefaultTheme, Stack, ThemeProvider, type ErrorBoundaryProps } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { DISPLAY } from "@/components/Text";
-import { AuthProvider } from "@/lib/auth";
-import { ThemeRoot } from "@/components/ThemeRoot";
-import { C, isDark } from "@/lib/theme";
-import { I18nProvider } from "@/lib/i18n";
+import { useEffect } from "react";
+import { Pressable } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Mascot } from "@/components/Mascot";
 import { ReminderSync } from "@/components/ReminderSync";
+import { DISPLAY, Text } from "@/components/Text";
+import { ThemeRoot } from "@/components/ThemeRoot";
+import { AuthProvider } from "@/lib/auth";
+import { currentLang, I18nProvider } from "@/lib/i18n";
+import { C, isDark } from "@/lib/theme";
+
+/** Màn khôi phục khi có lỗi render bất ngờ (tránh văng/trắng màn trên bản App Store) */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  const de = currentLang() === "de";
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.background, alignItems: "center", justifyContent: "center", padding: 24, gap: 16 }}>
+      <Mascot size={88} />
+      <Text style={{ fontFamily: DISPLAY, fontSize: 20, fontWeight: "800", color: C.text, textAlign: "center" }}>
+        {de ? "Etwas ist schiefgelaufen" : "Đã có sự cố xảy ra"}
+      </Text>
+      <Text style={{ color: C.muted, fontSize: 14, textAlign: "center", maxWidth: 340, lineHeight: 20 }}>
+        {__DEV__ && error?.message
+          ? error.message
+          : de
+            ? "Bitte versuche es noch einmal."
+            : "Vui lòng thử lại nhé."}
+      </Text>
+      <Pressable
+        onPress={() => void retry()}
+        accessibilityRole="button"
+        style={({ pressed }) => ({
+          backgroundColor: C.buttonBg,
+          paddingHorizontal: 24,
+          paddingVertical: 12,
+          borderRadius: 12,
+          opacity: pressed ? 0.85 : 1,
+        })}
+      >
+        <Text style={{ color: C.onAccent, fontWeight: "700", fontSize: 15 }}>{de ? "Erneut versuchen" : "Thử lại"}</Text>
+      </Pressable>
+    </SafeAreaView>
+  );
+}
 
 /** Dựng lại khi đổi giao diện (ThemeRoot), nên đọc màu trực tiếp ở đây */
 function AppStack() {
@@ -46,6 +84,11 @@ function AppStack() {
 }
 
 export default function RootLayout() {
+  // iOS: bật playsInSilentMode từ lúc mở app để video YouTube, âm thanh ôn tập và phát lại ghi âm vẫn có tiếng khi gạt nút Im lặng
+  useEffect(() => {
+    setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false, interruptionMode: "mixWithOthers" }).catch(() => {});
+  }, []);
+
   return (
     <I18nProvider>
       <AuthProvider>

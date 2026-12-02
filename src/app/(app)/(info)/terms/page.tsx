@@ -72,8 +72,8 @@ const de = (
 
         <h2 id="ads">6. Werbung</h2>
         <p>
-            Der Dienst wird durch Werbung finanziert. Dafür nutzen wir Google AdSense. Einzelheiten, auch zu Cookies und Ihren
-            Einwilligungsmöglichkeiten, finden Sie in der <Link href="/privacy">Datenschutzerklärung</Link>.
+            Die Website {SITE.domain} wird durch Werbung finanziert. Dafür nutzen wir Google AdSense (die mobile App HalloVN ist werbefrei).
+            Einzelheiten, auch zu Cookies und Ihren Einwilligungsmöglichkeiten, finden Sie in der <Link href="/privacy">Datenschutzerklärung</Link>.
         </p>
 
         <h2 id="liability">7. Haftung</h2>
@@ -174,8 +174,8 @@ const en = (
 
         <h2 id="ads">6. Advertising</h2>
         <p>
-            The service is financed by advertising, for which we use Google AdSense. Details, including on cookies and your consent options,
-            can be found in our <Link href="/privacy">Privacy policy</Link>.
+            The website {SITE.domain} is financed by advertising, for which we use Google AdSense (the HalloVN mobile app is ad-free). Details,
+            including on cookies and your consent options, can be found in our <Link href="/privacy">Privacy policy</Link>.
         </p>
 
         <h2 id="liability">7. Liability</h2>
@@ -278,8 +278,8 @@ const vi = (
 
         <h2 id="ads">6. Quảng cáo</h2>
         <p>
-            Dịch vụ được duy trì nhờ quảng cáo qua Google AdSense. Chi tiết, kể cả về cookie và các lựa chọn đồng ý của bạn, có trong{' '}
-            <Link href="/privacy">Chính sách bảo mật</Link>.
+            Trang web {SITE.domain} được duy trì nhờ quảng cáo qua Google AdSense (ứng dụng di động HalloVN không có quảng cáo). Chi tiết, kể
+            cả về cookie và các lựa chọn đồng ý của bạn, có trong <Link href="/privacy">Chính sách bảo mật</Link>.
         </p>
 
         <h2 id="liability">7. Trách nhiệm</h2>

@@ -32,14 +32,26 @@ type Raw = {
   topic?: Topic;
   explainVi?: string;
 };
-// Sắp theo số Aufgabe chính thức (`nr`); ID giữ nguyên vì tiến độ lưu theo ID
+// Sắp theo số Aufgabe chính thức (`nr`); ID giữ nguyên vì tiến độ lưu theo ID (khởi tạo lười khi mở tab LiD)
 const byNr = (qs: Raw[]) => qs.map((q, i) => ({ q, nr: q.nr ?? i + 1 })).sort((a, b) => a.nr - b.nr);
-const GENERAL = byNr(data.general as unknown as Raw[]);
-const STATE_QS = Object.fromEntries(Object.entries(data.state as unknown as Record<string, Raw[]>).map(([k, qs]) => [k, byNr(qs)]));
-const ALL = new Map<string, { q: Raw; general: boolean; nr: number }>([
-  ...GENERAL.map(({ q, nr }) => [q.id, { q, general: true, nr }] as const),
-  ...Object.values(STATE_QS).flatMap((qs) => qs.map(({ q, nr }) => [q.id, { q, general: false, nr }] as const)),
-]);
+type IndexedLid = {
+  general: { q: Raw; nr: number }[];
+  stateQs: Record<string, { q: Raw; nr: number }[]>;
+  all: Map<string, { q: Raw; general: boolean; nr: number }>;
+};
+let lidCache: IndexedLid | null = null;
+function lidIndex(): IndexedLid {
+  if (!lidCache) {
+    const general = byNr(data.general as unknown as Raw[]);
+    const stateQs = Object.fromEntries(Object.entries(data.state as unknown as Record<string, Raw[]>).map(([k, qs]) => [k, byNr(qs)]));
+    const all = new Map<string, { q: Raw; general: boolean; nr: number }>([
+      ...general.map(({ q, nr }) => [q.id, { q, general: true, nr }] as const),
+      ...Object.values(stateQs).flatMap((qs) => qs.map(({ q, nr }) => [q.id, { q, general: false, nr }] as const)),
+    ]);
+    lidCache = { general, stateQs, all };
+  }
+  return lidCache;
+}
 
 /** 3 chủ đề của danh mục BAMF — theo trường `topic` của từng câu */
 export const CATEGORIES: { key: Topic; de: string; vi: string }[] = [
@@ -48,26 +60,28 @@ export const CATEGORIES: { key: Topic; de: string; vi: string }[] = [
   { key: "gesellschaft", de: "Mensch und Gesellschaft", vi: "Con người và xã hội" },
 ];
 
-export const generalIds = () => GENERAL.map((x) => x.q.id);
-export const stateIds = (code: string) => (STATE_QS[code] ?? []).map((x) => x.q.id);
-export const hasQuestion = (id: string) => ALL.has(id);
-export const isGeneral = (id: string) => ALL.get(id)?.general ?? false;
+export const generalIds = () => lidIndex().general.map((x) => x.q.id);
+export const stateIds = (code: string) => (lidIndex().stateQs[code] ?? []).map((x) => x.q.id);
+export const hasQuestion = (id: string) => lidIndex().all.has(id);
+export const isGeneral = (id: string) => lidIndex().all.get(id)?.general ?? false;
 
 /** Bộ luyện 30 câu theo số câu chính thức: 1 → câu 1–30, 2 → 31–60, … */
 export function listSets() {
-  return Array.from({ length: Math.ceil(GENERAL.length / SET_SIZE) }, (_, i) => {
-    const qs = GENERAL.slice(i * SET_SIZE, (i + 1) * SET_SIZE);
+  const general = lidIndex().general;
+  return Array.from({ length: Math.ceil(general.length / SET_SIZE) }, (_, i) => {
+    const qs = general.slice(i * SET_SIZE, (i + 1) * SET_SIZE);
     return { id: String(i + 1), from: qs[0].nr, to: qs[qs.length - 1].nr, ids: qs.map((x) => x.q.id) };
   });
 }
 
 /** Phạm vi học: "hoc" / "all" (câu chung + câu của bang), "tat-ca" (300 câu chung), chủ đề, bộ 30 câu ("1".."10") hoặc "state" (câu của bang) */
 export function getSet(id: string, stateCode: string): { title: string; subtitle: string; ids: string[] } | null {
-  if (id === "hoc" || id === "all") return { title: l("Học tất cả", "Alle lernen"), subtitle: l(`${GENERAL.length} câu chung + 10 câu của bang`, `${GENERAL.length} allgemeine + 10 Landesfragen`), ids: [...generalIds(), ...stateIds(stateCode)] };
-  if (id === "tat-ca") return { title: l("300 câu chung", "300 allgemeine Fragen"), subtitle: l(`${GENERAL.length} câu`, `${GENERAL.length} Fragen`), ids: generalIds() };
+  const general = lidIndex().general;
+  if (id === "hoc" || id === "all") return { title: l("Học tất cả", "Alle lernen"), subtitle: l(`${general.length} câu chung + 10 câu của bang`, `${general.length} allgemeine + 10 Landesfragen`), ids: [...generalIds(), ...stateIds(stateCode)] };
+  if (id === "tat-ca") return { title: l("300 câu chung", "300 allgemeine Fragen"), subtitle: l(`${general.length} câu`, `${general.length} Fragen`), ids: generalIds() };
   const cat = CATEGORIES.find((c) => c.key === id);
   if (cat) {
-    const ids = GENERAL.filter((x) => x.q.topic === cat.key).map((x) => x.q.id);
+    const ids = general.filter((x) => x.q.topic === cat.key).map((x) => x.q.id);
     return ids.length ? { title: l(cat.vi, cat.de), subtitle: l(`${cat.de} · ${ids.length} câu`, `${ids.length} Fragen`), ids } : null;
   }
   if (id === "state") {
@@ -87,8 +101,9 @@ export const examQuestionIds = (stateCode: string): string[] => [
 
 /** Câu theo thứ tự `ids` cho màn làm bài. Không xáo lựa chọn: có câu chọn hình "1"–"4" */
 export function questions(ids: string[]): DrivingQ[] {
+  const all = lidIndex().all;
   return ids.flatMap((id) => {
-    const x = ALL.get(id);
+    const x = all.get(id);
     if (!x) return [];
     const { q } = x;
     const vi: Tr = { q: q.qVi, o: q.options.map((o) => o.textVi), c: "" };

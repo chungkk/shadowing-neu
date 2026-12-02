@@ -36,8 +36,8 @@ export default function TabLayout() {
   }, [uid]);
 
   return (
-    // iPad: thanh tab trên cùng, có thể mở thành sidebar (không ảnh hưởng iPhone)
-    <NativeTabs tintColor={C.accentText} backgroundColor={C.background} labelStyle={{ color: C.muted }} sidebarAdaptable>
+    // Không bật sidebarAdaptable vì trên iPadOS 18+ thanh tab nổi ở mép trên sẽ đè lên BrandBar
+    <NativeTabs tintColor={C.accentText} backgroundColor={C.background} labelStyle={{ color: C.muted }}>
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>{t("tabs.lessons")}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: "books.vertical", selected: "books.vertical.fill" }} md="school" />

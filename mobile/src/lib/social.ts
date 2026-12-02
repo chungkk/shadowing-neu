@@ -1,3 +1,4 @@
+import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import type * as AppleAuth from "expo-apple-authentication";
 import type * as GoogleAuth from "@react-native-google-signin/google-signin";
@@ -38,7 +39,12 @@ function google(): typeof GoogleAuth | null {
 export const googleAvailable = () => !!google();
 
 /** Kết quả đăng nhập; null = người dùng tự huỷ */
-export type SocialResult = { idToken: string; name?: string; authorizationCode?: string } | null;
+export type SocialResult = { idToken: string; name?: string; authorizationCode?: string; appleNameKey?: string } | null;
+
+export async function clearCachedAppleName(key?: string) {
+  if (!key) return;
+  await SecureStore.deleteItemAsync(key).catch(() => {});
+}
 
 export async function signInWithApple(): Promise<SocialResult> {
   if (!apple) throw new Error("Sign in with Apple");
@@ -47,9 +53,20 @@ export async function signInWithApple(): Promise<SocialResult> {
       requestedScopes: [apple.AppleAuthenticationScope.FULL_NAME, apple.AppleAuthenticationScope.EMAIL],
     });
     if (!c.identityToken) throw new Error("Apple");
-    // Apple chỉ gửi tên ở lần đăng nhập đầu tiên
-    const name = [c.fullName?.givenName, c.fullName?.familyName].filter(Boolean).join(" ");
-    return { idToken: c.identityToken, name: name || undefined, authorizationCode: c.authorizationCode ?? undefined };
+    // Apple chỉ gửi tên ở lần đăng nhập đầu tiên — lưu tạm để nếu lần đầu rớt mạng, lần thử lại vẫn giữ tên
+    const appleNameKey = c.user ? `apple-name-${c.user.replace(/[^a-zA-Z0-9._-]/g, "_")}` : undefined;
+    let name = [c.fullName?.givenName, c.fullName?.familyName].filter(Boolean).join(" ");
+    if (name && appleNameKey) {
+      await SecureStore.setItemAsync(appleNameKey, name).catch(() => {});
+    } else if (!name && appleNameKey) {
+      name = (await SecureStore.getItemAsync(appleNameKey).catch(() => null)) ?? "";
+    }
+    return {
+      idToken: c.identityToken,
+      name: name || undefined,
+      authorizationCode: c.authorizationCode ?? undefined,
+      appleNameKey,
+    };
   } catch (e) {
     if ((e as { code?: string }).code === "ERR_REQUEST_CANCELED") return null;
     throw e;

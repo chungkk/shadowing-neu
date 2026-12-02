@@ -9,7 +9,6 @@ import {
   ActionSheetIOS,
   ActivityIndicator,
   Alert,
-  KeyboardAvoidingView,
   LayoutAnimation,
   Linking,
   Platform,
@@ -35,7 +34,7 @@ import {
 import { confirmDestructive, notice, showError } from "@/lib/dialogs";
 import { BrandBar } from "@/components/Brand";
 import { useSwitchTheme } from "@/components/ThemeRoot";
-import { useAuth } from "@/lib/auth";
+import { purgeAccountLocalData, useAuth } from "@/lib/auth";
 import { useDueCount } from "@/lib/due";
 import { openLegal } from "@/lib/legal";
 import { C, STICKER, useScheme, useThemePref } from "@/lib/theme";
@@ -78,16 +77,28 @@ function Avatar({ user }: { user: User }) {
 
   const upload = async () => {
     try {
+      const isPad = Platform.OS === "ios" && Platform.isPad;
       const picked = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ["images"],
-        allowsEditing: true,
+        allowsEditing: !isPad,
         aspect: [1, 1],
         quality: 1,
       });
       if (picked.canceled || !picked.assets[0]) return;
       setBusy(true);
-      // Cắt vuông (đã chọn khung ở bước trên) → thu nhỏ → JPEG trước khi gửi
-      const img = await ImageManipulator.manipulate(picked.assets[0].uri)
+      const asset = picked.assets[0];
+      // Cắt vuông (trên iPad tự crop chính giữa để tránh lỗi popover cropper của UIKit) → thu nhỏ → JPEG
+      let chain = ImageManipulator.manipulate(asset.uri);
+      if (isPad && asset.width && asset.height && asset.width !== asset.height) {
+        const side = Math.min(asset.width, asset.height);
+        chain = chain.crop({
+          originX: Math.floor((asset.width - side) / 2),
+          originY: Math.floor((asset.height - side) / 2),
+          width: side,
+          height: side,
+        });
+      }
+      const img = await chain
         .resize({ width: AVATAR_SIZE, height: AVATAR_SIZE })
         .renderAsync();
       const out = await img.saveAsync({
@@ -770,7 +781,9 @@ function Signed({ user }: { user: User }) {
       t("acc.deleteAction"),
       () =>
         run(async () => {
+          const uid = user.id;
           await api("/me", { method: "DELETE", body: { password: delPw } });
+          await purgeAccountLocalData(uid);
           await logout();
         }),
     );
@@ -1027,19 +1040,20 @@ export default function SettingsScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={[]}>
       <BrandBar />
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        <ScrollView
-          contentContainerStyle={{
-            width: "100%",
-            maxWidth: FORM_MAX,
-            alignSelf: "center",
-            padding: 16,
-            paddingTop: tablet ? 40 : 16,
-            gap: 24,
-            paddingBottom: 120, // chừa chỗ cho thanh tab nổi
-          }}
-          keyboardShouldPersistTaps="handled"
-        >
+      <ScrollView
+        style={{ flex: 1 }}
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={{
+          width: "100%",
+          maxWidth: FORM_MAX,
+          alignSelf: "center",
+          padding: 16,
+          paddingTop: tablet ? 40 : 16,
+          gap: 24,
+          paddingBottom: 120, // chừa chỗ cho thanh tab nổi
+        }}
+        keyboardShouldPersistTaps="handled"
+      >
           <Text style={styles.h1}>{t("tabs.settings")}</Text>
           {ready && (
             <Section>
@@ -1091,7 +1105,6 @@ export default function SettingsScreen() {
             )}
           </View>
         </ScrollView>
-      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }

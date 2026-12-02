@@ -134,6 +134,14 @@ export function toggleGrammarDone(slug: string) {
   else writeDone([...cur, slug]);
 }
 
+export function clearGrammarDone() {
+  doneSlugs = [];
+  try {
+    if (doneFile.exists) doneFile.delete();
+  } catch {}
+  listeners.forEach((l) => l());
+}
+
 const subscribe = (cb: () => void) => {
   listeners.add(cb);
   return () => void listeners.delete(cb);

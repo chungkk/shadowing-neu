@@ -7,7 +7,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, 
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, View, type ViewStyle } from "react-native";
 import { DISPLAY, Text, TextInput } from "@/components/Text";
 import { haptic } from "@/lib/haptics";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   buildQueue,
   canCloze,
@@ -233,6 +233,7 @@ const PROMPT_SENTENCE: Partial<Record<Kind, Parameters<TFn>[0]>> = {
  */
 function Session({ items, pool, onClose }: { items: Word[]; pool: Word[]; onClose: (changed: boolean) => void }) {
   const { t } = useI18n();
+  const insets = useSafeAreaInsets();
   const okSound = useAudioPlayer(require("@/assets/sounds/correct.wav"));
   const badSound = useAudioPlayer(require("@/assets/sounds/wrong.wav"));
   const [sound, setSound] = useState(() => SecureStore.getItem(SOUND_KEY) !== "0");
@@ -817,7 +818,11 @@ function Session({ items, pool, onClose }: { items: Word[]; pool: Word[]; onClos
     <LookupCtx value={canLook ? lookUp : null}>
     <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
       <Stack.Screen options={{ headerShown: false }} />
-      <KeyboardAvoidingView style={{ flex: 1, width: "100%", maxWidth: FORM_MAX, alignSelf: "center" }} behavior="padding">
+      <KeyboardAvoidingView
+        style={{ flex: 1, width: "100%", maxWidth: FORM_MAX, alignSelf: "center" }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        keyboardVerticalOffset={insets.top}
+      >
         {/* Thanh trên: thoát · tiến độ · chuỗi đúng · âm thanh */}
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 10 }}>
           <Pressable onPress={() => onClose(changed || look.changed)} hitSlop={12}>

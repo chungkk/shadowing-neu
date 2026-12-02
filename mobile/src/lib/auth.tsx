@@ -1,9 +1,30 @@
+import { Directory, Paths } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, ApiError, API_URL, setApiToken, type User } from "./api";
+import { clearRecentDubs } from "./dub";
+import { clearGrammarDone } from "./grammar";
 import { currentLang, isLang, useI18n, type Lang } from "./i18n";
+import { clearUserReminderPrefs } from "./reminderPrefs";
+import { clearDailyReminder, syncDailyReminder } from "./reminders";
 import { signOutGoogle } from "./social";
 import { clearQuizOnLogout, syncQuiz } from "./quiz/store";
+
+/** Dọn thư mục ghi âm cũ từng lưu ở Documents/ExpoAudio (tránh chiếm iCloud Backup) */
+function purgeLegacyRecordings() {
+  try {
+    const dir = new Directory(Paths.document, "ExpoAudio");
+    if (dir.exists) dir.delete();
+  } catch {}
+}
+
+/** Xoá toàn bộ dữ liệu học tập, nhắc học và bản thu tạm trên máy khi xoá tài khoản (Guideline 5.1.1(v)) */
+export async function purgeAccountLocalData(uid: number | null) {
+  clearRecentDubs();
+  clearGrammarDone();
+  purgeLegacyRecordings();
+  await Promise.all([clearDailyReminder(), clearUserReminderPrefs(uid)]);
+}
 
 /**
  * Đăng nhập: token lưu trong Keychain (expo-secure-store), gửi kèm mọi request API.
@@ -108,6 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           await signOutGoogle();
           await setToken(null); // hết hạn / đã đổi mật khẩu / tài khoản bị xoá
           clearQuizOnLogout();
+          void syncDailyReminder(false);
           if (authSeqRef.current !== seq) return;
           setUserState(null);
         }
@@ -167,6 +189,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await signOutGoogle(); // lần sau được chọn lại tài khoản Google
         await setToken(null);
         clearQuizOnLogout();
+        purgeLegacyRecordings();
+        void syncDailyReminder(false);
         setUserState(null);
       },
       setUser: remember,

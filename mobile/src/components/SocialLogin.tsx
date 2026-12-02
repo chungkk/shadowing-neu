@@ -6,7 +6,7 @@ import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { C, isDark } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
-import { apple, googleAvailable, signInWithApple, signInWithGoogle, type SocialResult } from "@/lib/social";
+import { apple, clearCachedAppleName, googleAvailable, signInWithApple, signInWithGoogle, type SocialResult } from "@/lib/social";
 
 /** Đăng nhập nhanh bằng Apple / Google (tự tạo tài khoản lần đầu) — ẩn nếu máy / bản build không hỗ trợ */
 export function SocialLogin({ onError }: { onError: (message: string) => void }) {
@@ -30,7 +30,10 @@ export function SocialLogin({ onError }: { onError: (message: string) => void })
     setBusy(provider);
     try {
       const r = await get();
-      if (r) await oauthLogin(provider, r.idToken, { name: r.name, authorizationCode: r.authorizationCode });
+      if (r) {
+        await oauthLogin(provider, r.idToken, { name: r.name, authorizationCode: r.authorizationCode });
+        await clearCachedAppleName(r.appleNameKey);
+      }
     } catch (e) {
       // Lỗi từ server đã có thông báo dễ hiểu; lỗi SDK (mã kỹ thuật) → thông báo chung
       onError(e instanceof ApiError ? e.message : t("auth.socialFailed"));

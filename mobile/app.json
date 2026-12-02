@@ -14,8 +14,15 @@
         "tinted": "./assets/images/icon-tinted.png"
       },
       "bundleIdentifier": "com.chungkk.hallovn",
-      "buildNumber": "3",
+      "buildNumber": "4",
       "supportsTablet": true,
+      "infoPlist": {
+        "CFBundleDevelopmentRegion": "vi",
+        "CFBundleLocalizations": [
+          "vi",
+          "de"
+        ]
+      },
       "config": {
         "usesNonExemptEncryption": false
       },
@@ -27,8 +34,7 @@
           {
             "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
             "NSPrivacyAccessedAPITypeReasons": [
-              "CA92.1",
-              "C56D.1"
+              "CA92.1"
             ]
           },
           {
@@ -213,6 +219,11 @@
         }
       ]
     ],
+    "locales": {
+      "vi": "./locales/vi.json",
+      "de": "./locales/de.json",
+      "en": "./locales/en.json"
+    },
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true

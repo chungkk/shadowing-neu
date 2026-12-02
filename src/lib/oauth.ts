@@ -146,10 +146,16 @@ export async function appleRefreshToken(code: string, web = false, audience?: st
 
 /** Thu hồi quyền Sign in with Apple (khi xoá tài khoản) — lỗi thì chỉ ghi log */
 export async function revokeApple(stored: string) {
-  if (!appleKeyConfigured()) return;
+  if (!appleKeyConfigured()) {
+    console.warn("[apple] chưa cấu hình APPLE_TEAM_ID / APPLE_KEY_ID / APPLE_PRIVATE_KEY — không thể thu hồi token Apple khi xoá tài khoản");
+    return;
+  }
   const [clientId, token] = stored.includes(" ") ? stored.split(" ", 2) : [appleClientId(), stored];
   try {
-    await appleRequest("revoke", clientId, { token, token_type_hint: "refresh_token" });
+    const res = await appleRequest("revoke", clientId, { token, token_type_hint: "refresh_token" });
+    if (!res.ok) {
+      console.error("[apple] thu hồi thất bại:", res.status, await res.text().catch(() => ""));
+    }
   } catch (e) {
     console.error("[apple] thu hồi lỗi:", (e as Error).message);
   }

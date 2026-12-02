@@ -52,6 +52,13 @@ export async function loadDailyPrefs(): Promise<DailyPrefs> {
 
 export const saveDailyPrefs = (p: DailyPrefs) => SecureStore.setItemAsync(PREFS_KEY, JSON.stringify(p)).catch(() => {});
 
+/** Xoá toàn bộ cài đặt & lịch nhắc cục bộ trên máy (dùng khi xoá tài khoản) */
+export async function clearDailyReminder() {
+  await SecureStore.deleteItemAsync(PREFS_KEY).catch(() => {});
+  await Notifications.cancelScheduledNotificationAsync(NOTIF_ID).catch(() => {});
+  await Notifications.dismissAllNotificationsAsync().catch(() => {});
+}
+
 /** Xin quyền thông báo (chỉ khi người dùng tự bật trong Cài đặt) → true nếu được phép */
 export async function ensurePermission(): Promise<boolean> {
   // Android 13+: phải có kênh thì hộp xin quyền mới hiện

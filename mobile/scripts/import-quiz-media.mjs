@@ -7,6 +7,7 @@
 // Kết quả: assets/quiz/{laixe,lid}/ + src/lib/quiz/media-map.ts (URL → require ảnh trong app).
 
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,6 +15,8 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const app = path.resolve(here, "..");
 const web = path.resolve(app, "..");
+const require = createRequire(path.join(web, "package.json"));
+const sharp = require("sharp");
 const srcWebp = path.resolve(process.argv[2] ?? path.join(process.env.APPS_DIR ?? path.join(os.homedir(), "Code"), "fuehrerschein-app/DrivingTheoryApp/assets/images"));
 
 const read = (p) => JSON.parse(fs.readFileSync(p, "utf8"));
@@ -28,17 +31,23 @@ const urls = new Set();
 for (const q of fsData.questions) for (const u of [...q.images, q.poster]) if (u) urls.add(u);
 
 const laixeDir = path.join(app, "assets/quiz/laixe");
-fresh(laixeDir);
+const hasExternalLaixe = fs.existsSync(srcWebp);
+if (hasExternalLaixe) fresh(laixeDir);
 const laixe = [];
 for (const url of [...urls].sort()) {
   const name = path.basename(new URL(url).pathname).replace(/\.[^.]+$/, "").replace(/\./g, "_") + ".webp";
-  const from = path.join(srcWebp, name);
-  if (!fs.existsSync(from)) continue;
-  fs.copyFileSync(from, path.join(laixeDir, name));
+  const dest = path.join(laixeDir, name);
+  if (hasExternalLaixe) {
+    const from = path.join(srcWebp, name);
+    if (!fs.existsSync(from)) continue;
+    fs.copyFileSync(from, dest);
+  } else if (!fs.existsSync(dest)) {
+    continue;
+  }
   laixe.push([url, `@/assets/quiz/laixe/${name}`]);
 }
 
-// ---- LiD ----
+// ---- LiD (nén sang WebP chất lượng 82 để giảm ~4 MB dung lượng IPA) ----
 const lidData = read(path.join(web, "src/content/lid/questions.json"));
 const lidPaths = new Set();
 for (const q of [...lidData.general, ...Object.values(lidData.state).flat()]) if (q.image) lidPaths.add(q.image);
@@ -53,8 +62,8 @@ for (const p of [...lidPaths].sort()) {
     lidMissing.push(p);
     continue;
   }
-  const name = path.basename(p);
-  fs.copyFileSync(from, path.join(lidDir, name));
+  const name = path.basename(p).replace(/\.[^.]+$/, "") + ".webp";
+  await sharp(from).webp({ quality: 82 }).toFile(path.join(lidDir, name));
   lid.push([p, `@/assets/quiz/lid/${name}`]);
 }
 

@@ -5,7 +5,8 @@ import { serverError, t } from "./i18n";
 
 /** Gọi API /api/v1 của server web (Next.js). Lỗi → ném Error với thông báo tiếng Việt của server. */
 
-export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000").replace(/\/$/, "");
+const DEFAULT_API_URL = __DEV__ ? "http://localhost:3000" : "https://hallovn.de";
+export const API_URL = (process.env.EXPO_PUBLIC_API_URL || DEFAULT_API_URL).replace(/\/$/, "");
 
 export type User = {
   id: number;

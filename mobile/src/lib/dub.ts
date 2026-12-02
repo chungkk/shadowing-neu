@@ -564,6 +564,14 @@ export function removeRecentDub(videoId: string) {
   writeRecent(cur.filter((r) => r.videoId !== videoId));
 }
 
+export function clearRecentDubs() {
+  recentCache = [];
+  try {
+    if (recentFile.exists) recentFile.delete();
+  } catch {}
+  recentListeners.forEach((l) => l());
+}
+
 const subscribeRecent = (cb: () => void) => {
   recentListeners.add(cb);
   return () => void recentListeners.delete(cb);

@@ -6,6 +6,7 @@ import {
   useAudioRecorder,
   useAudioRecorderState,
 } from "expo-audio";
+import { File } from "expo-file-system";
 import { Stack, router, useFocusEffect } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import * as SecureStore from "expo-secure-store";
@@ -19,6 +20,7 @@ import {
   KeyboardAvoidingView,
   Linking,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -274,6 +276,13 @@ export default function Player({
   const [earned, setEarned] = useState<Record<number, number>>({});
   const [spent, setSpent] = useState<Record<number, number>>({});
   const [recordings, setRecordings] = useState<Record<number, string>>({});
+  const recordingsRef = useRef<Record<number, string>>({});
+  const [ytErrState, setYtErrState] = useState<{ videoId: string; msg: string } | null>(null);
+  const ytErr = ytErrState?.videoId === videoId ? ytErrState.msg : "";
+  const ytReadyRef = useRef(false);
+  useEffect(() => {
+    ytReadyRef.current = false;
+  }, [videoId]);
   const [revealed, setRevealed] = useState<Set<number>>(new Set());
   const [saved, setSaved] = useState<Map<string, VocabItem>>(new Map());
   const [stars, setStars] = useState<Map<string, number>>(new Map());
@@ -312,7 +321,7 @@ export default function Player({
   }, []);
   useEffect(() => clearGap, [clearGap]);
 
-  const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, directory: "document" });
+  const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, directory: "cache" });
   const recState = useAudioRecorderState(recorder);
   const playback = useAudioPlayer(null);
 
@@ -503,11 +512,14 @@ export default function Player({
     let stopped = false;
     let inFlight = false;
     const timer = setInterval(async () => {
-      if (stopped || inFlight || !playingRef.current) return;
+      if (stopped || inFlight || !playingRef.current || !ytReadyRef.current) return;
       inFlight = true;
       try {
-        const now = await ytRef.current?.getCurrentTime();
-        if (stopped || now === undefined || !playingRef.current) return;
+        const now = await Promise.race([
+          ytRef.current?.getCurrentTime() ?? Promise.resolve(undefined),
+          new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 1000)),
+        ]);
+        if (stopped || now === undefined || !Number.isFinite(now) || !playingRef.current) return;
         if (stopAt.current !== null) {
           const curSeg = segments[live.current.idx];
           if (curSeg && now >= curSeg.start - 0.3 && now < stopAt.current - 0.15) {
@@ -527,6 +539,7 @@ export default function Player({
           setIdx(i);
           markSeen(i);
         }
+      } catch {
       } finally {
         inFlight = false;
       }
@@ -543,9 +556,18 @@ export default function Player({
     try {
       if (recState.isRecording) {
         await recorder.stop();
-        await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+        await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, interruptionMode: "mixWithOthers" });
         const i = recIdx.current;
-        if (recorder.uri) setRecordings((r) => ({ ...r, [i]: recorder.uri! }));
+        if (recorder.uri) {
+          const prevUri = recordingsRef.current[i];
+          if (prevUri && prevUri !== recorder.uri) {
+            try {
+              new File(prevUri).delete();
+            } catch {}
+          }
+          recordingsRef.current = { ...recordingsRef.current, [i]: recorder.uri };
+          setRecordings((r) => ({ ...r, [i]: recorder.uri! }));
+        }
         return;
       }
       const { granted } = await requestRecordingPermissionsAsync();
@@ -556,7 +578,7 @@ export default function Player({
       await recorder.prepareToRecordAsync();
       recorder.record();
     } catch {
-      setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+      setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, interruptionMode: "mixWithOthers" }).catch(() => {});
     }
   };
 
@@ -565,7 +587,13 @@ export default function Player({
       try {
         if (recorder.isRecording) recorder.stop().catch(() => {});
       } catch {}
-      setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+      for (const uri of Object.values(recordingsRef.current)) {
+        try {
+          new File(uri).delete();
+        } catch {}
+      }
+      recordingsRef.current = {};
+      setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, interruptionMode: "mixWithOthers" }).catch(() => {});
     },
     [recorder],
   );
@@ -967,20 +995,20 @@ export default function Player({
   useEffect(() => flushProgress, [flushProgress]);
 
   useFocusEffect(
-    useCallback(
-      () => () => {
+    useCallback(() => {
+      setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, interruptionMode: "mixWithOthers" }).catch(() => {});
+      return () => {
         pause();
         playback.pause();
         try {
           if (recorder.isRecording) {
             recorder.stop().catch(() => {});
-            setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+            setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, interruptionMode: "mixWithOthers" }).catch(() => {});
           }
         } catch {}
         flushProgress();
-      },
-      [pause, playback, recorder, flushProgress],
-    ),
+      };
+    }, [pause, playback, recorder, flushProgress]),
   );
 
   useEffect(() => {
@@ -1282,9 +1310,26 @@ export default function Player({
     </View>
   );
 
+  const onYtError = (codeStr: string) => {
+    const code = codeStr ? Number(codeStr) : NaN;
+    playingRef.current = false;
+    setPlaying(false);
+    const msg =
+      codeStr === "embed_not_allowed" || code === 101 || code === 150
+        ? t("dub.ytBlocked", { code: Number.isFinite(code) ? code : 150 })
+        : codeStr === "video_not_found" || code === 100
+          ? t("dub.ytNotFound")
+          : codeStr === "invalid_parameter" || code === 2
+            ? t("dub.ytInvalid")
+            : codeStr === "HTML5_error" || code === 5
+              ? t("dub.ytHtml5")
+              : t("dub.ytGeneric", { code: Number.isFinite(code) ? code : codeStr || "?" });
+    setYtErrState({ videoId, msg });
+  };
+
   const videoHeight = hideMedia ? 0 : (videoWidth * 9) / 16;
   const video = (
-    <View style={{ alignSelf: "center", height: videoHeight, overflow: "hidden" }}>
+    <View style={{ alignSelf: "center", width: videoWidth, height: videoHeight, overflow: "hidden", backgroundColor: "#000" }}>
       <YoutubePlayer
         ref={ytRef}
         height={(videoWidth * 9) / 16}
@@ -1293,13 +1338,27 @@ export default function Player({
         play={playing}
         playbackRate={rate}
         initialPlayerParams={{ rel: false, controls: false, modestbranding: true, iv_load_policy: 3, showClosedCaptions: false, preventFullScreen: true }}
-        webViewProps={{ injectedJavaScript: YT_COMMAND_SHIM }}
+        webViewProps={{
+          injectedJavaScript: YT_COMMAND_SHIM,
+          injectedJavaScriptForMainFrameOnly: true,
+          allowsInlineMediaPlayback: true,
+          mediaPlaybackRequiresUserAction: false,
+        }}
+        onReady={() => {
+          ytReadyRef.current = true;
+        }}
+        onError={onYtError}
         onChangeState={(s: PLAYER_STATES) => {
           if (s === PLAYER_STATES.PLAYING) setPlaying(true);
           else if (s === PLAYER_STATES.PAUSED) setPlaying(false);
           else if (s === PLAYER_STATES.ENDED) onSegmentEnd();
         }}
       />
+      {!!ytErr && !hideMedia && (
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(9,9,11,0.92)", alignItems: "center", justifyContent: "center", padding: 16 }]}>
+          <Text style={{ color: "#fafafa", fontSize: 13, textAlign: "center", lineHeight: 19 }}>{ytErr}</Text>
+        </View>
+      )}
     </View>
   );
 
@@ -1497,7 +1556,12 @@ export default function Player({
           headerRight: headerRight ? () => headerRight : undefined,
         }}
       />
-      <KeyboardAvoidingView behavior="padding" enabled={!split} style={{ flex: 1, flexDirection: split ? "row" : "column" }}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        keyboardVerticalOffset={headerHeight}
+        enabled={!split}
+        style={{ flex: 1, flexDirection: split ? "row" : "column" }}
+      >
         <View style={split ? { width: videoWidth, borderRightWidth: 1, borderRightColor: C.border } : { flex: 1 }}>
           {topBanner}
           {video}
