@@ -33,14 +33,15 @@ export default async function UserMenu() {
       </div>
     );
   }
+  const due = dueCount(user.id);
   return (
     <div className="flex items-center gap-1.5 sm:gap-2.5">
       <DeutschOnly>
-        <ReviewPill due={dueCount(user.id)} />
+        <ReviewPill due={due} />
         <PointsBadge initial={getPoints(user.id).total} />
       </DeutschOnly>
       <ReminderBell userId={user.id} />
-      <UserDropdown user={{ id: user.id, name: user.name, role: user.role, avatarAt: user.avatarAt }} />
+      <UserDropdown user={{ id: user.id, name: user.name, role: user.role, avatarAt: user.avatarAt }} due={due} />
     </div>
   );
 }

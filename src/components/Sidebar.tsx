@@ -50,8 +50,7 @@ const USER_ITEMS: Item[] = [
   { href: "/settings", label: "Hồ sơ & cài đặt", icon: Settings },
 ];
 const LEARN_QUICK: Item[] = [
-  { href: "/vocab/notebook", label: "Sổ từ & ôn tập", icon: Layers },
-  { href: "/vocab", label: "Kho từ vựng", icon: BookMarked },
+  { href: "/vocab", label: "Từ vựng & ôn tập", icon: BookMarked },
   { href: "/leaderboard", label: "Bảng xếp hạng", icon: Trophy },
 ];
 /** Một lối vào duy nhất — các mục con (bài học, kênh, phụ đề, người dùng, góp ý) nằm ở tab trong trang /admin */
@@ -182,7 +181,7 @@ function useGreeting() {
   return useSyncExternalStore(subscribeMinute, greetingNow, () => "Xin chào");
 }
 
-export function UserDropdown({ user }: { user: NavUser }) {
+export function UserDropdown({ user, due = 0 }: { user: NavUser; due?: number }) {
   const admin = user.role === "admin";
   const greeting = useGreeting();
   const current = useCurrent([...ITEMS, ...LEARN_QUICK, ...USER_ITEMS, ...(admin ? ADMIN_ITEMS : [])]);
@@ -228,8 +227,13 @@ export function UserDropdown({ user }: { user: NavUser }) {
       aria-current={it.href === current ? "page" : undefined}
       className="menu-item"
     >
-      <it.icon className={`size-4 ${it.href === current ? "" : "text-muted"}`} />
-      {it.label}
+      <it.icon className={`size-4 shrink-0 ${it.href === current ? "" : "text-muted"}`} />
+      <span className="flex-1">{it.label}</span>
+      {it.href === "/vocab" && due > 0 && (
+        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red px-1.5 text-xs leading-none font-bold text-white tabular-nums">
+          {due > 99 ? "99+" : due}
+        </span>
+      )}
     </Link>
   );
 
