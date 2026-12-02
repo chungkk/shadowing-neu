@@ -95,6 +95,14 @@ function open() {
       updated_at INTEGER NOT NULL, -- ms
       PRIMARY KEY (user_id, source)
     );
+    -- Thời gian học từng bài — cộng dồn, không bị xoá theo progress ("Học lại từ đầu" vẫn giữ)
+    CREATE TABLE IF NOT EXISTS study_time (
+      user_id INTEGER NOT NULL,
+      source TEXT NOT NULL, -- "/lesson/3"
+      seconds INTEGER NOT NULL DEFAULT 0,
+      updated_at INTEGER NOT NULL, -- ms
+      PRIMARY KEY (user_id, source)
+    );
     -- Chế độ Crazy: số lượt hét từng câu của từng người — giữ vĩnh viễn (không bị xoá theo progress)
     CREATE TABLE IF NOT EXISTS crazy_reps (
       user_id INTEGER NOT NULL,
@@ -551,6 +559,7 @@ export function deleteLesson(id: number) {
   conn().prepare("DELETE FROM lessons WHERE id = ?").run(id);
   conn().prepare("DELETE FROM progress WHERE source = ?").run(`/lesson/${id}`);
   conn().prepare("DELETE FROM crazy_reps WHERE source = ?").run(`/lesson/${id}`);
+  conn().prepare("DELETE FROM study_time WHERE source = ?").run(`/lesson/${id}`);
   conn().prepare("DELETE FROM lesson_unlocks WHERE lesson_id = ?").run(id); // ai đã trả điểm mở bài này được hoàn lại
 }
 
@@ -844,6 +853,7 @@ export function deleteUser(id: number) {
     conn().prepare("DELETE FROM quiz_exams WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM quiz_prefs WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM progress WHERE user_id = ?").run(id);
+    conn().prepare("DELETE FROM study_time WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM crazy_reps WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM dict_points WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM dict_hints WHERE user_id = ?").run(id);
@@ -882,6 +892,7 @@ export function exportUserData(id: number): Record<string, unknown> | null {
     quizPrefs: rows("SELECT module, key, value, at FROM quiz_prefs WHERE user_id = ? ORDER BY module, key"),
     quizExams: rows("SELECT module, kind, ref, license_class, correct, total, error_points, max_error_points, passed, fail_reason, duration_s, answers, at FROM quiz_exams WHERE user_id = ? ORDER BY at"),
     progress: rows("SELECT source, title, idx, total, mode, dict_level, dict_done, updated_at FROM progress WHERE user_id = ? ORDER BY updated_at DESC"),
+    studyTime: rows("SELECT source, seconds, updated_at FROM study_time WHERE user_id = ? ORDER BY updated_at DESC"),
     reviewHistory: rows("SELECT vocab_id, at, mode, exercise, grade, recall, speaking, auto_clear, stage_before, stage_after FROM review_events WHERE user_id = ? ORDER BY at"),
     crazyReps: rows("SELECT source, idx, reps, passed, updated_at FROM crazy_reps WHERE user_id = ?"),
     dictationPoints: rows("SELECT source, idx, pts, at FROM dict_points WHERE user_id = ? ORDER BY at"),
@@ -1569,6 +1580,25 @@ export function resetProgress(userId: number, source: string, finished: boolean)
          completed = ?, updated_at = ? WHERE user_id = ? AND source = ?`,
     )
     .run(completed, Date.now(), userId, source);
+}
+
+// ---- Thời gian học ----
+
+/** Tổng số giây đã học bài này */
+export function getStudyTime(userId: number, source: string): number {
+  const r = conn().prepare("SELECT seconds FROM study_time WHERE user_id = ? AND source = ?").get(userId, source) as { seconds: number } | undefined;
+  return r?.seconds ?? 0;
+}
+
+/** Cộng thêm thời gian học → tổng mới */
+export function addStudyTime(userId: number, source: string, seconds: number): number {
+  conn()
+    .prepare(
+      `INSERT INTO study_time (user_id, source, seconds, updated_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT(user_id, source) DO UPDATE SET seconds = seconds + excluded.seconds, updated_at = excluded.updated_at`,
+    )
+    .run(userId, source, seconds, Date.now());
+  return getStudyTime(userId, source);
 }
 
 // ---- Điểm chính tả ----

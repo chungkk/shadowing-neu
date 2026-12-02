@@ -42,6 +42,7 @@ import YouTubePlayer, { type YouTubePlayState } from "./YouTubePlayer";
 import LevelBadge from "./LevelBadge";
 import DictationPanel, { type DictDraft } from "./DictationPanel";
 import Mascot from "./Mascot";
+import StudyTimer from "./StudyTimer";
 import { GuestTrialNote, GuestWall, useGuestQuota } from "./GuestQuota";
 import { ExpIcon } from "./PointsBadge";
 import { SoundMark } from "./SoundBars";
@@ -1295,6 +1296,7 @@ export default function ShadowPlayer({
         <h1 className="min-w-[min(100%,12rem)] flex-1 font-display text-lg leading-snug font-bold tracking-[-0.02em] text-foreground max-sm:line-clamp-2 sm:truncate sm:text-xl" title={title}>
           {title}
         </h1>
+        <StudyTimer source={syncProgress ? sourceUrl : null} busy={playing || isRecording || gap !== null} />
         {level && <LevelBadge level={level} />}
         {/* Tuỳ chọn hiển thị đứng trước, chọn chế độ ở ngoài cùng bên phải để nút chế độ không nhảy chỗ khi đổi chế độ.
             Điện thoại: chế độ chiếm cả hàng, tuỳ chọn xuống hàng dưới; Shadowing thì tuỳ chọn nằm trong ⚙ */}
