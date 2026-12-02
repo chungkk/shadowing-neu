@@ -109,7 +109,7 @@ function Fold({ icon: Icon, title, count, children }: { icon: typeof FileText; t
 }
 
 /**
- * Nội dung học + SEO bên dưới video (chỉ hiện cho bài công khai), gọn trong 1 khung:
+ * Nội dung học + SEO bên dưới video (chỉ hiện cho bài công khai trên màn ≥ md; điện thoại ẩn cho gọn):
  * Giới thiệu · (thu gọn) Từ vựng quan trọng · Cụm từ & mẫu câu · Transcript Đức–Việt — rồi Bài liên quan.
  */
 function LessonStudyGuide({ lesson }: { lesson: Lesson }) {
@@ -319,7 +319,7 @@ async function LessonView({ params }: PageProps<"/tieng-duc/[slug]">) {
         )}
       </ShadowPlayer>
       {lesson.published && !own && (
-        <div data-sec="de" className="mx-auto w-full max-w-[1800px] px-3 pb-6 sm:px-4 md:px-6">
+        <div data-sec="de" className="mx-auto w-full max-w-[1800px] px-6 pb-6 max-md:hidden">
           <LessonStudyGuide lesson={lesson} />
         </div>
       )}
