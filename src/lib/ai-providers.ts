@@ -484,12 +484,12 @@ export function nextTranslateProviders(env: EnvLike = process.env, now = Date.no
 
 /**
  * Danh sách nhà cung cấp cho `chatJson` (từ điển, chi tiết từ, danh từ, cụm từ cố định):
- * - prefer "openai": OpenAI trước (nếu có) → tầng lớn luân phiên đều → tầng nhỏ luân phiên đều
+ * - prefer "groq-gemini": chỉ Groq ↔ Gemini, tầng lớn luân phiên đều → tầng nhỏ (bấm vào từ)
  * - prefer "large":  tầng lớn luân phiên đều → OpenAI → tầng nhỏ luân phiên đều
  * - mặc định:        tầng nhỏ luân phiên đều → tầng lớn luân phiên đều → OpenAI
  */
 export function nextChatJsonProviders(
-  prefer?: "openai" | "large",
+  prefer?: "groq-gemini" | "large",
   env: EnvLike = process.env,
   now = Date.now(),
 ): LlmProvider[] {
@@ -497,8 +497,10 @@ export function nextChatJsonProviders(
   const preferVendor = env.TRANSLATE_PREFER?.toLowerCase();
   const groq = groqTranslateConfig(env);
   const gemini = geminiConfig(env);
-  const cf = cloudflareConfig(env);
-  const openai = openaiConfig(env);
+  // Bấm vào từ: chỉ Groq + Gemini (bỏ trước khi luân phiên để 2 nguồn chia đều 50/50)
+  const only = prefer === "groq-gemini";
+  const cf = only ? null : cloudflareConfig(env);
+  const openai = only ? null : openaiConfig(env);
 
   const groqSmallModel = env.TRANSLATE_MODEL ?? DEFAULT_GROQ_SMALL_MODEL;
   const groqLargeModel = env.TRANSLATE_RETRY_MODEL ?? DEFAULT_GROQ_LARGE_MODEL;
@@ -547,11 +549,9 @@ export function nextChatJsonProviders(
   );
 
   const ordered =
-    prefer === "openai"
-      ? [...openaiList, ...largeTier, ...smallTier]
-      : prefer === "large"
-        ? [...largeTier, ...openaiList, ...smallTier]
-        : [...smallTier, ...largeTier, ...openaiList];
+    only || prefer === "large"
+      ? [...largeTier, ...openaiList, ...smallTier]
+      : [...smallTier, ...largeTier, ...openaiList];
 
   return demoteCoolingDown(ordered, now);
 }

@@ -78,17 +78,19 @@ test("nextTranslateProviders alternates 50/50 per tier and keeps OpenAI last", (
   assert.equal(c2[0].url, GEMINI_CHAT_URL);
 });
 
-test("nextChatJsonProviders respects prefer=openai and prefer=large with 50/50 Groq/Gemini", () => {
+test("nextChatJsonProviders respects prefer=groq-gemini and prefer=large with 50/50 Groq/Gemini", () => {
   resetProviderStateForTests();
-  const withOpenAI = nextChatJsonProviders("openai", FULL_ENV);
-  assert.equal(withOpenAI[0].name, "openai");
-  assert.equal(withOpenAI[1].name, `groq:${DEFAULT_GROQ_LARGE_MODEL}`);
-  assert.equal(withOpenAI[2].name, `gemini:${DEFAULT_GEMINI_LARGE_MODEL}`);
+  const cfEnv = { ...FULL_ENV, CLOUDFLARE_ACCOUNT_ID: "acc", CLOUDFLARE_AI_TOKEN: "tok" };
+  for (let i = 0; i < 4; i++) {
+    const list = nextChatJsonProviders("groq-gemini", cfEnv);
+    assert.ok(list.every((p) => p.vendor === "groq" || p.vendor === "gemini"));
+    assert.equal(list[0].vendor, i % 2 ? "gemini" : "groq");
+  }
 
   resetProviderStateForTests();
   const freeOnlyEnv = { TRANSCRIBE_API_KEY: "gsk_test", GEMINI_API_KEY: "AIza_test" };
-  const f1 = nextChatJsonProviders("openai", freeOnlyEnv);
-  const f2 = nextChatJsonProviders("openai", freeOnlyEnv);
+  const f1 = nextChatJsonProviders("groq-gemini", freeOnlyEnv);
+  const f2 = nextChatJsonProviders("groq-gemini", freeOnlyEnv);
   assert.deepEqual(
     f1.map((p) => p.name),
     [

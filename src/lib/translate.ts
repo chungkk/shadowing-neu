@@ -1132,7 +1132,7 @@ export async function chatJson<T>(
   system: string,
   user: unknown,
   valid: (x: unknown) => x is T,
-  opts: { prefer?: "openai" | "large"; timeoutMs?: number; providersList?: Provider[]; signal?: AbortSignal } = {},
+  opts: { prefer?: "groq-gemini" | "large"; timeoutMs?: number; providersList?: Provider[]; signal?: AbortSignal } = {},
 ): Promise<T & { provider: string }> {
   const list = opts.providersList ?? nextChatJsonProviders(opts.prefer);
   if (!list.length) throw new Error("Server chưa cấu hình AI để dịch.");
