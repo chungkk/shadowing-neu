@@ -24,10 +24,12 @@ const bizPages = (): MetadataRoute.Sitemap => [
   { url: `${SITE_URL}/support`, changeFrequency: "monthly", priority: 0.6 },
   ...["/privacy", "/terms", "/refund"].map((p) => legal(p)),
   legal("/impressum", 0.2),
-  ...LEGAL_PRODUCTS.filter((p) => !NOINDEX_LEGAL_SLUGS.has(p.slug)).flatMap((p) => [
-    { url: `${SITE_URL}/${p.slug}/support`, changeFrequency: "monthly" as const, priority: 0.5 },
-    legal(`/${p.slug}/privacy`),
-  ]),
+  // /<app>/privacy có canonical trỏ về /privacy → không đưa vào sitemap (Google báo "trùng lặp, có canonical khác")
+  ...LEGAL_PRODUCTS.filter((p) => !NOINDEX_LEGAL_SLUGS.has(p.slug)).map((p) => ({
+    url: `${SITE_URL}/${p.slug}/support`,
+    changeFrequency: "monthly" as const,
+    priority: 0.5,
+  })),
 ];
 
 /** sitemap.xml: trang chủ + mọi bài đã đăng (đọc DB lúc request — lúc build chưa có DB thật) */
@@ -53,6 +55,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/leben-in-deutschland/thi-thu`, lastModified: LID_UPDATED, changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/lai-xe/thi-thu`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${SITE_URL}/lai-xe/de-mau`, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${SITE_URL}/lai-xe/hoc`, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${SITE_URL}/lai-xe/hang`, changeFrequency: "monthly", priority: 0.6 },
     // Trang từng chương lái xe / từng bộ LiD không có trong sitemap (noindex): HTML chỉ có 1 câu + lời mời đăng nhập → AdSense coi là nội dung mỏng
     ...bizPages(),
     ...listLessons().map((l) => ({

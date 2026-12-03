@@ -16,14 +16,22 @@ type PageMetaInput = {
  * openGraph của trang THAY HẲN openGraph của layout (gộp nông) → ghi lại siteName / locale.
  * Không ghi og:title / og:description: Next tự lấy từ title (đã qua template, có tên thương hiệu) và description.
  */
+/** Ảnh chia sẻ mặc định (src/app/og/hoc-tieng-duc.png): openGraph của trang thay hẳn của layout nên opengraph-image.tsx không được kế thừa */
+export const DEFAULT_OG_IMAGE = {
+  url: "/og/hoc-tieng-duc.png",
+  width: 1200,
+  height: 630,
+  alt: "HalloVN – Học tiếng Đức, thi lái xe & Leben in Deutschland cho người Việt",
+};
+
 export function pageMeta({ title, description, path, image, type = "website" }: PageMetaInput): Metadata {
+  const img = image ?? DEFAULT_OG_IMAGE;
   return {
     title,
-    description,
+    description: clip(description), // Google cắt mô tả sau ~160 ký tự
     alternates: { canonical: path },
-    openGraph: { type, url: path, siteName: "HalloVN", locale: "vi_VN", ...(image && { images: [image] }) },
-    // Không có ảnh riêng → og:image / twitter:image lấy ảnh mặc định src/app/(app)/opengraph-image.tsx
-    twitter: { card: "summary_large_image", ...(image && { images: [image.url] }) },
+    openGraph: { type, url: path, siteName: "HalloVN", locale: "vi_VN", images: [img] },
+    twitter: { card: "summary_large_image", images: [img.url] },
   };
 }
 
@@ -53,4 +61,20 @@ export function deckMeta(deck: Pick<Deck, "slug" | "title" | "description" | "le
     description: clip(deck.description || `Học ${deck.words.length} từ vựng tiếng Đức ${name} kèm nghĩa tiếng Việt, phát âm, câu ví dụ và ôn lặp lại ngắt quãng.`),
     path: `/vocab/decks/${deck.slug}`,
   });
+}
+
+/** Đoạn "rác" hay gặp trong tên video YouTube (tên kênh, "mit Untertiteln", số tập…) — bỏ khỏi tiêu đề SEO */
+const VIDEO_TITLE_NOISE =
+  /^(deutsch lernen mit videos|mit( deutschen)? untertiteln|deutsche untertitel|dw deutsch lernen|deutsch im job|easy german( \d+)?|deine märchenwelt|[abc][12]|dw reporter)$/i;
+
+/**
+ * Tên video gọn cho <title> / mô tả: bỏ các đoạn rác giữa dấu "|", cắt ở ranh giới từ ≤ max ký tự.
+ * "Deutsch lernen mit Videos | Winnetou: zwischen Kult und Kritik | mit deutschen Untertiteln" → "Winnetou: zwischen Kult und Kritik"
+ */
+export function shortVideoTitle(title: string, max = 60) {
+  const parts = title.split(/\s+\|\s+/).map((p) => p.trim()).filter((p) => p && !VIDEO_TITLE_NOISE.test(p));
+  const t = (parts.length ? parts.join(" – ") : title).replace(/\s+/g, " ").trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max - 1);
+  return `${cut.slice(0, cut.lastIndexOf(" ") > max * 0.6 ? cut.lastIndexOf(" ") : cut.length).replace(/[\s,:;–-]+$/, "")}…`;
 }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { withFileOgImage } from "@/lib/company/productSeo";
 import {
   ArrowRight,
   Check,
@@ -27,12 +28,13 @@ import { ButtonLink, buttonVariants } from "@/components/ui/Button";
 // Trang chủ TĨNH: không đọc DB / cookie → dựng sẵn lúc build.
 // Phong cách Tối giản & Chuyên nghiệp (DESIGN.md): tập trung vào giao diện sản phẩm thật, số liệu thật, phân cấp rõ ràng.
 
-export const metadata: Metadata = pageMeta({
+// Ảnh OG: opengraph-image.tsx cùng thư mục (bỏ ảnh mặc định của helper để ảnh file được dùng)
+export const metadata: Metadata = withFileOgImage(pageMeta({
   title: { absolute: "HalloVN – Học tiếng Đức, ôn bằng lái và Leben in Deutschland" },
   description:
     "Học tiếng Đức online cho người Việt: luyện nghe nói qua video YouTube, từ vựng Goethe A1–B1; ôn lý thuyết lái xe, Leben in Deutschland. Miễn phí.",
   path: "/",
-});
+}));
 
 type Icon = ComponentType<{ className?: string; strokeWidth?: number }>;
 

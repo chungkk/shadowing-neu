@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { withFileOgImage } from "@/lib/company/productSeo";
 import { ChevronDown } from "lucide-react";
 import {
   ChristmasBookIcon as BookOpen,
@@ -22,11 +23,12 @@ import { Wappen } from "@/components/lid/LidParts";
 import { ListSkeleton } from "@/components/Skeleton";
 import { ButtonLink } from "@/components/ui/Button";
 
-export const metadata: Metadata = quizPageMeta({
+// Ảnh OG: opengraph-image.tsx cùng thư mục (bỏ ảnh mặc định của helper để ảnh file được dùng)
+export const metadata: Metadata = withFileOgImage(quizPageMeta({
   path: "/leben-in-deutschland",
   title: `Leben in Deutschland: ${generalCount() + stateIds(STATES[0].code).length} câu hỏi thi + dịch tiếng Việt`,
   description: `Ôn thi Leben in Deutschland / Einbürgerungstest bằng tiếng Việt: ${generalCount()} câu chung + 10 câu riêng của ${STATES.length} bang (danh mục BAMF 2025), thi thử ${EXAM_TOTAL} câu ${EXAM.minutes} phút.`,
-});
+}));
 
 const FAQ = [
   {

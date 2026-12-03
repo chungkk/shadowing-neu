@@ -2,6 +2,7 @@
 // layout (Next chỉ gộp nông), nên siteName/locale phải được đặt lại ở đây cho từng trang.
 import type { Metadata } from 'next';
 import { SITE } from '@/lib/company/site';
+import { clip } from '@/lib/page-meta';
 
 export const OG_LOCALE = { locale: 'de_DE', alternateLocale: ['en_US', 'vi_VN'] };
 
@@ -20,7 +21,8 @@ interface PageSeo {
 /** Ảnh chia sẻ chung tiếng Đức (src/app/og/hallovn.png/route.tsx — URL cố định, không bị gắn mã như opengraph-image trong route group) */
 const DEFAULT_OG_IMAGES = [{ url: '/og/hallovn.png', width: 1200, height: 630, alt: 'HalloVN – Lernplattform für Vietnamesen in Deutschland' }];
 
-export function pageMetadata({ title, description, path, absolute, images = DEFAULT_OG_IMAGES, noindex }: PageSeo): Metadata {
+export function pageMetadata({ title, description: rawDescription, path, absolute, images = DEFAULT_OG_IMAGES, noindex }: PageSeo): Metadata {
+    const description = clip(rawDescription); // Google cắt mô tả sau ~160 ký tự
     const fullTitle = absolute ? title : `${title} | ${SITE.name}`;
     return {
         title: absolute ? { absolute: title } : title,

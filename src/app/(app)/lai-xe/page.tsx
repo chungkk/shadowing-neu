@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { withFileOgImage } from "@/lib/company/productSeo";
 import { ChevronDown } from "lucide-react";
 import {
   ChristmasBookIcon as BookOpen,
@@ -25,11 +26,12 @@ const TOTAL = totalQuestions();
 const B = classInfo(DEFAULT_CLASS).exam;
 const B_COUNT = classQuestionIds(DEFAULT_CLASS).length;
 
-export const metadata: Metadata = quizPageMeta({
+// Ảnh OG: opengraph-image.tsx cùng thư mục (bỏ ảnh mặc định của helper để ảnh file được dùng)
+export const metadata: Metadata = withFileOgImage(quizPageMeta({
   path: "/lai-xe",
   title: `Thi lý thuyết lái xe Đức bằng tiếng Việt – ${fmtNum(Math.floor(TOTAL / 100) * 100)}+ câu hỏi`,
   description: `Ôn thi lý thuyết bằng lái xe Đức (Führerschein) bằng tiếng Việt: ${fmtNum(TOTAL)} câu hỏi chính thức cho ${CLASS_ORDER.length} hạng B, A, C, D…, giải thích, đề mẫu, thi thử.`,
-});
+}));
 
 const FAQ = [
   {

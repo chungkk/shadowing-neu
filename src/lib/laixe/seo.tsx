@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { serializeJsonLd } from "../seo";
+import { DEFAULT_OG_IMAGE } from "../page-meta";
 import { SITE_URL } from "../site";
 
 // SEO dùng chung cho tab Lái xe và Leben in Deutschland: metadata trang + JSON-LD (BreadcrumbList, Quiz, FAQPage).
@@ -16,8 +17,9 @@ export function quizPageMeta({ path, title, description, robots }: { path: strin
     title,
     description,
     alternates: { canonical: path },
-    openGraph: { type: "website", siteName: SITE_NAME, locale: "vi_VN", url: path, title, description },
-    twitter: { card: "summary_large_image", title, description },
+    // Ảnh mặc định; trang có opengraph-image.tsx riêng (/lai-xe, /leben-in-deutschland) thì ảnh file đó được ưu tiên
+    openGraph: { type: "website", siteName: SITE_NAME, locale: "vi_VN", url: path, title, description, images: [DEFAULT_OG_IMAGE] },
+    twitter: { card: "summary_large_image", title, description, images: [DEFAULT_OG_IMAGE.url] },
     ...(robots ? { robots } : {}),
   };
 }

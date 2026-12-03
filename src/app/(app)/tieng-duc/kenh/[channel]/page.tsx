@@ -8,7 +8,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { fillLessonChannels } from "@/lib/channels";
 import { lessonGridItems } from "@/lib/lesson-items";
 import { CHANNEL_MIN_INDEX, lessonChannels } from "@/lib/lesson-seo";
-import { pageMeta } from "@/lib/page-meta";
+import { clip, pageMeta, shortVideoTitle } from "@/lib/page-meta";
 import { ORGANIZATION_ID, serializeJsonLd } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 import { channelPath, channelSlug, lessonPath } from "@/lib/slug";
@@ -26,8 +26,8 @@ export async function generateMetadata({ params }: PageProps<"/tieng-duc/kenh/[c
   if (!ch) return { title: "Không tìm thấy kênh", robots: { index: false, follow: false } };
   const range = levelRange(ch.levels);
   const meta = pageMeta({
-    title: `Học tiếng Đức với ${ch.name} – ${ch.count} bài luyện nghe nói${range ? ` ${range}` : ""}`,
-    description: `${ch.count} video của kênh ${ch.name} thành bài học tiếng Đức: phụ đề từng câu kèm dịch tiếng Việt, shadowing, ghi âm và chép chính tả${range ? `, trình độ ${range}` : ""}.`,
+    title: `Học tiếng Đức với ${shortVideoTitle(ch.name, 28)} – ${ch.count} bài${range ? ` ${range}` : ""}`,
+    description: clip(`${ch.count} video của kênh ${ch.name} thành bài học tiếng Đức: phụ đề từng câu kèm dịch tiếng Việt, shadowing, ghi âm và chép chính tả${range ? `, trình độ ${range}` : ""}.`),
     path: channelPath(ch.name),
   });
   // Kênh mới có 1–2 bài: chưa cho index (nội dung mỏng), vẫn theo link để Google tìm thấy từng bài

@@ -11,7 +11,7 @@ import { canViewLesson } from "@/lib/access";
 import { PlayerSkeleton } from "@/components/Skeleton";
 import { channelPath, lessonPath } from "@/lib/slug";
 import { SITE_URL } from "@/lib/site";
-import { clip, pageMeta, youtubeThumb } from "@/lib/page-meta";
+import { clip, pageMeta, shortVideoTitle, youtubeThumb } from "@/lib/page-meta";
 import { ORGANIZATION_ID, serializeJsonLd } from "@/lib/seo";
 import {
   deckForLevel,
@@ -26,7 +26,7 @@ import { formatTime } from "@/lib/subtitles";
 /** Mô tả SEO: mô tả admin viết (gọn một dòng, ≤160 ký tự) hoặc câu mặc định theo tên bài + trình độ */
 function lessonDescription(lesson: Lesson) {
   if (lesson.description.trim()) return clip(lesson.description);
-  return `Bài học tiếng Đức ${lesson.level} “${lesson.title}”: luyện nghe hiểu, từ vựng quan trọng, transcript kèm dịch tiếng Việt, chép chính tả Dictation và Shadowing.`;
+  return clip(`Bài học tiếng Đức ${lesson.level} “${shortVideoTitle(lesson.title, 50)}”: luyện nghe, transcript kèm dịch tiếng Việt, chép chính tả và Shadowing.`);
 }
 
 const lessonDuration = (lesson: Lesson) => (lesson.segments.length ? Math.round(lesson.segments[lesson.segments.length - 1].end) : 0);
@@ -333,7 +333,8 @@ export async function generateMetadata({ params }: PageProps<"/tieng-duc/[slug]"
   if (!lesson) return { title: "Không tìm thấy bài học", robots: { index: false, follow: false } };
   if (lesson.ownerId) return { title: "Bài học riêng", robots: { index: false, follow: false } }; // không lộ tên bài riêng của người khác
   const meta = pageMeta({
-    title: `${lesson.title} – Luyện nghe nói tiếng Đức ${lesson.level}`,
+    // Ngắn gọn để Google không cắt (~60 ký tự): tên video đã bỏ phần rác + trình độ; tên ngắn thì thêm từ khoá "Luyện nghe nói"
+    title: ((t) => (t.length <= 28 ? `${t} – Luyện nghe nói tiếng Đức ${lesson.level}` : `${t} – Tiếng Đức ${lesson.level}`))(shortVideoTitle(lesson.title, 48)),
     description: lessonDescription(lesson),
     path: lessonPath(lesson.slug),
     image: youtubeThumb(lesson.videoId, lesson.title),
