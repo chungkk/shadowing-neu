@@ -7,7 +7,6 @@ import {
   ChristmasBookIcon as BookOpen,
   ChristmasFlagIcon as Flag,
   ChristmasLidIcon as Landmark,
-  ChristmasSettingsIcon as Settings,
   ChristmasStarIcon as Star,
   ChristmasWrongIcon as RotateCcw,
 } from "@/components/FestiveIcons";
@@ -21,7 +20,6 @@ import PageHeader from "@/components/PageHeader";
 import { StatePicker } from "@/components/lid/StatePicker";
 import { Wappen } from "@/components/lid/LidParts";
 import { ListSkeleton } from "@/components/Skeleton";
-import { ButtonLink } from "@/components/ui/Button";
 
 // Ảnh OG: opengraph-image.tsx cùng thư mục (bỏ ảnh mặc định của helper để ảnh file được dùng)
 export const metadata: Metadata = withFileOgImage(quizPageMeta({
@@ -78,14 +76,6 @@ async function Home() {
             <Wappen code={state.code} className="h-4 w-3.5" />
             {state.name}
           </span>
-        }
-        actions={
-          // Chưa chọn bang thì thẻ "Bạn sống ở bang nào?" bên dưới đã là lối chọn bang — không lặp nút ở đây
-          chosen && (
-            <ButtonLink href="/leben-in-deutschland/cai-dat" size="sm">
-              <Settings className="size-3.5" /> Đổi bang
-            </ButtonLink>
-          )
         }
       >
         <QuizProgress {...all} />
