@@ -63,6 +63,8 @@
   --shadow-soft: var(--shadow-sm);
   --shadow-pop: var(--shadow-md);
   --shadow-float: var(--shadow-lg);
+  --shadow-card: var(--shadow-card);
+  --shadow-card-hover: var(--shadow-card-hover);
   --radius-ui: var(--radius);
   --radius-panel: var(--radius-lg);
   --radius-sheet: var(--radius-xl);

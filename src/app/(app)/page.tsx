@@ -153,7 +153,7 @@ export default function Home() {
           {/* Product UI Preview Composition: mô phỏng 3 màn hình sản phẩm thật */}
           <div className="flex flex-col gap-3" aria-label="Xem trước 3 sản phẩm trên HalloVN">
             {/* Preview 1: Tiếng Đức */}
-            <Link href="/tieng-duc" data-sec="de" className="group card card-link flex flex-col gap-3 border-line bg-card p-4 shadow-[var(--shadow-xs)]">
+            <Link href="/tieng-duc" data-sec="de" className="group card card-link flex flex-col gap-3 border-line bg-card p-4">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-2 text-xs font-semibold text-accent-text">
                   <span className="icon-bubble tint-accent size-6 rounded-md">
@@ -180,7 +180,7 @@ export default function Home() {
 
             {/* Preview 2 & 3: Lái xe + LiD */}
             <div className="grid gap-3 sm:grid-cols-2">
-              <Link href="/lai-xe" data-sec="laixe" className="group card card-link flex flex-col gap-2.5 p-4 shadow-[var(--shadow-xs)]">
+              <Link href="/lai-xe" data-sec="laixe" className="group card card-link flex flex-col gap-2.5 p-4">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
                     <span className="icon-bubble size-6 rounded-md border border-line bg-card-2 text-foreground">
@@ -197,7 +197,7 @@ export default function Home() {
                 </span>
               </Link>
 
-              <Link href="/leben-in-deutschland" data-sec="lid" className="group card card-link flex flex-col gap-2.5 p-4 shadow-[var(--shadow-xs)]">
+              <Link href="/leben-in-deutschland" data-sec="lid" className="group card card-link flex flex-col gap-2.5 p-4">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
                     <span className="icon-bubble size-6 rounded-md border border-line bg-card-2 text-foreground">

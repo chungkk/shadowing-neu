@@ -33,7 +33,7 @@ Mặc định giao diện **Sáng (Trắng & Đen)**, có nút chuyển sang ch�
 ## 2. Typography & Bề mặt
 
 - **UI & Tiêu đề:** **Manrope** (`--font-body`, hỗ trợ đầy đủ dấu tiếng Việt & tiếng Đức) + **Geist Mono** (`--font-geist-mono` + `tabular-nums`).
-- **Phẳng & sắc nét:** Phân tầng bằng độ trắng/đen và viền mảnh `1px`, chỉ dùng bóng đổ nhẹ cho lớp nổi thật sự (`.dialog`, `.popover`, `.toast`).
+- **Nổi khối:** Mọi thẻ (`.card`, `.tile`, `.sticker`, `.nhan`, `.cover`) có viền mảnh `1px` + bóng nghỉ `--shadow-card`; thẻ bấm được (`.card-link`) khi rê chuột nhấc lên 2px với `--shadow-card-hover`. Nền tối dùng bóng đen sâu + viền sáng mảnh mép trên. Lớp nổi thật sự (`.dialog`, `.popover`, `.toast`) vẫn dùng `--shadow-md`/`--shadow-lg` đậm hơn.
 - **Linh vật (`Mascot`):** Tắc kè hoa đeo tai nghe (`src/components/Mascot.tsx`) giữ nguyên vai trò linh vật ở logo, trang chủ, đầu trang tổng quan, popup mời đăng nhập, thông báo trống, loading, error và 404.
 
 ---

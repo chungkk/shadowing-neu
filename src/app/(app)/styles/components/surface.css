@@ -7,16 +7,13 @@
      .tile    ô phụ trong lưới / danh sách (p-3, bo 10px)
      .surface nền xám dịu bên trong trang / khối phụ
      .hero    nền nhấn cực nhẹ theo khu vực */
+  /* Nổi khối: mọi thẻ có bóng nghỉ --shadow-card (sáng + tối, token ở tokens.css) */
   .sticker,
   .card,
   .tile {
     background-color: var(--card);
     border: 1px solid var(--line);
-  }
-
-  /* Nền tối: phân tầng bằng màu bề mặt và viền mảnh */
-  [data-theme="dark"] :where(.sticker, .card, .tile) {
-    box-shadow: none;
+    box-shadow: var(--shadow-card);
   }
 
   .sticker,
@@ -48,27 +45,33 @@
       background-color var(--dur-fast);
   }
 
+  /* Thẻ bấm được: rê chuột thì nhấc lên, bấm thì ấn xuống */
   @media (hover: hover) {
-
     .sticker-link:hover,
     .card-link:hover {
       border-color: var(--line-strong);
-      box-shadow: var(--shadow-sm);
+      box-shadow: var(--shadow-card-hover);
+      transform: translateY(-2px);
     }
-  }
 
-  @media (hover: hover) {
     [data-theme="dark"] :where(.sticker-link, .card-link):hover {
-      border-color: var(--line-strong);
       background-color: var(--card-hover);
-      box-shadow: none;
     }
   }
 
   .sticker-link:active,
   .card-link:active {
-    transform: scale(0.995);
-    box-shadow: none;
+    transform: translateY(0) scale(0.995);
+    box-shadow: var(--shadow-card);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sticker-link:hover,
+    .card-link:hover,
+    .sticker-link:active,
+    .card-link:active {
+      transform: none;
+    }
   }
 
   .hero {
@@ -87,6 +90,7 @@
     color: var(--foreground);
     border: 1px solid color-mix(in srgb, var(--sec) 22%, var(--line));
     border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
     overflow: hidden;
   }
 
@@ -96,6 +100,7 @@
     color: var(--foreground);
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
     padding: 0.875rem 1.125rem;
   }
 

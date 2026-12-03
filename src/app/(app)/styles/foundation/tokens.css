@@ -210,12 +210,18 @@
   --shadow-sm: 0 1px 2px rgb(var(--shadow-color) / 0.04), 0 4px 12px -3px rgb(var(--shadow-color) / 0.07);
   --shadow-md: 0 2px 6px rgb(var(--shadow-color) / 0.05), 0 12px 28px -8px rgb(var(--shadow-color) / 0.14);
   --shadow-lg: 0 4px 14px rgb(var(--shadow-color) / 0.08), 0 24px 48px -14px rgb(var(--shadow-color) / 0.22);
+  /* Nổi khối cho thẻ (.card .tile …): bóng nghỉ + bóng khi rê chuột (thẻ nhấc lên) */
+  --shadow-card: 0 1px 2px rgb(var(--shadow-color) / 0.06), 0 3px 8px -2px rgb(var(--shadow-color) / 0.08), 0 12px 24px -14px rgb(var(--shadow-color) / 0.16);
+  --shadow-card-hover: 0 2px 4px rgb(var(--shadow-color) / 0.06), 0 10px 22px -6px rgb(var(--shadow-color) / 0.14), 0 24px 44px -20px rgb(var(--shadow-color) / 0.24);
 }
 
 [data-theme="dark"] {
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
   --shadow-md: 0 6px 20px -4px rgb(0 0 0 / 0.55);
   --shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.72);
+  /* Nền tối: viền sáng mảnh ở mép trên + bóng đen sâu để thẻ tách khỏi nền */
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 1px 2px rgb(0 0 0 / 0.45), 0 8px 20px -8px rgb(0 0 0 / 0.6);
+  --shadow-card-hover: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 2px 4px rgb(0 0 0 / 0.5), 0 16px 32px -10px rgb(0 0 0 / 0.75);
 }
 
 /* ═══════════ Dải khung trang (header · footer) theo khu vực ═══════════
