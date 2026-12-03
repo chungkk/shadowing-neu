@@ -1394,33 +1394,10 @@ export function setSetting(key: string, value: unknown) {
 
 // ---- Bài đã mở khoá ----
 
-export type UnlockKind = "pick" | "buy" | "legacy" | "own"; // own: bài riêng (tính năng tạo đã bỏ)
-
-/** Các bài người này đã mở khoá */
-export function unlockedLessonIds(userId: number): Set<number> {
-  return new Set(
-    (conn().prepare("SELECT lesson_id FROM lesson_unlocks WHERE user_id = ?").all(userId) as { lesson_id: number }[]).map((r) => r.lesson_id),
-  );
-}
-
 /** Các bài người này đã trả để mở (Exp hoặc lượt chọn) — bài bị ẩn sau đó vẫn học được */
 export function paidLessonIds(userId: number): Set<number> {
   return new Set(
     (conn().prepare("SELECT lesson_id FROM lesson_unlocks WHERE user_id = ? AND kind IN ('buy', 'pick')").all(userId) as { lesson_id: number }[]).map((r) => r.lesson_id),
-  );
-}
-
-/** Số lượt chọn bài miễn phí đã dùng */
-export function lessonPicksUsed(userId: number): number {
-  return (conn().prepare("SELECT COUNT(*) AS n FROM lesson_unlocks WHERE user_id = ? AND kind = 'pick'").get(userId) as { n: number }).n;
-}
-
-/** false = bài này đã mở khoá rồi (không trừ điểm lần 2) */
-export function addLessonUnlock(userId: number, lessonId: number, kind: UnlockKind, cost: number): boolean {
-  return (
-    conn()
-      .prepare("INSERT OR IGNORE INTO lesson_unlocks (user_id, lesson_id, kind, cost, at) VALUES (?, ?, ?, ?, ?)")
-      .run(userId, lessonId, kind, cost, Date.now()).changes > 0
   );
 }
 
@@ -1433,17 +1410,6 @@ export function lessonUnlockStats(): { pick: number; buy: number; legacy: number
               COUNT(DISTINCT user_id) AS users, COALESCE(SUM(cost), 0) AS spent FROM lesson_unlocks`,
     )
     .get() as { pick: number; buy: number; legacy: number; own: number; users: number; spent: number };
-}
-
-/** Bật khoá bài / bỏ miễn phí bài lessonId: ai đã có tiến độ bài nào thì giữ quyền học tiếp bài đó (không tốn lượt chọn / điểm) */
-export function unlockLessonsWithProgress(lessonId?: number) {
-  conn()
-    .prepare(
-      `INSERT OR IGNORE INTO lesson_unlocks (user_id, lesson_id, kind, cost, at)
-       SELECT p.user_id, l.id, 'legacy', 0, ? FROM progress p JOIN lessons l ON p.source = '/lesson/' || l.id
-       WHERE ? IS NULL OR l.id = ?`,
-    )
-    .run(Date.now(), lessonId ?? null, lessonId ?? null);
 }
 
 export function setLessonPublished(id: number, published: boolean) {

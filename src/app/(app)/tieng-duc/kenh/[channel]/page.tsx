@@ -4,7 +4,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, ChevronLeft, ExternalLink, Languages } from "lucide-react";
 import { connection } from "next/server";
-import { lockInfo } from "@/lib/access";
 import { getCurrentUser } from "@/lib/auth";
 import { fillLessonChannels } from "@/lib/channels";
 import { lessonGridItems } from "@/lib/lesson-items";
@@ -44,7 +43,7 @@ async function ChannelView({ params }: PageProps<"/tieng-duc/kenh/[channel]">) {
   const admin = user?.role === "admin";
   fillLessonChannels();
   const lessons = lessonGridItems(user, (l) => !!l.channel?.trim() && channelSlug(l.channel) === ch.slug);
-  const first = lessons.find((l) => l.access !== "locked");
+  const first = lessons[0];
   const others = lessonChannels().filter((c) => c.slug !== ch.slug).slice(0, 12);
   const avatar = lessons.find((l) => l.channelAvatar)?.channelAvatar ?? null;
   const range = levelRange(ch.levels);
@@ -141,7 +140,7 @@ async function ChannelView({ params }: PageProps<"/tieng-duc/kenh/[channel]">) {
         </PageHeader>
       </div>
 
-      <LessonGrid lessons={lessons} lock={lockInfo(admin ? null : user)} admin={admin} channel={ch.name} />
+      <LessonGrid lessons={lessons} admin={admin} channel={ch.name} />
     </>
   );
 }

@@ -8,7 +8,6 @@ import {
 } from './german-g2p';
 import { normalizeVietnameseSpeech } from './normalize-text';
 
-export const FRONTEND_REVISION = 'sea-seap-v2-independent-kokoro-adapter-v9';
 export interface FrontendChunk {
   readonly text: string;
   readonly phonemes: string;

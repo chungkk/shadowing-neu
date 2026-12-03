@@ -8,17 +8,9 @@ import {
 } from "./db";
 import { POINTS_CORRECT } from "./dictation";
 import { mergeIntoSentences } from "./subtitles";
-import { type LessonAccess, type LockInfo } from "./lesson-lock";
+import type { LockInfo } from "./lesson-lock";
 
 /** Quyền học bài: mọi bài đã đăng đều mở tự do; Exp chỉ tích điểm cho bảng xếp hạng */
-
-export type LockSettings = { enabled: boolean; free: number[] };
-
-export const lockSettings = (): LockSettings => ({ enabled: false, free: [] });
-
-export function saveLockSettings(_s: LockSettings) {
-  void _s;
-}
 
 /** Tổng số Exp tối đa có thể kiếm được từ toàn bộ các bài đã đăng có bật Chính tả */
 export function earnableFreePoints(): number {
@@ -56,12 +48,7 @@ export function sourceEarnsPoints(source: string): boolean {
   return !!l?.dictation && !l.ownerId;
 }
 
-/** Mọi bài đã đăng đều mở ("open") */
-export function accessOf(_user: User | null): (lessonId: number) => LessonAccess {
-  void _user;
-  return () => "open";
-}
-
+/** Giữ cho app mobile bản cũ (đọc `lock` trong /lessons và /lessons/<id>/unlock) */
 export function lockInfo(user: User | null): LockInfo {
   return {
     enabled: false,
@@ -70,12 +57,6 @@ export function lockInfo(user: User | null): LockInfo {
     price: 0,
     points: user ? getPoints(user.id).total : 0,
   };
-}
-
-export function lockedSource(_user: User | null, _source: string): boolean {
-  void _user;
-  void _source;
-  return false;
 }
 
 export function unlockLesson(user: User, lessonId: number, _expected?: unknown): { error: string; status: number } | { kind: "pick" | "buy" | null; info: LockInfo } {

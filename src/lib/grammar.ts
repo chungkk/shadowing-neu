@@ -86,10 +86,6 @@ export function getGrammarLesson(slug: string): GrammarLesson | undefined {
   return LESSON_MAP.get(slug);
 }
 
-export function getLessonsByCategory(categoryId: GrammarCategoryId): GrammarLesson[] {
-  return ALL_GRAMMAR_LESSONS.filter((l) => l.categoryId === categoryId);
-}
-
 export function getAdjacentLessons(slug: string): {
   prev: GrammarLesson | null;
   next: GrammarLesson | null;

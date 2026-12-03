@@ -29,7 +29,7 @@ import { stageInfo } from "@/lib/srs";
 import type { VocabItem } from "@/lib/db";
 import { Button, IconButton, iconButtonClass } from "@/components/ui/Button";
 
-// ---- Âm thanh: tiếng báo đúng / sai (giọng đọc tiếng Đức: @/lib/german-voice) ----
+// ---- Âm thanh: tiếng báo đúng / sai (giọng đọc tiếng Đức: @/lib/speak) ----
 
 let audioCtx: AudioContext | null = null;
 /** Đúng: 2 nốt đi lên · sai: 2 nốt trầm */

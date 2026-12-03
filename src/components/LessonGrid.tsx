@@ -23,7 +23,6 @@ import {
   ChristmasWorkIcon as Briefcase,
 } from "./FestiveIcons";
 import type { ComponentType } from "react";
-import type { LessonAccess, LockInfo } from "@/lib/lesson-lock";
 import { channelPath, lessonPath } from "@/lib/slug";
 import LevelBadge from "./LevelBadge";
 import Mascot from "./Mascot";
@@ -44,7 +43,6 @@ type Item = {
   percent: number; // % đã học (lượt đang học) — 0: chưa học
   completed: number; // số lần đã học xong cả bài (>0: vẫn là "đã hoàn thành" dù đang học lại)
   isNew: boolean;
-  access: LessonAccess;
   channel: string | null; // tên kênh YouTube (null / rỗng = chưa biết)
   channelUrl: string | null;
   channelAvatar: string | null; // ảnh kênh — chỉ có với kênh admin đã lưu
@@ -382,7 +380,6 @@ export default function LessonGrid({
   showExplore = false,
 }: {
   lessons: Item[];
-  lock?: LockInfo;
   admin?: boolean;
   channel?: string;
   flat?: boolean;

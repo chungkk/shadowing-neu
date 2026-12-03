@@ -47,7 +47,7 @@ async function LevelCatalogView({ params }: PageProps<"/tieng-duc/trinh-do/[leve
   const lessons = lessonGridItems(user, (l) => l.level === lv);
   const active = activeLessonLevels();
   const deck = deckForLevel(lv);
-  const first = lessons.find((l) => l.access !== "locked");
+  const first = lessons[0];
 
   const jsonLd = {
     "@context": "https://schema.org",

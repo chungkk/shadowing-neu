@@ -49,7 +49,6 @@ const PROMPT =
 
 const BATCH = 25; // số câu mỗi lần gọi AI
 
-export const DUB_SKIP = "[SKIP]";
 export const isDubSkip = (s: string) => /^\[skip\]$/i.test(s.trim());
 
 const VI_CHARS = /[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i;

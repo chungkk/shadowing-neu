@@ -4,10 +4,6 @@
  */
 
 export const FREE_PICKS = 0;
-export const LESSON_PRICE = 0;
-
-/** open = mở tự do · các giá trị còn lại giữ cho kiểu dữ liệu tương thích ngược */
-export type LessonAccess = "open" | "free" | "unlocked" | "locked";
 
 /** Tình trạng khoá bài — enabled luôn là false (mọi bài đều mở) */
 export type LockInfo = { enabled: boolean; loggedIn: boolean; picksLeft: number; price: number; points: number };

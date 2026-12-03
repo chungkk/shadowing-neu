@@ -5,7 +5,6 @@ import { ChristmasChannelIcon } from "@/components/FestiveIcons";
 import PageHeader from "@/components/PageHeader";
 import { ListSkeleton } from "@/components/Skeleton";
 import YouTubeDubClient, { type DubSuggestion } from "@/components/YouTubeDubClient";
-import { accessOf } from "@/lib/access";
 import { getCurrentUser } from "@/lib/auth";
 import { listLessons } from "@/lib/db";
 import {
@@ -28,11 +27,9 @@ async function DubPageContent() {
   const user = await getCurrentUser();
   const isAdmin = user?.role === "admin";
   // Gợi ý vài bài miễn phí từ thư viện HalloVN để người mới bấm nghe thử ngay
-  const access = accessOf(null);
   const seen = new Set<string>();
   const suggestions: DubSuggestion[] = [];
   for (const lesson of listLessons()) {
-    if (access(lesson.id) === "locked") continue;
     if (seen.has(lesson.videoId)) continue;
     seen.add(lesson.videoId);
     suggestions.push({

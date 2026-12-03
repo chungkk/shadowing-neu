@@ -12,8 +12,8 @@ cộng các trang doanh nghiệp / pháp lý của HalloVN (trước ở repo `c
 hallovn.de/                    # repo (GitHub: chungkk/shadowing-neu), máy Mac: ~/Code/hallovn/hallovn.de
 ├── src/
 │   ├── app/
-│   │   ├── (app)/             # app học: thanh tab, đăng nhập. / = Tiếng Đức, /lai-xe, /leben-in-deutschland…
-│   │   ├── (company)/         # trang doanh nghiệp + pháp lý (DE/EN/VI): /about, /fuehrerschein, /lid, /privacy, /impressum…
+│   │   ├── (app)/             # toàn bộ site (1 root layout): /tieng-duc, /lai-xe, /leben-in-deutschland, /thuyet-minh, /admin…
+│   │   │   └── (info)/        # trang giới thiệu + pháp lý: /about, /privacy, /terms, /impressum, /support, /refund…
 │   │   ├── api/v1/            # API cho web + app mobile HalloVN
 │   │   └── api/fuehrerschein/ # API câu hỏi cho app lái xe riêng (iOS/Android), đọc content/laixe/
 │   ├── components/
@@ -37,8 +37,8 @@ hallovn.de/                    # repo (GitHub: chungkk/shadowing-neu), máy Mac:
 └── public/                    # /ckk = media câu hỏi lái xe, /lid, /apps… (đường dẫn công khai, không đổi tên)
 ```
 
-- Route group `(app)` / `(company)` không ảnh hưởng URL. Các URL app iOS/Android đang dùng → **không đổi đường dẫn**.
-- Hai root layout → đổi qua lại giữa app học và trang doanh nghiệp là tải lại cả trang (bình thường). 404 chung: `app/global-not-found.tsx`.
+- Route group `(app)` / `(info)` không ảnh hưởng URL. Các URL app iOS/Android đang dùng → **không đổi đường dẫn**.
+- 404 chung: `app/global-not-found.tsx`. Link bài học cũ `/<slug>` → 308 về `/tieng-duc/<slug>` (`app/(app)/[slug]/route.ts`).
 - `src/proxy.ts` — `www.hallovn.de/*`, `ckk.biz/*`, `www.ckk.biz/*`, `ckk.pro/*` → 308 về `hallovn.de` (trừ `/api/*`: app di động
   đã phát hành gọi thẳng `ckk.pro/api/v1` hoặc `ckk.biz/api/v1` kèm Bearer token). Link pháp lý cũ `ckk.pro/privacy|terms` → `/deutsch-shadowing/privacy|terms`.
 

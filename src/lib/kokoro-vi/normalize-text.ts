@@ -1,5 +1,4 @@
 /** Independent, deliberately bounded Vietnamese speech text rules. */
-export const MMS_NORMALIZER_REVISION = 'vi-numbers-latin-v5';
 const MAX_TEXT_CHARACTERS = 10_000;
 const DIGITS = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín'] as const;
 // Authored Vietnamese letter names, not a foreign-word pronunciation dictionary.

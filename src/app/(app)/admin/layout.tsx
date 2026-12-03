@@ -1,7 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import type { Metadata } from "next";
 import { getCurrentUser } from "@/lib/auth";
-import { lockSettings } from "@/lib/access";
 import { adminSidebarCounts } from "@/lib/db";
 import AdminSidebar, { AdminSidebarSkeleton } from "./_components/AdminSidebar";
 
@@ -13,9 +12,7 @@ export const metadata: Metadata = {
 async function AdminSidebarData() {
   const user = await getCurrentUser();
   if (user?.role !== "admin") return null;
-  const counts = adminSidebarCounts();
-  const lock = lockSettings();
-  return <AdminSidebar counts={{ ...counts, lockEnabled: lock.enabled }} />;
+  return <AdminSidebar counts={adminSidebarCounts()} />;
 }
 
 export default function AdminLayout({ children }: { children: ReactNode }) {

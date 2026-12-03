@@ -547,14 +547,3 @@ export function ChristmasTreeIcon({ className = "size-5", strokeWidth = 1.85, ..
     </svg>
   );
 }
-
-/** 37. Bông tuyết tinh thể 6 cánh */
-export function ChristmasSnowflakeIcon({ className = "size-5", strokeWidth = 1.85, ...p }: FestiveIconProps) {
-  if (SEASONAL_THEME !== "noel") return <Sparkles className={className} strokeWidth={strokeWidth} aria-hidden {...p} />;
-  return (
-    <svg {...base(strokeWidth)} className={className} aria-hidden {...p}>
-      <path d="M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2 3.8 16.8" />
-      <path d="M9.8 4.8 12 6.8l2.2-2M9.8 19.2 12 17.2l2.2 2M5 10.5 7.6 9.5 6.8 6.8M19 13.5l-2.6 1 .8 2.7" />
-    </svg>
-  );
-}

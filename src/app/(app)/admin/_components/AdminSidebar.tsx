@@ -22,7 +22,6 @@ import { Button, IconButton } from "@/components/ui/Button";
 export type SidebarCounts = {
   draftLessons: number;
   openFeedback: number;
-  lockEnabled: boolean;
 };
 
 type NavItem = {

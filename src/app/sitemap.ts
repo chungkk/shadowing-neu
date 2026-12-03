@@ -1,6 +1,5 @@
 import type { MetadataRoute } from "next";
 import { connection } from "next/server";
-import { accessOf } from "@/lib/access";
 import { listLessons } from "@/lib/db";
 import { listDecks } from "@/lib/decks";
 import { ALL_GRAMMAR_LESSONS } from "@/lib/grammar";
@@ -63,14 +62,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/lai-xe/de-mau`, changeFrequency: "monthly", priority: 0.7 },
     // Trang từng chương lái xe / từng bộ LiD không có trong sitemap (noindex): HTML chỉ có 1 câu + lời mời đăng nhập → AdSense coi là nội dung mỏng
     ...bizPages(),
-    // Bài đang khoá với khách: Google chỉ thấy màn "đăng nhập để mở khoá" → noindex, không đưa vào sitemap
-    ...listLessons()
-      .filter((l) => accessOf(null)(l.id) !== "locked")
-      .map((l) => ({
-        url: SITE_URL + lessonPath(l.slug),
-        lastModified: new Date(l.createdAt.replace(" ", "T") + "Z"),
-        changeFrequency: "monthly" as const,
-        priority: 0.8,
-      })),
+    ...listLessons().map((l) => ({
+      url: SITE_URL + lessonPath(l.slug),
+      lastModified: new Date(l.createdAt.replace(" ", "T") + "Z"),
+      changeFrequency: "monthly" as const,
+      priority: 0.8,
+    })),
   ];
 }
