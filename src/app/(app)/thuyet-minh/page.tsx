@@ -1,9 +1,11 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { Puzzle } from "lucide-react";
 import { ChristmasChannelIcon } from "@/components/FestiveIcons";
 import PageHeader from "@/components/PageHeader";
 import { ListSkeleton } from "@/components/Skeleton";
+import { buttonVariants } from "@/components/ui/Button";
 import YouTubeDubClient, { type DubSuggestion } from "@/components/YouTubeDubClient";
 import { getCurrentUser } from "@/lib/auth";
 import { listLessons } from "@/lib/db";
@@ -57,6 +59,9 @@ async function DubPageContent() {
   );
 }
 
+const CHROME_EXTENSION_URL =
+  "https://chromewebstore.google.com/detail/hallovn-%E2%80%94-thuy%E1%BA%BFt-minh-ti%E1%BA%BF/cnjjokhhhlmgnhnfdengnfkkmldgngef";
+
 export default function ThuyetMinhPage() {
   return (
     <main className="page gap-6 md:gap-8" data-sec="dub">
@@ -65,6 +70,17 @@ export default function ThuyetMinhPage() {
         icon={ChristmasChannelIcon}
         title="Xem YouTube thuyết minh tiếng Việt"
         sub="Dán link YouTube bất kỳ ngôn ngữ — tự dịch và đọc thuyết minh tiếng Việt."
+        actions={
+          <a
+            href={CHROME_EXTENSION_URL}
+            target="_blank"
+            rel="noopener"
+            className={buttonVariants({ size: "sm", className: "max-sm:w-full" })}
+            title="Thuyết minh tiếng Việt ngay trên YouTube và các trang video khác"
+          >
+            <Puzzle className="size-4" aria-hidden /> Cài tiện ích Chrome
+          </a>
+        }
       />
 
       <Suspense fallback={<ListSkeleton />}>
