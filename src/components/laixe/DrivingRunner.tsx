@@ -133,6 +133,7 @@ export default function DrivingRunner({
   const showTr = isExam ? trExam : trLearn;
   const setShowTr = isExam ? setTrExam : setTrLearn;
   const top = useRef<HTMLDivElement>(null);
+  const article = useRef<HTMLElement>(null);
   const [ask, confirmDialog] = useConfirm();
   const [abandoned, setAbandoned] = useState(false); // rời bài thi rồi quay lại → đang tạo đề mới
 
@@ -161,6 +162,9 @@ export default function DrivingRunner({
   const q = questions[idx];
   // Khách: học thử có giới hạn số câu mỗi ngày · thi thử cần tài khoản
   const quota = useGuestQuota(module, loggedIn);
+  // quota là object mới mỗi lần render → effect chỉ được phụ thuộc vào canOpen (ổn định), không thì effect mở lại câu cũ
+  // chạy sau mỗi render, kéo idx về câu đã lưu → 2 câu lật qua lại (giật) tới khi React báo "Maximum update depth"
+  const { canOpen } = quota;
   const guestExam = !loggedIn && mode === "exam";
   const blocked = useGuestCount(quota, q?.id, ready && (mode === "ueben" || mode === "lesen")) || guestExam;
   const mine = picked[q?.id] ?? [];
@@ -175,7 +179,13 @@ export default function DrivingRunner({
       setPicker(false);
       const nq = questions[next];
       if (nq && isExam) setTab(nq.grund ? "grund" : "zusatz");
-      top.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      // Chỉ cuộn khi đầu câu hỏi đã bị cuộn khuất (dưới thanh đầu trang). Trước đây luôn scrollIntoView cả khung →
+      // bấm thanh số câu ở dưới là trang trượt lên, thanh số câu chạy khỏi con trỏ (giật mỗi lần chuyển câu)
+      const art = article.current;
+      if (art && art.getBoundingClientRect().top < parseFloat(getComputedStyle(art).scrollMarginTop || "0")) {
+        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        art.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+      }
     },
     [questions, isExam],
   );
@@ -203,23 +213,23 @@ export default function DrivingRunner({
       const id = localStorage.getItem(posKey);
       const i = id ? questions.findIndex((x) => x.id === id) : -1;
       if (i > 0) {
-        if (quota.canOpen(questions[i].id)) {
+        if (canOpen(questions[i].id)) {
           setIdx(i); // eslint-disable-line react-hooks/set-state-in-effect -- localStorage chỉ đọc được sau khi hydrate
         } else {
-          const fallback = questions.findLastIndex((x, k) => k < i && quota.canOpen(x.id));
+          const fallback = questions.findLastIndex((x, k) => k < i && canOpen(x.id));
           if (fallback > 0) setIdx(fallback);
         }
       }
     } catch {}
     setReady(true);
-  }, [posKey, questions, quota]);
+  }, [posKey, questions, canOpen]);
 
   useEffect(() => {
-    if (!posKey || !ready || !questions[idx] || blocked || !quota.canOpen(questions[idx].id)) return;
+    if (!posKey || !ready || !questions[idx] || blocked || !canOpen(questions[idx].id)) return;
     try {
       localStorage.setItem(posKey, questions[idx].id);
     } catch {}
-  }, [posKey, ready, idx, questions, blocked, quota]);
+  }, [posKey, ready, idx, questions, blocked, canOpen]);
 
   const toggle = (key: string) => {
     if (reveal || !q || blocked) return;
@@ -569,7 +579,8 @@ export default function DrivingRunner({
 
         <article
           key={`${q.id}-${shake}`}
-          className={`${fs ? (isExam ? "min-h-[28rem] p-4 sm:p-6" : "min-h-[22rem] p-4 sm:p-6") : "card"} flex flex-col gap-4 ${shake && reveal && !right && mode === "ueben" ? "shake" : ""}`}
+          ref={article}
+          className={`scroll-mt-20 ${fs ? (isExam ? "min-h-[28rem] p-4 sm:p-6" : "min-h-[22rem] p-4 sm:p-6") : "card"} flex flex-col gap-4 ${shake && reveal && !right && mode === "ueben" ? "shake" : ""}`}
         >
           <div
             className={`flex flex-wrap items-center gap-2 text-xs font-bold ${fs ? "sim-head -mx-4 -mt-4 rounded-t-[calc(var(--radius-lg)-1px)] px-4 py-2 sm:-mx-6 sm:-mt-6 sm:px-6" : "text-muted"}`}
@@ -1394,7 +1405,9 @@ function Media({
             <img
               src={src}
               alt={alt}
-              loading="lazy"
+              // Ảnh tình huống gốc đều 640×384: giữ sẵn chỗ theo tỉ lệ đó → khung câu không đổi cao khi ảnh tải xong
+              width={640}
+              height={384}
               className={fs ? "w-full bg-white object-contain" : "max-h-80 w-auto max-w-full rounded-ui border border-line bg-white object-contain shadow-xs"}
             />
             <span

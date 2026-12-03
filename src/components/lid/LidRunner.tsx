@@ -100,6 +100,7 @@ export default function LidRunner({ mode, title, backHref: defaultBack, backFrom
   const q = questions[idx];
   // Khách: học thử có giới hạn số câu mỗi ngày (thi thử cần tài khoản — trang thi không render màn này cho khách)
   const quota = useGuestQuota("lid", loggedIn);
+  const { canOpen } = quota; // ổn định — quota là object mới mỗi render, không được làm deps của effect (xem DrivingRunner)
   const blocked = useGuestCount(quota, q?.id, ready && (mode === "ueben" || mode === "lesen"));
   const isExam = mode === "exam" || mode === "review";
   const submitted = mode === "review";
@@ -125,23 +126,23 @@ export default function LidRunner({ mode, title, backHref: defaultBack, backFrom
       const id = localStorage.getItem(posKey);
       const i = id ? questions.findIndex((x) => x.id === id) : -1;
       if (i > 0) {
-        if (quota.canOpen(questions[i].id)) {
+        if (canOpen(questions[i].id)) {
           setIdx(i); // eslint-disable-line react-hooks/set-state-in-effect -- localStorage chỉ đọc được sau khi hydrate
         } else {
-          const fallback = questions.findLastIndex((x, k) => k < i && quota.canOpen(x.id));
+          const fallback = questions.findLastIndex((x, k) => k < i && canOpen(x.id));
           if (fallback > 0) setIdx(fallback);
         }
       }
     } catch {}
     setReady(true);
-  }, [posKey, questions, quota]);
+  }, [posKey, questions, canOpen]);
 
   useEffect(() => {
-    if (!posKey || !ready || !questions[idx] || blocked || !quota.canOpen(questions[idx].id)) return;
+    if (!posKey || !ready || !questions[idx] || blocked || !canOpen(questions[idx].id)) return;
     try {
       localStorage.setItem(posKey, questions[idx].id);
     } catch {}
-  }, [posKey, ready, idx, questions, blocked, quota]);
+  }, [posKey, ready, idx, questions, blocked, canOpen]);
 
   // Gửi lại tiến độ còn chờ (lần trước mất mạng)
   useEffect(() => (userId !== undefined ? watchOutbox(userId) : undefined), [userId]);
