@@ -171,7 +171,10 @@ async function Home() {
               3. Thi mới vs Đổi bằng lái Việt Nam sang Đức (Umschreibung)
             </h3>
             <p className="text-xs leading-relaxed text-muted sm:text-sm">
-              Nếu bạn đã có bằng lái hợp lệ của Việt Nam cấp trước khi sang Đức cư trú, bạn có thể làm thủ tục <i>Umschreibung</i> (đổi bằng) tại <i>Führerscheinstelle</i> sau khi khám mắt (<i>Sehtest</i>) và học chứng chỉ sơ cứu (<i>Erste-Hilfe-Kurs</i>). Người đổi bằng được miễn số buổi học lý thuyết bắt buộc trên lớp tại <i>Fahrschule</i>, nhưng vẫn phải thi đỗ cả lý thuyết lẫn thực hành. Lưu ý kỳ thi chính thức tại Đức hỗ trợ 12 ngoại ngữ nhưng <b>không có tiếng Việt</b> — hãy dùng bản dịch tiếng Việt trên HalloVN để hiểu cặn kẽ luật, sau đó tắt dịch khi thi thử để quen mặt chữ tiếng Đức.
+              Nếu bạn đã có bằng lái hợp lệ của Việt Nam cấp trước khi sang Đức cư trú, bạn có thể làm thủ tục <i>Umschreibung</i> (đổi bằng) tại <i>Führerscheinstelle</i> sau khi khám mắt (<i>Sehtest</i>) và học chứng chỉ sơ cứu (<i>Erste-Hilfe-Kurs</i>). Người đổi bằng được miễn số buổi học lý thuyết bắt buộc trên lớp tại <i>Fahrschule</i>, nhưng vẫn phải thi đỗ cả lý thuyết lẫn thực hành. Lưu ý kỳ thi chính thức tại Đức hỗ trợ 12 ngoại ngữ nhưng <b>không có tiếng Việt</b> — hãy dùng bản dịch tiếng Việt trên HalloVN để hiểu cặn kẽ luật, sau đó tắt dịch khi thi thử để quen mặt chữ tiếng Đức.{" "}
+              <Link href="/cam-nang/fuehrerschein-umschreiben" className="font-semibold text-link hover:underline">
+                Xem hướng dẫn chi tiết đổi bằng lái Việt Nam sang Đức (kèm điều luật § 29, § 31 FeV) →
+              </Link>
             </p>
           </section>
 

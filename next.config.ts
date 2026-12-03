@@ -5,10 +5,12 @@ const nextConfig: NextConfig = {
   output: "standalone",
   serverExternalPackages: ["ws", "onnxruntime-web", "onnxruntime-node"],
   outputFileTracingExcludes: { "/*": ["data/**/*"] },
-  // API câu hỏi lái xe (app iOS/Android) đọc catalog JSON lúc chạy; API thuyết minh cần binary C++ của onnxruntime-node
+  // API câu hỏi lái xe (app iOS/Android) đọc catalog JSON lúc chạy; API thuyết minh cần binary C++ của onnxruntime-node; Cẩm nang đọc markdown & luật gốc
   outputFileTracingIncludes: {
     "/api/fuehrerschein/**": ["./content/laixe/catalog/*.json", "./content/laixe/catalog_all/*.json"],
     "/api/v1/dub/**": ["./node_modules/onnxruntime-node/bin/**/*"],
+    "/cam-nang/**": ["./content/tro-ly/articles/*.md", "./content/tro-ly/laws/*.md"],
+    "/sitemap.xml": ["./content/tro-ly/articles/*.md"],
   },
   // Ảnh trên các trang giới thiệu của hallovn.de
   images: {

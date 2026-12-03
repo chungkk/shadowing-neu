@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut } from "lucide-react";
+import { Compass, LogOut } from "lucide-react";
 import {
   ChristmasAdminIcon as ShieldCheck,
   ChristmasCarIcon as Car,
@@ -42,8 +42,9 @@ const ITEMS: Item[] = [
   { href: "/thuyet-minh", label: "Thuyết minh", short: "Thuyết minh", icon: TvPlay },
 ];
 const GRAMMAR_ITEM: Item = { href: "/ngu-phap", label: "Ngữ pháp", icon: GraduationCap };
+const GUIDE_ITEM: Item = { href: "/cam-nang", label: "Cẩm nang", icon: Compass };
 const REVIEW: Item = { href: "/vocab/notebook", label: "Ôn tập", icon: Layers };
-/** Thanh dưới (mobile) chỉ giữ 3 trụ chính; Ôn tập/Ngữ pháp/Thuyết minh vẫn mở được từ trang khác */
+/** Thanh dưới (mobile) chỉ giữ 3 trụ chính; Ôn tập/Ngữ pháp/Cẩm nang/Thuyết minh vẫn mở được từ trang khác */
 const GUEST_BAR: Item[] = ITEMS.slice(0, 4);
 const USER_BAR: Item[] = ITEMS.slice(1, 4);
 const USER_ITEMS: Item[] = [
@@ -51,6 +52,7 @@ const USER_ITEMS: Item[] = [
 ];
 const LEARN_QUICK: Item[] = [
   { href: "/ngu-phap", label: "Ngữ pháp A1–B2", icon: GraduationCap },
+  { href: "/cam-nang", label: "Cẩm nang tại Đức", icon: Compass },
   { href: "/vocab", label: "Từ vựng & ôn tập", icon: BookMarked },
   { href: "/leaderboard", label: "Bảng xếp hạng", icon: Trophy },
 ];
@@ -58,7 +60,7 @@ const LEARN_QUICK: Item[] = [
 const ADMIN_ITEMS: Item[] = [{ href: "/admin", label: "Trang quản trị", short: "Admin", icon: ShieldCheck }];
 
 const INFO_PAGES = ["about", "shadowing", "support", "privacy", "terms", "impressum", "refund", "calendar", "deutsch-redewendung"];
-const NOT_DEUTSCH = new Set(["login", "register", "forgot-password", "admin", "settings", "stats", "deutsch-shadowing", "thuyet-minh", ...INFO_PAGES]);
+const NOT_DEUTSCH = new Set(["login", "register", "forgot-password", "admin", "settings", "stats", "deutsch-shadowing", "thuyet-minh", "cam-nang", ...INFO_PAGES]);
 
 function useCurrent(items: Item[]) {
   const pathname = usePathname();
@@ -110,10 +112,10 @@ export function SidebarSkeleton() {
   return <SidebarFrame />;
 }
 
-const HEADER_ITEMS = [ITEMS[1], GRAMMAR_ITEM, ...ITEMS.slice(2)];
+const HEADER_ITEMS = [ITEMS[1], GRAMMAR_ITEM, ITEMS[2], ITEMS[3], GUIDE_ITEM, ITEMS[4]];
 
 export function HeaderNav() {
-  return <HeaderNavFrame current={useCurrent([...ITEMS, GRAMMAR_ITEM, REVIEW, ...USER_ITEMS])} />;
+  return <HeaderNavFrame current={useCurrent([...ITEMS, GRAMMAR_ITEM, GUIDE_ITEM, REVIEW, ...USER_ITEMS])} />;
 }
 
 export function DeutschOnly({ children }: { children: ReactNode }) {

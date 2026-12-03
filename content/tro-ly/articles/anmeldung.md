@@ -1,42 +1,63 @@
 ---
 id: anmeldung
 kind: guide
-title: "Đăng ký địa chỉ (Anmeldung) khi chuyển đến chỗ ở mới"
-summary: "Dọn vào nhà mới ở Đức thì phải đăng ký địa chỉ tại Bürgeramt trong vòng 2 tuần. Cần mang hộ chiếu và giấy xác nhận của chủ nhà (Wohnungsgeberbestätigung)."
-status: draft
-reviewed_by: ""
-updated: 2026-11-18
-keywords: ["anmeldung","đăng ký cư trú","đăng ký địa chỉ","dang ky dia chi","dang ky cu tru","bürgeramt","buergeramt","meldebestätigung","meldebescheinigung","wohnungsgeberbestätigung","giấy chủ nhà","chuyển nhà","dọn nhà","meldeschein","abmeldung"]
-laws: ["§ 17 BMG","§ 19 BMG","§ 23 BMG","§ 24 BMG","§ 54 BMG"]
-sources: [{"url":"https://www.gesetze-im-internet.de/bmg/__17.html","title":"§ 17 BMG"},{"url":"https://www.gesetze-im-internet.de/bmg/__19.html","title":"§ 19 BMG"},{"url":"https://www.gesetze-im-internet.de/bmg/__23.html","title":"§ 23 BMG"},{"url":"https://www.gesetze-im-internet.de/bmg/__24.html","title":"§ 24 BMG"},{"url":"https://www.gesetze-im-internet.de/bmg/__54.html","title":"§ 54 BMG"}]
+category: cu-tru
+title: "Đăng ký địa chỉ (Anmeldung) khi chuyển đến chỗ ở mới tại Đức"
+summary: "Khi dọn vào nhà mới ở Đức, bạn phải đăng ký địa chỉ tại Bürgeramt trong vòng 2 tuần với hộ chiếu và giấy xác nhận của chủ nhà (Wohnungsgeberbestätigung). Thủ tục cấp giấy xác nhận là miễn phí."
+status: reviewed
+reviewed_by: HalloVN
+updated: 2026-12-03
+keywords: ["anmeldung","đăng ký cư trú","đăng ký địa chỉ","dang ky dia chi","dang ky cu tru","bürgeramt","buergeramt","meldebestätigung","wohnungsgeberbestätigung","giấy chủ nhà","chuyển nhà","dọn nhà","meldeschein","abmeldung","steuer-id","mã số thuế"]
+laws: ["§ 17 Abs. 1 BMG","§ 17 Abs. 2 BMG","§ 17 Abs. 3 BMG","§ 19 Abs. 1 und 2 BMG","§ 23 Abs. 1 BMG","§ 23a BMG","§ 24 Abs. 2 BMG","§ 54 Abs. 1 bis 3 BMG","§ 139a Abs. 1 AO"]
+vocab: [{"term":"Anmeldung","article":"die","meaning":"đăng ký địa chỉ cư trú"},{"term":"Abmeldung","article":"die","meaning":"hủy đăng ký cư trú khi rời khỏi Đức"},{"term":"Meldebehörde","article":"die","meaning":"cơ quan quản lý cư trú (thường là Bürgeramt)"},{"term":"Wohnungsgeberbestätigung","article":"die","meaning":"giấy xác nhận dọn vào nhà của chủ nhà"},{"term":"Meldebestätigung","article":"die","meaning":"giấy xác nhận đã đăng ký cư trú"},{"term":"Meldeschein","article":"der","meaning":"mẫu tờ khai đăng ký cư trú"},{"term":"Hauptwohnung","article":"die","meaning":"nơi ở chính"},{"term":"Steuerliche Identifikationsnummer","article":"die","meaning":"mã số định danh thuế (Steuer-ID)"}]
+sources: [{"url":"https://www.gesetze-im-internet.de/bmg/__17.html","title":"§ 17 BMG – Anmeldung","tier":"law"},{"url":"https://www.gesetze-im-internet.de/bmg/__19.html","title":"§ 19 BMG – Wohnungsgeberbestätigung","tier":"law"},{"url":"https://www.gesetze-im-internet.de/bmg/__23.html","title":"§ 23 BMG – Erfüllung der allgemeinen Meldepflicht","tier":"law"},{"url":"https://www.gesetze-im-internet.de/bmg/__23a.html","title":"§ 23a BMG – Elektronische Anmeldung","tier":"law"},{"url":"https://www.gesetze-im-internet.de/bmg/__24.html","title":"§ 24 BMG – Meldebestätigung","tier":"law"},{"url":"https://www.gesetze-im-internet.de/bmg/__54.html","title":"§ 54 BMG – Bußgeldvorschriften","tier":"law"},{"url":"https://www.gesetze-im-internet.de/ao_1977/__139a.html","title":"§ 139a AO – Identifikationsmerkmal","tier":"law"},{"url":"https://www.bzst.de/DE/Privatpersonen/SteuerlicheIdentifikationsnummer/FAQ/faq_node.html","title":"BZSt – Fragen und Antworten zur Steuer-ID","tier":"official"},{"url":"https://service.berlin.de/dienstleistung/120686/","title":"Service-Portal Berlin – Anmeldung einer Wohnung","tier":"official"}]
 ---
 
-# Đăng ký địa chỉ (Anmeldung) khi chuyển đến chỗ ở mới
+# Đăng ký địa chỉ (Anmeldung) khi chuyển đến chỗ ở mới tại Đức
 
-## Ai phải làm, khi nào
-Ai dọn vào một chỗ ở (Wohnung) ở Đức đều phải tự đăng ký với cơ quan quản lý cư trú (Meldebehörde, thường gọi là Bürgeramt) **trong vòng 2 tuần kể từ ngày dọn vào** (§ 17 Abs. 1 BMG). Việc này áp dụng cả khi bạn mới sang Đức lẫn khi chuyển nhà trong nước. Trẻ dưới 16 tuổi do người lớn ở cùng nhà đăng ký thay (§ 17 Abs. 3 BMG).
+## Ai cần làm & khi nào
 
-## Cần mang gì
-- **Hộ chiếu** còn hạn (§ 23 Abs. 1 BMG). Mang theo cả thẻ cư trú hoặc visa nếu có.
-- **Wohnungsgeberbestätigung**: giấy chủ nhà (hoặc người được chủ nhà ủy quyền) xác nhận bạn đã dọn vào. Chủ nhà có nghĩa vụ đưa giấy này trong vòng 2 tuần (§ 19 Abs. 1 BMG). Hợp đồng thuê nhà không thay cho giấy này.
-- **Mẫu đăng ký (Meldeschein)** đã điền và ký. Nhiều Bürgeramt cho bạn điền ngay tại chỗ (§ 23 Abs. 1 BMG).
-- Vợ chồng và con cùng chuyển vào một ngày có thể dùng chung một mẫu, một người đi đăng ký là đủ (§ 23 Abs. 4 BMG).
+Bất kỳ ai dọn vào một chỗ ở mới tại Đức đều có nghĩa vụ đăng ký cư trú (**Anmeldung**) với cơ quan quản lý cư trú (**Meldebehörde**, thường gọi là **Bürgeramt** hoặc **Einwohnermeldeamt**) **trong vòng 2 tuần kể từ ngày dọn vào** (§ 17 Abs. 1 BMG). Quy định này áp dụng cho cả người mới sang Đức lần đầu lẫn người chuyển nhà trong nội địa Đức.
 
-## Các bước
-1. Xin chủ nhà Wohnungsgeberbestätigung ngay khi nhận nhà.
-2. Đặt lịch hẹn tại Bürgeramt của thành phố bạn ở (thường đặt online).
-3. Đến đúng hẹn với giấy tờ ở trên.
-4. Nhận **Meldebestätigung**, giấy xác nhận đã đăng ký. Giấy này **miễn phí** (§ 24 Abs. 2 BMG). Hãy giữ kỹ vì sẽ cần khi mở tài khoản ngân hàng, xin thẻ cư trú, nhận mã số thuế…
+- **Trẻ dưới 16 tuổi**: việc đăng ký do người lớn sở hữu hoặc đứng tên chỗ ở mà trẻ dọn vào thực hiện thay (§ 17 Abs. 3 BMG). Trẻ sơ sinh chào đời tại Đức chỉ phải đăng ký riêng nếu ở chỗ khác với nơi ở của cha mẹ hoặc mẹ (§ 17 Abs. 3 BMG).
+- **Trường hợp lưu trú ngắn hạn không cần đăng ký**: nếu bạn đang sống ở nước ngoài và chỉ lưu trú tại Đức tối đa 3 tháng, hoặc đã đăng ký thường trú ở một nơi khác tại Đức và chỉ ở tạm chỗ mới tối đa 6 tháng thì không bắt buộc đăng ký (theo hướng dẫn của Service-Portal Berlin).
+- **Khi rời khỏi Đức hẳn**: nếu bạn dọn ra khỏi nhà và không có chỗ ở mới tại Đức, bạn phải làm thủ tục hủy đăng ký (**Abmeldung**) trong vòng 2 tuần sau ngày dọn đi, và có thể làm sớm nhất là 1 tuần trước ngày dọn (§ 17 Abs. 2 BMG).
 
-## Nếu chủ nhà không đưa giấy xác nhận
-Nếu chủ nhà từ chối hoặc bạn không nhận được giấy kịp, bạn phải **báo ngay cho Bürgeramt** (§ 19 Abs. 2 BMG). Đừng chờ hết hạn mới báo.
+## Điều kiện & hồ sơ cần chuẩn bị
 
-## Phạt khi đăng ký trễ hoặc sai
-- Không đăng ký, đăng ký sai hoặc trễ hạn có thể bị phạt **tới 1.000 €** (§ 54 Abs. 2 Nr. 1, Abs. 3 BMG).
-- "Cho mượn" hoặc bán địa chỉ để người khác đăng ký mà không thực sự ở đó là vi phạm, người cho địa chỉ có thể bị phạt **tới 50.000 €** (§ 54 Abs. 1, Abs. 3 BMG).
+Khi đến đăng ký trực tiếp tại Bürgeramt, bạn cần mang theo bản gốc các giấy tờ sau (§ 23 Abs. 1 BMG):
 
-## Khi rời khỏi Đức
-Nếu dọn đi mà không có chỗ ở mới trong nước Đức, bạn phải hủy đăng ký (Abmeldung) trong vòng 2 tuần sau khi dọn đi, sớm nhất là 1 tuần trước ngày dọn (§ 17 Abs. 2 BMG).
+- **Giấy tờ tùy thân còn hiệu lực**: hộ chiếu (Reisepass), kèm thẻ cư trú điện tử (**elektronischer Aufenthaltstitel – eAT**) hoặc thị thực nếu có.
+- **Giấy xác nhận của chủ nhà (Wohnungsgeberbestätigung)**: chủ nhà hoặc người được chủ nhà ủy quyền bắt buộc phải cấp giấy này bằng văn bản (hoặc xác nhận điện tử cho cơ quan cư trú) trong vòng 2 tuần kể từ ngày bạn dọn vào (§ 19 Abs. 1 BMG). Giấy phải ghi rõ tên và địa chỉ chủ nhà (nếu không phải chủ sở hữu thì ghi thêm tên chủ sở hữu), ngày dọn vào, địa chỉ căn hộ và họ tên các người phải đăng ký (§ 19 Abs. 3 BMG). **Hợp đồng thuê nhà không thể thay thế giấy này.**
+- **Tờ khai đăng ký (Meldeschein)**: đã điền và ký tên; tại nhiều Bürgeramt có hệ thống điện tử, cán bộ sẽ in sẵn để bạn kiểm tra và ký trực tiếp (§ 23 Abs. 1 BMG).
+- **Gia đình chuyển cùng ngày**: vợ chồng và các thành viên gia đình có cùng ngày chuyển vào và cùng địa chỉ cũ/mới nên dùng chung một tờ khai, và chỉ cần một người đi làm thủ tục cho cả nhà (§ 23 Abs. 4 BMG). Nếu cha mẹ sống chung có quyền nuôi con chung nhưng chỉ một người đi đăng ký cho con vị thành niên, cần mang thêm giấy đồng ý của người còn lại (theo hướng dẫn Berlin).
+- **Trường hợp ủy quyền**: người đi thay phải có giấy ủy quyền viết tay (**Vollmacht**) cùng tờ khai do chính bạn ký.
 
-## Hỏi ở đâu
-Bürgeramt nơi bạn ở. Thủ tục đặt lịch và việc có cho người khác đi thay hay không khác nhau theo từng thành phố, hãy xem trang web của thành phố bạn.
+## Các bước thực hiện
+
+1. **Xin giấy Wohnungsgeberbestätigung** từ chủ nhà hoặc ban quản lý tòa nhà ngay khi nhận chìa khóa.
+2. **Đặt lịch hẹn (Termin)** trực tuyến trên cổng dịch vụ của thành phố nơi bạn sống.
+3. **Nộp hồ sơ trực tiếp tại Bürgeramt**: mang đủ bản gốc giấy tờ tùy thân, Wohnungsgeberbestätigung và các giấy tờ hộ tịch (như giấy khai sinh, giấy kết hôn) nếu là lần đầu đăng ký tại Đức.
+4. **Nhận giấy xác nhận đăng ký (Meldebestätigung)** ngay tại chỗ và kiểm tra kỹ chính tả họ tên, ngày sinh, địa chỉ; đồng thời dán/cập nhật địa chỉ mới lên chip của thẻ eAT.
+5. **Chờ nhận mã số thuế (Steuer-ID)**: sau lần đăng ký đầu tiên tại Đức, cơ quan cư trú tự động chuyển dữ liệu sang Cục Thuế Liên bang (**Bundeszentralamt für Steuern – BZSt**). BZSt sẽ cấp và gửi thư thông báo mã số định danh thuế bền vững qua bưu điện (§ 139a Abs. 1 AO). Bạn nhớ dán họ (Nachname) lên hộp thư để bưu điện phát được thư.
+
+Lưu ý về **đăng ký trực tuyến (Elektronische Anmeldung)** theo § 23a BMG: một số thành phố cho phép đổi địa chỉ trực tuyến qua tài khoản BundID, nhưng hiện tại thủ tục này chỉ áp dụng cho công dân Đức hoặc công dân EU trên 18 tuổi chuyển nhà trong nội địa Đức có thẻ căn cước/eID kích hoạt chức năng trực tuyến — **chưa áp dụng với thẻ eAT** của công dân ngoài EU (theo hướng dẫn Berlin).
+
+## Thời hạn, chi phí & lưu ý quan trọng
+
+- **Thời hạn**: bắt buộc trong vòng **2 tuần** kể từ ngày dọn vào (§ 17 Abs. 1 BMG).
+- **Lệ phí**: việc đăng ký và cấp giấy **amtliche Meldebestätigung** hoàn toàn **miễn phí** (§ 24 Abs. 2 BMG).
+- **Mức phạt hành chính**: không đăng ký, đăng ký sai hoặc trễ hạn có thể bị phạt tiền **tới 1.000 €** (§ 54 Abs. 2 Nr. 1, Abs. 3 BMG). Hành vi "cho mượn" hoặc bán địa chỉ để người khác đăng ký khống mà không thực sự sinh sống là hành vi bị cấm (§ 19 Abs. 6 BMG) và người cho địa chỉ có thể bị phạt **tới 50.000 €** (§ 54 Abs. 1, Abs. 3 BMG).
+- **Chưa nhận được Steuer-ID**: nếu sau **3 tháng** kể từ ngày Anmeldung bạn vẫn chưa nhận được thư báo mã số thuế, hãy gửi bản sao hộ chiếu và Meldebestätigung tới BZSt để họ kiểm tra và cấp lại thông báo (theo FAQ của BZSt).
+
+## Lỗi thường gặp
+
+- **Mang hợp đồng thuê nhà thay cho Wohnungsgeberbestätigung**: nhân viên Bürgeramt sẽ từ chối hồ sơ vì luật yêu cầu đúng mẫu xác nhận của chủ nhà (§ 19 Abs. 1 và 3 BMG).
+- **Chủ nhà chậm hoặc từ chối cấp giấy mà không báo cơ quan**: nếu chủ nhà không đưa giấy đúng hạn hoặc từ chối ký, bạn có nghĩa vụ **báo ngay cho Bürgeramt** (§ 19 Abs. 2 BMG) thay vì chờ quá hạn 2 tuần.
+- **Không dán tên trên hộp thư (Briefkasten)**: khiến thư chứa Steuer-ID từ BZSt và các giấy tờ quan trọng khác bị hoàn trả.
+- **Quên hủy đăng ký (Abmeldung) khi về nước hẳn**: có thể bị phạt tới 1.000 € (§ 54 Abs. 2 Nr. 2, Abs. 3 BMG) và gây rắc rối với bảo hiểm y tế hoặc phí truyền hình sau này.
+
+## Cơ quan tiếp nhận
+
+- **Bürgeramt / Einwohnermeldeamt** tại thành phố hoặc quận nơi bạn chuyển đến (đăng ký, đổi địa chỉ, hủy đăng ký).
+- **Bundeszentralamt für Steuern (BZSt)**: tiếp nhận tra cứu hoặc yêu cầu gửi lại thông báo mã số thuế (Steuer-ID) qua cổng trực tuyến hoặc gửi thư về Referat St II 7, 11055 Berlin.

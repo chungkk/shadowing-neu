@@ -194,6 +194,10 @@ export default function DeutschPage() {
                 <Link href="/vocab/decks/nomen-verb-verbindungen" className="font-semibold text-link underline-offset-2 hover:underline">
                   Nomen-Verb-Verbindungen
                 </Link>
+                . Nếu đang tìm khoá học có hỗ trợ chi phí từ nhà nước Đức, xem thêm{" "}
+                <Link href="/cam-nang/deutschkurs-foerderung" className="font-semibold text-link underline-offset-2 hover:underline">
+                  Cẩm nang Integrationskurs &amp; Berufssprachkurs
+                </Link>
                 .
               </p>
             </div>

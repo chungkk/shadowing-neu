@@ -158,7 +158,15 @@ async function Home() {
               1. Phân biệt mốc 15/33 và 17/33 câu đúng
             </h3>
             <p className="text-xs leading-relaxed text-muted sm:text-sm">
-              Cả hai kỳ thi <i>Test „Leben in Deutschland“</i> (cuối khoá định hướng <i>Orientierungskurs</i> của khoá hội nhập) và <i>Einbürgerungstest</i> (đăng ký tự do) đều dùng chung ngân hàng câu hỏi BAMF và cùng cấu trúc <b>{EXAM_TOTAL} câu trắc nghiệm trong {EXAM.minutes} phút</b> ({EXAM.general} câu chung + {EXAM.state} câu riêng của bang cư trú). Nếu thi cuối khoá hội nhập, đúng <b>15/33 câu</b> là hoàn thành khoá học, nhưng để dùng làm giấy chứng nhận cho hồ sơ nhập tịch hoặc vĩnh trú, bạn bắt buộc đạt từ <b>{EXAM.pass}/{EXAM_TOTAL} câu</b> trở lên.
+              Cả hai kỳ thi <i>Test „Leben in Deutschland“</i> (cuối khoá định hướng <i>Orientierungskurs</i> của khoá hội nhập) và <i>Einbürgerungstest</i> (đăng ký tự do) đều dùng chung ngân hàng câu hỏi BAMF và cùng cấu trúc <b>{EXAM_TOTAL} câu trắc nghiệm trong {EXAM.minutes} phút</b> ({EXAM.general} câu chung + {EXAM.state} câu riêng của bang cư trú). Nếu thi cuối khoá hội nhập, đúng <b>15/33 câu</b> là hoàn thành khoá học, nhưng để dùng làm giấy chứng nhận cho hồ sơ nhập tịch hoặc vĩnh trú, bạn bắt buộc đạt từ <b>{EXAM.pass}/{EXAM_TOTAL} câu</b> trở lên. Xem chi tiết điều kiện tại{" "}
+              <Link href="/cam-nang/einbuergerung" className="font-semibold text-link hover:underline">
+                Cẩm nang nhập quốc tịch Đức (§ 10 StAG)
+              </Link>{" "}
+              và{" "}
+              <Link href="/cam-nang/niederlassungserlaubnis" className="font-semibold text-link hover:underline">
+                Xin thẻ định cư vĩnh viễn (§ 9, § 18c AufenthG)
+              </Link>
+              .
             </p>
           </section>
 

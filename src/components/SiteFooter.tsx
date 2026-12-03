@@ -9,6 +9,7 @@ import { ChristmasTreeIcon } from "./FestiveIcons";
 
 /** Lối vào chính đã có ở header; chân trang chỉ giữ thông tin & pháp lý (bắt buộc ở Đức) */
 const LINKS = [
+  { href: "/cam-nang", label: "Cẩm nang Đức" },
   { href: "/about", label: "Giới thiệu" },
   { href: "/support", label: "Hỗ trợ" },
   { href: "/terms", label: "Điều khoản" },

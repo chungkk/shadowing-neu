@@ -58,6 +58,8 @@ ENV NODE_ENV=production \
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build --chown=node:node /app/public ./public
+COPY --from=build --chown=node:node /app/content/tro-ly/articles ./content/tro-ly/articles
+COPY --from=build --chown=node:node /app/content/tro-ly/laws ./content/tro-ly/laws
 
 # SQLite nằm ở /app/data → gắn Persistent Storage (volume) vào đây trên Coolify
 RUN mkdir -p /app/data && chown node:node /app/data

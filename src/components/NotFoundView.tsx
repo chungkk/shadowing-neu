@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, BookMarked, Car, GraduationCap, Landmark, Languages } from "lucide-react";
+import { ArrowRight, BookMarked, Car, Compass, GraduationCap, Landmark, Languages } from "lucide-react";
 import Mascot from "@/components/Mascot";
 import NotFoundPhrase from "@/components/NotFoundPhrase";
 import { ButtonLink } from "@/components/ui/Button";
@@ -10,6 +10,7 @@ const PLACES = [
   { href: "/vocab", label: "Kho từ vựng A1–C1", icon: BookMarked },
   { href: "/lai-xe", label: "Lý thuyết lái xe Đức", icon: Car },
   { href: "/leben-in-deutschland", label: "Leben in Deutschland", icon: Landmark },
+  { href: "/cam-nang", label: "Cẩm nang cuộc sống tại Đức", icon: Compass },
 ];
 
 /** Nội dung trang 404 dùng chung (app/(app)/not-found.tsx + app/global-not-found.tsx): tắc kè đứng thay số 0 */

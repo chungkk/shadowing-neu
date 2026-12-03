@@ -6,6 +6,8 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  Compass,
+  Scale,
 } from "lucide-react";
 import {
   ChristmasBookIcon as BookOpen,
@@ -413,6 +415,46 @@ export default function Home() {
         </ol>
       </section>
 
+      {/* ── Cẩm nang cuộc sống & thủ tục tại Đức (trích dẫn luật gốc) ── */}
+      <section aria-labelledby="sec-guides" className={`${wrap} py-6`}>
+        <div className="card flex flex-col gap-5 p-6 sm:p-7">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="flex flex-col gap-1">
+              <span className="badge badge-accent self-start">
+                <Scale className="size-3.5" aria-hidden /> Có trích dẫn luật gốc Đức
+              </span>
+              <h2 id="sec-guides" className="section-title mt-1">
+                Cẩm nang cuộc sống &amp; thủ tục tại Đức
+              </h2>
+              <p className="max-w-2xl text-sm text-muted">
+                Tổng hợp hướng dẫn thực tế bằng tiếng Việt về cư trú, học nghề, thuế, bảo hiểm và đổi bằng lái — dẫn thẳng điều luật từ gesetze-im-internet.de kèm từ vựng hành chính có phát âm.
+              </p>
+            </div>
+            <ButtonLink href="/cam-nang" variant="soft">
+              <Compass className="size-4" aria-hidden /> Xem tất cả cẩm nang <ArrowRight className="size-4" aria-hidden />
+            </ButtonLink>
+          </div>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { href: "/cam-nang/anmeldung", title: "Đăng ký hộ khẩu (Anmeldung)", law: "§ 17, § 19 BMG", sub: "Thủ tục tại Bürgeramt trong 2 tuần đầu & giấy chủ nhà." },
+              { href: "/cam-nang/fuehrerschein-umschreiben", title: "Đổi bằng lái Việt sang Đức", law: "§ 29, § 31 FeV", sub: "Hiệu lực 6 tháng đầu, hồ sơ & quy định thi TÜV/DEKRA." },
+              { href: "/cam-nang/niederlassungserlaubnis", title: "Thẻ định cư vĩnh viễn", law: "§ 9, § 18c AufenthG", sub: "Điều kiện thời hạn, lương hưu, tiếng Đức & bài thi LiD." },
+              { href: "/cam-nang/einbuergerung", title: "Nhập quốc tịch Đức", law: "§ 10 StAG", sub: "Mốc 5 năm cư trú, giữ song tịch, tiếng B1 & Einbürgerungstest." },
+            ].map((g) => (
+              <li key={g.href} className="flex">
+                <Link href={g.href} className="group surface card-link flex w-full flex-col gap-1.5 p-4">
+                  <span lang="de" className="font-mono text-[11px] font-semibold text-accent-text">
+                    {g.law}
+                  </span>
+                  <span className="text-sm font-bold text-foreground group-hover:text-accent-text">{g.title}</span>
+                  <span className="text-xs leading-relaxed text-muted">{g.sub}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
       {/* ── Câu hỏi thường gặp ── */}
       <section aria-labelledby="sec-faq" className={`${wrap} py-4`}>
         <div className="card p-6 sm:p-7">
@@ -438,7 +480,7 @@ export default function Home() {
 
       {/* ── App di động + CTA cuối trang ── */}
       <section className={`${wrap} grid gap-5 pt-10 pb-2 md:grid-cols-[0.85fr_1.15fr]`}>
-        <Link href="/about?lang=vi" className="group card card-link flex flex-col justify-between gap-5 p-6">
+        <Link href="/about" className="group card card-link flex flex-col justify-between gap-5 p-6">
           <span className="icon-bubble tint-accent size-10">
             <Smartphone className="size-5" />
           </span>
