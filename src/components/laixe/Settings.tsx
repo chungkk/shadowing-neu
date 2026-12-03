@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Car, Check, Database, Star, Trash2, Vibrate } from "lucide-react";
+import { Car, Check, Database, Star, Trash2 } from "lucide-react";
 import { Row } from "@/components/SettingsForms";
 import { setLicenseClass } from "@/app/(app)/lai-xe/actions";
 import { clientApi } from "@/lib/client-api";
@@ -129,27 +129,12 @@ export function useAutoMark(scope: PrefScope) {
   return useLocalStorage<boolean>(`${scope}:auto-mark`, scope === "lid");
 }
 
-/** Rung khi trả lời sai (điện thoại) */
-export function useVibrate(scope: PrefScope) {
-  return useLocalStorage<boolean>(`${scope}:vibrate`, true);
-}
-
 export function AutoMarkToggle({ scope = "lid" }: { scope?: PrefScope }) {
   const [on, setOn] = useAutoMark(scope);
   return (
     <label className="check min-h-11 text-sm font-bold">
       <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} className="size-5" />
       Tự đánh dấu câu làm sai, bỏ đánh dấu khi làm đúng
-    </label>
-  );
-}
-
-export function VibrateToggle({ scope = "lid" }: { scope?: PrefScope }) {
-  const [on, setOn] = useVibrate(scope);
-  return (
-    <label className="check min-h-11 text-sm font-bold">
-      <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} className="size-5" />
-      Rung khi trả lời sai (điện thoại)
     </label>
   );
 }
@@ -171,14 +156,12 @@ function SwitchRow({ icon, title, desc, on, setOn }: { icon: typeof Car; title: 
   );
 }
 
-/** Các hàng cài đặt chung của 1 phần luyện thi (trang Hồ sơ & cài đặt): tự đánh dấu (khi đã đăng nhập) · rung · xoá tiến độ */
+/** Các hàng cài đặt chung của 1 phần luyện thi (trang Hồ sơ & cài đặt): tự đánh dấu (khi đã đăng nhập) · xoá tiến độ */
 export function QuizPrefRows({ scope, userId }: { scope: PrefScope; userId: number }) {
   const [autoMark, setAutoMark] = useAutoMark(scope);
-  const [vibrate, setVibrate] = useVibrate(scope);
   return (
     <>
       <SwitchRow icon={Star} title="Tự đánh dấu câu sai" desc="Làm sai thì tự thêm vào Câu đánh dấu, làm đúng thì tự bỏ ra." on={autoMark} setOn={setAutoMark} />
-      <SwitchRow icon={Vibrate} title="Rung khi trả lời sai" desc="Chỉ trên điện thoại có hỗ trợ rung." on={vibrate} setOn={setVibrate} />
       <Row
         icon={Database}
         title="Tiến độ"

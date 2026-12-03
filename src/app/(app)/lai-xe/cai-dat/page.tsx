@@ -9,7 +9,7 @@ import {
 import type { Metadata } from "next";
 import { getCurrentUser } from "@/lib/auth";
 import { classGroups, classInfo, prefs } from "@/lib/laixe";
-import { AutoMarkToggle, ClassSelect, ResetProgress, VibrateToggle } from "@/components/laixe/Settings";
+import { AutoMarkToggle, ClassSelect, ResetProgress } from "@/components/laixe/Settings";
 import { SubHeader } from "@/components/quiz/QuizParts";
 import { ListSkeleton } from "@/components/Skeleton";
 
@@ -53,7 +53,6 @@ async function Settings() {
       <Group icon={BookOpen} title="Học tập">
         {/* Đánh dấu câu lưu trên tài khoản → chỉ có khi đã đăng nhập */}
         {user && <AutoMarkToggle scope="lx" />}
-        <VibrateToggle scope="lx" />
       </Group>
       {user && (
         <Group icon={Database} title="Dữ liệu" text="Xoá câu đã làm, câu đánh dấu và lịch sử thi của phần Lái xe.">

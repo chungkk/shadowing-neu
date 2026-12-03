@@ -127,9 +127,8 @@ export default function DrivingRunner({
   const prefix = module === "lid" ? "lid" : "lx";
   const [trLearn, setTrLearn] = useLocalStorage<boolean>(`${prefix}:tr`, true);
   const [trExam, setTrExam] = useLocalStorage<boolean>(`${prefix}:tr-exam`, false);
-  // Cài đặt của từng phần (trang Cài đặt / …/cai-dat): làm sai tự đánh dấu ⭐, làm đúng tự bỏ · rung khi sai
+  // Cài đặt của từng phần (trang Cài đặt / …/cai-dat): làm sai tự đánh dấu ⭐, làm đúng tự bỏ
   const [autoMark] = useLocalStorage<boolean>(`${prefix}:auto-mark`, prefix === "lid");
-  const [vibrate] = useLocalStorage<boolean>(`${prefix}:vibrate`, true);
   const isExam = mode === "exam" || mode === "review";
   const showTr = isExam ? trExam : trLearn;
   const setShowTr = isExam ? setTrExam : setTrLearn;
@@ -262,10 +261,7 @@ export default function DrivingRunner({
     const ok = isRight(q, answer);
     setChecked((c) => ({ ...c, [q.id]: true }));
     setLocal((s) => ({ ...s, [q.id]: { correct: (s[q.id]?.correct ?? 0) + +ok, wrong: (s[q.id]?.wrong ?? 0) + +!ok, lastOk: ok } }));
-    if (!ok) {
-      setShake((n) => n + 1);
-      if (vibrate) navigator.vibrate?.(150);
-    }
+    if (!ok) setShake((n) => n + 1);
     if (!loggedIn) return;
     clientApi("/quiz", { method: "POST", body: { module, answers: [{ qid: q.id, ok }] }, keepalive: true }).catch(() => {});
     if (autoMark && !(onBookmarksPage && ok) && marked.has(q.id) === ok) setMark(q.id, !ok).catch(() => {});

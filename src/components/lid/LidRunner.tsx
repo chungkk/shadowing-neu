@@ -91,7 +91,6 @@ export default function LidRunner({ mode, title, backHref: defaultBack, backFrom
   const [ready, setReady] = useState(!resumeKey); // đã đọc xong vị trí học dở (khách: chỉ đếm lượt sau bước này)
   const [showTr, setShowTr] = useLocalStorage<boolean>("lid:tr", true);
   const [autoMark] = useLocalStorage<boolean>("lid:auto-mark", true);
-  const [vibrate] = useLocalStorage<boolean>("lid:vibrate", true);
   const top = useRef<HTMLDivElement>(null);
   const nav = useRef<HTMLDivElement>(null);
   const markQueue = useRef<Promise<unknown>>(Promise.resolve());
@@ -107,7 +106,6 @@ export default function LidRunner({ mode, title, backHref: defaultBack, backFrom
   const testing = mode === "exam" && !abandoned;
   const answeredCount = questions.filter((x) => picked[x.id]?.length).length;
   const onBookmarksPage = pathname.endsWith("/danh-dau");
-  const buzz = (p: number | number[]) => vibrate && navigator.vibrate?.(p);
 
   const go = useCallback(
     (i: number) => {
@@ -201,7 +199,6 @@ export default function LidRunner({ mode, title, backHref: defaultBack, backFrom
     if (answer !== null) return;
     setAnswer(key);
     const ok = isRight(q, [key]);
-    if (!ok) buzz(300);
     setLocal((s) => ({ ...s, [q.id]: { correct: (s[q.id]?.correct ?? 0) + +ok, wrong: (s[q.id]?.wrong ?? 0) + +!ok, lastOk: ok } }));
     // Điện thoại: phản hồi + nút Tiếp nằm dưới thanh tab → cuộn lên cho thấy
     requestAnimationFrame(() => nav.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
@@ -223,7 +220,6 @@ export default function LidRunner({ mode, title, backHref: defaultBack, backFrom
         body: { module: "lid", kind: "random", ref: exam.ref, cls: exam.cls, durationS: (Date.now() - startedAt) / 1000, answers },
         keepalive: true,
       });
-      if (!d.result.passed) buzz([0, 200, 100, 200]);
       // Tự đánh dấu câu làm sai / bỏ đánh dấu câu làm đúng — chỉ câu đã trả lời (câu bỏ trống không phải câu "khó")
       if (autoMark) await Promise.allSettled((d.results ?? []).filter((r) => marked.has(r.qid) === r.ok).map((r) => setMark(r.qid, !r.ok)));
       setAbandoned(true); // tắt cảnh báo rời trang trước khi chuyển trang
@@ -232,7 +228,6 @@ export default function LidRunner({ mode, title, backHref: defaultBack, backFrom
       setSaveError((e as Error).message);
       setSaving(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- setMark/buzz chỉ đọc state hiện tại
   }, [exam, saving, abandoned, questions, picked, startedAt, autoMark, marked, leave]);
 
   const answeredNow = mode === "ueben" && answer !== null;
