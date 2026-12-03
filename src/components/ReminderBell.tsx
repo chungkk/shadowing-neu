@@ -563,7 +563,7 @@ export default function ReminderBell({ userId }: { userId: number }) {
                 <span className="text-muted">Chỉ hiện mục cơ bản</span>
               )}
               <Link
-                href="/stats"
+                href="/settings#tien-do"
                 onClick={() => closePanel(false)}
                 className="inline-flex shrink-0 items-center gap-1 font-semibold text-link hover:underline"
               >

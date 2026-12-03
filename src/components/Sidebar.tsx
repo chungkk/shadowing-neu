@@ -8,7 +8,6 @@ import {
   ChristmasAdminIcon as ShieldCheck,
   ChristmasCarIcon as Car,
   ChristmasChannelIcon as TvPlay,
-  ChristmasChartIcon as BarChart3,
   ChristmasDeutschIcon as Languages,
   ChristmasHomeIcon as House,
   ChristmasLidIcon as Landmark,
@@ -47,7 +46,6 @@ const REVIEW: Item = { href: "/vocab/notebook", label: "Ôn tập", icon: Layers
 const GUEST_BAR: Item[] = ITEMS.slice(0, 4);
 const USER_BAR: Item[] = ITEMS.slice(1, 4);
 const USER_ITEMS: Item[] = [
-  { href: "/stats", label: "Tiến độ & thành tích", icon: BarChart3 },
   { href: "/settings", label: "Hồ sơ & cài đặt", icon: Settings },
 ];
 const LEARN_QUICK: Item[] = [

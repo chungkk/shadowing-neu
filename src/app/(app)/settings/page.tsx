@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import { ChristmasSettingsIcon as SettingsIcon } from "@/components/FestiveIcons";
 import PageHeader from "@/components/PageHeader";
 import { envAdminEmail, requireUser } from "@/lib/auth";
-import { getPoints } from "@/lib/db";
+import { accountStats } from "@/lib/account-stats";
+import AccountStats from "@/components/AccountStats";
 import SettingsForms, { LidSettingsRow } from "@/components/SettingsForms";
 import { SettingsSkeleton } from "@/components/Skeleton";
 import { DrivingSettings } from "@/components/laixe/Settings";
@@ -17,6 +18,7 @@ export const metadata: Metadata = {
 async function Settings() {
   const user = await requireUser("/settings");
   const { cls } = await prefs();
+  const stats = accountStats(user.id);
   return (
     <SettingsForms
       user={{
@@ -29,7 +31,8 @@ async function Settings() {
         hasPassword: user.hasPassword,
       }}
       fixedAdmin={user.email === envAdminEmail()}
-      points={getPoints(user.id).total}
+      points={stats.points}
+      progress={<AccountStats stats={stats} />}
       learning={
         <>
           <DrivingSettings groups={classGroups()} current={cls} />
@@ -43,7 +46,7 @@ async function Settings() {
 export default function SettingsPage() {
   return (
     <main className="page max-w-5xl">
-      <PageHeader sec="ink" compact icon={SettingsIcon} title="Hồ sơ & cài đặt" sub="Hồ sơ, việc học, bảo mật tài khoản và dữ liệu của bạn." />
+      <PageHeader sec="ink" compact icon={SettingsIcon} title="Hồ sơ & cài đặt" sub="Hồ sơ, tiến độ học, bảo mật tài khoản và dữ liệu của bạn." />
       <Suspense fallback={<SettingsSkeleton />}>
         <Settings />
       </Suspense>

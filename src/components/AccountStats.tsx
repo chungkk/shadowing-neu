@@ -89,7 +89,7 @@ export default function AccountStats({ stats }: { stats: AccountStatsData }) {
     <section className="card flex flex-col gap-4 p-4 sm:p-6">
       <div className="min-w-0">
         <h2 className="section-title flex items-center gap-2">
-          <Trophy className="size-5 shrink-0 text-muted" aria-hidden /> Thành tích học tập
+          <Trophy className="size-5 shrink-0 text-muted" aria-hidden /> Tiến độ &amp; thành tích
         </h2>
         <p className="mt-1 text-sm leading-relaxed text-muted">
           Mỗi từ chép chính tả đúng được +1 Exp (chuỗi đúng liên tiếp thưởng tới +4/từ, sai sẽ reset chuỗi), mỗi lần bấm xem từ −2.

@@ -1,7 +1,6 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
-import Link from "next/link";
 import {
   BarChart3,
   Camera,
@@ -354,6 +353,7 @@ function ExportRow() {
 
 const SECTIONS = [
   { id: "ho-so", label: "Hồ sơ", icon: UserRound },
+  { id: "tien-do", label: "Tiến độ & thành tích", icon: BarChart3 },
   { id: "hoc-tap", label: "Học tập", icon: Car },
   { id: "tai-khoan", label: "Tài khoản & bảo mật", icon: KeyRound },
   { id: "thiet-bi", label: "Thiết bị & dữ liệu", icon: MonitorSmartphone },
@@ -397,18 +397,20 @@ function SectionNav({ ids }: { ids: string[] }) {
 }
 
 /**
- * Trang cài đặt: menu mục (trái) + các nhóm: Hồ sơ (ảnh, tên, Exp) · Học tập (`learning`) · Tài khoản & bảo mật (tên, email, mật khẩu)
+ * Trang cài đặt: menu mục (trái) + các nhóm: Hồ sơ (ảnh, tên, Exp) · Tiến độ & thành tích (`progress`) · Học tập (`learning`) · Tài khoản & bảo mật (tên, email, mật khẩu)
  * · Thiết bị & dữ liệu (đăng xuất, xuất dữ liệu) · Xoá tài khoản
  */
 export default function SettingsForms({
   user,
   fixedAdmin,
   points,
+  progress,
   learning,
 }: {
   user: { id: number; name: string; email: string; admin: boolean; createdAt: string; avatarAt: number | null; hasPassword: boolean };
   fixedAdmin: boolean; // admin chính: email + mật khẩu lấy từ biến môi trường
   points: number; // Exp hiện có
+  progress?: ReactNode; // khối Tiến độ & thành tích (trước đây là trang /stats riêng)
   learning?: ReactNode; // cài đặt luyện thi (hạng bằng lái) — các hàng trong nhóm Học tập
 }) {
   const { hasPassword } = user;
@@ -446,7 +448,9 @@ export default function SettingsForms({
     });
   };
 
-  const ids = SECTIONS.map((s) => s.id).filter((id) => (id === "hoc-tap" ? !!learning : id === "xoa" ? !fixedAdmin : true));
+  const ids = SECTIONS.map((s) => s.id).filter((id) =>
+    id === "hoc-tap" ? !!learning : id === "tien-do" ? !!progress : id === "xoa" ? !fixedAdmin : true,
+  );
 
   return (
     <div className="settings-layout">
@@ -501,7 +505,7 @@ export default function SettingsForms({
               </p>
             )}
           </div>
-          <Link href="/stats" className="settings-gem card-link" title="Xem thống kê học tập">
+          <a href="#tien-do" className="settings-gem card-link" title="Xem tiến độ & thành tích">
             <ExpIcon className="size-7" />
             <span className="flex flex-col leading-tight">
               <span className="font-display text-2xl font-extrabold tabular-nums">{fmt(points)}</span>
@@ -510,8 +514,14 @@ export default function SettingsForms({
             <span className="ml-auto flex items-center gap-0.5 pl-1.5 text-xs font-bold">
               <BarChart3 className="size-3.5 sm:hidden" /> Thống kê <ChevronRight className="size-3.5" />
             </span>
-          </Link>
+          </a>
         </section>
+
+        {progress && (
+          <div id="tien-do" className="scroll-mt-24">
+            {progress}
+          </div>
+        )}
 
         {learning && (
           <Group id="hoc-tap" title="Học tập" desc="Áp dụng cho web và app.">

@@ -37,6 +37,8 @@ const nextConfig: NextConfig = {
     { source: "/lid/wappen/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }] },
   ],
   redirects: async () => [
+    // Trang Tiến độ & thành tích đã gộp vào Hồ sơ & cài đặt
+    { source: "/stats", destination: "/settings#tien-do", permanent: true },
     // Khu Trò chơi đã bỏ: link cũ (đã được index) → Từ vựng
     { source: "/games", destination: "/vocab", permanent: true },
     { source: "/games/:path*", destination: "/vocab", permanent: true },
