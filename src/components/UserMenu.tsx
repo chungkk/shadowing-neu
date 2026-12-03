@@ -3,7 +3,7 @@ import { dueCount, getPoints } from "@/lib/db";
 import PointsBadge from "./PointsBadge";
 import ReminderBell from "./ReminderBell";
 import { LoginLink } from "./auth/LoginDialog";
-import Sidebar, { DeutschOnly, HeaderNav, ReviewPill, UserDropdown } from "./Sidebar";
+import Sidebar, { DeutschOnly, HeaderNav, UserDropdown } from "./Sidebar";
 import { ButtonLink, buttonVariants } from "@/components/ui/Button";
 
 /** Thanh dưới đáy (điện thoại) có thông tin người dùng */
@@ -37,7 +37,6 @@ export default async function UserMenu() {
   return (
     <div className="flex items-center gap-1.5 sm:gap-2.5">
       <DeutschOnly>
-        <ReviewPill due={due} />
         <PointsBadge initial={getPoints(user.id).total} />
       </DeutschOnly>
       <ReminderBell userId={user.id} />
