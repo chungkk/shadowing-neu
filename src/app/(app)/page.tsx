@@ -18,7 +18,6 @@ import {
   ChristmasLidIcon as Landmark,
   ChristmasMicIcon as Mic,
   ChristmasPencilIcon as PencilLine,
-  ChristmasSmartphoneIcon as Smartphone,
 } from "@/components/FestiveIcons";
 import type { ComponentType, CSSProperties } from "react";
 import { LoginLink } from "@/components/auth/LoginDialog";
@@ -478,33 +477,18 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ── App di động + CTA cuối trang ── */}
-      <section className={`${wrap} grid gap-5 pt-10 pb-2 md:grid-cols-[0.85fr_1.15fr]`}>
-        <Link href="/about" className="group card card-link flex flex-col justify-between gap-5 p-6">
-          <span className="icon-bubble tint-accent size-10">
-            <Smartphone className="size-5" />
-          </span>
-          <div className="flex flex-col gap-1.5">
-            <h2 className="section-title">App điện thoại (sắp ra mắt)</h2>
-            <p className="text-sm leading-relaxed text-muted">
-              Ứng dụng HalloVN cho iOS &amp; Android dùng chung tài khoản đang được hoàn thiện. Hiện bạn có thể học mượt ngay trên trình duyệt điện thoại.
-            </p>
-            <span className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-link">
-              Tìm hiểu thêm <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
-            </span>
-          </div>
-        </Link>
-
-        <div className="noel-cta card relative flex flex-col items-start justify-between gap-5 overflow-hidden p-6 sm:p-8">
-          <div className="flex max-w-[44ch] flex-col gap-2">
+      {/* ── CTA cuối trang ── */}
+      <section className={`${wrap} pt-10 pb-2`}>
+        <div className="noel-cta card relative flex flex-col items-start justify-between gap-5 overflow-hidden p-6 sm:p-8 lg:flex-row lg:items-center">
+          <div className="flex max-w-[48ch] flex-col gap-2">
             <h2 className="font-display text-2xl leading-snug font-bold tracking-[-0.02em]">
               Bắt đầu hôm nay — 10 phút mỗi ngày là đủ.
             </h2>
             <p className="text-sm leading-relaxed text-muted">
-              Tạo tài khoản miễn phí để lưu tiến độ, sổ từ và lịch sử thi thử trên mọi thiết bị. Bạn cũng có thể vào học thử ngay lập tức.
+              Tạo tài khoản miễn phí để lưu tiến độ, sổ từ và lịch sử thi thử trên cả web lẫn ứng dụng iOS. Bạn cũng có thể vào học thử ngay lập tức.
             </p>
           </div>
-          <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row">
+          <div className="flex w-full shrink-0 flex-col gap-2.5 sm:w-auto sm:flex-row lg:mr-24">
             <LoginLink href="/register" className={buttonVariants({ variant: "primary", size: "lg" })}>
               Đăng ký miễn phí
             </LoginLink>

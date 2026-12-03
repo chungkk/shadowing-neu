@@ -26,7 +26,7 @@ const COPY = {
         forTitle: 'Gemacht für Vietnamesen in Deutschland.',
         forDesc:
             'Ob Studium, Ausbildung, Arbeit oder Familiennachzug: Wer neu in Deutschland ist, braucht Deutsch, oft einen Führerschein und irgendwann den Test Leben in Deutschland. HalloVN bündelt das an einem Ort.',
-        appNote: 'Läuft im Browser, auch auf dem Handy. Eine App für iOS und Android mit demselben Konto ist in Arbeit.',
+        appNote: 'Läuft im Browser sowie als iOS-App im Apple App Store – mit demselben Konto.',
         details: 'Grammatik A1–B2 ansehen',
         support: 'Support',
         privacy: 'Datenschutz',
@@ -52,7 +52,7 @@ const COPY = {
         forTitle: 'Made for Vietnamese people in Germany.',
         forDesc:
             'Whether you come to study, train, work or join family: if you are new to Germany, you need German, often a driving licence and at some point the Leben in Deutschland test. HalloVN brings it all together in one place.',
-        appNote: 'Runs in the browser, on your phone too. An app for iOS and Android using the same account is in the works.',
+        appNote: 'Runs in the browser and as an iOS app on the Apple App Store – using the same account.',
         details: 'Explore Grammar A1–B2',
         support: 'Support',
         privacy: 'Privacy',
@@ -78,7 +78,7 @@ const COPY = {
         forTitle: 'Làm cho người Việt ở Đức.',
         forDesc:
             'Du học, học nghề, đi làm hay đoàn tụ gia đình: mới sang Đức thì cần tiếng Đức, thường cần bằng lái xe và đến lúc nào đó là bài thi Leben in Deutschland. HalloVN gom tất cả vào một chỗ.',
-        appNote: 'Dùng ngay trên trình duyệt, kể cả trên điện thoại. App cho iOS và Android dùng chung tài khoản đang được phát triển.',
+        appNote: 'Dùng ngay trên trình duyệt hoặc tải ứng dụng HalloVN trên Apple App Store — đồng bộ chung một tài khoản.',
         details: 'Xem Ngữ pháp A1–B2',
         support: 'Hỗ trợ',
         privacy: 'Bảo mật',

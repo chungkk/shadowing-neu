@@ -50,7 +50,7 @@ const FAQ = [
   },
   {
     q: "Có đề mẫu chính thức để luyện không?",
-    a: `Có ${BOGEN_COUNT} đề mẫu chính thức hạng B (Musterbögen), mỗi đề ${B.questions} câu. Trên web làm thử được ${WEB_BOGEN_LIMIT} đề đầu (trọn bộ ${BOGEN_COUNT} đề trên ứng dụng di động đang hoàn thiện). Ngoài ra có thi thử với đề ngẫu nhiên cho mọi hạng.`,
+    a: `Có ${BOGEN_COUNT} đề mẫu chính thức hạng B (Musterbögen), mỗi đề ${B.questions} câu. Trên web làm thử được ${WEB_BOGEN_LIMIT} đề đầu và trọn bộ ${BOGEN_COUNT} đề có trên ứng dụng iOS HalloVN. Ngoài ra có thi thử với đề ngẫu nhiên cho mọi hạng.`,
   },
 ];
 

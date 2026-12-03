@@ -9,9 +9,9 @@ export const shadowing: LegalProduct = {
     hasPurchases: false,
     showDeletion: false,
     summary: {
-        de: 'Deutsch hören, sprechen und schreiben, Grammatik, Führerschein & Leben in Deutschland. Website hallovn.de (mobile App in Vorbereitung).',
-        en: 'Listen to, speak and write German, grammar, driving theory & Leben in Deutschland. Website hallovn.de (mobile app in development).',
-        vi: 'Luyện nghe, nói, viết tiếng Đức, ngữ pháp, lái xe & Leben in Deutschland. Trang web hallovn.de (ứng dụng di động đang hoàn thiện).',
+        de: 'Deutsch hören, sprechen und schreiben, Grammatik, Führerschein & Leben in Deutschland. Website hallovn.de und iOS-App im App Store.',
+        en: 'Listen to, speak and write German, grammar, driving theory & Leben in Deutschland. Website hallovn.de and iOS app on the App Store.',
+        vi: 'Luyện nghe, nói, viết tiếng Đức, ngữ pháp, lái xe & Leben in Deutschland. Trang web hallovn.de và ứng dụng iOS trên App Store.',
     },
     faq: {
         de: [
@@ -45,7 +45,7 @@ export const shadowing: LegalProduct = {
         vi: [
             { q: 'HalloVN có mất phí không?', a: 'Không. Học tiếng Đức qua video, từ vựng, ôn lý thuyết lái xe và Leben in Deutschland đều miễn phí; tài khoản cũng miễn phí, không bán gói trả phí. Trang web duy trì nhờ quảng cáo (ứng dụng di động không có quảng cáo).' },
             { q: 'Chưa đăng nhập thì dùng được những gì?', a: 'Bạn xem được bài học và mỗi ngày được học thử miễn phí: 15 câu luyện nghe, 20 từ trong bộ từ vựng, 10 câu lái xe và 10 câu Leben in Deutschland. Lượt được đếm trên trình duyệt và tính lại từ đầu mỗi ngày. Có tài khoản miễn phí thì không còn giới hạn này, đồng thời tiến độ, sổ từ và Exp được lưu lại.' },
-            { q: 'Đăng ký tài khoản thế nào?', a: 'Vào [Đăng ký](/register), nhập tên, email và mật khẩu, rồi nhập mã 6 số được gửi tới email. Hoặc chọn “Tiếp tục với Google” / “Tiếp tục với Apple”: nếu chưa có tài khoản, tài khoản sẽ được tạo tự động. Một tài khoản dùng chung cho trang web (có thể học mượt ngay trên trình duyệt điện thoại) và ứng dụng di động HalloVN đang hoàn thiện.' },
+            { q: 'Đăng ký tài khoản thế nào?', a: 'Vào [Đăng ký](/register), nhập tên, email và mật khẩu, rồi nhập mã 6 số được gửi tới email. Hoặc chọn “Tiếp tục với Google” / “Tiếp tục với Apple”: nếu chưa có tài khoản, tài khoản sẽ được tạo tự động. Một tài khoản dùng chung cho trang web và ứng dụng iOS HalloVN trên App Store.' },
             { q: 'Quên mật khẩu thì làm sao?', a: 'Vào [Quên mật khẩu](/forgot-password), nhập email đã đăng ký, rồi nhập mã 6 số nhận qua email cùng mật khẩu mới. Đặt xong là bạn được đăng nhập luôn. Nếu bạn đăng nhập bằng Google hoặc Apple thì không cần mật khẩu, nhưng có thể đặt mật khẩu trong [Cài đặt](/settings) để đăng nhập được cả bằng email.' },
             { q: 'Không nhận được email có mã?', a: 'Kiểm tra thư mục Spam và xem email đã gõ đúng chưa. Đợi một lát rồi bấm “Gửi lại mã”. Vẫn không được thì hãy viết cho chúng tôi.' },
             { q: 'Lưu từ và ôn tập thế nào?', a: 'Khi luyện một bài, bấm vào từ trong câu rồi chọn “Lưu từ”, hoặc tự thêm từ trong [Sổ từ](/vocab/notebook) (cần đăng nhập). Từ đã lưu được ôn theo lịch lặp lại ngắt quãng: từ nhớ tốt sẽ lâu hơn mới ôn lại, từ hay quên thì ôn sớm hơn. Sổ từ đồng bộ chung qua tài khoản giữa trang web và ứng dụng.' },

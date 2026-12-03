@@ -128,7 +128,7 @@ const shadowing: ProductPage = {
                 { q: 'Brauche ich ein Konto?', a: 'Zum Ausprobieren nicht. Mit einem Konto wird dein Fortschritt gespeichert, du hast ein eigenes Vokabelheft und siehst deine Statistik in allen Bereichen.' },
                 { q: 'In welcher Sprache ist die Oberfläche?', a: 'Die Oberfläche, die Bedeutungen und die Übersetzungen sind auf Vietnamesisch. Videos, Transkripte und Prüfungsfragen sind auf Deutsch, so wie in der Prüfung.' },
                 { q: 'Welche Videos kann ich nutzen?', a: 'Die Lektionen der Bibliothek. Die Videos bleiben Eigentum ihrer Urheber auf YouTube.' },
-                { q: 'Gibt es eine App?', a: 'HalloVN funktioniert direkt im Browser, auch auf dem Handy. Eine App für iOS und Android mit demselben Konto ist in Arbeit.' },
+                { q: 'Gibt es eine App?', a: 'Ja – HalloVN läuft im Browser und ist als iOS-App im Apple App Store verfügbar, mit demselben Konto.' },
             ],
         },
         en: {
@@ -189,7 +189,7 @@ const shadowing: ProductPage = {
                 { q: 'Do I need an account?', a: 'Not to try it out. With an account your progress is saved, you get your own vocabulary notebook and you see your statistics in every section.' },
                 { q: 'What language is the interface in?', a: 'The interface, meanings and translations are in Vietnamese. Videos, transcripts and exam questions are in German, just like in the exam.' },
                 { q: 'Which videos can I use?', a: 'The library lessons. The videos remain the property of their creators on YouTube.' },
-                { q: 'Is there an app?', a: 'HalloVN works right in the browser, on your phone too. An app for iOS and Android using the same account is in the works.' },
+                { q: 'Is there an app?', a: 'Yes – HalloVN runs in the browser and is available as an iOS app on the Apple App Store using the same account.' },
             ],
         },
         vi: {
@@ -250,7 +250,7 @@ const shadowing: ProductPage = {
                 { q: 'Có cần tài khoản không?', a: 'Học thử thì không cần. Có tài khoản thì tiến độ được lưu lại, bạn có sổ từ vựng riêng và xem được thống kê ở mọi phần.' },
                 { q: 'Giao diện dùng ngôn ngữ gì?', a: 'Giao diện, nghĩa từ và bản dịch bằng tiếng Việt. Video, transcript và câu hỏi thi giữ nguyên tiếng Đức như khi thi thật.' },
                 { q: 'Luyện được với những video nào?', a: 'Các bài trong thư viện. Video vẫn thuộc quyền sở hữu của tác giả trên YouTube.' },
-                { q: 'Có app cho điện thoại không?', a: 'HalloVN dùng được ngay trên trình duyệt, kể cả trên điện thoại. App cho iOS và Android dùng chung tài khoản đang được phát triển.' },
+                { q: 'Có app cho điện thoại không?', a: 'Có — HalloVN chạy mượt trên trình duyệt và đã có ứng dụng iOS chính thức trên Apple App Store, dùng chung một tài khoản.' },
             ],
         },
     },
