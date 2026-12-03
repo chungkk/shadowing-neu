@@ -1,6 +1,6 @@
 const DEFAULT_SETTINGS = {
   apiBase: "https://hallovn.de",
-  voiceId: "edge:vi-VN-NamMinhNeural",
+  voiceId: "piper:adam_bua",
   speed: 1.15,
   origVol: 25,
   dubVol: 115,

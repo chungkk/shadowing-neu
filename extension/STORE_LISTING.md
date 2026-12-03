@@ -14,7 +14,7 @@ Kết quả nằm tại: `dist/hallovn-extension-v1.0.0.zip` (chỉ chứa file 
 
 - **Tên tiện ích (Name):** `HalloVN — Thuyết minh tiếng Việt cho Video`
 - **Mô tả ngắn (Summary — tối đa 132 ký tự):**
-  `Xem video YouTube và trang web có phụ đề với giọng thuyết minh tiếng Việt tự nhiên (Nam, Nữ, Adam), đồng bộ trực tiếp.`
+  `Xem video YouTube và trang web có phụ đề với giọng thuyết minh tiếng Việt tự nhiên (Adam, Eva), đồng bộ trực tiếp.`
 - **Danh mục (Category):** `Accessibility` hoặc `Education` (khuyên dùng `Education` hoặc `Tools`)
 - **Ngôn ngữ chính:** `Vietnamese (Tiếng Việt)`
 - **Trang web chính thức (Homepage URL):** `https://hallovn.de/thuyet-minh`
@@ -28,7 +28,7 @@ HalloVN giúp bạn xem video tiếng nước ngoài (Đức, Anh, Pháp, Nhật
 
 TÍNH NĂNG CHÍNH:
 • Nút "VI" tích hợp thẳng trên thanh điều khiển trình phát YouTube — bấm 1 chạm là nghe thuyết minh tiếng Việt ngay.
-• 3 giọng đọc tiếng Việt rõ ràng: Nam (Nam Minh), Nữ (Hoài My) và Adam (giọng tự nhiên).
+• 2 giọng đọc tiếng Việt tự nhiên: Adam và Eva.
 • Tự động hạ nhỏ tiếng gốc (ducking) và giữ đồng bộ mượt khi bạn tua, tạm dừng hoặc đổi tốc độ video.
 • Hỗ trợ phụ đề tiếng Việt & phụ đề song ngữ (kèm câu gốc) ngay trên video.
 • Hỗ trợ cả video giới hạn vùng địa lý (như ARD, WDR, ZDF…) bằng cách đọc phụ đề trực tiếp từ trình phát trên máy bạn.
@@ -37,7 +37,7 @@ TÍNH NĂNG CHÍNH:
 
 CÁCH SỬ DỤNG:
 1. Mở một video YouTube bất kỳ và bấm nút "VI" ở góc dưới trình phát (hoặc bấm biểu tượng HalloVN trên thanh tiện ích).
-2. Chọn giọng đọc (Nam / Nữ / Adam), chỉnh âm lượng gốc, âm lượng Việt và tốc độ đọc theo ý muốn.
+2. Chọn giọng đọc (Adam / Eva), chỉnh âm lượng gốc, âm lượng Việt và tốc độ đọc theo ý muốn.
 3. (Tuỳ chọn) Đăng nhập tài khoản HalloVN miễn phí để mở thêm lượt xem mới mỗi ngày và hỗ trợ tạo phụ đề bằng AI cho video chưa có CC.
 ```
 
@@ -82,7 +82,7 @@ Không tích lịch sử duyệt web, vị trí, sức khỏe, tài chính… v�
 ## 3. Tài sản đồ họa cần tải lên Dev Console
 
 - **Store icon:** `extension/icons/icon128.png` (128×128 px — đã có sẵn)
-- **Screenshots (1–5 ảnh):** Chụp màn hình `1280×800` (hoặc `640×400`) khi đang xem YouTube có nút `VI`, phụ đề tiếng Việt trên video và popup mở chọn giọng `Nam / Nữ / Adam`.
+- **Screenshots (1–5 ảnh):** Chụp màn hình `1280×800` (hoặc `640×400`) khi đang xem YouTube có nút `VI`, phụ đề tiếng Việt trên video và popup mở chọn giọng `Adam / Eva`.
 - **Small promo tile:** `440×280` px (PNG/JPEG, không trong suốt).
 
 ## 4. Các bước tải lên

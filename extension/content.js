@@ -4,9 +4,12 @@
 
   const DEFAULT_API_BASE = "https://hallovn.de";
 
+  const ALLOWED_VOICES = ["piper:adam_bua", "piper:vtv2_thuyetminh"];
+  const normVoice = (v) => (ALLOWED_VOICES.includes(v) ? v : ALLOWED_VOICES[0]);
+
   const DEFAULT_SETTINGS = {
     apiBase: DEFAULT_API_BASE,
-    voiceId: "edge:vi-VN-NamMinhNeural",
+    voiceId: "piper:adam_bua",
     speed: 1.15,
     origVol: 25,
     dubVol: 115,
@@ -2015,7 +2018,7 @@
   // ---------------- Settings & Popup RPC ----------------
 
   chrome.storage.sync.get(DEFAULT_SETTINGS, (items) => {
-    state.settings = { ...DEFAULT_SETTINGS, ...items, apiBase: DEFAULT_API_BASE };
+    state.settings = { ...DEFAULT_SETTINGS, ...items, voiceId: normVoice(items.voiceId), apiBase: DEFAULT_API_BASE };
     applyVolumes();
   });
 
@@ -2024,8 +2027,9 @@
     let voiceChanged = false;
     for (const [k, { newValue }] of Object.entries(changes)) {
       if (k !== "apiBase" && k in DEFAULT_SETTINGS && newValue !== undefined) {
-        if (k === "voiceId" && state.settings.voiceId !== newValue) voiceChanged = true;
-        state.settings[k] = newValue;
+        const v = k === "voiceId" ? normVoice(newValue) : newValue;
+        if (k === "voiceId" && state.settings.voiceId !== v) voiceChanged = true;
+        state.settings[k] = v;
       }
     }
     if (voiceChanged) {

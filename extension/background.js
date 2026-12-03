@@ -1,8 +1,11 @@
 const DEFAULT_API_BASE = "https://hallovn.de";
 
+const ALLOWED_VOICES = ["piper:adam_bua", "piper:vtv2_thuyetminh"];
+const normVoice = (v) => (ALLOWED_VOICES.includes(v) ? v : ALLOWED_VOICES[0]);
+
 const DEFAULT_SETTINGS = {
   apiBase: DEFAULT_API_BASE,
-  voiceId: "edge:vi-VN-NamMinhNeural",
+  voiceId: "piper:adam_bua",
   speed: 1.15,
   origVol: 25,
   dubVol: 115,
@@ -24,7 +27,7 @@ async function getConfig() {
     chrome.storage.local.get({ authToken: "", authUser: null }),
   ]);
   cachedConfig = {
-    settings: { ...DEFAULT_SETTINGS, ...syncData, apiBase: DEFAULT_API_BASE },
+    settings: { ...DEFAULT_SETTINGS, ...syncData, voiceId: normVoice(syncData.voiceId), apiBase: DEFAULT_API_BASE },
     authToken: typeof localData.authToken === "string" ? localData.authToken : "",
     authUser: localData.authUser || null,
   };
@@ -175,7 +178,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     (async () => {
       try {
         const { settings, authToken } = await getConfig();
-        const voice = String(msg.voiceId || settings.voiceId);
+        const voice = normVoice(String(msg.voiceId || settings.voiceId));
         const spdStr = Number(msg.speed || settings.speed).toFixed(2);
         const text = String(msg.text || "").slice(0, 600);
         const lang = msg.lang === "de" || msg.lang === "en" ? msg.lang : "";
@@ -251,7 +254,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     (async () => {
       try {
         const { settings, authToken } = await getConfig();
-        const voice = String(msg.voiceId || settings.voiceId);
+        const voice = normVoice(String(msg.voiceId || settings.voiceId));
         if (!voice.startsWith("piper:")) {
           sendResponse({ ok: true });
           return;
