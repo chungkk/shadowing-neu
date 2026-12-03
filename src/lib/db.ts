@@ -589,6 +589,11 @@ export function listOwnLessons(userId: number): LessonSummary[] {
   return rows.map((r) => ({ ...toSummary(r), ...lessonStats(r.id) }));
 }
 
+/** Cho /api/health: DB mở được và đọc được (ném lỗi nếu hỏng) */
+export function pingDb() {
+  conn().prepare("SELECT 1").get();
+}
+
 export function getCached<T>(key: string): T | null {
   const r = conn().prepare("SELECT data, expires_at FROM transcript_cache WHERE key = ?").get(key) as
     | { data: string; expires_at: number | null }
