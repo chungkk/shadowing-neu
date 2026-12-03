@@ -4,37 +4,79 @@ import path from 'node:path';
 import { ImageResponse } from 'next/og';
 
 export const OG_SIZE = { width: 1200, height: 630 };
+/** Cột an toàn ở giữa = ô vuông Facebook cắt làm ảnh nhỏ */
+const SAFE = 630;
 
 interface OgProps {
     eyebrow: string;
     title: string;
+    /** Không vẽ lên ảnh (Facebook đã hiện og:description ngay dưới) — giữ để các trang ghi rõ ý */
     subtitle: string;
     /** Màu dải nhấn (hex) */
     accent: string;
 }
 
-export async function renderOgImage({ eyebrow, title, subtitle, accent }: OgProps) {
+export async function renderOgImage({ eyebrow, title, accent }: OgProps) {
     const mark = await readFile(path.join(process.cwd(), 'src/components/company/icon.svg'));
     const markSrc = `data:image/svg+xml;base64,${mark.toString('base64')}`;
+    // Manrope tĩnh (font của web) — next/og mặc định chỉ có Geist thường, không đậm
+    const font = (file: string) => readFile(path.join(process.cwd(), 'src/lib/company/og-fonts', file));
+    const [l7, l8, v7, v8] = await Promise.all([
+        font('manrope-latin-700-normal.woff'),
+        font('manrope-latin-800-normal.woff'),
+        font('manrope-vietnamese-700-normal.woff'),
+        font('manrope-vietnamese-800-normal.woff'),
+    ]);
+    const fonts = [
+        { name: 'Manrope', data: l7, weight: 700 as const },
+        // Cùng tên + độ đậm thì Satori chỉ giữ 1 font → bộ chữ có dấu tiếng Việt mang tên riêng
+        { name: 'ManropeVi', data: v7, weight: 700 as const },
+        { name: 'Manrope', data: l8, weight: 800 as const },
+        { name: 'ManropeVi', data: v8, weight: 800 as const },
+    ];
+
+    // Facebook (bình luận, Messenger) cắt ô vuông chính giữa làm ảnh nhỏ → mọi nội dung nằm gọn trong cột giữa
+    // rộng SAFE px; hai dải bên chỉ là hoạ tiết, bị cắt cũng không mất gì. Mô tả (subtitle) đã có ở og:description.
+    const side = (OG_SIZE.width - SAFE) / 2;
+    const titleSize = title.length > 34 ? 54 : title.length > 22 ? 60 : 64;
+    // Hoạ tiết chấm ở hai dải bên (Satori không lặp nền gradient → vẽ từng chấm)
+    const Dots = () => (
+        <div style={{ width: side, height: '100%', display: 'flex', flexWrap: 'wrap', alignContent: 'center', justifyContent: 'center', gap: 22, padding: 20 }}>
+            {Array.from({ length: 70 }, (_, i) => (
+                <div key={i} style={{ width: 8, height: 8, borderRadius: 4, background: 'rgba(255,255,255,0.28)' }} />
+            ))}
+        </div>
+    );
 
     return new ImageResponse(
         (
-            <div style={{ width: '100%', height: '100%', display: 'flex', background: '#e3e6e9', color: '#17151a' }}>
-                <div style={{ width: 28, height: '100%', background: accent }} />
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', padding: '64px 72px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={markSrc} width={72} height={72} alt="" style={{ borderRadius: 16 }} />
-                        <div style={{ fontSize: 34, fontWeight: 700, letterSpacing: -1 }}>HalloVN · hallovn.de</div>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-                        <div style={{ fontSize: 28, textTransform: 'uppercase', letterSpacing: 3, color: accent, fontWeight: 700 }}>{eyebrow}</div>
-                        <div style={{ fontSize: 76, fontWeight: 800, lineHeight: 1.02, letterSpacing: -2 }}>{title}</div>
-                        <div style={{ fontSize: 34, lineHeight: 1.3, color: '#3d3a42', maxWidth: 960 }}>{subtitle}</div>
+            <div style={{ width: '100%', height: '100%', display: 'flex', background: accent, color: '#17151a', fontFamily: 'Manrope, ManropeVi' }}>
+                <Dots />
+                <div
+                    style={{
+                        width: SAFE,
+                        height: '100%',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '0 44px',
+                        background: '#f6f5f2',
+                        textAlign: 'center',
+                    }}
+                >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={markSrc} width={128} height={128} alt="" style={{ borderRadius: 28 }} />
+                    <div style={{ marginTop: 26, fontSize: 19, textTransform: 'uppercase', letterSpacing: 1.5, color: accent, fontWeight: 700 }}>{eyebrow}</div>
+                    <div style={{ marginTop: 14, fontSize: titleSize, fontWeight: 800, lineHeight: 1.05, letterSpacing: -2 }}>{title}</div>
+                    <div style={{ marginTop: 30, display: 'flex', alignItems: 'center', gap: 10, fontSize: 26, fontWeight: 700, color: '#3d3a42' }}>
+                        <div style={{ width: 10, height: 10, borderRadius: 5, background: accent }} />
+                        hallovn.de
                     </div>
                 </div>
+                <Dots />
             </div>
         ),
-        OG_SIZE,
+        { ...OG_SIZE, fonts },
     );
 }
