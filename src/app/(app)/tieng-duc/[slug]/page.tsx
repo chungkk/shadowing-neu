@@ -16,6 +16,7 @@ import { ORGANIZATION_ID, serializeJsonLd } from "@/lib/seo";
 import {
   deckForLevel,
   extractLessonVocab,
+  INDEX_VIDEO_LESSONS,
   lessonStudyContent,
   levelCatalogPath,
   parseCefrLevel,
@@ -341,7 +342,8 @@ export async function generateMetadata({ params }: PageProps<"/tieng-duc/[slug]"
     type: "article",
   });
   if (!lesson.published) return { ...meta, robots: { index: false, follow: false } };
-  return meta;
+  // Phần lớn trang là phụ đề video của người khác → chưa cho index (xem INDEX_VIDEO_LESSONS)
+  return INDEX_VIDEO_LESSONS ? meta : { ...meta, robots: { index: false, follow: true } };
 }
 
 export default function Page(props: PageProps<"/tieng-duc/[slug]">) {

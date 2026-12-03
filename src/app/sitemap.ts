@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { connection } from "next/server";
 import { listLessons } from "@/lib/db";
 import { listDecks } from "@/lib/decks";
-import { CHANNEL_MIN_INDEX, activeLessonLevels, lessonChannels, levelCatalogPath } from "@/lib/lesson-seo";
+import { CHANNEL_MIN_INDEX, INDEX_VIDEO_LESSONS, activeLessonLevels, lessonChannels, levelCatalogPath } from "@/lib/lesson-seo";
 import { LID_UPDATED } from "@/lib/lid";
 import { SITE_URL } from "@/lib/site";
 import { channelPath, lessonPath } from "@/lib/slug";
@@ -44,7 +44,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.85,
     })),
     ...lessonChannels()
-      .filter((c) => c.count >= CHANNEL_MIN_INDEX)
+      .filter((c) => INDEX_VIDEO_LESSONS && c.count >= CHANNEL_MIN_INDEX)
       .map((c) => ({ url: SITE_URL + channelPath(c.name), changeFrequency: "weekly" as const, priority: 0.8 })),
     { url: `${SITE_URL}/vocab`, changeFrequency: "monthly", priority: 0.8 },
     ...listDecks().map((d) => ({ url: `${SITE_URL}/vocab/decks/${d.slug}`, changeFrequency: "monthly" as const, priority: 0.7 })),
@@ -59,7 +59,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/lai-xe/hang`, changeFrequency: "monthly", priority: 0.6 },
     // Trang từng chương lái xe / từng bộ LiD không có trong sitemap (noindex): HTML chỉ có 1 câu + lời mời đăng nhập → AdSense coi là nội dung mỏng
     ...bizPages(),
-    ...listLessons().map((l) => ({
+    // Bài video chưa index (phụ đề của người khác chiếm phần lớn trang) — xem INDEX_VIDEO_LESSONS
+    ...(INDEX_VIDEO_LESSONS ? listLessons() : []).map((l) => ({
       url: SITE_URL + lessonPath(l.slug),
       lastModified: new Date(l.createdAt.replace(" ", "T") + "Z"),
       changeFrequency: "monthly" as const,

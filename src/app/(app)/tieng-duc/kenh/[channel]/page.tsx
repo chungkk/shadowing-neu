@@ -7,7 +7,7 @@ import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { fillLessonChannels } from "@/lib/channels";
 import { lessonGridItems } from "@/lib/lesson-items";
-import { CHANNEL_MIN_INDEX, lessonChannels } from "@/lib/lesson-seo";
+import { CHANNEL_MIN_INDEX, INDEX_VIDEO_LESSONS, lessonChannels } from "@/lib/lesson-seo";
 import { clip, pageMeta, shortVideoTitle } from "@/lib/page-meta";
 import { ORGANIZATION_ID, serializeJsonLd } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: PageProps<"/tieng-duc/kenh/[c
     path: channelPath(ch.name),
   });
   // Kênh mới có 1–2 bài: chưa cho index (nội dung mỏng), vẫn theo link để Google tìm thấy từng bài
-  return ch.count >= CHANNEL_MIN_INDEX ? meta : { ...meta, robots: { index: false, follow: true } };
+  return INDEX_VIDEO_LESSONS && ch.count >= CHANNEL_MIN_INDEX ? meta : { ...meta, robots: { index: false, follow: true } };
 }
 
 async function ChannelView({ params }: PageProps<"/tieng-duc/kenh/[channel]">) {

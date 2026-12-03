@@ -112,6 +112,14 @@ export function activeLessonLevels(): { info: LevelCatalogInfo; count: number }[
   });
 }
 
+/**
+ * Có cho Google index trang từng bài video (/tieng-duc/<slug>) và trang kênh (/tieng-duc/kenh/<kênh>) không.
+ * Tắt từ 12/2026: AdSense từ chối vì "nội dung giá trị thấp" — mỗi trang bài ~80–90% là phụ đề chép từ video YouTube của kênh khác,
+ * phần tiếng Việt do HalloVN viết chỉ ~10–20%. Trang vẫn mở và học bình thường, chỉ noindex + bỏ khỏi sitemap.
+ * Bật lại khi trang bài có đủ nội dung tự viết (giới thiệu, giải thích từ vựng / ngữ pháp bằng tiếng Việt).
+ */
+export const INDEX_VIDEO_LESSONS = false;
+
 /** Trang kênh có ít hơn số bài này → noindex (chống nội dung mỏng), vẫn mở được và vẫn có trong nav */
 export const CHANNEL_MIN_INDEX = 3;
 
