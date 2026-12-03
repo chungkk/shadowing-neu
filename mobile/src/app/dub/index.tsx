@@ -1,11 +1,9 @@
 import { Image } from "expo-image";
-import { router, useFocusEffect } from "expo-router";
+import { Stack, router, useFocusEffect } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { extractChannelInput, extractVideoId } from "@shared/youtube-id";
-import { BrandBar } from "@/components/Brand";
 import { Text } from "@/components/Text";
 import { Button, Card, ErrorText, Input, LevelBadge, PageHeader, SectionTitle, styles } from "@/components/ui";
 import { api, thumb, type LessonSummary } from "@/lib/api";
@@ -25,7 +23,7 @@ import { useI18n } from "@/lib/i18n";
 import { CONTENT_MAX, useLayout } from "@/lib/layout";
 import { C, R, SEC, STICKER } from "@/lib/theme";
 
-/** Tab Thuyết minh YouTube: dán link video/kênh, duyệt kênh đề xuất → mở trình phát thuyết minh tiếng Việt */
+/** Thuyết minh YouTube (mở từ Cài đặt → Mở rộng): dán link video/kênh, duyệt kênh đề xuất → mở trình phát thuyết minh tiếng Việt */
 export default function DubTab() {
   const { t } = useI18n();
   const { tablet } = useLayout();
@@ -193,10 +191,11 @@ export default function DubTab() {
   const videos = selectedChannel ? channelVideos[selectedChannel.key] ?? [] : [];
 
   return (
-    <SafeAreaView style={styles.screen} edges={[]}>
-      <BrandBar />
+    <View style={styles.screen}>
+      <Stack.Screen options={{ title: "" }} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             paddingHorizontal: tablet ? 24 : 16,
@@ -546,6 +545,6 @@ export default function DubTab() {
           )}
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 }

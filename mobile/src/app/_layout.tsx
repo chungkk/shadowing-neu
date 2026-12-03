@@ -58,6 +58,7 @@ function AppStack() {
       <Stack screenOptions={{ headerTintColor: C.link, headerTitleStyle: { color: C.text, fontFamily: DISPLAY, fontWeight: "800" }, headerBackButtonDisplayMode: "minimal" }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="lesson/[id]" options={{ title: "" }} />
+        <Stack.Screen name="dub/index" options={{ title: "" }} />
         <Stack.Screen name="dub/[videoId]" options={{ title: "" }} />
         <Stack.Screen name="admin/users" options={{ title: "" }} />
         <Stack.Screen name="review" options={{ title: "" }} />

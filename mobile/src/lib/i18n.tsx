@@ -40,7 +40,6 @@ const vi = {
   "tabs.vocab": "Từ vựng",
   "tabs.driving": "Lái xe",
   "tabs.lid": "LiD",
-  "tabs.dub": "Thuyết minh",
   "tabs.settings": "Cài đặt",
 
   // Thuyết minh YouTube
@@ -737,6 +736,7 @@ const vi = {
   "auth.confirmPwPh": "Nhập lại mật khẩu",
   "auth.errPwMismatch": "Mật khẩu nhập lại không khớp",
   "acc.learning": "Học tập",
+  "set.sectionExtras": "Mở rộng",
   "acc.learnPrefs": "Hạng bằng lái & bang LiD",
   "watch.privateNotice": "Bài học riêng của bạn — không công khai và không tính điểm xếp hạng.",
   "study.doneGuestHint": "Đăng nhập để lưu từ vào sổ và giữ tiến độ học lâu dài.",
@@ -777,7 +777,6 @@ const de: Dict = {
   "tabs.vocab": "Vokabeln",
   "tabs.driving": "Führerschein",
   "tabs.lid": "LiD",
-  "tabs.dub": "Synchron",
   "tabs.settings": "Einstellungen",
 
   // YouTube-Synchronisation
@@ -1479,6 +1478,7 @@ const de: Dict = {
   "auth.confirmPwPh": "Passwort wiederholen",
   "auth.errPwMismatch": "Passwörter stimmen nicht überein",
   "acc.learning": "Lernen",
+  "set.sectionExtras": "Extras",
   "acc.learnPrefs": "Führerscheinklasse & Bundesland",
   "watch.privateNotice": "Deine eigene Lektion – privat und ohne Ranglistenpunkte.",
   "study.doneGuestHint": "Melde dich an, um Wörter zu speichern und deinen Fortschritt zu behalten.",

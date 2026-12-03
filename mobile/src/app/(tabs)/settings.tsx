@@ -151,6 +151,16 @@ function LearningSection({ user }: { user: User | null }) {
   );
 }
 
+/** Mở rộng: tính năng phụ ngoài 3 trụ chính (Thuyết minh YouTube) */
+function ExtrasSection() {
+  const { t } = useI18n();
+  return (
+    <Section title={t("set.sectionExtras")}>
+      <Row first icon="play.tv.fill" iconBg={ICON.coral} title={t("dub.title")} onPress={() => router.push("/dub")} />
+    </Section>
+  );
+}
+
 /** Cài đặt: ngôn ngữ giao diện (đang đăng nhập thì lưu vào tài khoản) · giọng đọc tiếng Đức (luôn tự động, chạm để nghe thử) */
 function SettingsSection() {
   const { lang, t } = useI18n();
@@ -448,6 +458,7 @@ export default function SettingsScreen() {
                 </>
               )}
               <LearningSection user={user} />
+              <ExtrasSection />
               <SettingsSection />
               {user && <ReminderSettings key={user.id} />}
               <MoreSections />
