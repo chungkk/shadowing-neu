@@ -110,9 +110,9 @@ export const LEARN_AREAS: LearnArea[] = [
         id: 'vocab',
         href: '/vocab',
         copy: {
-            de: { title: 'Wortschatz', fact: '11.500+', text: 'Wörter und Wendungen in 6 Wortlisten, mit vietnamesischer Bedeutung' },
-            en: { title: 'Vocabulary', fact: '11,500+', text: 'words and phrases in 6 word lists, with Vietnamese meanings' },
-            vi: { title: 'Từ vựng', fact: '11.500+', text: 'từ và cụm từ trong 6 bộ, có nghĩa tiếng Việt' },
+            de: { title: 'Wortschatz', fact: '17.000+', text: 'Wörter und Wendungen in 8 Wortlisten, mit vietnamesischer Bedeutung' },
+            en: { title: 'Vocabulary', fact: '17,000+', text: 'words and phrases in 8 word lists, with Vietnamese meanings' },
+            vi: { title: 'Từ vựng', fact: '17.000+', text: 'từ và cụm từ trong 8 bộ, có nghĩa tiếng Việt' },
         },
     },
     {

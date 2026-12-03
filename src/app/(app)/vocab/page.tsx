@@ -31,9 +31,9 @@ import { SITE_URL } from "@/lib/site";
 import { ButtonLink } from "@/components/ui/Button";
 
 export const metadata: Metadata = pageMeta({
-  title: "Kho từ vựng tiếng Đức A1–B2 (Goethe, Aspekte & Điều dưỡng) – Tra der/die/das & Ôn SRS",
+  title: "Kho từ vựng tiếng Đức A1–C1 (Goethe, B2–C1 & SRS)",
   description:
-    "Học 11.500+ từ vựng tiếng Đức kèm nghĩa tiếng Việt, phát âm, giống der/die/das và ôn ngắt quãng SRS: trọn bộ Goethe A1–B1, Aspekte neu B2, cụm từ cố định & điều dưỡng.",
+    "Học 17.000+ từ vựng tiếng Đức A1–C1 kèm nghĩa tiếng Việt, phát âm, der/die/das và ôn SRS: trọn bộ Goethe A1–B1, Aspekte B2–C1, Werkstatt C1 và điều dưỡng.",
   path: "/vocab",
 });
 
@@ -51,8 +51,8 @@ const VOCAB_FAQ = [
     a: "Khi bạn đánh dấu đã thuộc hoặc trả lời đúng trong bài kiểm tra (Trắc nghiệm, Điền câu, Gõ chính tả), hệ thống tự giãn dần khoảng cách nhắc ôn (ví dụ 1 ngày → 3 ngày → 7 ngày → 21 ngày). Từ nào trả lời sai sẽ quay lại sớm hơn, giúp bạn chỉ tập trung thời gian vào những từ thực sự hay quên.",
   },
   {
-    q: "Nên học Nomen-Verb-Verbindungen và Aspekte neu B2 vào giai đoạn nào?",
-    a: "Khi bạn đã có nền B1 và muốn thi B2 hoặc làm việc văn phòng/chuyên môn tại Đức. Aspekte neu B2 cung cấp vốn từ theo 10 chương học thuật – xã hội, còn Nomen-Verb-Verbindungen (2.491 cụm như eine Entscheidung treffen, in Frage kommen) giúp câu nói và bài viết tiếng Đức tự nhiên như người bản xứ.",
+    q: "Nên học Aspekte neu B2 & C1, Werkstatt C1 và Nomen-Verb-Verbindungen vào giai đoạn nào?",
+    a: "Khi bạn đã có nền B1 và muốn thi B2–C1 hoặc học đại học, làm việc chuyên môn tại Đức. Aspekte neu B2 và Aspekte neu C1 cung cấp vốn từ theo 10 chương học thuật – xã hội, Werkstatt C1 luyện từ vựng đọc hiểu theo 10 đề Goethe C1, còn Nomen-Verb-Verbindungen (2.491 cụm như eine Entscheidung treffen, in Frage kommen) giúp câu nói và bài viết tiếng Đức tự nhiên như người bản xứ.",
   },
   {
     q: "Người học nghề hoặc làm ngành điều dưỡng (Pflege) nên bắt đầu từ đâu?",
@@ -70,7 +70,7 @@ const DECK_META: Record<
     badge: string;
     goal: string;
     targetAudience: string;
-    icon: "goethe" | "aspekte" | "nv" | "pflege";
+    icon: "goethe" | "aspekte" | "c1" | "nv" | "pflege";
   }
 > = {
   "goethe-a1": {
@@ -97,6 +97,18 @@ const DECK_META: Record<
     targetAudience: "Người học lên B2 theo 10 chương chủ đề xã hội, kinh tế, công việc",
     icon: "aspekte",
   },
+  "aspekte-neu-c1": {
+    badge: "Giáo trình Klett",
+    goal: "Học thuật C1 · Đại học & Viết luận",
+    targetAudience: "Từ vựng nâng cao theo 10 chương giáo trình Aspekte neu C1 kèm cụm mẫu trong sách",
+    icon: "aspekte",
+  },
+  "werkstatt-c1": {
+    badge: "Luyện thi Goethe C1",
+    goal: "Thi Goethe-Zertifikat C1 · Đại học & Học thuật",
+    targetAudience: "Từ vựng học thuật, báo chí, khoa học theo 10 đề đọc hiểu Werkstatt C1",
+    icon: "c1",
+  },
   "nomen-verb-verbindungen": {
     badge: "Cụm danh – động từ",
     goal: "Diễn đạt tự nhiên B2–C1 · Viết & Nói hay",
@@ -118,7 +130,8 @@ const GENDER_TEXT: Record<"der" | "die" | "das", string> = {
 };
 
 const GOETHE_SLUGS = ["goethe-a1", "goethe-a2", "goethe-b1"] as const;
-const SPECIALIZED_SLUGS = ["aspekte-neu-b2", "nomen-verb-verbindungen", "wortschatz-pflege"] as const;
+const ACADEMIC_SLUGS = ["aspekte-neu-b2", "aspekte-neu-c1", "werkstatt-c1"] as const;
+const PRACTICAL_SLUGS = ["nomen-verb-verbindungen", "wortschatz-pflege"] as const;
 
 /** Trích 3 từ mẫu tiêu biểu cố định trên server (ưu tiên danh từ có der/die/das đẹp hoặc cụm ngắn rõ nghĩa) */
 function pickSampleWords(deck: Deck): DeckWord[] {
@@ -132,9 +145,10 @@ function pickSampleWords(deck: Deck): DeckWord[] {
   return [pool[0], pool[step], pool[step * 2]];
 }
 
-function DeckIcon({ kind }: { kind: "goethe" | "aspekte" | "nv" | "pflege" }) {
+function DeckIcon({ kind }: { kind: "goethe" | "aspekte" | "c1" | "nv" | "pflege" }) {
   if (kind === "pflege") return <HeartPulse className="size-4" aria-hidden />;
   if (kind === "nv") return <MessageSquareQuote className="size-4" aria-hidden />;
+  if (kind === "c1") return <GraduationCap className="size-4" aria-hidden />;
   if (kind === "aspekte") return <Sparkles className="size-4" aria-hidden />;
   return <Award className="size-4" aria-hidden />;
 }
@@ -324,9 +338,13 @@ export default function VocabPage() {
   }
 
   const goetheDecks = GOETHE_SLUGS.map((slug) => bySlug.get(slug)).filter((d): d is DeckSummary => !!d);
-  const specializedDecks = SPECIALIZED_SLUGS.map((slug) => bySlug.get(slug)).filter((d): d is DeckSummary => !!d);
+  const academicDecks = ACADEMIC_SLUGS.map((slug) => bySlug.get(slug)).filter((d): d is DeckSummary => !!d);
+  const practicalDecks = PRACTICAL_SLUGS.map((slug) => bySlug.get(slug)).filter((d): d is DeckSummary => !!d);
   const extraDecks = summaries.filter(
-    (d) => !(GOETHE_SLUGS as readonly string[]).includes(d.slug) && !(SPECIALIZED_SLUGS as readonly string[]).includes(d.slug),
+    (d) =>
+      !(GOETHE_SLUGS as readonly string[]).includes(d.slug) &&
+      !(ACADEMIC_SLUGS as readonly string[]).includes(d.slug) &&
+      !(PRACTICAL_SLUGS as readonly string[]).includes(d.slug),
   );
 
   const jsonLd = {
@@ -334,7 +352,7 @@ export default function VocabPage() {
     "@graph": [
       {
         "@type": "CollectionPage",
-        name: "Kho từ vựng tiếng Đức A1–B2 & Chuyên ngành",
+        name: "Kho từ vựng tiếng Đức A1–C1 & Chuyên ngành",
         description: `Hệ thống ${totalWords.toLocaleString("vi-VN")} từ vựng tiếng Đức kèm nghĩa tiếng Việt, phát âm, giống der/die/das và ôn lặp lại ngắt quãng (SRS).`,
         url: `${SITE_URL}/vocab`,
         inLanguage: ["vi", "de"],
@@ -387,8 +405,8 @@ export default function VocabPage() {
           sec="de"
           icon={Library}
           mascot
-          title="Kho từ vựng tiếng Đức A1–B2"
-          sub="Học trọn bộ Wortliste Goethe A1–B1, giáo trình Aspekte neu B2, cụm danh–động từ cố định và từ vựng điều dưỡng — có nghĩa tiếng Việt, tô màu der/die/das, phát âm chuẩn và ôn ngắt quãng SRS."
+          title="Kho từ vựng tiếng Đức A1–C1"
+          sub="Học trọn bộ Wortliste Goethe A1–B1, Aspekte neu B2 & C1, Werkstatt C1, cụm danh–động từ cố định và từ vựng điều dưỡng — có nghĩa tiếng Việt, tô màu der/die/das, phát âm chuẩn và ôn ngắt quãng SRS."
           meta={
             <>
               <span className="badge border border-line bg-sidebar font-semibold text-foreground tabular-nums">
@@ -456,24 +474,46 @@ export default function VocabPage() {
         </section>
       )}
 
-      {/* ── Nhóm 2: Nâng cao B2, Cụm từ cố định & Chuyên ngành — 3 cột cân đối ── */}
-      {(specializedDecks.length > 0 || extraDecks.length > 0) && (
-        <section aria-labelledby="sec-specialized" className="flex flex-col gap-3.5">
+      {/* ── Nhóm 2: Giáo trình học thuật & Luyện thi B2–C1 — 3 cột cân đối ── */}
+      {academicDecks.length > 0 && (
+        <section aria-labelledby="sec-academic" className="flex flex-col gap-3.5">
           <div className="flex flex-col gap-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 id="sec-specialized" className="section-title">
-                Nâng cao B2, Cụm từ cố định &amp; Chuyên ngành
+              <h2 id="sec-academic" className="section-title">
+                Giáo trình học thuật &amp; Luyện thi B2 – C1
               </h2>
-              <span className="badge badge-muted font-sans tabular-nums">
-                {specializedDecks.length + extraDecks.length} bộ
-              </span>
+              <span className="badge badge-muted font-sans tabular-nums">{academicDecks.length} bộ</span>
             </div>
             <p className="text-sm text-muted">
-              Mở rộng vốn từ cho môi trường làm việc chuyên môn, diễn đạt tự nhiên như người bản xứ và tiếng Đức chuyên ngành điều dưỡng (<i>Pflege</i>).
+              Mở rộng vốn từ học thuật, báo chí và khoa học cho kỳ thi B2–C1, học đại học và làm việc chuyên môn tại Đức.
             </p>
           </div>
           <div className="grid gap-4 md:grid-cols-3">
-            {[...specializedDecks, ...extraDecks].map((d) => (
+            {academicDecks.map((d) => (
+              <DeckCard key={d.slug} deck={d} samples={sampleMap.get(d.slug) ?? []} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* ── Nhóm 3: Cụm từ cố định & Tiếng Đức chuyên ngành — 2 cột cân đối ── */}
+      {(practicalDecks.length > 0 || extraDecks.length > 0) && (
+        <section aria-labelledby="sec-practical" className="flex flex-col gap-3.5">
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 id="sec-practical" className="section-title">
+                Cụm từ cố định &amp; Tiếng Đức chuyên ngành
+              </h2>
+              <span className="badge badge-muted font-sans tabular-nums">
+                {practicalDecks.length + extraDecks.length} bộ
+              </span>
+            </div>
+            <p className="text-sm text-muted">
+              Luyện cụm danh–động từ cố định chuẩn người bản xứ và vốn từ chuyên ngành điều dưỡng (<i>Pflege</i>).
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {[...practicalDecks, ...extraDecks].map((d) => (
               <DeckCard key={d.slug} deck={d} samples={sampleMap.get(d.slug) ?? []} />
             ))}
           </div>

@@ -64,7 +64,7 @@ function getIndex(): SearchEntry[] {
 
 /**
  * GET /api/v1/vocab/search?q=<từ_khoá>
- * Tra cứu tức thì trên toàn bộ 11.562 mục từ đóng gói sẵn (không truy vấn DB, không gọi AI).
+ * Tra cứu tức thì trên toàn bộ 8 bộ từ vựng đóng gói sẵn (không truy vấn DB, không gọi AI).
  */
 export async function GET(req: NextRequest) {
   if (!allow(`vocab-search:${clientIp(req)}`, 90, 60_000)) {

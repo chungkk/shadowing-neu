@@ -74,7 +74,7 @@ const shadowing: ProductPage = {
             intro:
                 'HalloVN ist für Vietnamesinnen und Vietnamesen, die in Deutschland leben oder bald herkommen: zum Studium, zur Ausbildung, zur Arbeit oder zur Familie. Du lernst Deutsch mit echten Videos und Wortlisten und bereitest dich auf die Führerscheinprüfung und den Test Leben in Deutschland vor, alles mit Erklärungen auf Vietnamesisch.',
             facts: [
-                { value: '11.500+', label: 'Wörter und Wendungen in 6 Wortlisten' },
+                { value: '17.000+', label: 'Wörter und Wendungen in 8 Wortlisten' },
                 { value: '1.700+', label: 'offizielle Führerschein-Fragen für 13 Klassen' },
                 { value: '460', label: 'Fragen zu Leben in Deutschland, alle übersetzt' },
                 { value: '0 €', label: 'kostenlos, ein Konto für alles' },
@@ -135,7 +135,7 @@ const shadowing: ProductPage = {
             intro:
                 'HalloVN is for Vietnamese people who live in Germany or are about to move here: to study, train, work or join family. You learn German with real videos and word lists and prepare for the driving theory test and the Leben in Deutschland test, all with explanations in Vietnamese.',
             facts: [
-                { value: '11,500+', label: 'words and phrases in 6 word lists' },
+                { value: '17,000+', label: 'words and phrases in 8 word lists' },
                 { value: '1,700+', label: 'official driving theory questions for 13 classes' },
                 { value: '460', label: 'Leben in Deutschland questions, all translated' },
                 { value: '€0', label: 'free, one account for everything' },
@@ -196,7 +196,7 @@ const shadowing: ProductPage = {
             intro:
                 'HalloVN dành cho người Việt đang sống ở Đức hoặc sắp sang: du học, học nghề, đi làm hay đoàn tụ gia đình. Bạn học tiếng Đức với video thật và bộ từ vựng, ôn thi lý thuyết lái xe và bài thi Leben in Deutschland, tất cả có giải thích bằng tiếng Việt.',
             facts: [
-                { value: '11.500+', label: 'từ và cụm từ trong 6 bộ từ vựng' },
+                { value: '17.000+', label: 'từ và cụm từ trong 8 bộ từ vựng' },
                 { value: '1.700+', label: 'câu lý thuyết lái xe chính thức cho 13 hạng bằng' },
                 { value: '460', label: 'câu Leben in Deutschland, câu nào cũng có dịch' },
                 { value: '0 €', label: 'miễn phí, một tài khoản cho tất cả' },

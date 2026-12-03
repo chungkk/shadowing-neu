@@ -16,6 +16,7 @@ import {
   resolveChannelVideosUrl,
 } from "@/lib/dub-channels";
 import { pageMeta } from "@/lib/page-meta";
+import { CHROME_EXTENSION_URL } from "@/lib/site";
 
 // Công cụ dán link YouTube bên thứ ba để dịch/thuyết minh → noindex (tránh AdSense đánh giá là nội dung bên thứ ba)
 export const metadata: Metadata = {
@@ -62,9 +63,6 @@ async function DubPageContent() {
     />
   );
 }
-
-const CHROME_EXTENSION_URL =
-  "https://chromewebstore.google.com/detail/hallovn-%E2%80%94-thuy%E1%BA%BFt-minh-ti%E1%BA%BF/cnjjokhhhlmgnhnfdengnfkkmldgngef";
 
 export default function ThuyetMinhPage() {
   return (

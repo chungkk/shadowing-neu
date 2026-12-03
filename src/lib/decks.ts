@@ -10,10 +10,12 @@ import {
   type NounGender,
 } from "./db";
 import aspekteNeuB2 from "@/content/decks/aspekte-neu-b2.json";
+import aspekteNeuC1 from "@/content/decks/aspekte-neu-c1.json";
 import goetheA1 from "@/content/decks/goethe-a1.json";
 import goetheA2 from "@/content/decks/goethe-a2.json";
 import goetheB1 from "@/content/decks/goethe-b1.json";
 import nomenVerb from "@/content/decks/nomen-verb-verbindungen.json";
+import werkstattC1 from "@/content/decks/werkstatt-c1.json";
 import wortschatzPflege from "@/content/decks/wortschatz-pflege.json";
 
 /**
@@ -25,8 +27,11 @@ const RAW: RawDeck[] = [
   goetheA1,
   goetheA2,
   goetheB1,
-  // Aspekte neu B2 (Klett, Kapitelwortschatz) — chủ đề theo 10 chương của giáo trình
+  // Aspekte neu B2 & C1 (Klett) — chủ đề theo 10 chương của giáo trình
   aspekteNeuB2,
+  aspekteNeuC1,
+  // Werkstatt C1 (Praxis Spezialverlag DaF) — từ vựng luyện thi Goethe-Zertifikat C1 theo 10 đề đọc hiểu
+  werkstattC1,
   // Nomen-Verb-Verbindungen (Hans Witzlinger, „Deutsch – Aber Hallo!“) — chủ đề theo vần A–Z
   nomenVerb,
   // Wortschatz Deutsch Pflege (Sandra Hohmann) — từ vựng điều dưỡng, chủ đề theo vần A–Z

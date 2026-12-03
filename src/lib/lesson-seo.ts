@@ -140,7 +140,7 @@ export const LEVEL_CATALOG: Record<CefrLevel, LevelCatalogInfo> = {
       { title: "Thì tương lai 2 (Futur 2) & phỏng đoán", href: "/ngu-phap/thi-tuong-lai-2-futur-2" },
       { title: "Trạng từ liên kết (Konjunktionaladverbien)", href: "/ngu-phap/trang-tu-lien-ket-konjunktionaladverbien" },
     ],
-    deckSlug: "nomen-verb-verbindungen",
+    deckSlug: "werkstatt-c1",
     nextLevel: "C2",
   },
   C2: {

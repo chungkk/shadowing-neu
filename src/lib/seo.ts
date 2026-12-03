@@ -1,7 +1,7 @@
 // JSON-LD (schema.org) dùng chung cho toàn site HalloVN. Organization + WebSite có @id cố định để
 // các trang khác (sản phẩm, bài học, breadcrumb…) tham chiếu bằng { "@id": ORGANIZATION_ID }.
 import { COMPANY, FACEBOOK_PAGE_URL, SITE } from "@/lib/company/site";
-import { APP_STORE_URL, SITE_URL } from "@/lib/site";
+import { APP_STORE_URL, CHROME_EXTENSION_URL, SITE_URL } from "@/lib/site";
 
 export const BRAND_NAME = "HalloVN";
 export const ORGANIZATION_ID = `${SITE_URL}/#organization`;
@@ -13,7 +13,7 @@ type JsonLd = Record<string, unknown>;
 /** Organization HalloVN (đơn vị phát hành mọi app / trang học) */
 export function organizationJsonLd(): JsonLd {
   const [postalCode, ...city] = COMPANY.postalCity.split(" ");
-  const sameAs = [FACEBOOK_PAGE_URL, APP_STORE_URL].filter(Boolean);
+  const sameAs = [FACEBOOK_PAGE_URL, APP_STORE_URL, CHROME_EXTENSION_URL].filter(Boolean);
   return {
     "@type": "Organization",
     "@id": ORGANIZATION_ID,
