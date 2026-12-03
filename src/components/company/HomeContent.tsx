@@ -20,6 +20,7 @@ const COPY = {
         h1a: 'Deutsch lernen.',
         h1b: 'In Deutschland ankommen.',
         lead: 'HalloVN ist die kostenlose Lernplattform für Vietnamesen in Deutschland. Mit Erklärungen auf Vietnamesisch.',
+        freeNote: 'HalloVN nutzt kostenlose KI-Dienste – deshalb ist es auch für euch kostenlos.',
         cta: 'Jetzt lernen',
         ctaProject: 'Software nach Maß',
         sheetNote: 'Kostenlos · ein Konto für alles · Oberfläche auf Vietnamesisch',
@@ -45,6 +46,7 @@ const COPY = {
         h1a: 'Learn German.',
         h1b: 'Settle in Germany.',
         lead: 'HalloVN is the free learning platform for Vietnamese people in Germany. With explanations in Vietnamese.',
+        freeNote: 'HalloVN runs on free AI services, so it stays free for you too.',
         cta: 'Start learning',
         ctaProject: 'Custom software',
         sheetNote: 'Free · one account for everything · interface in Vietnamese',
@@ -70,6 +72,7 @@ const COPY = {
         h1a: 'Học tiếng Đức.',
         h1b: 'Sống tốt ở Đức.',
         lead: 'HalloVN là nền tảng học miễn phí cho người Việt ở Đức, có giải thích bằng tiếng Việt.',
+        freeNote: 'Mình dùng các dịch vụ AI miễn phí để làm HalloVN, nên các bạn cũng được dùng miễn phí.',
         cta: 'Học ngay',
         ctaProject: 'Làm phần mềm theo yêu cầu',
         sheetNote: 'Miễn phí · một tài khoản cho tất cả · giao diện tiếng Việt',
@@ -193,7 +196,8 @@ export default function HomeContent() {
                     }
                     sub={
                         <>
-                            {t.lead} <span className="mt-1 block text-sm">{t.sheetNote}</span>
+                            {t.lead} <span className="mt-1 block">{t.freeNote}</span>
+                            <span className="mt-1 block text-sm">{t.sheetNote}</span>
                         </>
                     }
                     actions={
