@@ -3,13 +3,16 @@ id: verlaengerung
 kind: guide
 category: cu-tru
 title: "Gia hạn thẻ cư trú (Verlängerung des Aufenthaltstitels) tại Đức"
+seoTitle: "Gia hạn thẻ cư trú (Verlängerung) tại Đức"
 summary: "Bạn cần nộp đơn gia hạn thẻ cư trú trước khi thẻ hết hạn để giữ hiệu lực cư trú liên tục (Fiktionswirkung). Phí gia hạn tiêu chuẩn là 93–96 €, ảnh sinh trắc học phải nộp dạng kỹ thuật số."
+seoDescription: "Hướng dẫn gia hạn thẻ cư trú (Aufenthaltstitel) trước hạn để giữ Fiktionswirkung § 81 AufenthG, lệ phí 93–98 € theo § 45 AufenthV và ảnh kỹ thuật số."
 status: reviewed
 reviewed_by: HalloVN
 updated: 2026-12-03
 keywords: ["gia hạn thẻ cư trú","verlängerung","aufenthaltstitel","aufenthaltserlaubnis","ausländerbehörde","fiktionsbescheinigung","fiktionswirkung","gia han the cu tru","chuyển đổi mục đích cư trú","ảnh sinh trắc học kỹ thuật số","eAT"]
 laws: ["§ 4a Abs. 3 AufenthG","§ 81 Abs. 4 und 5 AufenthG","§ 82 Abs. 1, 5 und 6 AufenthG","§ 45 Nr. 2 und 3 AufenthV","§ 47 Abs. 1 Nr. 8 AufenthV"]
 vocab: [{"term":"Aufenthaltstitel","article":"der","meaning":"giấy phép cư trú nói chung"},{"term":"Verlängerung","article":"die","meaning":"việc gia hạn"},{"term":"Ausländerbehörde","article":"die","meaning":"Sở Ngoại kiều"},{"term":"Fiktionswirkung","article":"die","meaning":"hiệu lực kéo dài tạm thời của thẻ cũ khi đã nộp đơn đúng hạn"},{"term":"Fiktionsbescheinigung","article":"die","meaning":"giấy xác nhận tạm thời tình trạng cư trú"},{"term":"Mitwirkungspflicht","article":"die","meaning":"nghĩa vụ hợp tác cung cấp hồ sơ của người nước ngoài"},{"term":"Erwerbstätigkeit","article":"die","meaning":"hoạt động lao động có thu nhập"},{"term":"Zweckwechsel","article":"der","meaning":"chuyển đổi mục đích cư trú"}]
+faq: [{"q":"Khi nào phải nộp đơn gia hạn thẻ cư trú, phí bao nhiêu?","a":"Bạn bắt buộc phải nộp đơn trước khi thẻ cư trú hiện tại hết hạn để giữ hiệu lực kéo dài tạm thời (Fiktionswirkung, § 81 Abs. 4 AufenthG). Theo § 45 Nr. 2 và 3 AufenthV, lệ phí gia hạn là 93 € (gia hạn trên 3 tháng), 96 € (tối đa 3 tháng) và 98 € nếu kèm đổi mục đích cư trú."},{"q":"Thẻ cư trú sắp hết hạn mà không đặt được lịch hẹn ở Ausländerbehörde thì làm sao?","a":"Quan trọng nhất là nộp đơn xin gia hạn bằng văn bản, email hoặc qua cổng trực tuyến của Sở Ngoại kiều trước ngày thẻ hết hạn và lưu giữ bằng chứng đã nộp. Việc nộp đơn đúng hạn đã đủ kích hoạt hiệu lực kéo dài tạm thời theo § 81 Abs. 4 AufenthG ngay cả khi lịch hẹn diễn ra sau đó."},{"q":"Fiktionsbescheinigung là gì? Có Fiktionsbescheinigung có được đi làm không?","a":"Fiktionsbescheinigung là giấy xác nhận tạm thời tình trạng cư trú trong lúc chờ thẻ mới (§ 81 Abs. 5 AufenthG, phí 13 € theo § 47 Abs. 1 Nr. 8 AufenthV). Nếu được cấp theo § 81 Abs. 4 AufenthG, bạn vẫn tiếp tục được đi làm theo đúng điều kiện ghi trên thẻ cũ (hoặc theo thẻ mới khi Sở đã lệnh in thẻ theo § 81 Abs. 5a AufenthG)."},{"q":"Mới sang Đức bằng visa D (visa quốc gia), khi nào phải xin thẻ cư trú?","a":"Bạn phải nộp đơn xin đổi sang thẻ cư trú điện tử (eAT) tại Sở Ngoại kiều trước khi visa D hết hạn. Khi nộp đơn đúng hạn, visa D tiếp tục có hiệu lực tạm thời cho đến khi có quyết định mới (§ 81 Abs. 4 AufenthG); lệ phí cấp thẻ mới là 100 € theo § 45 Nr. 1 AufenthV."}]
 sources: [{"url":"https://www.gesetze-im-internet.de/aufenthg_2004/__81.html","title":"§ 81 AufenthG – Antrag, Fiktionswirkung","tier":"law"},{"url":"https://www.gesetze-im-internet.de/aufenthg_2004/__82.html","title":"§ 82 AufenthG – Mitwirkung","tier":"law"},{"url":"https://www.gesetze-im-internet.de/aufenthg_2004/__4a.html","title":"§ 4a AufenthG – Zugang zur Erwerbstätigkeit","tier":"law"},{"url":"https://www.gesetze-im-internet.de/aufenthv/__45.html","title":"§ 45 AufenthV – Gebühren für die Aufenthaltserlaubnis, Blaue Karte EU u. a.","tier":"law"},{"url":"https://www.gesetze-im-internet.de/aufenthv/__47.html","title":"§ 47 AufenthV – Gebühren für sonstige aufenthaltsrechtliche Amtshandlungen","tier":"law"},{"url":"https://www.hamburg.de/politik-und-verwaltung/behoerden/behoerde-fuer-inneres-und-sport/amt-fuer-migration-1060280","title":"Hamburg – Biometrische Fotos für eAT nur noch digital","tier":"official"},{"url":"https://www.stadt-koeln.de/service/produkte/20320/index.html","title":"Stadt Köln – Antrag auf Verlängerung des Aufenthaltstitels","tier":"official"},{"url":"https://bamf-navi.bamf.de/","title":"BAMF-NAvI – Migrationsberatung finden","tier":"official"}]
 ---
 
@@ -38,14 +41,14 @@ Theo nghĩa vụ hợp tác (**Mitwirkungspflicht**, § 82 Abs. 1 Satz 1 Aufenth
 2. **Nộp đơn và lưu bằng chứng nộp đơn**: tải các tài liệu PDF/JPEG lên cổng dịch vụ của Sở Ngoại kiều (hoặc gửi qua bưu điện/email theo quy định địa phương) và giữ lại xác nhận đã nộp trước hạn.
 3. **Bổ sung giấy tờ đúng hạn nếu được yêu cầu**: nếu hồ sơ thiếu thông tin, Sở Ngoại kiều có quyền tạm dừng xử lý và ấn định một thời hạn hợp lý để bạn bổ sung; các giấy tờ nộp sau thời hạn này có thể không được xem xét (§ 82 Abs. 1 Satz 2 bis 4 AufenthG).
 4. **Đến lịch hẹn trực tiếp**: mang bản gốc hộ chiếu, thẻ cũ, giấy tờ liên quan, lấy dấu vân tay, chữ ký, chụp ảnh kỹ thuật số và thanh toán lệ phí (tiền mặt hoặc thẻ tại chỗ).
-5. **Xin giấy Fiktionsbescheinigung nếu cần**: trong lúc chờ in thẻ mới, bạn có quyền được cấp giấy xác nhận tạm thời (§ 81 Abs. 5 AufenthG) để xuất trình cho chủ lao động, ngân hàng hoặc khi đi công tác, du lịch.
+5. **Xin giấy Fiktionsbescheinigung nếu cần**: trong lúc chờ in thẻ mới, bạn có quyền được cấp giấy xác nhận tạm thời (§ 81 Abs. 5 AufenthG) để xuất trình cho chủ lao động, ngân hàng hoặc khi [đi công tác, du lịch nước ngoài](/cam-nang/reisen-ausland).
 
 ## Thời hạn, chi phí & lưu ý quan trọng
 
 Lệ phí hành chính được quy định thống nhất trên toàn liên bang theo Quy định cư trú (**AufenthV**):
 
 - **Gia hạn Aufenthaltserlaubnis, Blaue Karte EU hoặc ICT-Karte**: **96 €** nếu gia hạn thêm tối đa 3 tháng; **93 €** nếu gia hạn thêm trên 3 tháng (§ 45 Nr. 2 AufenthV).
-- **Thay đổi mục đích cư trú kèm gia hạn (Zweckwechsel)**: **98 €** (§ 45 Nr. 3 AufenthV).
+- **[Thay đổi mục đích cư trú (Zweckwechsel)](/cam-nang/aufenthaltszweck-wechsel) kèm gia hạn**: **98 €** (§ 45 Nr. 3 AufenthV).
 - **Gia hạn Mobiler-ICT-Karte**: **70 €** (§ 45 Nr. 5 AufenthV).
 - **Cấp giấy Fiktionsbescheinigung**: **13 €** (§ 47 Abs. 1 Nr. 8 AufenthV).
 - **Thay đổi điều khoản phụ về việc làm (Nebenbestimmung zur Beschäftigung)**: **miễn phí** (§ 47 Abs. 2 AufenthV).
@@ -55,7 +58,7 @@ Lệ phí hành chính được quy định thống nhất trên toàn liên ban
 
 ## Lỗi thường gặp
 
-- **Đổi công việc hoặc nghỉ việc mà không báo kịp thời**: nếu bạn giữ thẻ diện học nghề hoặc đi làm (Chương 2 Mục 3 hoặc 4 AufenthG) và kết thúc hợp đồng sớm, bạn bắt buộc phải báo Sở Ngoại kiều **trong vòng 2 tuần** kể từ khi biết tin (§ 82 Abs. 6 AufenthG). Người giữ **Blaue Karte EU** trong **12 tháng đầu** làm việc phải báo mọi thay đổi chủ lao động hoặc thay đổi ảnh hưởng đến điều kiện cấp thẻ (§ 82 Abs. 1 Satz 6 AufenthG).
+- **Đổi công việc hoặc nghỉ việc mà không báo kịp thời**: nếu bạn giữ thẻ diện học nghề (xem thêm [đổi công ty Ausbildung](/cam-nang/betriebswechsel-16a)) hoặc đi làm (Chương 2 Mục 3 hoặc 4 AufenthG) và kết thúc hợp đồng sớm, bạn bắt buộc phải báo Sở Ngoại kiều **trong vòng 2 tuần** kể từ khi biết tin (§ 82 Abs. 6 AufenthG). Người giữ **Blaue Karte EU** trong **12 tháng đầu** làm việc phải báo mọi thay đổi chủ lao động hoặc thay đổi ảnh hưởng đến điều kiện cấp thẻ (§ 82 Abs. 1 Satz 6 AufenthG).
 - **Mang ảnh giấy truyền thống đi hẹn**: bị từ chối vì quy định bắt buộc nộp ảnh kỹ thuật số từ 1/5/2025.
 - **Chờ có lịch hẹn mới tính là đã nộp đơn**: nếu lịch hẹn bị đẩy sang sau ngày thẻ hết hạn, hãy chắc chắn bạn đã gửi đơn xin gia hạn (qua cổng online, thư hoặc biểu mẫu liên hệ) **trước ngày hết hạn** để kích hoạt Fiktionswirkung theo § 81 Abs. 4 AufenthG.
 

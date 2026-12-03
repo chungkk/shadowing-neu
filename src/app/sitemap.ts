@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { listLessons } from "@/lib/db";
 import { listDecks } from "@/lib/decks";
 import { ALL_GRAMMAR_LESSONS } from "@/lib/grammar";
-import { listCamNangSummaries } from "@/lib/cam-nang";
+import { CAM_NANG_CATEGORIES, camNangCategoryPath, listCamNangSummaries } from "@/lib/cam-nang";
 import { CHANNEL_MIN_INDEX, INDEX_VIDEO_LESSONS, activeLessonLevels, lessonChannels, levelCatalogPath } from "@/lib/lesson-seo";
 import { LID_UPDATED } from "@/lib/lid";
 import { SITE_URL } from "@/lib/site";
@@ -40,6 +40,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
     })),
     { url: `${SITE_URL}/cam-nang`, changeFrequency: "weekly", priority: 0.9 },
+    ...CAM_NANG_CATEGORIES.map((c) => ({
+      url: SITE_URL + camNangCategoryPath(c.id),
+      changeFrequency: "weekly" as const,
+      priority: 0.85,
+    })),
     ...listCamNangSummaries().map((a) => ({
       url: `${SITE_URL}/cam-nang/${a.id}`,
       lastModified: new Date(a.updated),

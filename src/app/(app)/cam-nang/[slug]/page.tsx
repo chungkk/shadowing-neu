@@ -13,6 +13,7 @@ import {
   Compass,
   ExternalLink,
   GraduationCap,
+  HelpCircle,
   Landmark,
   Languages,
   Scale,
@@ -22,6 +23,9 @@ import { ListSkeleton } from "@/components/Skeleton";
 import GuideMarkdown from "@/components/cam-nang/GuideMarkdown";
 import GuideVocabBox from "@/components/cam-nang/GuideVocabBox";
 import {
+  CAM_NANG_OG_IMAGE,
+  camNangCategoryPath,
+  getAdjacentCamNang,
   getCamNangArticle,
   getCamNangCategory,
   getRelatedCamNang,
@@ -29,7 +33,7 @@ import {
   practiceLinksForArticle,
   type PracticeLink,
 } from "@/lib/cam-nang";
-import { clip, pageMeta } from "@/lib/page-meta";
+import { pageMeta } from "@/lib/page-meta";
 import { ORGANIZATION_ID, WEBSITE_ID, serializeJsonLd } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 
@@ -46,12 +50,27 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const article = getCamNangArticle(slug);
   if (!article) return { title: "Không tìm thấy bài cẩm nang", robots: { index: false, follow: false } };
 
-  return pageMeta({
-    title: `${article.title} – Cẩm nang tại Đức`,
-    description: clip(article.summary || article.title),
+  const category = getCamNangCategory(article.category);
+  const base = pageMeta({
+    title: article.seoTitle,
+    description: article.seoDescription,
     path: `/cam-nang/${article.id}`,
+    image: CAM_NANG_OG_IMAGE,
     type: "article",
   });
+
+  return {
+    ...base,
+    keywords: article.keywords,
+    openGraph: {
+      ...base.openGraph,
+      type: "article",
+      publishedTime: `${article.updated}T00:00:00Z`,
+      modifiedTime: `${article.updated}T00:00:00Z`,
+      section: category?.title,
+      tags: article.keywords.slice(0, 8),
+    },
+  };
 }
 
 function PracticeIcon({ kind }: { kind: PracticeLink["kind"] }) {
@@ -69,9 +88,20 @@ async function CamNangContent({ params }: PageProps) {
 
   const category = getCamNangCategory(article.category);
   const related = getRelatedCamNang(article.id, article.category, 3);
+  const { prev, next } = getAdjacentCamNang(article.id);
   const practiceLinks = practiceLinksForArticle(article.id, article.category);
   const officialLinks = article.sources.filter((s) => s.tier !== "law" && !s.url.includes("gesetze-im-internet.de"));
   const url = `${SITE_URL}/cam-nang/${article.id}`;
+  const categoryUrl = category ? `${SITE_URL}${camNangCategoryPath(category.id)}` : null;
+
+  const breadcrumbItems = [
+    { "@type": "ListItem", position: 1, name: "Trang chủ", item: SITE_URL },
+    { "@type": "ListItem", position: 2, name: "Cẩm nang tại Đức", item: `${SITE_URL}/cam-nang` },
+    ...(category && categoryUrl
+      ? [{ "@type": "ListItem", position: 3, name: category.title, item: categoryUrl }]
+      : []),
+    { "@type": "ListItem", position: category ? 4 : 3, name: article.title, item: url },
+  ];
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -79,23 +109,37 @@ async function CamNangContent({ params }: PageProps) {
       {
         "@type": "Article",
         headline: article.title,
-        description: clip(article.summary),
+        description: article.seoDescription,
         url,
+        mainEntityOfPage: { "@type": "WebPage", "@id": url },
+        image: `${SITE_URL}${CAM_NANG_OG_IMAGE.url}`,
         inLanguage: ["vi", "de"],
+        datePublished: article.updated,
         dateModified: article.updated,
+        wordCount: article.wordCount,
+        ...(category ? { articleSection: category.title } : {}),
+        ...(article.keywords.length > 0 ? { keywords: article.keywords.join(", ") } : {}),
         isAccessibleForFree: true,
         isPartOf: { "@id": WEBSITE_ID },
         author: { "@id": ORGANIZATION_ID },
         publisher: { "@id": ORGANIZATION_ID },
         ...(article.sources.length > 0 ? { citation: article.sources.map((s) => s.url) } : {}),
       },
+      ...(article.faq.length > 0
+        ? [
+            {
+              "@type": "FAQPage",
+              mainEntity: article.faq.map((item) => ({
+                "@type": "Question",
+                name: item.q,
+                acceptedAnswer: { "@type": "Answer", text: item.a },
+              })),
+            },
+          ]
+        : []),
       {
         "@type": "BreadcrumbList",
-        itemListElement: [
-          { "@type": "ListItem", position: 1, name: "Trang chủ", item: SITE_URL },
-          { "@type": "ListItem", position: 2, name: "Cẩm nang tại Đức", item: `${SITE_URL}/cam-nang` },
-          { "@type": "ListItem", position: 3, name: article.title, item: url },
-        ],
+        itemListElement: breadcrumbItems,
       },
     ],
   };
@@ -112,7 +156,7 @@ async function CamNangContent({ params }: PageProps) {
         {category && (
           <>
             <ChevronRight className="size-3.5 shrink-0 opacity-60" aria-hidden />
-            <Link href={`/cam-nang#nhom-${category.id}`} className="hover:text-foreground hover:underline">
+            <Link href={camNangCategoryPath(category.id)} className="hover:text-foreground hover:underline">
               {category.title}
             </Link>
           </>
@@ -163,6 +207,37 @@ async function CamNangContent({ params }: PageProps) {
 
           {/* Hộp từ vựng hành chính Đức–Việt có nút nghe phát âm */}
           <GuideVocabBox vocab={article.vocab} />
+
+          {/* Câu hỏi thường gặp (FAQ + FAQPage schema) */}
+          {article.faq.length > 0 && (
+            <section
+              id="cau-hoi-thuong-gap"
+              aria-labelledby="faq-title"
+              className="card flex scroll-mt-20 flex-col gap-3.5 p-5 sm:p-6"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="faq-title" className="section-title flex items-center gap-2 text-lg">
+                  <HelpCircle className="size-5 text-accent-text" aria-hidden />
+                  Câu hỏi thường gặp
+                </h2>
+                <span className="badge badge-muted font-mono tabular-nums">{article.faq.length} câu hỏi</span>
+              </div>
+              <div className="flex flex-col gap-2.5">
+                {article.faq.map((item, idx) => (
+                  <details key={item.q} open={idx === 0} className="quiz-faq group">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-semibold text-foreground [&::-webkit-details-marker]:hidden">
+                      <span className="leading-snug">{item.q}</span>
+                      <ChevronDown
+                        className="size-4 shrink-0 text-muted transition-transform group-open:rotate-180 motion-reduce:transition-none"
+                        aria-hidden
+                      />
+                    </summary>
+                    <p className="mt-2.5 border-t border-line/70 pt-2.5 text-sm leading-relaxed text-muted">{item.a}</p>
+                  </details>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* Trích dẫn nguyên văn điều luật gốc tiếng Đức (§ 5 UrhG) & nguồn chính thức */}
           {(article.lawExcerpts.length > 0 || officialLinks.length > 0) && (
@@ -263,6 +338,34 @@ async function CamNangContent({ params }: PageProps) {
             </div>
           </section>
 
+          {/* Điều hướng bài trước / bài tiếp theo */}
+          {(prev || next) && (
+            <nav aria-label="Bài cẩm nang kế tiếp" className="grid gap-3 sm:grid-cols-2">
+              {prev ? (
+                <Link href={`/cam-nang/${prev.id}`} className="group card card-link flex flex-col gap-1 p-4">
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted">
+                    <ArrowLeft className="size-3.5" aria-hidden /> Bài trước
+                  </span>
+                  <span className="text-sm leading-snug font-bold text-foreground group-hover:text-accent-text">
+                    {prev.title}
+                  </span>
+                </Link>
+              ) : (
+                <div className="hidden sm:block" />
+              )}
+              {next && (
+                <Link href={`/cam-nang/${next.id}`} className="group card card-link flex flex-col gap-1 p-4 sm:items-end sm:text-right">
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted">
+                    Bài tiếp theo <ArrowRight className="size-3.5" aria-hidden />
+                  </span>
+                  <span className="text-sm leading-snug font-bold text-foreground group-hover:text-accent-text">
+                    {next.title}
+                  </span>
+                </Link>
+              )}
+            </nav>
+          )}
+
           {/* Bài cẩm nang liên quan */}
           {related.length > 0 && (
             <section aria-labelledby="related-guides-title" className="flex flex-col gap-3">
@@ -312,6 +415,17 @@ async function CamNangContent({ params }: PageProps) {
                   >
                     <span className="font-mono font-bold text-link">Aa</span>
                     <span>Từ vựng hành chính ({article.vocab.length})</span>
+                  </a>
+                </li>
+              )}
+              {article.faq.length > 0 && (
+                <li>
+                  <a
+                    href="#cau-hoi-thuong-gap"
+                    className="flex items-start gap-2 rounded-lg px-2 py-1.5 text-muted transition-colors hover:bg-card-2 hover:text-foreground"
+                  >
+                    <span className="font-mono font-bold text-accent-text">?</span>
+                    <span>Câu hỏi thường gặp ({article.faq.length})</span>
                   </a>
                 </li>
               )}

@@ -5,6 +5,7 @@ import {
   type CamNangArticle,
   type CamNangCategory,
   type CamNangCategoryId,
+  type CamNangFaqItem,
   type CamNangHeading,
   type CamNangLawExcerpt,
   type CamNangSource,
@@ -14,6 +15,13 @@ import {
 } from "./cam-nang-types";
 
 export * from "./cam-nang-types";
+
+export const CAM_NANG_OG_IMAGE = {
+  url: "/og/cam-nang.png",
+  width: 1200,
+  height: 630,
+  alt: "Cẩm nang cuộc sống & thủ tục tại Đức cho người Việt – HalloVN",
+};
 
 const KB_DIR = path.join(process.cwd(), "content", "tro-ly");
 const ARTICLES_DIR = path.join(KB_DIR, "articles");
@@ -58,6 +66,12 @@ const FALLBACK_CATEGORY: Record<string, CamNangCategoryId> = {
   "inkasso-mahnbescheid": "doi-song-nha-o",
   muell: "doi-song-nha-o",
 };
+
+export const camNangCategoryPath = (id: CamNangCategoryId) => `/cam-nang/chu-de/${id}`;
+
+export function isCamNangCategory(raw: string): raw is CamNangCategoryId {
+  return VALID_CATEGORIES.has(raw as CamNangCategoryId);
+}
 
 /** Parse frontmatter theo đúng định dạng của tools/tro-ly/scripts/lib.mjs */
 function parseFrontmatter(md: string): { meta: Record<string, unknown>; body: string } {
@@ -184,6 +198,11 @@ function parseArticleFile(filePath: string): CamNangArticle | null {
   const wordCount = body.split(/\s+/).filter(Boolean).length;
   const readingMinutes = Math.max(3, Math.round(wordCount / 220));
 
+  const summary = typeof meta.summary === "string" ? meta.summary.trim() : "";
+  const seoTitle = typeof meta.seoTitle === "string" && meta.seoTitle.trim() ? meta.seoTitle.trim() : title;
+  const seoDescription =
+    typeof meta.seoDescription === "string" && meta.seoDescription.trim() ? meta.seoDescription.trim() : summary;
+
   const keywords = Array.isArray(meta.keywords) ? meta.keywords.filter((x): x is string => typeof x === "string") : [];
   const laws = Array.isArray(meta.laws) ? meta.laws.filter((x): x is string => typeof x === "string") : [];
 
@@ -200,6 +219,16 @@ function parseArticleFile(filePath: string): CamNangArticle | null {
           };
         })
         .filter((v) => v.term && v.meaning)
+    : [];
+
+  const faq: CamNangFaqItem[] = Array.isArray(meta.faq)
+    ? meta.faq
+        .filter((f): f is Record<string, unknown> => !!f && typeof f === "object")
+        .map((f): CamNangFaqItem => ({
+          q: typeof f.q === "string" ? f.q.trim() : "",
+          a: typeof f.a === "string" ? f.a.trim() : "",
+        }))
+        .filter((f) => f.q && f.a)
     : [];
 
   const sources: CamNangSource[] = Array.isArray(meta.sources)
@@ -220,14 +249,18 @@ function parseArticleFile(filePath: string): CamNangArticle | null {
     id,
     category,
     title,
-    summary: typeof meta.summary === "string" ? meta.summary.trim() : "",
+    seoTitle,
+    summary,
+    seoDescription,
     updated: typeof meta.updated === "string" ? meta.updated.trim() : "2026-12-03",
     keywords,
     laws,
     readingMinutes,
+    wordCount,
     body,
     headings,
     vocab,
+    faq,
     sources,
     lawExcerpts: loadLawExcerpts(sources),
   };
@@ -255,17 +288,25 @@ function loadAll() {
   return result;
 }
 
-export function listCamNangSummaries(): CamNangSummary[] {
-  return loadAll().list.map(({ id, category, title, summary, updated, keywords, laws, readingMinutes }) => ({
-    id,
-    category,
-    title,
-    summary,
-    updated,
-    keywords,
-    laws,
-    readingMinutes,
-  }));
+function toSummary(a: CamNangArticle): CamNangSummary {
+  return {
+    id: a.id,
+    category: a.category,
+    title: a.title,
+    seoTitle: a.seoTitle,
+    summary: a.summary,
+    seoDescription: a.seoDescription,
+    updated: a.updated,
+    keywords: a.keywords,
+    laws: a.laws,
+    readingMinutes: a.readingMinutes,
+    wordCount: a.wordCount,
+  };
+}
+
+export function listCamNangSummaries(category?: CamNangCategoryId): CamNangSummary[] {
+  const all = loadAll().list;
+  return (category ? all.filter((a) => a.category === category) : all).map(toSummary);
 }
 
 export function listCamNangSlugs(): Set<string> {
@@ -278,6 +319,16 @@ export function getCamNangArticle(slug: string): CamNangArticle | null {
 
 export function getCamNangCategory(id: CamNangCategoryId): CamNangCategory | undefined {
   return CAM_NANG_CATEGORIES.find((c) => c.id === id);
+}
+
+export function getAdjacentCamNang(slug: string): { prev: CamNangSummary | null; next: CamNangSummary | null } {
+  const all = loadAll().list;
+  const i = all.findIndex((a) => a.id === slug);
+  if (i < 0) return { prev: null, next: null };
+  return {
+    prev: i > 0 ? toSummary(all[i - 1]) : null,
+    next: i + 1 < all.length ? toSummary(all[i + 1]) : null,
+  };
 }
 
 export function getRelatedCamNang(slug: string, category: CamNangCategoryId, limit = 3): CamNangSummary[] {
@@ -322,7 +373,7 @@ export function practiceLinksForArticle(id: string, category: CamNangCategoryId)
       },
     ];
   }
-  if (id === "arztbesuch" || id === "krankenversicherung" || id === "krank") {
+  if (id === "arztbesuch" || id === "krankenversicherung" || id === "krank" || id === "zahnarzt-bonusheft" || id === "notruf-nummern") {
     return [
       {
         href: "/vocab/decks/wortschatz-pflege",

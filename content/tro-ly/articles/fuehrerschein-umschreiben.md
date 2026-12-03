@@ -3,13 +3,16 @@ id: fuehrerschein-umschreiben
 kind: guide
 category: doi-song-nha-o
 title: "Đổi bằng lái xe Việt Nam sang bằng Đức (Führerschein umschreiben)"
+seoTitle: "Đổi bằng lái xe Việt Nam sang Đức (Umschreiben)"
 summary: "Bằng lái xe Việt Nam chỉ được dùng tại Đức trong 6 tháng đầu sau khi lập nơi cư trú. Muốn lái tiếp, bạn phải làm thủ tục đổi bằng và thi lại lý thuyết lẫn thực hành."
+seoDescription: "Bằng lái xe Việt Nam chỉ dùng được 6 tháng đầu ở Đức theo § 29 FeV. Xem hồ sơ đổi bằng, quy định thi lại lý thuyết, thực hành và lệ phí."
 status: reviewed
 reviewed_by: HalloVN
 updated: 2026-12-03
 keywords: ["fuehrerschein-umschreiben","führerschein umschreiben","đổi bằng lái xe đức","doi bang lai xe duc","bằng lái xe việt nam ở đức","fahrerlaubnisbehörde","anlage 11 fev","sehtest","erste hilfe","fahrschule"]
 laws: ["§ 12 Abs. 2 FeV","§ 19 Abs. 1 FeV","§ 29 Abs. 1, 2 FeV","§ 31 Abs. 2, 3, 4 FeV","Anlage 7 FeV","Anlage 11 FeV"]
 vocab: [{"term":"Fahrerlaubnisbehörde","article":"die","meaning":"sở cấp đổi giấy phép lái xe địa phương (Führerscheinstelle)"},{"term":"Umschreibung","article":"die","meaning":"thủ tục chuyển đổi bằng lái nước ngoài sang bằng Đức"},{"term":"Fahrschule","article":"die","meaning":"trường dạy lái xe"},{"term":"Sehtest","article":"der","meaning":"kiểm tra thị lực bắt buộc"},{"term":"Erste-Hilfe-Kurs","article":"der","meaning":"khóa học sơ cấp cứu"},{"term":"Übersetzung","article":"die","meaning":"bản dịch công chứng/chính thức bằng lái"},{"term":"Wohnsitz","article":"der","meaning":"nơi cư trú chính thức (từ 185 ngày/năm tại Đức)"}]
+faq: [{"q":"Bằng lái xe Việt Nam được sử dụng tại Đức trong bao lâu?","a":"Theo § 29 Abs. 1 FeV, bằng lái xe ngoài EU/EWR như Việt Nam chỉ có hiệu lực trong 6 tháng đầu kể từ khi bạn lập nơi cư trú chính thức tại Đức. Nếu chứng minh chỉ ở Đức tối đa 12 tháng, bạn có thể xin gia hạn thêm tối đa 6 tháng."},{"q":"Đổi bằng lái xe Việt Nam sang bằng Đức có cần thi lại không?","a":"Có. Việt Nam không nằm trong danh sách miễn thi tại Anlage 11 FeV, nên bạn phải thi cả lý thuyết lẫn thực hành theo § 31 Abs. 2 FeV, nhưng được miễn số giờ học bắt buộc (Pflichtstunden)."},{"q":"Kỳ thi lý thuyết lái xe ở Đức có hỗ trợ tiếng Việt không?","a":"Không. Theo Anlage 7 FeV, ngoài tiếng Đức chỉ hỗ trợ 14 ngoại ngữ (gồm tiếng Anh, Pháp, Nga, Thổ Nhĩ Kỳ, Ả Rập...) và không có tiếng Việt."},{"q":"Khi nhận bằng lái Đức có bị thu lại bằng lái gốc Việt Nam không?","a":"Có. Theo § 31 Abs. 4 FeV, bạn phải nộp lại bằng lái gốc Việt Nam để nhận bằng Đức; sở giao thông sẽ lưu giữ bằng cũ và có thể tiêu hủy sau 3 năm."}]
 sources: [{"url":"https://www.gesetze-im-internet.de/fev_2010/__29.html","title":"§ 29 FeV – Ausländische Fahrerlaubnisse","tier":"law"},{"url":"https://www.gesetze-im-internet.de/fev_2010/__31.html","title":"§ 31 FeV – Fahrerlaubnis aus einem Staat außerhalb von EU/EWR","tier":"law"},{"url":"https://www.gesetze-im-internet.de/fev_2010/anlage_11.html","title":"Anlage 11 FeV – Staatenliste","tier":"law"},{"url":"https://www.gesetze-im-internet.de/fev_2010/anlage_7.html","title":"Anlage 7 FeV – Fahrerlaubnisprüfung (Prüfungssprachen)","tier":"law"},{"url":"https://www.gesetze-im-internet.de/fev_2010/__12.html","title":"§ 12 FeV – Sehvermögen","tier":"law"},{"url":"https://www.gesetze-im-internet.de/fev_2010/__19.html","title":"§ 19 FeV – Schulung in Erster Hilfe","tier":"law"},{"url":"https://verwaltung.bund.de/leistungsverzeichnis/DE/leistung/99108047050002/herausgeber/RP-8939276/region/073140000000","title":"Verwaltungsportal Bund – Umschreibung einer Fahrerlaubnis aus einem Drittstaat","tier":"official"}]
 ---
 
@@ -37,12 +40,12 @@ Theo phụ lục **Anlage 7 FeV**, ngoài tiếng Đức, kỳ thi lý thuyết 
 
 ## Hồ sơ cần chuẩn bị khi nộp đơn đổi bằng
 
-Bạn nộp đơn bằng văn bản tại **Fahrerlaubnisbehörde** (thường gọi là Führerscheinstelle) nơi mình đăng ký cư trú. Hồ sơ cho hạng xe phổ thông (như hạng B) gồm:
+Bạn nộp đơn bằng văn bản tại **Fahrerlaubnisbehörde** (thường gọi là Führerscheinstelle) nơi mình [đăng ký cư trú](/cam-nang/anmeldung). Hồ sơ cho hạng xe phổ thông (như hạng B) gồm:
 - Hộ chiếu hoặc giấy tờ tùy thân có ảnh; giấy xác nhận cư trú (Meldebescheinigung) nếu cơ quan yêu cầu.
 - Ảnh thẻ sinh trắc học chuẩn hộ chiếu.
 - **Bằng lái xe Việt Nam bản gốc còn hiệu lực** kèm bản dịch chính thức và bản cam kết bằng lái nước ngoài vẫn đang có giá trị (§ 31 Abs. 3 FeV).
 - **Giấy chứng nhận kiểm tra thị lực (Sehtestbescheinigung)** (§ 12 Abs. 2 FeV).
-- **Chứng chỉ khóa học sơ cấp cứu (Erste-Hilfe-Kurs)** tối thiểu **9 tiết học, mỗi tiết 45 phút** tại cơ sở được nhà nước công nhận (§ 19 Abs. 1 FeV).
+- **Chứng chỉ khóa học sơ cấp cứu (Erste-Hilfe-Kurs)** tối thiểu **9 tiết học, mỗi tiết 45 phút** tại cơ sở được nhà nước công nhận (§ 19 Abs. 1 FeV) — khi tham gia giao thông, bạn cũng nên nắm rõ các [số điện thoại khẩn cấp tại Đức](/cam-nang/notruf-nummern).
 - Tên và địa chỉ trường lái (**Fahrschule**) nơi bạn đăng ký thi.
 
 Lệ phí hành chính được thu theo biểu phí giao thông đường bộ (GebOSt) và có thể phát sinh thêm phí gửi bưu điện nếu nhận bằng tại nhà. Thời gian xử lý hồ sơ thường khoảng **4 đến 5 tuần** (có thể lâu hơn tùy địa phương), nên bạn hãy nộp sớm trước khi hết hạn 6 tháng.

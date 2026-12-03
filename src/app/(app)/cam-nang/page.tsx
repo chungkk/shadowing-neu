@@ -3,16 +3,22 @@ import Link from "next/link";
 import { ArrowRight, Car, Compass, GraduationCap, Landmark, Languages, Scale } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import GuideCatalog from "@/components/cam-nang/GuideCatalog";
-import { CAM_NANG_CATEGORIES, listCamNangSummaries } from "@/lib/cam-nang";
+import {
+  CAM_NANG_CATEGORIES,
+  CAM_NANG_OG_IMAGE,
+  camNangCategoryPath,
+  listCamNangSummaries,
+} from "@/lib/cam-nang";
 import { pageMeta } from "@/lib/page-meta";
 import { ORGANIZATION_ID, WEBSITE_ID, serializeJsonLd } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = pageMeta({
-  title: "Cẩm nang cuộc sống & thủ tục tại Đức – Có trích dẫn luật gốc",
+  title: "Cẩm nang cuộc sống & thủ tục tại Đức (Luật gốc)",
   description:
-    "Tổng hợp hướng dẫn thủ tục tại Đức cho người Việt: Anmeldung, thẻ cư trú, nhập tịch, đổi bằng lái, học nghề, thuế, bảo hiểm y tế — đối chiếu trực tiếp điều luật gốc Đức.",
+    "Tổng hợp 35 bài hướng dẫn thủ tục tại Đức cho người Việt: cư trú, học nghề, việc làm, thuế, bảo hiểm y tế và nhà ở — đối chiếu trực tiếp luật gốc Đức.",
   path: "/cam-nang",
+  image: CAM_NANG_OG_IMAGE,
 });
 
 export default function CamNangIndexPage() {
@@ -75,6 +81,28 @@ export default function CamNangIndexPage() {
           </>
         }
       />
+
+      {/* 5 trang chuyên mục tĩnh theo lĩnh vực (crawlable pillar hubs) */}
+      <nav aria-label="5 lĩnh vực cẩm nang" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        {CAM_NANG_CATEGORIES.map((cat) => {
+          const count = articles.filter((a) => a.category === cat.id).length;
+          return (
+            <Link
+              key={cat.id}
+              href={camNangCategoryPath(cat.id)}
+              className="group card card-link flex flex-col gap-1.5 p-3.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-bold text-foreground group-hover:text-accent-text">{cat.title}</span>
+                <span className="badge badge-muted font-mono tabular-nums">{count}</span>
+              </div>
+              <span lang="de" className="text-[11px] font-medium text-muted">
+                {cat.germanTitle}
+              </span>
+            </Link>
+          );
+        })}
+      </nav>
 
       <GuideCatalog categories={CAM_NANG_CATEGORIES} articles={articles} />
 

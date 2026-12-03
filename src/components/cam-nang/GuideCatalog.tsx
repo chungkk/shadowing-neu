@@ -138,13 +138,23 @@ export default function GuideCatalog({
           {grouped.map(({ category, items }) => (
             <section key={category.id} id={`nhom-${category.id}`} aria-labelledby={`cat-${category.id}`} className="flex scroll-mt-20 flex-col gap-3.5">
               <div className="flex flex-col gap-1">
-                <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                  <h2 id={`cat-${category.id}`} className="section-title">
-                    {category.title}
-                  </h2>
-                  <span lang="de" className="text-xs font-medium text-muted">
-                    {category.germanTitle}
-                  </span>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                    <h2 id={`cat-${category.id}`} className="section-title">
+                      <Link href={`/cam-nang/chu-de/${category.id}`} className="hover:text-accent-text hover:underline">
+                        {category.title}
+                      </Link>
+                    </h2>
+                    <span lang="de" className="text-xs font-medium text-muted">
+                      {category.germanTitle}
+                    </span>
+                  </div>
+                  <Link
+                    href={`/cam-nang/chu-de/${category.id}`}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-link hover:underline"
+                  >
+                    Trang lĩnh vực <ArrowRight className="size-3.5" aria-hidden />
+                  </Link>
                 </div>
                 <p className="text-sm text-muted">{category.description}</p>
               </div>

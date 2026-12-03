@@ -15,7 +15,7 @@ import { ADSENSE_CLIENT } from "@/lib/site";
 const AD_PAGES = [
   /^\/$/,
   /^\/ngu-phap(\/[^/]+)?$/,
-  /^\/cam-nang(\/[^/]+)?$/,
+  /^\/cam-nang(\/.*)?$/,
   /^\/tieng-duc(\/trinh-do\/[^/]+)?$/,
   /^\/vocab(\/decks\/[^/]+)?$/,
   /^\/lai-xe(\/hoc)?$/,
