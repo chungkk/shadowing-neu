@@ -24,6 +24,8 @@ import Mascot from "./Mascot";
 import { IconButton } from "@/components/ui/Button";
 
 const READ_KEY = "hallovn-notices-read";
+/** Đã thấy (mở chuông) — như Facebook: mở chuông là tắt số đỏ, còn chấm "chưa đọc" từng mục giữ đến khi bấm vào */
+const SEEN_KEY = "hallovn-notices-seen";
 
 const SEC_ICON: Record<
   NonNullable<NoticeLink["sec"]>,
@@ -64,6 +66,10 @@ export default function NotificationBell({
     `${READ_KEY}:${user.id}`,
     [],
   );
+  const [seen, setSeen] = useLocalStorage<string[]>(
+    `${SEEN_KEY}:${user.id}`,
+    [],
+  );
   const box = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
 
@@ -74,6 +80,10 @@ export default function NotificationBell({
   );
   const readSet = useMemo(() => new Set(read), [read]);
   const unread = notices.filter((n) => !readSet.has(n.id)).length;
+  // Số đỏ trên chuông: chỉ đếm thông báo chưa thấy (chưa mở chuông lần nào kể từ khi có)
+  const unseen = notices.filter(
+    (n) => !readSet.has(n.id) && !seen.includes(n.id),
+  ).length;
 
   const markRead = useCallback(
     (ids: string[]) => {
@@ -114,6 +124,7 @@ export default function NotificationBell({
     if (open) return close();
     setNow(Date.now());
     setOpen(true);
+    if (unseen) setSeen(notices.map((n) => n.id));
   };
 
   const item = (n: Notice) => {
@@ -197,15 +208,15 @@ export default function NotificationBell({
         ref={btnRef}
         type="button"
         className={`hit-44 relative size-9 rounded-lg transition-colors hover:bg-card-2 ${open ? "bg-card-2 text-foreground" : "text-muted hover:text-foreground"}`}
-        aria-label={unread ? `Thông báo — ${unread} chưa đọc` : "Thông báo"}
+        aria-label={unseen ? `Thông báo — ${unseen} mới` : "Thông báo"}
         aria-expanded={open}
         aria-controls={panelId}
         onClick={toggle}
       >
         <Bell className="size-[19px]" />
-        {!!unread && (
+        {!!unseen && (
           <span className="absolute -top-0.5 -right-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red px-1 font-mono text-[10px] leading-none font-bold text-white tabular-nums ring-2 ring-background">
-            {unread > 9 ? "9+" : unread}
+            {unseen > 9 ? "9+" : unseen}
           </span>
         )}
       </IconButton>
