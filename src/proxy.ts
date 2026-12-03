@@ -4,7 +4,6 @@ import { crawlGuard } from "@/lib/crawl-guard";
 import { LID_BASE, LID_PAGES, LID_PRIVATE, LID_SET_IDS } from "@/lib/lid/routes";
 import { LAIXE_BASE, LAIXE_PRIVATE, isLaixePath } from "@/lib/laixe/routes";
 import { isTiengDucPath } from "@/lib/lesson-routes";
-import { ALL_GRAMMAR_LESSONS } from "@/lib/grammar";
 
 // Tên miền chính thức: hallovn.de. ckk.pro (tên cũ) chỉ còn trỏ về app này để link cũ và app di động bản cũ không gãy.
 // ckk.biz KHÔNG còn thuộc HalloVN: là dự án riêng (API) của 2 app Führerschein / Leben in Deutschland.
@@ -17,7 +16,7 @@ import { ALL_GRAMMAR_LESSONS } from "@/lib/grammar";
 // - /lai-xe, /leben-in-deutschland: chống crawl bộ câu hỏi (lib/crawl-guard.ts)
 // - /leben-in-deutschland, /lai-xe: đường dẫn lạ → 404 thật, trang cá nhân chưa đăng nhập → 307 sang /login. Làm ở đây vì trang
 //   render trong <Suspense> đã gửi 200 trước khi notFound() / redirect() chạy (chỉ còn noindex + chuyển trang phía trình duyệt).
-// - /tieng-duc/<bài | kenh/… | trinh-do/…> lạ, /ngu-phap/<slug lạ> → 404 thật (cùng lý do)
+// - /tieng-duc/<bài | kenh/… | trinh-do/…> lạ → 404 thật (cùng lý do)
 
 const MAIN_HOST = "hallovn.de";
 const OLD_HOSTS = new Set(["www.hallovn.de", "ckk.pro", "www.ckk.pro"]);
@@ -31,15 +30,6 @@ const MOVED_TO_CKK_BIZ = /^\/(?:(?:fuehrerschein|lid)(?:\/(?:privacy|support))?|
 const OLD_LEGAL = /^\/(privacy|terms)(\/de)?\/?$/;
 
 const LID_KNOWN = new Set<string>([...LID_SET_IDS, ...LID_PAGES]);
-
-const GRAMMAR_SLUGS = new Set(ALL_GRAMMAR_LESSONS.map((l) => l.slug));
-
-/** /ngu-phap/<slug lạ> → 404 thật (trang stream đã gửi 200 trước khi notFound() chạy → Google coi là soft 404). null = cho qua */
-function grammarRoute(request: NextRequest): NextResponse | null {
-  const m = /^\/ngu-phap\/([^/]+)\/?$/.exec(request.nextUrl.pathname);
-  if (!m || GRAMMAR_SLUGS.has(m[1]) || m[1].startsWith("opengraph-image")) return null;
-  return NextResponse.rewrite(new URL("/ngu-phap/khong-co/khong-co", request.url));
-}
 
 /** Trang 404 chung với HTTP 404: rewrite sang một đường dẫn không có route nào */
 const notFound = (request: NextRequest) => NextResponse.rewrite(new URL("/khong-co/khong-co", request.url));
@@ -111,7 +101,7 @@ export async function proxy(request: NextRequest) {
 
   if (pathname.startsWith("/api/fuehrerschein")) return fuehrerscheinGuard(request);
   return (
-    (await crawlGuard(request)) ?? lidRoute(request) ?? laixeRoute(request) ?? tiengDucRoute(request) ?? grammarRoute(request) ?? NextResponse.next()
+    (await crawlGuard(request)) ?? lidRoute(request) ?? laixeRoute(request) ?? tiengDucRoute(request) ?? NextResponse.next()
   );
 }
 

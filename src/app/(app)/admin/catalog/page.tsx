@@ -3,14 +3,12 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import {
   ChristmasCarIcon as Car,
-  ChristmasGrammarIcon as GraduationCap,
   ChristmasLidIcon as Landmark,
   ChristmasVocabIcon as BookMarked,
 } from "@/components/FestiveIcons";
 import { requireAdmin } from "@/lib/auth";
 import { adminCatalogStats } from "@/lib/db";
 import { listDecks } from "@/lib/decks";
-import { ALL_GRAMMAR_SUMMARIES, GRAMMAR_CATEGORIES } from "@/lib/grammar";
 import { BOGEN_COUNT, catalogDate, classGroups, forClient as laixeForClient, totalQuestions as laixeTotal } from "@/lib/laixe";
 import { CATEGORIES as LID_CATEGORIES, forClient as lidForClient, generalCount as lidGeneralCount, getState, questionLabel, STATES } from "@/lib/lid";
 import LevelBadge from "@/components/LevelBadge";
@@ -23,13 +21,13 @@ import { ButtonLink } from "@/components/ui/Button";
 const fmt = (n: number) => n.toLocaleString("vi-VN");
 const pct = (ok: number, n: number) => (n ? `${Math.round((ok / n) * 100)}%` : "—");
 
-type CatalogTab = "laixe" | "lid" | "decks" | "grammar";
+type CatalogTab = "laixe" | "lid" | "decks";
 
 async function CatalogContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await requireAdmin();
   const sp = await searchParams;
   const tab: CatalogTab =
-    sp.tab === "lid" || sp.tab === "decks" || sp.tab === "grammar" ? sp.tab : "laixe";
+    sp.tab === "lid" || sp.tab === "decks" ? sp.tab : "laixe";
 
   const stats = adminCatalogStats();
   const decks = listDecks();
@@ -51,11 +49,11 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<Record<s
       <AdminPageHeader
         crumbs={[{ label: "Nội dung học tập" }, { label: "Kho nội dung chuẩn" }]}
         title="Kho nội dung chuẩn"
-        description="Tổng quan & phân tích dữ liệu học thật cho 4 kho nội dung tĩnh của HalloVN: Lái xe, Leben in Deutschland, Từ vựng và Ngữ pháp."
+        description="Tổng quan & phân tích dữ liệu học thật cho 3 kho nội dung tĩnh của HalloVN: Lái xe, Leben in Deutschland và Từ vựng."
       />
 
-      {/* 4 KPI đại diện 4 kho */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {/* 3 KPI đại diện 3 kho */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <KpiCard
           href="/admin/catalog?tab=laixe"
           tone="laixe"
@@ -80,17 +78,9 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<Record<s
           value={decks.length}
           sub={`${fmt(totalDeckWords)} mục từ chuẩn`}
         />
-        <KpiCard
-          href="/admin/catalog?tab=grammar"
-          tone="ink"
-          label="Ngữ pháp A1–B2"
-          icon={<GraduationCap className="size-4" aria-hidden />}
-          value={ALL_GRAMMAR_SUMMARIES.length}
-          sub={`${GRAMMAR_CATEGORIES.length} chuyên đề chính`}
-        />
       </div>
 
-      {/* 4 tab chuyển kho */}
+      {/* 3 tab chuyển kho */}
       <div className="tabs-line">
         <Link href="/admin/catalog?tab=laixe" className="tab" aria-current={tab === "laixe" ? "page" : undefined}>
           <Car className="size-4 text-amber" aria-hidden /> Lý thuyết Lái xe
@@ -100,9 +90,6 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<Record<s
         </Link>
         <Link href="/admin/catalog?tab=decks" className="tab" aria-current={tab === "decks" ? "page" : undefined}>
           <BookMarked className="size-4 text-accent-text" aria-hidden /> Bộ từ vựng
-        </Link>
-        <Link href="/admin/catalog?tab=grammar" className="tab" aria-current={tab === "grammar" ? "page" : undefined}>
-          <GraduationCap className="size-4 text-link" aria-hidden /> Ngữ pháp A1–B2
         </Link>
       </div>
 
@@ -297,38 +284,6 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<Record<s
             </table>
           </div>
         </SectionCard>
-      )}
-
-      {tab === "grammar" && (
-        <div className="grid gap-3 md:grid-cols-2">
-          {GRAMMAR_CATEGORIES.map((cat) => {
-            const lessons = ALL_GRAMMAR_SUMMARIES.filter((l) => l.categoryId === cat.id);
-            const totalQuiz = lessons.reduce((s, l) => s + l.quizCount, 0);
-            return (
-              <SectionCard
-                key={cat.id}
-                title={`${cat.title} (${cat.germanTitle})`}
-                description={`${lessons.length} bài · ${totalQuiz} câu bài tập`}
-                flush
-              >
-                <ul className="divide-y divide-line">
-                  {lessons.map((l) => (
-                    <li key={l.slug} className="flex items-center gap-2.5 px-4 py-2.5 text-sm transition-colors hover:bg-card-2/40">
-                      <LevelBadge level={l.level} className="shrink-0 text-[11px]" />
-                      <div className="min-w-0 flex-1">
-                        <Link href={`/ngu-phap/${l.slug}`} className="block truncate font-medium text-foreground hover:text-sec-text">
-                          {l.title}
-                        </Link>
-                        <p className="truncate text-xs text-muted">{l.germanTitle}</p>
-                      </div>
-                      <span className="shrink-0 font-mono text-xs text-muted tabular-nums">{l.quizCount} quiz</span>
-                    </li>
-                  ))}
-                </ul>
-              </SectionCard>
-            );
-          })}
-        </div>
       )}
     </>
   );

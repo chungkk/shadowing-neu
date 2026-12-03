@@ -92,12 +92,6 @@ const shadowing: ProductPage = {
                     points: ['Automatische Pause nach jedem Satz, Tempo und Wiederholung einstellbar', 'Aufnehmen und Anhören der eigenen Stimme', 'Vietnamesische Übersetzung pro Satz, Video oder Text ausblendbar', 'Wort antippen: Bedeutung sehen und ins Vokabelheft speichern'],
                 },
                 {
-                    title: 'Grammatik A1–B2 klar strukturiert',
-                    body: '58 systematische Grammatiklektionen von A1 bis B2 erklären Regeln, Tabellen und typische Stolperfallen verständlich auf Vietnamesisch, ergänzt durch Beispiele aus dem Alltag und kurze Übungen.',
-                    points: ['58 Lektionen nach GER-Niveaus A1, A2, B1 und B2 geordnet', 'Übersichtliche Tabellen zu Fällen, Verben, Satzbau und Konnektoren', 'Direkt im Browser nachschlagen und üben'],
-                    link: { href: '/ngu-phap', label: 'Zur Grammatik' },
-                },
-                {
                     title: 'Wortschatz, der bleibt',
                     body: 'Die Wortlisten folgen den Goethe-Niveaus A1, A2 und B1, dazu Aspekte neu für B2, Nomen-Verb-Verbindungen und Wortschatz für die Pflege. Alle Wörter haben eine vietnamesische Bedeutung. Was du behalten willst, kommt ins Vokabelheft und wird zur richtigen Zeit wiederholt.',
                     points: ['Goethe A1, A2 und B1, Aspekte neu B2', 'Nomen-Verb-Verbindungen und Wortschatz Pflege', 'Vokabelheft mit Wiederholung (mit Konto)'],
@@ -159,12 +153,6 @@ const shadowing: ProductPage = {
                     points: ['Automatic pause after each sentence, adjustable speed and repeats', 'Record and play back your own voice', 'Vietnamese translation per sentence, hide video or text', 'Tap a word to see its meaning and save it to your notebook'],
                 },
                 {
-                    title: 'Grammar A1–B2 made clear',
-                    body: '58 structured grammar lessons from A1 to B2 explain German rules, tables and common pitfalls clearly in Vietnamese, with everyday examples and quick practice.',
-                    points: ['58 lessons organised by CEFR levels A1, A2, B1 and B2', 'Clear tables for cases, verbs, word order and connectors', 'Easy reference and practice right in your browser'],
-                    link: { href: '/ngu-phap', label: 'Go to grammar' },
-                },
-                {
                     title: 'Vocabulary that sticks',
                     body: 'The word lists follow the Goethe levels A1, A2 and B1, plus Aspekte neu for B2, noun-verb collocations and vocabulary for nursing. Every word has a Vietnamese meaning. What you want to keep goes into your notebook and comes back for review at the right time.',
                     points: ['Goethe A1, A2 and B1, Aspekte neu B2', 'Noun-verb collocations and nursing vocabulary', 'Notebook with spaced review (with an account)'],
@@ -224,12 +212,6 @@ const shadowing: ProductPage = {
                     title: 'Nghe, nói theo, chép chính tả',
                     body: 'Ở chế độ Shadowing, video tự dừng sau mỗi câu. Bạn nói lại, ghi âm và so ngay với câu gốc. Ở chế độ Dictation, bạn gõ lại câu vừa nghe.',
                     points: ['Tự dừng sau mỗi câu, chỉnh được tốc độ và số lần lặp', 'Ghi âm và nghe lại giọng của bạn', 'Dịch tiếng Việt từng câu, ẩn video hoặc ẩn chữ', 'Chạm vào từ để xem nghĩa và lưu vào sổ từ'],
-                },
-                {
-                    title: 'Ngữ pháp A1–B2 hệ thống & dễ hiểu',
-                    body: '58 bài ngữ pháp từ A1 đến B2 trình bày ngắn gọn bằng tiếng Việt kèm bảng tra cứu nhanh, ví dụ thực tế và bài tập củng cố ngay sau lý thuyết.',
-                    points: ['58 bài chia rõ theo trình độ A1, A2, B1 và B2', 'Bảng chia động từ, cách (Kasus), trật tự câu và liên từ rõ ràng', 'Tra cứu và luyện nhanh ngay trên trình duyệt'],
-                    link: { href: '/ngu-phap', label: 'Xem ngữ pháp' },
                 },
                 {
                     title: 'Từ vựng nhớ lâu',

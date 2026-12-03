@@ -9,13 +9,13 @@ export const shadowing: LegalProduct = {
     hasPurchases: false,
     showDeletion: false,
     summary: {
-        de: 'Deutsch hören, sprechen und schreiben, Grammatik, Führerschein & Leben in Deutschland. Website hallovn.de (mobile App in Vorbereitung).',
-        en: 'Listen to, speak and write German, grammar, driving theory & Leben in Deutschland. Website hallovn.de (mobile app in development).',
-        vi: 'Luyện nghe, nói, viết tiếng Đức, ngữ pháp, lái xe & Leben in Deutschland. Trang web hallovn.de (ứng dụng di động đang hoàn thiện).',
+        de: 'Deutsch hören, sprechen und schreiben, Führerschein & Leben in Deutschland. Website hallovn.de (mobile App in Vorbereitung).',
+        en: 'Listen to, speak and write German, driving theory & Leben in Deutschland. Website hallovn.de (mobile app in development).',
+        vi: 'Luyện nghe, nói, viết tiếng Đức, lái xe & Leben in Deutschland. Trang web hallovn.de (ứng dụng di động đang hoàn thiện).',
     },
     faq: {
         de: [
-            { q: 'Kostet HalloVN etwas?', a: 'Nein. Deutschlernen mit Videos, Grammatik, Vokabeln, Führerscheintheorie und Leben in Deutschland sind kostenlos, das Konto ebenfalls – es werden keine kostenpflichtigen Pakete verkauft. Die Website finanziert sich über Werbung (die mobile App enthält keine Werbung).' },
+            { q: 'Kostet HalloVN etwas?', a: 'Nein. Deutschlernen mit Videos, Vokabeln, Führerscheintheorie und Leben in Deutschland sind kostenlos, das Konto ebenfalls – es werden keine kostenpflichtigen Pakete verkauft. Die Website finanziert sich über Werbung (die mobile App enthält keine Werbung).' },
             { q: 'Was kann ich ohne Anmeldung nutzen?', a: 'Sie können Lektionen ansehen und jeden Tag kostenlos ausprobieren: 15 Sätze Hörtraining, 20 Wörter aus den Vokabelsets, 10 Führerscheinfragen und 10 Fragen zu Leben in Deutschland. Gezählt wird im Browser, jeden Tag beginnt es neu. Mit einem kostenlosen Konto entfällt diese Grenze, und Fortschritt, Vokabelheft und Exp werden gespeichert.' },
             { q: 'Wie erstelle ich ein Konto?', a: 'Unter [Registrieren](/register) Name, E-Mail und Passwort eingeben und dann den 6-stelligen Code aus der E-Mail bestätigen. Oder „Mit Google“ bzw. „Mit Apple“ fortfahren: Gibt es noch kein Konto, wird es automatisch angelegt. Dasselbe Konto gilt für die Website und die künftige mobile App HalloVN (derzeit in Fertigstellung).' },
             { q: 'Ich habe mein Passwort vergessen.', a: 'Öffnen Sie [Passwort vergessen](/forgot-password), geben Sie Ihre E-Mail ein und dann den 6-stelligen Code aus der E-Mail zusammen mit einem neuen Passwort. Danach sind Sie direkt angemeldet. Wer sich mit Google oder Apple anmeldet, braucht kein Passwort, kann aber in den [Einstellungen](/settings) eines festlegen, um sich auch per E-Mail anzumelden.' },
@@ -29,7 +29,7 @@ export const shadowing: LegalProduct = {
             { q: 'Wo melde ich Fehler oder schlage etwas vor?', a: 'Über das Formular unten (oder in der App unter Einstellungen → „Fehler melden“ bzw. „Feedback senden“). Bei Fehlern helfen uns Seite oder Lektion, Gerät und Browser, um das Problem schnell zu finden.' },
         ],
         en: [
-            { q: 'Does HalloVN cost anything?', a: 'No. Learning German with videos, grammar, vocabulary, driving theory and Leben in Deutschland are free, and so is the account – there are no paid plans. The website is supported by ads (the mobile app contains no ads).' },
+            { q: 'Does HalloVN cost anything?', a: 'No. Learning German with videos, vocabulary, driving theory and Leben in Deutschland are free, and so is the account – there are no paid plans. The website is supported by ads (the mobile app contains no ads).' },
             { q: 'What can I use without signing in?', a: 'You can watch lessons and try things out free every day: 15 listening sentences, 20 words from the vocabulary sets, 10 driving theory questions and 10 Leben in Deutschland questions. The count is kept in your browser and resets every day. A free account removes this limit and saves your progress, vocabulary book and Exp.' },
             { q: 'How do I create an account?', a: 'Go to [Register](/register), enter your name, email and password, then confirm with the 6-digit code sent to your email. Or continue with Google or Apple: if you have no account yet, one is created automatically. The same account works on the website and in the upcoming HalloVN mobile app (currently being finalised).' },
             { q: 'I forgot my password.', a: 'Open [Forgot password](/forgot-password), enter your email, then enter the 6-digit code from the email together with a new password. You are signed in right after. If you sign in with Google or Apple you do not need a password, but you can set one in [Settings](/settings) to also sign in by email.' },
@@ -43,7 +43,7 @@ export const shadowing: LegalProduct = {
             { q: 'Where can I report a bug or suggest something?', a: 'Use the form below (or in the app go to Settings → “Báo lỗi” / “Gửi góp ý”). For bugs, tell us the page or lesson, your device and browser so we can find the problem quickly.' },
         ],
         vi: [
-            { q: 'HalloVN có mất phí không?', a: 'Không. Học tiếng Đức qua video, ngữ pháp, từ vựng, ôn lý thuyết lái xe và Leben in Deutschland đều miễn phí; tài khoản cũng miễn phí, không bán gói trả phí. Trang web duy trì nhờ quảng cáo (ứng dụng di động không có quảng cáo).' },
+            { q: 'HalloVN có mất phí không?', a: 'Không. Học tiếng Đức qua video, từ vựng, ôn lý thuyết lái xe và Leben in Deutschland đều miễn phí; tài khoản cũng miễn phí, không bán gói trả phí. Trang web duy trì nhờ quảng cáo (ứng dụng di động không có quảng cáo).' },
             { q: 'Chưa đăng nhập thì dùng được những gì?', a: 'Bạn xem được bài học và mỗi ngày được học thử miễn phí: 15 câu luyện nghe, 20 từ trong bộ từ vựng, 10 câu lái xe và 10 câu Leben in Deutschland. Lượt được đếm trên trình duyệt và tính lại từ đầu mỗi ngày. Có tài khoản miễn phí thì không còn giới hạn này, đồng thời tiến độ, sổ từ và Exp được lưu lại.' },
             { q: 'Đăng ký tài khoản thế nào?', a: 'Vào [Đăng ký](/register), nhập tên, email và mật khẩu, rồi nhập mã 6 số được gửi tới email. Hoặc chọn “Tiếp tục với Google” / “Tiếp tục với Apple”: nếu chưa có tài khoản, tài khoản sẽ được tạo tự động. Một tài khoản dùng chung cho trang web (có thể học mượt ngay trên trình duyệt điện thoại) và ứng dụng di động HalloVN đang hoàn thiện.' },
             { q: 'Quên mật khẩu thì làm sao?', a: 'Vào [Quên mật khẩu](/forgot-password), nhập email đã đăng ký, rồi nhập mã 6 số nhận qua email cùng mật khẩu mới. Đặt xong là bạn được đăng nhập luôn. Nếu bạn đăng nhập bằng Google hoặc Apple thì không cần mật khẩu, nhưng có thể đặt mật khẩu trong [Cài đặt](/settings) để đăng nhập được cả bằng email.' },

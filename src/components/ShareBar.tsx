@@ -39,10 +39,9 @@ const NETWORKS = [
   },
 ];
 
-/** Chỉ hiện trên trang nội dung chi tiết đáng chia sẻ: bài học video, bài ngữ pháp, video tự dán và bộ từ vựng */
+/** Chỉ hiện trên trang nội dung chi tiết đáng chia sẻ: bài học video, video tự dán và bộ từ vựng */
 const shareable = (p: string) =>
   /^\/tieng-duc\/(?!(?:kenh|trinh-do)(?:\/|$))[^/]+\/?$/.test(p) ||
-  /^\/ngu-phap\/[^/]+\/?$/.test(p) ||
   /^\/watch\/[^/]+/.test(p) ||
   /^\/vocab\/decks\/[^/]+/.test(p);
 

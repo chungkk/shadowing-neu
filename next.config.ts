@@ -42,6 +42,9 @@ const nextConfig: NextConfig = {
     // Khu Trò chơi đã bỏ: link cũ (đã được index) → Từ vựng
     { source: "/games", destination: "/vocab", permanent: true },
     { source: "/games/:path*", destination: "/vocab", permanent: true },
+    // Khu Ngữ pháp đã bỏ: link cũ (đã được index) → thư viện bài tiếng Đức
+    { source: "/ngu-phap", destination: "/tieng-duc", permanent: true },
+    { source: "/ngu-phap/:path*", destination: "/tieng-duc", permanent: true },
     // Trang tự luyện bằng link YouTube đã bỏ: link cũ (kể cả nguồn lưu trong sổ từ) → thư viện bài
     { source: "/watch/:path*", destination: "/tieng-duc", permanent: true },
     // Tab Lái xe: link cũ của chương / ôn câu sai

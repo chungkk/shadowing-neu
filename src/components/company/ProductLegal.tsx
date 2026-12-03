@@ -34,7 +34,7 @@ const COPY = {
         terms: 'Nutzungsbedingungen',
         all: 'Support-Center',
         hubTitle: 'Support-Center',
-        hubIntro: 'Hilfe zu HalloVN – Deutschlernen, Grammatik, Vokabeln, Führerscheintheorie und Leben in Deutschland.',
+        hubIntro: 'Hilfe zu HalloVN – Deutschlernen, Vokabeln, Führerscheintheorie und Leben in Deutschland.',
         quick: 'Schnelle Hilfe',
         quickLinks: [
             { href: '/shadowing/support', label: 'Häufige Fragen zu HalloVN', desc: 'Konto, Gastzugang, Vokabelheft, Exp, Sprache und mehr' },
@@ -63,7 +63,7 @@ const COPY = {
         terms: 'Terms of use',
         all: 'Support center',
         hubTitle: 'Support center',
-        hubIntro: 'Help with HalloVN – learning German, grammar, vocabulary, driving theory and Leben in Deutschland.',
+        hubIntro: 'Help with HalloVN – learning German, vocabulary, driving theory and Leben in Deutschland.',
         quick: 'Quick help',
         quickLinks: [
             { href: '/shadowing/support', label: 'HalloVN FAQ', desc: 'Account, guest access, vocabulary book, Exp, language and more' },
@@ -92,7 +92,7 @@ const COPY = {
         terms: 'Điều khoản sử dụng',
         all: 'Trung tâm hỗ trợ',
         hubTitle: 'Trung tâm hỗ trợ',
-        hubIntro: 'Hỗ trợ cho HalloVN – học tiếng Đức, ngữ pháp, từ vựng, ôn lý thuyết lái xe và Leben in Deutschland.',
+        hubIntro: 'Hỗ trợ cho HalloVN – học tiếng Đức, từ vựng, ôn lý thuyết lái xe và Leben in Deutschland.',
         quick: 'Trợ giúp nhanh',
         quickLinks: [
             { href: '/shadowing/support', label: 'Câu hỏi thường gặp về HalloVN', desc: 'Tài khoản, học thử khi chưa đăng nhập, sổ từ, Exp, ngôn ngữ…' },
