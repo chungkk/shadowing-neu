@@ -3,7 +3,7 @@
 import { startTransition, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Keyboard, Play, X } from "lucide-react";
+import { ArrowRight, Keyboard, Lock, Play, X } from "lucide-react";
 import { ChristmasMicIcon as Mic } from "./FestiveIcons";
 import { SectionHeader } from "./LessonGrid";
 import LevelBadge from "./LevelBadge";
@@ -23,6 +23,8 @@ export type ContinueItem = {
   percent: number;
   sentence: number;
   updatedAt: number;
+  dictBlocking?: boolean;
+  dictNeedMore?: number;
 };
 
 const SHOWN = 4;
@@ -125,6 +127,13 @@ export default function ContinueLearningCards({
                     {item.title}
                   </h3>
 
+                  {item.dictBlocking && (
+                    <p className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent-text tabular-nums">
+                      <Lock className="size-3 shrink-0" aria-hidden />
+                      Cần ≥ 60% để mở bài mới (còn {item.dictNeedMore} câu)
+                    </p>
+                  )}
+
                   <span
                     className={`mt-auto inline-flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${
                       isLatest
@@ -150,14 +159,16 @@ export default function ContinueLearningCards({
                 </div>
               </Link>
 
-              <IconButton
-                aria-label={`Bỏ "${item.title}" khỏi Tiếp tục học`}
-                title="Bỏ khỏi Tiếp tục học"
-                onClick={() => dismiss(item.source)}
-                className="hit-44 absolute top-2 right-2 z-10 size-7 rounded-lg border border-white/15 bg-black/65 text-white/90 backdrop-blur-xs hover:bg-black/85 focus-visible:opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
-              >
-                <X className="size-3.5" aria-hidden />
-              </IconButton>
+              {!item.dictBlocking && (
+                <IconButton
+                  aria-label={`Bỏ "${item.title}" khỏi Tiếp tục học`}
+                  title="Bỏ khỏi Tiếp tục học"
+                  onClick={() => dismiss(item.source)}
+                  className="hit-44 absolute top-2 right-2 z-10 size-7 rounded-lg border border-white/15 bg-black/65 text-white/90 backdrop-blur-xs hover:bg-black/85 focus-visible:opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
+                >
+                  <X className="size-3.5" aria-hidden />
+                </IconButton>
+              )}
             </article>
           );
         })}

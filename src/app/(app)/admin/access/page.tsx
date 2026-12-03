@@ -32,7 +32,7 @@ async function AccessContent() {
       <AdminPageHeader
         crumbs={[{ label: "Vận hành & Hệ thống" }, { label: "Exp & Xếp hạng" }]}
         title="Exp & Bảng xếp hạng"
-        description="Toàn bộ bài học đã đăng đều mở tự do. Exp chỉ dùng để tích điểm chính tả trên bảng xếp hạng."
+        description="Shadowing mở tự do mọi bài. Riêng Chính tả yêu cầu hoàn thành ≥ 60% bài đang học dở mới mở bài mới. Exp chỉ tích điểm cho bảng xếp hạng."
         actions={
           <ButtonLink href="/leaderboard" size="sm">
             <Trophy className="size-4" aria-hidden /> Xem bảng xếp hạng
@@ -42,11 +42,11 @@ async function AccessContent() {
 
       <SectionCard
         title="Chế độ truy cập bài học"
-        description="Mọi bài học đã đăng đều mở tự do cho tất cả người học. Exp: đúng 1 từ +1, chuỗi đúng liên tiếp thưởng tới +4/từ (3–4: +2, 5–9: +3, 10+: +4), sai hoặc bấm xem từ (−2) sẽ reset chuỗi."
+        description="Shadowing mở tự do mọi bài đã đăng; Chính tả yêu cầu hoàn thành tối thiểu 60% bài đang dở trước khi chuyển sang bài mới. Exp: đúng 1 từ +1, chuỗi đúng liên tiếp thưởng tới +4/từ (3–4: +2, 5–9: +3, 10+: +4), sai hoặc bấm xem từ (−2) sẽ reset chuỗi."
       >
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="badge badge-ok gap-1.5">
-            <LockOpen className="size-3.5" aria-hidden /> Mở toàn bộ bài học (không khoá)
+            <LockOpen className="size-3.5" aria-hidden /> Shadowing mở tự do · Chính tả khoá theo mốc ≥ 60%
           </span>
           <span className="badge badge-gem">{fmt(dictLessons)} bài có tính điểm Dictation</span>
         </div>

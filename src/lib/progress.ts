@@ -1,6 +1,13 @@
 import "server-only";
 import { lessonsFor } from "./access";
-import { listOwnLessons, listProgress, type Level, type Progress } from "./db";
+import { getProgress, listOwnLessons, listProgress, type Level, type Progress } from "./db";
+import {
+  DICTATION_MIN_PERCENT,
+  calcDictationPercent,
+  hasStartedDictation,
+  minDictationSentences,
+  type DictationBlocker,
+} from "./lesson-lock";
 import { lessonPath } from "./slug";
 
 /** Bài học dở quá 30 ngày không tương tác sẽ ẩn khỏi "Tiếp tục học" (đồng bộ với chuông nhắc nhở) */
@@ -51,8 +58,72 @@ export function unfinished(userId: number, limit = 4) {
         title: lesson?.title ?? p.title,
         videoId: kind === "watch" ? id : lesson?.videoId,
         level: lesson && !lesson.ownerId ? (lesson.level as Level) : null,
+        lesson,
       };
     })
     .filter((x): x is typeof x & { videoId: string } => !!x.videoId)
     .slice(0, limit);
+}
+
+/**
+ * Tìm bài Chính tả công khai đang học dở dưới 60% mới nhất của người dùng (null nếu không có).
+ * Chỉ tính bài đã thực sự bắt đầu chép (có ít nhất 1 câu xong hoặc bản nháp) và chưa từng hoàn thành cả bài (completed === 0).
+ */
+export function getDictationBlocker(userId: number): DictationBlocker | null {
+  const lessons = new Map(
+    lessonsFor(userId)
+      .filter((l) => l.dictation && !l.ownerId)
+      .map((l) => [String(l.id), l]),
+  );
+  for (const p of listProgress(userId)) {
+    const [, kind, id] = p.source.split("/");
+    if (kind !== "lesson") continue;
+    const lesson = lessons.get(id);
+    if (!lesson || p.completed > 0) continue;
+    const total = lesson.dictSentenceCount ?? lesson.sentenceCount ?? p.total;
+    if (total <= 0) continue;
+    const done = Math.min(total, Object.keys(p.dictDone).length);
+    if (!hasStartedDictation(done, Object.keys(p.dictDrafts).length)) continue;
+    const pct = calcDictationPercent(done, total);
+    if (pct < DICTATION_MIN_PERCENT) {
+      return {
+        lessonId: lesson.id,
+        slug: lesson.slug,
+        title: lesson.title,
+        level: lesson.level,
+        videoId: lesson.videoId,
+        done,
+        total,
+        need: minDictationSentences(total),
+        percent: pct,
+      };
+    }
+  }
+  return null;
+}
+
+/** Trả kèm thời điểm đọc phía server để client so sánh với bản đồng bộ tức thì */
+export function getDictationBlockerSnapshot(userId: number | null): {
+  blocker: DictationBlocker | null;
+  at: number;
+} {
+  return {
+    blocker: userId !== null ? getDictationBlocker(userId) : null,
+    at: Date.now(),
+  };
+}
+
+/** Tiến độ Chính tả hiện tại của 1 bài cụ thể (dùng SSR cho ShadowPlayer để không nhấp nháy màn khoá) */
+export function getLessonDictationProgress(
+  userId: number,
+  lessonId: number,
+  dictTotal: number,
+): { dictPercent: number; completed: number } {
+  const p = getProgress(userId, `/lesson/${lessonId}`);
+  if (!p) return { dictPercent: 0, completed: 0 };
+  const done = Math.min(dictTotal, Object.keys(p.dictDone).length);
+  return {
+    dictPercent: calcDictationPercent(done, dictTotal),
+    completed: p.completed,
+  };
 }

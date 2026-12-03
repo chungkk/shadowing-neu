@@ -1,4 +1,10 @@
 import { activeMode, doneCount, percent, unfinished } from "@/lib/progress";
+import {
+  DICTATION_MIN_PERCENT,
+  calcDictationPercent,
+  hasStartedDictation,
+  minDictationSentences,
+} from "@/lib/lesson-lock";
 import ContinueLearningCards, { type ContinueItem } from "./ContinueLearningCards";
 
 const QUEUE_LIMIT = 12;
@@ -6,20 +12,38 @@ const QUEUE_LIMIT = 12;
 function loadContinueItems(userId: number): { items: ContinueItem[]; renderedAt: number } {
   const renderedAt = Date.now();
   const raw = unfinished(userId, QUEUE_LIMIT);
-  const items: ContinueItem[] = raw.map(({ p, href, title, videoId, level }) => ({
-    source: p.source,
-    href,
-    title,
-    videoId,
-    level,
-    mode: activeMode(p),
-    completedRounds: p.completed,
-    done: doneCount(p),
-    total: p.total,
-    percent: percent(p),
-    sentence: Math.min(p.total, Math.max(1, p.idx + 1)),
-    updatedAt: p.updatedAt,
-  }));
+  const items: ContinueItem[] = raw.map(({ p, href, title, videoId, level, lesson }) => {
+    const mode = activeMode(p);
+    const dictTotal = lesson?.dictSentenceCount ?? lesson?.sentenceCount ?? p.total;
+    const dictDoneCount = Math.min(dictTotal, Object.keys(p.dictDone).length);
+    const dictStarted = hasStartedDictation(dictDoneCount, Object.keys(p.dictDrafts).length);
+    const dictPct = calcDictationPercent(dictDoneCount, dictTotal);
+    const dictBlocking =
+      !!lesson?.dictation &&
+      !lesson.ownerId &&
+      p.completed === 0 &&
+      dictStarted &&
+      dictTotal > 0 &&
+      dictPct < DICTATION_MIN_PERCENT;
+    const dictNeedMore = dictBlocking ? Math.max(1, minDictationSentences(dictTotal) - dictDoneCount) : 0;
+    const isDict = mode === "dictation";
+    return {
+      source: p.source,
+      href: isDict ? `${href}?mode=dictation` : href,
+      title,
+      videoId,
+      level,
+      mode,
+      completedRounds: p.completed,
+      done: isDict ? dictDoneCount : doneCount(p),
+      total: isDict ? dictTotal : p.total,
+      percent: isDict ? dictPct : percent(p),
+      sentence: Math.min(p.total, Math.max(1, p.idx + 1)),
+      updatedAt: p.updatedAt,
+      dictBlocking,
+      dictNeedMore,
+    };
+  });
   return { items, renderedAt };
 }
 

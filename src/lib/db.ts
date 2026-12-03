@@ -2,7 +2,7 @@ import "server-only";
 import { mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { comboGain, dictationWordCount, POINTS_CORRECT, POINTS_HINT } from "./dictation";
+import { comboGain, dictationWordCount, hasWords, POINTS_CORRECT, POINTS_HINT } from "./dictation";
 import { isReservedSlug, slugify } from "./slug";
 import { isDue, MASTERY_GAP_DAYS, masteryOf, nextSchedule, type Grade, type Mastery } from "./srs";
 import { mergeIntoSentences, type Segment } from "./subtitles";
@@ -29,6 +29,7 @@ export type Lesson = {
 export type LessonSummary = Omit<Lesson, "segments"> & {
   segmentCount: number; // số dòng phụ đề thô
   sentenceCount?: number; // số câu sau khi gộp (như màn học đếm) — chỉ có trong danh sách bài
+  dictSentenceCount?: number; // số câu có chữ chép được chính tả (bỏ câu chỉ có ký hiệu)
   wordCount?: number; // số từ để chép (mỗi từ đúng được điểm) — chỉ có trong danh sách bài
   duration?: number; // giây, tính đến hết dòng phụ đề cuối — chỉ có trong danh sách bài
 };
@@ -504,14 +505,19 @@ export function listLessons({ includeDrafts = false } = {}): LessonSummary[] {
  * Số câu của bài sau khi gộp dòng phụ đề thành câu (đúng số màn học hiện "Câu 3/52"), số từ để chép và thời lượng.
  * Tính 1 lần mỗi bài rồi giữ trong bộ nhớ; deploy lại (có thể đổi cách gộp) thì tự tính lại.
  */
-const statsCache = new Map<number, { sentenceCount: number; wordCount: number; duration: number }>();
+const statsCache = new Map<number, { sentenceCount: number; dictSentenceCount: number; wordCount: number; duration: number }>();
 function lessonStats(id: number) {
   let stats = statsCache.get(id);
   if (!stats) {
     const r = conn().prepare("SELECT segments FROM lessons WHERE id = ?").get(id) as { segments: string } | undefined;
     const segments: Segment[] = r ? JSON.parse(r.segments) : [];
     const sentences = mergeIntoSentences(segments);
-    stats = { sentenceCount: sentences.length, wordCount: sentences.reduce((n, s) => n + dictationWordCount(s.text), 0), duration: Math.max(0, ...segments.map((s) => s.end)) };
+    stats = {
+      sentenceCount: sentences.length,
+      dictSentenceCount: sentences.filter((s) => hasWords(s.text)).length,
+      wordCount: sentences.reduce((n, s) => n + dictationWordCount(s.text), 0),
+      duration: Math.max(0, ...segments.map((s) => s.end)),
+    };
     statsCache.set(id, stats);
   }
   return stats;

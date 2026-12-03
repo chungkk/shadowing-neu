@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  ArrowRight,
   Check,
   CircleCheck,
   ChevronLeft,
@@ -14,6 +15,7 @@ import {
   Keyboard,
   Languages,
   Layers,
+  Lock,
   MessageCircle,
   Mic,
   Pause,
@@ -35,6 +37,20 @@ import { clientApi } from "@/lib/client-api";
 import { isSentence } from "@/lib/review";
 import { emitPoints } from "@/lib/points";
 import { prefetchGerman } from "@/lib/speak";
+import { lessonPath } from "@/lib/slug";
+import {
+  DICTATION_MIN_PERCENT,
+  calcDictationPercent,
+  hasStartedDictation,
+  isDictationUnlocked,
+  minDictationSentences,
+  readGuestDictSession,
+  resetGuestDictSession,
+  saveGuestDictSession,
+  writeUserDictationBlocker,
+  type DictationBlocker,
+} from "@/lib/lesson-lock";
+import { useActiveDictationBlocker } from "@/hooks/useDictationLock";
 import { useRecorder } from "@/hooks/useRecorder";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { useBackHref } from "@/hooks/useBackHref";
@@ -94,6 +110,7 @@ type Progress = {
   dictRoundPts?: Record<number, number>;
   dictRoundSpent?: Record<number, number>;
   dictDrafts?: Record<string, DictDraft>;
+  completed?: number;
 };
 type VocabItem = { id: number; word: string; meaning: string; context: string };
 
@@ -151,7 +168,7 @@ function Segmented<T extends string>({
   className = "",
   label,
 }: {
-  options: readonly (readonly [T, string, string?])[]; // [giá trị, nhãn, tooltip]
+  options: readonly (readonly [T, ReactNode, string?])[]; // [giá trị, nhãn, tooltip]
   value: T;
   onChange: (v: T) => void;
   className?: string;
@@ -168,10 +185,6 @@ function Segmented<T extends string>({
   );
 }
 
-const PRACTICES = [
-  ["shadow", "Shadowing"],
-  ["dictation", "Chính tả"],
-] as const;
 const DICT_LEVELS = [
   ["cloze", "Điền từ", "Ẩn các từ mang nghĩa, hiện sẵn từ dễ (ich, du, der, und…), không gợi ý"],
   ["easy", "Dễ", "Ẩn cả câu, gợi ý chữ cái đầu"],
@@ -234,6 +247,9 @@ function SentenceText({
 const BACK_FROM = ["/tieng-duc", "/tieng-duc/kenh/", "/tieng-duc/trinh-do/", "/vocab/notebook"] as const;
 
 export default function ShadowPlayer({
+  lessonId,
+  lessonSlug,
+  userId = null,
   title,
   level,
   videoId,
@@ -243,14 +259,27 @@ export default function ShadowPlayer({
   sourceUrl = null,
   allowDictation = false,
   earnPoints = true,
+  enforceDictationLock = false,
+  serverBlocker = null,
+  serverAt = 0,
+  initialDictPercent = 0,
+  initialCompleted = 0,
   children,
 }: {
+  lessonId?: number;
+  lessonSlug?: string;
+  userId?: number | null;
   title: string;
   level?: string;
   loggedIn?: boolean; // đã đăng nhập → tra từ, cụm từ, lưu từ / đánh dấu câu, đồng bộ tiến độ
   sourceUrl?: string | null; // trang hiện tại (/lesson/1), lưu kèm từ vựng để mở lại
   allowDictation?: boolean; // bài admin bật Chính tả; video tự dán chỉ Shadowing
   earnPoints?: boolean; // false: bài riêng — chép chính tả không được / không mất Exp
+  enforceDictationLock?: boolean; // true: bài công khai bật Chính tả → áp dụng khoá ≥ 60% bài đang dở
+  serverBlocker?: DictationBlocker | null;
+  serverAt?: number;
+  initialDictPercent?: number;
+  initialCompleted?: number;
   videoId: string;
   segments: Segment[];
   backHref?: string;
@@ -291,6 +320,10 @@ export default function ShadowPlayer({
   const [seen, setSeen] = useState<Set<number>>(new Set()); // câu đã thực sự nghe (Shadowing) — % tiến độ tính theo số này
   const [dictDone, setDictDone] = useState<Record<number, DictResult>>({}); // câu chính tả đã xong
   const [dictDrafts, setDictDrafts] = useState<Record<number, DictDraft>>({}); // chữ đã gõ / từ đã xem của từng câu (quay lại vẫn còn)
+  const [localCompleted, setLocalCompleted] = useState(initialCompleted);
+  const [unlockedToast, setUnlockedToast] = useState(false); // vừa vượt mốc 60% trong phiên này
+  const [guestLoadedFor, setGuestLoadedFor] = useState<number | null>(null);
+  const forcedDictModeRef = useRef(false); // mở qua link ?mode=dictation → ưu tiên vào thẳng Chính tả
   const [dictEpoch, setDictEpoch] = useState(0); // "Học lại từ đầu" → dựng lại ô chính tả
   const [dictPick, setDictPick] = useState<number[]>([]); // lượt chính tả đang làm: các câu chưa chép, lần lượt từ đầu đến cuối bài
   const [pointIdx, setPointIdx] = useState<Set<number>>(new Set()); // câu đã được tính điểm (server + vừa được) — mỗi câu chỉ 1 lần
@@ -328,7 +361,30 @@ export default function ShadowPlayer({
   const gapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
-  const dictation = settings.practice === "dictation";
+  const activeBlocker = useActiveDictationBlocker({
+    userId,
+    serverBlocker,
+    serverAt,
+  });
+  const doneCount = Object.keys(dictDone).length;
+  const localDictPercent = calcDictationPercent(doneCount, dictTotal);
+  const effectiveCompleted = Math.max(initialCompleted, localCompleted);
+  const syncProgress = loggedIn && !!sourceUrl;
+  const loadKey = `${sourceUrl}|${segments.length}`;
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const ready = !syncProgress || loadedKey === loadKey; // đã tải xong tiến độ (hoặc không cần tải)
+  const effectiveDictPercent = ready ? localDictPercent : Math.max(initialDictPercent, localDictPercent);
+  const dictationLocked =
+    !!enforceDictationLock &&
+    lessonId !== undefined &&
+    !isDictationUnlocked({
+      lessonId,
+      dictPercent: effectiveDictPercent,
+      completed: effectiveCompleted,
+      blocker: activeBlocker,
+    });
+  const dictationRequested = settings.practice === "dictation";
+  const dictation = dictationRequested && !dictationLocked;
   const mediaHidden = dictation ? settings.dictHideMedia : settings.hideMedia;
   const starredOnly = starFilter && loggedIn && !dictation; // Chính tả luôn theo lượt (lần lượt cả bài), không lọc câu ⭐
   // Chỉ câu ⭐: chuyển câu nhảy giữa các câu đã đánh dấu · Chính tả: chỉ các câu của lượt đang làm
@@ -339,9 +395,9 @@ export default function ShadowPlayer({
   const prevIdx = queue ? queue.findLast((i) => i < idx) : idx > 0 ? idx - 1 : undefined;
 
   // Ref luôn giữ giá trị mới nhất để dùng trong interval/timer
-  const live = useRef({ settings, stored, segments, idx, recorder, nextIdx, prevIdx, picked });
+  const live = useRef({ settings, stored, segments, idx, recorder, nextIdx, prevIdx, picked, dictation });
   useEffect(() => {
-    live.current = { settings, stored, segments, idx, recorder, nextIdx, prevIdx, picked };
+    live.current = { settings, stored, segments, idx, recorder, nextIdx, prevIdx, picked, dictation };
     draftsRef.current = dictDrafts;
   });
 
@@ -386,7 +442,7 @@ export default function ShadowPlayer({
 
   // Câu vừa được phát → tính là đã nghe (chỉ chọn câu mà không phát thì không tính)
   const markSeen = useCallback((i: number) => {
-    if (live.current.settings.practice !== "dictation") setSeen((s) => (s.has(i) ? s : new Set(s).add(i)));
+    if (!live.current.dictation) setSeen((s) => (s.has(i) ? s : new Set(s).add(i)));
   }, []);
 
   const clearGap = useCallback(() => {
@@ -418,7 +474,7 @@ export default function ShadowPlayer({
       armAtRef.current = { start: s.start, since: Date.now() };
       seekTargetRef.current = null;
       // Chính tả luôn dừng sau mỗi câu
-      stopAtRef.current = settings.mode === "free" && settings.practice !== "dictation" ? null : s.end;
+      stopAtRef.current = settings.mode === "free" && !live.current.dictation ? null : s.end;
       playingRef.current = true;
       setPlaying(true);
       h.play();
@@ -429,7 +485,7 @@ export default function ShadowPlayer({
   /** Người dùng chủ động chọn câu → reset bộ đếm lặp */
   const go = useCallback(
     (i: number) => {
-      if (i !== live.current.idx && live.current.settings.practice === "dictation") checkLeaveDraft(live.current.idx);
+      if (i !== live.current.idx && live.current.dictation) checkLeaveDraft(live.current.idx);
       repeatCountRef.current = 0;
       playSegment(i);
     },
@@ -484,7 +540,7 @@ export default function ShadowPlayer({
       seekTargetRef.current = { time: target, at: now };
       // Chỉ chặn kiểm tra điểm dừng khi getTime() trước lúc tua ở cuối/ngoài câu (chưa kịp cập nhật về target)
       armAtRef.current = rawTime >= s.end - 0.03 || rawTime < s.start - 0.5 ? { start: target, since: now } : null;
-      stopAtRef.current = settings.mode === "free" && settings.practice !== "dictation" ? null : s.end;
+      stopAtRef.current = settings.mode === "free" && !live.current.dictation ? null : s.end;
       playingRef.current = true;
       setPlaying(true);
       h.play();
@@ -497,7 +553,7 @@ export default function ShadowPlayer({
     const { settings, segments, idx, nextIdx } = live.current;
     const s = segments[idx];
     // Chính tả: chỉ lặp lại câu theo cài đặt, không nghỉ / tự sang câu (người học đang gõ)
-    if (settings.practice === "dictation") {
+    if (live.current.dictation) {
       if (repeatCountRef.current + 1 < settings.repeat) {
         repeatCountRef.current++;
         playSegment(idx);
@@ -650,7 +706,7 @@ export default function ShadowPlayer({
       if (e.code === "Space" && (e.target as HTMLElement).closest("button, a, [role=button]")) return;
       const { idx, recorder, nextIdx, prevIdx, picked } = live.current;
       if (picked) return;
-      const dictating = live.current.settings.practice === "dictation"; // chính tả: ↑ ↓ đổi câu, ← → tua ±1 giây
+      const dictating = live.current.dictation; // chính tả: ↑ ↓ đổi câu, ← → tua ±1 giây
       if (e.code === "Space") {
         e.preventDefault();
         if (playing) pause();
@@ -681,7 +737,7 @@ export default function ShadowPlayer({
           recorder.play(idx);
         }
       }
-      else if ((e.key === "h" || e.key === "H") && live.current.settings.practice !== "dictation") toggleHideText();
+      else if ((e.key === "h" || e.key === "H") && !live.current.dictation) toggleHideText();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -739,7 +795,7 @@ export default function ShadowPlayer({
       h.setRate(settings.rate);
       const end = segments[i]?.end ?? null;
       stopAtRef.current =
-        (settings.mode === "free" && settings.practice !== "dictation") || (end !== null && t >= end - 0.05) ? null : end;
+        (settings.mode === "free" && !live.current.dictation) || (end !== null && t >= end - 0.05) ? null : end;
       playingRef.current = true;
       setPlaying(true);
     },
@@ -883,30 +939,68 @@ export default function ShadowPlayer({
     update({ practice: p });
     // Về Shadowing đang lọc câu ⭐ → về câu ⭐ gần nhất
     if (p !== "dictation") return starFilter && toNearestStarred();
+    // Nếu Chính tả bài này đang khoá → chỉ chuyển tab để hiện thẻ khoá, không tạo lượt chính tả
+    if (dictationLocked) return;
     // Vào Chính tả → mở câu của lượt đang làm (chưa có lượt thì lấy mọi câu chưa chép)
     const i = roundStart(ensureRound());
     if (i !== undefined && i !== idx) select(i);
   };
 
+  // Mở bài qua link ?mode=dictation (vd. bấm "Học tiếp bài đang dở") → ưu tiên vào thẳng Chính tả
+  useEffect(() => {
+    if (!allowDictation || typeof window === "undefined") return;
+    const modeParam = new URLSearchParams(window.location.search).get("mode");
+    if (modeParam === "dictation") {
+      forcedDictModeRef.current = true;
+      update({ practice: "dictation" });
+    }
+  }, [allowDictation, update]);
+
+  // Khách chưa đăng nhập: khôi phục tiến độ Chính tả từ localStorage (để quay lại bài đang dở không mất câu đã chép)
+  useEffect(() => {
+    if (loggedIn || !allowDictation || lessonId === undefined || !segments.length) return;
+    const savedSession = readGuestDictSession(lessonId);
+    if (savedSession) {
+      const done = Object.fromEntries(Object.entries(savedSession.done ?? {}).filter(([k]) => Number(k) < segments.length));
+      const drafts = Object.fromEntries(Object.entries(savedSession.drafts ?? {}).filter(([k]) => Number(k) < segments.length));
+      const round = pickDictation(texts, done);
+      /* eslint-disable react-hooks/set-state-in-effect -- khôi phục tiến độ khách từ localStorage 1 lần khi mở bài */
+      setDictDone(done);
+      setDictDrafts(drafts);
+      setLocalCompleted(savedSession.completed ?? 0);
+      if (Object.keys(done).length || Object.keys(drafts).length) {
+        setDictPick(round);
+        const startIdx = round.length
+          ? (round.includes(savedSession.idx) ? savedSession.idx : (round.find((k) => !done[k]) ?? round[0]))
+          : Math.min(savedSession.idx ?? 0, segments.length - 1);
+        setIdx(startIdx);
+        setDictEpoch((e) => e + 1);
+      }
+    }
+    setGuestLoadedFor(lessonId);
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [loggedIn, allowDictation, lessonId, segments.length, texts]);
+
   // ---- Tiến độ học: lưu theo tài khoản, đồng bộ với app (chỉ khi gộp câu — app luôn gộp nên số câu mới khớp) ----
-  const syncProgress = loggedIn && !!sourceUrl;
   const syncPoints = syncProgress && earnPoints;
   const [resumed, setResumed] = useState<number | null>(null);
   const progressLoaded = useRef(false);
   const pendingSave = useRef<object | null>(null);
-  const loadKey = `${sourceUrl}|${segments.length}`;
-  const [loadedKey, setLoadedKey] = useState<string | null>(null);
-  const ready = !syncProgress || loadedKey === loadKey; // đã tải xong tiến độ (hoặc không cần tải)
 
   useEffect(() => {
     progressLoaded.current = false;
     if (!syncProgress || !segments.length) return;
     let alive = true;
-    clientApi<{ progress: Progress | null }>(`/progress?source=${encodeURIComponent(sourceUrl!)}`)
-      .then(({ progress: p }) => {
-        if (!alive || !p) return;
+    clientApi<{ progress: Progress | null; dictationBlocker?: DictationBlocker | null }>(`/progress?source=${encodeURIComponent(sourceUrl!)}`)
+      .then((res) => {
+        if (!alive) return;
+        if (userId !== null && "dictationBlocker" in res) {
+          writeUserDictationBlocker(userId, res.dictationBlocker ?? null);
+        }
+        const p = res.progress;
+        if (!p) return;
         const done = Object.fromEntries(Object.entries(p.dictDone).filter(([k]) => Number(k) < segments.length));
-        const dict = allowDictation && p.mode === "dictation";
+        const dict = allowDictation && (forcedDictModeRef.current || p.mode === "dictation");
         // Lượt chính tả đã lưu (chưa có mà đang ở Chính tả → chọn lượt mới)
         const pick = (p.dictPick ?? []).filter((k) => k < segments.length && hasWords(texts[k]));
         // Lượt cũ (5–10 câu ngẫu nhiên) → nối thêm mọi câu chưa chép để làm lần lượt tới cuối bài
@@ -915,11 +1009,12 @@ export default function ShadowPlayer({
         if (dict && round.length && !round.includes(i)) i = round.find((k) => !done[k]) ?? round[0];
         setIdx(i);
         setDictPick(round);
+        if (typeof p.completed === "number") setLocalCompleted(p.completed);
         // Chế độ + mức chính tả học lần trước (trên web hay app) — 1 lần ghi để không đè nhau
         const patch: Partial<Settings> = {};
-        if (allowDictation) patch.practice = p.mode;
+        if (allowDictation && !forcedDictModeRef.current) patch.practice = p.mode;
         if (p.dictLevel) patch.dictLevel = normalizeDictLevel(p.dictLevel, DEFAULTS.dictLevel);
-        update(patch);
+        if (Object.keys(patch).length) update(patch);
         setDictDone(done);
         setEarned(p.dictRoundPts ?? {});
         setSpent(p.dictRoundSpent ?? {});
@@ -942,7 +1037,7 @@ export default function ShadowPlayer({
     return () => {
       alive = false;
     };
-  }, [syncProgress, sourceUrl, segments.length, texts, allowDictation, update]);
+  }, [syncProgress, sourceUrl, segments.length, texts, allowDictation, update, userId]);
 
   // ---- Điểm chính tả: đúng 1 từ +1 cơ bản, chuỗi đúng liên tiếp thưởng tới +4/từ; sai / bấm xem reset chuỗi; bấm xem −2 ----
   useEffect(() => {
@@ -1091,26 +1186,146 @@ export default function ShadowPlayer({
     const b = pendingSave.current;
     pendingSave.current = null;
     // keepalive: vẫn gửi được khi đang đóng tab / chuyển trang
-    if (b) clientApi("/progress", { method: "PUT", body: b, keepalive: true }).catch(() => { });
-  }, []);
-  // Lưu sau 1,5 giây kể từ thay đổi cuối (đổi câu, đổi chế độ, làm xong câu chính tả…)
+    if (b) {
+      clientApi<{ dictationBlocker?: DictationBlocker | null }>("/progress", { method: "PUT", body: b, keepalive: true })
+        .then((res) => {
+          if (userId !== null && "dictationBlocker" in res) {
+            writeUserDictationBlocker(userId, res.dictationBlocker ?? null);
+          }
+        })
+        .catch(() => { });
+    }
+  }, [userId]);
+
+  // Theo dõi mốc bắt đầu Chính tả & mốc vượt 60% để đồng bộ tức thì (không bị race condition khi quay lại danh sách)
+  const dictStartedNow = hasStartedDictation(doneCount, Object.keys(dictDrafts).length);
+  const prevDictMilestoneRef = useRef<{ started: boolean; pct: number } | null>(null);
+
+  // Lưu sau 1,5 giây kể từ thay đổi cuối (đổi câu, đổi chế độ, làm xong câu chính tả…).
+  // Không lưu khi đang xem màn hình khoá Chính tả để tránh ghi đè updated_at hoặc tạo tiến độ giả.
   useEffect(() => {
     if (!syncProgress || !progressLoaded.current || !segments.length) return;
+    if (dictationRequested && dictationLocked) return;
     pendingSave.current = {
       source: sourceUrl,
       title,
       idx,
       total: segments.length,
-      mode: settings.practice,
+      mode: dictation ? "dictation" : "shadow",
       dictLevel: settings.dictLevel,
       dictDone,
       seen: [...seen],
       dictPick,
       dictDrafts,
     };
+
+    const prev = prevDictMilestoneRef.current;
+    const hitStart = !!prev && !prev.started && dictStartedNow;
+    const crossed60 = !!prev && prev.pct < DICTATION_MIN_PERCENT && localDictPercent >= DICTATION_MIN_PERCENT;
+    prevDictMilestoneRef.current = { started: dictStartedNow, pct: localDictPercent };
+
+    if (enforceDictationLock && userId !== null && lessonId !== undefined && lessonSlug) {
+      if (effectiveCompleted === 0 && dictStartedNow && localDictPercent < DICTATION_MIN_PERCENT && dictTotal > 0) {
+        writeUserDictationBlocker(userId, {
+          lessonId,
+          slug: lessonSlug,
+          title,
+          level: level ?? "",
+          videoId,
+          done: Math.min(dictTotal, doneCount),
+          total: dictTotal,
+          need: minDictationSentences(dictTotal),
+          percent: localDictPercent,
+        });
+      } else if (crossed60 && activeBlocker?.lessonId === lessonId) {
+        writeUserDictationBlocker(userId, null);
+      }
+    }
+
+    if (crossed60 && effectiveCompleted === 0) {
+      setUnlockedToast(true);
+    }
+
+    if (hitStart || crossed60) {
+      flushProgress();
+      return;
+    }
+
     const id = setTimeout(flushProgress, 1500);
     return () => clearTimeout(id);
-  }, [syncProgress, sourceUrl, title, idx, segments.length, settings.practice, settings.dictLevel, dictDone, seen, dictPick, dictDrafts, flushProgress]);
+  }, [
+    syncProgress,
+    sourceUrl,
+    title,
+    idx,
+    segments.length,
+    dictation,
+    dictationRequested,
+    dictationLocked,
+    settings.dictLevel,
+    dictDone,
+    seen,
+    dictPick,
+    dictDrafts,
+    flushProgress,
+    dictStartedNow,
+    localDictPercent,
+    enforceDictationLock,
+    userId,
+    lessonId,
+    lessonSlug,
+    level,
+    videoId,
+    doneCount,
+    dictTotal,
+    effectiveCompleted,
+    activeBlocker?.lessonId,
+  ]);
+
+  // Khách chưa đăng nhập: lưu tiến độ Chính tả vào localStorage mỗi khi thay đổi
+  useEffect(() => {
+    if (loggedIn || !allowDictation || !enforceDictationLock || lessonId === undefined || !lessonSlug || guestLoadedFor !== lessonId) return;
+    if (dictationLocked) return;
+    const prev = prevDictMilestoneRef.current;
+    const crossed60 = !!prev && prev.pct < DICTATION_MIN_PERCENT && localDictPercent >= DICTATION_MIN_PERCENT;
+    prevDictMilestoneRef.current = { started: dictStartedNow, pct: localDictPercent };
+    if (crossed60 && effectiveCompleted === 0) {
+      setUnlockedToast(true);
+    }
+    if (!dictStartedNow && effectiveCompleted === 0) return;
+    saveGuestDictSession({
+      lessonId,
+      slug: lessonSlug,
+      title,
+      level: level ?? "",
+      videoId,
+      total: dictTotal,
+      idx,
+      dictLevel: settings.dictLevel,
+      done: dictDone,
+      drafts: dictDrafts,
+      completed: effectiveCompleted,
+    });
+  }, [
+    loggedIn,
+    allowDictation,
+    enforceDictationLock,
+    lessonId,
+    lessonSlug,
+    guestLoadedFor,
+    dictationLocked,
+    title,
+    level,
+    videoId,
+    dictTotal,
+    idx,
+    settings.dictLevel,
+    dictDone,
+    dictDrafts,
+    effectiveCompleted,
+    dictStartedNow,
+    localDictPercent,
+  ]);
   useEffect(() => {
     window.addEventListener("pagehide", flushProgress);
     return () => {
@@ -1130,8 +1345,18 @@ export default function ShadowPlayer({
     pendingSave.current = null;
     // Đã làm hết cả bài (chép hết các câu chép được / nghe hết các câu) → báo server giữ là "đã hoàn thành"
     const finished = dictation ? dictTotal > 0 && doneCount >= dictTotal : seenCount >= segments.length;
-    if (syncProgress)
-      clientApi(`/progress?source=${encodeURIComponent(sourceUrl!)}${finished ? "&done=1" : ""}`, { method: "DELETE" }).catch(() => { });
+    if (syncProgress) {
+      clientApi<{ dictationBlocker?: DictationBlocker | null }>(`/progress?source=${encodeURIComponent(sourceUrl!)}${finished ? "&done=1" : ""}`, { method: "DELETE" })
+        .then((res) => {
+          if (userId !== null && "dictationBlocker" in res) {
+            writeUserDictationBlocker(userId, res.dictationBlocker ?? null);
+          }
+        })
+        .catch(() => { });
+    } else if (!loggedIn && lessonId !== undefined) {
+      resetGuestDictSession(lessonId, finished);
+    }
+    if (finished) setLocalCompleted((c) => c + 1);
     const round = dictation ? pickDictation(texts, {}) : [];
     setIdx(round.length ? round[0] : 0);
     setSeen(new Set());
@@ -1145,10 +1370,32 @@ export default function ShadowPlayer({
   };
 
   const isRecording = recorder.recordingKey !== null;
-  const doneCount = Object.keys(dictDone).length;
   const seenCount = new Set(seen).add(idx).size; // server cũng tính câu đang học là đã nghe
   const progressTotal = dictation ? dictTotal : segments.length;
-  const progress = progressTotal ? Math.round(((dictation ? doneCount : seenCount) / progressTotal) * 100) : 0;
+  const progress = dictation
+    ? calcDictationPercent(doneCount, dictTotal)
+    : progressTotal
+      ? Math.round((seenCount / progressTotal) * 100)
+      : 0;
+  const dictNeedCount = minDictationSentences(dictTotal);
+  const practiceOptions = useMemo(
+    () =>
+      [
+        ["shadow", "Shadowing"],
+        [
+          "dictation",
+          dictationLocked ? (
+            <span className="inline-flex items-center gap-1">
+              <Lock className="size-3.5" aria-hidden /> Chính tả
+            </span>
+          ) : (
+            "Chính tả"
+          ),
+          dictationLocked ? `Hoàn thành tối thiểu ${DICTATION_MIN_PERCENT}% bài đang dở để mở Chính tả bài này` : undefined,
+        ],
+      ] as const,
+    [dictationLocked],
+  );
   const togglePlay = () => (playing ? pause() : go(idx));
   const trLoading = (text: string) => !(text in tr) && !trError;
   const trText = (text: string) =>
@@ -1302,7 +1549,7 @@ export default function ShadowPlayer({
             Điện thoại: chế độ chiếm cả hàng, tuỳ chọn xuống hàng dưới; Shadowing thì tuỳ chọn nằm trong ⚙ */}
         <div className={`flex max-sm:order-last max-sm:basis-full max-sm:*:w-full max-sm:[&_.tabs>*]:flex-1 ${dictation ? "" : "max-md:hidden"}`}>{toggles}</div>
         {allowDictation && (
-          <Segmented options={PRACTICES} value={settings.practice} onChange={changePractice} label="Chế độ luyện" className="max-sm:w-full max-sm:*:flex-1" />
+          <Segmented options={practiceOptions} value={settings.practice} onChange={changePractice} label="Chế độ luyện" className="max-sm:w-full max-sm:*:flex-1" />
         )}
       </div>
 
@@ -1431,33 +1678,127 @@ export default function ShadowPlayer({
 
       {/* Cột 2: luyện tập câu hiện tại */}
       <div className="card flex flex-col gap-3 self-start max-sm:p-3 sm:gap-4">
-        <div className="flex justify-center">
-          {dictation ? (
-            <Segmented options={DICT_LEVELS} value={settings.dictLevel} onChange={(l) => update({ dictLevel: l })} />
-          ) : (
-            // 1 công tắc cho cả vòng shadow; tinh chỉnh (lặp, thời gian nghỉ, phát liên tục) nằm trong ⚙
-            <Toggle
-              on={shadowOn}
-              onToggle={toggleShadow}
-              icon={CirclePause}
-              label="Chế độ Shadow"
-              title={
-                shadowOn
-                  ? "Đang bật: dừng sau mỗi câu, nghỉ để bạn nói lại — bấm để tắt"
-                  : "Bật: dừng sau mỗi câu, nghỉ để bạn nói lại"
-              }
-            />
-          )}
-        </div>
+        {!(dictationRequested && dictationLocked) && (
+          <div className="flex justify-center">
+            {dictation ? (
+              <Segmented options={DICT_LEVELS} value={settings.dictLevel} onChange={(l) => update({ dictLevel: l })} />
+            ) : (
+              // 1 công tắc cho cả vòng shadow; tinh chỉnh (lặp, thời gian nghỉ, phát liên tục) nằm trong ⚙
+              <Toggle
+                on={shadowOn}
+                onToggle={toggleShadow}
+                icon={CirclePause}
+                label="Chế độ Shadow"
+                title={
+                  shadowOn
+                    ? "Đang bật: dừng sau mỗi câu, nghỉ để bạn nói lại — bấm để tắt"
+                    : "Bật: dừng sau mỗi câu, nghỉ để bạn nói lại"
+                }
+              />
+            )}
+          </div>
+        )}
 
-        {resumed !== null && (
+        {dictationRequested && dictationLocked && activeBlocker && (
+          <div className="rise-in flex flex-col items-center gap-4 py-2 text-center">
+            <Mascot animated className="size-20" />
+            <div className="flex flex-col items-center gap-1.5">
+              <span className="badge badge-accent gap-1.5">
+                <Lock className="size-3.5" aria-hidden /> Cần đạt {DICTATION_MIN_PERCENT}% bài đang dở
+              </span>
+              <h2 className="font-display text-lg leading-snug font-bold text-foreground sm:text-xl">
+                Hoàn thành bài đang học dở để mở Chính tả bài mới
+              </h2>
+              <p className="max-w-md text-sm leading-relaxed text-muted">
+                Để tránh học dàn trải mỗi bài một chút rồi bỏ dở, bạn cần chép chính tả đạt tối thiểu{" "}
+                <b className="text-foreground">{DICTATION_MIN_PERCENT}%</b> ở bài trước khi chuyển sang bài mới.
+              </p>
+            </div>
+
+            <div className="surface flex w-full flex-col gap-3 p-3.5 text-left">
+              <div className="flex items-center gap-3">
+                <div className="relative aspect-video w-24 shrink-0 overflow-hidden rounded-lg border border-line bg-sidebar">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={`https://i.ytimg.com/vi/${activeBlocker.videoId}/mqdefault.jpg`}
+                    alt=""
+                    className="size-full object-cover"
+                  />
+                </div>
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <div className="flex items-center gap-1.5">
+                    {activeBlocker.level && <LevelBadge level={activeBlocker.level} className="px-1.5 py-0 text-[11px]" />}
+                    <span className="text-xs font-semibold text-muted">Bài đang dở</span>
+                  </div>
+                  <p className="line-clamp-2 text-sm leading-snug font-bold text-foreground">{activeBlocker.title}</p>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center gap-2 text-xs font-semibold tabular-nums">
+                  <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-card">
+                    <div className="progress-bar h-full" style={{ width: `${activeBlocker.percent}%` }} />
+                    <span
+                      className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-foreground/45"
+                      style={{ left: `${DICTATION_MIN_PERCENT}%` }}
+                      aria-hidden
+                    />
+                  </div>
+                  <span className="shrink-0 font-mono text-accent-text">
+                    {activeBlocker.percent}% / {DICTATION_MIN_PERCENT}%
+                  </span>
+                </div>
+                <p className="text-xs text-muted tabular-nums">
+                  Đã chép <b className="text-foreground">{activeBlocker.done}/{activeBlocker.total}</b> câu · cần thêm{" "}
+                  <b className="text-foreground">{Math.max(1, activeBlocker.need - activeBlocker.done)} câu</b> nữa để mở khoá bài mới.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex w-full flex-col gap-2">
+              <ButtonLink
+                href={`${lessonPath(activeBlocker.slug)}?mode=dictation`}
+                variant="primary"
+                size="lg"
+                className="w-full justify-center"
+              >
+                Học tiếp bài đang dở <ArrowRight className="size-4" aria-hidden />
+              </ButtonLink>
+              <Button type="button" variant="soft" size="lg" className="w-full justify-center" onClick={() => changePractice("shadow")}>
+                <Mic className="size-4" aria-hidden /> Chuyển sang luyện Shadowing bài này
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {unlockedToast && dictation && (
+          <div className="alert alert-ok items-start py-2 pr-1.5" role="status">
+            <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <span className="flex-1 text-sm">
+              Đã đạt <b>{progress}%</b> — bạn đã đủ mốc {DICTATION_MIN_PERCENT}% để mở Chính tả bài tiếp theo!
+              {left > 0 ? ` Chép nốt ${left} câu còn lại để hoàn thành 100% bài này nhé.` : ""}
+            </span>
+            <IconButton
+              className="size-8 shrink-0 text-muted hover:text-foreground"
+              onClick={() => setUnlockedToast(false)}
+              title="Đóng"
+              aria-label="Đóng"
+            >
+              <X className="size-4" />
+            </IconButton>
+          </div>
+        )}
+
+        {resumed !== null && !(dictationRequested && dictationLocked) && (
           <div className="alert alert-ok items-center py-1.5 pr-1.5">
             <span className="flex-1">
               Tiếp tục từ câu {resumed + 1}/{segments.length}
             </span>
-            <Button variant="ghost" size="sm" className="shrink-0 text-link" onClick={restartProgress}>
-              Học lại từ đầu
-            </Button>
+            {!(dictation && progress < DICTATION_MIN_PERCENT && effectiveCompleted === 0) && (
+              <Button variant="ghost" size="sm" className="shrink-0 text-link" onClick={restartProgress}>
+                Học lại từ đầu
+              </Button>
+            )}
             <IconButton className="size-8 shrink-0 text-muted hover:text-foreground" onClick={() => setResumed(null)} title="Đóng" aria-label="Đóng">
               <X className="size-4" />
             </IconButton>
@@ -1466,11 +1807,25 @@ export default function ShadowPlayer({
 
         {dictation && current && dictPick.length > 0 && (
           <>
-            <div className="flex items-center gap-2 text-xs text-muted md:hidden" title="Số câu đã chép trong cả bài">
-              <div className="progress h-1.5 flex-1">
-                <div className="progress-bar" style={{ width: `${progress}%` }} />
+            <div className="flex flex-col gap-1 md:hidden" title="Số câu đã chép trong cả bài">
+              <div className="flex items-center gap-2 text-xs text-muted">
+                <div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-card-2">
+                  <div className="progress-bar h-full" style={{ width: `${progress}%` }} />
+                  {enforceDictationLock && effectiveCompleted === 0 && progress < DICTATION_MIN_PERCENT && (
+                    <span
+                      className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-foreground/40"
+                      style={{ left: `${DICTATION_MIN_PERCENT}%` }}
+                      aria-hidden
+                    />
+                  )}
+                </div>
+                <span className="shrink-0 font-semibold text-foreground tabular-nums">Cả bài {progress}%</span>
               </div>
-              <span className="shrink-0 font-semibold text-foreground tabular-nums">Cả bài {progress}%</span>
+              {enforceDictationLock && effectiveCompleted === 0 && progress < DICTATION_MIN_PERCENT && dictNeedCount > 0 && (
+                <p className="text-[11px] text-muted tabular-nums">
+                  Mốc mở bài mới: {DICTATION_MIN_PERCENT}% ({doneCount}/{dictNeedCount} câu)
+                </p>
+              )}
             </div>
             <div className="flex items-center justify-between gap-2 sm:gap-3">
               <div className="flex items-center gap-0.5">
@@ -1556,7 +1911,7 @@ export default function ShadowPlayer({
           </div>
         )}
 
-        {!dictation && (
+        {!dictationRequested && (
           <>
             {/* Câu hiện tại: bấm vào từ để tra / lưu, bấm cụm từ (xanh) để xem cả cụm */}
             <div className="flex min-h-40 flex-col gap-3 sm:min-h-48">
@@ -1696,7 +2051,7 @@ export default function ShadowPlayer({
       </div>
 
         {/* Điện thoại: thanh điều khiển dưới đáy (thay thanh điều hướng) — ngón cái với tới, không phải cuộn tìm nút */}
-        {!dictation && (
+        {!dictationRequested && (
           <div className="fixed inset-x-0 bottom-0 z-40 flex h-[calc(4rem+env(safe-area-inset-bottom))] items-center gap-1 border-t border-line bg-sidebar/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
             <IconButton className="shrink-0" aria-label="Câu trước" onClick={prev} disabled={prevIdx === undefined}>
               <ChevronLeft className="size-6" />
@@ -1732,11 +2087,25 @@ export default function ShadowPlayer({
             {dictation ? "Lượt chính tả" : starredOnly ? "Câu đã đánh dấu" : "Transcript"}
           </h2>
           {/* Chính tả: % tính trên cả bài (không phải lượt) — ghi rõ để khỏi lẫn với "Đã xong x/y câu" của lượt */}
-          <div className="flex items-center gap-2" title={dictation ? "Số câu đã chép trong cả bài" : "Số câu đã nghe"}>
-            <div className="progress h-2 flex-1">
-              <div className="progress-bar" style={{ width: `${progress}%` }} />
+          <div className="flex flex-col gap-1" title={dictation ? "Số câu đã chép trong cả bài" : "Số câu đã nghe"}>
+            <div className="flex items-center gap-2">
+              <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-card-2">
+                <div className="progress-bar h-full" style={{ width: `${progress}%` }} />
+                {dictation && enforceDictationLock && effectiveCompleted === 0 && progress < DICTATION_MIN_PERCENT && (
+                  <span
+                    className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-foreground/40"
+                    style={{ left: `${DICTATION_MIN_PERCENT}%` }}
+                    aria-hidden
+                  />
+                )}
+              </div>
+              <span className="text-sm font-bold whitespace-nowrap tabular-nums">{dictation ? `Cả bài ${progress}%` : `${progress}%`}</span>
             </div>
-            <span className="text-sm font-bold whitespace-nowrap tabular-nums">{dictation ? `Cả bài ${progress}%` : `${progress}%`}</span>
+            {dictation && enforceDictationLock && effectiveCompleted === 0 && progress < DICTATION_MIN_PERCENT && dictNeedCount > 0 && (
+              <p className="text-xs text-muted tabular-nums">
+                Mốc mở bài mới: {DICTATION_MIN_PERCENT}% ({doneCount}/{dictNeedCount} câu)
+              </p>
+            )}
           </div>
           <div ref={listRef} className="relative -mx-1 flex flex-1 flex-col overflow-y-auto overscroll-contain px-1 py-1 max-md:overflow-visible">
             {segments.map((s, i) => {

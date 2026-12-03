@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { getProgress, getRoundPoints, listProgress, resetProgress, saveProgress, type DictDraft, type DictResult } from "@/lib/db";
 import { normalizeDictLevel } from "@/lib/dictation";
 import { apiUser, body, fail, str } from "@/lib/api";
-import { percent } from "@/lib/progress";
+import { getDictationBlocker, percent } from "@/lib/progress";
 
 /**
  * Tiến độ học của người đang đăng nhập — đồng bộ giữa web và app.
@@ -18,7 +18,10 @@ export async function GET(req: NextRequest) {
   const source = req.nextUrl.searchParams.get("source");
   if (source) {
     const p = SOURCE_RE.test(source) ? getProgress(user.id, source) : null;
-    return Response.json({ progress: p && { ...p, ...getRoundPoints(user.id, source, p) } });
+    return Response.json({
+      progress: p && { ...p, ...getRoundPoints(user.id, source, p) },
+      dictationBlocker: getDictationBlocker(user.id),
+    });
   }
   // Danh sách: bỏ chi tiết từng câu, chỉ trả số câu chính tả đã làm / số câu đã nghe
   return Response.json({
@@ -85,7 +88,10 @@ export async function PUT(req: Request) {
     dictRoundAt: sameRound ? prev.dictRoundAt : Date.now(),
     dictDrafts,
   });
-  return Response.json({ progress: getProgress(user.id, source) });
+  return Response.json({
+    progress: getProgress(user.id, source),
+    dictationBlocker: getDictationBlocker(user.id),
+  });
 }
 
 /**
@@ -99,5 +105,5 @@ export async function DELETE(req: NextRequest) {
   if (!SOURCE_RE.test(source)) return fail("source không hợp lệ");
   const prev = getProgress(user.id, source);
   resetProgress(user.id, source, !!prev && (percent(prev) >= 100 || req.nextUrl.searchParams.get("done") === "1"));
-  return Response.json({ ok: true, at: Date.now() });
+  return Response.json({ ok: true, at: Date.now(), dictationBlocker: getDictationBlocker(user.id) });
 }

@@ -11,6 +11,7 @@ import {
   Clock,
   ExternalLink,
   Keyboard,
+  Lock,
   X,
 } from "lucide-react";
 import {
@@ -24,9 +25,17 @@ import {
 } from "./FestiveIcons";
 import type { ComponentType } from "react";
 import { channelPath, lessonPath } from "@/lib/slug";
+import {
+  DICTATION_MIN_PERCENT,
+  calcDictationPercent,
+  isDictationUnlocked,
+  type DictationBlocker,
+  type GuestDictSession,
+} from "@/lib/lesson-lock";
+import { useActiveDictationBlocker, useGuestDictMap } from "@/hooks/useDictationLock";
 import LevelBadge from "./LevelBadge";
 import Mascot from "./Mascot";
-import { Button, IconButton, buttonVariants } from "@/components/ui/Button";
+import { Button, ButtonLink, IconButton, buttonVariants } from "@/components/ui/Button";
 
 const levelCatalogPath = (lv: string) => `/tieng-duc/trinh-do/${lv.toLowerCase()}`;
 
@@ -38,9 +47,12 @@ type Item = {
   level: string;
   description: string;
   sentences: number;
+  dictSentences?: number;
   duration: number;
   dictation: boolean;
   percent: number; // % đã học (lượt đang học) — 0: chưa học
+  dictPercent?: number; // % chính tả đã chép xong
+  dictStarted?: boolean;
   completed: number; // số lần đã học xong cả bài (>0: vẫn là "đã hoàn thành" dù đang học lại)
   isNew: boolean;
   channel: string | null; // tên kênh YouTube (null / rỗng = chưa biết)
@@ -159,11 +171,36 @@ function formatDuration(total: number) {
   return s >= 3600 ? `${Math.floor(s / 3600)}:${mmss}` : mmss;
 }
 
-function LessonCard({ l, className = "" }: { l: Item; className?: string }) {
+function LessonCard({
+  l,
+  className = "",
+  blocker = null,
+  guestSession = null,
+}: {
+  l: Item;
+  className?: string;
+  blocker?: DictationBlocker | null;
+  guestSession?: GuestDictSession | null;
+}) {
+  const guestDone = guestSession ? Math.min(guestSession.total, Object.keys(guestSession.done ?? {}).length) : 0;
+  const guestDictPct = guestSession ? calcDictationPercent(guestDone, guestSession.total) : 0;
+  const effectiveDictPercent = Math.max(l.dictPercent ?? 0, guestDictPct);
+  const effectiveCompleted = Math.max(l.completed, guestSession?.completed ?? 0);
+  const effectivePercent = Math.max(l.percent, guestDictPct);
+  const isBlockerCard = blocker?.lessonId === l.id;
+  const dictLocked =
+    l.dictation &&
+    !isDictationUnlocked({
+      lessonId: l.id,
+      dictPercent: effectiveDictPercent,
+      completed: effectiveCompleted,
+      blocker,
+    });
+
   return (
     <Link
       href={lessonPath(l.slug)}
-      className={`group card card-link flex flex-col overflow-hidden p-0 ${className}`}
+      className={`group card card-link flex flex-col overflow-hidden p-0 ${isBlockerCard ? "border-accent/55" : ""} ${className}`}
     >
       <div className="relative aspect-video overflow-hidden bg-sidebar">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -200,26 +237,41 @@ function LessonCard({ l, className = "" }: { l: Item; className?: string }) {
             <span className="inline-flex items-center gap-1 rounded-md border border-line bg-sidebar px-1.5 py-0.5 text-foreground/85">
               <Mic className="size-3 text-accent-text" aria-hidden /> Shadowing
             </span>
-            {l.dictation && (
-              <span className="inline-flex items-center gap-1 rounded-md border border-line bg-sidebar px-1.5 py-0.5 text-foreground/85">
-                <Keyboard className="size-3 text-link" aria-hidden /> Chính tả
-              </span>
-            )}
+            {l.dictation &&
+              (isBlockerCard && blocker ? (
+                <span
+                  className="inline-flex items-center gap-1 rounded-md border border-accent/40 bg-accent-soft px-1.5 py-0.5 font-semibold text-accent-text tabular-nums"
+                  title={`Đang học dở Chính tả — cần đạt ${DICTATION_MIN_PERCENT}% để mở bài mới`}
+                >
+                  <Keyboard className="size-3" aria-hidden /> Chính tả · {blocker.percent}%/{DICTATION_MIN_PERCENT}%
+                </span>
+              ) : dictLocked ? (
+                <span
+                  className="inline-flex items-center gap-1 rounded-md border border-line bg-sidebar px-1.5 py-0.5 text-muted opacity-75"
+                  title={`Hoàn thành tối thiểu ${DICTATION_MIN_PERCENT}% bài đang dở để mở Chính tả bài này`}
+                >
+                  <Lock className="size-3" aria-hidden /> Chính tả
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-md border border-line bg-sidebar px-1.5 py-0.5 text-foreground/85">
+                  <Keyboard className="size-3 text-link" aria-hidden /> Chính tả
+                </span>
+              ))}
             <span className="ml-auto font-mono text-xs text-muted tabular-nums">{l.sentences} câu</span>
           </div>
 
-          {l.percent >= 100 || l.completed > 0 ? (
+          {effectivePercent >= 100 || effectiveCompleted > 0 ? (
             <p className="flex items-center gap-1 text-xs font-semibold text-ok-text tabular-nums">
               <CircleCheck className="size-3.5" aria-hidden /> Đã hoàn thành
-              {l.percent > 0 && l.percent < 100 && <span className="font-medium text-muted">· đang học lại {l.percent}%</span>}
+              {effectivePercent > 0 && effectivePercent < 100 && <span className="font-medium text-muted">· đang học lại {effectivePercent}%</span>}
             </p>
           ) : (
-            l.percent > 0 && (
+            effectivePercent > 0 && (
               <div className="flex items-center gap-2 text-xs font-semibold text-accent-text tabular-nums">
                 <div className="progress h-1.5 flex-1">
-                  <div className="progress-bar" style={{ width: `${l.percent}%` }} />
+                  <div className="progress-bar" style={{ width: `${effectivePercent}%` }} />
                 </div>
-                {l.percent}%
+                {effectivePercent}%
               </div>
             )
           )}
@@ -270,7 +322,17 @@ function ChannelTitle({ href, className, title, children }: { href: string | nul
 }
 
 /** 1 kênh: tiêu đề bấm được để mở toàn bộ danh sách bài + 1 hàng thẻ vuốt / cuộn ngang (có nút mũi tên ‹ › trên màn hình rộng) */
-function ChannelSection({ g, href }: { g: Group; href: string | null }) {
+function ChannelSection({
+  g,
+  href,
+  blocker,
+  guestMap,
+}: {
+  g: Group;
+  href: string | null;
+  blocker: DictationBlocker | null;
+  guestMap: Record<string, GuestDictSession>;
+}) {
   const rowRef = useRef<HTMLDivElement>(null);
   const [nav, setNav] = useState({ left: false, right: false });
 
@@ -358,6 +420,8 @@ function ChannelSection({ g, href }: { g: Group; href: string | null }) {
           <LessonCard
             key={l.id}
             l={l}
+            blocker={blocker}
+            guestSession={guestMap[String(l.id)] ?? null}
             className={`snap-start ${g.lessons.length > 1 ? "w-[78vw] max-w-[272px] sm:w-[256px] lg:w-[268px]" : "w-full sm:w-[268px]"}`}
           />
         ))}
@@ -378,15 +442,27 @@ export default function LessonGrid({
   channel,
   flat: flatProp = false,
   showExplore = false,
+  userId = null,
+  dictationBlocker = null,
+  renderedAt = 0,
 }: {
   lessons: Item[];
   admin?: boolean;
   channel?: string;
   flat?: boolean;
   showExplore?: boolean;
+  userId?: number | null;
+  dictationBlocker?: DictationBlocker | null;
+  renderedAt?: number;
 }) {
   const searchParams = useSearchParams();
   const [topicId, setTopicId] = useState<string | null>(null);
+  const activeBlocker = useActiveDictationBlocker({
+    userId,
+    serverBlocker: dictationBlocker,
+    serverAt: renderedAt,
+  });
+  const guestMap = useGuestDictMap(userId === null);
 
   if (!lessons.length)
     return (
@@ -548,6 +624,46 @@ export default function LessonGrid({
           count={shown.length}
         />
 
+        {activeBlocker && (
+          <div className="card flex flex-col gap-3 border-accent/35 bg-accent-soft/35 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="badge badge-accent gap-1 text-xs">
+                  <Lock className="size-3" aria-hidden /> Chính tả · cần đạt {DICTATION_MIN_PERCENT}%
+                </span>
+                <LevelBadge level={activeBlocker.level} className="px-1.5 py-0 text-[11px]" />
+              </div>
+              <p className="text-sm font-semibold text-foreground">
+                Đang học dở: <span className="text-accent-text">{activeBlocker.title}</span>
+              </p>
+              <div className="flex max-w-md items-center gap-2.5 text-xs text-muted tabular-nums">
+                <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-card">
+                  <div className="progress-bar h-full" style={{ width: `${activeBlocker.percent}%` }} />
+                  <span
+                    className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-foreground/40"
+                    style={{ left: `${DICTATION_MIN_PERCENT}%` }}
+                    aria-hidden
+                  />
+                </div>
+                <span className="shrink-0 font-mono font-semibold text-foreground">
+                  {activeBlocker.percent}% / {DICTATION_MIN_PERCENT}%
+                </span>
+              </div>
+              <p className="text-xs text-muted tabular-nums">
+                Đã chép {activeBlocker.done}/{activeBlocker.total} câu — hoàn thành thêm{" "}
+                <b className="text-foreground">{Math.max(1, activeBlocker.need - activeBlocker.done)} câu</b> nữa để mở Chính tả bài mới (Shadowing vẫn mở tự do).
+              </p>
+            </div>
+            <ButtonLink
+              href={`${lessonPath(activeBlocker.slug)}?mode=dictation`}
+              variant="primary"
+              className="shrink-0 justify-center max-sm:w-full"
+            >
+              Học tiếp bài đang dở <ArrowRight className="size-4" aria-hidden />
+            </ButtonLink>
+          </div>
+        )}
+
         {/* Chủ đề đang lọc (bấm để bỏ) */}
         {activeTopic && (
           <button type="button" onClick={() => setTopicId(null)} className="chip chip-on self-start text-xs">
@@ -588,13 +704,19 @@ export default function LessonGrid({
         ) : flat ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {shown.map((l) => (
-              <LessonCard key={l.id} l={l} />
+              <LessonCard key={l.id} l={l} blocker={activeBlocker} guestSession={guestMap[String(l.id)] ?? null} />
             ))}
           </div>
         ) : (
           <div className="flex flex-col gap-7 sm:gap-8">
             {groups.map((g) => (
-              <ChannelSection key={`${level}-${g.key}`} g={g} href={channelHref(g)} />
+              <ChannelSection
+                key={`${level}-${g.key}`}
+                g={g}
+                href={channelHref(g)}
+                blocker={activeBlocker}
+                guestMap={guestMap}
+              />
             ))}
           </div>
         )}

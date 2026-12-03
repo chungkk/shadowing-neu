@@ -8,6 +8,8 @@ import LevelBadge from "@/components/LevelBadge";
 import { getLessonBySlug, type Lesson } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { canViewLesson } from "@/lib/access";
+import { hasWords } from "@/lib/dictation";
+import { getDictationBlockerSnapshot, getLessonDictationProgress } from "@/lib/progress";
 import { PlayerSkeleton } from "@/components/Skeleton";
 import { channelPath, lessonPath } from "@/lib/slug";
 import { SITE_URL } from "@/lib/site";
@@ -22,7 +24,7 @@ import {
   parseCefrLevel,
   relatedLessons,
 } from "@/lib/lesson-seo";
-import { formatTime } from "@/lib/subtitles";
+import { formatTime, mergeIntoSentences } from "@/lib/subtitles";
 
 /** Mô tả SEO: mô tả admin viết (gọn một dòng, ≤160 ký tự) hoặc câu mặc định theo tên bài + trình độ */
 function lessonDescription(lesson: Lesson) {
@@ -295,10 +297,24 @@ async function LessonView({ params }: PageProps<"/tieng-duc/[slug]">) {
 
   const own = !!lesson.ownerId; // bài học riêng người dùng tự tạo (chỉ chủ bài xem)
   const draft = !lesson.published && !own && user?.role === "admin";
+  const enforceDictationLock = lesson.published && !own && lesson.dictation;
+  const dictTotal = enforceDictationLock
+    ? mergeIntoSentences(lesson.segments).filter((s) => hasWords(s.text)).length
+    : 0;
+  const { blocker: serverBlocker, at: serverAt } = enforceDictationLock
+    ? getDictationBlockerSnapshot(user?.id ?? null)
+    : { blocker: null, at: 0 };
+  const initialDict =
+    user && enforceDictationLock
+      ? getLessonDictationProgress(user.id, lesson.id, dictTotal)
+      : { dictPercent: 0, completed: 0 };
   return (
     <>
       {lesson.published && <LessonJsonLd lesson={lesson} />}
       <ShadowPlayer
+        lessonId={lesson.id}
+        lessonSlug={lesson.slug}
+        userId={user?.id ?? null}
         title={lesson.title}
         level={own ? undefined : lesson.level}
         videoId={lesson.videoId}
@@ -308,6 +324,11 @@ async function LessonView({ params }: PageProps<"/tieng-duc/[slug]">) {
         sourceUrl={`/lesson/${lesson.id}`}
         allowDictation={lesson.dictation}
         earnPoints={!own}
+        enforceDictationLock={enforceDictationLock}
+        serverBlocker={serverBlocker}
+        serverAt={serverAt}
+        initialDictPercent={initialDict.dictPercent}
+        initialCompleted={initialDict.completed}
       >
         {(draft || own) && (
           <div className="surface flex flex-col gap-1.5 text-sm">

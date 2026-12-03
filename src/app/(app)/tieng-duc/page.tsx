@@ -5,6 +5,7 @@ import { ArrowRight, BookOpen, ChevronDown, GraduationCap, Languages } from "luc
 import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { lessonGridItems } from "@/lib/lesson-items";
+import { getDictationBlockerSnapshot } from "@/lib/progress";
 import { fillLessonChannels } from "@/lib/channels";
 import { activeLessonLevels, levelCatalogPath } from "@/lib/lesson-seo";
 import { JsonLd, breadcrumbLd, faqLd } from "@/lib/laixe/seo";
@@ -47,6 +48,7 @@ async function DeutschContent() {
   const admin = user?.role === "admin";
   fillLessonChannels();
   const allLessons = lessonGridItems(user);
+  const { blocker: dictationBlocker, at: renderedAt } = getDictationBlockerSnapshot(user?.id ?? null);
   const levels = activeLessonLevels();
 
   return (
@@ -72,7 +74,13 @@ async function DeutschContent() {
       )}
 
       {/* ── Video Library ── */}
-      <LessonGrid lessons={allLessons} admin={admin} />
+      <LessonGrid
+        lessons={allLessons}
+        admin={admin}
+        userId={user?.id ?? null}
+        dictationBlocker={dictationBlocker}
+        renderedAt={renderedAt}
+      />
     </>
   );
 }
