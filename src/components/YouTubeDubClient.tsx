@@ -1,24 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
-import {
-  ExternalLink,
-  Globe,
-  Headphones,
-  Link2,
-  Loader2,
-  Play,
-  RefreshCw,
-  Sparkles,
-  TriangleAlert,
-  Tv,
-  X,
-} from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Link2, Loader2, Play, RefreshCw, TriangleAlert, Tv, X } from "lucide-react";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { extractChannelInput, extractVideoId } from "@/lib/youtube-id";
 import KokoroLivePlayer, { preloadYouTubeIframeApi, type LiveCue, type LiveVoiceId } from "./KokoroLivePlayer";
-import { Button, ButtonLink, buttonVariants } from "@/components/ui/Button";
+import { Button, ButtonLink, IconButton, buttonVariants } from "@/components/ui/Button";
 
 export type DubSuggestion = {
   videoId: string;
@@ -241,19 +229,21 @@ async function fetchPrepareStream(
   return result;
 }
 
-export default function YouTubeDubClient({
-  suggestions = [],
-  channels = [],
-  initialChannelVideos = null,
-  isAdmin = false,
-  isSignedIn = false,
-}: {
+type YouTubeDubClientProps = {
   suggestions?: DubSuggestion[];
   channels?: DubChannelItem[];
   initialChannelVideos?: { key: string; videos: DubChannelVideo[] } | null;
   isAdmin?: boolean;
   isSignedIn?: boolean;
-}) {
+};
+
+function YouTubeDubClientInner({
+  suggestions = [],
+  channels = [],
+  initialChannelVideos = null,
+  isAdmin = false,
+  isSignedIn = false,
+}: YouTubeDubClientProps) {
   const searchParams = useSearchParams();
   const initialV = searchParams.get("v") ?? "";
 
@@ -687,31 +677,19 @@ export default function YouTubeDubClient({
   const pct = Math.max(displayPct, Math.min(96, prep?.pct ?? 0));
   const statusText = smartLoadingStatus(pct, elapsedSec);
   const hero = !session;
+  const videoState = (id: string): VideoCardState =>
+    loadingVideoId === id ? "loading" : session?.videoId === id ? "playing" : null;
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* Bảng điều khiển nhập link & chọn giọng */}
-      {/* Chưa mở video: khung lớn căn giữa làm điểm nhấn của trang; đã mở: thu gọn như thanh công cụ */}
+    <div className="flex flex-col gap-8">
+      {/* Ô dán link + chọn giọng. Chưa mở video: căn giữa làm điểm nhấn; đã mở: thanh công cụ gọn */}
       <form
         onSubmit={handleSubmit}
-        className={
-          hero
-            ? "card relative isolate mx-auto flex w-full max-w-3xl flex-col gap-5 overflow-hidden border-sec/30 px-4 py-7 sm:px-10 sm:py-10"
-            : "card flex flex-col gap-3.5 p-4 sm:p-5"
-        }
+        className={`flex w-full flex-col gap-3 ${hero ? "mx-auto max-w-2xl" : ""}`}
       >
-        {hero && (
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-48 bg-[radial-gradient(60%_100%_at_50%_0%,var(--sec-soft),transparent)]"
-          />
-        )}
-        {/* Hàng 1: Ô dán link (tự tải ngay khi dán) + Nút chạy / Loading + Huỷ */}
-        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-stretch">
-          <div
-            className={`input-group min-w-0 flex-1 pr-1.5 ${hero ? "min-h-14 rounded-2xl px-4 shadow-sm sm:px-5 md:text-base" : ""}`}
-          >
-            <Link2 className={`shrink-0 ${hero ? "size-5 text-sec-text" : "size-4 text-muted"}`} aria-hidden />
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <div className={`input-group min-w-0 flex-1 pr-1.5 ${hero ? "min-h-13 rounded-2xl" : ""}`}>
+            <Link2 className="size-4 shrink-0 text-muted" aria-hidden />
             <input
               ref={inputRef}
               type="text"
@@ -719,7 +697,7 @@ export default function YouTubeDubClient({
               autoCapitalize="off"
               autoCorrect="off"
               spellCheck={false}
-              placeholder={hero ? "Dán link video hoặc kênh YouTube (@ten-kenh)" : "Dán link video hoặc kênh YouTube (@ten-kenh) — tự động mở ngay"}
+              placeholder="Dán link video hoặc kênh YouTube"
               aria-label="Link video hoặc kênh YouTube"
               value={url}
               onChange={(e) => {
@@ -750,7 +728,6 @@ export default function YouTubeDubClient({
               <button
                 type="button"
                 onClick={clearInput}
-                title="Xoá link để dán bài khác"
                 aria-label="Xoá link"
                 className="flex size-8 shrink-0 items-center justify-center rounded-full text-muted transition hover:bg-card-2 hover:text-foreground"
               >
@@ -759,140 +736,78 @@ export default function YouTubeDubClient({
             )}
           </div>
 
-          <div className="flex shrink-0 items-stretch gap-2">
+          <div className="flex shrink-0 gap-2">
             {isLoadingCurrent ? (
-              <>
-                <div
-                  role="status"
-                  aria-live="polite"
-                  className={buttonVariants({ variant: "primary", className: "pointer-events-none relative min-w-[168px] flex-1 select-none overflow-hidden tabular-nums sm:flex-none" })}
-                >
-                  <span
-                    className="pointer-events-none absolute inset-y-0 left-0 bg-white/20 transition-[width] duration-300 ease-out"
-                    style={{ width: `${Math.max(6, pct)}%` }}
-                  />
-                  <Loader2 className="relative size-4 animate-spin" />
-                  <span className="relative">Đang chuẩn bị · {pct}%</span>
-                </div>
-                <Button
-                  type="button"
-                  onClick={() => cancelLoad(true)}
-                  className="shrink-0 hover:border-red/40 hover:bg-red-soft hover:text-red-400"
-                  title="Huỷ bài đang tải để dán link khác"
-                >
-                  <X className="size-4" />
-                  <span>Huỷ</span>
-                </Button>
-              </>
+              <div
+                role="status"
+                aria-live="polite"
+                className={buttonVariants({
+                  variant: "primary",
+                  size: hero ? "lg" : "md",
+                  className: `pointer-events-none min-w-40 flex-1 tabular-nums sm:flex-none ${hero ? "rounded-2xl" : ""}`,
+                })}
+              >
+                <Loader2 className="size-4 animate-spin" />
+                <span>{pct}%</span>
+              </div>
             ) : (
-              <>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size={hero ? "lg" : "md"}
-                  className={`min-w-[164px] flex-1 shrink-0 sm:flex-none ${hero ? "min-h-14 rounded-2xl px-6" : ""}`}
-                  disabled={!url.trim()}
-                >
-                  <Play className="size-4" />
-                  <span>{isSwitchingLink ? "Tải bài này" : "Xem thuyết minh"}</span>
-                </Button>
-                {loading && (
-                  <Button
-                    type="button"
-                    onClick={() => cancelLoad(false)}
-                    className="shrink-0 hover:border-red/40 hover:bg-red-soft hover:text-red-400"
-                    title="Huỷ bài đang tải"
-                  >
-                    <X className="size-4" />
-                    <span>Huỷ</span>
-                  </Button>
-                )}
-              </>
+              <Button
+                type="submit"
+                variant="primary"
+                size={hero ? "lg" : "md"}
+                className={`min-w-40 flex-1 sm:flex-none ${hero ? "rounded-2xl" : ""}`}
+                disabled={!url.trim()}
+              >
+                <Play className="size-4" />
+                <span>{isSwitchingLink ? "Tải bài này" : "Xem thuyết minh"}</span>
+              </Button>
+            )}
+            {loading && (
+              <Button
+                type="button"
+                size={hero ? "lg" : "md"}
+                onClick={() => cancelLoad(isLoadingCurrent)}
+                className={`shrink-0 hover:text-red-400 ${hero ? "rounded-2xl" : ""}`}
+                aria-label="Huỷ bài đang tải"
+              >
+                <X className="size-4" />
+                <span className="max-sm:hidden">Huỷ</span>
+              </Button>
             )}
           </div>
         </div>
 
-        {/* Hàng 2: Chọn giọng dạng pill gọn gàng + gợi ý ngắn (ẩn khi player đã mở vì trên thanh player đã có chọn giọng) */}
-        {hero && (
-          <div className="flex flex-col items-center gap-3">
-            <div className="flex flex-wrap items-center justify-center gap-2" role="radiogroup" aria-label="Chọn giọng thuyết minh">
-              <span className="mr-1 text-sm font-medium text-muted">Giọng đọc:</span>
-              {VOICE_PILLS.map((v) => {
-                const active = voiceId === v.id;
-                return (
-                  <button
-                    key={v.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={active}
-                    onClick={() => setVoiceId(v.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-sm font-semibold transition ${active
-                      ? "border-sec bg-sec-soft text-sec-text"
-                      : "border-line bg-card-2/50 text-muted hover:border-line-strong hover:text-foreground"
-                      }`}
-                  >
-                    <span>{v.name}</span>
-                    <span className={`text-xs font-normal ${active ? "text-sec-text/80" : "text-muted/80"}`}>
-                      {v.tag}
-                    </span>
-                  </button>
-                );
-              })}
+        {loading && prep && (
+          <div className="flex flex-col gap-1.5">
+            <div className="h-1 w-full overflow-hidden rounded-full bg-card-2">
+              <div
+                className="h-full rounded-full bg-sec transition-[width] duration-300 ease-out"
+                style={{ width: `${Math.max(6, pct)}%` }}
+              />
             </div>
-            <span className="text-xs text-muted">
-              Dán link là tự động mở · Hỗ trợ nhiều ngôn ngữ
-            </span>
+            <p className="text-xs text-muted">{statusText} Video sẽ tự mở khi sẵn sàng.</p>
           </div>
         )}
 
-        {/* Khung chờ gọn đẹp, không lộ quy trình kỹ thuật phía sau */}
-        {loading && prep && (
-          <div className="flex flex-col gap-3 rounded-xl border border-sec/25 bg-card-2/60 p-3.5 sm:flex-row sm:items-center sm:gap-4">
-            {loadingVideoId && (
-              <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-lg bg-black sm:w-36">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={`https://i.ytimg.com/vi/${loadingVideoId}/mqdefault.jpg`}
-                  alt=""
-                  className="size-full object-cover opacity-85"
-                />
-                <div className="absolute inset-0 flex items-center justify-center bg-black/25">
-                  <span className="flex size-8 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur-xs">
-                    <Loader2 className="size-4 animate-spin" />
-                  </span>
-                </div>
-              </div>
-            )}
-
-            <div className="flex min-w-0 flex-1 flex-col gap-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="inline-flex min-w-0 items-center gap-2 text-xs font-semibold text-foreground sm:text-sm">
-                  <span className="size-2 shrink-0 animate-pulse rounded-full bg-sec" />
-                  <span className="truncate">{statusText}</span>
-                </span>
-                <span className="shrink-0 font-mono text-xs font-bold text-sec-text tabular-nums sm:text-sm">
-                  {pct}%
-                </span>
-              </div>
-
-              <div className="h-2 w-full overflow-hidden rounded-full bg-card">
-                <div
-                  className="h-full rounded-full bg-sec transition-[width] duration-300 ease-out"
-                  style={{ width: `${Math.max(6, pct)}%` }}
-                />
-              </div>
-
-              <div className="flex items-center justify-between gap-3 text-xs text-muted">
-                <span>Video sẽ tự mở ngay khi sẵn sàng</span>
+        {hero && !loading && (
+          <div className="flex items-center justify-center gap-1 text-sm" role="radiogroup" aria-label="Giọng thuyết minh">
+            <span className="mr-1 text-muted">Giọng</span>
+            {VOICE_PILLS.map((v) => {
+              const active = voiceId === v.id;
+              return (
                 <button
+                  key={v.id}
                   type="button"
-                  onClick={() => cancelLoad(true)}
-                  className="shrink-0 font-medium text-muted underline-offset-2 transition hover:text-red-400 hover:underline"
+                  role="radio"
+                  aria-checked={active}
+                  title={v.tag}
+                  onClick={() => setVoiceId(v.id)}
+                  className={`rounded-full px-3 py-1 font-semibold transition ${active ? "bg-sec-soft text-sec-text" : "text-muted hover:text-foreground"}`}
                 >
-                  Huỷ &amp; dán link khác
+                  {v.name}
                 </button>
-              </div>
-            </div>
+              );
+            })}
           </div>
         )}
 
@@ -927,27 +842,52 @@ export default function YouTubeDubClient({
         </section>
       )}
 
-      {/* Kênh YouTube & danh sách video mới nhất */}
+      {/* Xem gần đây */}
+      {recent.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-sm font-bold text-foreground sm:text-base">Xem gần đây</h2>
+          <VideoGrid>
+            {recent.map((r) => (
+              <VideoCard
+                key={r.videoId}
+                id={r.videoId}
+                title={r.title}
+                state={videoState(r.videoId)}
+                onOpen={() => openQuick(r.videoId)}
+                onRemove={() => removeRecent(r.videoId)}
+              />
+            ))}
+          </VideoGrid>
+        </section>
+      )}
+
+      {/* Kênh YouTube: hàng chip chọn kênh + video mới nhất */}
       {displayedChannels.length > 0 && (
-        <section ref={chSectionRef} id="dub-channels" className="flex flex-col gap-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-bold text-foreground sm:text-base">Kênh YouTube</h2>
-              <p className="text-xs text-muted">
-                Chọn kênh để xem {CHANNEL_VIDEO_LIMIT} video mới nhất · Bấm vào video là phát thuyết minh
-              </p>
+        <section ref={chSectionRef} id="dub-channels" className="flex scroll-mt-20 flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-foreground sm:text-base">Kênh YouTube</h2>
+            <div className="flex items-center gap-1">
+              {activeChannel && (
+                <IconButton
+                  disabled={isLoadingCh}
+                  onClick={() => void fetchChannelVideos(activeChannel, true)}
+                  aria-label="Làm mới video của kênh"
+                  title="Làm mới"
+                >
+                  <RefreshCw className={`size-4 ${isLoadingCh ? "animate-spin" : ""}`} />
+                </IconButton>
+              )}
+              {isAdmin && (
+                <ButtonLink href="/admin/channels" size="sm" variant="ghost">
+                  <Tv className="size-3.5" />
+                  <span>Quản lý</span>
+                </ButtonLink>
+              )}
             </div>
-            {isAdmin && (
-              <ButtonLink href="/admin/channels" size="sm">
-                <Tv className="size-3.5" />
-                <span>Quản lý kênh</span>
-              </ButtonLink>
-            )}
           </div>
 
-          {/* Lưới chọn kênh: ô đều nhau (ảnh · tên · @handle) */}
           <div
-            className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+            className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]"
             role="tablist"
             aria-label="Chọn kênh YouTube"
           >
@@ -957,9 +897,9 @@ export default function YouTubeDubClient({
               return (
                 <div
                   key={ch.key}
-                  className={`relative flex min-w-0 items-center rounded-xl border transition ${active
-                    ? "border-sec bg-sec-soft ring-1 ring-sec/30"
-                    : "border-line bg-card hover:border-line-strong hover:bg-card-2/60"
+                  className={`flex shrink-0 items-center rounded-full border transition ${active
+                    ? "border-sec bg-sec-soft text-sec-text"
+                    : "border-line text-muted hover:border-line-strong hover:text-foreground"
                     }`}
                 >
                   <button
@@ -967,30 +907,18 @@ export default function YouTubeDubClient({
                     role="tab"
                     aria-selected={active}
                     onClick={() => setActiveChannelKey(ch.key)}
-                    className={`flex min-h-12 min-w-0 flex-1 items-center gap-2.5 px-2.5 py-2 text-left ${isCustom ? "pr-9" : ""}`}
+                    title={ch.handle ? prettyHandle(ch.handle) : ch.title}
+                    className={`flex items-center gap-2 py-1 pl-1 text-sm font-semibold whitespace-nowrap ${isCustom ? "pr-1" : "pr-3.5"}`}
                   >
                     {ch.avatar ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={ch.avatar}
-                        alt=""
-                        className="size-8 shrink-0 rounded-full border border-line bg-card-2 object-cover"
-                      />
+                      <img src={ch.avatar} alt="" className="size-7 rounded-full bg-card-2 object-cover" />
                     ) : (
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-card-2 text-muted">
-                        <Tv className="size-4" aria-hidden />
+                      <span className="flex size-7 items-center justify-center rounded-full bg-card-2">
+                        <Tv className="size-3.5" aria-hidden />
                       </span>
                     )}
-                    <span className="flex min-w-0 flex-col">
-                      <span className={`truncate text-[13px] leading-tight font-semibold ${active ? "text-sec-text" : "text-foreground"}`}>
-                        {ch.title}
-                      </span>
-                      {ch.handle && (
-                        <span className={`truncate text-xs leading-tight ${active ? "text-sec-text/80" : "text-muted"}`}>
-                          {prettyHandle(ch.handle)}
-                        </span>
-                      )}
-                    </span>
+                    <span className="max-w-44 truncate">{ch.title}</span>
                   </button>
                   {isCustom && (
                     <button
@@ -999,9 +927,8 @@ export default function YouTubeDubClient({
                         setCustomChannel(null);
                         setActiveChannelKey(sortedChannels[0]?.key ?? null);
                       }}
-                      title="Đóng kênh vừa dán"
                       aria-label="Đóng kênh vừa dán"
-                      className="absolute top-1/2 right-1.5 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-muted transition hover:bg-card-2 hover:text-foreground"
+                      className="mr-1 flex size-6 items-center justify-center rounded-full transition hover:bg-card-2"
                     >
                       <X className="size-3.5" />
                     </button>
@@ -1011,286 +938,140 @@ export default function YouTubeDubClient({
             })}
           </div>
 
-          {/* Thông tin kênh đang chọn + nút làm mới */}
-          {activeChannel && (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line/70 bg-card-2/40 px-3.5 py-2.5">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  {activeChannel.avatar ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={activeChannel.avatar}
-                      alt=""
-                      className="size-8 shrink-0 rounded-full border border-line bg-card object-cover"
-                    />
-                  ) : (
-                    <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-line bg-card text-muted">
-                      <Tv className="size-4" aria-hidden />
-                    </span>
-                  )}
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-bold text-foreground sm:text-sm">{activeChannel.title}</p>
-                    <p className="text-xs text-muted">
-                      {isLoadingCh && !activeVideos
-                        ? "Đang tải danh sách video mới nhất…"
-                        : activeVideos
-                          ? `${activeVideos.length} video mới nhất`
-                          : "Chưa tải danh sách video"}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    type="button"
-                    disabled={isLoadingCh}
-                    onClick={() => void fetchChannelVideos(activeChannel, true)}
-                    size="sm"
-                    title="Lấy lại video mới nhất từ YouTube"
-                  >
-                    <RefreshCw className={`size-3.5 ${isLoadingCh ? "animate-spin" : ""}`} />
-                    <span>Làm mới</span>
-                  </Button>
-                  {activeChannel.url && (
-                    <a
-                      href={activeChannel.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className={buttonVariants({ size: "sm" })}
-                      title="Mở kênh trên YouTube"
-                    >
-                      <ExternalLink className="size-3.5" />
-                      <span className="max-sm:hidden">YouTube</span>
-                    </a>
-                  )}
-                </div>
-              </div>
-
-              {channelErr && !activeVideos && (
-                <div role="alert" className="alert alert-err flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
-                  <span className="inline-flex items-center gap-2">
-                    <TriangleAlert className="size-4 shrink-0" />
-                    <span>{channelErr}</span>
-                  </span>
-                  <Button
-                    type="button"
-                    onClick={() => void fetchChannelVideos(activeChannel, false)}
-                    size="sm"
-                    className="shrink-0"
-                  >
-                    Thử lại
-                  </Button>
-                </div>
-              )}
-
-              {isLoadingCh && !activeVideos ? (
-                <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4" aria-hidden>
-                  {Array.from({ length: 8 }).map((_, i) => (
-                    <div key={i} className="card overflow-hidden p-0">
-                      <div className="aspect-video w-full animate-pulse bg-card-2" />
-                      <div className="space-y-2 p-2.5 sm:p-3">
-                        <div className="h-3.5 w-full animate-pulse rounded bg-card-2" />
-                        <div className="h-3.5 w-2/3 animate-pulse rounded bg-card-2" />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : activeVideos && activeVideos.length > 0 ? (
-                <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
-                  {activeVideos.map((v) => {
-                    const isPlayingThis = session?.videoId === v.id;
-                    const isLoadingThis = loadingVideoId === v.id;
-                    const dur = fmtDuration(v.duration);
-                    return (
-                      <button
-                        key={v.id}
-                        type="button"
-                        onClick={() => openQuick(v.id)}
-                        className={`group card card-link flex flex-col overflow-hidden p-0 text-left ${isPlayingThis || isLoadingThis ? "ring-2 ring-sec" : ""
-                          }`}
-                      >
-                        <div className="relative aspect-video w-full overflow-hidden bg-card-2">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={`https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`}
-                            alt=""
-                            loading="lazy"
-                            className="size-full object-cover transition duration-300 group-hover:scale-[1.03]"
-                          />
-                          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 transition group-hover:bg-black/25">
-                            <span className="flex size-9 items-center justify-center rounded-full bg-black/70 text-white opacity-0 transition group-hover:opacity-100">
-                              <Play className="size-4 translate-x-0.5" />
-                            </span>
-                          </div>
-                          {dur && (
-                            <span className="absolute right-1.5 bottom-1.5 rounded bg-black/75 px-1.5 py-0.5 font-mono text-xs font-semibold text-white tabular-nums">
-                              {dur}
-                            </span>
-                          )}
-                          {(isLoadingThis || isPlayingThis) && (
-                            <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-md bg-sec px-1.5 py-0.5 text-xs font-semibold text-on-sec shadow-xs">
-                              {isLoadingThis ? (
-                                <>
-                                  <Loader2 className="size-3 animate-spin" />
-                                  Đang tải
-                                </>
-                              ) : (
-                                <>
-                                  <Play className="size-2.5 fill-current" />
-                                  Đang phát
-                                </>
-                              )}
-                            </span>
-                          )}
-                        </div>
-                        <div
-                          className="line-clamp-2 p-2.5 text-xs leading-snug font-semibold text-foreground group-hover:text-sec-text sm:p-3 sm:text-sm"
-                          title={v.title}
-                        >
-                          {v.title}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : activeVideos ? (
-                <div className="card empty py-8 text-xs text-muted">
-                  Kênh này chưa có video công khai nào.
-                </div>
-              ) : null}
-            </>
+          {activeChannel && channelErr && !activeVideos && (
+            <div role="alert" className="alert alert-err flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+              <span className="inline-flex items-center gap-2">
+                <TriangleAlert className="size-4 shrink-0" />
+                <span>{channelErr}</span>
+              </span>
+              <Button type="button" onClick={() => void fetchChannelVideos(activeChannel, false)} size="sm">
+                Thử lại
+              </Button>
+            </div>
           )}
-        </section>
-      )}
 
-      {/* Giới thiệu ngắn khi chưa mở video nào và chưa có kênh */}
-      {!session && !loading && displayedChannels.length === 0 && (
-        <section aria-label="Điểm nổi bật" className="grid gap-3 sm:grid-cols-3">
-          <div className="card flex items-start gap-3 p-4">
-            <span className="icon-bubble tint-sec size-9 shrink-0">
-              <Globe className="size-4" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-foreground">Hỗ trợ nhiều ngôn ngữ</p>
-              <p className="mt-0.5 text-xs leading-relaxed text-muted">
-                Xem video tiếng Đức, Anh, Nhật, Hàn… tự động chuyển sang giọng thuyết minh tiếng Việt tự nhiên.
-              </p>
-            </div>
-          </div>
-          <div className="card flex items-start gap-3 p-4">
-            <span className="icon-bubble tint-sec size-9 shrink-0">
-              <Headphones className="size-4" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-foreground">Đồng bộ &amp; tuỳ chỉnh dễ dàng</p>
-              <p className="mt-0.5 text-xs leading-relaxed text-muted">
-                Chỉnh riêng âm lượng gốc và giọng tiếng Việt, tua thoải mái, xem lời thoại song song.
-              </p>
-            </div>
-          </div>
-          <div className="card flex items-start gap-3 p-4">
-            <span className="icon-bubble tint-sec size-9 shrink-0">
-              <Sparkles className="size-4" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-foreground">Mở nhanh, xem liền mạch</p>
-              <p className="mt-0.5 text-xs leading-relaxed text-muted">
-                Dán link là bắt đầu xem gần như tức thì, giọng thuyết minh mượt mà xuyên suốt cả video.
-              </p>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Video đã xem gần đây */}
-      {recent.length > 0 && (
-        <section className="flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-foreground sm:text-base">Đã xem gần đây</h2>
-            <span className="text-xs text-muted">{recent.length} video</span>
-          </div>
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
-            {recent.map((r) => {
-              const isCurrent = session?.videoId === r.videoId || loadingVideoId === r.videoId;
-              return (
-                <div
-                  key={r.videoId}
-                  className={`group card relative flex flex-col overflow-hidden p-0 ${isCurrent ? "ring-1 ring-sec" : ""
-                    }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => openQuick(r.videoId)}
-                    className="flex flex-1 flex-col text-left transition-colors hover:bg-card-2/40"
-                  >
-                    <div className="relative aspect-video w-full overflow-hidden bg-card-2">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={`https://i.ytimg.com/vi/${r.videoId}/mqdefault.jpg`}
-                        alt=""
-                        className="size-full object-cover transition duration-300 group-hover:scale-[1.03]"
-                      />
-                      {loadingVideoId === r.videoId && (
-                        <span className="absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-md bg-black/75 px-1.5 py-0.5 text-xs font-semibold text-white">
-                          <Loader2 className="size-3 animate-spin" />
-                          Đang tải
-                        </span>
-                      )}
-                    </div>
-                    <div className="line-clamp-2 p-2.5 text-xs leading-snug font-semibold text-foreground group-hover:text-sec-text sm:p-3 sm:text-sm">
-                      {r.title}
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => removeRecent(r.videoId)}
-                    title="Xoá khỏi danh sách gần đây"
-                    aria-label="Xoá khỏi danh sách gần đây"
-                    className="absolute top-1.5 right-1.5 flex size-8 items-center justify-center rounded-full bg-black/65 text-white opacity-90 transition hover:bg-black/85 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
-                  >
-                    <X className="size-4" />
-                  </button>
+          {isLoadingCh && !activeVideos ? (
+            <VideoGrid aria-hidden>
+              {Array.from({ length: 8 }).map((_, i) => (
+                <div key={i} className="flex flex-col gap-2">
+                  <div className="aspect-video w-full animate-pulse rounded-xl bg-card-2" />
+                  <div className="h-3.5 w-4/5 animate-pulse rounded bg-card-2" />
                 </div>
-              );
-            })}
-          </div>
+              ))}
+            </VideoGrid>
+          ) : activeVideos && activeVideos.length > 0 ? (
+            <VideoGrid>
+              {activeVideos.map((v) => (
+                <VideoCard
+                  key={v.id}
+                  id={v.id}
+                  title={v.title}
+                  badge={fmtDuration(v.duration)}
+                  state={videoState(v.id)}
+                  onOpen={() => openQuick(v.id)}
+                />
+              ))}
+            </VideoGrid>
+          ) : activeVideos ? (
+            <p className="py-6 text-center text-sm text-muted">Kênh này chưa có video công khai nào.</p>
+          ) : null}
         </section>
       )}
 
-      {/* Video gợi ý thử nhanh */}
-      {suggestions.length > 0 && (
+      {/* Gợi ý nghe thử: chỉ khi chưa có gì khác để chọn */}
+      {suggestions.length > 0 && recent.length === 0 && displayedChannels.length === 0 && (
         <section className="flex flex-col gap-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-foreground sm:text-base">Thử xem nhanh</h2>
-            <span className="text-xs text-muted">Bấm 1 chạm để nghe thử thuyết minh</span>
-          </div>
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+          <h2 className="text-sm font-bold text-foreground sm:text-base">Nghe thử</h2>
+          <VideoGrid>
             {suggestions.map((item) => (
-              <button
+              <VideoCard
                 key={item.videoId}
-                type="button"
-                onClick={() => openQuick(item.videoId)}
-                className="group card card-link flex flex-col overflow-hidden p-0 text-left"
-              >
-                <div className="relative aspect-video w-full overflow-hidden bg-card-2">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={`https://i.ytimg.com/vi/${item.videoId}/mqdefault.jpg`}
-                    alt=""
-                    className="size-full object-cover transition duration-300 group-hover:scale-[1.03]"
-                  />
-                  {item.meta && (
-                    <span className="absolute top-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 text-xs font-semibold text-white">
-                      {item.meta}
-                    </span>
-                  )}
-                </div>
-                <div className="line-clamp-2 p-2.5 text-xs leading-snug font-semibold text-foreground group-hover:text-sec-text sm:p-3 sm:text-sm">
-                  {item.title}
-                </div>
-              </button>
+                id={item.videoId}
+                title={item.title}
+                badge={item.meta}
+                state={videoState(item.videoId)}
+                onOpen={() => openQuick(item.videoId)}
+              />
             ))}
-          </div>
+          </VideoGrid>
         </section>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Cache Components giữ trang cũ (ẩn bằng <Activity>) khi chuyển tab → quay lại vẫn thấy video lần trước.
+ * Key theo bfcacheId: mỗi lần bấm link vào trang là trạng thái mới; Back/Forward vẫn giữ video đang xem.
+ */
+export default function YouTubeDubClient(props: YouTubeDubClientProps) {
+  const { bfcacheId } = useRouter();
+  return <YouTubeDubClientInner key={bfcacheId} {...props} />;
+}
+
+type VideoCardState = "loading" | "playing" | null;
+
+function VideoGrid({ children, ...rest }: { children: React.ReactNode; "aria-hidden"?: boolean }) {
+  return (
+    <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-x-4 md:grid-cols-4" {...rest}>
+      {children}
+    </div>
+  );
+}
+
+function VideoCard({
+  id,
+  title,
+  badge,
+  state,
+  onOpen,
+  onRemove,
+}: {
+  id: string;
+  title: string;
+  badge?: string;
+  state: VideoCardState;
+  onOpen: () => void;
+  onRemove?: () => void;
+}) {
+  return (
+    <div className="group relative flex min-w-0 flex-col gap-2">
+      <button type="button" onClick={onOpen} className="flex flex-col gap-2 text-left" title={title}>
+        <div
+          className={`relative aspect-video w-full overflow-hidden rounded-xl bg-card-2 ${state ? "ring-2 ring-sec ring-offset-2 ring-offset-background" : ""}`}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={`https://i.ytimg.com/vi/${id}/mqdefault.jpg`}
+            alt=""
+            loading="lazy"
+            className="size-full object-cover transition duration-300 group-hover:scale-[1.03]"
+          />
+          {state ? (
+            <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1 rounded-md bg-sec px-1.5 py-0.5 text-xs font-semibold text-on-sec">
+              {state === "loading" ? <Loader2 className="size-3 animate-spin" /> : <Play className="size-2.5 fill-current" />}
+              {state === "loading" ? "Đang tải" : "Đang phát"}
+            </span>
+          ) : null}
+          {badge && (
+            <span className="absolute right-1.5 bottom-1.5 rounded bg-black/75 px-1.5 py-0.5 font-mono text-xs font-semibold text-white tabular-nums">
+              {badge}
+            </span>
+          )}
+        </div>
+        <span className="line-clamp-2 text-xs leading-snug font-semibold text-foreground group-hover:text-sec-text sm:text-sm">
+          {title}
+        </span>
+      </button>
+      {onRemove && (
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label="Xoá khỏi danh sách gần đây"
+          className="absolute top-1.5 right-1.5 flex size-7 items-center justify-center rounded-full bg-black/65 text-white transition hover:bg-black/85 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+        >
+          <X className="size-3.5" />
+        </button>
       )}
     </div>
   );

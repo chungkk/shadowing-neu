@@ -64,7 +64,7 @@ export default function ThuyetMinhPage() {
         sec="dub"
         icon={ChristmasChannelIcon}
         title="Xem YouTube thuyết minh tiếng Việt"
-        sub="Dán link video YouTube bất kỳ — hệ thống tự dịch sang tiếng Việt và đọc thuyết minh song song trực tiếp trên trình duyệt."
+        sub="Dán link YouTube bất kỳ ngôn ngữ — tự dịch và đọc thuyết minh tiếng Việt."
       />
 
       <Suspense fallback={<ListSkeleton />}>
