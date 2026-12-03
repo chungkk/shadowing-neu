@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Car, Check, Database, Star, Trash2 } from "lucide-react";
+import { Car, Check, ChevronDown, Database, Star, Trash2 } from "lucide-react";
 import { Row } from "@/components/SettingsForms";
 import { setLicenseClass } from "@/app/(app)/lai-xe/actions";
 import { clientApi } from "@/lib/client-api";
@@ -11,32 +11,127 @@ import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/Button";
 
-/** Chọn hạng bằng dạng danh sách thả xuống (trang Cài đặt) */
+/** Chọn hạng bằng dạng nút + bảng chọn thả xuống theo nhóm xe (trang Cài đặt) */
 export function ClassSelect({ groups, current, compact }: { groups: { title: string; classes: ClassOption[] }[]; current: string; compact?: boolean }) {
   const [pending, start] = useTransition();
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState(current);
+  const [active, setActive] = useState(current);
+  const box = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const all = groups.flatMap((g) => g.classes);
+  const value = pending ? picked : current;
+  const sel = all.find((c) => c.id === value);
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener("pointerdown", away);
+    list.current?.focus();
+    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
+
+  useEffect(() => {
+    if (open) document.getElementById(`${id}-${active}`)?.scrollIntoView({ block: "nearest" });
+  }, [open, active, id]);
+
+  const toggle = () => {
+    setActive(value);
+    setOpen((o) => !o);
+  };
+  const choose = (v: string) => {
+    setOpen(false);
+    box.current?.querySelector("button")?.focus();
+    if (v === value) return;
+    setPicked(v);
+    start(() => setLicenseClass(v));
+  };
+  const onKey = (e: React.KeyboardEvent) => {
+    const i = all.findIndex((c) => c.id === active);
+    const go = (j: number) => setActive(all[(j + all.length) % all.length].id);
+    if (e.key === "ArrowDown") go(i + 1);
+    else if (e.key === "ArrowUp") go(i - 1);
+    else if (e.key === "Home") go(0);
+    else if (e.key === "End") go(all.length - 1);
+    else if (e.key === "Enter" || e.key === " ") choose(active);
+    else if (e.key === "Escape" || e.key === "Tab") {
+      setOpen(false);
+      if (e.key === "Escape") box.current?.querySelector("button")?.focus();
+      return;
+    } else return;
+    e.preventDefault();
+  };
+
   return (
-    <label className={`field w-full ${compact ? "sm:w-56" : "max-w-sm"}`}>
-      <span className={compact ? "sr-only" : undefined}>Hạng bằng</span>
-      <select
-        value={current}
+    <div ref={box} className={`relative w-full ${compact ? "sm:w-64" : "max-w-sm"}`}>
+      {!compact && <span className="mb-1.5 block text-sm font-medium">Hạng bằng</span>}
+      <button
+        type="button"
         disabled={pending}
-        onChange={(e) => {
-          const v = e.target.value;
-          start(() => setLicenseClass(v));
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={compact ? `Hạng bằng: ${sel ? `${sel.id} · ${sel.vi}` : value}` : undefined}
+        onClick={toggle}
+        onKeyDown={(e) => {
+          if (!open && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+            e.preventDefault();
+            toggle();
+          }
         }}
-        className="min-h-11 w-full min-w-0 font-bold"
+        className={`flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-[var(--radius)] border bg-card py-1.5 pr-2.5 pl-1.5 text-left transition-[border-color,box-shadow] outline-none hover:border-line-strong focus-visible:border-accent focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_16%,transparent)] disabled:cursor-wait ${open ? "border-accent shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_16%,transparent)]" : "border-border"}`}
       >
-        {groups.map((g) => (
-          <optgroup key={g.title} label={g.title}>
-            {g.classes.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.id} · {c.vi}
-              </option>
+        <span className="icon-bubble h-8 min-w-8 rounded-lg bg-accent px-1 font-display text-sm font-extrabold text-on-accent">{value}</span>
+        <span className="min-w-0 flex-1 truncate text-sm font-bold">{pending ? "Đang đổi…" : (sel?.vi ?? "Chọn hạng")}</span>
+        <ChevronDown className={`size-4 shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+      </button>
+      {open && (
+        <div className={`absolute top-full z-50 w-[22rem] max-w-[calc(100vw-1.5rem)] pt-1.5 ${compact ? "right-0" : "left-0"}`}>
+          <div
+            ref={list}
+            role="listbox"
+            tabIndex={-1}
+            aria-label="Hạng bằng"
+            aria-activedescendant={`${id}-${active}`}
+            onKeyDown={onKey}
+            className="popover max-h-[min(70vh,30rem)] overflow-y-auto outline-none"
+          >
+            {groups.map((g, gi) => (
+              <div key={g.title} role="group" aria-label={g.title}>
+                {gi > 0 && <div className="menu-sep" />}
+                <p className="menu-label" aria-hidden>
+                  {g.title}
+                </p>
+                {g.classes.map((c) => {
+                  const on = c.id === value;
+                  return (
+                    <div
+                      key={c.id}
+                      id={`${id}-${c.id}`}
+                      role="option"
+                      aria-selected={on}
+                      onClick={() => choose(c.id)}
+                      onPointerMove={() => setActive(c.id)}
+                      className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 transition-colors ${on ? "bg-accent-soft" : ""} ${c.id === active && !on ? "bg-card-2" : ""} ${c.id === active && on ? "shadow-[inset_0_0_0_1px_var(--accent)]" : ""}`}
+                    >
+                      <span className={`icon-bubble h-8 min-w-9 rounded-lg px-1 font-display text-sm font-extrabold ${on ? "bg-accent text-on-accent" : "tint-muted"}`}>{c.id}</span>
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className={`truncate text-sm font-bold ${on ? "text-accent-text" : ""}`}>{c.vi}</span>
+                        <span className="text-xs text-muted tabular-nums">
+                          {c.count.toLocaleString("vi-VN")} câu · thi {c.exam}
+                        </span>
+                      </span>
+                      {on && <Check className="size-4 shrink-0 text-accent-text" aria-hidden />}
+                    </div>
+                  );
+                })}
+              </div>
             ))}
-          </optgroup>
-        ))}
-      </select>
-    </label>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
