@@ -1,13 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, type Href } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { Image } from "expo-image";
-import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
-import * as ImagePicker from "expo-image-picker";
 import Constants from "expo-constants";
 import {
-  ActionSheetIOS,
-  ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   LayoutAnimation,
@@ -21,21 +16,14 @@ import {
 } from "react-native";
 import { DISPLAY, Text } from "@/components/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Button, ErrorText, Input, Segmented, styles } from "@/components/ui";
+import { Segmented, styles } from "@/components/ui";
 import { AuthForm } from "@/components/AuthForm";
+import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { ICON, Row, Section } from "@/components/SettingsList";
-import {
-  api,
-  API_URL,
-  avatarSource,
-  fileForm,
-  type Stats,
-  type User,
-} from "@/lib/api";
-import { confirmDestructive, notice, showError } from "@/lib/dialogs";
+import { api, API_URL, type Stats, type User } from "@/lib/api";
 import { BrandBar } from "@/components/Brand";
 import { useSwitchTheme } from "@/components/ThemeRoot";
-import { purgeAccountLocalData, useAuth } from "@/lib/auth";
+import { useAuth } from "@/lib/auth";
 import { useDueCount } from "@/lib/due";
 import { openLegal } from "@/lib/legal";
 import { C, STICKER, useScheme, useThemePref } from "@/lib/theme";
@@ -51,179 +39,6 @@ import {
   syncDailyReminder,
   type DailyPrefs,
 } from "@/lib/reminders";
-
-const initials = (name: string) =>
-  name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? "")
-    .join("") || "?";
-
-/** "2026-10-19 08:00:00" (UTC) → "tháng 10 năm 2026" / "October 2026" / "Oktober 2026" */
-const monthYear = (createdAt: string, lang: string) => {
-  const d = new Date(createdAt.replace(" ", "T") + "Z");
-  return isNaN(+d)
-    ? createdAt.slice(0, 10)
-    : d.toLocaleDateString(lang, { month: "long", year: "numeric" });
-};
-
-const AVATAR_SIZE = 400; // cạnh ảnh đại diện gửi lên server (px) — đủ nét cho màn Retina, chỉ ~50 KB
-
-/** Ảnh đại diện (chữ cái đầu tên khi chưa có ảnh) — chạm để chọn ảnh từ thư viện / xoá ảnh */
-function Avatar({ user }: { user: User }) {
-  const { t } = useI18n();
-  const { setUser } = useAuth();
-  const [busy, setBusy] = useState(false);
-
-  const upload = async () => {
-    try {
-      const isPad = Platform.OS === "ios" && Platform.isPad;
-      const picked = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        allowsEditing: !isPad,
-        aspect: [1, 1],
-        quality: 1,
-      });
-      if (picked.canceled || !picked.assets[0]) return;
-      setBusy(true);
-      const asset = picked.assets[0];
-      // Cắt vuông (trên iPad tự crop chính giữa để tránh lỗi popover cropper của UIKit) → thu nhỏ → JPEG
-      let chain = ImageManipulator.manipulate(asset.uri);
-      if (isPad && asset.width && asset.height && asset.width !== asset.height) {
-        const side = Math.min(asset.width, asset.height);
-        chain = chain.crop({
-          originX: Math.floor((asset.width - side) / 2),
-          originY: Math.floor((asset.height - side) / 2),
-          width: side,
-          height: side,
-        });
-      }
-      const img = await chain
-        .resize({ width: AVATAR_SIZE, height: AVATAR_SIZE })
-        .renderAsync();
-      const out = await img.saveAsync({
-        compress: 0.8,
-        format: SaveFormat.JPEG,
-      });
-      const r = await api<{ user: User }>("/me/avatar", {
-        method: "POST",
-        body: fileForm(out.uri),
-      });
-      setUser(r.user);
-    } catch (e) {
-      showError(e, t("acc.avatarFailed"));
-    } finally {
-      setBusy(false);
-    }
-  };
-  const remove = () =>
-    confirmDestructive(
-      t("acc.avatarRemoveConfirm"),
-      t("acc.avatarRemoveBody"),
-      t("acc.avatarRemove"),
-      async () => {
-        setBusy(true);
-        try {
-          setUser(
-            (await api<{ user: User }>("/me/avatar", { method: "DELETE" }))
-              .user,
-          );
-        } catch (e) {
-          showError(e);
-        } finally {
-          setBusy(false);
-        }
-      },
-    );
-  const menu = () => {
-    if (busy) return;
-    if (!user.avatarUrl) return upload();
-    if (Platform.OS !== "ios") {
-      Alert.alert(t("acc.avatarChange"), undefined, [
-        { text: t("cancel"), style: "cancel" },
-        { text: t("acc.avatarRemove"), style: "destructive", onPress: remove },
-        { text: t("acc.avatarPick"), onPress: upload },
-      ]);
-      return;
-    }
-    ActionSheetIOS.showActionSheetWithOptions(
-      {
-        options: [t("acc.avatarPick"), t("acc.avatarRemove"), t("cancel")],
-        destructiveButtonIndex: 1,
-        cancelButtonIndex: 2,
-      },
-      (i) => (i === 0 ? upload() : i === 1 ? remove() : undefined),
-    );
-  };
-
-  return (
-    <Pressable
-      onPress={menu}
-      accessibilityRole="button"
-      accessibilityLabel={t("acc.avatarChange")}
-    >
-      <View
-        style={{
-          width: 72,
-          height: 72,
-          borderRadius: 36,
-          backgroundColor: C.accentDark,
-          borderWidth: 3,
-          borderColor: C.accentSoft,
-          alignItems: "center",
-          justifyContent: "center",
-          overflow: "hidden",
-        }}
-      >
-        {user.avatarUrl ? (
-          <Image
-            source={avatarSource(user.avatarUrl)}
-            alt=""
-            style={{ width: "100%", height: "100%" }}
-            contentFit="cover"
-            transition={150}
-          />
-        ) : (
-          <Text style={{ color: "#fff", fontSize: 26, fontWeight: "800" }}>
-            {initials(user.name)}
-          </Text>
-        )}
-        {busy && (
-          <View
-            style={{
-              position: "absolute",
-              inset: 0,
-              backgroundColor: "rgba(0,0,0,0.45)",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <ActivityIndicator color="#fff" />
-          </View>
-        )}
-      </View>
-      {/* Huy hiệu máy ảnh: báo ảnh đại diện đổi được */}
-      <View
-        style={{
-          position: "absolute",
-          right: -2,
-          bottom: -2,
-          width: 26,
-          height: 26,
-          borderRadius: 13,
-          backgroundColor: C.card2,
-          borderWidth: 2,
-          borderColor: C.card,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <SymbolView name="camera.fill" size={11} tintColor={C.text} />
-      </View>
-    </Pressable>
-  );
-}
 
 /** Một ô số liệu trong thẻ hồ sơ */
 function Tile({
@@ -259,113 +74,80 @@ function Tile({
   );
 }
 
-/** Thẻ đầu trang: ảnh · tên · email · vai trò — bên dưới là số liệu học tập (chạm → màn Thống kê) */
-function ProfileCard({
-  user,
-  stats,
-}: {
-  user: User;
-  stats: Pick<Stats, "streak" | "dueToday" | "mastery"> | null;
-}) {
-  const { t, lang } = useI18n();
-  const words =
-    stats && Object.values(stats.mastery).reduce((a, b) => a + b, 0); // như web: không tính câu ⭐
-  const num = (n: number | null | undefined) =>
-    n === null || n === undefined ? "—" : String(n);
+/** Thẻ hồ sơ: ảnh · tên · email (chạm → Tài khoản) + số liệu học tập (chạm → Thống kê) */
+function ProfileCard({ user }: { user: User }) {
+  const { t } = useI18n();
+  const [stats, setStats] = useState<Pick<Stats, "streak" | "dueToday" | "mastery"> | null>(null);
+
+  // Số từ đã lưu + chuỗi ngày / mục đến hạn: tải lại mỗi lần mở tab
+  useFocusEffect(
+    useCallback(() => {
+      api<Stats>(`/stats?tz=${new Date().getTimezoneOffset()}`).then(setStats, () => {});
+    }, []),
+  );
+
+  const words = stats && Object.values(stats.mastery).reduce((a, b) => a + b, 0); // như web: không tính câu ⭐
+  const num = (n: number | null | undefined) => (n === null || n === undefined ? "—" : String(n));
   return (
     <View style={{ backgroundColor: C.card, borderRadius: 16, ...STICKER, overflow: "hidden" }}>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 14,
-          padding: 16,
-        }}
+      <Pressable
+        onPress={() => router.push("/account" as Href)}
+        accessibilityRole="button"
+        accessibilityLabel={`${user.name}, ${t("acc.manage")}`}
+        style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 14, padding: 14, backgroundColor: pressed ? C.card2 : "transparent" })}
       >
-        <Avatar user={user} />
-        <View style={{ flex: 1, gap: 3 }}>
+        <ProfileAvatar user={user} />
+        <View style={{ flex: 1, gap: 2 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Text
-              style={{ flexShrink: 1, color: C.text, fontFamily: DISPLAY, fontSize: 20, fontWeight: "800", letterSpacing: -0.4 }}
-              numberOfLines={1}
-              accessibilityRole="header"
-            >
+            <Text style={{ flexShrink: 1, color: C.text, fontFamily: DISPLAY, fontSize: 19, fontWeight: "800", letterSpacing: -0.4 }} numberOfLines={1}>
               {user.name}
             </Text>
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 4,
-                backgroundColor: user.role === "admin" ? C.accentSoft : C.card2,
-                borderRadius: 6,
-                paddingHorizontal: 7,
-                paddingVertical: 2,
-              }}
-            >
-              <SymbolView
-                name={user.role === "admin" ? "key.fill" : "graduationcap.fill"}
-                size={11}
-                tintColor={user.role === "admin" ? C.accentText : C.muted}
-              />
-              <Text style={{ color: user.role === "admin" ? C.accentText : C.muted, fontSize: 11, fontWeight: "700" }}>
-                {user.role === "admin" ? t("acc.admin") : t("acc.student")}
-              </Text>
-            </View>
+            {user.role === "admin" && (
+              <View style={{ backgroundColor: C.accentSoft, borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 }}>
+                <Text style={{ color: C.accentText, fontSize: 11, fontWeight: "700" }}>{t("acc.admin")}</Text>
+              </View>
+            )}
           </View>
           <Text style={{ color: C.muted, fontSize: 14 }} numberOfLines={1}>
             {user.email}
           </Text>
-          <Text style={{ color: C.muted, fontSize: 12, marginTop: 2 }} numberOfLines={1}>
-            {t("acc.memberSince", { date: monthYear(user.createdAt, lang) })}
-          </Text>
+          <Text style={{ color: C.accentText, fontSize: 13, fontWeight: "600", marginTop: 2 }}>{t("acc.manage")}</Text>
         </View>
-      </View>
+        <SymbolView name="chevron.right" size={13} tintColor={C.muted} weight="semibold" />
+      </Pressable>
       <Pressable
         onPress={() => router.push("/stats")}
         accessibilityRole="button"
         accessibilityLabel={t("acc.viewStats")}
-        style={({ pressed }) => ({
-          borderTopWidth: 1,
-          borderTopColor: C.line,
-          backgroundColor: pressed ? C.card2 : "transparent",
-        })}
+        style={({ pressed }) => ({ flexDirection: "row", borderTopWidth: 1, borderTopColor: C.line, backgroundColor: pressed ? C.card2 : "transparent" })}
       >
-        <View style={{ flexDirection: "row" }}>
-          <Tile first value={num(words)} label={t("acc.tileWords")} />
-          <Tile value={num(stats?.streak)} label={t("acc.tileStreak")} />
-          <Tile value={num(stats?.dueToday)} label={t("acc.tileDue")} />
-        </View>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 6,
-            paddingVertical: 12,
-            borderTopWidth: 1,
-            borderTopColor: C.line,
-          }}
-        >
-          <SymbolView
-            name="chart.bar.fill"
-            size={13}
-            tintColor={C.accentText}
-          />
-          <Text
-            style={{ color: C.accentText, fontSize: 14, fontWeight: "700" }}
-          >
-            {t("acc.viewStats")}
-          </Text>
-          <SymbolView
-            name="chevron.right"
-            size={11}
-            tintColor={C.accentText}
-            weight="semibold"
-          />
-        </View>
+        <Tile first value={num(words)} label={t("acc.tileWords")} />
+        <Tile value={num(stats?.streak)} label={t("acc.tileStreak")} />
+        <Tile value={num(stats?.dueToday)} label={t("acc.tileDue")} />
       </Pressable>
     </View>
+  );
+}
+
+/** Học tập: từ vựng · thống kê · xếp hạng · hạng bằng + bang LiD */
+function LearningSection({ user }: { user: User | null }) {
+  const { t } = useI18n();
+  const due = useDueCount();
+  return (
+    <Section title={t("acc.learning")}>
+      <Row
+        first
+        icon="book.closed.fill"
+        iconBg={ICON.ok}
+        title={t("tabs.vocab")}
+        value={due ? t("decks.due", { n: due }) : undefined}
+        valueColor={C.amber}
+        onPress={() => router.push("/vocab")}
+      />
+      {user && <Row icon="chart.bar.fill" iconBg={ICON.grape} title={t("acc.viewStats")} onPress={() => router.push("/stats")} />}
+      <Row icon="trophy.fill" iconBg={ICON.gold} title={t("board.title")} onPress={() => router.push("/leaderboard")} />
+      <Row icon="slider.horizontal.3" iconBg={ICON.gem} title={t("acc.learnPrefs")} onPress={() => router.push("/quiz/settings")} />
+    </Section>
   );
 }
 
@@ -512,7 +294,7 @@ function ReminderSettings() {
   );
 }
 
-/** Quyền riêng tư · hỗ trợ (góp ý, báo lỗi, chia sẻ) · pháp lý — giống nhau khi đã / chưa đăng nhập */
+/** Hỗ trợ (góp ý, báo lỗi, chia sẻ, giới thiệu) · quyền riêng tư & pháp lý — giống nhau khi đã / chưa đăng nhập */
 function MoreSections() {
   const { t } = useI18n();
   const share = () =>
@@ -521,17 +303,6 @@ function MoreSections() {
     );
   return (
     <>
-      <Section title={t("set.sectionPrivacy")}>
-        <Row
-          first
-          icon="hand.raised.fill"
-          iconBg={ICON.gem}
-          title={t("set.privacy")}
-          subtitle={t("set.privacySub")}
-          onPress={() => router.push("/privacy")}
-        />
-      </Section>
-
       <Section title={t("set.sectionSupport")}>
         <Row
           first
@@ -559,11 +330,32 @@ function MoreSections() {
           chevron={false}
           onPress={share}
         />
+        <Row
+          icon="questionmark.circle.fill"
+          iconBg={ICON.slate}
+          title={t("legal.support")}
+          external
+          onPress={() => openLegal("support")}
+        />
+        <Row
+          icon="info.circle.fill"
+          iconBg={ICON.slate}
+          title={t("legal.about")}
+          external
+          onPress={() => openLegal("about")}
+        />
       </Section>
 
       <Section title={t("set.sectionLegal")}>
         <Row
           first
+          icon="hand.raised.fill"
+          iconBg={ICON.gem}
+          title={t("set.privacy")}
+          subtitle={t("set.privacySub")}
+          onPress={() => router.push("/privacy")}
+        />
+        <Row
           icon="lock.shield.fill"
           iconBg={ICON.slate}
           title={t("set.privacyPolicy")}
@@ -583,20 +375,6 @@ function MoreSections() {
           title={t("legal.impressum")}
           external
           onPress={() => openLegal("impressum")}
-        />
-        <Row
-          icon="questionmark.circle.fill"
-          iconBg={ICON.slate}
-          title={t("legal.support")}
-          external
-          onPress={() => openLegal("support")}
-        />
-        <Row
-          icon="info.circle.fill"
-          iconBg={ICON.slate}
-          title={t("legal.about")}
-          external
-          onPress={() => openLegal("about")}
         />
       </Section>
     </>
@@ -635,407 +413,8 @@ function Consent() {
   );
 }
 
-type Panel = "profile" | "email" | "password" | "delete" | null;
-
-function Signed({ user }: { user: User }) {
-  const { logout, setUser, setToken } = useAuth();
-  const { t } = useI18n();
-  const [panel, setPanel] = useState<Panel>(null);
-  const [stats, setStats] = useState<Pick<
-    Stats,
-    "streak" | "dueToday" | "mastery"
-  > | null>(null);
-  const [name, setName] = useState(user.name);
-  const [newEmail, setNewEmail] = useState("");
-  const [emailPw, setEmailPw] = useState("");
-  const [emailCode, setEmailCode] = useState("");
-  const [codeSentTo, setCodeSentTo] = useState(""); // khác rỗng = đã gửi mã tới email mới, đang chờ nhập
-  const [emailCooldown, setEmailCooldown] = useState(0);
-  const [current, setCurrent] = useState("");
-  const [next, setNext] = useState("");
-  const [confirmPw, setConfirmPw] = useState("");
-  const [delPw, setDelPw] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");
-  const [err, setErr] = useState("");
-  const hasPassword = user.hasPassword !== false; // tài khoản Google / Apple: chưa có mật khẩu
-
-  useEffect(() => {
-    if (emailCooldown <= 0) return;
-    const id = setTimeout(() => setEmailCooldown((c) => c - 1), 1000);
-    return () => clearTimeout(id);
-  }, [emailCooldown]);
-
-  // Số từ đã lưu + chuỗi ngày / mục đến hạn: tải lại mỗi lần mở tab
-  useFocusEffect(
-    useCallback(() => {
-      api<Stats>(`/stats?tz=${new Date().getTimezoneOffset()}`).then(
-        setStats,
-        () => {},
-      );
-    }, []),
-  );
-
-  const toggle = (p: Panel) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setPanel(panel === p ? null : p);
-    setErr("");
-    setMsg("");
-  };
-
-  const run = async (fn: () => Promise<void>) => {
-    setErr("");
-    setMsg("");
-    setBusy(true);
-    try {
-      await fn();
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const saveProfile = () =>
-    run(async () => {
-      const r = await api<{ user: User }>("/me", {
-        method: "PATCH",
-        body: { name },
-      });
-      setUser(r.user);
-      setMsg(t("acc.saved"));
-    });
-
-  const sendEmailCode = (resend = false) =>
-    run(async () => {
-      const target = codeSentTo || newEmail.trim().toLowerCase();
-      await api("/me/email/code", {
-        method: "POST",
-        body: { email: target, password: emailPw },
-      });
-      setCodeSentTo(target);
-      setEmailCooldown(60);
-      if (resend) setMsg(t("auth.resent"));
-      else setEmailCode("");
-    });
-
-  const confirmEmail = () =>
-    run(async () => {
-      const r = await api<{ user: User }>("/me/email", {
-        method: "POST",
-        body: { email: codeSentTo, code: emailCode },
-      });
-      setUser(r.user);
-      setCodeSentTo("");
-      setNewEmail("");
-      setEmailPw("");
-      setEmailCode("");
-      setEmailCooldown(0);
-      setMsg(t("acc.emailChanged"));
-    });
-
-  const changePassword = () =>
-    run(async () => {
-      if (next !== confirmPw) throw new Error(t("acc.pwMismatch"));
-      const r = await api<{ token: string }>("/me/password", {
-        method: "POST",
-        body: { current, next },
-      });
-      await setToken(r.token);
-      setCurrent("");
-      setNext("");
-      setConfirmPw("");
-      setMsg(hasPassword ? t("acc.pwChanged") : t("acc.pwSet"));
-      setUser({ ...user, hasPassword: true });
-    });
-
-  const confirmLogout = () =>
-    confirmDestructive(
-      t("acc.logoutConfirm"),
-      t("acc.logoutBody"),
-      t("acc.logout"),
-      logout,
-    );
-
-  const logoutOthers = () =>
-    confirmDestructive(
-      t("acc.logoutOthersConfirm"),
-      t("acc.logoutOthersBody"),
-      t("acc.logoutOthers"),
-      async () => {
-        try {
-          const r = await api<{ token: string }>("/me/logout-all", {
-            method: "POST",
-          });
-          await setToken(r.token);
-          notice(t("acc.logoutOthersDone"));
-        } catch (e) {
-          showError(e);
-        }
-      },
-    );
-
-  const deleteAccount = () =>
-    confirmDestructive(
-      t("acc.deleteConfirm"),
-      t("acc.deleteConfirmSub"),
-      t("acc.deleteAction"),
-      () =>
-        run(async () => {
-          const uid = user.id;
-          await api("/me", { method: "DELETE", body: { password: delPw } });
-          await purgeAccountLocalData(uid);
-          await logout();
-        }),
-    );
-
-  const feedback = (
-    <>
-      <ErrorText>{err}</ErrorText>
-      {!!msg && (
-        <Text style={{ color: C.accentText, fontWeight: "600" }}>{msg}</Text>
-      )}
-    </>
-  );
-  const nameChanged = name.trim() !== user.name;
-
-  return (
-    <>
-      <ProfileCard user={user} stats={stats} />
-
-      <Section title={t("acc.sectionAccount")}>
-        <Row
-          first
-          icon="person.text.rectangle"
-          iconBg={ICON.blue}
-          title={t("acc.profile")}
-          open={panel === "profile"}
-          onPress={() => toggle("profile")}
-        >
-          <Input
-            value={name}
-            onChangeText={setName}
-            placeholder={t("acc.displayName")}
-            autoComplete="name"
-            textContentType="name"
-          />
-          {feedback}
-          <Button
-            title={t("acc.save")}
-            variant="primary"
-            onPress={saveProfile}
-            loading={busy}
-            disabled={!nameChanged || !name.trim()}
-          />
-        </Row>
-        {!user.fixedAdmin && (
-          <>
-            <Row
-              icon="envelope.fill"
-              iconBg={ICON.gem}
-              title={t("acc.changeEmail")}
-              open={panel === "email"}
-              onPress={() => toggle("email")}
-            >
-              {codeSentTo ? (
-                <>
-                  <Text style={styles.muted}>
-                    {t("auth.codeSub", { email: codeSentTo })}
-                  </Text>
-                  <Input
-                    value={emailCode}
-                    onChangeText={(v) => setEmailCode(v.replace(/\D/g, "").slice(0, 6))}
-                    placeholder={t("auth.code")}
-                    keyboardType="number-pad"
-                    maxLength={6}
-                    autoComplete="one-time-code"
-                    textContentType="oneTimeCode"
-                  />
-                  {feedback}
-                  <Button
-                    title={t("acc.confirmEmail")}
-                    variant="primary"
-                    onPress={confirmEmail}
-                    loading={busy}
-                    disabled={emailCode.length !== 6}
-                  />
-                  <Button
-                    title={emailCooldown > 0 ? t("auth.resendIn", { s: emailCooldown }) : t("auth.resend")}
-                    onPress={() => sendEmailCode(true)}
-                    disabled={emailCooldown > 0 || busy}
-                  />
-                  <Button
-                    title={t("acc.backEmail")}
-                    onPress={() => {
-                      setCodeSentTo("");
-                      setEmailCooldown(0);
-                      setErr("");
-                      setMsg("");
-                    }}
-                  />
-                </>
-              ) : (
-                <>
-                  <Text style={styles.muted}>{user.email}</Text>
-                  <Input
-                    value={newEmail}
-                    onChangeText={setNewEmail}
-                    placeholder={t("acc.newEmail")}
-                    autoCapitalize="none"
-                    keyboardType="email-address"
-                    autoComplete="email"
-                    textContentType="emailAddress"
-                  />
-                  {hasPassword && (
-                    <Input
-                      value={emailPw}
-                      onChangeText={setEmailPw}
-                      placeholder={t("acc.currentPw")}
-                      secureTextEntry
-                      autoComplete="current-password"
-                      textContentType="password"
-                    />
-                  )}
-                  {feedback}
-                  <Button
-                    title={t("auth.sendCode")}
-                    variant="primary"
-                    onPress={() => sendEmailCode(false)}
-                    loading={busy}
-                    disabled={!newEmail.trim() || (hasPassword && !emailPw)}
-                  />
-                </>
-              )}
-            </Row>
-            <Row
-              icon="key.fill"
-              iconBg={ICON.grape}
-              title={hasPassword ? t("acc.changePw") : t("acc.setPw")}
-              open={panel === "password"}
-              onPress={() => toggle("password")}
-            >
-              {hasPassword ? (
-                <Input
-                  value={current}
-                  onChangeText={setCurrent}
-                  placeholder={t("acc.currentPw")}
-                  secureTextEntry
-                  autoComplete="current-password"
-                  textContentType="password"
-                />
-              ) : (
-                <Text style={styles.muted}>{t("acc.setPwNote")}</Text>
-              )}
-              <Input
-                value={next}
-                onChangeText={setNext}
-                placeholder={t("acc.newPw")}
-                secureTextEntry
-                autoComplete="new-password"
-                textContentType="newPassword"
-              />
-              <Input
-                value={confirmPw}
-                onChangeText={setConfirmPw}
-                placeholder={t("acc.confirmPw")}
-                secureTextEntry
-                autoComplete="new-password"
-                textContentType="newPassword"
-              />
-              {feedback}
-              <Button
-                title={hasPassword ? t("acc.changePw") : t("acc.setPw")}
-                variant="primary"
-                onPress={changePassword}
-                loading={busy}
-                disabled={
-                  (hasPassword && !current) || next.length < 8 || !confirmPw
-                }
-              />
-            </Row>
-          </>
-        )}
-      </Section>
-
-      <SettingsSection />
-
-      <ReminderSettings />
-
-      <MoreSections />
-
-      {user.role === "admin" && (
-        <Section title={t("admin.section")} footer={t("admin.hint")}>
-          <Row
-            first
-            icon="person.2.fill"
-            iconBg={ICON.gold}
-            title={t("admin.users")}
-            onPress={() => router.push("/admin/users")}
-          />
-        </Section>
-      )}
-
-      <Section>
-        <Row
-          first
-          icon="rectangle.portrait.and.arrow.right"
-          iconBg={C.redSoft}
-          color={C.redText}
-          title={t("acc.logout")}
-          chevron={false}
-          onPress={confirmLogout}
-        />
-        <Row
-          icon="iphone.and.arrow.forward"
-          iconBg={C.redSoft}
-          color={C.redText}
-          title={t("acc.logoutOthers")}
-          chevron={false}
-          onPress={logoutOthers}
-        />
-      </Section>
-
-      {!user.fixedAdmin && (
-        <Section footer={t("acc.deleteSub")}>
-          <Row
-            first
-            icon="trash.fill"
-            iconBg={C.redSoft}
-            color={C.redText}
-            title={t("acc.deleteTitle")}
-            open={panel === "delete"}
-            onPress={() => toggle("delete")}
-          >
-            {hasPassword ? (
-              <Input
-                value={delPw}
-                onChangeText={setDelPw}
-                placeholder={t("acc.deletePw")}
-                secureTextEntry
-                autoComplete="current-password"
-                textContentType="password"
-              />
-            ) : (
-              <Text style={styles.muted}>{t("acc.deleteNoPw")}</Text>
-            )}
-            {feedback}
-            <Button
-              title={t("acc.deleteTitle")}
-              variant="red"
-              onPress={deleteAccount}
-              loading={busy}
-              disabled={hasPassword && !delPw}
-            />
-          </Row>
-        </Section>
-      )}
-    </>
-  );
-}
-
 export default function SettingsScreen() {
   const { user, ready } = useAuth();
-  const due = useDueCount();
   const { t } = useI18n();
   const { tablet } = useLayout();
   return (
@@ -1059,38 +438,24 @@ export default function SettingsScreen() {
         >
           <Text style={styles.h1}>{t("tabs.settings")}</Text>
           {ready && (
-            <Section>
-              <Row
-                first
-                icon="book.closed.fill"
-                iconBg={ICON.ok}
-                title={t("tabs.vocab")}
-                value={due ? t("decks.due", { n: due }) : undefined}
-                valueColor={C.amber}
-                onPress={() => router.push("/vocab")}
-              />
-              <Row
-                icon="trophy.fill"
-                iconBg={ICON.gold}
-                title={t("board.title")}
-                onPress={() => router.push("/leaderboard")}
-              />
-              <Row
-                icon="slider.horizontal.3"
-                iconBg={ICON.gem}
-                title={t("acc.learning")}
-                subtitle={t("acc.learningSub")}
-                onPress={() => router.push("/quiz/settings")}
-              />
-            </Section>
-          )}
-          {ready &&
-            (user ? <Signed key={user.id} user={user} /> : <AuthForm />)}
-          {ready && !user && (
             <>
-              <Consent />
+              {user ? (
+                <ProfileCard key={user.id} user={user} />
+              ) : (
+                <>
+                  <AuthForm />
+                  <Consent />
+                </>
+              )}
+              <LearningSection user={user} />
               <SettingsSection />
+              {user && <ReminderSettings key={user.id} />}
               <MoreSections />
+              {user?.role === "admin" && (
+                <Section title={t("admin.section")} footer={t("admin.hint")}>
+                  <Row first icon="person.2.fill" iconBg={ICON.gold} title={t("admin.users")} onPress={() => router.push("/admin/users")} />
+                </Section>
+              )}
             </>
           )}
           <View style={{ alignItems: "center", gap: 2 }}>

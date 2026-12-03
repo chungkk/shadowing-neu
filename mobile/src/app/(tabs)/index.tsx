@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
-import { router, useFocusEffect, type Href } from "expo-router";
-import { SymbolView, type SFSymbol } from "expo-symbols";
+import { router, useFocusEffect } from "expo-router";
+import { SymbolView } from "expo-symbols";
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
   FlatList,
@@ -15,7 +15,7 @@ import { BrandBar } from "@/components/Brand";
 import { Hero } from "@/components/Hero";
 import { Mascot } from "@/components/Mascot";
 import { DISPLAY, Text } from "@/components/Text";
-import { Button, Input, LevelBadge, styles } from "@/components/ui";
+import { Button, LevelBadge, styles } from "@/components/ui";
 import {
   api,
   getLessonsVersion,
@@ -26,7 +26,6 @@ import {
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { fmtDuration } from "@/lib/dub";
-import { useDueCount } from "@/lib/due";
 import { haptic } from "@/lib/haptics";
 import { useI18n, type TFn } from "@/lib/i18n";
 import { useLayout } from "@/lib/layout";
@@ -400,35 +399,6 @@ function Chip({ label, count, active, onPress }: { label: string; count?: number
   );
 }
 
-function NavPill({ icon, label, badge, onPress }: { icon: SFSymbol; label: string; badge?: number; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={() => {
-        haptic.tap();
-        onPress();
-      }}
-      style={({ pressed }) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 6,
-        paddingHorizontal: 12,
-        paddingVertical: 8,
-        borderRadius: 12,
-        backgroundColor: pressed ? C.card2 : C.card,
-        ...STICKER,
-      })}
-    >
-      <SymbolView name={icon} size={15} tintColor={C.accentText} weight="semibold" />
-      <Text style={{ color: C.text, fontSize: 13, fontWeight: "700" }}>{label}</Text>
-      {badge !== undefined && badge > 0 && (
-        <View style={{ minWidth: 18, height: 18, borderRadius: 9, backgroundColor: C.red, alignItems: "center", justifyContent: "center", paddingHorizontal: 5 }}>
-          <Text style={{ color: "#fff", fontSize: 11, fontWeight: "800" }}>{badge > 99 ? "99+" : badge}</Text>
-        </View>
-      )}
-    </Pressable>
-  );
-}
-
 function LockNote({ lock, points }: { lock: LockInfo; points: number }) {
   const { t } = useI18n();
   const price = lock.price.toLocaleString("vi-VN");
@@ -461,7 +431,6 @@ export default function LessonsScreen() {
   const cardWidth = (width - PAD * 2 - GAP * (columns - 1)) / columns;
   const { user } = useAuth();
   const me = user?.id ?? null;
-  const due = useDueCount();
 
   const [lessons, setLessons] = useState<LessonSummary[] | null>(null);
   const [ownLessons, setOwnLessons] = useState<{ user: number | null; list: LessonSummary[] }>({ user: null, list: [] });
@@ -471,7 +440,6 @@ export default function LessonsScreen() {
   const local = useLocalProgress();
 
   const [level, setLevel] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
   const [dictOnly, setDictOnly] = useState(false);
   const [groupBy, setGroupBy] = useState<"level" | "channel">("level");
 
@@ -547,21 +515,8 @@ export default function LessonsScreen() {
   );
 
   const all = useMemo(() => lessons ?? [], [lessons]);
-  const dictFiltered = useMemo(() => (dictOnly ? all.filter((l) => l.dictation) : all), [all, dictOnly]);
+  const baseMatching = useMemo(() => (dictOnly ? all.filter((l) => l.dictation) : all), [all, dictOnly]);
 
-  const qLower = query.trim().toLowerCase();
-  const baseMatching = useMemo(
-    () =>
-      dictFiltered.filter((l) => {
-        if (!qLower) return true;
-        return (
-          l.title.toLowerCase().includes(qLower) ||
-          l.description.toLowerCase().includes(qLower) ||
-          (l.channel ?? "").toLowerCase().includes(qLower)
-        );
-      }),
-    [dictFiltered, qLower],
-  );
   const levels = useMemo(
     () => LEVELS.map((g) => ({ level: g.level, count: baseMatching.filter((l) => l.level === g.level).length })).filter((g) => g.count > 0),
     [baseMatching],
@@ -577,7 +532,7 @@ export default function LessonsScreen() {
   );
 
   const items = useMemo((): Item[] => {
-    if (!level && !qLower) {
+    if (!level) {
       if (groupBy === "channel") {
         const other = t("lessons.otherChannel");
         const map = new Map<string, { title: string; avatar: string | null; lessons: LessonSummary[] }>();
@@ -617,7 +572,7 @@ export default function LessonsScreen() {
       out.push({ key: row.map((l) => l.id).join("-"), row });
     }
     return out;
-  }, [shown, columns, level, qLower, groupBy, t]);
+  }, [shown, columns, level, groupBy, t]);
 
   const shelfCard = tablet ? 280 : Math.min(260, Math.round(width * 0.64));
   const seeLevel = (lv: string) => {
@@ -628,14 +583,6 @@ export default function LessonsScreen() {
   const header = (
     <View style={{ gap: 14, paddingTop: tablet ? 20 : 12, paddingBottom: 4 }}>
       <Hero meta={lessons ? t("lessons.count", { n: all.length }) : undefined} />
-
-      {/* Lối tắt khu Tiếng Đức: Ngữ pháp · Từ vựng · Ôn tập · Xếp hạng */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -PAD }} contentContainerStyle={{ paddingHorizontal: PAD, gap: 8 }}>
-        <NavPill icon="book.closed.fill" label={t("lessons.navGrammar")} onPress={() => router.push("/grammar" as Href)} />
-        <NavPill icon="character.book.closed.fill" label={t("lessons.navVocab")} badge={due} onPress={() => router.push("/vocab")} />
-        {!!user && <NavPill icon="brain.head.profile" label={t("lessons.navReview")} badge={due} onPress={() => router.push("/review")} />}
-        <NavPill icon="trophy.fill" label={t("lessons.navLeaderboard")} onPress={() => router.push("/leaderboard")} />
-      </ScrollView>
 
       {!!error && lessons && (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, backgroundColor: alpha(C.red, 0.1), borderWidth: 1, borderColor: alpha(C.red, 0.35) }}>
@@ -685,15 +632,7 @@ export default function LessonsScreen() {
         <Shelf title={t("lessons.ownHeading")} lessons={myOwnLessons} cardWidth={shelfCard} pad={PAD} progressOf={progressOf} />
       )}
 
-      {/* Tìm kiếm & Bộ lọc thư viện */}
-      <Input
-        value={query}
-        onChangeText={setQuery}
-        placeholder={t("lessons.searchPlaceholder")}
-        clearButtonMode="while-editing"
-        returnKeyType="search"
-      />
-
+      {/* Bộ lọc thư viện */}
       {(levels.length > 0 || hasAnyDictation || dictOnly) && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginHorizontal: -PAD }}>
           <View style={{ width: PAD - 8 }} />
@@ -702,7 +641,7 @@ export default function LessonsScreen() {
             <Chip key={g.level} label={g.level} count={g.count} active={level === g.level} onPress={() => setLevel(level === g.level ? null : g.level)} />
           ))}
           {hasAnyDictation && <Chip label={t("lessons.hasDictation")} active={dictOnly} onPress={() => setDictOnly((v) => !v)} />}
-          {!level && !qLower && (
+          {!level && (
             <Chip
               label={groupBy === "level" ? t("lessons.groupChannel") : t("lessons.groupLevel")}
               active={groupBy === "channel"}
@@ -713,7 +652,7 @@ export default function LessonsScreen() {
         </ScrollView>
       )}
 
-      {lessons && (level || qLower) && shown.length > 0 && <SectionTitle title={level ?? t("lessons.allHeading")} count={shown.length} />}
+      {lessons && level && shown.length > 0 && <SectionTitle title={level} count={shown.length} />}
       {lock?.enabled && <LockNote lock={lock} points={points ?? lock.points} />}
     </View>
   );
@@ -725,9 +664,7 @@ export default function LessonsScreen() {
         ref={listRef}
         data={items}
         keyExtractor={(it) => it.key}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        contentContainerStyle={{ paddingHorizontal: PAD, paddingBottom: 120, gap: (level || qLower) && columns === 1 ? 4 : GAP }}
+        contentContainerStyle={{ paddingHorizontal: PAD, paddingBottom: 120, gap: level && columns === 1 ? 4 : GAP }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -769,7 +706,7 @@ export default function LessonsScreen() {
             ) : (
               <View>{Array.from({ length: 6 }, (_, i) => <SkeletonRow key={i} />)}</View>
             )
-          ) : level || qLower || dictOnly ? (
+          ) : level || dictOnly ? (
             <EmptyState
               title={t("lessons.noResults")}
               text={t("lessons.noResultsHint")}
@@ -777,7 +714,6 @@ export default function LessonsScreen() {
                 label: t("lessons.clearFilter"),
                 onPress: () => {
                   setLevel(null);
-                  setQuery("");
                   setDictOnly(false);
                 },
               }}
