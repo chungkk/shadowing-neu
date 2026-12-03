@@ -1,20 +1,43 @@
-/* MÀN · Thành tích (/stats): .stats-*. */
+/* MÀN · Tiến độ & thành tích (khối trong /settings, components/AccountStats.tsx): .progress-*. */
 
 @layer components {
-  /* ───── Thành tích ───── */
-  .stats-gem {
-    @apply flex items-center gap-4 p-4 sm:p-5;
-    border-radius: var(--radius-lg);
-    border: 1px solid color-mix(in srgb, var(--gem) 22%, var(--line));
-    color: var(--gem-dark);
+  .progress-exp-icon {
+    @apply inline-flex size-12 shrink-0 items-center justify-center rounded-xl;
     background: var(--gem-soft);
+    border: 1px solid color-mix(in srgb, var(--gem) 20%, var(--line));
   }
-  [data-theme="dark"] .stats-gem {
-    color: var(--gem);
+
+  /* Chuỗi ngày ôn: xám khi chưa có chuỗi, vàng khi đang giữ chuỗi */
+  .progress-streak {
+    @apply inline-flex shrink-0 items-center gap-2.5 rounded-xl px-3.5 py-2.5;
+    color: var(--muted);
+    background: var(--card-2);
   }
-  .stats-gem-icon {
-    @apply inline-flex size-12 shrink-0 items-center justify-center rounded-xl sm:size-14;
-    background: var(--card);
-    border: 1px solid var(--line);
+  .progress-streak.is-on {
+    color: var(--amber);
+    background: var(--gold-soft);
+  }
+
+  /* Dải 4 số liệu: điện thoại 2×2, máy tính 1 hàng; kẻ ngang trên + kẻ dọc giữa các ô */
+  .progress-stats {
+    @apply grid grid-cols-2 sm:grid-cols-4;
+    border-top: 1px solid var(--line);
+  }
+  .progress-stat {
+    @apply flex min-w-0 flex-col gap-1.5 px-4 py-4 sm:px-5;
+  }
+  .progress-stat:nth-child(even) {
+    border-left: 1px solid var(--line);
+  }
+  .progress-stat:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
+  }
+  @media (width >= 40rem) {
+    .progress-stat:nth-child(n + 2) {
+      border-left: 1px solid var(--line);
+    }
+    .progress-stat:nth-child(n + 3) {
+      border-top: 0;
+    }
   }
 }

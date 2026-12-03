@@ -2,14 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { CalendarClock } from "lucide-react";
-import {
-  ChristmasBookIcon as BookOpen,
-  ChristmasFlameIcon as Flame,
-  ChristmasPencilIcon as PenLine,
-  ChristmasTrophyIcon as Trophy,
-  ChristmasVideoIcon as PlayCircle,
-} from "./FestiveIcons";
+import { ChevronRight } from "lucide-react";
+import { ChristmasFlameIcon as Flame } from "./FestiveIcons";
 import { clientApi } from "@/lib/client-api";
 import { ExpIcon } from "./PointsBadge";
 
@@ -22,47 +16,22 @@ export type AccountStatsData = {
   sentences: number; // số câu đã chép chính tả
 };
 
-function Tile({
-  icon,
-  tint,
-  label,
-  value,
-  sub,
-  href,
-}: {
-  icon: ReactNode;
-  tint: "accent" | "gold" | "link" | "ok";
-  label: string;
-  value: ReactNode;
-  sub?: ReactNode;
-  href?: string;
-}) {
-  const body = (
-    <>
-      <span className={`icon-bubble size-8 rounded-lg tint-${tint}`} aria-hidden>
-        {icon}
-      </span>
-      <span className="stat mt-1.5">
-        <span className="stat-value text-[1.6rem]">{value}</span>
-        <span className="text-sm font-medium">{label}</span>
-        {sub && <span className="text-xs text-muted">{sub}</span>}
-      </span>
-    </>
-  );
-  const cls = "tile flex min-w-0 flex-col items-start gap-1 sm:p-4";
-  return href ? (
-    <Link href={href} className={`${cls} card-link`}>
-      {body}
-    </Link>
-  ) : (
-    <div className={cls}>{body}</div>
+const fmt = (n: number) => n.toLocaleString("vi-VN");
+
+/** 1 ô số liệu trong dải dưới: số lớn + nhãn, thêm dòng phụ (thanh tiến độ, link) nếu có */
+function Stat({ label, value, children }: { label: string; value: string; children?: ReactNode }) {
+  return (
+    <div className="progress-stat">
+      <span className="text-[13px] font-medium text-muted">{label}</span>
+      <span className="font-display text-2xl leading-none font-extrabold tracking-[-0.02em] tabular-nums">{value}</span>
+      {children}
+    </div>
   );
 }
 
-const fmt = (n: number) => n.toLocaleString("vi-VN");
-
 /**
- * Thành tích học tập trên trang Cài đặt: Exp, chuỗi ngày, sổ từ, bài đã học, câu đã chép.
+ * Tiến độ & thành tích trên trang Cài đặt — cùng khung với các nhóm cài đặt khác (tiêu đề ngoài, 1 thẻ phẳng chia hàng):
+ * hàng trên = Exp (hôm nay) + chuỗi ngày ôn; dải dưới = sổ từ (thanh đã thuộc), cần ôn (link ôn ngay), bài đã học, câu đã chép.
  * Số không phụ thuộc múi giờ có sẵn từ server; "hôm nay" và chuỗi ngày tính theo giờ máy → tải thêm /stats.
  */
 export default function AccountStats({ stats }: { stats: AccountStatsData }) {
@@ -85,52 +54,73 @@ export default function AccountStats({ stats }: { stats: AccountStatsData }) {
     };
   }, []);
 
+  const masteredPct = stats.words ? Math.round((stats.mastered / stats.words) * 100) : 0;
+
   return (
-    <section className="card flex flex-col gap-4 p-4 sm:p-6">
+    <section aria-labelledby="tien-do-h" className="flex flex-col gap-3">
       <div className="min-w-0">
-        <h2 className="section-title flex items-center gap-2">
-          <Trophy className="size-5 shrink-0 text-muted" aria-hidden /> Tiến độ &amp; thành tích
+        <h2 id="tien-do-h" className="section-title">
+          Tiến độ &amp; thành tích
         </h2>
-        <p className="mt-1 text-sm leading-relaxed text-muted">
-          Mỗi từ chép chính tả đúng được +1 Exp (chuỗi đúng liên tiếp thưởng tới +4/từ, sai sẽ reset chuỗi), mỗi lần bấm xem từ −2.
-        </p>
+        <p className="mt-0.5 text-sm text-muted">Chép chính tả đúng +1 Exp mỗi từ, chuỗi đúng liên tiếp thưởng tới +4. Xem đáp án −2.</p>
       </div>
 
-      <div className="stats-gem">
-        <span className="stats-gem-icon" aria-hidden>
-          <ExpIcon className="size-8 sm:size-9" />
-        </span>
-        <div className="flex min-w-0 flex-1 flex-wrap items-end justify-between gap-x-4 gap-y-1">
-          <p className="flex flex-col">
-            <span className="font-display text-4xl leading-none font-extrabold tracking-[-0.03em] tabular-nums sm:text-5xl">{fmt(points)}</span>
-            <span className="mt-1 text-sm font-semibold">Exp</span>
-          </p>
-          {!!today && (
-            <span className="badge badge-gem bg-card">
-              Hôm nay {today > 0 ? `+${fmt(today)}` : `−${fmt(-today)}`}
+      <div className="settings-card">
+        {/* Hàng trên: Exp · chuỗi ngày */}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-4 px-4 py-5 sm:px-5">
+          <div className="flex min-w-0 flex-1 items-center gap-3.5">
+            <span className="progress-exp-icon" aria-hidden>
+              <ExpIcon className="size-7" />
             </span>
-          )}
-        </div>
-      </div>
+            <div className="min-w-0">
+              <p className="flex items-baseline gap-x-2 whitespace-nowrap">
+                <span className="font-display text-[2.5rem] leading-none font-extrabold tracking-[-0.03em] tabular-nums">{fmt(points)}</span>
+                <span className="text-base font-bold text-muted">Exp</span>
+              </p>
+              <p className="mt-1.5 text-sm text-muted">
+                Hôm nay{" "}
+                {today === null ? (
+                  "–"
+                ) : (
+                  <span className={`font-bold tabular-nums ${today > 0 ? "text-accent-text" : today < 0 ? "text-red-400" : "text-foreground"}`}>
+                    {today > 0 ? `+${fmt(today)}` : today < 0 ? `−${fmt(-today)}` : "0"}
+                  </span>
+                )}
+              </p>
+            </div>
+          </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Tile
-          tint="gold"
-          icon={<Flame className="size-4" />}
-          label="Chuỗi ngày ôn"
-          value={streak === null ? "–" : `${fmt(streak)} ngày`}
-        />
-        <Tile
-          tint="link"
-          icon={<BookOpen className="size-4" />}
-          label="Sổ từ vựng"
-          value={fmt(stats.words)}
-          sub={`Đã thuộc ${fmt(stats.mastered)}`}
-          href="/vocab/notebook"
-        />
-        <Tile tint="link" icon={<CalendarClock className="size-4" />} label="Cần ôn hôm nay" value={fmt(stats.due)} href="/vocab/notebook" />
-        <Tile tint="accent" icon={<PlayCircle className="size-4" />} label="Bài đã học" value={fmt(stats.lessons)} />
-        <Tile tint="ok" icon={<PenLine className="size-4" />} label="Câu đã chép" value={fmt(stats.sentences)} />
+          <div className={`progress-streak ${streak ? "is-on" : ""}`}>
+            <Flame className="size-5 shrink-0" aria-hidden />
+            <span className="flex flex-col">
+              <span className="text-lg leading-tight font-extrabold tabular-nums">{streak === null ? "–" : `${fmt(streak)} ngày`}</span>
+              <span className="text-xs font-medium">chuỗi ngày ôn</span>
+            </span>
+          </div>
+        </div>
+
+        {/* Dải dưới: 4 số liệu, chia bằng đường kẻ (điện thoại 2×2) */}
+        <div className="progress-stats">
+          <Stat label="Sổ từ vựng" value={fmt(stats.words)}>
+            <span className="mt-1 flex items-center gap-2">
+              <span className="progress h-1.5 flex-1" role="progressbar" aria-valuenow={masteredPct} aria-valuemin={0} aria-valuemax={100} aria-label="Đã thuộc">
+                <span className="progress-bar block bg-accent" style={{ width: `${masteredPct}%` }} />
+              </span>
+              <span className="shrink-0 text-xs text-muted tabular-nums">thuộc {fmt(stats.mastered)}</span>
+            </span>
+          </Stat>
+          <Stat label="Cần ôn hôm nay" value={fmt(stats.due)}>
+            {stats.due > 0 ? (
+              <Link href="/vocab/notebook" className="mt-1 inline-flex w-fit items-center text-xs font-bold text-link hover:underline">
+                Ôn ngay <ChevronRight className="size-3.5" aria-hidden />
+              </Link>
+            ) : (
+              <span className="mt-1 text-xs text-muted">Đã ôn xong</span>
+            )}
+          </Stat>
+          <Stat label="Bài đã học" value={fmt(stats.lessons)} />
+          <Stat label="Câu đã chép" value={fmt(stats.sentences)} />
+        </div>
       </div>
     </section>
   );
