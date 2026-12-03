@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { fuehrerscheinGuard } from "@/lib/laixe/guard";
 import { crawlGuard } from "@/lib/crawl-guard";
 import { LID_BASE, LID_PAGES, LID_PRIVATE, LID_SET_IDS } from "@/lib/lid/routes";
+import { LAIXE_BASE, LAIXE_PRIVATE, isLaixePath } from "@/lib/laixe/routes";
+import { isTiengDucPath } from "@/lib/lesson-routes";
 import { ALL_GRAMMAR_LESSONS } from "@/lib/grammar";
 
 // Tên miền chính thức: hallovn.de. ckk.pro (tên cũ) chỉ còn trỏ về app này để link cũ và app di động bản cũ không gãy.
@@ -13,8 +15,9 @@ import { ALL_GRAMMAR_LESSONS } from "@/lib/grammar";
 //   Link pháp lý cũ của app (ckk.pro/privacy, /terms, …/de) → trang chính sách của HalloVN trên hallovn.de.
 // - /api/fuehrerschein/*: CORS, chặn bot, App Key, giới hạn tần suất (như ckk-biz trước đây)
 // - /lai-xe, /leben-in-deutschland: chống crawl bộ câu hỏi (lib/crawl-guard.ts)
-// - /leben-in-deutschland: đường dẫn lạ → 404 thật, trang cá nhân chưa đăng nhập → 307 sang /login. Làm ở đây vì trang
+// - /leben-in-deutschland, /lai-xe: đường dẫn lạ → 404 thật, trang cá nhân chưa đăng nhập → 307 sang /login. Làm ở đây vì trang
 //   render trong <Suspense> đã gửi 200 trước khi notFound() / redirect() chạy (chỉ còn noindex + chuyển trang phía trình duyệt).
+// - /tieng-duc/<bài | kenh/… | trinh-do/…> lạ, /ngu-phap/<slug lạ> → 404 thật (cùng lý do)
 
 const MAIN_HOST = "hallovn.de";
 const OLD_HOSTS = new Set(["www.hallovn.de", "ckk.pro", "www.ckk.pro"]);
@@ -38,6 +41,38 @@ function grammarRoute(request: NextRequest): NextResponse | null {
   return NextResponse.rewrite(new URL("/ngu-phap/khong-co/khong-co", request.url));
 }
 
+/** Trang 404 chung với HTTP 404: rewrite sang một đường dẫn không có route nào */
+const notFound = (request: NextRequest) => NextResponse.rewrite(new URL("/khong-co/khong-co", request.url));
+
+/** Trang cá nhân chưa đăng nhập → /login?next=… (307 thật) */
+function toLogin(request: NextRequest) {
+  const login = new URL("/login", request.url);
+  login.searchParams.set("next", request.nextUrl.pathname);
+  return NextResponse.redirect(login, 307);
+}
+
+/** Tách phần đường dẫn sau `base/`; null = không thuộc base */
+function under(pathname: string, base: string): string[] | null {
+  if (pathname !== base && !pathname.startsWith(base + "/")) return null;
+  return pathname.slice(base.length + 1).split("/").filter(Boolean);
+}
+
+/** /lai-xe/…: null = cho qua */
+function laixeRoute(request: NextRequest): NextResponse | null {
+  const parts = under(request.nextUrl.pathname, LAIXE_BASE);
+  if (!parts) return null;
+  if (!isLaixePath(parts)) return notFound(request);
+  if (LAIXE_PRIVATE.test(request.nextUrl.pathname) && !request.cookies.has("session")) return toLogin(request);
+  return null;
+}
+
+/** /tieng-duc/…: null = cho qua */
+function tiengDucRoute(request: NextRequest): NextResponse | null {
+  const parts = under(request.nextUrl.pathname, "/tieng-duc");
+  if (!parts) return null;
+  return isTiengDucPath(parts) === false ? notFound(request) : null;
+}
+
 /** null = cho qua */
 function lidRoute(request: NextRequest): NextResponse | null {
   const { pathname } = request.nextUrl;
@@ -49,11 +84,7 @@ function lidRoute(request: NextRequest): NextResponse | null {
     (parts.length === 2 && parts[0] === "thi-thu" && (parts[1] === "lam-bai" || /^\d{1,10}$/.test(parts[1])));
   // Đường dẫn không khớp route nào → Next tự trả trang 404 chung với HTTP 404
   if (!ok) return NextResponse.rewrite(new URL(`${LID_BASE}/hoc/khong-co`, request.url));
-  if (LID_PRIVATE.test(pathname) && !request.cookies.has("session")) {
-    const login = new URL("/login", request.url);
-    login.searchParams.set("next", pathname);
-    return NextResponse.redirect(login, 307);
-  }
+  if (LID_PRIVATE.test(pathname) && !request.cookies.has("session")) return toLogin(request);
   return null;
 }
 
@@ -79,7 +110,9 @@ export async function proxy(request: NextRequest) {
   }
 
   if (pathname.startsWith("/api/fuehrerschein")) return fuehrerscheinGuard(request);
-  return (await crawlGuard(request)) ?? lidRoute(request) ?? grammarRoute(request) ?? NextResponse.next();
+  return (
+    (await crawlGuard(request)) ?? lidRoute(request) ?? laixeRoute(request) ?? tiengDucRoute(request) ?? grammarRoute(request) ?? NextResponse.next()
+  );
 }
 
 export const config = {

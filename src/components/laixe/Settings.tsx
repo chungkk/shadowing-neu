@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Car, Check, Trash2 } from "lucide-react";
+import { Car, Check, Database, Star, Trash2, Vibrate } from "lucide-react";
 import { Row } from "@/components/SettingsForms";
 import { setLicenseClass } from "@/app/(app)/lai-xe/actions";
 import { clientApi } from "@/lib/client-api";
@@ -12,7 +12,7 @@ import { useConfirm } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/Button";
 
 /** Chọn hạng bằng dạng danh sách thả xuống (trang Cài đặt) */
-function ClassSelect({ groups, current, compact }: { groups: { title: string; classes: ClassOption[] }[]; current: string; compact?: boolean }) {
+export function ClassSelect({ groups, current, compact }: { groups: { title: string; classes: ClassOption[] }[]; current: string; compact?: boolean }) {
   const [pending, start] = useTransition();
   return (
     <label className={`field w-full ${compact ? "sm:w-56" : "max-w-sm"}`}>
@@ -40,13 +40,13 @@ function ClassSelect({ groups, current, compact }: { groups: { title: string; cl
   );
 }
 
-/** Hàng "Lý thuyết lái xe" trong nhóm Học tập của trang Cài đặt: hạng bằng đang học + chọn hạng khác */
+/** Hàng "Hạng bằng" (trang Hồ sơ & cài đặt, trang cài đặt Lái xe): hạng bằng đang học + chọn hạng khác */
 export function DrivingSettings({ groups, current }: { groups: { title: string; classes: ClassOption[] }[]; current: string }) {
   const info = groups.flatMap((g) => g.classes).find((c) => c.id === current);
   return (
     <Row
       icon={Car}
-      title="Lý thuyết lái xe"
+      title="Hạng bằng"
       desc={
         info ? (
           <>
@@ -121,9 +121,21 @@ export function ClassPicker({ groups, current }: { groups: { title: string; clas
   );
 }
 
-/** Như app LiD: làm sai tự đánh dấu, làm đúng tự bỏ đánh dấu */
-export function AutoMarkToggle() {
-  const [on, setOn] = useLocalStorage<boolean>("lid:auto-mark", true);
+/** Khoá localStorage của từng phần: "lx" = Lái xe, "lid" = Leben in Deutschland (DrivingRunner / LidRunner đọc cùng khoá) */
+export type PrefScope = "lx" | "lid";
+
+/** Làm sai tự đánh dấu, làm đúng tự bỏ đánh dấu — LiD mặc định bật (như app), Lái xe mặc định tắt */
+export function useAutoMark(scope: PrefScope) {
+  return useLocalStorage<boolean>(`${scope}:auto-mark`, scope === "lid");
+}
+
+/** Rung khi trả lời sai (điện thoại) */
+export function useVibrate(scope: PrefScope) {
+  return useLocalStorage<boolean>(`${scope}:vibrate`, true);
+}
+
+export function AutoMarkToggle({ scope = "lid" }: { scope?: PrefScope }) {
+  const [on, setOn] = useAutoMark(scope);
   return (
     <label className="check min-h-11 text-sm font-bold">
       <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} className="size-5" />
@@ -132,9 +144,8 @@ export function AutoMarkToggle() {
   );
 }
 
-/** Rung khi trả lời sai (điện thoại) — Leben in Deutschland */
-export function VibrateToggle() {
-  const [on, setOn] = useLocalStorage<boolean>("lid:vibrate", true);
+export function VibrateToggle({ scope = "lid" }: { scope?: PrefScope }) {
+  const [on, setOn] = useVibrate(scope);
   return (
     <label className="check min-h-11 text-sm font-bold">
       <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} className="size-5" />
@@ -143,8 +154,44 @@ export function VibrateToggle() {
   );
 }
 
+/** Hàng bật / tắt trong trang Hồ sơ & cài đặt */
+function SwitchRow({ icon, title, desc, on, setOn }: { icon: typeof Car; title: string; desc: string; on: boolean; setOn: (v: boolean) => void }) {
+  return (
+    <Row
+      icon={icon}
+      title={title}
+      desc={desc}
+      action={
+        <label className="check min-h-11 cursor-pointer text-sm font-bold">
+          <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} className="size-5" />
+          {on ? "Bật" : "Tắt"}
+        </label>
+      }
+    />
+  );
+}
+
+/** Các hàng cài đặt chung của 1 phần luyện thi (trang Hồ sơ & cài đặt): tự đánh dấu (khi đã đăng nhập) · rung · xoá tiến độ */
+export function QuizPrefRows({ scope, userId }: { scope: PrefScope; userId: number }) {
+  const [autoMark, setAutoMark] = useAutoMark(scope);
+  const [vibrate, setVibrate] = useVibrate(scope);
+  return (
+    <>
+      <SwitchRow icon={Star} title="Tự đánh dấu câu sai" desc="Làm sai thì tự thêm vào Câu đánh dấu, làm đúng thì tự bỏ ra." on={autoMark} setOn={setAutoMark} />
+      <SwitchRow icon={Vibrate} title="Rung khi trả lời sai" desc="Chỉ trên điện thoại có hỗ trợ rung." on={vibrate} setOn={setVibrate} />
+      <Row
+        icon={Database}
+        title="Tiến độ"
+        desc="Xoá câu đã làm, câu đánh dấu và lịch sử thi của phần này."
+        wide
+        action={<ResetProgress module={scope === "lid" ? "lid" : "fuehrerschein"} userId={userId} size="sm" />}
+      />
+    </>
+  );
+}
+
 /** Xoá toàn bộ tiến độ (câu đã làm, đánh dấu, lịch sử thi) của 1 phần */
-export function ResetProgress({ module = "fuehrerschein", userId }: { module?: "fuehrerschein" | "lid"; userId?: number }) {
+export function ResetProgress({ module = "fuehrerschein", userId, size }: { module?: "fuehrerschein" | "lid"; userId?: number; size?: "sm" }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -154,6 +201,7 @@ export function ResetProgress({ module = "fuehrerschein", userId }: { module?: "
       <Button
         type="button"
         variant="red"
+        size={size}
         disabled={busy}
         onClick={async () => {
           const ok = await ask({

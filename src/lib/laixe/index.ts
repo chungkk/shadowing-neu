@@ -5,6 +5,7 @@ import { getQuizPref, setQuizPref } from "../db";
 import data from "@/content/fuehrerschein/questions.json";
 import { NUM_HINTS } from "./units";
 import { isLang, type DrivingQ, type ExamConfig, type Lang } from "./rules";
+import { LAIXE_CHAPTERS, LAIXE_THEMES, WEB_BOGEN_LIMIT } from "./routes";
 
 // Bộ câu hỏi lý thuyết lái xe Đức cho mọi hạng bằng (nhập bằng scripts/import-portal-content.mjs, giống app iOS/Android)
 
@@ -28,6 +29,13 @@ export type ClassInfo = { id: ClassId; name: string; description: string; vi: st
 export const classInfo = (id: ClassId): ClassInfo => ({ id, ...(data.classes as Record<string, Omit<ClassInfo, "id">>)[id] });
 
 const ALL = data.questions;
+
+// Hằng số đường dẫn (laixe/routes.ts, dùng trong proxy) phải khớp dữ liệu
+{
+  const same = (a: readonly string[], b: string[]) => a.length === b.length && b.every((x) => a.includes(x));
+  if (!same(LAIXE_THEMES, [...new Set(ALL.map((q) => q.theme))]) || !same(LAIXE_CHAPTERS, [...new Set(ALL.map((q) => q.chapter))]))
+    throw new Error("lib/laixe/routes.ts không khớp src/content/fuehrerschein/questions.json");
+}
 const BY_ID = new Map(ALL.map((q) => [q.id, q]));
 const CLASS_IDS = new Map<ClassId, Raw[]>(CLASS_ORDER.map((c) => [c, ALL.filter((q) => q.cls.split(",").includes(c))]));
 
@@ -165,8 +173,8 @@ export function examQuestionIds(cls: ClassId): string[] {
 
 /** 99 đề mẫu chính thức hạng B (mỗi đề 20 câu cơ bản + 10 câu hạng B) */
 export const BOGEN_COUNT = data.musterboegen.length;
-/** Web chỉ mở vài đề mẫu đầu; số còn lại học trên app (API /api/v1 cho app vẫn trả đủ). */
-export const WEB_BOGEN_LIMIT = 3;
+/** Web chỉ mở vài đề mẫu đầu (hằng số ở routes.ts để proxy dùng được) */
+export { WEB_BOGEN_LIMIT };
 export const bogenIds = (n: number): string[] | null => data.musterboegen[n - 1] ?? null;
 
 // ---- Gửi câu xuống trình duyệt ----

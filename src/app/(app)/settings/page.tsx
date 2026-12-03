@@ -5,10 +5,12 @@ import PageHeader from "@/components/PageHeader";
 import { envAdminEmail, requireUser } from "@/lib/auth";
 import { accountStats } from "@/lib/account-stats";
 import AccountStats from "@/components/AccountStats";
-import SettingsForms, { LidSettingsRow } from "@/components/SettingsForms";
+import SettingsForms from "@/components/SettingsForms";
 import { SettingsSkeleton } from "@/components/Skeleton";
-import { DrivingSettings } from "@/components/laixe/Settings";
+import { DrivingSettings, QuizPrefRows } from "@/components/laixe/Settings";
+import { LidStateRow } from "@/components/lid/StatePicker";
 import { classGroups, prefs } from "@/lib/laixe";
+import { STATES, prefs as lidPrefs } from "@/lib/lid";
 
 export const metadata: Metadata = {
   title: "Hồ sơ & cài đặt",
@@ -18,6 +20,7 @@ export const metadata: Metadata = {
 async function Settings() {
   const user = await requireUser("/settings");
   const { cls } = await prefs();
+  const lid = await lidPrefs();
   const stats = accountStats(user.id);
   return (
     <SettingsForms
@@ -33,10 +36,16 @@ async function Settings() {
       fixedAdmin={user.email === envAdminEmail()}
       points={stats.points}
       progress={<AccountStats stats={stats} />}
-      learning={
+      driving={
         <>
           <DrivingSettings groups={classGroups()} current={cls} />
-          <LidSettingsRow />
+          <QuizPrefRows scope="lx" userId={user.id} />
+        </>
+      }
+      lid={
+        <>
+          <LidStateRow states={STATES} current={lid.state.code} chosen={lid.chosen} />
+          <QuizPrefRows scope="lid" userId={user.id} />
         </>
       }
     />

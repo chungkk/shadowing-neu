@@ -21,9 +21,10 @@ import {
 import { deleteAccount, deleteAvatar, logoutOtherDevices, requestEmailChange, submitEmailChange, updatePassword, updateProfile, uploadAvatar, type FormResult } from "@/app/(app)/account-actions";
 import { logout } from "@/app/(app)/auth-actions";
 import { clientApi } from "@/lib/client-api";
+import Link from "next/link";
 import Avatar from "./Avatar";
 import { ExpIcon } from "./PointsBadge";
-import { Button, ButtonLink } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
 
 function Status({ state }: { state: FormResult }) {
   if (state.error)
@@ -42,14 +43,35 @@ function Status({ state }: { state: FormResult }) {
 }
 
 /** 1 nhóm cài đặt: tiêu đề nhóm (ngoài khung, là đích của menu mục) + khung chứa các hàng */
-function Group({ id, title, desc, danger, children }: { id: string; title: string; desc?: string; danger?: boolean; children: ReactNode }) {
+function Group({
+  id,
+  title,
+  desc,
+  danger,
+  link,
+  children,
+}: {
+  id: string;
+  title: string;
+  desc?: string;
+  danger?: boolean;
+  link?: { href: string; label: string }; // trang cài đặt riêng của phần này
+  children: ReactNode;
+}) {
   return (
     <section id={id} aria-labelledby={`${id}-h`} className="flex scroll-mt-24 flex-col gap-3">
-      <div>
-        <h2 id={`${id}-h`} className={`section-title ${danger ? "text-red-400" : ""}`}>
-          {title}
-        </h2>
-        {desc && <p className="mt-0.5 text-sm text-muted">{desc}</p>}
+      <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+        <div className="min-w-0">
+          <h2 id={`${id}-h`} className={`section-title ${danger ? "text-red-400" : ""}`}>
+            {title}
+          </h2>
+          {desc && <p className="mt-0.5 text-sm text-muted">{desc}</p>}
+        </div>
+        {link && (
+          <Link href={link.href} className="flex items-center gap-0.5 text-sm font-bold text-link hover:underline">
+            {link.label} <ChevronRight className="size-4" aria-hidden />
+          </Link>
+        )}
       </div>
       <div className={`settings-card ${danger ? "settings-danger" : ""}`}>{children}</div>
     </section>
@@ -60,23 +82,6 @@ function Group({ id, title, desc, danger, children }: { id: string; title: strin
  * 1 hàng cài đặt: bên trái tên + mô tả, giữa giá trị hiện tại, phải nút. `children` (form sửa) mở ra bên dưới hàng.
  * Điện thoại: xếp dọc, nút xuống dưới.
  */
-/** Dòng cài đặt LiD — để ở file client vì icon là component (trang server không truyền được hàm sang client) */
-export function LidSettingsRow() {
-  return (
-    <Row
-      icon={Landmark}
-      title="Leben in Deutschland"
-      desc="Chọn tiểu bang (Bundesland), tự đánh dấu câu sai và quản lý tiến độ LiD."
-      wide
-      action={
-        <ButtonLink href="/leben-in-deutschland/cai-dat" size="sm">
-          Cài đặt LiD →
-        </ButtonLink>
-      }
-    />
-  );
-}
-
 export function Row({
   icon: Icon,
   title,
@@ -354,7 +359,8 @@ function ExportRow() {
 const SECTIONS = [
   { id: "ho-so", label: "Hồ sơ", icon: UserRound },
   { id: "tien-do", label: "Tiến độ & thành tích", icon: BarChart3 },
-  { id: "hoc-tap", label: "Học tập", icon: Car },
+  { id: "lai-xe", label: "Lái xe", icon: Car },
+  { id: "lid", label: "Leben in DE", icon: Landmark },
   { id: "tai-khoan", label: "Tài khoản & bảo mật", icon: KeyRound },
   { id: "thiet-bi", label: "Thiết bị & dữ liệu", icon: MonitorSmartphone },
   { id: "xoa", label: "Xoá tài khoản", icon: ShieldAlert },
@@ -397,7 +403,7 @@ function SectionNav({ ids }: { ids: string[] }) {
 }
 
 /**
- * Trang cài đặt: menu mục (trái) + các nhóm: Hồ sơ (ảnh, tên, Exp) · Tiến độ & thành tích (`progress`) · Học tập (`learning`) · Tài khoản & bảo mật (tên, email, mật khẩu)
+ * Trang cài đặt: menu mục (trái) + các nhóm: Hồ sơ (ảnh, tên, Exp) · Tiến độ & thành tích (`progress`) · Lái xe (`driving`) · LiD (`lid`) · Tài khoản & bảo mật (tên, email, mật khẩu)
  * · Thiết bị & dữ liệu (đăng xuất, xuất dữ liệu) · Xoá tài khoản
  */
 export default function SettingsForms({
@@ -405,13 +411,15 @@ export default function SettingsForms({
   fixedAdmin,
   points,
   progress,
-  learning,
+  driving,
+  lid,
 }: {
   user: { id: number; name: string; email: string; admin: boolean; createdAt: string; avatarAt: number | null; hasPassword: boolean };
   fixedAdmin: boolean; // admin chính: email + mật khẩu lấy từ biến môi trường
   points: number; // Exp hiện có
   progress?: ReactNode; // khối Tiến độ & thành tích (trước đây là trang /stats riêng)
-  learning?: ReactNode; // cài đặt luyện thi (hạng bằng lái) — các hàng trong nhóm Học tập
+  driving?: ReactNode; // các hàng cài đặt phần Lái xe (hạng bằng, đánh dấu, rung, tiến độ)
+  lid?: ReactNode; // các hàng cài đặt phần Leben in Deutschland (bang, đánh dấu, rung, tiến độ)
 }) {
   const { hasPassword } = user;
   const [del, delAction, deleting] = useActionState(deleteAccount, {});
@@ -449,7 +457,7 @@ export default function SettingsForms({
   };
 
   const ids = SECTIONS.map((s) => s.id).filter((id) =>
-    id === "hoc-tap" ? !!learning : id === "tien-do" ? !!progress : id === "xoa" ? !fixedAdmin : true,
+    id === "lai-xe" ? !!driving : id === "lid" ? !!lid : id === "tien-do" ? !!progress : id === "xoa" ? !fixedAdmin : true,
   );
 
   return (
@@ -523,9 +531,15 @@ export default function SettingsForms({
           </div>
         )}
 
-        {learning && (
-          <Group id="hoc-tap" title="Học tập" desc="Áp dụng cho web và app.">
-            {learning}
+        {driving && (
+          <Group id="lai-xe" title="Lý thuyết lái xe" desc="Hạng bằng áp dụng cho web và app." link={{ href: "/lai-xe/cai-dat", label: "Trang cài đặt Lái xe" }}>
+            {driving}
+          </Group>
+        )}
+
+        {lid && (
+          <Group id="lid" title="Leben in Deutschland" desc="Bang áp dụng cho web và app." link={{ href: "/leben-in-deutschland/cai-dat", label: "Trang cài đặt LiD" }}>
+            {lid}
           </Group>
         )}
 

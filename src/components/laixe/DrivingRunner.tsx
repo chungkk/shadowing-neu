@@ -127,8 +127,9 @@ export default function DrivingRunner({
   const prefix = module === "lid" ? "lid" : "lx";
   const [trLearn, setTrLearn] = useLocalStorage<boolean>(`${prefix}:tr`, true);
   const [trExam, setTrExam] = useLocalStorage<boolean>(`${prefix}:tr-exam`, false);
-  // LiD (như app): làm sai tự đánh dấu ⭐, làm đúng tự bỏ đánh dấu
-  const [autoMark] = useLocalStorage<boolean>("lid:auto-mark", true);
+  // Cài đặt của từng phần (trang Cài đặt / …/cai-dat): làm sai tự đánh dấu ⭐, làm đúng tự bỏ · rung khi sai
+  const [autoMark] = useLocalStorage<boolean>(`${prefix}:auto-mark`, prefix === "lid");
+  const [vibrate] = useLocalStorage<boolean>(`${prefix}:vibrate`, true);
   const isExam = mode === "exam" || mode === "review";
   const showTr = isExam ? trExam : trLearn;
   const setShowTr = isExam ? setTrExam : setTrLearn;
@@ -263,11 +264,11 @@ export default function DrivingRunner({
     setLocal((s) => ({ ...s, [q.id]: { correct: (s[q.id]?.correct ?? 0) + +ok, wrong: (s[q.id]?.wrong ?? 0) + +!ok, lastOk: ok } }));
     if (!ok) {
       setShake((n) => n + 1);
-      navigator.vibrate?.(150);
+      if (vibrate) navigator.vibrate?.(150);
     }
     if (!loggedIn) return;
     clientApi("/quiz", { method: "POST", body: { module, answers: [{ qid: q.id, ok }] }, keepalive: true }).catch(() => {});
-    if (module === "lid" && autoMark && !(onBookmarksPage && ok) && marked.has(q.id) === ok) setMark(q.id, !ok).catch(() => {});
+    if (autoMark && !(onBookmarksPage && ok) && marked.has(q.id) === ok) setMark(q.id, !ok).catch(() => {});
   };
 
   const retry = () => {
@@ -294,7 +295,7 @@ export default function DrivingRunner({
     top.current?.scrollIntoView({ block: "start", behavior: "smooth" });
     if (!loggedIn) return;
     const answers: ExamAnswer[] = questions.map((x) => ({ qid: x.id, picked: picked[x.id] ?? [], order: x.order }));
-    if (module === "lid" && autoMark)
+    if (autoMark)
       for (const x of questions) {
         if (!picked[x.id]?.length) continue;
         const ok = isRight(x, picked[x.id]);

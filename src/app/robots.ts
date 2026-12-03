@@ -25,6 +25,7 @@ export default function robots(): MetadataRoute.Robots {
           "/lai-xe/cau-sai",
           "/lai-xe/danh-dau",
           "/lai-xe/thong-ke",
+          "/lai-xe/cai-dat",
           "/leben-in-deutschland/thi-thu/",
           "/leben-in-deutschland/cau-sai",
           "/leben-in-deutschland/danh-dau",

@@ -11,7 +11,6 @@ import { listQuizExams, quizBookmarks, quizStats } from "@/lib/db";
 import { classQuestionIds, isGrund, prefs } from "@/lib/laixe";
 import { summarize } from "@/lib/quiz/types";
 import { ExamHistory } from "@/components/laixe/ExamHistory";
-import { ResetProgress } from "@/components/laixe/Settings";
 import { ListSkeleton } from "@/components/Skeleton";
 import Mascot from "@/components/Mascot";
 import PageHeader from "@/components/PageHeader";
@@ -116,14 +115,12 @@ async function Stats() {
         )}
       </section>
 
-      <section className="card flex flex-col gap-3">
-        <h2 className="section-title">Cài đặt</h2>
-        <div className="flex flex-wrap items-center gap-3">
-          <ButtonLink href="/lai-xe/hang">
-            Hạng đang học: {cls}
-          </ButtonLink>
+      <section className="card flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="section-title">Cài đặt</h2>
+          <p className="text-sm text-muted">Hạng đang học: {cls} · đánh dấu câu, rung và xoá tiến độ.</p>
         </div>
-        <ResetProgress />
+        <ButtonLink href="/lai-xe/cai-dat">Mở cài đặt Lái xe</ButtonLink>
       </section>
     </>
   );

@@ -6,6 +6,7 @@ import { setLidState } from "@/app/(app)/lai-xe/actions";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { Wappen } from "./LidParts";
 import { Button, IconButton, buttonVariants } from "@/components/ui/Button";
+import { Row } from "@/components/SettingsForms";
 
 type S = { code: string; name: string; capital: string };
 
@@ -14,7 +15,19 @@ type S = { code: string; name: string; capital: string };
  * chosen=false: người học chưa tự chọn (đang dùng bang mặc định) → thẻ nhắc chọn bang.
  * variant="button": chỉ nút "Đổi bang" (màn bắt đầu thi thử).
  */
-export function StatePicker({ states, current, chosen = true, variant = "card" }: { states: S[]; current: string; chosen?: boolean; variant?: "card" | "button" }) {
+export function StatePicker({
+  states,
+  current,
+  chosen = true,
+  variant = "card",
+  size = "lg",
+}: {
+  states: S[];
+  current: string;
+  chosen?: boolean;
+  variant?: "card" | "button";
+  size?: "sm" | "lg";
+}) {
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
   const panel = useRef<HTMLDivElement>(null);
@@ -38,7 +51,7 @@ export function StatePicker({ states, current, chosen = true, variant = "card" }
   return (
     <>
       {variant === "button" ? (
-        <Button type="button" onClick={() => setOpen(true)} size="lg" aria-haspopup="dialog">
+        <Button type="button" onClick={() => setOpen(true)} size={size} aria-haspopup="dialog">
           <MapPin className="size-4" /> {pending ? "Đang đổi…" : "Đổi bang"}
         </Button>
       ) : (
@@ -109,5 +122,27 @@ export function StatePicker({ states, current, chosen = true, variant = "card" }
         </div>
       )}
     </>
+  );
+}
+
+/** Hàng "Bang" trong trang Hồ sơ & cài đặt: bang đang học + nút mở bảng chọn bang */
+export function LidStateRow({ states, current, chosen }: { states: S[]; current: string; chosen: boolean }) {
+  const cur = states.find((s) => s.code === current);
+  return (
+    <Row
+      icon={MapPin}
+      title="Bang (Bundesland)"
+      desc={
+        chosen ? (
+          <>
+            Đang học bang <b className="text-foreground">{cur?.name ?? current}</b> — 10 câu riêng của bang dùng khi học và thi thử.
+          </>
+        ) : (
+          <>Chưa chọn bang — đang tạm dùng {cur?.name ?? current}. Chọn bang bạn sống để học đúng câu riêng của bang.</>
+        )
+      }
+      wide
+      action={<StatePicker states={states} current={current} chosen={chosen} variant="button" size="sm" />}
+    />
   );
 }
