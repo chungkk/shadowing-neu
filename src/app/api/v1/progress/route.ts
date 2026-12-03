@@ -23,9 +23,16 @@ export async function GET(req: NextRequest) {
       dictationBlocker: getDictationBlocker(user.id),
     });
   }
-  // Danh sách: bỏ chi tiết từng câu, chỉ trả số câu chính tả đã làm / số câu đã nghe
+  // Danh sách: bỏ chi tiết từng câu, chỉ trả số câu chính tả đã làm / bản nháp / số câu đã nghe
   return Response.json({
-    progress: listProgress(user.id).map(({ dictDone, seen, ...p }) => ({ ...p, dictDrafts: undefined, dictCount: Object.keys(dictDone).length, seenCount: seen.length })),
+    progress: listProgress(user.id).map(({ dictDone, dictDrafts, seen, ...p }) => ({
+      ...p,
+      dictDrafts: undefined,
+      dictCount: Object.keys(dictDone).length,
+      dictDraftCount: Object.keys(dictDrafts).length,
+      seenCount: seen.length,
+    })),
+    dictationBlocker: getDictationBlocker(user.id),
   });
 }
 

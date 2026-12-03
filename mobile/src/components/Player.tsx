@@ -7,6 +7,7 @@ import {
   useAudioRecorderState,
 } from "expo-audio";
 import { File } from "expo-file-system";
+import { Image } from "expo-image";
 import { Stack, router, useFocusEffect } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import * as SecureStore from "expo-secure-store";
@@ -29,10 +30,18 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import YoutubePlayer, { PLAYER_STATES, type YoutubeIframeRef } from "react-native-youtube-iframe";
 import { comboGain, dictationWordCount, hasWords, hasWrongSlot, normalizeDictLevel, POINTS_HINT, slotsFromInput, type DictationLevel } from "@shared/dictation";
+import {
+  DICTATION_MIN_PERCENT,
+  calcDictationPercent,
+  hasStartedDictation,
+  isDictationUnlocked,
+  minDictationSentences,
+  type DictationBlocker,
+} from "@shared/lesson-lock";
 import { tokenize, type Phrase } from "@shared/phrase-match";
 import { isSentence } from "@shared/review";
 import { formatTime, mergeIntoSentences, type Segment } from "@shared/subtitles";
-import { api, type DictResult, type Points, type Progress, type VocabItem } from "@/lib/api";
+import { api, thumb, type DictResult, type Points, type Progress, type VocabItem } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { askLogin, micDenied, showError } from "@/lib/dialogs";
 import { pickDictation } from "@/lib/dictPick";
@@ -40,7 +49,16 @@ import { haptic } from "@/lib/haptics";
 import { useI18n } from "@/lib/i18n";
 import { CONTENT_MAX, useLayout } from "@/lib/layout";
 import { addPoints, setPointsTotal, usePoints } from "@/lib/points";
-import { noteProgress, progressSaved } from "@/lib/progress";
+import {
+  getKnownLessonDictProgress,
+  noteProgress,
+  progressSaved,
+  readMobileGuestDictSession,
+  resetMobileGuestDictSession,
+  saveMobileGuestDictSession,
+  setServerDictationBlocker,
+  useDictationBlocker,
+} from "@/lib/progress";
 import { prefetchGerman } from "@/lib/speak";
 import { C, R, alpha, isDark, stageBg } from "@/lib/theme";
 import { DictationPanel, type DictDraft } from "./DictationPanel";
@@ -48,7 +66,7 @@ import { Mascot } from "./Mascot";
 import { ExpIcon, PointsPill } from "./Points";
 import { Text } from "./Text";
 import { WordSheet } from "./WordSheet";
-import { Button, Label, Segmented } from "./ui";
+import { Button, Label, LevelBadge, Segmented } from "./ui";
 
 const RATES = [0.5, 0.75, 0.85, 1, 1.25] as const;
 const REPEATS = [1, 2, 3, 5] as const;
@@ -173,6 +191,9 @@ const mask = (s: string) => s.replace(/[\p{L}\p{N}]/gu, "*");
 const cleanWord = (w: string) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
 
 export default function Player({
+  lessonId,
+  lessonSlug,
+  lessonLevel,
   title,
   videoId,
   segments: rawSegments,
@@ -181,7 +202,12 @@ export default function Player({
   topBanner,
   allowDictation = false,
   earnPoints = true,
+  enforceDictationLock = false,
+  initialMode,
 }: {
+  lessonId?: number;
+  lessonSlug?: string;
+  lessonLevel?: string;
   title: string;
   videoId: string;
   segments: Segment[];
@@ -190,6 +216,8 @@ export default function Player({
   topBanner?: ReactNode;
   allowDictation?: boolean;
   earnPoints?: boolean;
+  enforceDictationLock?: boolean;
+  initialMode?: "shadow" | "dictation";
 }) {
   const { user } = useAuth();
   const { lang, t } = useI18n();
@@ -199,8 +227,36 @@ export default function Player({
   const segments = useMemo(() => mergeIntoSentences(rawSegments), [rawSegments]);
   const texts = useMemo(() => segments.map((s) => s.text), [segments]);
   const dictTotal = useMemo(() => texts.filter(hasWords).length, [texts]);
+  const initialGuest = useMemo(
+    () => (!user && allowDictation && lessonId !== undefined && segments.length ? readMobileGuestDictSession(lessonId) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ đọc bản lưu khách 1 lần lúc mở bài (Player remount theo key lessonId-userId)
+    [],
+  );
+  const initialGuestDone = useMemo(
+    () => (initialGuest ? Object.fromEntries(Object.entries(initialGuest.done ?? {}).filter(([k]) => Number(k) < segments.length)) : {}),
+    [initialGuest, segments.length],
+  );
+  const initialGuestDrafts = useMemo(
+    () => (initialGuest ? Object.fromEntries(Object.entries(initialGuest.drafts ?? {}).filter(([k]) => Number(k) < segments.length)) : {}),
+    [initialGuest, segments.length],
+  );
+  const initialGuestRound = useMemo(() => {
+    if (user || !allowDictation) return [];
+    if (Object.keys(initialGuestDone).length || Object.keys(initialGuestDrafts).length || initialMode === "dictation") {
+      return pickDictation(texts, initialGuestDone);
+    }
+    return [];
+  }, [user, allowDictation, initialGuestDone, initialGuestDrafts, initialMode, texts]);
 
-  const [idx, setIdx] = useState(0);
+  const [idx, setIdx] = useState(() => {
+    if (!initialGuest || !segments.length) return initialGuestRound[0] ?? 0;
+    if (initialGuestRound.length) {
+      return initialGuestRound.includes(initialGuest.idx)
+        ? initialGuest.idx
+        : (initialGuestRound.find((k) => !initialGuestDone[k]) ?? initialGuestRound[0]);
+    }
+    return Math.min(initialGuest.idx ?? 0, segments.length - 1);
+  });
   const [playing, setPlaying] = useState(false);
   const [rate, setRate] = useState<number>(DEFAULT_SETTINGS.rate);
   const [hideText, setHideText] = useState<boolean>(DEFAULT_SETTINGS.hideText);
@@ -252,11 +308,31 @@ export default function Player({
     SecureStore.setItemAsync(SETTINGS_KEY, JSON.stringify(payload)).catch(() => {});
   }, [settingsLoaded, rate, hideText, autoStop, trOn, repeat, gapFactor, autoNext, hideMedia, dictLevel]);
 
-  const [practice, setPractice] = useState<"shadow" | "dictation">("shadow");
-  const [dictDone, setDictDone] = useState<Record<number, DictResult>>({});
+  const [practice, setPractice] = useState<"shadow" | "dictation">(() =>
+    allowDictation && initialMode === "dictation" ? "dictation" : "shadow",
+  );
+  const [prevInitMode, setPrevInitMode] = useState(initialMode);
+  const forcedDictModeRef = useRef(allowDictation && initialMode === "dictation");
+  if (prevInitMode !== initialMode) {
+    setPrevInitMode(initialMode);
+    if (allowDictation && initialMode === "dictation") {
+      setPractice("dictation");
+    }
+  }
+  useEffect(() => {
+    if (allowDictation && initialMode === "dictation") {
+      forcedDictModeRef.current = true;
+    }
+  }, [allowDictation, initialMode]);
+  const [dictDone, setDictDone] = useState<Record<number, DictResult>>(() => initialGuestDone);
   const [dictEpoch, setDictEpoch] = useState(0);
-  const [dictDrafts, setDictDrafts] = useState<Record<number, DictDraft>>({});
-  const [dictPick, setDictPick] = useState<number[]>([]);
+  const [dictDrafts, setDictDrafts] = useState<Record<number, DictDraft>>(() => initialGuestDrafts);
+  const [dictPick, setDictPick] = useState<number[]>(() => initialGuestRound);
+  const [localCompleted, setLocalCompleted] = useState(() => initialGuest?.completed ?? 0);
+  const [unlockedToast, setUnlockedToast] = useState(false);
+  const loadKey = `${sourceUrl}|${segments.length}`;
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const progressLoadedState = !user || loadedKey === loadKey;
   const [seen, setSeen] = useState<Set<number>>(new Set());
   const points = usePoints(user?.id);
   const [pointsEarned, setPointsEarned] = useState(0);
@@ -325,7 +401,27 @@ export default function Player({
   const playback = useAudioPlayer(null);
 
   const current = segments[idx];
-  const dictation = allowDictation && practice === "dictation";
+  const activeBlocker = useDictationBlocker(user?.id ?? null);
+  const doneCount = Object.keys(dictDone).length;
+  const localDictPercent = calcDictationPercent(doneCount, dictTotal);
+  const known = useMemo(
+    () => (user && lessonId !== undefined ? getKnownLessonDictProgress(user.id, lessonId, dictTotal) : null),
+    [user, lessonId, dictTotal],
+  );
+  const effectiveDictPercent = progressLoadedState ? localDictPercent : Math.max(known?.dictPercent ?? 0, localDictPercent);
+  const effectiveCompleted = Math.max(serverCompleted ? 1 : 0, localCompleted, progressLoadedState ? 0 : (known?.completed ?? 0));
+  const dictationLocked =
+    !!enforceDictationLock &&
+    lessonId !== undefined &&
+    (progressLoadedState || !user || !!known?.known) &&
+    !isDictationUnlocked({
+      lessonId,
+      dictPercent: effectiveDictPercent,
+      completed: effectiveCompleted,
+      blocker: activeBlocker,
+    });
+  const dictationRequested = allowDictation && practice === "dictation";
+  const dictation = dictationRequested && !dictationLocked;
   const starredOnly = !!user && starFilter && !dictation;
   const shadowModeOn = autoStop && gapFactor > 0;
   const videoWidth = Math.round(width * (split ? 0.58 : tablet && dictation ? 0.6 : 1));
@@ -771,7 +867,6 @@ export default function Player({
     },
     onResponderTerminate: swipeBack,
   };
-  const doneCount = Object.keys(dictDone).length;
   const roundDone = dictation && dictPick.length > 0 && dictPick.every((k) => dictDone[k]);
 
   // ---- Tiến độ học ----
@@ -783,19 +878,29 @@ export default function Player({
     progressLoaded.current = false;
     if (!user || !segments.length) return;
     let alive = true;
-    api<{ progress: Progress | null }>(`/progress?source=${encodeURIComponent(sourceUrl)}`)
-      .then(({ progress: p }) => {
-        if (!alive || !p) return;
+    api<{ progress: Progress | null; dictationBlocker?: DictationBlocker | null }>(`/progress?source=${encodeURIComponent(sourceUrl)}`)
+      .then((res) => {
+        if (!alive) return;
+        if ("dictationBlocker" in res) setServerDictationBlocker(user.id, res.dictationBlocker ?? null);
+        const p = res.progress;
+        if (!p) {
+          if (allowDictation && forcedDictModeRef.current) {
+            const round = pickDictation(texts, {});
+            setDictPick(round);
+            if (round.length) setIdx(round[0]);
+          }
+          return;
+        }
         setServerCompleted(Boolean(p.completed));
         const done = Object.fromEntries(Object.entries(p.dictDone).filter(([k]) => Number(k) < segments.length));
-        const dict = allowDictation && p.mode === "dictation";
+        const dict = allowDictation && (forcedDictModeRef.current || p.mode === "dictation");
         const pick = (p.dictPick ?? []).filter((k) => k < segments.length && hasWords(texts[k]));
         const round = pick.length || dict ? [...new Set([...pick, ...pickDictation(texts, done)])].sort((a, b) => a - b) : pick;
         let i = Math.min(p.idx, segments.length - 1);
         if (dict && round.length && !round.includes(i)) i = round.find((k) => !done[k]) ?? round[0];
         setIdx(i);
         setDictPick(round);
-        if (allowDictation) setPractice(p.mode);
+        if (allowDictation && !forcedDictModeRef.current) setPractice(p.mode);
         if (p.dictLevel) setDictLevel(normalizeDictLevel(p.dictLevel));
         setDictDone(done);
         if (p.dictDrafts) {
@@ -814,7 +919,9 @@ export default function Player({
       })
       .catch(() => {})
       .finally(() => {
-        if (alive) progressLoaded.current = true;
+        if (!alive) return;
+        progressLoaded.current = true;
+        setLoadedKey(`${sourceUrl}|${segments.length}`);
       });
     return () => {
       alive = false;
@@ -961,13 +1068,20 @@ export default function Player({
     const b = pendingSave.current;
     pendingSave.current = null;
     if (b)
-      api<{ progress: Progress | null }>("/progress", { method: "PUT", body: b.body })
-        .then((r) => progressSaved(b.user, b.body.source, b.seq, r.progress?.updatedAt ?? 0))
+      api<{ progress: Progress | null; dictationBlocker?: DictationBlocker | null }>("/progress", { method: "PUT", body: b.body })
+        .then((r) => {
+          progressSaved(b.user, b.body.source, b.seq, r.progress?.updatedAt ?? 0);
+          if ("dictationBlocker" in r) setServerDictationBlocker(b.user, r.dictationBlocker ?? null);
+        })
         .catch(() => {});
   }, []);
 
+  const dictStartedNow = hasStartedDictation(doneCount, Object.keys(dictDrafts).length);
+  const prevDictMilestoneRef = useRef<{ started: boolean; pct: number } | null>(null);
+
   useEffect(() => {
     if (!user || !progressLoaded.current || !segments.length) return;
+    if (dictationRequested && dictationLocked) return;
     const mode = dictation ? "dictation" : "shadow";
     const total = segments.length;
     const seq = noteProgress(user.id, sourceUrl, {
@@ -978,6 +1092,7 @@ export default function Player({
       mode,
       dictLevel,
       dictCount: Object.keys(dictDone).length,
+      dictDraftCount: Object.keys(dictDrafts).length,
       seenCount: mode === "shadow" ? new Set(seen).add(idx).size : seen.size,
       completed: serverCompleted || lessonEnded || roundDone ? 1 : 0,
       updatedAt: 0,
@@ -987,9 +1102,115 @@ export default function Player({
       seq,
       body: { source: sourceUrl, title, idx, total, mode, dictLevel, dictDone, seen: [...seen], dictPick, dictDrafts },
     };
+
+    const prev = prevDictMilestoneRef.current;
+    const hitStart = !!prev && !prev.started && dictStartedNow;
+    const crossed60 = !!prev && prev.pct < DICTATION_MIN_PERCENT && localDictPercent >= DICTATION_MIN_PERCENT;
+    prevDictMilestoneRef.current = { started: dictStartedNow, pct: localDictPercent };
+
+    if (enforceDictationLock && lessonId !== undefined) {
+      if (effectiveCompleted === 0 && dictStartedNow && localDictPercent < DICTATION_MIN_PERCENT && dictTotal > 0) {
+        setServerDictationBlocker(user.id, {
+          lessonId,
+          slug: lessonSlug ?? String(lessonId),
+          title,
+          level: lessonLevel ?? "",
+          videoId,
+          done: Math.min(dictTotal, doneCount),
+          total: dictTotal,
+          need: minDictationSentences(dictTotal),
+          percent: localDictPercent,
+        });
+      } else if (crossed60 && activeBlocker?.lessonId === lessonId) {
+        setServerDictationBlocker(user.id, null);
+      }
+    }
+
+    if (crossed60 && effectiveCompleted === 0) {
+      setUnlockedToast(true);
+    }
+
+    if (hitStart || crossed60) {
+      flushProgress();
+      return;
+    }
+
     const id = setTimeout(flushProgress, 1500);
     return () => clearTimeout(id);
-  }, [user, sourceUrl, title, idx, segments.length, dictation, dictLevel, dictDone, seen, dictPick, dictDrafts, flushProgress, serverCompleted, lessonEnded, roundDone]);
+  }, [
+    user,
+    sourceUrl,
+    title,
+    idx,
+    segments.length,
+    dictation,
+    dictationRequested,
+    dictationLocked,
+    dictLevel,
+    dictDone,
+    seen,
+    dictPick,
+    dictDrafts,
+    flushProgress,
+    serverCompleted,
+    lessonEnded,
+    roundDone,
+    dictStartedNow,
+    localDictPercent,
+    enforceDictationLock,
+    lessonId,
+    lessonSlug,
+    lessonLevel,
+    videoId,
+    doneCount,
+    dictTotal,
+    effectiveCompleted,
+    activeBlocker?.lessonId,
+  ]);
+
+  // Khách chưa đăng nhập: lưu tiến độ Chính tả vào file cục bộ
+  useEffect(() => {
+    if (user || !allowDictation || !enforceDictationLock || lessonId === undefined) return;
+    if (dictationLocked) return;
+    const prev = prevDictMilestoneRef.current;
+    const crossed60 = !!prev && prev.pct < DICTATION_MIN_PERCENT && localDictPercent >= DICTATION_MIN_PERCENT;
+    prevDictMilestoneRef.current = { started: dictStartedNow, pct: localDictPercent };
+    if (crossed60 && effectiveCompleted === 0) {
+      setUnlockedToast(true);
+    }
+    if (!dictStartedNow && effectiveCompleted === 0) return;
+    saveMobileGuestDictSession({
+      lessonId,
+      slug: lessonSlug ?? String(lessonId),
+      title,
+      level: lessonLevel ?? "",
+      videoId,
+      total: dictTotal,
+      idx,
+      dictLevel,
+      done: dictDone,
+      drafts: dictDrafts,
+      completed: effectiveCompleted,
+    });
+  }, [
+    user,
+    allowDictation,
+    enforceDictationLock,
+    lessonId,
+    lessonSlug,
+    lessonLevel,
+    dictationLocked,
+    title,
+    videoId,
+    dictTotal,
+    idx,
+    dictLevel,
+    dictDone,
+    dictDrafts,
+    effectiveCompleted,
+    dictStartedNow,
+    localDictPercent,
+  ]);
 
   useEffect(() => flushProgress, [flushProgress]);
 
@@ -1020,14 +1241,23 @@ export default function Player({
     pause();
     stopAt.current = null;
     pendingSave.current = null;
+    const doneN = Object.keys(dictDone).length;
+    const finished = dictation ? dictTotal > 0 && doneN >= dictTotal : new Set(seen).add(idx).size >= segments.length;
     if (user) {
       const seq = noteProgress(user.id, sourceUrl, null);
-      const doneN = Object.keys(dictDone).length;
-      const finished = dictation ? dictTotal > 0 && doneN >= dictTotal : new Set(seen).add(idx).size >= segments.length;
-      api<{ at?: number }>(`/progress?source=${encodeURIComponent(sourceUrl)}${finished ? "&done=1" : ""}`, { method: "DELETE" })
-        .then((r) => progressSaved(user.id, sourceUrl, seq, r.at ?? 0))
+      api<{ at?: number; dictationBlocker?: DictationBlocker | null }>(
+        `/progress?source=${encodeURIComponent(sourceUrl)}${finished ? "&done=1" : ""}`,
+        { method: "DELETE" },
+      )
+        .then((r) => {
+          progressSaved(user.id, sourceUrl, seq, r.at ?? 0);
+          if ("dictationBlocker" in r) setServerDictationBlocker(user.id, r.dictationBlocker ?? null);
+        })
         .catch(() => {});
+    } else if (lessonId !== undefined) {
+      resetMobileGuestDictSession(lessonId, finished);
     }
+    if (finished) setLocalCompleted((c) => c + 1);
     const round = dictation ? pickDictation(texts, {}) : [];
     const target = round.length ? round[0] : 0;
     setIdx(target);
@@ -1105,13 +1335,15 @@ export default function Player({
     };
   }, [showPhr, idx, phrasesFrom]);
 
-  const resumeBanner = resumed !== null && (
+  const resumeBanner = resumed !== null && !(dictationRequested && dictationLocked) && (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 12, marginTop: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, backgroundColor: alpha(C.accent, 0.12), borderWidth: 1, borderColor: alpha(C.accent, 0.35) }}>
       <SymbolView name="arrow.uturn.forward.circle.fill" size={18} tintColor={C.accentText} />
       <Text style={{ flex: 1, color: C.text, fontSize: 14, fontWeight: "600" }}>{t("player.resumed", { i: resumed + 1, n: segments.length })}</Text>
-      <Pressable onPress={restart} hitSlop={8}>
-        <Text style={{ color: C.amber, fontSize: 14, fontWeight: "800" }}>{t("player.restart")}</Text>
-      </Pressable>
+      {!(dictation && localDictPercent < DICTATION_MIN_PERCENT && effectiveCompleted === 0) && (
+        <Pressable onPress={restart} hitSlop={8}>
+          <Text style={{ color: C.amber, fontSize: 14, fontWeight: "800" }}>{t("player.restart")}</Text>
+        </Pressable>
+      )}
     </View>
   );
 
@@ -1120,6 +1352,7 @@ export default function Player({
     pause();
     setPractice(p);
     if (p !== "dictation") return starFilter && toNearestStarred();
+    if (dictationLocked) return;
     const i = roundStart(ensureRound());
     if (i !== undefined && i !== idx) select(i);
   };
@@ -1127,7 +1360,7 @@ export default function Player({
     <Segmented
       options={[
         ["shadow", t("player.shadowing")],
-        ["dictation", t("player.dictation")],
+        ["dictation", t("player.dictation"), dictationLocked ? "lock.fill" : undefined],
       ]}
       value={practice}
       onChange={changePractice}
@@ -1221,8 +1454,142 @@ export default function Player({
     </View>
   );
 
+  const dictNeedCount = minDictationSentences(dictTotal);
+
+  const lockedDictCard = dictationRequested && dictationLocked && activeBlocker && (
+    <View
+      style={{
+        gap: 14,
+        padding: 18,
+        borderRadius: 18,
+        backgroundColor: C.card,
+        borderWidth: 1,
+        borderColor: C.border,
+        alignItems: "center",
+      }}
+    >
+      <Mascot size={76} animated />
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 6,
+          paddingHorizontal: 10,
+          paddingVertical: 4,
+          borderRadius: 999,
+          backgroundColor: C.accentSoft,
+        }}
+      >
+        <SymbolView name="lock.fill" size={12} tintColor={C.accentText} />
+        <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "800" }}>
+          {t("dict.lockBadge", { p: DICTATION_MIN_PERCENT })}
+        </Text>
+      </View>
+      <Text style={{ color: C.text, fontSize: 18, fontWeight: "800", textAlign: "center", lineHeight: 24 }}>
+        {t("dict.lockTitle")}
+      </Text>
+      <Text style={{ color: C.muted, fontSize: 14, lineHeight: 20, textAlign: "center" }}>
+        {t("dict.lockBody", { p: DICTATION_MIN_PERCENT })}
+      </Text>
+
+      <View
+        style={{
+          width: "100%",
+          gap: 10,
+          padding: 12,
+          borderRadius: 14,
+          backgroundColor: C.card2,
+          borderWidth: 1,
+          borderColor: C.line,
+        }}
+      >
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <Image
+            source={thumb(activeBlocker.videoId)}
+            alt=""
+            style={{ width: 84, aspectRatio: 16 / 9, borderRadius: 8, backgroundColor: C.card }}
+            contentFit="cover"
+          />
+          <View style={{ flex: 1, gap: 4 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+              {!!activeBlocker.level && <LevelBadge level={activeBlocker.level} style={{ paddingHorizontal: 6, paddingVertical: 1 }} />}
+              <Text style={{ color: C.muted, fontSize: 12, fontWeight: "600" }}>{t("dict.lockInProgress")}</Text>
+            </View>
+            <Text style={{ color: C.text, fontSize: 14, fontWeight: "700", lineHeight: 19 }} numberOfLines={2}>
+              {activeBlocker.title}
+            </Text>
+          </View>
+        </View>
+
+        <View style={{ gap: 6 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <View style={{ flex: 1, height: 7, borderRadius: 4, backgroundColor: C.card, overflow: "hidden" }}>
+              <View style={{ width: `${activeBlocker.percent}%`, height: "100%", backgroundColor: C.accent }} />
+              <View
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  bottom: 0,
+                  left: `${DICTATION_MIN_PERCENT}%`,
+                  width: 2,
+                  backgroundColor: alpha(C.text, 0.4),
+                }}
+              />
+            </View>
+            <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
+              {activeBlocker.percent}% / {DICTATION_MIN_PERCENT}%
+            </Text>
+          </View>
+          <Text style={{ color: C.muted, fontSize: 12, lineHeight: 17 }}>
+            {t("dict.lockNeed", {
+              done: activeBlocker.done,
+              total: activeBlocker.total,
+              n: Math.max(1, activeBlocker.need - activeBlocker.done),
+            })}
+          </Text>
+        </View>
+      </View>
+
+      <View style={{ width: "100%", gap: 8 }}>
+        <Button
+          title={t("dict.lockContinue")}
+          variant="primary"
+          onPress={() => router.replace(`/lesson/${activeBlocker.lessonId}?mode=dictation`)}
+        />
+        <Button
+          title={t("dict.lockSwitchShadow")}
+          variant="soft"
+          onPress={() => changePractice("shadow")}
+        />
+      </View>
+    </View>
+  );
+
   const controls = (
     <View style={{ width: "100%", maxWidth: CONTENT_MAX, alignSelf: "center", paddingVertical: 14, gap: 14 }}>
+      {lockedDictCard}
+      {unlockedToast && dictation && (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 10,
+            paddingVertical: 10,
+            paddingHorizontal: 14,
+            borderRadius: 12,
+            backgroundColor: C.okSoft,
+            borderWidth: 1,
+            borderColor: alpha(C.ok, 0.35),
+          }}
+        >
+          <Text style={{ flex: 1, color: C.okText, fontSize: 13, fontWeight: "700", lineHeight: 19 }}>
+            {t("dict.unlockedToast", { pct: localDictPercent, min: DICTATION_MIN_PERCENT })}
+          </Text>
+          <Pressable onPress={() => setUnlockedToast(false)} hitSlop={8}>
+            <SymbolView name="xmark" size={14} tintColor={C.okText} />
+          </Pressable>
+        </View>
+      )}
       {current && dictation && dictPick.length > 0 && (
         <Animated.View {...swipe} onLayout={(e) => (dictPanelY.current.block = e.nativeEvent.layout.y)} style={{ gap: 14, transform: [{ translateX: swipeX }] }}>
           <View style={{ gap: 10 }}>
@@ -1255,14 +1622,29 @@ export default function Player({
             </View>
             {!!queue?.includes(idx) && (() => {
               const doneInQueue = queue.filter((k) => dictDone[k]).length;
-              const pct = queue.length ? Math.round((doneInQueue / queue.length) * 100) : 0;
+              const pct = calcDictationPercent(doneCount, dictTotal);
+              const showTarget = enforceDictationLock && effectiveCompleted === 0 && pct < DICTATION_MIN_PERCENT && dictNeedCount > 0;
               return (
                 <View style={{ gap: 4 }} accessibilityLabel={t("player.doneOf", { d: doneInQueue, n: queue.length })}>
                   <View style={{ height: 6, borderRadius: 3, backgroundColor: C.card2, overflow: "hidden" }}>
                     <View style={{ width: `${pct}%`, height: "100%", borderRadius: 3, backgroundColor: doneInQueue === queue.length ? C.ok : C.accent }} />
+                    {showTarget && (
+                      <View
+                        style={{
+                          position: "absolute",
+                          top: 0,
+                          bottom: 0,
+                          left: `${DICTATION_MIN_PERCENT}%`,
+                          width: 2,
+                          backgroundColor: alpha(C.text, 0.4),
+                        }}
+                      />
+                    )}
                   </View>
                   <Text style={{ color: C.muted, fontSize: 11, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
-                    {t("player.doneOf", { d: doneInQueue, n: queue.length })}
+                    {showTarget
+                      ? t("dict.targetHint", { pct, min: DICTATION_MIN_PERCENT, done: doneCount, need: dictNeedCount })
+                      : t("player.doneOf", { d: doneInQueue, n: queue.length })}
                   </Text>
                 </View>
               );
@@ -1305,7 +1687,7 @@ export default function Player({
         </Animated.View>
       )}
       {roundCard}
-      {!split && !dictation && <Label>{t("player.transcript")}</Label>}
+      {!split && !dictationRequested && <Label>{t("player.transcript")}</Label>}
     </View>
   );
 
@@ -1367,7 +1749,7 @@ export default function Player({
   const transcript = (
     <FlatList
       ref={listRef}
-      data={dictation ? [] : segments}
+      data={dictationRequested ? [] : segments}
       onScrollToIndexFailed={({ index, averageItemLength }) => {
         listRef.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
         setTimeout(() => listRef.current?.scrollToIndex({ index, viewPosition: 0.3, animated: true }), 100);
@@ -1573,13 +1955,13 @@ export default function Player({
             </View>
           )}
           {resumeBanner}
-          {!typing && modeBar}
-          {split ? dictation ? <View style={{ flex: 1 }} /> : null : transcript}
+          {!typing && !(dictationRequested && dictationLocked) && modeBar}
+          {split ? (dictationRequested ? <View style={{ flex: 1 }} /> : null) : transcript}
           {dock}
         </View>
         {split && (
           <View style={{ flex: 1 }}>
-            {dictation ? (
+            {dictationRequested ? (
               <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
                 {controls}
               </ScrollView>

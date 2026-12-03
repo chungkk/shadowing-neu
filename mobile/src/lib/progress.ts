@@ -1,5 +1,15 @@
+import {
+  DICTATION_MIN_PERCENT,
+  calcDictationPercent,
+  computeGuestDictationBlocker,
+  hasStartedDictation,
+  minDictationSentences,
+  type DictationBlocker,
+  type GuestDictSession,
+} from "@shared/lesson-lock";
+import { File, Paths } from "expo-file-system";
 import { useSyncExternalStore } from "react";
-import type { ProgressSummary } from "./api";
+import type { LessonSummary, ProgressSummary } from "./api";
 
 /**
  * Tiến độ vừa học trên máy này — màn học ghi vào mỗi khi đổi câu / làm xong câu chính tả / học lại từ đầu.
@@ -60,4 +70,192 @@ export function mergeProgress(server: ProgressSummary[], user: number | undefine
     if (e.p && localWins(e, s)) out.push({ p: e.p, at: e.savedAt ?? Infinity, seq: e.seq });
   }
   return out.sort((a, b) => b.at - a.at || b.seq - a.seq).map((x) => x.p);
+}
+
+// ---- Khoá Chính tả 60% (đồng bộ với web) ----
+
+const userBlockers = new Map<number, DictationBlocker | null>();
+const serverProgressCache = new Map<number, ProgressSummary[]>();
+
+function sameBlocker(a: DictationBlocker | null, b: DictationBlocker | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.lessonId === b.lessonId && a.done === b.done && a.total === b.total && a.percent === b.percent && a.need === b.need;
+}
+
+/** Cập nhật bài Chính tả đang dở (< 60%) của người dùng đã đăng nhập */
+export function setServerDictationBlocker(userId: number, blocker: DictationBlocker | null): void {
+  const prev = userBlockers.get(userId) ?? null;
+  if (sameBlocker(prev, blocker)) return;
+  userBlockers.set(userId, blocker);
+  emit();
+}
+
+/** Lưu danh sách tiến độ từ server để Player biết ngay trạng thái bài đã học >= 60% mà không nhấp nháy màn khoá */
+export function rememberServerProgress(userId: number, list: ProgressSummary[]): void {
+  serverProgressCache.set(userId, list);
+}
+
+/** Tra nhanh tiến độ Chính tả đã biết (local mới nhất hoặc cache từ danh sách) của 1 bài */
+export function getKnownLessonDictProgress(
+  userId: number,
+  lessonId: number,
+  dictTotal: number,
+): { known: boolean; dictPercent: number; completed: number } {
+  const source = `/lesson/${lessonId}`;
+  const local = entries.get(`${userId}|${source}`);
+  if (local) {
+    if (!local.p) return { known: true, dictPercent: 0, completed: 0 };
+    const done = Math.min(dictTotal, local.p.dictCount);
+    return {
+      known: true,
+      dictPercent: calcDictationPercent(done, dictTotal),
+      completed: local.p.completed ?? 0,
+    };
+  }
+  const list = serverProgressCache.get(userId);
+  if (!list) return { known: false, dictPercent: 0, completed: 0 };
+  const found = list.find((x) => x.source === source);
+  if (!found) return { known: true, dictPercent: 0, completed: 0 };
+  const done = Math.min(dictTotal, found.dictCount);
+  return {
+    known: true,
+    dictPercent: calcDictationPercent(done, dictTotal),
+    completed: found.completed ?? 0,
+  };
+}
+
+/** Tính bài Chính tả đang dở (< 60%) mới nhất từ danh sách bài công khai và tiến độ đã gộp */
+export function computeBlockerFromProgress(lessons: LessonSummary[], progress: ProgressSummary[]): DictationBlocker | null {
+  const byId = new Map(
+    lessons
+      .filter((l) => l.published && l.dictation && l.ownerId == null)
+      .map((l) => [String(l.id), l]),
+  );
+  for (const p of progress) {
+    const [, kind, id] = p.source.split("/");
+    if (kind !== "lesson") continue;
+    const lesson = byId.get(id);
+    if (!lesson || (p.completed ?? 0) > 0) continue;
+    const total = lesson.dictSentenceCount ?? lesson.sentenceCount ?? p.total;
+    if (total <= 0) continue;
+    const done = Math.min(total, p.dictCount);
+    if (!hasStartedDictation(done, p.dictDraftCount ?? 0)) continue;
+    const pct = calcDictationPercent(done, total);
+    if (pct < DICTATION_MIN_PERCENT) {
+      return {
+        lessonId: lesson.id,
+        slug: lesson.slug ?? String(lesson.id),
+        title: lesson.title,
+        level: lesson.level,
+        videoId: lesson.videoId,
+        done,
+        total,
+        need: minDictationSentences(total),
+        percent: pct,
+      };
+    }
+  }
+  return null;
+}
+
+// ---- Tiến độ Chính tả cho khách chưa đăng nhập (lưu file cục bộ) ----
+
+const GUEST_FILE = new File(Paths.document, "guest-dictation.json");
+const MAX_GUEST_SESSIONS = 20;
+const EMPTY_GUEST_MAP: Record<string, GuestDictSession> = {};
+
+let guestMapCache: Record<string, GuestDictSession> | null = null;
+let guestBlockerCache: DictationBlocker | null = null;
+
+function ensureGuestLoaded(): Record<string, GuestDictSession> {
+  if (guestMapCache !== null) return guestMapCache;
+  try {
+    if (GUEST_FILE.exists) {
+      const parsed = JSON.parse(GUEST_FILE.textSync()) as unknown;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        guestMapCache = parsed as Record<string, GuestDictSession>;
+        guestBlockerCache = computeGuestDictationBlocker(guestMapCache);
+        return guestMapCache;
+      }
+    }
+  } catch {
+    // Bỏ qua file hỏng
+  }
+  guestMapCache = {};
+  guestBlockerCache = null;
+  return guestMapCache;
+}
+
+function writeGuestMap(next: Record<string, GuestDictSession>) {
+  const trimmed = Object.fromEntries(
+    Object.entries(next)
+      .sort(([, a], [, b]) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
+      .slice(0, MAX_GUEST_SESSIONS),
+  );
+  guestMapCache = trimmed;
+  guestBlockerCache = computeGuestDictationBlocker(trimmed);
+  try {
+    GUEST_FILE.write(JSON.stringify(trimmed));
+  } catch {
+    // Bỏ qua lỗi ghi file
+  }
+  emit();
+}
+
+export function getMobileGuestDictMap(): Record<string, GuestDictSession> {
+  return ensureGuestLoaded();
+}
+
+export function readMobileGuestDictSession(lessonId: number): GuestDictSession | null {
+  return ensureGuestLoaded()[String(lessonId)] ?? null;
+}
+
+export function saveMobileGuestDictSession(session: Omit<GuestDictSession, "updatedAt">): void {
+  const cur = ensureGuestLoaded();
+  writeGuestMap({
+    ...cur,
+    [String(session.lessonId)]: { ...session, updatedAt: Date.now() },
+  });
+}
+
+export function resetMobileGuestDictSession(lessonId: number, finished: boolean): void {
+  const cur = { ...ensureGuestLoaded() };
+  const key = String(lessonId);
+  const prev = cur[key];
+  const completed = (prev?.completed ?? 0) + (finished ? 1 : 0);
+  if (!prev || !completed) {
+    delete cur[key];
+  } else {
+    cur[key] = { ...prev, idx: 0, done: {}, drafts: {}, completed, updatedAt: Date.now() };
+  }
+  writeGuestMap(cur);
+}
+
+/** Xoá dữ liệu Chính tả cục bộ của khách (gọi khi xoá tài khoản theo Guideline 5.1.1(v)) */
+export function clearMobileGuestDictation(): void {
+  guestMapCache = {};
+  guestBlockerCache = null;
+  try {
+    if (GUEST_FILE.exists) GUEST_FILE.delete();
+  } catch {
+    // Bỏ qua
+  }
+  emit();
+}
+
+export function useMobileGuestDictMap(enabled: boolean): Record<string, GuestDictSession> {
+  return useSyncExternalStore(
+    subscribe,
+    () => (enabled ? ensureGuestLoaded() : EMPTY_GUEST_MAP),
+  );
+}
+
+/** Bài Chính tả đang dở (< 60%) hiện tại (tự cập nhật khi người học gõ câu mới hoặc đạt mốc 60%) */
+export function useDictationBlocker(userId: number | null): DictationBlocker | null {
+  return useSyncExternalStore(subscribe, () => {
+    if (userId !== null) return userBlockers.get(userId) ?? null;
+    ensureGuestLoaded();
+    return guestBlockerCache;
+  });
 }

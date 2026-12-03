@@ -3,6 +3,7 @@ import * as SecureStore from "expo-secure-store";
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, ApiError, API_URL, setApiToken, type User } from "./api";
 import { clearRecentDubs } from "./dub";
+import { clearMobileGuestDictation } from "./progress";
 import { currentLang, isLang, useI18n, type Lang } from "./i18n";
 import { clearUserReminderPrefs } from "./reminderPrefs";
 import { clearDailyReminder, syncDailyReminder } from "./reminders";
@@ -20,6 +21,7 @@ function purgeLegacyRecordings() {
 /** Xoá toàn bộ dữ liệu học tập, nhắc học và bản thu tạm trên máy khi xoá tài khoản (Guideline 5.1.1(v)) */
 export async function purgeAccountLocalData(uid: number | null) {
   clearRecentDubs();
+  clearMobileGuestDictation();
   purgeLegacyRecordings();
   // Tiến độ Ngữ pháp từ các bản cũ (tính năng đã bỏ)
   try {

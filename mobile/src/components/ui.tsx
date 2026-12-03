@@ -127,14 +127,14 @@ export function Segmented<T extends string>({
   onChange,
   shrink = false,
 }: {
-  options: readonly (readonly [T, string])[];
+  options: readonly (readonly [T, string, SFSymbol?])[];
   value: T;
   onChange: (v: T) => void;
   shrink?: boolean; // co lại (thu nhỏ chữ) khi chung hàng với nút khác trên màn hẹp
 }) {
   return (
     <View style={[styles.seg, shrink && { flexShrink: 1 }]} accessibilityRole="tablist">
-      {options.map(([v, label]) => {
+      {options.map(([v, label, icon]) => {
         const on = value === v;
         return (
           <Pressable
@@ -146,8 +146,14 @@ export function Segmented<T extends string>({
             hitSlop={{ top: 5, bottom: 5 }}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
-            style={[styles.segItem, shrink && { flexShrink: 1, paddingHorizontal: 10 }, on && styles.segOn]}
+            style={[
+              styles.segItem,
+              { flexDirection: "row", gap: 4 },
+              shrink && { flexShrink: 1, paddingHorizontal: 10 },
+              on && styles.segOn,
+            ]}
           >
+            {icon && <SymbolView name={icon} size={12} tintColor={on ? C.text : C.muted} weight="semibold" />}
             <Text numberOfLines={1} adjustsFontSizeToFit={shrink} style={[styles.segText, { color: on ? C.text : C.muted }]}>
               {label}
             </Text>

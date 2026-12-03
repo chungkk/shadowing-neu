@@ -36,6 +36,7 @@ export type LessonSummary = {
   createdAt: string;
   segmentCount: number; // số dòng phụ đề thô
   sentenceCount?: number; // số câu sau khi gộp, như màn học đếm (server cũ không gửi → dùng segmentCount)
+  dictSentenceCount?: number; // số câu có chữ chép được chính tả
   wordCount?: number;
   duration?: number;
   // Khoá bài học (admin bật trên web): open = không khoá · free = bài miễn phí · unlocked = đã mở · locked (server cũ không gửi)
@@ -64,7 +65,11 @@ export type Progress = {
   updatedAt: number;
 };
 /** Mục trong danh sách tiến độ (GET /progress không có source) */
-export type ProgressSummary = Omit<Progress, "dictDone" | "seen" | "dictPick" | "dictDrafts"> & { dictCount: number; seenCount?: number };
+export type ProgressSummary = Omit<Progress, "dictDone" | "seen" | "dictPick" | "dictDrafts"> & {
+  dictCount: number;
+  dictDraftCount?: number;
+  seenCount?: number;
+};
 /** Thống kê học tập (GET /stats?tz=…) — ok = số lần nhớ được trên n lần ôn */
 export type Rate = { n: number; ok: number };
 export type Stats = {

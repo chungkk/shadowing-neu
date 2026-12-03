@@ -102,7 +102,7 @@ function LockedView({ lesson, lock, onUnlocked }: Locked & { onUnlocked: () => P
 }
 
 export default function LessonScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, mode } = useLocalSearchParams<{ id: string; mode?: string }>();
   const { user } = useAuth();
   const { t } = useI18n();
   const [lesson, setLesson] = useState<Lesson | null>(null);
@@ -226,12 +226,17 @@ export default function LessonScreen() {
     <>
       <Player
         key={`${lesson.id}-${user?.id ?? "guest"}`}
+        lessonId={lesson.id}
+        lessonSlug={lesson.slug}
+        lessonLevel={lesson.level}
         title={lesson.title}
         videoId={lesson.videoId}
         segments={lesson.segments}
         sourceUrl={`/lesson/${lesson.id}`}
         allowDictation={lesson.dictation}
         earnPoints={!isOwn}
+        enforceDictationLock={lesson.published && !isOwn && lesson.dictation}
+        initialMode={mode === "dictation" ? "dictation" : undefined}
         topBanner={
           isOwn ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: C.card2, borderBottomWidth: 1, borderBottomColor: C.border }}>

@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FlatList,
   Pressable,
@@ -10,7 +10,14 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { FREE_PICKS } from "@shared/lesson-lock";
+import {
+  DICTATION_MIN_PERCENT,
+  FREE_PICKS,
+  calcDictationPercent,
+  isDictationUnlocked,
+  type DictationBlocker,
+  type GuestDictSession,
+} from "@shared/lesson-lock";
 import { AdBanner } from "@/components/AdBanner";
 import { BrandBar } from "@/components/Brand";
 import { Hero } from "@/components/Hero";
@@ -31,7 +38,15 @@ import { haptic } from "@/lib/haptics";
 import { useI18n, type TFn } from "@/lib/i18n";
 import { useLayout } from "@/lib/layout";
 import { usePoints } from "@/lib/points";
-import { mergeProgress, useLocalProgress } from "@/lib/progress";
+import {
+  computeBlockerFromProgress,
+  mergeProgress,
+  rememberServerProgress,
+  setServerDictationBlocker,
+  useDictationBlocker,
+  useLocalProgress,
+  useMobileGuestDictMap,
+} from "@/lib/progress";
 import { C, LEVELS, STICKER, alpha, isDark } from "@/lib/theme";
 
 const STALE_MS = 5 * 60_000;
@@ -88,6 +103,7 @@ function ContinueRow({
   p,
   title,
   dictation,
+  dictTotal,
   videoId,
   onPress,
   last,
@@ -95,16 +111,18 @@ function ContinueRow({
   p: ProgressSummary;
   title: string;
   dictation: boolean;
+  dictTotal?: number;
   videoId: string;
   onPress: () => void;
   last: boolean;
 }) {
   const { t } = useI18n();
-  const n = percent(p);
-  const at =
-    p.mode === "dictation" && dictation
-      ? t("lessons.progressDict", { d: p.dictCount, n: p.total })
-      : t("lessons.progressAt", { i: p.idx + 1, n: p.total });
+  const isDict = p.mode === "dictation" && dictation;
+  const effectiveDictTotal = dictTotal ?? p.total;
+  const n = isDict ? calcDictationPercent(Math.min(effectiveDictTotal, p.dictCount), effectiveDictTotal) : percent(p);
+  const at = isDict
+    ? t("lessons.progressDict", { d: Math.min(effectiveDictTotal, p.dictCount), n: effectiveDictTotal })
+    : t("lessons.progressAt", { i: p.idx + 1, n: p.total });
   return (
     <Pressable
       onPress={onPress}
@@ -180,7 +198,64 @@ function AccessBadge({ l, size, inset = 8 }: { l: LessonSummary; size: number; i
   return null;
 }
 
-function LessonRow({ l, p }: { l: LessonSummary; p?: ProgressSummary }) {
+function DictationTag({
+  l,
+  p,
+  blocker,
+  guestSession,
+}: {
+  l: LessonSummary;
+  p?: ProgressSummary;
+  blocker?: DictationBlocker | null;
+  guestSession?: GuestDictSession;
+}) {
+  const { t } = useI18n();
+  if (!l.dictation) return null;
+  const dictTotal = l.dictSentenceCount ?? l.sentenceCount ?? l.segmentCount;
+  const serverPct = p ? calcDictationPercent(Math.min(dictTotal, p.dictCount), dictTotal) : 0;
+  const guestDone = guestSession ? Math.min(guestSession.total, Object.keys(guestSession.done ?? {}).length) : 0;
+  const guestPct = guestSession ? calcDictationPercent(guestDone, guestSession.total) : 0;
+  const effectivePct = Math.max(serverPct, guestPct);
+  const effectiveCompleted = Math.max(p?.completed ?? 0, guestSession?.completed ?? 0);
+
+  if (blocker?.lessonId === l.id) {
+    return (
+      <Text style={{ color: C.accentText, fontSize: 11, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
+        · {t("player.dictation")} {blocker.percent}%/{DICTATION_MIN_PERCENT}%
+      </Text>
+    );
+  }
+  const unlocked =
+    l.ownerId != null ||
+    !l.published ||
+    isDictationUnlocked({
+      lessonId: l.id,
+      dictPercent: effectivePct,
+      completed: effectiveCompleted,
+      blocker: blocker ?? null,
+    });
+  if (!unlocked) {
+    return (
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+        <SymbolView name="lock.fill" size={10} tintColor={C.muted} />
+        <Text style={{ color: C.muted, fontSize: 11, fontWeight: "700" }}>{t("player.dictation")}</Text>
+      </View>
+    );
+  }
+  return <Text style={{ color: C.accentText, fontSize: 11, fontWeight: "700" }}>· {t("player.dictation")}</Text>;
+}
+
+function LessonRow({
+  l,
+  p,
+  blocker,
+  guestSession,
+}: {
+  l: LessonSummary;
+  p?: ProgressSummary;
+  blocker?: DictationBlocker | null;
+  guestSession?: GuestDictSession;
+}) {
   const { t } = useI18n();
   const dur = fmtDuration(l.duration);
   return (
@@ -207,9 +282,7 @@ function LessonRow({ l, p }: { l: LessonSummary; p?: ProgressSummary }) {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           <LevelBadge level={l.level} style={{ paddingHorizontal: 6, paddingVertical: 1 }} />
           <Text style={{ color: C.muted, fontSize: 12 }}>{t("sentences", { n: sentences(l) })}</Text>
-          {l.dictation && (
-            <Text style={{ color: C.accentText, fontSize: 11, fontWeight: "700" }}>· {t("player.dictation")}</Text>
-          )}
+          <DictationTag l={l} p={p} blocker={blocker} guestSession={guestSession} />
           {isNew(l) && !p && <NewBadge />}
           {!l.published && <Text style={{ color: C.amber, fontSize: 12, fontWeight: "800" }}>{t("lessons.draft")}</Text>}
           <ProgressText p={p} />
@@ -227,6 +300,8 @@ function Shelf({
   cardWidth,
   pad,
   progressOf,
+  blocker,
+  guestMap,
   onSeeAll,
 }: {
   title?: string;
@@ -236,6 +311,8 @@ function Shelf({
   cardWidth: number;
   pad: number;
   progressOf: Map<string, ProgressSummary>;
+  blocker?: DictationBlocker | null;
+  guestMap?: Record<string, GuestDictSession>;
   onSeeAll?: () => void;
 }) {
   const { t } = useI18n();
@@ -262,7 +339,14 @@ function Shelf({
         contentContainerStyle={{ paddingHorizontal: pad, paddingBottom: 6, gap: 12 }}
       >
         {(onSeeAll ? lessons.slice(0, SHELF_MAX) : lessons).map((l) => (
-          <LessonCard key={l.id} l={l} width={cardWidth} p={progressOf.get(`/lesson/${l.id}`)} />
+          <LessonCard
+            key={l.id}
+            l={l}
+            width={cardWidth}
+            p={progressOf.get(`/lesson/${l.id}`)}
+            blocker={blocker}
+            guestSession={guestMap?.[String(l.id)]}
+          />
         ))}
         {more && (
           <Pressable
@@ -287,9 +371,22 @@ function Shelf({
   );
 }
 
-function LessonCard({ l, width, p }: { l: LessonSummary; width: number; p?: ProgressSummary }) {
+function LessonCard({
+  l,
+  width,
+  p,
+  blocker,
+  guestSession,
+}: {
+  l: LessonSummary;
+  width: number;
+  p?: ProgressSummary;
+  blocker?: DictationBlocker | null;
+  guestSession?: GuestDictSession;
+}) {
   const { t } = useI18n();
   const dur = fmtDuration(l.duration);
+  const isBlocker = blocker?.lessonId === l.id;
   return (
     <Pressable
       onPress={() => router.push(`/lesson/${l.id}`)}
@@ -300,6 +397,7 @@ function LessonCard({ l, width, p }: { l: LessonSummary; width: number; p?: Prog
         borderRadius: 16,
         backgroundColor: pressed ? C.card2 : C.card,
         ...STICKER,
+        ...(isBlocker ? { borderColor: alpha(C.accent, 0.55) } : null),
         transform: [{ scale: pressed ? 0.97 : 1 }],
       })}
     >
@@ -331,7 +429,7 @@ function LessonCard({ l, width, p }: { l: LessonSummary; width: number; p?: Prog
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           {l.ownerId == null && <LevelBadge level={l.level} style={{ paddingHorizontal: 6, paddingVertical: 1 }} />}
           <Text style={{ color: C.muted, fontSize: 12 }}>{t("sentences", { n: sentences(l) })}</Text>
-          {l.dictation && <Text style={{ color: C.accentText, fontSize: 11, fontWeight: "700" }}>· {t("player.dictation")}</Text>}
+          <DictationTag l={l} p={p} blocker={blocker} guestSession={guestSession} />
           {isNew(l) && !p && <NewBadge />}
           <ProgressText p={p} />
         </View>
@@ -439,6 +537,8 @@ export default function LessonsScreen() {
   const points = usePoints(user?.id);
   const [server, setServer] = useState<{ user: number | null; list: ProgressSummary[] }>({ user: null, list: [] });
   const local = useLocalProgress();
+  const hookBlocker = useDictationBlocker(me);
+  const guestMap = useMobileGuestDictMap(me === null);
 
   const [level, setLevel] = useState<string | null>(null);
   const [dictOnly, setDictOnly] = useState(false);
@@ -456,14 +556,14 @@ export default function LessonsScreen() {
     const version = getLessonsVersion();
     try {
       setError("");
-      const [l, p, own] = await Promise.all([
+      const [l, pRes, own] = await Promise.all([
         api<{ lessons: LessonSummary[]; lock?: LockInfo }>("/lessons"),
         me !== null
-          ? api<{ progress: ProgressSummary[] }>("/progress").then(
-              (r) => r.progress,
+          ? api<{ progress: ProgressSummary[]; dictationBlocker?: DictationBlocker | null }>("/progress").then(
+              (r) => r,
               () => null,
             )
-          : [],
+          : null,
         me !== null
           ? api<{ lessons: LessonSummary[] }>("/lessons/own").then(
               (r) => r.lessons,
@@ -476,7 +576,11 @@ export default function LessonsScreen() {
       setOwnLessons({ user: me, list: own });
       setLock(l.lock ?? null);
       setLevel((cur) => (cur && l.lessons.some((x) => x.level === cur) ? cur : null));
-      setServer((s) => (p ? { user: me, list: p } : s.user === me ? s : { user: me, list: [] }));
+      if (me !== null && pRes) {
+        rememberServerProgress(me, pRes.progress);
+        if ("dictationBlocker" in pRes) setServerDictationBlocker(me, pRes.dictationBlocker ?? null);
+      }
+      setServer((s) => (pRes ? { user: me, list: pRes.progress } : s.user === me ? s : { user: me, list: [] }));
       loaded.current = { user: me, version, at: Date.now() };
     } catch (e) {
       if (seq === loadSeq.current) setError((e as Error).message);
@@ -516,6 +620,14 @@ export default function LessonsScreen() {
   );
 
   const all = useMemo(() => lessons ?? [], [lessons]);
+  const computedBlocker = useMemo(
+    () => (me !== null && lessons !== null ? computeBlockerFromProgress(all, progress) : null),
+    [me, lessons, all, progress],
+  );
+  useEffect(() => {
+    if (me !== null && lessons !== null) setServerDictationBlocker(me, computedBlocker);
+  }, [me, lessons, computedBlocker]);
+  const activeBlocker = me !== null ? (lessons !== null ? computedBlocker : hookBlocker) : hookBlocker;
   const baseMatching = useMemo(() => (dictOnly ? all.filter((l) => l.dictation) : all), [all, dictOnly]);
 
   const levels = useMemo(
@@ -595,6 +707,61 @@ export default function LessonsScreen() {
         </View>
       )}
 
+      {/* Nhắc bài Chính tả đang dở < 60% */}
+      {activeBlocker && (
+        <View
+          style={{
+            gap: 10,
+            padding: 14,
+            borderRadius: 16,
+            backgroundColor: C.accentSoft,
+            borderWidth: 1,
+            borderColor: alpha(C.accent, 0.35),
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+            <SymbolView name="lock.fill" size={12} tintColor={C.accentText} />
+            <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "800" }}>
+              {t("dict.lockBadge", { p: DICTATION_MIN_PERCENT })}
+            </Text>
+            {!!activeBlocker.level && <LevelBadge level={activeBlocker.level} style={{ paddingHorizontal: 6, paddingVertical: 1 }} />}
+          </View>
+          <Text style={{ color: C.text, fontSize: 15, fontWeight: "700", lineHeight: 20 }} numberOfLines={2}>
+            {t("dict.lockBannerTitle", { title: activeBlocker.title })}
+          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <View style={{ flex: 1, height: 7, borderRadius: 4, backgroundColor: C.card, overflow: "hidden" }}>
+              <View style={{ width: `${activeBlocker.percent}%`, height: "100%", backgroundColor: C.accent }} />
+              <View
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  bottom: 0,
+                  left: `${DICTATION_MIN_PERCENT}%`,
+                  width: 2,
+                  backgroundColor: alpha(C.text, 0.4),
+                }}
+              />
+            </View>
+            <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
+              {activeBlocker.percent}% / {DICTATION_MIN_PERCENT}%
+            </Text>
+          </View>
+          <Text style={{ color: C.muted, fontSize: 13, lineHeight: 18 }}>
+            {t("dict.lockNeed", {
+              done: activeBlocker.done,
+              total: activeBlocker.total,
+              n: Math.max(1, activeBlocker.need - activeBlocker.done),
+            })}
+          </Text>
+          <Button
+            title={t("dict.lockContinue")}
+            variant="primary"
+            onPress={() => router.push(`/lesson/${activeBlocker.lessonId}?mode=dictation`)}
+          />
+        </View>
+      )}
+
       {/* Tiếp tục học */}
       {continuing.length > 0 && (
         <View style={{ gap: 10 }}>
@@ -606,9 +773,12 @@ export default function LessonsScreen() {
                 p={p}
                 title={lesson?.title ?? p.title}
                 dictation={!!lesson?.dictation}
+                dictTotal={lesson?.dictSentenceCount ?? lesson?.sentenceCount ?? p.total}
                 videoId={videoId}
                 last={i === arr.length - 1 && continuing.length <= CONTINUE_SHOWN}
-                onPress={() => router.push(`/lesson/${id}`)}
+                onPress={() =>
+                  router.push(p.mode === "dictation" && lesson?.dictation ? `/lesson/${id}?mode=dictation` : `/lesson/${id}`)
+                }
               />
             ))}
             {continuing.length > CONTINUE_SHOWN && (
@@ -688,14 +858,28 @@ export default function LessonsScreen() {
               cardWidth={shelfCard}
               pad={PAD}
               progressOf={progressOf}
+              blocker={activeBlocker}
+              guestMap={me === null ? guestMap : undefined}
               onSeeAll={item.shelf.seeAllLevel ? () => seeLevel(item.shelf!.seeAllLevel!) : undefined}
             />
           ) : columns === 1 ? (
-            <LessonRow l={item.row![0]} p={progressOf.get(`/lesson/${item.row![0].id}`)} />
+            <LessonRow
+              l={item.row![0]}
+              p={progressOf.get(`/lesson/${item.row![0].id}`)}
+              blocker={activeBlocker}
+              guestSession={me === null ? guestMap[String(item.row![0].id)] : undefined}
+            />
           ) : (
             <View style={{ flexDirection: "row", gap: GAP }}>
               {item.row!.map((l) => (
-                <LessonCard key={l.id} l={l} width={cardWidth} p={progressOf.get(`/lesson/${l.id}`)} />
+                <LessonCard
+                  key={l.id}
+                  l={l}
+                  width={cardWidth}
+                  p={progressOf.get(`/lesson/${l.id}`)}
+                  blocker={activeBlocker}
+                  guestSession={me === null ? guestMap[String(l.id)] : undefined}
+                />
               ))}
             </View>
           )
