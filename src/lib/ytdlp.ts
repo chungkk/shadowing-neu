@@ -67,7 +67,8 @@ function exec(cmd: string, args: string[], timeout: number): Promise<string> {
 async function findBin(): Promise<string | null> {
   const dirs = BIN.includes("/") ? [""] : (process.env.PATH ?? "").split(path.delimiter);
   for (const d of dirs) {
-    const p = d ? path.join(d, BIN) : BIN;
+    // turbopackIgnore: dò binary trong PATH — thiếu chú thích này Next chép cả dự án (public/, content/…) vào .next/standalone
+    const p = d ? path.join(/*turbopackIgnore: true*/ d, BIN) : BIN;
     if (existsSync(p)) return realpath(p);
   }
   return null;
