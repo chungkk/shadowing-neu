@@ -11,8 +11,10 @@
    · cam đất (coral)      = nhãn Leben in Deutschland, nút ghi âm
    · tím chàm (grape)     = trình độ C1–C2, cách Akkusativ
    · đỏ (red)             = SAI / xóa / lỗi / đang ghi âm
-   · ngọc bích (gem)      = Exp kiếm từ học tập */
-:root {
+   · ngọc bích (gem)      = Exp kiếm từ học tập
+   Popover mở từ header (dải luôn tối) vẫn theo giao diện sáng của trang → lấy lại bộ token sáng. */
+:root,
+:root:not([data-theme="dark"]) .on-band .popover {
   color-scheme: light;
   /* Bề mặt & mực trung tính (Trắng – Đen) */
   --background: #fafafa;

@@ -1,7 +1,7 @@
 /* KHUNG TRANG: link bỏ qua (.skip-link), dải màu header/footer (.on-band), lề thanh chia sẻ, ẩn bottom-nav ở màn học/thi, .pb-safe. */
 
 /* Dải màu luôn tối: kế thừa bộ token tối (tokens.css), bề mặt trong suốt trên nền dải,
-   màu nhấn = vạch nhấn của khu vực. Popover mở từ header cũng theo giao diện tối. */
+   màu nhấn = vạch nhấn của khu vực. Popover mở từ header theo giao diện của trang (sáng / tối), xem tokens.css. */
 .on-band {
   --foreground: #ffffff;
   --muted: rgb(255 255 255 / 0.78);
@@ -17,7 +17,7 @@
   color: var(--foreground);
 }
 
-.on-band .popover {
+:root[data-theme="dark"] .on-band .popover {
   --card-2: rgb(255 255 255 / 0.07);
   --card-hover: rgb(255 255 255 / 0.07);
   --accent-soft: rgb(255 255 255 / 0.08);
