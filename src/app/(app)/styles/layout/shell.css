@@ -34,12 +34,12 @@
 }
 
 /* Mục menu trong dải: rê chuột / focus bàn phím = nền trắng mờ bo tròn sau chữ (không viền khung).
-   ::after là vạch gạch chân nên nền dùng ::before. */
-.site-header nav a {
+   ::after là vạch gạch chân nên nền dùng ::before. Loại trừ .menu-item bên trong .popover xổ xuống. */
+.site-header nav a:not(.menu-item) {
   isolation: isolate;
 }
 
-.site-header nav a::before {
+.site-header nav a:not(.menu-item)::before {
   content: "";
   position: absolute;
   inset: 9px 0;
@@ -49,16 +49,16 @@
   transition: background-color var(--dur-fast);
 }
 
-.site-header nav a:focus-visible {
+.site-header nav a:not(.menu-item):focus-visible {
   outline: none;
 }
 
-.site-header nav a:focus-visible::before {
+.site-header nav a:not(.menu-item):focus-visible::before {
   background: rgb(255 255 255 / 0.14);
 }
 
 @media (hover: hover) {
-  .site-header nav a:hover::before {
+  .site-header nav a:not(.menu-item):hover::before {
     background: rgb(255 255 255 / 0.08);
   }
 }

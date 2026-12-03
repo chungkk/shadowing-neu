@@ -15,8 +15,8 @@ export async function SidebarWithUser() {
 
 /** Lối tắt thanh trên cùng (máy tính) */
 export async function HeaderNavWithUser() {
-  await getCurrentUser();
-  return <HeaderNav />;
+  const user = await getCurrentUser();
+  return <HeaderNav due={user ? dueCount(user.id) : 0} />;
 }
 
 /** Góc phải thanh trên cùng */

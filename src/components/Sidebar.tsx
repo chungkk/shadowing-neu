@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Compass, LogOut } from "lucide-react";
+import { ChevronDown, Compass, LogOut } from "lucide-react";
 import {
   ChristmasAdminIcon as ShieldCheck,
   ChristmasCarIcon as Car,
@@ -41,8 +41,12 @@ const ITEMS: Item[] = [
   { href: "/leben-in-deutschland", label: "Leben in DE", short: "LiD", icon: Landmark },
   { href: "/thuyet-minh", label: "Thuyết minh", short: "Thuyết minh", icon: TvPlay },
 ];
-const GRAMMAR_ITEM: Item = { href: "/ngu-phap", label: "Ngữ pháp", icon: GraduationCap };
 const GUIDE_ITEM: Item = { href: "/cam-nang", label: "Cẩm nang", icon: Compass };
+const DEUTSCH_SUBMENU: (Item & { desc: string })[] = [
+  { href: "/tieng-duc", label: "Học Shadowing & Dictation", desc: "Luyện nghe, nói theo & chép chính tả qua video", icon: Languages },
+  { href: "/ngu-phap", label: "Ngữ pháp A1–B2", desc: "9 chương · 58 bài giải thích tiếng Việt", icon: GraduationCap },
+  { href: "/vocab", label: "Ôn tập từ vựng", desc: "Bộ từ Goethe, sổ từ cá nhân & ôn SRS", icon: BookMarked },
+];
 const REVIEW: Item = { href: "/vocab/notebook", label: "Ôn tập", icon: Layers };
 /** Thanh dưới (mobile) chỉ giữ 3 trụ chính; Ôn tập/Ngữ pháp/Cẩm nang/Thuyết minh vẫn mở được từ trang khác */
 const GUEST_BAR: Item[] = ITEMS.slice(0, 4);
@@ -112,10 +116,11 @@ export function SidebarSkeleton() {
   return <SidebarFrame />;
 }
 
-const HEADER_ITEMS = [ITEMS[1], GRAMMAR_ITEM, ITEMS[2], ITEMS[3], GUIDE_ITEM, ITEMS[4]];
+const HEADER_ITEMS = [ITEMS[1], ITEMS[2], ITEMS[3], GUIDE_ITEM, ITEMS[4]];
 
-export function HeaderNav() {
-  return <HeaderNavFrame current={useCurrent([...ITEMS, GRAMMAR_ITEM, GUIDE_ITEM, REVIEW, ...USER_ITEMS])} />;
+export function HeaderNav({ due = 0 }: { due?: number }) {
+  const current = useCurrent([...ITEMS, GUIDE_ITEM, REVIEW, ...USER_ITEMS]);
+  return <HeaderNavFrame current={current} interactive due={due} />;
 }
 
 export function DeutschOnly({ children }: { children: ReactNode }) {
@@ -123,11 +128,133 @@ export function DeutschOnly({ children }: { children: ReactNode }) {
   return <div className={current === "/tieng-duc" || current === REVIEW.href ? "contents" : "hidden"}>{children}</div>;
 }
 
-export function HeaderNavFrame({ current }: { current?: string }) {
+function DeutschHeaderItem({ active, due = 0 }: { active: boolean; due?: number }) {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const show = () => {
+    clearTimeout(timer.current);
+    setOpen(true);
+  };
+  const hide = () => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setOpen(false), 150);
+  };
+
+  const [lastPath, setLastPath] = useState(pathname);
+  if (lastPath !== pathname) {
+    setLastPath(pathname);
+    setOpen(false);
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const activeSub =
+    pathname === "/ngu-phap" || pathname.startsWith("/ngu-phap/")
+      ? "/ngu-phap"
+      : pathname === "/vocab" || pathname.startsWith("/vocab/")
+        ? "/vocab"
+        : pathname === "/tieng-duc" || pathname.startsWith("/tieng-duc/")
+          ? "/tieng-duc"
+          : undefined;
+
+  return (
+    <div
+      ref={box}
+      className="relative flex h-full items-stretch"
+      onPointerEnter={(e) => e.pointerType === "mouse" && show()}
+      onPointerLeave={(e) => e.pointerType === "mouse" && hide()}
+    >
+      <Link
+        href="/tieng-duc"
+        aria-current={active ? "page" : undefined}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(false)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            show();
+          }
+        }}
+        className={`relative -mx-3 flex items-center gap-1 px-3 text-sm transition-colors duration-150 after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t-full after:transition-colors ${
+          active ? "font-semibold text-foreground after:bg-accent" : "font-medium text-muted after:bg-transparent hover:text-foreground"
+        }`}
+      >
+        <span>Tiếng Đức</span>
+        <ChevronDown
+          className={`size-3.5 opacity-75 transition-transform duration-150 motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
+          aria-hidden
+        />
+      </Link>
+
+      {open && (
+        <div className="absolute top-full left-0 z-50 -ml-3 w-76 pt-1.5">
+          <div role="menu" aria-label="Các mục học Tiếng Đức" className="popover origin-top-left flex flex-col gap-0.5">
+            {DEUTSCH_SUBMENU.map((sub) => {
+              const subActive = sub.href === activeSub;
+              return (
+                <Link
+                  key={sub.href}
+                  href={sub.href}
+                  role="menuitem"
+                  aria-current={subActive ? "page" : undefined}
+                  onClick={() => setOpen(false)}
+                  className="menu-item items-start py-2"
+                >
+                  <sub.icon className={`mt-0.5 size-4 shrink-0 ${subActive ? "" : "text-muted"}`} />
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <span className="flex items-center gap-2 leading-tight">
+                      <span className="truncate">{sub.label}</span>
+                      {sub.href === "/vocab" && due > 0 && (
+                        <span className="flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red px-1 text-[11px] leading-none font-bold text-white tabular-nums">
+                          {due > 99 ? "99+" : due}
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-xs leading-snug font-normal text-muted">{sub.desc}</span>
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function HeaderNavFrame({ current, interactive, due }: { current?: string; interactive?: boolean; due?: number }) {
   return (
     <nav aria-label="Các phần chính" className="flex h-full items-stretch gap-6 max-md:hidden">
       {HEADER_ITEMS.map((it) => {
         const on = it.href === current;
+        if (it.href === "/tieng-duc") {
+          return interactive ? (
+            <DeutschHeaderItem key={it.href} active={on} due={due} />
+          ) : (
+            <Link
+              key={it.href}
+              href="/tieng-duc"
+              className="relative -mx-3 flex items-center gap-1 px-3 text-sm font-medium text-muted transition-colors duration-150 after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t-full after:bg-transparent after:transition-colors hover:text-foreground"
+            >
+              <span>Tiếng Đức</span>
+              <ChevronDown className="size-3.5 opacity-75" aria-hidden />
+            </Link>
+          );
+        }
         return (
           <Link
             key={it.href}
