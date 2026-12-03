@@ -11,10 +11,12 @@ import { JsonLd, breadcrumbLd, quizPageMeta } from "@/lib/laixe/seo";
 import { ListSkeleton } from "@/components/Skeleton";
 import { ButtonLink, buttonVariants } from "@/components/ui/Button";
 
+// Danh sách nút mở từng đề mẫu → noindex để tránh trang công cụ mỏng
 export const metadata: Metadata = quizPageMeta({
   path: "/lai-xe/de-mau",
   title: "Đề mẫu thi lý thuyết lái xe hạng B (Musterbögen)",
   description: `${BOGEN_COUNT} đề mẫu chính thức (Musterbögen) thi lý thuyết lái xe Đức hạng B, mỗi đề 30 câu, dịch tiếng Việt: làm thử ${WEB_BOGEN_LIMIT} đề trên web.`,
+  robots: { index: false, follow: true },
 });
 
 async function Sheets() {

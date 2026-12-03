@@ -17,11 +17,12 @@ import { ButtonLink, buttonVariants } from "@/components/ui/Button";
 
 const B = classInfo(DEFAULT_CLASS).exam;
 
-// Trang bắt đầu thi thử công khai → index; màn làm bài (/lam-bai) và kết quả từng bài (/[id]) thì noindex
+// Màn hình bắt đầu thi thử (chủ yếu là luật thi ngắn + nút đăng nhập) → noindex để tránh trang công cụ mỏng
 export const metadata: Metadata = quizPageMeta({
   path: "/lai-xe/thi-thu",
   title: `Thi thử lý thuyết lái xe Đức online – ${B.questions} câu như thật`,
   description: `Thi thử lý thuyết bằng lái xe Đức miễn phí: đề ngẫu nhiên ${B.questions} câu theo hạng, ${B.minutes} phút, chấm theo điểm lỗi như thi thật, xem lại câu sai bằng tiếng Việt.`,
+  robots: { index: false, follow: true },
 });
 
 async function Start() {

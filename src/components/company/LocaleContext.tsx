@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 
 export type Locale = 'de' | 'en' | 'vi';
 
-export const LOCALES: Locale[] = ['de', 'en', 'vi'];
+export const LOCALES: Locale[] = ['vi', 'de', 'en'];
 
 const STORAGE_KEY = 'ckk-locale';
 
@@ -16,7 +16,7 @@ interface LocaleContextValue {
 }
 
 const LocaleContext = createContext<LocaleContextValue>({
-    locale: 'de',
+    locale: 'vi',
     setLocale: () => {},
 });
 
@@ -28,9 +28,8 @@ function fromTag(tag: string): Locale {
 }
 
 /**
- * Ermittelt die Sprache: ?lang=… (Links aus den Apps) → gespeicherte Wahl → Deutsch.
- * Bewusst KEINE Browsersprache: Googlebot rendert mit navigator.language = en-US und würde sonst
- * englischen Text unter deutschem Title/Description/JSON-LD sehen (gemischte Sprachsignale).
+ * Xác định ngôn ngữ hiển thị cho cụm trang thông tin/pháp lý: ?lang=… → lựa chọn đã lưu → Tiếng Việt (mặc định đồng bộ với toàn site).
+ * Không dùng navigator.language để tránh lệch ngôn ngữ khi Googlebot thu thập dữ liệu.
  */
 function detectLocale(): Locale {
     const param = new URLSearchParams(window.location.search).get('lang');
@@ -41,16 +40,16 @@ function detectLocale(): Locale {
     } catch {
         // localStorage blockiert (privater Modus o. Ä.)
     }
-    return 'de';
+    return 'vi';
 }
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
-    const [locale, setLocaleState] = useState<Locale>('de');
+    const [locale, setLocaleState] = useState<Locale>('vi');
 
     useEffect(() => {
         const detected = detectLocale();
         // eslint-disable-next-line react-hooks/set-state-in-effect -- Sprache ist erst im Browser bekannt
-        if (detected !== 'de') setLocaleState(detected);
+        if (detected !== 'vi') setLocaleState(detected);
     }, []);
 
     // Chuyển trang trong cùng layout (vd. link "/privacy?lang=vi" ở SiteFooter) không gắn lại provider → đọc lại ?lang=

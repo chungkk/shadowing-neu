@@ -7,14 +7,14 @@ import type { LegalNavItem } from '@/components/company/LegalShell';
 import LegalText from '@/components/company/LegalText';
 import SupportForm from '@/components/company/SupportForm';
 import type { SupportTopic } from '@/components/company/SupportForm';
-import { LEGAL_PRODUCTS, legalProduct } from '@/lib/company/legal';
+import { legalProduct } from '@/lib/company/legal';
 import { hallovnPrivacy } from '@/lib/company/legal/website';
 import type { LegalProduct } from '@/lib/company/legal/types';
 import { SITE } from '@/lib/company/site';
 import type { Locale } from '@/components/company/LocaleContext';
 import { ArrowRight, BadgeEuro, ChevronDown, CircleHelp, Cookie, FileText, KeyRound, LifeBuoy, Mail, Settings, ShieldCheck } from 'lucide-react';
 import ConsentSettings from '@/components/company/ConsentSettings';
-import { ButtonLink, buttonVariants } from "@/components/ui/Button";
+import { buttonVariants } from "@/components/ui/Button";
 
 const LOCALES: Locale[] = ['de', 'en', 'vi'];
 /** Slug kỹ thuật (giữ tên cũ) của sản phẩm chính HalloVN */
@@ -34,13 +34,13 @@ const COPY = {
         terms: 'Nutzungsbedingungen',
         all: 'Support-Center',
         hubTitle: 'Support-Center',
-        hubIntro: 'Hilfe zu HalloVN – Deutschlernen, Vokabeln, Führerscheintheorie und Leben in Deutschland.',
+        hubIntro: 'Hilfe zu HalloVN – Deutschlernen, Grammatik, Vokabeln, Führerscheintheorie und Leben in Deutschland.',
         quick: 'Schnelle Hilfe',
         quickLinks: [
-            { href: '/shadowing/support', label: 'Häufige Fragen zu HalloVN', desc: 'Konto, Gastzugang, Vokabelheft, Exp, Sprache und mehr' },
+            { href: '#faq', label: 'Häufige Fragen zu HalloVN', desc: 'Konto, Gastzugang, Vokabelheft, Exp, Sprache und mehr' },
             { href: '/forgot-password', label: 'Passwort vergessen', desc: 'Code per E-Mail anfordern und neues Passwort setzen' },
             { href: '/settings', label: 'Kontoeinstellungen', desc: 'E-Mail, Passwort, Datenkopie und Konto löschen (nach Anmeldung)' },
-            { href: '/shadowing/privacy', label: 'Datenschutz bei HalloVN', desc: 'Welche Daten gespeichert werden und Ihre Rechte' },
+            { href: '/privacy', label: 'Datenschutz bei HalloVN', desc: 'Welche Daten gespeichert werden und Ihre Rechte' },
         ],
         products: 'Produkte',
         hubFormTitle: 'Nachricht an uns',
@@ -63,13 +63,13 @@ const COPY = {
         terms: 'Terms of use',
         all: 'Support center',
         hubTitle: 'Support center',
-        hubIntro: 'Help with HalloVN – learning German, vocabulary, driving theory and Leben in Deutschland.',
+        hubIntro: 'Help with HalloVN – learning German, grammar, vocabulary, driving theory and Leben in Deutschland.',
         quick: 'Quick help',
         quickLinks: [
-            { href: '/shadowing/support', label: 'HalloVN FAQ', desc: 'Account, guest access, vocabulary book, Exp, language and more' },
+            { href: '#faq', label: 'HalloVN FAQ', desc: 'Account, guest access, vocabulary book, Exp, language and more' },
             { href: '/forgot-password', label: 'Forgot password', desc: 'Get a code by email and set a new password' },
             { href: '/settings', label: 'Account settings', desc: 'Email, password, data copy and account deletion (after signing in)' },
-            { href: '/shadowing/privacy', label: 'HalloVN privacy', desc: 'What data is stored and your rights' },
+            { href: '/privacy', label: 'HalloVN privacy', desc: 'What data is stored and your rights' },
         ],
         products: 'Products',
         hubFormTitle: 'Message us',
@@ -92,13 +92,13 @@ const COPY = {
         terms: 'Điều khoản sử dụng',
         all: 'Trung tâm hỗ trợ',
         hubTitle: 'Trung tâm hỗ trợ',
-        hubIntro: 'Hỗ trợ cho HalloVN – học tiếng Đức, từ vựng, ôn lý thuyết lái xe và Leben in Deutschland.',
+        hubIntro: 'Hỗ trợ cho HalloVN – học tiếng Đức, ngữ pháp, từ vựng, ôn lý thuyết lái xe và Leben in Deutschland.',
         quick: 'Trợ giúp nhanh',
         quickLinks: [
-            { href: '/shadowing/support', label: 'Câu hỏi thường gặp về HalloVN', desc: 'Tài khoản, học thử khi chưa đăng nhập, sổ từ, Exp, ngôn ngữ…' },
+            { href: '#faq', label: 'Câu hỏi thường gặp về HalloVN', desc: 'Tài khoản, học thử khi chưa đăng nhập, sổ từ, Exp, ngôn ngữ…' },
             { href: '/forgot-password', label: 'Quên mật khẩu', desc: 'Nhận mã qua email và đặt mật khẩu mới' },
             { href: '/settings', label: 'Cài đặt tài khoản', desc: 'Email, mật khẩu, bản sao dữ liệu và xoá tài khoản (sau khi đăng nhập)' },
-            { href: '/shadowing/privacy', label: 'Bảo mật tại HalloVN', desc: 'Dữ liệu nào được lưu và quyền của bạn' },
+            { href: '/privacy', label: 'Bảo mật tại HalloVN', desc: 'Dữ liệu nào được lưu và quyền của bạn' },
         ],
         products: 'Sản phẩm',
         hubFormTitle: 'Nhắn cho chúng tôi',
@@ -266,28 +266,11 @@ export function SupportHub() {
                             })}
                         </div>
                     </section>
-                    <section aria-labelledby="products" className="card flex flex-col gap-3 sm:p-6">
-                        <CardTitle id="products" icon={FileText}>{COPY[l].products}</CardTitle>
-                        <ul className="flex flex-col divide-y divide-line border-t border-line">
-                            {LEGAL_PRODUCTS.filter((product) => product.slug === HALLOVN_SLUG).map((product) => (
-                                <li key={product.slug} className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between">
-                                    <div className="min-w-0">
-                                        <strong className="block font-display text-lg leading-snug font-bold">{product.name}</strong>
-                                        <span className="text-sm text-muted">{product.summary[l]}</span>
-                                    </div>
-                                    <div className="flex shrink-0 gap-2">
-                                        <ButtonLink href={`/${product.slug}/support`} size="sm">
-                                            <CircleHelp className="size-4 text-muted" /> {COPY[l].support}
-                                        </ButtonLink>
-                                        <ButtonLink href={`/${product.slug}/privacy`} size="sm">
-                                            <ShieldCheck className="size-4 text-muted" /> {COPY[l].privacy}
-                                        </ButtonLink>
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
+                    <section aria-labelledby="faq" className="card flex flex-col gap-3 sm:p-6">
+                        <CardTitle id="faq" icon={CircleHelp}>{COPY[l].faq}</CardTitle>
+                        <FaqList items={legalProduct(HALLOVN_SLUG).faq[l]} />
                     </section>
-                    <ContactSection id="contact" title={COPY[l].hubFormTitle} locale={l} />
+                    <ContactSection id="contact" title={COPY[l].hubFormTitle} locale={l} product={legalProduct(HALLOVN_SLUG)} />
                 </>
             ))}
             showUpdated={false}
@@ -301,20 +284,7 @@ export function WebsitePrivacy() {
             title={perLocaleOf((l) => COPY[l].websitePrivacy)}
             intro={perLocaleOf((l) => COPY[l].websiteIntro)}
             content={perLocaleOf((l) => (
-                <>
-                    <LegalText sections={hallovnPrivacy[l]} after={consentAfter(l)} />
-                    <section>
-                        <h2 id="other-apps">{COPY[l].otherApps}</h2>
-                        <p>{COPY[l].otherAppsIntro}</p>
-                        <ul>
-                            {LEGAL_PRODUCTS.filter((p) => p.slug !== HALLOVN_SLUG).map((p) => (
-                                <li key={p.slug}>
-                                    <Link href={`/${p.slug}/privacy`}>{p.name}</Link>: {p.summary[l]}
-                                </li>
-                            ))}
-                        </ul>
-                    </section>
-                </>
+                <LegalText sections={hallovnPrivacy[l]} after={consentAfter(l)} />
             ))}
         />
     );

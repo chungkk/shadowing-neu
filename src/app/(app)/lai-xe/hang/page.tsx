@@ -11,6 +11,8 @@ export const metadata: Metadata = quizPageMeta({
   path: "/lai-xe/hang",
   title: "Chọn hạng bằng lái xe Đức – B, A, C, D, L, T",
   description: `Chọn hạng bằng lái xe Đức để luyện đúng bộ câu hỏi lý thuyết bằng tiếng Việt: ${CLASS_ORDER.join(", ")} — riêng hạng B có ${fmtNum(classQuestionIds(DEFAULT_CLASS).length)} câu.`,
+  // Trang tiện ích chọn hạng → không index để tránh nội dung mỏng
+  robots: { index: false, follow: true },
 });
 
 async function Picker() {

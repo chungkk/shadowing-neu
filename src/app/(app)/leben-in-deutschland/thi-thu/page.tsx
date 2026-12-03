@@ -15,11 +15,12 @@ import { ListSkeleton } from "@/components/Skeleton";
 import { JsonLd, breadcrumbLd, quizPageMeta } from "@/lib/laixe/seo";
 import { ButtonLink, buttonVariants } from "@/components/ui/Button";
 
-// Trang bắt đầu thi thử công khai → index; màn làm bài (/lam-bai) và kết quả từng bài (/[id]) thì noindex
+// Màn hình bắt đầu thi thử (chủ yếu là luật thi ngắn + nút đăng nhập) → noindex để tránh trang công cụ mỏng
 export const metadata: Metadata = quizPageMeta({
   path: "/leben-in-deutschland/thi-thu",
   title: `Thi thử Leben in Deutschland – Einbürgerungstest ${EXAM_TOTAL} câu`,
   description: `Thi thử Leben in Deutschland / Einbürgerungstest như thật: ${EXAM_TOTAL} câu (${EXAM.general} câu chung + ${EXAM.state} câu của bang), ${EXAM.minutes} phút, đúng ${EXAM.pass} câu là đậu, xem lại câu sai bằng tiếng Việt.`,
+  robots: { index: false, follow: true },
 });
 
 /** Màn bắt đầu thi như Lái xe: thẻ luật thi + nút chính "Bắt đầu thi" */

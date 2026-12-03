@@ -3,9 +3,9 @@ import { pageMetadata } from '@/lib/company/seo';
 import { WebsitePrivacy } from '@/components/company/ProductLegal';
 
 export const metadata: Metadata = pageMetadata({
-    title: 'Datenschutzerklärung',
+    title: 'Chính sách bảo mật',
     description:
-        'Datenschutzerklärung von HalloVN für die Website hallovn.de und die App HalloVN: Konto, Lerndaten, Mikrofon, KI-Dienste, Google AdSense, Cookies, Speicherdauer und Ihre Rechte nach der DSGVO.',
+        'Chính sách bảo mật của HalloVN (hallovn.de): dữ liệu tài khoản, tiến độ học, micro, dịch vụ AI, Google AdSense, cookie và quyền của bạn theo GDPR (DSGVO).',
     path: '/privacy',
 });
 

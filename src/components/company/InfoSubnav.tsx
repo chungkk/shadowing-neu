@@ -3,21 +3,22 @@
 import Link from 'next/link';
 import { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
-import { BriefcaseBusiness, ChevronDown, Globe, GraduationCap, Info, LifeBuoy } from 'lucide-react';
+import { ChevronDown, FileText, Globe, Info, Landmark, LifeBuoy, ShieldCheck } from 'lucide-react';
 import { LOCALES, useLocale, useT } from '@/components/company/LocaleContext';
 import type { Locale } from '@/components/company/LocaleContext';
 
 // Hàng tab nhỏ dưới thanh trên cùng của các trang thông tin:
-// bên trái là các trang chính (cuộn ngang trên điện thoại), bên phải là MỘT nút chọn ngôn ngữ (select gốc → gọn ở 390px).
-const ICONS = [Info, GraduationCap, BriefcaseBusiness, LifeBuoy]; // cùng thứ tự với COPY.*.nav
-const LANG_NAMES: Record<Locale, string> = { de: 'Deutsch', en: 'English', vi: 'Tiếng Việt' };
+// bên trái là các trang thông tin & pháp lý của HalloVN, bên phải là nút chọn ngôn ngữ (vi / de / en).
+const ICONS = [Info, LifeBuoy, ShieldCheck, FileText, Landmark]; // cùng thứ tự với COPY.*.nav
+const LANG_NAMES: Record<Locale, string> = { vi: 'Tiếng Việt', de: 'Deutsch', en: 'English' };
 const COPY = {
     de: {
         nav: [
             { href: '/about', label: 'Über HalloVN' },
-            { href: '/shadowing', label: 'Lernplattform' },
-            { href: '/about#auftrag', label: 'Auftragsarbeit' },
             { href: '/support', label: 'Support' },
+            { href: '/privacy', label: 'Datenschutz' },
+            { href: '/terms', label: 'Nutzungsbedingungen' },
+            { href: '/impressum', label: 'Impressum' },
         ],
         aria: 'Über HalloVN',
         lang: 'Sprache wählen',
@@ -25,9 +26,10 @@ const COPY = {
     en: {
         nav: [
             { href: '/about', label: 'About HalloVN' },
-            { href: '/shadowing', label: 'Learning platform' },
-            { href: '/about#auftrag', label: 'Custom software' },
             { href: '/support', label: 'Support' },
+            { href: '/privacy', label: 'Privacy' },
+            { href: '/terms', label: 'Terms' },
+            { href: '/impressum', label: 'Impressum' },
         ],
         aria: 'About HalloVN',
         lang: 'Choose language',
@@ -35,9 +37,10 @@ const COPY = {
     vi: {
         nav: [
             { href: '/about', label: 'Về HalloVN' },
-            { href: '/shadowing', label: 'Nền tảng học' },
-            { href: '/about#auftrag', label: 'Làm theo yêu cầu' },
             { href: '/support', label: 'Hỗ trợ' },
+            { href: '/privacy', label: 'Bảo mật' },
+            { href: '/terms', label: 'Điều khoản' },
+            { href: '/impressum', label: 'Impressum' },
         ],
         aria: 'Về HalloVN',
         lang: 'Chọn ngôn ngữ',

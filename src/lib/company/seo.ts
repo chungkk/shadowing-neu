@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import { SITE } from '@/lib/company/site';
 import { clip } from '@/lib/page-meta';
 
-export const OG_LOCALE = { locale: 'de_DE', alternateLocale: ['en_US', 'vi_VN'] };
+export const OG_LOCALE = { locale: 'vi_VN', alternateLocale: ['de_DE', 'en_US'] };
 
 interface PageSeo {
     /** Tiêu đề trang; layout tự thêm hậu tố " | HalloVN" trừ khi absolute = true */
@@ -18,8 +18,8 @@ interface PageSeo {
     noindex?: boolean;
 }
 
-/** Ảnh chia sẻ chung tiếng Đức (src/app/og/hallovn.png/route.tsx — URL cố định, không bị gắn mã như opengraph-image trong route group) */
-const DEFAULT_OG_IMAGES = [{ url: '/og/hallovn.png', width: 1200, height: 630, alt: 'HalloVN – Lernplattform für Vietnamesen in Deutschland' }];
+/** Ảnh chia sẻ chung tiếng Việt đồng bộ với toàn bộ website hallovn.de */
+const DEFAULT_OG_IMAGES = [{ url: '/og/hoc-tieng-duc.png', width: 1200, height: 630, alt: 'HalloVN – Học tiếng Đức, thi lái xe & Leben in Deutschland cho người Việt' }];
 
 export function pageMetadata({ title, description: rawDescription, path, absolute, images = DEFAULT_OG_IMAGES, noindex }: PageSeo): Metadata {
     const description = clip(rawDescription); // Google cắt mô tả sau ~160 ký tự

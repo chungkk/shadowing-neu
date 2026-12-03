@@ -9,9 +9,9 @@ export const shadowing: LegalProduct = {
     hasPurchases: false,
     showDeletion: false,
     summary: {
-        de: 'Deutsch hören, sprechen und schreiben, Führerschein & Leben in Deutschland. Website hallovn.de (mobile App in Vorbereitung).',
-        en: 'Listen to, speak and write German, driving theory & Leben in Deutschland. Website hallovn.de (mobile app in development).',
-        vi: 'Luyện nghe, nói, viết tiếng Đức, lái xe & Leben in Deutschland. Trang web hallovn.de (ứng dụng di động đang hoàn thiện).',
+        de: 'Deutsch hören, sprechen und schreiben, Grammatik, Führerschein & Leben in Deutschland. Website hallovn.de (mobile App in Vorbereitung).',
+        en: 'Listen to, speak and write German, grammar, driving theory & Leben in Deutschland. Website hallovn.de (mobile app in development).',
+        vi: 'Luyện nghe, nói, viết tiếng Đức, ngữ pháp, lái xe & Leben in Deutschland. Trang web hallovn.de (ứng dụng di động đang hoàn thiện).',
     },
     faq: {
         de: [

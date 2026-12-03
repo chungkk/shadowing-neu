@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Check, ChevronRight } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, ArrowRight, GraduationCap } from "lucide-react";
 import {
   ChristmasBookIcon as BookOpen,
   ChristmasReviewIcon as Layers,
@@ -16,7 +16,27 @@ import Mascot from "@/components/Mascot";
 import PageHeader from "@/components/PageHeader";
 import { DecksSkeleton } from "@/components/Skeleton";
 import { pageMeta } from "@/lib/page-meta";
+import { JsonLd, breadcrumbLd, faqLd } from "@/lib/laixe/seo";
 import { ButtonLink } from "@/components/ui/Button";
+
+const VOCAB_FAQ = [
+  {
+    q: "Vì sao phải luôn học danh từ tiếng Đức kèm mạo từ der / die / das?",
+    a: "Trong tiếng Đức, giống danh từ quyết định cách biến đổi mạo từ và đuôi tính từ ở cả 4 Cách (Nominativ, Akkusativ, Dativ, Genitiv). Nếu chỉ nhớ từ gốc mà quên giống, bạn sẽ rất khó nói và viết đúng ngữ pháp. Trên HalloVN, 3 giống được tô màu riêng biệt để tạo phản xạ thị giác ngay khi nhìn từ.",
+  },
+  {
+    q: "Ôn tập lặp lại ngắt quãng (SRS) hoạt động như thế nào?",
+    a: "Khi bạn đánh dấu đã thuộc hoặc trả lời đúng trong bài kiểm tra, hệ thống sẽ tự giãn dần khoảng cách nhắc ôn (ví dụ 1 ngày → 3 ngày → 7 ngày → 21 ngày). Từ nào trả lời sai sẽ quay lại sớm hơn, giúp bạn chỉ tập trung thời gian vào những từ thực sự hay quên.",
+  },
+  {
+    q: "Nên bắt đầu từ bộ từ nào nếu mục tiêu là thi chứng chỉ hoặc đi làm ở Đức?",
+    a: "Nếu mới bắt đầu hoặc ôn thi định cư, hãy học lần lượt Goethe A1 → A2 → B1. Nếu đang học lên B2 hoặc muốn diễn đạt tự nhiên hơn trong công việc, kết hợp Aspekte neu B2 và Nomen-Verb-Verbindungen. Người làm hoặc học nghề điều dưỡng nên học thêm bộ Wortschatz Pflege.",
+  },
+  {
+    q: "Có thể lưu từ mới khi xem video tiếng Đức vào chung sổ từ không?",
+    a: "Có. Mọi từ bạn chạm lưu từ phụ đề video ở mục Tiếng Đức đều nằm chung trong Sổ từ vựng cá nhân và được nhắc ôn theo cùng lịch SRS.",
+  },
+];
 
 export const metadata: Metadata = pageMeta({
   title: "Từ vựng tiếng Đức Goethe A1, A2, B1 và B2 kèm nghĩa tiếng Việt",
@@ -168,6 +188,7 @@ async function Decks() {
 export default function VocabPage() {
   return (
     <main className="page gap-7" data-sec="de">
+      <JsonLd data={[faqLd(VOCAB_FAQ), breadcrumbLd([["Kho từ vựng", "/vocab"]])]} />
       <div className="flex flex-col gap-4">
         <VocabHero />
         <Suspense fallback={<div className="skeleton min-h-20 rounded-panel" />}>
@@ -177,6 +198,80 @@ export default function VocabPage() {
       <Suspense fallback={<DecksSkeleton />}>
         <Decks />
       </Suspense>
+
+      {/* Cẩm nang học từ vựng tiếng Đức hiệu quả */}
+      <article aria-labelledby="vocab-guide-title" className="flex flex-col gap-6 border-t border-line pt-8">
+        <section className="card flex flex-col gap-5 p-5 sm:p-6">
+          <div className="flex flex-col gap-1.5">
+            <h2 id="vocab-guide-title" className="section-title">
+              3 nguyên tắc học từ vựng tiếng Đức nhớ lâu, không quên giống
+            </h2>
+            <p className="text-sm leading-relaxed text-muted">
+              Học thuộc danh sách từ đơn lẻ dễ rơi vào cảnh nhìn thì quen nhưng lúc nói lại không biết dùng mạo từ hay đặt câu ra sao. Các bộ từ trên HalloVN được thiết kế theo 3 nguyên tắc cốt lõi:
+            </p>
+          </div>
+
+          <ol className="grid gap-4 md:grid-cols-3">
+            <li className="surface flex flex-col gap-1.5 p-4">
+              <span className="font-mono text-xs font-bold text-accent-text">01 · Gắn màu der / die / das</span>
+              <h3 className="text-sm font-bold text-foreground">Học danh từ kèm giống &amp; số nhiều</h3>
+              <p className="text-xs leading-relaxed text-muted sm:text-sm">
+                Luôn đọc to trọn cụm gồm mạo từ và danh từ (ví dụ <i>der Termin, die Termine</i>) thay vì chỉ đọc <i>Termin</i>. Kết hợp bài{" "}
+                <Link href="/ngu-phap/danh-tu-va-giong-der-die-das" className="font-semibold text-link hover:underline">
+                  mẹo đoán 75% giống danh từ
+                </Link>{" "}
+                để giảm hẳn gánh nặng ghi nhớ.
+              </p>
+            </li>
+            <li className="surface flex flex-col gap-1.5 p-4">
+              <span className="font-mono text-xs font-bold text-accent-text">02 · Học theo cụm &amp; câu ví dụ</span>
+              <h3 className="text-sm font-bold text-foreground">Biết cách dùng thật trong ngữ cảnh</h3>
+              <p className="text-xs leading-relaxed text-muted sm:text-sm">
+                Nhiều động từ tiếng Đức đi cố định với một danh từ hoặc giới từ (như trong bộ{" "}
+                <Link href="/vocab/decks/nomen-verb-verbindungen" className="font-semibold text-link hover:underline">
+                  Nomen-Verb-Verbindungen
+                </Link>
+                ). Chế độ <b>Điền câu</b> giúp bạn nhớ luôn cấu trúc đi kèm chứ không chỉ nhớ nghĩa rời.
+              </p>
+            </li>
+            <li className="surface flex flex-col gap-1.5 p-4">
+              <span className="font-mono text-xs font-bold text-accent-text">03 · Lặp lại ngắt quãng (SRS)</span>
+              <h3 className="text-sm font-bold text-foreground">Ôn ít phút mỗi ngày đúng điểm sắp quên</h3>
+              <p className="text-xs leading-relaxed text-muted sm:text-sm">
+                Mỗi ngày chỉ cần học 10–15 từ mới và xử lý hết các từ đến hạn trong Sổ từ cá nhân. Cách ôn đều giúp chuyển từ vựng sang trí nhớ dài hạn mà không phải cày lại từ đầu.
+              </p>
+            </li>
+          </ol>
+
+          <Link href="/ngu-phap" className="surface card-link flex items-center gap-3 p-3.5">
+            <span className="icon-bubble tint-accent size-9 shrink-0">
+              <GraduationCap className="size-4" aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-foreground">Kết hợp học Ngữ pháp tiếng Đức A1–B2</span>
+              <span className="block text-xs text-muted">58 bài giải thích 4 Cách, chia động từ, giới từ &amp; trật tự câu bằng tiếng Việt</span>
+            </span>
+            <ArrowRight className="size-4 shrink-0 text-muted" aria-hidden />
+          </Link>
+        </section>
+
+        <section aria-labelledby="vocab-faq" className="flex flex-col gap-1">
+          <h2 id="vocab-faq" className="section-title mb-1">
+            Câu hỏi thường gặp
+          </h2>
+          <div className="flex flex-col">
+            {VOCAB_FAQ.map((f) => (
+              <details key={f.q} className="quiz-faq group">
+                <summary className="text-sm sm:text-[0.9375rem]">
+                  <span className="min-w-0 flex-1">{f.q}</span>
+                  <ChevronDown className="size-4 shrink-0 text-muted transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
+                </summary>
+                <p className="text-sm leading-relaxed text-muted">{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      </article>
     </main>
   );
 }

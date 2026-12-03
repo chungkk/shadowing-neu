@@ -167,6 +167,21 @@ export default function Page() {
       <Suspense fallback={<ListSkeleton rows={8} />}>
         <Topics />
       </Suspense>
+
+      {/* Hướng dẫn phân bổ Grundstoff & Zusatzstoff */}
+      <section aria-labelledby="lx-hoc-guide" className="card flex flex-col gap-3 p-5 sm:p-6">
+        <h2 id="lx-hoc-guide" className="section-title text-base sm:text-lg">
+          Nên học phần nào trước để nhanh vững lý thuyết?
+        </h2>
+        <div className="grid gap-3 text-xs leading-relaxed text-muted sm:grid-cols-2 sm:text-sm">
+          <p>
+            <b className="text-foreground">Phần cơ bản (Grundstoff):</b> Chiếm 20/30 câu trong đề thi hạng B và dùng chung cho hầu hết các hạng bằng. Hãy tập trung kỹ các chương về <b>quyền ưu tiên (Vorfahrt / rechts vor links)</b>, <b>biển báo giao thông</b>, <b>tốc độ – khoảng cách phanh</b> và <b>tình huống với người đi bộ, trẻ em, xe đạp</b> — đây là nhóm chứa nhiều câu 4–5 điểm nhất.
+          </p>
+          <p>
+            <b className="text-foreground">Phần riêng theo hạng (Zusatzstoff):</b> Chiếm 10/30 câu ở hạng B, xoay quanh kỹ thuật xe, tải trọng, kéo rơ-moóc (<i>Anhänger</i>), giấy tờ đăng kiểm (<i>HU</i>) và cách tính quãng đường phản ứng – phanh (<i>Faustformel</i>). Bạn có thể học chế độ <b>Đọc</b> một lượt trước để nắm quy tắc tính toán, sau đó chuyển sang <b>Luyện</b> chấm ngay.
+          </p>
+        </div>
+      </section>
     </main>
   );
 }

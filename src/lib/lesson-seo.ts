@@ -15,6 +15,9 @@ export type LevelCatalogInfo = {
   heading: string;
   description: string;
   intro: string;
+  goals: string[];
+  studyTips: string;
+  grammarLinks: { title: string; href: string }[];
   deckSlug: string;
   nextLevel?: CefrLevel;
 };
@@ -29,6 +32,18 @@ export const LEVEL_CATALOG: Record<CefrLevel, LevelCatalogInfo> = {
       "Luyện nghe nói tiếng Đức trình độ A1 qua video YouTube chậm, dễ hiểu: phụ đề từng câu, dịch tiếng Việt, chép chính tả Dictation và Shadowing miễn phí.",
     intro:
       "Dành cho người mới bắt đầu xây nền phát âm và phản xạ nghe câu ngắn. Hãy nghe chậm từng câu, chép chính tả những từ quen thuộc rồi nói nhại theo ngữ điệu chuẩn để hình thành thói quen phát âm đúng ngay từ đầu.",
+    goals: [
+      "Nghe hiểu và phản hồi các tình huống sinh hoạt cơ bản: chào hỏi, mua sắm, hỏi đường, đặt lịch hẹn.",
+      "Nhận diện âm đuôi chia động từ, mạo từ der/die/das và cấu trúc câu hỏi Ja/Nein, W-Fragen.",
+      "Tạo phản xạ nói thành câu ngắn đúng trật tự động từ ở vị trí số 2.",
+    ],
+    studyTips:
+      "Ở A1, đừng vội chạy tốc độ 1,0×. Hãy nghe chậm 0,75×, đọc to từng câu sau người bản xứ và ôn đều mỗi ngày 10–15 từ trong bộ Goethe A1 để nhanh quen mặt chữ.",
+    grammarLinks: [
+      { title: "Danh từ, giống der/die/das & mẹo đoán mạo từ", href: "/ngu-phap/danh-tu-va-giong-der-die-das" },
+      { title: "Tổng quan 4 Cách & Cách 1 (Nominativ)", href: "/ngu-phap/bon-cach-trong-tieng-duc-va-nominativ" },
+      { title: "Thì hiện tại (Präsens) & động từ sein/haben", href: "/ngu-phap/thi-hien-tai-praesens" },
+    ],
     deckSlug: "goethe-a1",
     nextLevel: "A2",
   },
@@ -41,6 +56,18 @@ export const LEVEL_CATALOG: Record<CefrLevel, LevelCatalogInfo> = {
       "Luyện nghe tiếng Đức A2 qua video hội thoại đời sống tại Đức: phụ đề Đức–Việt, tra từ theo ngữ cảnh, bài tập chính tả Dictation và Shadowing từng câu.",
     intro:
       "Ở trình độ A2, bạn bắt đầu nghe các đoạn hội thoại đời sống dài hơn (đi siêu thị, khám bệnh, công việc, nhà ở). Kết hợp chép chính tả để không sót giới từ/đuôi chia động từ và nói nhại để câu nói trôi chảy hơn.",
+    goals: [
+      "Nghe hiểu hội thoại hàng ngày ở tốc độ vừa phải về gia đình, nhà ở, đi khám bác sĩ và công việc.",
+      "Kể lại sự việc trong quá khứ bằng Perfekt và diễn đạt lý do, điều kiện với weil, dass, wenn.",
+      "Phân biệt chính xác Akkusativ và Dativ sau các giới từ chỉ nơi chốn (Wechselpräpositionen).",
+    ],
+    studyTips:
+      "Hãy ưu tiên chế độ Dictation ở những câu có giới từ và đuôi tính từ — đây là phần người học A2 dễ nghe lướt nhất. Sau đó tắt dịch tiếng Việt và nói nhại lại cả đoạn.",
+    grammarLinks: [
+      { title: "Thì quá khứ hoàn thành (Perfekt): haben hay sein?", href: "/ngu-phap/thi-qua-khu-perfekt" },
+      { title: "Giới từ chỉ nơi chốn & 9 Wechselpräpositionen", href: "/ngu-phap/gioi-tu-chi-noi-chon-lokal" },
+      { title: "Mệnh đề phụ (Nebensätze) & dass vs ob", href: "/ngu-phap/menh-de-phu-nebensaetze-va-dass-ob" },
+    ],
     deckSlug: "goethe-a2",
     nextLevel: "B1",
   },
@@ -53,6 +80,18 @@ export const LEVEL_CATALOG: Record<CefrLevel, LevelCatalogInfo> = {
       "Luyện nghe tiếng Đức B1 qua video thực tế: học từ vựng theo ngữ cảnh, chép chính tả Dictation, luyện nói Shadowing và nghe không phụ đề để lên B2.",
     intro:
       "B1 là bước ngoặt từ hiểu từng câu rời rạc sang nghe hiểu câu chuyện trọn vẹn với tốc độ tự nhiên. Luyện đều 20 câu mỗi ngày theo 3 giai đoạn: Nghe hiểu (Dictation) → Shadowing ngữ điệu → Nghe không phụ đề để tạo đà lên B2.",
+    goals: [
+      "Hiểu ý chính các cuộc trò chuyện tự nhiên, tin tức ngắn và trao đổi tại nơi làm việc hoặc trường nghề (Ausbildung).",
+      "Trình bày quan điểm, kế hoạch, giải thích nguyên nhân – mục đích mạch lạc bằng câu phức.",
+      "Đáp ứng nền tảng nghe – nói thực tế cho chứng chỉ B1, hồ sơ định cư dài hạn và nhập tịch Đức.",
+    ],
+    studyTips:
+      "Lượt đầu hãy thử nghe không nhìn phụ đề để đoán ý chính trước khi mở transcript. Với các cụm từ dài, ghi âm Shadowing để tập nối âm và giữ nhịp câu tự nhiên.",
+    grammarLinks: [
+      { title: "Thể bị động (Passiv) trong tiếng Đức", href: "/ngu-phap/the-bi-dong-passiv" },
+      { title: "Mệnh đề mục đích (damit / um...zu) & kết quả", href: "/ngu-phap/menh-de-muc-dich-ket-qua-phuong-thuc" },
+      { title: "Cách 2 – Genitiv (Sở hữu cách)", href: "/ngu-phap/cach-2-genitiv" },
+    ],
     deckSlug: "goethe-b1",
     nextLevel: "B2",
   },
@@ -65,6 +104,18 @@ export const LEVEL_CATALOG: Record<CefrLevel, LevelCatalogInfo> = {
       "Luyện nghe nói tiếng Đức B2 qua video báo chí, phóng sự và hội thoại tự nhiên: cụm từ cố định, từ vựng Aspekte B2, Dictation và Shadowing tốc độ bản xứ.",
     intro:
       "Trình độ B2 đòi hỏi nghe kịp tốc độ nói thật, nhận diện cụm từ cố định (Redewendungen, Nomen-Verb-Verbindungen) và tóm tắt được ý chính. Tập trung vào Shadowing nối âm và luyện nghe ẩn phụ đề.",
+    goals: [
+      "Theo kịp phóng sự, thảo luận xã hội và cuộc họp chuyên môn ở tốc độ nói tự nhiên của người bản xứ.",
+      "Nhận diện và sử dụng cụm danh – động từ cố định (Nomen-Verb-Verbindungen) cùng tiểu từ tình thái.",
+      "Phản biện, so sánh và tóm tắt thông tin rõ ràng trong môi trường đại học hoặc làm việc chuyên môn.",
+    ],
+    studyTips:
+      "Khi học video B2, hãy ghi chú cả cụm từ hoàn chỉnh thay vì từ đơn lẻ, kết hợp ôn bộ Aspekte neu B2 và Nomen-Verb-Verbindungen để câu nói mang sắc thái tự nhiên.",
+    grammarLinks: [
+      { title: "Tiểu từ tình thái (Modalpartikel) trong giao tiếp", href: "/ngu-phap/tieu-tu-va-tieu-tu-tinh-thai-modalpartikel" },
+      { title: "Konjunktiv 1 – Câu tường thuật gián tiếp", href: "/ngu-phap/konjunktiv-1-cau-tuong-thuat" },
+      { title: "Phân từ làm tính từ & danh từ hoá", href: "/ngu-phap/phan-tu-lam-tinh-tu-va-danh-tu-hoa" },
+    ],
     deckSlug: "aspekte-neu-b2",
     nextLevel: "C1",
   },
@@ -77,6 +128,18 @@ export const LEVEL_CATALOG: Record<CefrLevel, LevelCatalogInfo> = {
       "Luyện nghe nói tiếng Đức C1 qua video chuyên sâu, thảo luận và phóng sự: phân tích sắc thái từ vựng, cụm từ cố định và luyện nói Shadowing nâng cao.",
     intro:
       "Trình độ C1 rèn khả năng nghe hiểu bài nói dài, lập luận phức tạp và sắc thái diễn đạt tự nhiên như người bản xứ trong học tập và công việc tại Đức.",
+    goals: [
+      "Nghe hiểu bài phân tích chuyên sâu, tranh luận học thuật và hàm ý ẩn sau cách diễn đạt.",
+      "Làm chủ sắc thái trang trọng – thân mật qua tiểu từ tình thái và cấu trúc câu rút gọn.",
+      "Duy trì tốc độ nói trôi chảy, nhấn trọng âm đúng ý khi thảo luận các chủ đề phức tạp.",
+    ],
+    studyTips:
+      "Ở C1, hãy tập nghe ẩn phụ đề hoàn toàn trước, tóm tắt lại nội dung bằng lời của mình rồi mới đối chiếu transcript và Shadowing những đoạn lập luận dài.",
+    grammarLinks: [
+      { title: "Konjunktiv 1 – Câu tường thuật gián tiếp", href: "/ngu-phap/konjunktiv-1-cau-tuong-thuat" },
+      { title: "Thì tương lai 2 (Futur 2) & phỏng đoán", href: "/ngu-phap/thi-tuong-lai-2-futur-2" },
+      { title: "Trạng từ liên kết (Konjunktionaladverbien)", href: "/ngu-phap/trang-tu-lien-ket-konjunktionaladverbien" },
+    ],
     deckSlug: "nomen-verb-verbindungen",
     nextLevel: "C2",
   },
@@ -89,6 +152,18 @@ export const LEVEL_CATALOG: Record<CefrLevel, LevelCatalogInfo> = {
       "Luyện nghe nói tiếng Đức C2 với nội dung bản xứ tốc độ cao: nắm bắt thành ngữ, ẩn ý, chép chính tả chuyên sâu và Shadowing chuẩn ngữ điệu Đức.",
     intro:
       "Dành cho người học muốn tinh chỉnh độ chính xác, nhịp nói và vốn diễn đạt bản xứ ở mức thành thạo cao nhất.",
+    goals: [
+      "Nắm bắt tinh tế thành ngữ, cách chơi chữ, châm biếm và giọng vùng miền ở tốc độ nói nhanh.",
+      "Tinh chỉnh ngữ điệu, ngắt nghỉ và sắc thái biểu cảm tiệm cận người bản xứ.",
+      "Hệ thống hoá cấu trúc viết – nói học thuật và báo chí ở mức cao nhất.",
+    ],
+    studyTips:
+      "Kết hợp Shadowing tốc độ gốc 1,0× với việc phân tích cách người nói sử dụng tiểu từ tình thái và cụm động từ cố định để câu nói tự nhiên và giàu sắc thái.",
+    grammarLinks: [
+      { title: "Tiểu từ tình thái (Modalpartikel)", href: "/ngu-phap/tieu-tu-va-tieu-tu-tinh-thai-modalpartikel" },
+      { title: "Konjunktiv 1 – Câu tường thuật gián tiếp", href: "/ngu-phap/konjunktiv-1-cau-tuong-thuat" },
+      { title: "Thì tương lai 2 (Futur 2)", href: "/ngu-phap/thi-tuong-lai-2-futur-2" },
+    ],
     deckSlug: "nomen-verb-verbindungen",
   },
 };

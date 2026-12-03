@@ -185,6 +185,21 @@ export default function Page() {
       <Suspense fallback={<ListSkeleton rows={8} />}>
         <Topics />
       </Suspense>
+
+      {/* Tóm tắt 3 mảng chủ đề BAMF & lưu ý chọn bang */}
+      <section aria-labelledby="lid-topics-guide" className="card flex flex-col gap-3 p-5 sm:p-6">
+        <h2 id="lid-topics-guide" className="section-title text-base sm:text-lg">
+          Cấu trúc 3 nhóm chủ đề BAMF &amp; mẹo ôn nhanh
+        </h2>
+        <div className="grid gap-3 text-xs leading-relaxed text-muted sm:grid-cols-2 sm:text-sm">
+          <p>
+            <b className="text-foreground">300 câu chung theo 3 chủ đề:</b> Gồm <i>Chính trị trong nền dân chủ</i> (nhiều câu nhất, xoay quanh Hiến pháp, bầu cử, cơ quan nhà nước), <i>Lịch sử &amp; Trách nhiệm</i> (mốc thời gian từ 1933 đến 1990) và <i>Con người &amp; Xã hội</i> (quyền công dân, gia đình, giáo dục). Nếu thích chia đều mỗi ngày một ít, bạn có thể học theo 10 bộ 30 câu theo đúng số thứ tự BAMF.
+          </p>
+          <p>
+            <b className="text-foreground">10 câu riêng của bang cư trú:</b> Trong đề thi thật luôn có 3 câu trích từ 10 câu riêng của bang nơi bạn đăng ký hộ khẩu (<i>Anmeldung</i>). Hãy chắc chắn bạn đã chọn đúng bang trước khi luyện và thi thử để nắm vững huy hiệu, thủ phủ và cơ quan hành chính của bang mình.
+          </p>
+        </div>
+      </section>
     </LidShell>
   );
 }

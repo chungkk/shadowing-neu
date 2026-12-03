@@ -11,6 +11,7 @@ import {
   ChristmasBookIcon as BookOpen,
   ChristmasCarIcon as Car,
   ChristmasDeutschIcon as Languages,
+  ChristmasGrammarIcon as GraduationCap,
   ChristmasHeadphonesIcon as Headphones,
   ChristmasLidIcon as Landmark,
   ChristmasMicIcon as Mic,
@@ -22,6 +23,7 @@ import { LoginLink } from "@/components/auth/LoginDialog";
 import Mascot from "@/components/Mascot";
 import { NoelHeroBeams } from "@/components/NoelAtmosphere";
 import { pageMeta } from "@/lib/page-meta";
+import { faqLd, JsonLd } from "@/lib/laixe/seo";
 import { SEASONAL_THEME } from "@/lib/theme";
 import { ButtonLink, buttonVariants } from "@/components/ui/Button";
 
@@ -41,7 +43,7 @@ type Icon = ComponentType<{ className?: string; strokeWidth?: number }>;
 const METRICS: { value: string; label: string }[] = [
   { value: "1.700+", label: "Câu lý thuyết lái xe · 13 hạng bằng" },
   { value: "460", label: "Câu Leben in Deutschland (BAMF)" },
-  { value: "A1 – C2", label: "Video bản xứ & từ vựng Goethe" },
+  { value: "58 bài", label: "Ngữ pháp A1–B2 · Video & từ vựng Goethe" },
   { value: "0 €", label: "Miễn phí · một tài khoản" },
 ];
 
@@ -108,6 +110,7 @@ const wrap = "mx-auto w-full max-w-6xl px-4 md:px-6";
 export default function Home() {
   return (
     <main className="flex flex-col">
+      <JsonLd data={faqLd(HOME_FAQ)} />
       {/* ── Hero: Trắng & Đen tối giản, điểm nhấn Xanh lá + Linh vật tắc kè ── */}
       <section className="noel-hero relative overflow-hidden border-b border-line bg-sidebar">
         <NoelHeroBeams />
@@ -250,7 +253,7 @@ export default function Home() {
               Không học thuộc lòng khô khan. Chọn bài theo trình độ để luyện nghe, nói theo (shadowing), chép chính tả và lưu từ mới vào sổ ôn tập.
             </p>
             <ul className="grid w-full gap-2 text-sm text-foreground sm:grid-cols-2">
-              {["Video bản xứ có phụ đề từng câu", "Ghi âm & so sánh phát âm", "Chép chính tả kiểm tra từng từ", "Kho từ Goethe A1–B1 & ôn SRS"].map((item) => (
+              {["Video bản xứ có phụ đề từng câu", "58 bài ngữ pháp A1–B2 giải thích tiếng Việt", "Chép chính tả & ghi âm Shadowing", "Kho từ Goethe A1–B1 & ôn SRS"].map((item) => (
                 <li key={item} className="flex items-center gap-2">
                   <CheckCircle2 className="size-4 shrink-0 text-accent-text" aria-hidden />
                   <span>{item}</span>
@@ -260,6 +263,9 @@ export default function Home() {
             <div className="flex flex-wrap gap-2.5 pt-2">
               <ButtonLink href="/tieng-duc" variant="primary">
                 Khám phá Tiếng Đức <ArrowRight className="size-4" />
+              </ButtonLink>
+              <ButtonLink href="/ngu-phap">
+                <GraduationCap className="size-4 text-muted" /> Ngữ pháp A1–B2
               </ButtonLink>
               <ButtonLink href="/vocab">
                 <BookOpen className="size-4 text-muted" /> Kho từ vựng

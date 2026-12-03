@@ -26,7 +26,8 @@ export function withFileOgImage(meta: Metadata): Metadata {
 export function productMetadata(id: ServiceId): Metadata {
     const { seo } = PRODUCT_PAGES[id];
     const path = productPath(serviceOf(id));
-    return withFileOgImage(pageMetadata({ title: seo.title, description: seo.description, path, absolute: true }));
+    // /shadowing trùng nội dung giới thiệu với trang chủ / và /about → noindex để tránh phân tán tín hiệu
+    return withFileOgImage(pageMetadata({ title: seo.title, description: seo.description, path, absolute: true, noindex: true }));
 }
 
 /** Nút WebApplication của nền tảng học, dùng chung cho /shadowing và /about */
@@ -38,7 +39,7 @@ export function productAppNode(id: ServiceId) {
         '@id': productJsonLdId(id),
         name: service.name,
         description: page.seo.description,
-        url: `${SITE.url}${productPath(service)}`,
+        url: SITE.url,
         // Nơi học thật (trang chủ hallovn.de)
         installUrl: new URL(service.href, SITE.url).href,
         applicationCategory: 'EducationalApplication',

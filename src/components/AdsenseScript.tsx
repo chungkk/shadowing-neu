@@ -5,18 +5,21 @@ import { usePathname } from "next/navigation";
 import { ADSENSE_CLIENT } from "@/lib/site";
 
 /**
- * Chỉ nạp quảng cáo tự động (Auto ads) trên trang có nhiều nội dung tự viết của HalloVN: trang chủ, danh mục bài theo trình độ,
- * trang tổng quan lái xe / LiD. Không nạp trên trang mỏng hoặc chủ yếu là công cụ (bộ từ thẻ lật, làm bài), trang khoá sau đăng nhập,
- * trang phát lại / liệt kê video YouTube của người khác (bài học, kênh, xem video, thuyết minh), trang cá nhân, quản trị và pháp lý —
- * AdSense đánh giá các trang đó là "nội dung giá trị thấp".
- * Script đã nạp thì vẫn còn khi chuyển trang trong app (Auto ads không quét lại), nên lọc theo trang người dùng mở đầu tiên.
+ * Chỉ nạp quảng cáo tự động (Auto ads) trên các trang công khai giàu nội dung biên tập tự viết của HalloVN:
+ * trang chủ, chuyên mục Ngữ pháp (58 bài), danh mục bài theo trình độ, kho từ vựng & trang bộ từ (đã có bảng tra cứu SSR),
+ * trang tổng quan / chủ đề Lái xe & LiD và trang Giới thiệu.
+ * Không nạp trên trang chủ đề con /vocab/decks/<slug>/<topic>, trang làm bài/thi thử, trang khoá sau đăng nhập,
+ * trang phát lại video YouTube của người khác (/tieng-duc/<slug>, /thuyet-minh), trang cá nhân, quản trị và pháp lý.
  * Tự chèn thẻ <script> thuần thay cho next/script: next/script gắn data-nscript, AdSense báo "head tag doesn't support data-nscript".
  */
 const AD_PAGES = [
   /^\/$/,
+  /^\/ngu-phap(\/[^/]+)?$/,
   /^\/tieng-duc(\/trinh-do\/[^/]+)?$/,
-  /^\/lai-xe$/,
+  /^\/vocab(\/decks\/[^/]+)?$/,
+  /^\/lai-xe(\/hoc)?$/,
   /^\/leben-in-deutschland(\/chu-de)?$/,
+  /^\/about$/,
 ];
 
 const SRC = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}`;

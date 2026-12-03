@@ -9,11 +9,11 @@ import { ChristmasTreeIcon } from "./FestiveIcons";
 
 /** Lối vào chính đã có ở header; chân trang chỉ giữ thông tin & pháp lý (bắt buộc ở Đức) */
 const LINKS = [
-  { href: "/about?lang=vi", label: "Giới thiệu" },
-  { href: "/support?lang=vi", label: "Hỗ trợ" },
-  { href: "/terms?lang=vi", label: "Điều khoản" },
-  { href: "/privacy?lang=vi", label: "Bảo mật" },
-  { href: "/impressum?lang=vi", label: "Impressum" },
+  { href: "/about", label: "Giới thiệu" },
+  { href: "/support", label: "Hỗ trợ" },
+  { href: "/terms", label: "Điều khoản" },
+  { href: "/privacy", label: "Bảo mật" },
+  { href: "/impressum", label: "Impressum" },
 ];
 
 // min-h: vùng bấm ≥24px trên desktop, ≥40px trên điện thoại

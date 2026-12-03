@@ -5,8 +5,8 @@ import { COMPANY, SITE } from '@/lib/company/site';
 import type { Locale } from '@/components/company/LocaleContext';
 
 export const metadata: Metadata = pageMetadata({
-    title: 'Impressum',
-    description: `Impressum von ${SITE.name} (${SITE.domain}): Anbieterkennzeichnung nach § 5 DDG und Verantwortlicher nach § 18 Abs. 2 MStV.`,
+    title: 'Thông tin pháp lý (Impressum)',
+    description: `Thông tin pháp lý (Impressum) của ${SITE.name} (${SITE.domain}) theo § 5 DDG và § 18 khoản 2 MStV tại CHLB Đức.`,
     path: '/impressum',
 });
 

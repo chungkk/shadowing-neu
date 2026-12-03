@@ -6,10 +6,12 @@ import LegalShell from '@/components/company/LegalShell';
 import { COMPANY, SITE } from '@/lib/company/site';
 import { workCalendar } from '@/lib/company/legal/local-apps';
 
+// Trang hoàn tiền cho giao dịch In-App của app iOS riêng lẻ (HalloVN web miễn phí 100%) → noindex
 export const metadata: Metadata = pageMetadata({
     title: 'Käufe & Erstattung',
     description: `${SITE.name} ist kostenlos. Hier: In-App-Kauf „Werbung entfernen“ in ${workCalendar.name} über Apple – Wiederherstellen, Erstattung und Kontakt.`,
     path: '/refund',
+    noindex: true,
 });
 
 const APP = workCalendar.name;

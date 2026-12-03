@@ -9,6 +9,7 @@ import {
   ChristmasCarIcon as Car,
   ChristmasChannelIcon as TvPlay,
   ChristmasDeutschIcon as Languages,
+  ChristmasGrammarIcon as GraduationCap,
   ChristmasHomeIcon as House,
   ChristmasLidIcon as Landmark,
   ChristmasReviewIcon as Layers,
@@ -40,14 +41,16 @@ const ITEMS: Item[] = [
   { href: "/leben-in-deutschland", label: "Leben in DE", short: "LiD", icon: Landmark },
   { href: "/thuyet-minh", label: "Thuyết minh", short: "Thuyết minh", icon: TvPlay },
 ];
+const GRAMMAR_ITEM: Item = { href: "/ngu-phap", label: "Ngữ pháp", icon: GraduationCap };
 const REVIEW: Item = { href: "/vocab/notebook", label: "Ôn tập", icon: Layers };
-/** Thanh dưới (mobile) chỉ giữ 3 trụ chính; Ôn tập/Thuyết minh vẫn mở được từ trang khác */
+/** Thanh dưới (mobile) chỉ giữ 3 trụ chính; Ôn tập/Ngữ pháp/Thuyết minh vẫn mở được từ trang khác */
 const GUEST_BAR: Item[] = ITEMS.slice(0, 4);
 const USER_BAR: Item[] = ITEMS.slice(1, 4);
 const USER_ITEMS: Item[] = [
   { href: "/settings", label: "Hồ sơ & cài đặt", icon: Settings },
 ];
 const LEARN_QUICK: Item[] = [
+  { href: "/ngu-phap", label: "Ngữ pháp A1–B2", icon: GraduationCap },
   { href: "/vocab", label: "Từ vựng & ôn tập", icon: BookMarked },
   { href: "/leaderboard", label: "Bảng xếp hạng", icon: Trophy },
 ];
@@ -107,10 +110,10 @@ export function SidebarSkeleton() {
   return <SidebarFrame />;
 }
 
-const HEADER_ITEMS = ITEMS.slice(1);
+const HEADER_ITEMS = [ITEMS[1], GRAMMAR_ITEM, ...ITEMS.slice(2)];
 
 export function HeaderNav() {
-  return <HeaderNavFrame current={useCurrent([...ITEMS, REVIEW, ...USER_ITEMS])} />;
+  return <HeaderNavFrame current={useCurrent([...ITEMS, GRAMMAR_ITEM, REVIEW, ...USER_ITEMS])} />;
 }
 
 export function DeutschOnly({ children }: { children: ReactNode }) {

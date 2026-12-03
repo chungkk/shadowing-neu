@@ -5,9 +5,9 @@ import LegalShell from '@/components/company/LegalShell';
 import { COMPANY, SITE } from '@/lib/company/site';
 
 export const metadata: Metadata = pageMetadata({
-    title: 'Nutzungsbedingungen',
+    title: 'Điều khoản sử dụng',
     description:
-        'Nutzungsbedingungen für die Website hallovn.de: kostenlose Lernangebote für Deutsch, Wortschatz, Führerschein-Theorie, Leben in Deutschland.',
+        'Điều khoản sử dụng nền tảng học miễn phí HalloVN (hallovn.de): tiếng Đức, ngữ pháp A1–B2, từ vựng, lý thuyết lái xe và Leben in Deutschland.',
     path: '/terms',
 });
 

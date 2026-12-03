@@ -4,6 +4,7 @@ import { crawlGuard } from "@/lib/crawl-guard";
 import { LID_BASE, LID_PAGES, LID_PRIVATE, LID_SET_IDS } from "@/lib/lid/routes";
 import { LAIXE_BASE, LAIXE_PRIVATE, isLaixePath } from "@/lib/laixe/routes";
 import { isTiengDucPath } from "@/lib/lesson-routes";
+import { ALL_GRAMMAR_LESSONS } from "@/lib/grammar";
 
 // Tên miền chính thức: hallovn.de. ckk.pro (tên cũ) chỉ còn trỏ về app này để link cũ và app di động bản cũ không gãy.
 // ckk.biz KHÔNG còn thuộc HalloVN: là dự án riêng (API) của 2 app Führerschein / Leben in Deutschland.
@@ -30,9 +31,17 @@ const MOVED_TO_CKK_BIZ = /^\/(?:(?:fuehrerschein|lid)(?:\/(?:privacy|support))?|
 const OLD_LEGAL = /^\/(privacy|terms)(\/de)?\/?$/;
 
 const LID_KNOWN = new Set<string>([...LID_SET_IDS, ...LID_PAGES]);
+const GRAMMAR_SLUGS = new Set(ALL_GRAMMAR_LESSONS.map((l) => l.slug));
 
 /** Trang 404 chung với HTTP 404: rewrite sang một đường dẫn không có route nào */
 const notFound = (request: NextRequest) => NextResponse.rewrite(new URL("/khong-co/khong-co", request.url));
+
+/** /ngu-phap/<slug lạ> → 404 thật (tránh soft 404 do trang stream đã gửi HTTP 200) */
+function grammarRoute(request: NextRequest): NextResponse | null {
+  const m = /^\/ngu-phap\/([^/]+)\/?$/.exec(request.nextUrl.pathname);
+  if (!m || GRAMMAR_SLUGS.has(m[1]) || m[1].startsWith("opengraph-image")) return null;
+  return notFound(request);
+}
 
 /** Trang cá nhân chưa đăng nhập → /login?next=… (307 thật) */
 function toLogin(request: NextRequest) {
@@ -101,7 +110,7 @@ export async function proxy(request: NextRequest) {
 
   if (pathname.startsWith("/api/fuehrerschein")) return fuehrerscheinGuard(request);
   return (
-    (await crawlGuard(request)) ?? lidRoute(request) ?? laixeRoute(request) ?? tiengDucRoute(request) ?? NextResponse.next()
+    (await crawlGuard(request)) ?? lidRoute(request) ?? laixeRoute(request) ?? tiengDucRoute(request) ?? grammarRoute(request) ?? NextResponse.next()
   );
 }
 

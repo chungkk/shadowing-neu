@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, BookOpen, ChevronLeft, Languages } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, ChevronLeft, GraduationCap, Languages } from "lucide-react";
 import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { lessonGridItems } from "@/lib/lesson-items";
@@ -156,6 +156,46 @@ async function LevelCatalogView({ params }: PageProps<"/tieng-duc/trinh-do/[leve
       )}
 
       <LessonGrid lessons={lessons} admin={admin} flat />
+
+      {/* Hướng dẫn trọng tâm trình độ & liên kết sang các bài ngữ pháp cốt lõi */}
+      <section aria-labelledby="level-guide-title" className="card flex flex-col gap-5 p-5 sm:p-6" data-sec="de">
+        <div className="flex flex-col gap-1.5">
+          <h2 id="level-guide-title" className="section-title">
+            Trọng tâm luyện nghe – nói trình độ {lv}
+          </h2>
+          <p className="text-sm leading-relaxed text-muted">{info.studyTips}</p>
+        </div>
+
+        <ul className="grid gap-2.5 text-sm text-foreground sm:grid-cols-3">
+          {info.goals.map((goal) => (
+            <li key={goal} className="surface flex items-start gap-2.5 p-3.5">
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-accent-text" aria-hidden />
+              <span className="text-xs leading-relaxed sm:text-sm">{goal}</span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="flex flex-col gap-2.5 border-t border-line pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="flex items-center gap-2 text-sm font-bold text-foreground sm:text-base">
+              <GraduationCap className="size-4 text-accent-text" aria-hidden /> Chủ điểm ngữ pháp nên học song song ở {lv}
+            </h3>
+            <Link href="/ngu-phap" className="inline-flex items-center gap-1 text-xs font-bold text-link hover:underline">
+              Tất cả 58 bài ngữ pháp <ArrowRight className="size-3.5" aria-hidden />
+            </Link>
+          </div>
+          <ul className="grid gap-2.5 sm:grid-cols-3">
+            {info.grammarLinks.map((g) => (
+              <li key={g.href}>
+                <Link href={g.href} className="surface card-link flex h-full items-center justify-between gap-2 p-3 text-sm font-semibold text-foreground hover:text-accent-text">
+                  <span className="leading-snug">{g.title}</span>
+                  <ArrowRight className="size-3.5 shrink-0 text-muted" aria-hidden />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
     </>
   );
 }

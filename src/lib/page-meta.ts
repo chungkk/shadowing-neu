@@ -48,13 +48,16 @@ export function clip(text: string, max = 160) {
 export function deckMeta(deck: Pick<Deck, "slug" | "title" | "description" | "level" | "words">, topic?: DeckTopic): Metadata {
   const name = deck.level && !deck.title.includes(deck.level) ? `${deck.title} ${deck.level}` : deck.title;
   if (topic) {
-    return pageMeta({
-      title: `${topic.title} – ${name}`,
-      description: clip(
-        `Học từ vựng tiếng Đức chủ đề “${topic.title}” trong bộ ${name}: nghĩa tiếng Việt, phát âm, der die das, câu ví dụ và ôn lặp lại ngắt quãng. Miễn phí.`,
-      ),
-      path: `/vocab/decks/${deck.slug}/${topic.id}`,
-    });
+    return {
+      ...pageMeta({
+        title: `${topic.title} – ${name}`,
+        description: clip(
+          `Học từ vựng tiếng Đức chủ đề “${topic.title}” trong bộ ${name}: nghĩa tiếng Việt, phát âm, der die das, câu ví dụ và ôn lặp lại ngắt quãng. Miễn phí.`,
+        ),
+        path: `/vocab/decks/${deck.slug}`,
+      }),
+      robots: { index: false, follow: true },
+    };
   }
   return pageMeta({
     title: `${name} – ${deck.words.length.toLocaleString("vi-VN")} từ kèm nghĩa tiếng Việt`,

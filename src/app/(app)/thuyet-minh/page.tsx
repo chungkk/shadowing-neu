@@ -17,12 +17,16 @@ import {
 } from "@/lib/dub-channels";
 import { pageMeta } from "@/lib/page-meta";
 
-export const metadata: Metadata = pageMeta({
-  title: "Xem YouTube thuyết minh tiếng Việt miễn phí",
-  description:
-    "Dán link YouTube bất kỳ ngôn ngữ nào để tự động dịch và nghe thuyết minh tiếng Việt trực tiếp ngay trên trình duyệt. Hỗ trợ phụ đề song ngữ, tua nhanh và chỉnh âm lượng gốc.",
-  path: "/thuyet-minh",
-});
+// Công cụ dán link YouTube bên thứ ba để dịch/thuyết minh → noindex (tránh AdSense đánh giá là nội dung bên thứ ba)
+export const metadata: Metadata = {
+  ...pageMeta({
+    title: "Xem YouTube thuyết minh tiếng Việt miễn phí",
+    description:
+      "Dán link YouTube bất kỳ ngôn ngữ nào để tự động dịch và nghe thuyết minh tiếng Việt trực tiếp ngay trên trình duyệt. Hỗ trợ phụ đề song ngữ, tua nhanh và chỉnh âm lượng gốc.",
+    path: "/thuyet-minh",
+  }),
+  robots: { index: false, follow: false },
+};
 
 async function DubPageContent() {
   await connection();

@@ -141,6 +141,56 @@ async function Home() {
         />
       </div>
 
+      {/* Cẩm nang kỳ thi Leben in Deutschland & Einbürgerungstest */}
+      <article aria-labelledby="lid-guide" className="card flex flex-col gap-5 border-t border-line p-5 sm:p-6">
+        <div className="flex flex-col gap-1.5">
+          <h2 id="lid-guide" className="section-title">
+            Cẩm nang kỳ thi Leben in Deutschland &amp; Einbürgerungstest (BAMF)
+          </h2>
+          <p className="text-sm leading-relaxed text-muted">
+            Chứng nhận vượt qua bài thi kiến thức xã hội – pháp luật Đức là điều kiện quan trọng trong hồ sơ xin thẻ định cư vĩnh viễn (<i>Niederlassungserlaubnis</i>) và xin nhập quốc tịch Đức (<i>Einbürgerung</i>). Dưới đây là những điểm người Việt tại Đức cần nắm rõ trước khi đăng ký thi:
+          </p>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <section className="surface flex flex-col gap-2 p-4">
+            <h3 className="text-sm font-bold text-foreground sm:text-base">
+              1. Phân biệt mốc 15/33 và 17/33 câu đúng
+            </h3>
+            <p className="text-xs leading-relaxed text-muted sm:text-sm">
+              Cả hai kỳ thi <i>Test „Leben in Deutschland“</i> (cuối khoá định hướng <i>Orientierungskurs</i> của khoá hội nhập) và <i>Einbürgerungstest</i> (đăng ký tự do) đều dùng chung ngân hàng câu hỏi BAMF và cùng cấu trúc <b>{EXAM_TOTAL} câu trắc nghiệm trong {EXAM.minutes} phút</b> ({EXAM.general} câu chung + {EXAM.state} câu riêng của bang cư trú). Nếu thi cuối khoá hội nhập, đúng <b>15/33 câu</b> là hoàn thành khoá học, nhưng để dùng làm giấy chứng nhận cho hồ sơ nhập tịch hoặc vĩnh trú, bạn bắt buộc đạt từ <b>{EXAM.pass}/{EXAM_TOTAL} câu</b> trở lên.
+            </p>
+          </section>
+
+          <section className="surface flex flex-col gap-2 p-4">
+            <h3 className="text-sm font-bold text-foreground sm:text-base">
+              2. 3 mảng kiến thức chính trong 300 câu chung
+            </h3>
+            <p className="text-xs leading-relaxed text-muted sm:text-sm">
+              Danh mục chính thức của BAMF chia 300 câu chung thành 3 trụ: <b>Chính trị trong nền dân chủ</b> (<i>Politik in der Demokratie</i> — Hiến pháp <i>Grundgesetz</i>, Quốc hội <i>Bundestag</i>, bầu cử, tam quyền phân lập), <b>Lịch sử &amp; Trách nhiệm</b> (<i>Geschichte und Verantwortung</i> — Thế chiến II, chia cắt Đông–Tây Đức, Bức tường Berlin 1989, tái thống nhất 03.10.1990) và <b>Con người &amp; Xã hội</b> (<i>Mensch und Gesellschaft</i> — quyền tự do tôn giáo, bình đẳng, giáo dục và đời sống cộng đồng).
+            </p>
+          </section>
+
+          <section className="surface flex flex-col gap-2 p-4">
+            <h3 className="text-sm font-bold text-foreground sm:text-base">
+              3. 10 câu hỏi riêng của bang nơi bạn đăng ký hộ khẩu
+            </h3>
+            <p className="text-xs leading-relaxed text-muted sm:text-sm">
+              Ngoài 300 câu chung, mỗi bang trong 16 bang của Đức có 10 câu riêng xoay quanh huy hiệu bang (<i>Landeswappen</i>), vị trí trên bản đồ, thủ phủ (<i>Landeshauptstadt</i>), tên gọi cơ quan hành pháp bang và tên gọi chính quyền địa phương. Khi luyện trên HalloVN, hãy chọn đúng bang bạn đang đăng ký <i>Anmeldung</i> để phần thi thử luôn ghép đúng 3 câu bang của mình.
+            </p>
+          </section>
+
+          <section className="surface flex flex-col gap-2 p-4">
+            <h3 className="text-sm font-bold text-foreground sm:text-base">
+              4. Cách ôn nhanh 310 câu &amp; thủ tục đăng ký thi
+            </h3>
+            <p className="text-xs leading-relaxed text-muted sm:text-sm">
+              Bạn có thể chia 300 câu chung thành 10 bộ (mỗi bộ 30 câu) trong mục <Link href="/leben-in-deutschland/chu-de" className="font-semibold text-link hover:underline">Học theo chủ đề</Link>, mỗi ngày đọc và luyện 1–2 bộ kèm bản dịch tiếng Việt, rồi dành 2–3 ngày cuối ôn lại <b>Câu sai</b> và làm đề <b>Thi thử 33 câu</b> ở chế độ tiếng Đức thuần. Khi đã sẵn sàng, bạn đăng ký trực tiếp tại <i>Volkshochschule (VHS)</i> hoặc trung tâm được BAMF công nhận gần nhà (lệ phí 25 €, nên đăng ký sớm vì lịch thi thường kín trước 1–2 tháng).
+            </p>
+          </section>
+        </div>
+      </article>
+
       {/* FAQ tối giản */}
       <section className="flex flex-col gap-1 border-t border-line pt-6" aria-labelledby="lid-faq">
         <h2 id="lid-faq" className="section-title mb-1">
