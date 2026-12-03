@@ -8,7 +8,6 @@ import {
   ChristmasCarIcon as Car,
   ChristmasFileStackIcon as FileStack,
   ChristmasFlagIcon as Flag,
-  ChristmasSettingsIcon as Settings,
   ChristmasStarIcon as Star,
   ChristmasWrongIcon as RotateCcw,
 } from "@/components/FestiveIcons";
@@ -20,7 +19,6 @@ import { summarize } from "@/lib/quiz/types";
 import { ActionCard, BigCard, QuizProgress } from "@/components/quiz/QuizParts";
 import PageHeader from "@/components/PageHeader";
 import { ListSkeleton } from "@/components/Skeleton";
-import { ButtonLink } from "@/components/ui/Button";
 
 const TOTAL = totalQuestions();
 const B = classInfo(DEFAULT_CLASS).exam;
@@ -74,11 +72,6 @@ async function Home() {
         title="Lý thuyết lái xe Đức"
         sub={`Ôn thi Führerschein hạng ${cls} (${info.vi}) · ${info.exam.questions} câu · ${info.exam.minutes} phút · tối đa ${info.exam.maxErrorPoints} điểm lỗi`}
         meta={<span className="badge badge-gold font-mono tabular-nums">Hạng {cls}</span>}
-        actions={
-          <ButtonLink href="/lai-xe/cai-dat" size="sm">
-            <Settings className="size-3.5" /> Cài đặt
-          </ButtonLink>
-        }
       >
         <QuizProgress {...all} />
       </PageHeader>
