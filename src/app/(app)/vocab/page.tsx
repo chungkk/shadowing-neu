@@ -1,7 +1,18 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Check, ChevronDown, ChevronRight, ArrowRight, GraduationCap } from "lucide-react";
+import {
+  ArrowRight,
+  Award,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  GraduationCap,
+  HeartPulse,
+  Languages,
+  MessageSquareQuote,
+  Sparkles,
+} from "lucide-react";
 import {
   ChristmasBookIcon as BookOpen,
   ChristmasReviewIcon as Layers,
@@ -9,46 +20,123 @@ import {
 } from "@/components/FestiveIcons";
 import { getCurrentUser } from "@/lib/auth";
 import { vocabOverview } from "@/lib/db";
-import { deckCounts, deckMarks, getDeck, listDecks, type DeckSummary } from "@/lib/decks";
-import DeckCover from "@/components/DeckCover";
+import { deckCounts, deckMarks, getDeck, listDecks, type Deck, type DeckSummary, type DeckWord } from "@/lib/decks";
+import LevelBadge from "@/components/LevelBadge";
 import { LoginLink } from "@/components/auth/LoginDialog";
-import Mascot from "@/components/Mascot";
 import PageHeader from "@/components/PageHeader";
-import { DecksSkeleton } from "@/components/Skeleton";
+import VocabQuickSearch from "@/components/vocab/VocabQuickSearch";
 import { pageMeta } from "@/lib/page-meta";
-import { JsonLd, breadcrumbLd, faqLd } from "@/lib/laixe/seo";
+import { ORGANIZATION_ID, WEBSITE_ID, serializeJsonLd } from "@/lib/seo";
+import { SITE_URL } from "@/lib/site";
 import { ButtonLink } from "@/components/ui/Button";
+
+export const metadata: Metadata = pageMeta({
+  title: "Kho từ vựng tiếng Đức A1–B2 (Goethe, Aspekte & Điều dưỡng) – Tra der/die/das & Ôn SRS",
+  description:
+    "Học 11.500+ từ vựng tiếng Đức kèm nghĩa tiếng Việt, phát âm, giống der/die/das và ôn ngắt quãng SRS: trọn bộ Goethe A1–B1, Aspekte neu B2, cụm từ cố định & điều dưỡng.",
+  path: "/vocab",
+});
 
 const VOCAB_FAQ = [
   {
     q: "Vì sao phải luôn học danh từ tiếng Đức kèm mạo từ der / die / das?",
-    a: "Trong tiếng Đức, giống danh từ quyết định cách biến đổi mạo từ và đuôi tính từ ở cả 4 Cách (Nominativ, Akkusativ, Dativ, Genitiv). Nếu chỉ nhớ từ gốc mà quên giống, bạn sẽ rất khó nói và viết đúng ngữ pháp. Trên HalloVN, 3 giống được tô màu riêng biệt để tạo phản xạ thị giác ngay khi nhìn từ.",
+    a: "Trong tiếng Đức, giống danh từ quyết định cách biến đổi mạo từ và đuôi tính từ ở cả 4 Cách (Nominativ, Akkusativ, Dativ, Genitiv). Nếu chỉ nhớ từ gốc mà quên giống, bạn sẽ rất khó nói và viết đúng ngữ pháp. Trên HalloVN, 3 giống được tô màu riêng biệt (der xanh lam · die cam · das xanh lá) để tạo phản xạ thị giác ngay khi nhìn từ.",
+  },
+  {
+    q: "Bộ từ Goethe A1, A2, B1 trên HalloVN có đủ để ôn thi chứng chỉ Goethe-Zertifikat không?",
+    a: "Có. Ba bộ Goethe A1 (684 từ), Goethe A2 (1.447 từ) và Goethe B1 (3.102 từ) bám sát danh mục Wortliste chính thức của Goethe-Institut, chia thành 20–21 chủ đề đời sống quen thuộc để bạn ôn trọn vẹn trước kỳ thi chứng chỉ hoặc hồ sơ định cư, học nghề tại Đức.",
   },
   {
     q: "Ôn tập lặp lại ngắt quãng (SRS) hoạt động như thế nào?",
-    a: "Khi bạn đánh dấu đã thuộc hoặc trả lời đúng trong bài kiểm tra, hệ thống sẽ tự giãn dần khoảng cách nhắc ôn (ví dụ 1 ngày → 3 ngày → 7 ngày → 21 ngày). Từ nào trả lời sai sẽ quay lại sớm hơn, giúp bạn chỉ tập trung thời gian vào những từ thực sự hay quên.",
+    a: "Khi bạn đánh dấu đã thuộc hoặc trả lời đúng trong bài kiểm tra (Trắc nghiệm, Điền câu, Gõ chính tả), hệ thống tự giãn dần khoảng cách nhắc ôn (ví dụ 1 ngày → 3 ngày → 7 ngày → 21 ngày). Từ nào trả lời sai sẽ quay lại sớm hơn, giúp bạn chỉ tập trung thời gian vào những từ thực sự hay quên.",
   },
   {
-    q: "Nên bắt đầu từ bộ từ nào nếu mục tiêu là thi chứng chỉ hoặc đi làm ở Đức?",
-    a: "Nếu mới bắt đầu hoặc ôn thi định cư, hãy học lần lượt Goethe A1 → A2 → B1. Nếu đang học lên B2 hoặc muốn diễn đạt tự nhiên hơn trong công việc, kết hợp Aspekte neu B2 và Nomen-Verb-Verbindungen. Người làm hoặc học nghề điều dưỡng nên học thêm bộ Wortschatz Pflege.",
+    q: "Nên học Nomen-Verb-Verbindungen và Aspekte neu B2 vào giai đoạn nào?",
+    a: "Khi bạn đã có nền B1 và muốn thi B2 hoặc làm việc văn phòng/chuyên môn tại Đức. Aspekte neu B2 cung cấp vốn từ theo 10 chương học thuật – xã hội, còn Nomen-Verb-Verbindungen (2.491 cụm như eine Entscheidung treffen, in Frage kommen) giúp câu nói và bài viết tiếng Đức tự nhiên như người bản xứ.",
+  },
+  {
+    q: "Người học nghề hoặc làm ngành điều dưỡng (Pflege) nên bắt đầu từ đâu?",
+    a: "Bên cạnh bộ Goethe A2–B1 nền tảng, bạn nên luyện song song bộ Wortschatz Deutsch Pflege (1.208 từ chuyên ngành cơ thể, bệnh lý, thuốc men, giao tiếp với bệnh nhân) và thực hành nghe hội thoại thực tế tại mục Tiếng Đức.",
   },
   {
     q: "Có thể lưu từ mới khi xem video tiếng Đức vào chung sổ từ không?",
-    a: "Có. Mọi từ bạn chạm lưu từ phụ đề video ở mục Tiếng Đức đều nằm chung trong Sổ từ vựng cá nhân và được nhắc ôn theo cùng lịch SRS.",
+    a: "Có. Mọi từ bạn chạm lưu từ phụ đề video ở mục Tiếng Đức đều nằm chung trong Sổ từ vựng cá nhân và được nhắc ôn theo cùng lịch SRS với các bộ từ vựng này.",
   },
 ];
 
-export const metadata: Metadata = pageMeta({
-  title: "Từ vựng tiếng Đức Goethe A1, A2, B1 và B2 kèm nghĩa tiếng Việt",
-  description:
-    "Học từ vựng tiếng Đức theo bộ từ Goethe A1–B1, Aspekte neu B2, Nomen-Verb-Verbindungen và điều dưỡng: nghĩa tiếng Việt, phát âm, câu ví dụ, ôn ngắt quãng.",
-  path: "/vocab",
-});
+const DECK_META: Record<
+  string,
+  {
+    badge: string;
+    goal: string;
+    targetAudience: string;
+    icon: "goethe" | "aspekte" | "nv" | "pflege";
+  }
+> = {
+  "goethe-a1": {
+    badge: "Wortliste Goethe",
+    goal: "Thi Start Deutsch 1 · Đoàn tụ gia đình",
+    targetAudience: "Người mới bắt đầu, cần nền tảng chào hỏi, mua sắm, đặt lịch hẹn",
+    icon: "goethe",
+  },
+  "goethe-a2": {
+    badge: "Wortliste Goethe",
+    goal: "Giao tiếp sinh hoạt · Đời sống tại Đức",
+    targetAudience: "Người đã qua A1, mở rộng hội thoại nhà ở, công việc, đi khám bệnh",
+    icon: "goethe",
+  },
+  "goethe-b1": {
+    badge: "Wortliste Goethe",
+    goal: "Thi chứng chỉ B1 · Định cư & Học nghề",
+    targetAudience: "Mốc tiếng Đức bắt buộc cho Ausbildung, vĩnh trú và nhập tịch Đức",
+    icon: "goethe",
+  },
+  "aspekte-neu-b2": {
+    badge: "Giáo trình Klett",
+    goal: "Thi B2 · Đại học & Công việc chuyên môn",
+    targetAudience: "Người học lên B2 theo 10 chương chủ đề xã hội, kinh tế, công việc",
+    icon: "aspekte",
+  },
+  "nomen-verb-verbindungen": {
+    badge: "Cụm danh – động từ",
+    goal: "Diễn đạt tự nhiên B2–C1 · Viết & Nói hay",
+    targetAudience: "Luyện cụm cố định chuẩn Đức như eine Entscheidung treffen, Bescheid geben",
+    icon: "nv",
+  },
+  "wortschatz-pflege": {
+    badge: "Chuyên ngành Y – Điều dưỡng",
+    goal: "Học nghề & làm Pflegefachkraft tại Đức",
+    targetAudience: "Từ vựng cơ thể, bệnh lý, thuốc, chăm sóc và giao tiếp viện dưỡng lão/bệnh viện",
+    icon: "pflege",
+  },
+};
 
-function byCategory(decks: DeckSummary[]) {
-  const groups = new Map<string, DeckSummary[]>();
-  for (const d of decks) (groups.get(d.category) ?? groups.set(d.category, []).get(d.category)!).push(d);
-  return [...groups];
+const GENDER_TEXT: Record<"der" | "die" | "das", string> = {
+  der: "text-link",
+  die: "text-coral-text",
+  das: "text-ok-text",
+};
+
+const GOETHE_SLUGS = ["goethe-a1", "goethe-a2", "goethe-b1"] as const;
+const SPECIALIZED_SLUGS = ["aspekte-neu-b2", "nomen-verb-verbindungen", "wortschatz-pflege"] as const;
+
+/** Trích 3 từ mẫu tiêu biểu cố định trên server (ưu tiên danh từ có der/die/das đẹp hoặc cụm ngắn rõ nghĩa) */
+function pickSampleWords(deck: Deck): DeckWord[] {
+  const withArticle = deck.words.filter(
+    (w) => (w.gender === "der" || w.gender === "die" || w.gender === "das") && w.word.length >= 4 && w.word.length <= 18 && w.meaning.length <= 36,
+  );
+  const pool = withArticle.length >= 3 ? withArticle : deck.words.filter((w) => w.word.length <= 28 && w.meaning.length <= 42);
+  if (pool.length <= 3) return pool;
+  // Chọn 3 vị trí trải đều (đầu · giữa · cuối) để tránh lặp chữ cái A liên tục
+  const step = Math.floor(pool.length / 3);
+  return [pool[0], pool[step], pool[step * 2]];
+}
+
+function DeckIcon({ kind }: { kind: "goethe" | "aspekte" | "nv" | "pflege" }) {
+  if (kind === "pflege") return <HeartPulse className="size-4" aria-hidden />;
+  if (kind === "nv") return <MessageSquareQuote className="size-4" aria-hidden />;
+  if (kind === "aspekte") return <Sparkles className="size-4" aria-hidden />;
+  return <Award className="size-4" aria-hidden />;
 }
 
 async function DueBadgeMeta() {
@@ -57,20 +145,35 @@ async function DueBadgeMeta() {
   return due ? <span className="badge badge-coral tabular-nums">{due} từ đến hạn ôn</span> : null;
 }
 
-function VocabHero() {
-  return (
-    <PageHeader
-      sec="de"
-      icon={Library}
-      mascot
-      title="Kho từ vựng"
-      sub="Học theo bộ từ chuẩn Goethe A1–B1, Aspekte neu B2 & chuyên ngành, lưu từ vào sổ cá nhân và ôn tập theo lịch lặp lại ngắt quãng (SRS)."
-      meta={
-        <Suspense>
-          <DueBadgeMeta />
-        </Suspense>
-      }
-    />
+async function DeckProgress({ slug, wordCount }: { slug: string; wordCount: number }) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return (
+      <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent-text">
+        Bắt đầu học <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
+      </span>
+    );
+  }
+  const deck = getDeck(slug);
+  if (!deck) return null;
+  const marks = deckMarks(user.id);
+  const { learned } = deckCounts(deck, marks);
+  if (!learned) {
+    return (
+      <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent-text">
+        Bắt đầu học <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
+      </span>
+    );
+  }
+  const done = learned >= wordCount;
+  return done ? (
+    <span className="badge badge-ok">
+      <Check className="size-3" aria-hidden /> Đã thuộc hết
+    </span>
+  ) : (
+    <span className="badge badge-accent tabular-nums">
+      {learned.toLocaleString("vi-VN")}/{wordCount.toLocaleString("vi-VN")}
+    </span>
   );
 }
 
@@ -81,28 +184,29 @@ function NotebookBanner({ notebook }: { notebook: { total: number; due: number }
         <BookOpen className="size-5" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-sm font-semibold text-foreground sm:text-base">Sổ từ vựng cá nhân</span>
+        <span className="text-sm font-semibold text-foreground sm:text-base">Sổ từ vựng cá nhân &amp; Ôn tập SRS</span>
         <span className="truncate text-xs text-muted sm:text-sm">
           {notebook
-            ? [`${notebook.total} từ đã lưu`, notebook.due ? `${notebook.due} từ đến hạn ôn hôm nay` : "Không có từ quá hạn"].join(" · ")
-            : "Đăng nhập để lưu từ khi học video và ôn tập theo lịch SRS"}
+            ? [`${notebook.total.toLocaleString("vi-VN")} từ đã lưu`, notebook.due ? `${notebook.due} từ đến hạn ôn hôm nay` : "Hôm nay đã ôn xong"].join(" · ")
+            : "Đăng nhập miễn phí để lưu từ từ video/bộ từ và ôn tự động theo lịch lặp lại ngắt quãng"}
         </span>
       </span>
       {!notebook?.due && <ChevronRight className="size-4 shrink-0 text-muted" />}
     </>
   );
   const cls = "card card-link flex items-center gap-3 p-4";
-  if (notebook?.due)
+  if (notebook?.due) {
     return (
-      <div className="card flex items-center gap-3 p-4 max-[440px]:flex-col max-[440px]:items-stretch">
+      <div className="card flex items-center gap-3 p-4 max-[480px]:flex-col max-[480px]:items-stretch">
         <Link href="/vocab/notebook" className="flex min-w-0 flex-1 items-center gap-3">
           {inner}
         </Link>
-        <ButtonLink href="/vocab/notebook?review=1" variant="primary" className="shrink-0 max-[440px]:w-full">
-          <Layers className="size-4" /> Ôn {notebook.due} từ
+        <ButtonLink href="/vocab/notebook?review=1" variant="primary" className="shrink-0 max-[480px]:w-full">
+          <Layers className="size-4" /> Ôn {notebook.due} từ ngay
         </ButtonLink>
       </div>
     );
+  }
   return notebook ? (
     <Link href="/vocab/notebook" className={cls}>
       {inner}
@@ -114,150 +218,384 @@ function NotebookBanner({ notebook }: { notebook: { total: number; due: number }
   );
 }
 
-function DeckCard({ deck, learned }: { deck: DeckSummary; learned: number | null }) {
-  const done = learned !== null && learned >= deck.wordCount;
-  return (
-    <Link href={`/vocab/decks/${deck.slug}`} className="group card card-link flex flex-col gap-3 p-3">
-      <DeckCover deck={deck} />
-      <div className="flex flex-1 flex-col gap-2 px-0.5">
-        <h3 className="line-clamp-2 min-h-[2.6em] text-sm leading-snug font-semibold text-foreground transition-colors group-hover:text-accent-text sm:text-[0.9375rem]">
-          {deck.title}
-        </h3>
-        <div className="mt-auto flex items-center gap-1.5 text-xs font-medium text-muted">
-          <Layers className="size-3.5" />
-          <span className="flex-1 tabular-nums">{deck.wordCount} từ</span>
-          {!!learned &&
-            (done ? (
-              <span className="badge badge-ok">
-                <Check className="size-3" /> Xong
-              </span>
-            ) : (
-              <span className="badge badge-accent tabular-nums">
-                {learned}/{deck.wordCount}
-              </span>
-            ))}
-        </div>
-        {!!learned && !done && (
-          <div className="progress h-1.5">
-            <div className="progress-bar" style={{ width: `${(learned * 100) / deck.wordCount}%` }} />
-          </div>
-        )}
-      </div>
-    </Link>
-  );
-}
-
 async function Notebook() {
   const user = await getCurrentUser();
   const o = user ? vocabOverview(user.id) : null;
   return <NotebookBanner notebook={o && { total: o.total, due: o.due }} />;
 }
 
-async function Decks() {
-  const user = await getCurrentUser();
-  const o = user ? vocabOverview(user.id) : null;
-  const decks = listDecks();
-  const marks = deckMarks(user?.id ?? null);
-  const learnedOf = (d: DeckSummary) => (o ? deckCounts(getDeck(d.slug)!, marks).learned : null);
+function DeckCard({ deck, samples }: { deck: DeckSummary; samples: DeckWord[] }) {
+  const meta = DECK_META[deck.slug] ?? {
+    badge: deck.category,
+    goal: "",
+    targetAudience: "",
+    icon: "goethe" as const,
+  };
+
   return (
-    <>
-      {byCategory(decks).map(([title, list]) => (
-        <section key={title} className="flex flex-col gap-3.5">
-          <h2 className="section-title flex items-center gap-2">
-            {title}
-            <span className="badge badge-muted font-sans tabular-nums">{list.length}</span>
-          </h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-            {list.map((d) => (
-              <DeckCard key={d.slug} deck={d} learned={learnedOf(d)} />
-            ))}
-          </div>
-        </section>
-      ))}
-      {!decks.length && (
-        <div className="card empty">
-          <Mascot className="size-20 opacity-90" />
-          <p className="text-base font-semibold text-foreground">Chưa có bộ từ nào.</p>
-          <p className="text-sm text-muted">Bộ từ mới sẽ hiện ở đây ngay khi được đăng.</p>
-        </div>
+    <Link href={`/vocab/decks/${deck.slug}`} className="group card card-link flex h-full flex-col gap-3.5 p-4 sm:p-5">
+      {/* Header: icon + phân loại + nhãn trình độ */}
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex min-w-0 items-center gap-2">
+          <span className="icon-bubble tint-sec size-8 shrink-0">
+            <DeckIcon kind={meta.icon} />
+          </span>
+          <span className="truncate text-xs font-semibold text-muted">{meta.badge}</span>
+        </span>
+        {deck.level && <LevelBadge level={deck.level} />}
+      </div>
+
+      {/* Tên bộ & mô tả */}
+      <div className="flex flex-col gap-1.5">
+        <h3 className="font-display text-lg leading-snug font-bold tracking-[-0.015em] text-foreground transition-colors group-hover:text-accent-text">
+          {deck.title}
+        </h3>
+        <p className="line-clamp-2 text-xs leading-relaxed text-muted sm:text-[13px]">
+          {deck.description || meta.targetAudience}
+        </p>
+      </div>
+
+      {/* 3 từ mẫu thật trích từ bộ (render sẵn trên SSR) */}
+      {samples.length > 0 && (
+        <ul className="surface flex flex-col divide-y divide-line px-3 py-1 text-xs">
+          {samples.map((w) => {
+            const art = w.gender === "der" || w.gender === "die" || w.gender === "das" ? w.gender : null;
+            return (
+              <li key={w.key} className="flex items-baseline justify-between gap-2 py-1.5">
+                <span lang="de" className="truncate font-semibold text-foreground">
+                  {art && <span className={`mr-1 font-bold ${GENDER_TEXT[art]}`}>{art}</span>}
+                  {w.word}
+                </span>
+                <span className="truncate text-right text-muted">{w.meaning}</span>
+              </li>
+            );
+          })}
+        </ul>
       )}
-    </>
+
+      {/* Chân thẻ: số từ · số chủ đề + tiến độ người học (stream nhẹ không giật khung) */}
+      <div className="mt-auto flex items-center justify-between gap-2 border-t border-line pt-3">
+        <span className="flex items-center gap-2 text-xs font-medium text-muted tabular-nums">
+          <span className="inline-flex items-center gap-1">
+            <Layers className="size-3.5" aria-hidden />
+            {deck.wordCount.toLocaleString("vi-VN")} từ
+          </span>
+          {deck.topicCount > 0 && (
+            <>
+              <span aria-hidden>·</span>
+              <span>{deck.topicCount} chủ đề</span>
+            </>
+          )}
+        </span>
+        <Suspense
+          fallback={
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent-text">
+              Bắt đầu học <ArrowRight className="size-3.5" aria-hidden />
+            </span>
+          }
+        >
+          <DeckProgress slug={deck.slug} wordCount={deck.wordCount} />
+        </Suspense>
+      </div>
+    </Link>
   );
 }
 
 export default function VocabPage() {
+  const summaries = listDecks();
+  const bySlug = new Map(summaries.map((d) => [d.slug, d]));
+
+  // Thống kê thật từ toàn bộ 6 bộ từ (tĩnh, tính sẵn lúc render)
+  let totalWords = 0;
+  let totalTopics = 0;
+  let totalNouns = 0;
+  const sampleMap = new Map<string, DeckWord[]>();
+
+  for (const s of summaries) {
+    totalWords += s.wordCount;
+    totalTopics += s.topicCount;
+    const full = getDeck(s.slug);
+    if (full) {
+      sampleMap.set(s.slug, pickSampleWords(full));
+      for (const w of full.words) {
+        if (w.gender === "der" || w.gender === "die" || w.gender === "das") totalNouns++;
+      }
+    }
+  }
+
+  const goetheDecks = GOETHE_SLUGS.map((slug) => bySlug.get(slug)).filter((d): d is DeckSummary => !!d);
+  const specializedDecks = SPECIALIZED_SLUGS.map((slug) => bySlug.get(slug)).filter((d): d is DeckSummary => !!d);
+  const extraDecks = summaries.filter(
+    (d) => !(GOETHE_SLUGS as readonly string[]).includes(d.slug) && !(SPECIALIZED_SLUGS as readonly string[]).includes(d.slug),
+  );
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        name: "Kho từ vựng tiếng Đức A1–B2 & Chuyên ngành",
+        description: `Hệ thống ${totalWords.toLocaleString("vi-VN")} từ vựng tiếng Đức kèm nghĩa tiếng Việt, phát âm, giống der/die/das và ôn lặp lại ngắt quãng (SRS).`,
+        url: `${SITE_URL}/vocab`,
+        inLanguage: ["vi", "de"],
+        isPartOf: { "@id": WEBSITE_ID },
+        publisher: { "@id": ORGANIZATION_ID },
+        mainEntity: {
+          "@type": "ItemList",
+          numberOfItems: summaries.length,
+          itemListElement: summaries.map((d, i) => ({
+            "@type": "ListItem",
+            position: i + 1,
+            item: {
+              "@type": "LearningResource",
+              name: d.title,
+              description: d.description,
+              url: `${SITE_URL}/vocab/decks/${d.slug}`,
+              educationalLevel: d.level || undefined,
+              inLanguage: ["de", "vi"],
+              isAccessibleForFree: true,
+              provider: { "@id": ORGANIZATION_ID },
+            },
+          })),
+        },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Trang chủ", item: SITE_URL },
+          { "@type": "ListItem", position: 2, name: "Kho từ vựng tiếng Đức", item: `${SITE_URL}/vocab` },
+        ],
+      },
+      {
+        "@type": "FAQPage",
+        mainEntity: VOCAB_FAQ.map((f) => ({
+          "@type": "Question",
+          name: f.q,
+          acceptedAnswer: { "@type": "Answer", text: f.a },
+        })),
+      },
+    ],
+  };
+
   return (
-    <main className="page gap-7" data-sec="de">
-      <JsonLd data={[faqLd(VOCAB_FAQ), breadcrumbLd([["Kho từ vựng", "/vocab"]])]} />
+    <main className="page gap-7 md:gap-9" data-sec="de">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
+
+      {/* ── Đầu trang + Dải 4 chỉ số thật ── */}
       <div className="flex flex-col gap-4">
-        <VocabHero />
+        <PageHeader
+          sec="de"
+          icon={Library}
+          mascot
+          title="Kho từ vựng tiếng Đức A1–B2"
+          sub="Học trọn bộ Wortliste Goethe A1–B1, giáo trình Aspekte neu B2, cụm danh–động từ cố định và từ vựng điều dưỡng — có nghĩa tiếng Việt, tô màu der/die/das, phát âm chuẩn và ôn ngắt quãng SRS."
+          meta={
+            <>
+              <span className="badge border border-line bg-sidebar font-semibold text-foreground tabular-nums">
+                {totalWords.toLocaleString("vi-VN")} mục từ
+              </span>
+              <span className="badge border border-ok/25 bg-ok-soft font-semibold text-ok-text">Miễn phí</span>
+              <Suspense>
+                <DueBadgeMeta />
+              </Suspense>
+            </>
+          }
+        >
+          <ul className="grid grid-cols-2 gap-2.5 pt-1 sm:grid-cols-4">
+            <li className="surface flex flex-col gap-0.5 px-3.5 py-2.5">
+              <span className="font-display text-lg font-bold text-foreground tabular-nums">
+                {totalWords.toLocaleString("vi-VN")}
+              </span>
+              <span className="text-xs text-muted">Mục từ &amp; cụm từ</span>
+            </li>
+            <li className="surface flex flex-col gap-0.5 px-3.5 py-2.5">
+              <span className="font-display text-lg font-bold text-foreground tabular-nums">{summaries.length} bộ</span>
+              <span className="text-xs text-muted">Giáo trình chuẩn Đức</span>
+            </li>
+            <li className="surface flex flex-col gap-0.5 px-3.5 py-2.5">
+              <span className="font-display text-lg font-bold text-foreground tabular-nums">{totalTopics}</span>
+              <span className="text-xs text-muted">Chủ đề phân nhóm</span>
+            </li>
+            <li className="surface flex flex-col gap-0.5 px-3.5 py-2.5">
+              <span className="font-display text-lg font-bold text-foreground tabular-nums">
+                {totalNouns.toLocaleString("vi-VN")}
+              </span>
+              <span className="text-xs text-muted">Danh từ kèm der/die/das</span>
+            </li>
+          </ul>
+        </PageHeader>
+
+        {/* Sổ từ cá nhân SRS */}
         <Suspense fallback={<div className="skeleton min-h-20 rounded-panel" />}>
           <Notebook />
         </Suspense>
-      </div>
-      <Suspense fallback={<DecksSkeleton />}>
-        <Decks />
-      </Suspense>
 
-      {/* Cẩm nang học từ vựng tiếng Đức hiệu quả */}
-      <article aria-labelledby="vocab-guide-title" className="flex flex-col gap-6 border-t border-line pt-8">
-        <section className="card flex flex-col gap-5 p-5 sm:p-6">
-          <div className="flex flex-col gap-1.5">
-            <h2 id="vocab-guide-title" className="section-title">
-              3 nguyên tắc học từ vựng tiếng Đức nhớ lâu, không quên giống
+        {/* Tra cứu tức thì 11.562 mục từ */}
+        <VocabQuickSearch totalWords={totalWords} />
+      </div>
+
+      {/* ── Nhóm 1: Lộ trình chuẩn Goethe-Institut (A1 → B1) — 3 cột cân đối ── */}
+      {goetheDecks.length > 0 && (
+        <section aria-labelledby="sec-goethe" className="flex flex-col gap-3.5">
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 id="sec-goethe" className="section-title">
+                Lộ trình chuẩn Goethe-Institut (A1 – B1)
+              </h2>
+              <span className="badge badge-muted font-sans tabular-nums">{goetheDecks.length} bộ</span>
+            </div>
+            <p className="text-sm text-muted">
+              Danh mục từ vựng chính thức (<i>Wortliste</i>) cho kỳ thi Start Deutsch 1 (A1), Goethe A2 và Goethe-Zertifikat B1 — nền tảng cho giao tiếp, học nghề và định cư tại Đức.
+            </p>
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
+            {goetheDecks.map((d) => (
+              <DeckCard key={d.slug} deck={d} samples={sampleMap.get(d.slug) ?? []} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* ── Nhóm 2: Nâng cao B2, Cụm từ cố định & Chuyên ngành — 3 cột cân đối ── */}
+      {(specializedDecks.length > 0 || extraDecks.length > 0) && (
+        <section aria-labelledby="sec-specialized" className="flex flex-col gap-3.5">
+          <div className="flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 id="sec-specialized" className="section-title">
+                Nâng cao B2, Cụm từ cố định &amp; Chuyên ngành
+              </h2>
+              <span className="badge badge-muted font-sans tabular-nums">
+                {specializedDecks.length + extraDecks.length} bộ
+              </span>
+            </div>
+            <p className="text-sm text-muted">
+              Mở rộng vốn từ cho môi trường làm việc chuyên môn, diễn đạt tự nhiên như người bản xứ và tiếng Đức chuyên ngành điều dưỡng (<i>Pflege</i>).
+            </p>
+          </div>
+          <div className="grid gap-4 md:grid-cols-3">
+            {[...specializedDecks, ...extraDecks].map((d) => (
+              <DeckCard key={d.slug} deck={d} samples={sampleMap.get(d.slug) ?? []} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* ── Cẩm nang chọn bộ từ, quy tắc der/die/das & phương pháp ôn SRS ── */}
+      <article aria-labelledby="vocab-compare-title" className="flex flex-col gap-6 border-t border-line pt-8">
+        {/* Bảng so sánh 6 bộ từ theo mục tiêu tại Đức */}
+        <section className="card flex flex-col gap-4 p-5 sm:p-6">
+          <div className="flex flex-col gap-1">
+            <h2 id="vocab-compare-title" className="section-title">
+              Chọn bộ từ vựng tiếng Đức phù hợp với mục tiêu của bạn
             </h2>
-            <p className="text-sm leading-relaxed text-muted">
-              Học thuộc danh sách từ đơn lẻ dễ rơi vào cảnh nhìn thì quen nhưng lúc nói lại không biết dùng mạo từ hay đặt câu ra sao. Các bộ từ trên HalloVN được thiết kế theo 3 nguyên tắc cốt lõi:
+            <p className="text-sm text-muted">
+              Đối chiếu nhanh trình độ, quy mô và ứng dụng thực tế của từng bộ từ trên HalloVN để sắp xếp thứ tự học hợp lý.
             </p>
           </div>
 
-          <ol className="grid gap-4 md:grid-cols-3">
-            <li className="surface flex flex-col gap-1.5 p-4">
-              <span className="font-mono text-xs font-bold text-accent-text">01 · Gắn màu der / die / das</span>
-              <h3 className="text-sm font-bold text-foreground">Học danh từ kèm giống &amp; số nhiều</h3>
-              <p className="text-xs leading-relaxed text-muted sm:text-sm">
-                Luôn đọc to trọn cụm gồm mạo từ và danh từ (ví dụ <i>der Termin, die Termine</i>) thay vì chỉ đọc <i>Termin</i>. Kết hợp bài{" "}
-                <Link href="/ngu-phap/danh-tu-va-giong-der-die-das" className="font-semibold text-link hover:underline">
-                  mẹo đoán 75% giống danh từ
-                </Link>{" "}
-                để giảm hẳn gánh nặng ghi nhớ.
-              </p>
-            </li>
-            <li className="surface flex flex-col gap-1.5 p-4">
-              <span className="font-mono text-xs font-bold text-accent-text">02 · Học theo cụm &amp; câu ví dụ</span>
-              <h3 className="text-sm font-bold text-foreground">Biết cách dùng thật trong ngữ cảnh</h3>
-              <p className="text-xs leading-relaxed text-muted sm:text-sm">
-                Nhiều động từ tiếng Đức đi cố định với một danh từ hoặc giới từ (như trong bộ{" "}
-                <Link href="/vocab/decks/nomen-verb-verbindungen" className="font-semibold text-link hover:underline">
-                  Nomen-Verb-Verbindungen
-                </Link>
-                ). Chế độ <b>Điền câu</b> giúp bạn nhớ luôn cấu trúc đi kèm chứ không chỉ nhớ nghĩa rời.
-              </p>
-            </li>
-            <li className="surface flex flex-col gap-1.5 p-4">
-              <span className="font-mono text-xs font-bold text-accent-text">03 · Lặp lại ngắt quãng (SRS)</span>
-              <h3 className="text-sm font-bold text-foreground">Ôn ít phút mỗi ngày đúng điểm sắp quên</h3>
-              <p className="text-xs leading-relaxed text-muted sm:text-sm">
-                Mỗi ngày chỉ cần học 10–15 từ mới và xử lý hết các từ đến hạn trong Sổ từ cá nhân. Cách ôn đều giúp chuyển từ vựng sang trí nhớ dài hạn mà không phải cày lại từ đầu.
-              </p>
-            </li>
-          </ol>
-
-          <Link href="/ngu-phap" className="surface card-link flex items-center gap-3 p-3.5">
-            <span className="icon-bubble tint-accent size-9 shrink-0">
-              <GraduationCap className="size-4" aria-hidden />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-foreground">Kết hợp học Ngữ pháp tiếng Đức A1–B2</span>
-              <span className="block text-xs text-muted">58 bài giải thích 4 Cách, chia động từ, giới từ &amp; trật tự câu bằng tiếng Việt</span>
-            </span>
-            <ArrowRight className="size-4 shrink-0 text-muted" aria-hidden />
-          </Link>
+          <div className="overflow-x-auto rounded-[var(--radius)] border border-line">
+            <table className="w-full min-w-[36rem] border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-line bg-card-2 text-xs font-bold text-foreground">
+                  <th className="px-4 py-3">Bộ từ vựng</th>
+                  <th className="px-3 py-3">Trình độ</th>
+                  <th className="px-3 py-3 text-right">Quy mô</th>
+                  <th className="px-4 py-3">Mục tiêu phù hợp tại Đức</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {summaries.map((d) => {
+                  const meta = DECK_META[d.slug];
+                  return (
+                    <tr key={d.slug} className="bg-card transition-colors hover:bg-card-2/40">
+                      <td className="px-4 py-3 font-semibold text-foreground">
+                        <Link href={`/vocab/decks/${d.slug}`} className="text-link hover:underline">
+                          {d.title}
+                        </Link>
+                      </td>
+                      <td className="px-3 py-3">
+                        {d.level ? <LevelBadge level={d.level} /> : <span className="text-xs text-muted">—</span>}
+                      </td>
+                      <td className="px-3 py-3 text-right font-mono text-xs text-muted tabular-nums">
+                        {d.wordCount.toLocaleString("vi-VN")} từ
+                      </td>
+                      <td className="px-4 py-3 text-xs leading-relaxed text-muted sm:text-sm">
+                        {meta?.goal ?? d.description}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </section>
 
+        {/* Quy tắc nhanh nhận biết giống der / die / das + 3 nguyên tắc SRS */}
+        <section aria-labelledby="vocab-gender-title" className="card flex flex-col gap-5 p-5 sm:p-6">
+          <div className="flex flex-col gap-1.5">
+            <h2 id="vocab-gender-title" className="section-title">
+              Quy tắc màu giống danh từ der / die / das &amp; ôn tập SRS
+            </h2>
+            <p className="text-sm leading-relaxed text-muted">
+              Học danh từ tiếng Đức luôn cần đi kèm mạo từ và số nhiều. HalloVN thống nhất 3 màu nhận diện trực quan trên toàn bộ thẻ từ, sổ từ và bài học video:
+            </p>
+          </div>
+
+          <div className="grid gap-3.5 md:grid-cols-3">
+            <div className="surface flex flex-col gap-1.5 p-4">
+              <span lang="de" className="font-mono text-sm font-bold text-link">
+                der · Giống đực (Maskulin)
+              </span>
+              <p className="text-xs leading-relaxed text-muted sm:text-sm">
+                Thường gặp ở ngày/tháng/mùa, hướng gió và các hậu tố <b className="text-foreground">-ig, -ling, -ismus, -or, -ant</b> (vd. <i>der Montag, der Vertrag, der Termin</i>).
+              </p>
+            </div>
+            <div className="surface flex flex-col gap-1.5 p-4">
+              <span lang="de" className="font-mono text-sm font-bold text-coral-text">
+                die · Giống cái (Feminin) &amp; Số nhiều
+              </span>
+              <p className="text-xs leading-relaxed text-muted sm:text-sm">
+                Hầu như chắc chắn 100% với đuôi <b className="text-foreground">-ung, -heit, -keit, -schaft, -tion, -tät, -ik</b> (vd. <i>die Wohnung, die Anmeldung, die Gesundheit</i>).
+              </p>
+            </div>
+            <div className="surface flex flex-col gap-1.5 p-4">
+              <span lang="de" className="font-mono text-sm font-bold text-ok-text">
+                das · Giống trung (Neutrum)
+              </span>
+              <p className="text-xs leading-relaxed text-muted sm:text-sm">
+                Thường gặp ở danh từ hoá động từ, hậu tố <b className="text-foreground">-chen, -lein, -ment, -um, -ma</b> và tiền tố <b className="text-foreground">Ge-</b> (vd. <i>das Formular, das Krankenhaus</i>).
+              </p>
+            </div>
+          </div>
+
+          <div className="grid gap-3 border-t border-line pt-4 sm:grid-cols-2">
+            <Link href="/ngu-phap/danh-tu-va-giong-der-die-das" className="surface card-link flex items-center gap-3 p-3.5">
+              <span className="icon-bubble tint-accent size-9 shrink-0">
+                <GraduationCap className="size-4" aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-foreground">Mẹo đoán 75% giống der/die/das &amp; Ngữ pháp</span>
+                <span className="block text-xs text-muted">58 bài ngữ pháp A1–B2 giải thích 4 Cách, mạo từ &amp; thành lập số nhiều</span>
+              </span>
+              <ArrowRight className="size-4 shrink-0 text-muted" aria-hidden />
+            </Link>
+            <Link href="/tieng-duc" className="surface card-link flex items-center gap-3 p-3.5">
+              <span className="icon-bubble tint-sec size-9 shrink-0">
+                <Languages className="size-4" aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-foreground">Luyện nghe từ vựng trong video bản xứ</span>
+                <span className="block text-xs text-muted">Shadowing &amp; chép chính tả từng câu, chạm từ lưu thẳng vào Sổ từ SRS</span>
+              </span>
+              <ArrowRight className="size-4 shrink-0 text-muted" aria-hidden />
+            </Link>
+          </div>
+        </section>
+
+        {/* FAQ chuẩn SEO */}
         <section aria-labelledby="vocab-faq" className="flex flex-col gap-1">
           <h2 id="vocab-faq" className="section-title mb-1">
-            Câu hỏi thường gặp
+            Câu hỏi thường gặp về kho từ vựng tiếng Đức
           </h2>
           <div className="flex flex-col">
             {VOCAB_FAQ.map((f) => (
