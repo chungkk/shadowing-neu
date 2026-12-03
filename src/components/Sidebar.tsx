@@ -43,8 +43,9 @@ const ITEMS: Item[] = [
   { href: "/thuyet-minh", label: "Thuyết minh", short: "Thuyết minh", icon: TvPlay },
 ];
 const REVIEW: Item = { href: "/vocab/notebook", label: "Ôn tập", icon: Layers };
-const GUEST_BAR: Item[] = ITEMS;
-const USER_BAR: Item[] = [ITEMS[1], REVIEW, ITEMS[2], ITEMS[3], ITEMS[4]];
+/** Thanh dưới (mobile) chỉ giữ 3 trụ chính; Ôn tập/Thuyết minh vẫn mở được từ trang khác */
+const GUEST_BAR: Item[] = ITEMS.slice(0, 4);
+const USER_BAR: Item[] = ITEMS.slice(1, 4);
 const USER_ITEMS: Item[] = [
   { href: "/stats", label: "Tiến độ & thành tích", icon: BarChart3 },
   { href: "/settings", label: "Hồ sơ & cài đặt", icon: Settings },
@@ -69,17 +70,7 @@ function useCurrent(items: Item[]) {
   return items.some((it) => it.href === "/tieng-duc") && !NOT_DEUTSCH.has(first) ? "/tieng-duc" : undefined;
 }
 
-function DueBadge({ due, className = "" }: { due: number; className?: string }) {
-  if (!due) return null;
-  return (
-    <span className={`flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red px-1 text-[10px] leading-none font-bold text-white tabular-nums ring-2 ring-background ${className}`}>
-      {due > 99 ? "99+" : due}
-    </span>
-  );
-}
-const reviewHref = (href: string, due: number) => (href === REVIEW.href && due ? "/vocab/notebook?review=1" : href);
-
-export default function Sidebar({ user, due = 0 }: { user: NavUser | null; due?: number }) {
+export default function Sidebar({ user }: { user: NavUser | null; due?: number }) {
   const items = [...(user ? USER_BAR : GUEST_BAR), ...(user?.role === "admin" ? ADMIN_ITEMS : [])];
   const current = useCurrent([...ITEMS, ...items, ...USER_ITEMS]);
 
@@ -90,9 +81,9 @@ export default function Sidebar({ user, due = 0 }: { user: NavUser | null; due?:
         return (
           <Link
             key={it.href}
-            href={reviewHref(it.href, due)}
+            href={it.href}
             data-sec={secOf(it.href)}
-            aria-label={`${it.short && it.short !== it.label ? `${it.short} – ${it.label}` : it.label}${it.href === REVIEW.href && due ? ` — ${due} từ đến hạn ôn` : ""}`}
+            aria-label={it.short && it.short !== it.label ? `${it.short} – ${it.label}` : it.label}
             aria-current={active ? "page" : undefined}
             className={`relative flex min-w-14 flex-1 flex-col items-center justify-center gap-1 px-1 transition-colors ${active ? "text-foreground" : "text-muted active:text-foreground"
               }`}
@@ -100,7 +91,6 @@ export default function Sidebar({ user, due = 0 }: { user: NavUser | null; due?:
             {active && <span className="absolute top-0 h-[3px] w-7 rounded-b-full bg-[var(--band)]" aria-hidden />}
             <it.icon className="size-5" />
             <span className={`text-xs leading-none tracking-[-0.01em] whitespace-nowrap ${active ? "font-semibold" : "font-medium"}`}>{it.short ?? it.label}</span>
-            {it.href === REVIEW.href && <DueBadge due={due} className="absolute top-1.5 left-1/2 ml-1" />}
           </Link>
         );
       })}
