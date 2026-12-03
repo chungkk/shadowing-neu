@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FREE_PICKS } from "@shared/lesson-lock";
+import { AdBanner } from "@/components/AdBanner";
 import { BrandBar } from "@/components/Brand";
 import { Hero } from "@/components/Hero";
 import { Mascot } from "@/components/Mascot";
@@ -723,6 +724,7 @@ export default function LessonsScreen() {
           )
         }
       />
+      <AdBanner />
     </SafeAreaView>
   );
 }

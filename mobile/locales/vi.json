@@ -1,4 +1,5 @@
 {
   "NSMicrophoneUsageDescription": "Ứng dụng cần micro để bạn ghi âm giọng nói khi luyện nói tiếng Đức.",
-  "NSPhotoLibraryUsageDescription": "Ứng dụng cần truy cập ảnh để bạn chọn ảnh đại diện."
+  "NSPhotoLibraryUsageDescription": "Ứng dụng cần truy cập ảnh để bạn chọn ảnh đại diện.",
+  "NSUserTrackingUsageDescription": "HalloVN dùng mã này để hiển thị quảng cáo phù hợp hơn với bạn. Quảng cáo giúp duy trì nội dung học miễn phí."
 }

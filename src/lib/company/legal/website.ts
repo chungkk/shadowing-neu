@@ -7,13 +7,13 @@ import type { Locale } from '@/components/company/LocaleContext';
  * Angezeigt unter /privacy (WebsitePrivacy) und /shadowing/privacy (ProductPrivacy, gleicher Inhalt);
  * /deutsch-shadowing/privacy leitet auf /privacy weiter.
  *
- * Jede Aussage ist im Code belegt (Stand Nov. 2026) – beim Ändern von Diensten bitte hier nachziehen:
+ * Jede Aussage ist im Code belegt (Stand Dez. 2026) – beim Ändern von Diensten bitte hier nachziehen:
  * - Konto/Passwort (scrypt), Sitzung 30 Tage: src/lib/auth.ts · Google/Apple: src/lib/oauth.ts, src/lib/account.ts
  * - Löschen: deleteUser() in src/lib/db.ts, removeAccount() in src/lib/account.ts · Export: /api/v1/me/export
  * - KI: src/lib/translate.ts, word.ts, punctuate.ts, whisper.ts · Sprachausgabe: src/lib/tts.ts
  * - Sprechräume (WebRTC, STUN von Google, optional TURN): src/lib/sprechen.ts
  * - E-Mail (SMTP, Standard Gmail): src/lib/mail.ts · Feedback/Support-Formular: /api/v1/feedback
- * - Cookies: session, lx_class, lx_lang, lid_state · AdSense: (app)/layout.tsx
+ * - Cookies: session, lx_class, lx_lang, lid_state · AdSense: (app)/layout.tsx · AdMob (App, nur iOS): mobile/src/lib/ads.ts
  * - Backups: scripts/backup (täglich, 7 Stände auf dem Server, bis zu 60 Stände als Kopie beim Betreiber)
  */
 
@@ -29,8 +29,8 @@ const body: Record<Locale, LegalSection[]> = {
                 {
                     list: [
                         'Die meisten Inhalte können Sie ohne Konto nutzen. Ein kostenloses Konto speichert Ihren Lernstand, damit Sie auf allen Geräten weiterlernen können.',
-                        'Die Website finanziert sich durch Werbung von Google AdSense. Personalisierte Werbung und Werbe-Cookies gibt es nur mit Ihrer Einwilligung. Die App und die Browser-Erweiterung enthalten keine Werbung.',
-                        'Wir setzen keine Analyse- oder Tracking-Dienste ein, verkaufen keine Daten und erstellen keine Profile zu Werbezwecken.',
+                        'Website und App finanzieren sich durch Werbung von Google (AdSense auf der Website, AdMob in der iOS-App). Personalisierte Werbung, Werbe-Cookies und das Tracking über die Werbe-ID gibt es nur mit Ihrer Einwilligung. Die Browser-Erweiterung enthält keine Werbung.',
+                        'Wir selbst setzen keine Analyse- oder Tracking-Dienste ein, verkaufen keine Daten und erstellen keine Profile zu Werbezwecken.',
                     ],
                 },
             ],
@@ -137,12 +137,13 @@ const body: Record<Locale, LegalSection[]> = {
         },
         {
             id: 'ads',
-            title: 'Werbung mit Google AdSense (nur Website)',
+            title: 'Werbung mit Google AdSense und Google AdMob',
             blocks: [
-                'Die Website hallovn.de blendet Werbung über Google AdSense ein. Anbieter ist Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland („Google“). Die App HalloVN enthält keine Werbung.',
+                'Die Website hallovn.de blendet Werbung über Google AdSense ein. Anbieter ist Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland („Google“). Die iOS-App HalloVN zeigt unten auf den Haupt-Tabs ein Werbebanner über Google AdMob desselben Anbieters; Lektionen, Prüfungen und Sprechübungen sind werbefrei.',
                 'Dabei verarbeitet Google unter anderem Ihre IP-Adresse, Angaben zu Browser und Gerät, die aufgerufene Seite und Ihre Interaktion mit Anzeigen. Mit Ihrer Einwilligung nutzt Google Cookies und ähnliche Technologien, um Anzeigen auszuliefern, zu messen und auf Ihre Interessen zuzuschneiden.',
                 'Beim ersten Besuch fragt Sie die Einwilligungsplattform von Google (nach dem Standard IAB TCF), ob und wofür Sie einwilligen. Rechtsgrundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO, § 25 Abs. 1 TDDDG). Ohne Einwilligung können eingeschränkte, nicht personalisierte Anzeigen erscheinen, für die keine Cookies gespeichert werden.',
                 'Sie können Ihre Auswahl jederzeit über **Datenschutz-Einstellungen** im Fußbereich dieser Seiten ändern oder widerrufen. Personalisierte Werbung von Google können Sie außerdem unter [adssettings.google.com](https://adssettings.google.com) abschalten.',
+                'In der App fragt Google beim ersten Start ebenfalls nach Ihrer Einwilligung; anschließend fragt iOS, ob die App Sie über die Werbe-ID (IDFA) app- und websiteübergreifend „tracken“ darf (App Tracking Transparency). Nur wenn Sie zustimmen, erhält Google die Werbe-ID. Ihre Auswahl ändern Sie in der App unter **Einstellungen → Datenschutz → Werbeeinstellungen** bzw. in den iOS-Einstellungen unter **Datenschutz & Sicherheit → Tracking**. Die Rechtsgrundlage ist auch hier Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO, § 25 Abs. 1 TDDDG).',
                 `Wie Google Daten aus Werbung verwendet: [policies.google.com/technologies/ads](${ADS_LINK}) und die [Datenschutzerklärung von Google](${GOOGLE_PRIVACY}).`,
             ],
         },
@@ -158,7 +159,7 @@ const body: Record<Locale, LegalSection[]> = {
                     ],
                 },
                 'Im lokalen Speicher Ihres Browsers bzw. der App legen wir Einstellungen ab, z. B. Sprache, helles/dunkles Design, Lerneinstellungen und noch nicht übertragene Antworten. Diese Daten verlassen Ihr Gerät nicht, solange Sie nicht angemeldet sind.',
-                'Cookies von Google für Werbung entstehen nur mit Ihrer Einwilligung (siehe „Werbung mit Google AdSense“). Der YouTube-Player kann eigene Cookies setzen (siehe „YouTube-Videos“).',
+                'Cookies von Google für Werbung entstehen nur mit Ihrer Einwilligung (siehe „Werbung mit Google AdSense und Google AdMob“). Der YouTube-Player kann eigene Cookies setzen (siehe „YouTube-Videos“).',
             ],
         },
         {
@@ -175,7 +176,7 @@ const body: Record<Locale, LegalSection[]> = {
                         'KI-Dienste: Groq, Inc., Google (Gemini API), Cloudflare (Workers AI) und OpenAI (nur Texte und Tonspuren von Lerninhalten bzw. einzelne Aufnahmen zur Aussprachebewertung)',
                         'Sprachausgabe: ElevenLabs, Microsoft Azure, OpenAI (nur Lerninhalte)',
                         'Sprechräume: STUN-Server von Google; ggf. ein Relay-Server (TURN)',
-                        'Werbung (nur Website): Google Ireland Limited (Google AdSense)',
+                        'Werbung: Google Ireland Limited (Google AdSense auf der Website, Google AdMob in der App)',
                     ],
                 },
                 transferNote('de'),
@@ -202,8 +203,8 @@ const body: Record<Locale, LegalSection[]> = {
                 {
                     list: [
                         'You can use most content without an account. A free account stores your learning progress so you can continue on any device.',
-                        'The website is funded by Google AdSense ads. Personalised ads and advertising cookies are only used with your consent. The app and the browser extension contain no ads.',
-                        'We use no analytics or tracking services, do not sell data and do not build profiles for advertising.',
+                        'The website and the app are funded by Google ads (AdSense on the website, AdMob in the iOS app). Personalised ads, advertising cookies and tracking via the advertising identifier are only used with your consent. The browser extension contains no ads.',
+                        'We ourselves use no analytics or tracking services, do not sell data and do not build profiles for advertising.',
                     ],
                 },
             ],
@@ -310,12 +311,13 @@ const body: Record<Locale, LegalSection[]> = {
         },
         {
             id: 'ads',
-            title: 'Advertising with Google AdSense (website only)',
+            title: 'Advertising with Google AdSense and Google AdMob',
             blocks: [
-                'The website hallovn.de shows ads through Google AdSense, provided by Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Ireland (“Google”). The HalloVN app contains no ads.',
+                'The website hallovn.de shows ads through Google AdSense, provided by Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Ireland (“Google”). The HalloVN iOS app shows an ad banner at the bottom of its main tabs through Google AdMob from the same provider; lessons, exams and speaking practice are ad-free.',
                 'Google processes, among other things, your IP address, information about your browser and device, the page you visit and your interaction with ads. With your consent, Google uses cookies and similar technologies to deliver and measure ads and tailor them to your interests.',
                 'On your first visit, Google’s consent platform (based on the IAB TCF standard) asks whether and for what you consent. The legal basis is your consent (Art. 6(1)(a) GDPR, Section 25(1) TDDDG). Without consent, limited, non-personalised ads may appear that do not store cookies.',
                 'You can change or withdraw your choice at any time via **Privacy settings** in the footer of these pages. You can also turn off personalised ads from Google at [adssettings.google.com](https://adssettings.google.com).',
+                'In the app, Google likewise asks for your consent on first launch; iOS then asks whether the app may “track” you across apps and websites via the advertising identifier (IDFA) (App Tracking Transparency). Google only receives the advertising identifier if you agree. You can change your choice in the app under **Settings → Privacy → Ad choices** or in iOS Settings under **Privacy & Security → Tracking**. The legal basis here too is your consent (Art. 6(1)(a) GDPR, Section 25(1) TDDDG).',
                 `How Google uses data from advertising: [policies.google.com/technologies/ads](${ADS_LINK}) and [Google’s privacy policy](${GOOGLE_PRIVACY}).`,
             ],
         },
@@ -331,7 +333,7 @@ const body: Record<Locale, LegalSection[]> = {
                     ],
                 },
                 'In your browser’s or the app’s local storage we keep settings such as language, light/dark theme, learning preferences and answers not yet synced. This data does not leave your device unless you are signed in.',
-                'Advertising cookies from Google are only set with your consent (see “Advertising with Google AdSense”). The YouTube player may set its own cookies (see “YouTube videos”).',
+                'Advertising cookies from Google are only set with your consent (see “Advertising with Google AdSense and Google AdMob”). The YouTube player may set its own cookies (see “YouTube videos”).',
             ],
         },
         {
@@ -348,7 +350,7 @@ const body: Record<Locale, LegalSection[]> = {
                         'AI services: Groq, Inc., Google (Gemini API), Cloudflare (Workers AI) and OpenAI (only texts and audio tracks of learning content or single recordings for pronunciation scoring)',
                         'Text-to-speech: ElevenLabs, Microsoft Azure, OpenAI (learning content only)',
                         'Speaking rooms: Google STUN servers; possibly a relay server (TURN)',
-                        'Advertising (website only): Google Ireland Limited (Google AdSense)',
+                        'Advertising: Google Ireland Limited (Google AdSense on the website, Google AdMob in the app)',
                     ],
                 },
                 transferNote('en'),
@@ -375,8 +377,8 @@ const body: Record<Locale, LegalSection[]> = {
                 {
                     list: [
                         'Phần lớn nội dung dùng được mà không cần tài khoản. Tài khoản miễn phí lưu tiến độ học để bạn học tiếp trên mọi thiết bị.',
-                        'Trang web có quảng cáo của Google AdSense. Quảng cáo cá nhân hoá và cookie quảng cáo chỉ được dùng khi bạn đồng ý. Ứng dụng và tiện ích trình duyệt không có quảng cáo.',
-                        'Chúng tôi không dùng dịch vụ phân tích hay theo dõi, không bán dữ liệu và không lập hồ sơ người dùng cho mục đích quảng cáo.',
+                        'Trang web và ứng dụng có quảng cáo của Google (AdSense trên trang web, AdMob trong ứng dụng iOS). Quảng cáo cá nhân hoá, cookie quảng cáo và việc theo dõi qua mã quảng cáo chỉ được dùng khi bạn đồng ý. Tiện ích trình duyệt không có quảng cáo.',
+                        'Bản thân chúng tôi không dùng dịch vụ phân tích hay theo dõi, không bán dữ liệu và không lập hồ sơ người dùng cho mục đích quảng cáo.',
                     ],
                 },
             ],
@@ -483,12 +485,13 @@ const body: Record<Locale, LegalSection[]> = {
         },
         {
             id: 'ads',
-            title: 'Quảng cáo qua Google AdSense (chỉ trên trang web)',
+            title: 'Quảng cáo qua Google AdSense và Google AdMob',
             blocks: [
-                'Trang web hallovn.de hiển thị quảng cáo qua Google AdSense, do Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Ireland (“Google”) cung cấp. Ứng dụng HalloVN không có quảng cáo.',
+                'Trang web hallovn.de hiển thị quảng cáo qua Google AdSense, do Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Ireland (“Google”) cung cấp. Ứng dụng HalloVN trên iOS hiển thị một banner quảng cáo ở cuối các tab chính qua Google AdMob của cùng nhà cung cấp; màn học bài, làm bài thi và luyện nói không có quảng cáo.',
                 'Google xử lý, trong số các dữ liệu khác, địa chỉ IP, thông tin về trình duyệt và thiết bị, trang bạn xem và tương tác của bạn với quảng cáo. Khi bạn đồng ý, Google dùng cookie và công nghệ tương tự để hiển thị, đo lường quảng cáo và điều chỉnh theo sở thích của bạn.',
                 'Ở lần truy cập đầu tiên, nền tảng xin đồng ý của Google (theo chuẩn IAB TCF) hỏi bạn có đồng ý không và đồng ý cho mục đích nào. Cơ sở pháp lý là sự đồng ý của bạn (Điều 6 khoản 1 điểm a GDPR, § 25 khoản 1 TDDDG). Nếu không đồng ý, có thể vẫn hiện quảng cáo giới hạn, không cá nhân hoá và không lưu cookie.',
                 'Bạn có thể đổi hoặc rút lại lựa chọn bất cứ lúc nào qua **Cài đặt quyền riêng tư** ở chân các trang này. Bạn cũng có thể tắt quảng cáo cá nhân hoá của Google tại [adssettings.google.com](https://adssettings.google.com).',
+                'Trong ứng dụng, Google cũng hỏi sự đồng ý của bạn ở lần mở đầu tiên; sau đó iOS hỏi bạn có cho phép ứng dụng “theo dõi” bạn qua các ứng dụng và trang web khác bằng mã quảng cáo (IDFA) không (App Tracking Transparency). Google chỉ nhận mã quảng cáo khi bạn cho phép. Bạn đổi lựa chọn trong ứng dụng tại **Cài đặt → Quyền riêng tư → Tuỳ chọn quảng cáo** hoặc trong Cài đặt của iOS tại **Quyền riêng tư & Bảo mật → Theo dõi**. Cơ sở pháp lý cũng là sự đồng ý của bạn (Điều 6 khoản 1 điểm a GDPR, § 25 khoản 1 TDDDG).',
                 `Cách Google dùng dữ liệu từ quảng cáo: [policies.google.com/technologies/ads](${ADS_LINK}) và [chính sách bảo mật của Google](${GOOGLE_PRIVACY}).`,
             ],
         },
@@ -504,7 +507,7 @@ const body: Record<Locale, LegalSection[]> = {
                     ],
                 },
                 'Trong bộ nhớ cục bộ của trình duyệt hoặc ứng dụng, chúng tôi lưu các cài đặt như ngôn ngữ, giao diện sáng/tối, tuỳ chọn học và câu trả lời chưa kịp đồng bộ. Khi bạn chưa đăng nhập, các dữ liệu này không rời khỏi thiết bị.',
-                'Cookie quảng cáo của Google chỉ được đặt khi bạn đồng ý (xem mục “Quảng cáo qua Google AdSense”). Trình phát YouTube có thể đặt cookie riêng (xem mục “Video YouTube”).',
+                'Cookie quảng cáo của Google chỉ được đặt khi bạn đồng ý (xem mục “Quảng cáo qua Google AdSense và Google AdMob”). Trình phát YouTube có thể đặt cookie riêng (xem mục “Video YouTube”).',
             ],
         },
         {
@@ -521,7 +524,7 @@ const body: Record<Locale, LegalSection[]> = {
                         'Dịch vụ AI: Groq, Inc., Google (Gemini API), Cloudflare (Workers AI) và OpenAI (chỉ văn bản và âm thanh của nội dung học, hoặc bản ghi một câu để chấm phát âm)',
                         'Giọng đọc: ElevenLabs, Microsoft Azure, OpenAI (chỉ nội dung học)',
                         'Phòng luyện nói: máy chủ STUN của Google; có thể có máy chủ trung gian (TURN)',
-                        'Quảng cáo (chỉ trên trang web): Google Ireland Limited (Google AdSense)',
+                        'Quảng cáo: Google Ireland Limited (Google AdSense trên trang web, Google AdMob trong ứng dụng)',
                     ],
                 },
                 transferNote('vi'),

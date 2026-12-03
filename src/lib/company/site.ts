@@ -41,4 +41,4 @@ export const COMPANY = {
 export const FACEBOOK_PAGE_URL =
   process.env.NEXT_PUBLIC_FACEBOOK_URL ?? process.env.NEXT_PUBLIC_FACEBOOK_PAGE_URL ?? '';
 
-export const LEGAL_UPDATED = { de: 'November 2026', en: 'November 2026', vi: 'Tháng 11/2026' } as const;
+export const LEGAL_UPDATED = { de: 'Dezember 2026', en: 'December 2026', vi: 'Tháng 12/2026' } as const;

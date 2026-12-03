@@ -72,7 +72,7 @@ const de = (
 
         <h2 id="ads">6. Werbung</h2>
         <p>
-            Die Website {SITE.domain} wird durch Werbung finanziert. Dafür nutzen wir Google AdSense (die mobile App HalloVN ist werbefrei).
+            Website und App werden durch Werbung finanziert: auf der Website über Google AdSense, in der iOS-App über ein Banner von Google AdMob auf den Haupt-Tabs.
             Einzelheiten, auch zu Cookies und Ihren Einwilligungsmöglichkeiten, finden Sie in der <Link href="/privacy">Datenschutzerklärung</Link>.
         </p>
 
@@ -174,7 +174,7 @@ const en = (
 
         <h2 id="ads">6. Advertising</h2>
         <p>
-            The website {SITE.domain} is financed by advertising, for which we use Google AdSense (the HalloVN mobile app is ad-free). Details,
+            The website {SITE.domain} and the app are financed by advertising: Google AdSense on the website and a Google AdMob banner on the main tabs of the HalloVN iOS app. Details,
             including on cookies and your consent options, can be found in our <Link href="/privacy">Privacy policy</Link>.
         </p>
 
@@ -278,7 +278,7 @@ const vi = (
 
         <h2 id="ads">6. Quảng cáo</h2>
         <p>
-            Trang web {SITE.domain} được duy trì nhờ quảng cáo qua Google AdSense (ứng dụng di động HalloVN không có quảng cáo). Chi tiết, kể
+            Trang web {SITE.domain} được duy trì nhờ quảng cáo qua Google AdSense; ứng dụng HalloVN trên iOS có một banner Google AdMob ở các tab chính. Chi tiết, kể
             cả về cookie và các lựa chọn đồng ý của bạn, có trong <Link href="/privacy">Chính sách bảo mật</Link>.
         </p>
 

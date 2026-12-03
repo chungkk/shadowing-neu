@@ -1,0 +1,61 @@
+import { useSyncExternalStore } from "react";
+import { Platform } from "react-native";
+import { getTrackingPermissionsAsync, PermissionStatus, requestTrackingPermissionsAsync } from "expo-tracking-transparency";
+import mobileAds, { AdsConsent, AdsConsentPrivacyOptionsRequirementStatus, TestIds } from "react-native-google-mobile-ads";
+
+/**
+ * Quảng cáo AdMob (chỉ iOS — chưa có app Android trên AdMob).
+ * Thứ tự bắt buộc: hỏi đồng ý GDPR (UMP) → hỏi ATT → khởi tạo SDK → mới gắn banner.
+ * Bản dev dùng đơn vị thử nghiệm của Google để không bị tính là click giả.
+ */
+export const ADS_ENABLED = Platform.OS === "ios";
+export const BANNER_UNIT_ID = __DEV__ ? TestIds.ADAPTIVE_BANNER : "ca-app-pub-5590145594898560/4657269495";
+
+type State = { ready: boolean; privacyOptions: boolean };
+let state: State = { ready: false, privacyOptions: false };
+const subs = new Set<() => void>();
+const set = (patch: Partial<State>) => {
+  state = { ...state, ...patch };
+  subs.forEach((f) => f());
+};
+const subscribe = (cb: () => void) => {
+  subs.add(cb);
+  return () => {
+    subs.delete(cb);
+  };
+};
+
+/** true khi đã được phép xin quảng cáo và SDK đã khởi tạo xong */
+export const useAdsReady = () => useSyncExternalStore(subscribe, () => state.ready);
+/** true khi người dùng ở vùng cần nút "Tuỳ chọn quảng cáo" (EU/GDPR) */
+export const useAdPrivacyOptions = () => useSyncExternalStore(subscribe, () => state.privacyOptions);
+
+let started = false;
+
+async function startSdk() {
+  if (state.ready) return;
+  const { canRequestAds, privacyOptionsRequirementStatus } = await AdsConsent.getConsentInfo();
+  set({ privacyOptions: privacyOptionsRequirementStatus === AdsConsentPrivacyOptionsRequirementStatus.REQUIRED });
+  if (!canRequestAds) return;
+  // ATT sau GDPR: nếu AdMob đã bật thông báo IDFA thì UMP tự hỏi rồi, khi đó trạng thái không còn "chưa hỏi"
+  const att = await getTrackingPermissionsAsync().catch(() => null);
+  if (att?.status === PermissionStatus.UNDETERMINED) await requestTrackingPermissionsAsync().catch(() => {});
+  await mobileAds().initialize();
+  set({ ready: true });
+}
+
+/** Gọi một lần lúc mở app */
+export function initAds() {
+  if (!ADS_ENABLED || started) return;
+  started = true;
+  AdsConsent.gatherConsent()
+    .catch(() => {}) // lỗi mạng: UMP vẫn dùng trạng thái đồng ý của lần trước
+    .then(startSdk)
+    .catch(() => {});
+}
+
+/** Mở lại form đồng ý của Google để người dùng đổi / rút lại lựa chọn */
+export async function showAdPrivacyOptions() {
+  await AdsConsent.showPrivacyOptionsForm();
+  await startSdk().catch(() => {});
+}

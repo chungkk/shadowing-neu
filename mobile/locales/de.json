@@ -1,4 +1,5 @@
 {
   "NSMicrophoneUsageDescription": "Die App benötigt das Mikrofon, damit du deine Stimme beim Nachsprechen auf Deutsch aufnehmen kannst.",
-  "NSPhotoLibraryUsageDescription": "Die App benötigt Zugriff auf deine Fotos, damit du ein Profilbild auswählen kannst."
+  "NSPhotoLibraryUsageDescription": "Die App benötigt Zugriff auf deine Fotos, damit du ein Profilbild auswählen kannst.",
+  "NSUserTrackingUsageDescription": "HalloVN nutzt diese Kennung, um dir passendere Werbung zu zeigen. Die Werbung hält die Lerninhalte kostenlos."
 }

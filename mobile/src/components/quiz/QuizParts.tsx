@@ -3,6 +3,7 @@ import { Pressable, RefreshControl, ScrollView, View, useWindowDimensions } from
 import { router } from "expo-router";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { AdBanner } from "@/components/AdBanner";
 import { BrandBar } from "@/components/Brand";
 import { Text } from "@/components/Text";
 import { IconBubble, PageHeader, styles } from "@/components/ui";
@@ -47,6 +48,7 @@ export function QuizTabScreen({
       >
         {children}
       </ScrollView>
+      <AdBanner />
     </SafeAreaView>
   );
 }

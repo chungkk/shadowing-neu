@@ -8,6 +8,7 @@ import { ICON, Row, Section } from "@/components/SettingsList";
 import { styles } from "@/components/ui";
 import { api } from "@/lib/api";
 import { notice, showError } from "@/lib/dialogs";
+import { ADS_ENABLED, showAdPrivacyOptions, useAdPrivacyOptions } from "@/lib/ads";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import { openLegal } from "@/lib/legal";
@@ -55,6 +56,7 @@ function Hero() {
 export default function PrivacyScreen() {
   const { t } = useI18n();
   const { user } = useAuth();
+  const adChoices = useAdPrivacyOptions();
   const [mic, setMic] = useState<PermissionResponse | null>(null);
   const [exporting, setExporting] = useState(false);
 
@@ -125,6 +127,20 @@ export default function PrivacyScreen() {
           />
           <Row icon="gearshape.fill" iconBg={ICON.slate} title={t("priv.systemSettings")} external onPress={() => Linking.openSettings().catch(() => {})} />
         </Section>
+
+        {/* Nút đổi lựa chọn đồng ý chỉ có khi Google yêu cầu (người dùng ở EU / vùng có luật tương tự) */}
+        {ADS_ENABLED && adChoices && (
+          <Section title={t("priv.sectionAds")} footer={t("priv.adsNote")}>
+            <Row
+              first
+              icon="megaphone.fill"
+              iconBg={ICON.grape}
+              title={t("priv.adChoices")}
+              subtitle={t("priv.adChoicesSub")}
+              onPress={() => showAdPrivacyOptions().catch((e) => showError(e))}
+            />
+          </Section>
+        )}
 
         <Section title={t("priv.sectionData")} footer={user ? t("priv.dataNote") : t("priv.guestNote")}>
           {user && (

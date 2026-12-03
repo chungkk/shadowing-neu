@@ -1,4 +1,5 @@
 {
   "NSMicrophoneUsageDescription": "HalloVN needs microphone access so you can record your voice while practicing German pronunciation.",
-  "NSPhotoLibraryUsageDescription": "HalloVN needs photo library access so you can choose a profile picture."
+  "NSPhotoLibraryUsageDescription": "HalloVN needs photo library access so you can choose a profile picture.",
+  "NSUserTrackingUsageDescription": "HalloVN uses this identifier to show you more relevant ads. Ads keep the learning content free."
 }

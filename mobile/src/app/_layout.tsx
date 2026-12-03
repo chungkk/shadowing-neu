@@ -8,6 +8,7 @@ import { Mascot } from "@/components/Mascot";
 import { ReminderSync } from "@/components/ReminderSync";
 import { DISPLAY, Text } from "@/components/Text";
 import { ThemeRoot } from "@/components/ThemeRoot";
+import { initAds } from "@/lib/ads";
 import { AuthProvider } from "@/lib/auth";
 import { currentLang, I18nProvider } from "@/lib/i18n";
 import { C, isDark } from "@/lib/theme";
@@ -87,6 +88,7 @@ export default function RootLayout() {
   // iOS: bật playsInSilentMode từ lúc mở app để video YouTube, âm thanh ôn tập và phát lại ghi âm vẫn có tiếng khi gạt nút Im lặng
   useEffect(() => {
     setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false, interruptionMode: "mixWithOthers" }).catch(() => {});
+    initAds();
   }, []);
 
   return (
