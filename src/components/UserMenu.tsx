@@ -1,7 +1,8 @@
 import { getCurrentUser } from "@/lib/auth";
 import { dueCount, getPoints } from "@/lib/db";
 import PointsBadge from "./PointsBadge";
-import ReminderBell from "./ReminderBell";
+import NotificationBell from "./NotificationBell";
+import { sqliteTime } from "@/lib/notifications";
 import { LoginLink } from "./auth/LoginDialog";
 import Sidebar, { DeutschOnly, HeaderNav, UserDropdown } from "./Sidebar";
 import { ButtonLink, buttonVariants } from "@/components/ui/Button";
@@ -39,7 +40,7 @@ export default async function UserMenu() {
       <DeutschOnly>
         <PointsBadge initial={getPoints(user.id).total} />
       </DeutschOnly>
-      <ReminderBell userId={user.id} />
+      <NotificationBell user={{ id: user.id, name: user.name, createdAt: sqliteTime(user.createdAt) }} />
       <UserDropdown user={{ id: user.id, name: user.name, role: user.role, avatarAt: user.avatarAt }} due={due} />
     </div>
   );
