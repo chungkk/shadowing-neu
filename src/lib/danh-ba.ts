@@ -2,11 +2,16 @@ import "server-only";
 import fs from "node:fs";
 import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { dbConn } from "./db";
+import { dbConn, DIR_IMAGE_DIR } from "./db";
+import { imageType } from "./avatar";
 import { slugify } from "./slug";
 import {
   fold,
   isDirCategory,
+  MAX_PHOTOS,
+  RESERVED_PROVIDER_SLUGS,
+  WEEKDAYS,
+  type OpeningHours,
   type DirCategoryId,
   type DirRequest,
   type DirRequestKind,
@@ -86,7 +91,34 @@ function db(): DatabaseSync {
         status TEXT NOT NULL DEFAULT 'open',
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
       );
+      -- Lượt xem hồ sơ / bấm liên hệ theo ngày → thống kê cho chủ hồ sơ
+      CREATE TABLE IF NOT EXISTS dir_stats (
+        provider_id INTEGER NOT NULL,
+        day TEXT NOT NULL, -- YYYY-MM-DD
+        views INTEGER NOT NULL DEFAULT 0,
+        contacts INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (provider_id, day)
+      );
     `);
+    // Cột thêm sau (bảng đã có trên VPS)
+    const has = (table: string) => new Set((d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name));
+    const pc = has("dir_providers");
+    const add = (col: string, def: string) => {
+      if (!pc.has(col)) d.exec(`ALTER TABLE dir_providers ADD COLUMN ${col} ${def}`);
+    };
+    add("contact_person", "TEXT NOT NULL DEFAULT ''");
+    add("hours", "TEXT NOT NULL DEFAULT '{}'");
+    add("facebook", "TEXT NOT NULL DEFAULT ''");
+    add("instagram", "TEXT NOT NULL DEFAULT ''");
+    add("tiktok", "TEXT NOT NULL DEFAULT ''");
+    add("youtube", "TEXT NOT NULL DEFAULT ''");
+    add("description_de", "TEXT NOT NULL DEFAULT ''");
+    add("owner_user_id", "INTEGER");
+    add("verified", "INTEGER NOT NULL DEFAULT 0");
+    add("logo_at", "INTEGER");
+    add("photos", "TEXT NOT NULL DEFAULT '[]'");
+    d.exec("CREATE INDEX IF NOT EXISTS dir_providers_owner ON dir_providers (owner_user_id) WHERE owner_user_id IS NOT NULL");
+    if (!has("dir_requests").has("user_id")) d.exec("ALTER TABLE dir_requests ADD COLUMN user_id INTEGER");
     g.__dirSchema = true;
   }
   return d;
@@ -167,6 +199,17 @@ type ProviderRow = {
   source_license: string;
   source_ref: string;
   submitter_email: string;
+  contact_person: string;
+  hours: string;
+  facebook: string;
+  instagram: string;
+  tiktok: string;
+  youtube: string;
+  description_de: string;
+  owner_user_id: number | null;
+  verified: number;
+  logo_at: number | null;
+  photos: string;
   created_at: string;
   updated_at: string;
   rating_avg?: number | null;
@@ -177,6 +220,26 @@ function parseList(json: string): string[] {
   try {
     const v = JSON.parse(json);
     return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function parseHours(json: string): OpeningHours {
+  try {
+    const v = JSON.parse(json) as Record<string, unknown>;
+    const out: OpeningHours = {};
+    for (const d of WEEKDAYS) if (typeof v?.[d] === "string" && (v[d] as string).trim()) out[d] = (v[d] as string).trim();
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function parseNums(json: string): number[] {
+  try {
+    const v = JSON.parse(json);
+    return Array.isArray(v) ? v.filter((x): x is number => Number.isInteger(x)) : [];
   } catch {
     return [];
   }
@@ -208,6 +271,17 @@ const toProvider = (r: ProviderRow): Provider => ({
   sourceLicense: r.source_license,
   sourceRef: r.source_ref,
   submitterEmail: r.submitter_email,
+  contactPerson: r.contact_person ?? "",
+  hours: parseHours(r.hours ?? "{}"),
+  facebook: r.facebook ?? "",
+  instagram: r.instagram ?? "",
+  tiktok: r.tiktok ?? "",
+  youtube: r.youtube ?? "",
+  descriptionDe: r.description_de ?? "",
+  ownerUserId: r.owner_user_id ?? null,
+  verified: !!r.verified,
+  logoAt: r.logo_at ?? null,
+  photos: parseNums(r.photos ?? "[]"),
   createdAt: r.created_at,
   updatedAt: r.updated_at,
 });
@@ -258,7 +332,7 @@ export function listProviders(query: ProviderQuery = {}): ProviderListItem[] {
     let score = 0;
     if (terms.length) {
       const name = fold(p.name);
-      const hay = fold([p.name, p.description, p.services.join(" "), p.city, p.plz].join(" "));
+      const hay = fold([p.name, p.description, p.descriptionDe, p.services.join(" "), p.city, p.plz, p.contactPerson].join(" "));
       if (!terms.every((t) => hay.includes(t))) continue;
       score = terms.filter((t) => name.includes(t)).length;
     }
@@ -281,7 +355,7 @@ export function listProviders(query: ProviderQuery = {}): ProviderListItem[] {
     if (sort === "newest") return b.createdAt.localeCompare(a.createdAt);
     if (sort === "rating") return (b.ratingAvg ?? 0) - (a.ratingAvg ?? 0) || b.ratingCount - a.ratingCount || byName(a, b);
     // Liên quan: khớp tên trước, rồi hồ sơ đã xác nhận (có mô tả đầy đủ), rồi A–Z
-    return score(b) - score(a) || Number(b.confirmed) - Number(a.confirmed) || byName(a, b);
+    return score(b) - score(a) || Number(b.verified) - Number(a.verified) || Number(b.confirmed) - Number(a.confirmed) || byName(a, b);
   });
 }
 
@@ -359,15 +433,42 @@ export type ProviderInput = {
   sourceRef?: string;
   submitterEmail?: string;
   submittedBy?: number | null;
+  // Trường thêm sau: undefined = giữ nguyên khi sửa (nhập lại dữ liệu nguồn không xoá giờ mở cửa admin đã điền)
+  contactPerson?: string;
+  hours?: OpeningHours;
+  facebook?: string;
+  instagram?: string;
+  tiktok?: string;
+  youtube?: string;
+  descriptionDe?: string;
+  ownerUserId?: number | null;
+  verified?: boolean;
 };
+
+/** Giá trị cột cho các trường thêm sau: null = giữ nguyên (COALESCE) */
+function extraValues(input: ProviderInput) {
+  const t = (v: string | undefined) => (v === undefined ? null : v.trim());
+  return [
+    t(input.contactPerson),
+    input.hours === undefined ? null : JSON.stringify(input.hours),
+    t(input.facebook),
+    t(input.instagram),
+    t(input.tiktok),
+    t(input.youtube),
+    t(input.descriptionDe),
+    input.verified === undefined ? null : input.verified ? 1 : 0,
+  ];
+}
+const EXTRA_SET = `contact_person = COALESCE(?, contact_person), hours = COALESCE(?, hours), facebook = COALESCE(?, facebook),
+  instagram = COALESCE(?, instagram), tiktok = COALESCE(?, tiktok), youtube = COALESCE(?, youtube),
+  description_de = COALESCE(?, description_de), verified = COALESCE(?, verified)`;
 
 function uniqueProviderSlug(d: DatabaseSync, base: string, exceptId: number | null): string {
   const root = slugify(base) || "ho-so";
   const taken = d.prepare("SELECT 1 FROM dir_providers WHERE slug = ? AND id IS NOT ?");
   for (let n = 1; ; n++) {
     const slug = n === 1 ? root : `${root}-${n}`;
-    // "nganh" là đoạn đường dẫn của trang ngành, "dang-ky" là trang đăng hồ sơ
-    if (slug !== "nganh" && slug !== "dang-ky" && !taken.get(slug, exceptId)) return slug;
+    if (!RESERVED_PROVIDER_SLUGS.has(slug) && !taken.get(slug, exceptId)) return slug;
   }
 }
 
@@ -426,7 +527,9 @@ export function createProvider(input: ProviderInput): { id: number; slug: string
       input.submitterEmail ?? "",
       input.submittedBy ?? null,
     );
-  return { id: Number(r.lastInsertRowid), slug };
+  const id = Number(r.lastInsertRowid);
+  d.prepare(`UPDATE dir_providers SET ${EXTRA_SET}, owner_user_id = ? WHERE id = ?`).run(...extraValues(input), input.ownerUserId ?? null, id);
+  return { id, slug };
 }
 
 /** Sửa hồ sơ (slug giữ nguyên để link cũ không gãy) */
@@ -435,7 +538,8 @@ export function updateProvider(id: number, input: ProviderInput) {
   db()
     .prepare(
       `UPDATE dir_providers SET name = ?, category = ?, description = ?, services = ?, street = ?, plz = ?, city = ?, lat = ?, lon = ?,
-        phone = ?, email = ?, website = ?, whatsapp = ?, online = ?, evening = ?, status = ?, confirmed = ?, updated_at = datetime('now')
+        phone = ?, email = ?, website = ?, whatsapp = ?, online = ?, evening = ?, status = ?, confirmed = ?, ${EXTRA_SET},
+        updated_at = datetime('now')
        WHERE id = ?`,
     )
     .run(
@@ -456,6 +560,7 @@ export function updateProvider(id: number, input: ProviderInput) {
       input.evening ? 1 : 0,
       input.status ?? "pending",
       input.confirmed ? 1 : 0,
+      ...extraValues(input),
       id,
     );
 }
@@ -471,6 +576,7 @@ export function deleteProvider(id: number) {
   try {
     d.prepare("DELETE FROM dir_reviews WHERE provider_id = ?").run(id);
     d.prepare("DELETE FROM dir_favorites WHERE provider_id = ?").run(id);
+    d.prepare("DELETE FROM dir_stats WHERE provider_id = ?").run(id);
     d.prepare("UPDATE dir_requests SET provider_id = NULL WHERE provider_id = ?").run(id);
     d.prepare("DELETE FROM dir_providers WHERE id = ?").run(id);
     d.exec("COMMIT");
@@ -478,6 +584,7 @@ export function deleteProvider(id: number) {
     d.exec("ROLLBACK");
     throw e;
   }
+  fs.rmSync(imageDir(id), { recursive: true, force: true });
 }
 
 export type AdminProviderFilter = { status?: ProviderStatus | "all"; origin?: ProviderOrigin | "all"; q?: string; category?: DirCategoryId };
@@ -649,17 +756,18 @@ export function deleteReview(id: number) {
 
 // ---- Yêu cầu: nhận hồ sơ / xóa / sửa / báo vi phạm ----
 
-export function saveDirRequest(r: { providerId: number | null; kind: DirRequestKind; name: string; email: string; message: string }): number {
+export function saveDirRequest(r: { providerId: number | null; kind: DirRequestKind; name: string; email: string; message: string; userId: number | null }): number {
   const res = db()
-    .prepare("INSERT INTO dir_requests (provider_id, kind, name, email, message) VALUES (?, ?, ?, ?, ?)")
-    .run(r.providerId, r.kind, r.name, r.email, r.message);
+    .prepare("INSERT INTO dir_requests (provider_id, kind, name, email, message, user_id) VALUES (?, ?, ?, ?, ?, ?)")
+    .run(r.providerId, r.kind, r.name, r.email, r.message, r.userId);
   return Number(res.lastInsertRowid);
 }
 
 export function listDirRequests(status: "open" | "done" | "all" = "open", limit = 200): DirRequest[] {
   const rows = db()
     .prepare(
-      `SELECT q.*, p.name AS provider_name, p.slug AS provider_slug FROM dir_requests q LEFT JOIN dir_providers p ON p.id = q.provider_id
+      `SELECT q.*, p.name AS provider_name, p.slug AS provider_slug, u.name AS user_name
+       FROM dir_requests q LEFT JOIN dir_providers p ON p.id = q.provider_id LEFT JOIN users u ON u.id = q.user_id
        ${status === "all" ? "" : "WHERE q.status = ?"} ORDER BY q.id DESC LIMIT ?`,
     )
     .all(...(status === "all" ? [limit] : [status, limit])) as {
@@ -668,6 +776,8 @@ export function listDirRequests(status: "open" | "done" | "all" = "open", limit 
     provider_name: string | null;
     provider_slug: string | null;
     kind: DirRequestKind;
+    user_id: number | null;
+    user_name: string | null;
     name: string;
     email: string;
     message: string;
@@ -680,6 +790,8 @@ export function listDirRequests(status: "open" | "done" | "all" = "open", limit 
     providerName: r.provider_name,
     providerSlug: r.provider_slug,
     kind: r.kind,
+    userId: r.user_id ?? null,
+    userName: r.user_name ?? null,
     name: r.name,
     email: r.email,
     message: r.message,
@@ -690,4 +802,101 @@ export function listDirRequests(status: "open" | "done" | "all" = "open", limit 
 
 export function setDirRequestStatus(id: number, status: "open" | "done") {
   db().prepare("UPDATE dir_requests SET status = ? WHERE id = ?").run(status, id);
+}
+
+export function getDirRequest(id: number): DirRequest | null {
+  return listDirRequests("all", 100000).find((r) => r.id === id) ?? null;
+}
+
+// ---- Chủ hồ sơ ----
+
+/** Giao quyền quản lý (null = thu hồi). Có chủ → hồ sơ coi như đã được nhà cung cấp xác nhận */
+export function setProviderOwner(id: number, userId: number | null) {
+  db()
+    .prepare(`UPDATE dir_providers SET owner_user_id = ?, confirmed = CASE WHEN ? IS NULL THEN confirmed ELSE 1 END, updated_at = datetime('now') WHERE id = ?`)
+    .run(userId, userId, id);
+}
+
+/** Hồ sơ do tài khoản này quản lý (mọi trạng thái) */
+export function listOwnedProviders(userId: number): Provider[] {
+  return (db().prepare("SELECT * FROM dir_providers WHERE owner_user_id = ? ORDER BY name").all(userId) as ProviderRow[]).map(toProvider);
+}
+
+export function ownerName(userId: number): { name: string; email: string } | null {
+  return (db().prepare("SELECT name, email FROM users WHERE id = ?").get(userId) as { name: string; email: string } | undefined) ?? null;
+}
+
+// ---- Thống kê (lượt xem / bấm liên hệ theo ngày) ----
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+export function trackProvider(id: number, kind: "views" | "contacts") {
+  db()
+    .prepare(`INSERT INTO dir_stats (provider_id, day, ${kind}) VALUES (?, ?, 1) ON CONFLICT (provider_id, day) DO UPDATE SET ${kind} = ${kind} + 1`)
+    .run(id, today());
+}
+
+export type ProviderStats = { views30: number; contacts30: number; viewsAll: number; contactsAll: number; days: { day: string; views: number; contacts: number }[] };
+
+export function providerStats(id: number): ProviderStats {
+  const rows = db().prepare("SELECT day, views, contacts FROM dir_stats WHERE provider_id = ? ORDER BY day").all(id) as { day: string; views: number; contacts: number }[];
+  const since = new Date(Date.now() - 29 * 86400000).toISOString().slice(0, 10);
+  const recent = rows.filter((r) => r.day >= since);
+  const sum = (list: typeof rows, k: "views" | "contacts") => list.reduce((n, r) => n + r[k], 0);
+  // 30 ngày gần nhất, kể cả ngày không có lượt nào
+  const byDay = new Map(recent.map((r) => [r.day, r]));
+  const days = Array.from({ length: 30 }, (_, i) => {
+    const day = new Date(Date.now() - (29 - i) * 86400000).toISOString().slice(0, 10);
+    const r = byDay.get(day);
+    return { day, views: r?.views ?? 0, contacts: r?.contacts ?? 0 };
+  });
+  return { views30: sum(recent, "views"), contacts30: sum(recent, "contacts"), viewsAll: sum(rows, "views"), contactsAll: sum(rows, "contacts"), days };
+}
+
+// ---- Ảnh: logo + tối đa MAX_PHOTOS ảnh giới thiệu, file nằm cạnh DB (volume trên VPS) ----
+
+export const DIR_IMAGE_MAX_BYTES = 1.5 * 1024 * 1024; // trình duyệt đã thu nhỏ trước khi gửi
+const imageDir = (id: number) => path.join(DIR_IMAGE_DIR, String(id));
+
+/** Ghi ảnh (đã kiểm tra định dạng theo byte đầu); trả lỗi dạng chữ hoặc null */
+export function saveProviderImage(id: number, slot: "logo" | "photo", bytes: Uint8Array): string | null {
+  if (bytes.byteLength > DIR_IMAGE_MAX_BYTES) return "Ảnh quá lớn (tối đa 1,5 MB)";
+  if (!imageType(bytes)) return "Chỉ nhận ảnh JPEG, PNG hoặc WebP";
+  const p = getProvider(id);
+  if (!p) return "Hồ sơ không còn";
+  fs.mkdirSync(imageDir(id), { recursive: true });
+  const at = Date.now();
+  if (slot === "logo") {
+    fs.writeFileSync(path.join(imageDir(id), "logo"), bytes);
+    db().prepare("UPDATE dir_providers SET logo_at = ?, updated_at = datetime('now') WHERE id = ?").run(at, id);
+    return null;
+  }
+  if (p.photos.length >= MAX_PHOTOS) return `Tối đa ${MAX_PHOTOS} ảnh — xóa bớt ảnh cũ trước`;
+  fs.writeFileSync(path.join(imageDir(id), String(at)), bytes);
+  db().prepare("UPDATE dir_providers SET photos = ?, updated_at = datetime('now') WHERE id = ?").run(JSON.stringify([...p.photos, at]), id);
+  return null;
+}
+
+export function removeProviderImage(id: number, file: "logo" | number) {
+  const p = getProvider(id);
+  if (!p) return;
+  if (file === "logo") {
+    fs.rmSync(path.join(imageDir(id), "logo"), { force: true });
+    db().prepare("UPDATE dir_providers SET logo_at = NULL WHERE id = ?").run(id);
+    return;
+  }
+  if (!p.photos.includes(file)) return;
+  fs.rmSync(path.join(imageDir(id), String(file)), { force: true });
+  db().prepare("UPDATE dir_providers SET photos = ? WHERE id = ?").run(JSON.stringify(p.photos.filter((x) => x !== file)), id);
+}
+
+/** null = không có ảnh */
+export function readProviderImage(id: number, file: "logo" | number): { bytes: Buffer; type: string } | null {
+  try {
+    const bytes = fs.readFileSync(path.join(imageDir(id), String(file)));
+    const type = imageType(bytes);
+    return type ? { bytes, type } : null;
+  } catch {
+    return null;
+  }
 }

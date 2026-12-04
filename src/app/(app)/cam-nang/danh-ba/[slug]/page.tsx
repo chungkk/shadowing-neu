@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { headers } from "next/headers";
 import {
   BadgeCheck,
   ChevronLeft,
@@ -13,9 +14,13 @@ import {
   MessageCircle,
   MonitorSmartphone,
   Moon,
+  Pencil,
   Phone,
   ShieldAlert,
+  User,
+  Clock,
 } from "lucide-react";
+import ContactLink from "@/components/danh-ba/ContactLink";
 import { ListSkeleton } from "@/components/Skeleton";
 import { LoginLink } from "@/components/auth/LoginDialog";
 import FavoriteButton from "@/components/danh-ba/FavoriteButton";
@@ -32,10 +37,18 @@ import {
   getProviderBySlug,
   getUserReview,
   isFavorite,
+  hasHours,
   isThinProvider,
   listReviews,
+  ownerPath,
+  providerImageUrl,
   providerPath,
   similarProviders,
+  socialUrl,
+  trackProvider,
+  WEEKDAYS,
+  WEEKDAY_LABEL,
+  type Weekday,
 } from "@/lib/danh-ba";
 import { clip, pageMeta } from "@/lib/page-meta";
 import { serializeJsonLd } from "@/lib/seo";
@@ -64,12 +77,31 @@ const waHref = (v: string) => {
   return `https://wa.me/${d}`;
 };
 
+const BOT_UA = /bot|crawl|spider|slurp|preview|fetch|monitor|headless|lighthouse/i;
+const SOCIALS = [
+  ["facebook", "Facebook"],
+  ["instagram", "Instagram"],
+  ["tiktok", "TikTok"],
+  ["youtube", "YouTube"],
+] as const;
+
+/** Thứ hôm nay theo giờ Đức */
+function berlinWeekday(): Weekday {
+  const d = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "Europe/Berlin" }).format(new Date()).slice(0, 2).toLowerCase();
+  return (WEEKDAYS as readonly string[]).includes(d) ? (d as Weekday) : "mo";
+}
+
 async function ProviderView({ params }: PageProps) {
   await connection();
   const { slug } = await params;
   const p = getProviderBySlug(slug);
   if (!p) notFound();
   const user = await getCurrentUser();
+  const isOwner = !!user && (user.id === p.ownerUserId || user.role === "admin");
+  // Đếm lượt xem cho thống kê của chủ hồ sơ (bỏ bot và chính chủ / admin)
+  if (!isOwner && !BOT_UA.test((await headers()).get("user-agent") ?? "")) trackProvider(p.id, "views");
+  const todayKey = berlinWeekday();
+  const socials = SOCIALS.map(([k, label]) => ({ k, label, url: socialUrl(k, p[k]) })).filter((x) => x.url);
   const cat = getDirCategory(p.category);
   const reviews = listReviews(p.id);
   const own = user ? getUserReview(p.id, user.id) : null;
@@ -93,7 +125,9 @@ async function ProviderView({ params }: PageProps) {
         url: `${SITE_URL}${here}`,
         ...(p.description && { description: p.description }),
         ...(p.phone && { telephone: p.phone }),
-        ...(p.website && { sameAs: [p.website] }),
+        ...((p.website || socials.length > 0) && { sameAs: [p.website, ...socials.map((x) => x.url)].filter(Boolean) }),
+        ...(p.logoAt && { logo: `${SITE_URL}${providerImageUrl(p.id, "logo", p.logoAt)}` }),
+        ...(p.photos.length > 0 && { image: p.photos.map((at) => `${SITE_URL}${providerImageUrl(p.id, at)}`) }),
         knowsLanguage: ["vi", "de"],
         ...(address && {
           address: { "@type": "PostalAddress", streetAddress: p.street || undefined, postalCode: p.plz || undefined, addressLocality: p.city, addressCountry: "DE" },
@@ -136,8 +170,22 @@ async function ProviderView({ params }: PageProps) {
         <div className="flex min-w-0 flex-col gap-6">
           {/* Đầu hồ sơ */}
           <header className="flex flex-col gap-3 border-b border-line pb-5">
-            <p className="text-xs font-semibold tracking-wide text-accent-text uppercase">{cat?.title}</p>
-            <h1 className="text-2xl leading-tight font-extrabold text-foreground sm:text-3xl">{p.name}</h1>
+            <div className="flex items-center gap-4">
+              {p.logoAt && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={providerImageUrl(p.id, "logo", p.logoAt)}
+                  alt={`Logo ${p.name}`}
+                  width={72}
+                  height={72}
+                  className="size-16 shrink-0 rounded-xl border border-line bg-white object-contain sm:size-18"
+                />
+              )}
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <p className="text-xs font-semibold tracking-wide text-accent-text uppercase">{cat?.title}</p>
+                <h1 className="text-2xl leading-tight font-extrabold text-foreground sm:text-3xl">{p.name}</h1>
+              </div>
+            </div>
             <div className="flex flex-wrap items-center gap-2 text-sm">
               {p.city && (
                 <span className="inline-flex items-center gap-1 text-muted">
@@ -152,6 +200,11 @@ async function ProviderView({ params }: PageProps) {
               )}
             </div>
             <div className="flex flex-wrap gap-1.5">
+              {p.verified && (
+                <span className="badge badge-gold" title="HalloVN đã kiểm tra giấy tờ hoạt động (đăng ký kinh doanh / giấy phép hành nghề)">
+                  <BadgeCheck className="size-3" aria-hidden /> Đã xác minh giấy tờ
+                </span>
+              )}
               {p.confirmed ? (
                 <span className="badge badge-ok">
                   <BadgeCheck className="size-3" aria-hidden /> Đã xác nhận bởi nhà cung cấp
@@ -170,8 +223,13 @@ async function ProviderView({ params }: PageProps) {
                 </span>
               )}
             </div>
-            <div className="pt-1">
+            <div className="flex flex-wrap items-center gap-2 pt-1">
               <FavoriteButton providerId={p.id} initial={saved} loginHref={`/login?next=${encodeURIComponent(here)}`} />
+              {isOwner && (
+                <Link href={ownerPath(p.id)} className="btn btn-sm">
+                  <Pencil className="size-3.5" aria-hidden /> Sửa hồ sơ của tôi
+                </Link>
+              )}
             </div>
           </header>
 
@@ -204,6 +262,36 @@ async function ProviderView({ params }: PageProps) {
                 Giới thiệu
               </h2>
               <p className="text-[15px] leading-relaxed whitespace-pre-line text-foreground">{p.description}</p>
+            </section>
+          )}
+
+          {p.descriptionDe && (
+            <details className="card group p-4 sm:p-5" lang="de">
+              <summary className="cursor-pointer list-none text-sm font-semibold text-foreground">🇩🇪 Beschreibung auf Deutsch</summary>
+              <p className="pt-3 text-[15px] leading-relaxed whitespace-pre-line text-foreground">{p.descriptionDe}</p>
+            </details>
+          )}
+
+          {p.photos.length > 0 && (
+            <section aria-labelledby="hinh-anh" className="flex flex-col gap-2">
+              <h2 id="hinh-anh" className="section-title text-lg">
+                Hình ảnh
+              </h2>
+              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {p.photos.map((at, i) => (
+                  <li key={at}>
+                    <a href={providerImageUrl(p.id, at)} target="_blank" rel="noopener" className="block overflow-hidden rounded-xl border border-line">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={providerImageUrl(p.id, at)}
+                        alt={`${p.name} – ảnh ${i + 1}`}
+                        loading="lazy"
+                        className="aspect-[4/3] w-full object-cover transition-transform hover:scale-[1.02]"
+                      />
+                    </a>
+                  </li>
+                ))}
+              </ul>
             </section>
           )}
 
@@ -275,26 +363,31 @@ async function ProviderView({ params }: PageProps) {
             <h2 id="lien-he" className="section-title text-base">
               Liên hệ trực tiếp
             </h2>
+            {p.contactPerson && (
+              <p className="inline-flex items-center gap-1.5 text-sm text-foreground">
+                <User className="size-4 shrink-0 text-muted" aria-hidden /> {p.contactPerson}
+              </p>
+            )}
             <div className="flex flex-col gap-2">
               {p.phone && (
-                <a href={telHref(p.phone)} className="btn btn-primary btn-block">
+                <ContactLink providerId={p.id} href={telHref(p.phone)} className="btn btn-primary btn-block">
                   <Phone className="size-4" aria-hidden /> {p.phone}
-                </a>
+                </ContactLink>
               )}
               {p.whatsapp && (
-                <a href={waHref(p.whatsapp)} target="_blank" rel="noopener noreferrer" className="btn btn-block">
+                <ContactLink providerId={p.id} href={waHref(p.whatsapp)} target="_blank" rel="noopener noreferrer" className="btn btn-block">
                   <MessageCircle className="size-4" aria-hidden /> WhatsApp
-                </a>
+                </ContactLink>
               )}
               {p.email && (
-                <a href={`mailto:${p.email}`} className="btn btn-block">
+                <ContactLink providerId={p.id} href={`mailto:${p.email}`} className="btn btn-block">
                   <Mail className="size-4" aria-hidden /> <span className="truncate">{p.email}</span>
-                </a>
+                </ContactLink>
               )}
               {p.website && (
-                <a href={p.website} target="_blank" rel="noopener noreferrer nofollow" className="btn btn-block">
+                <ContactLink providerId={p.id} href={p.website} target="_blank" rel="noopener noreferrer nofollow" className="btn btn-block">
                   <Globe className="size-4" aria-hidden /> Website <ExternalLink className="size-3.5" aria-hidden />
-                </a>
+                </ContactLink>
               )}
               {!p.phone && !p.whatsapp && !p.email && !p.website && <p className="text-sm text-muted">Chưa có thông tin liên hệ.</p>}
             </div>
@@ -308,8 +401,39 @@ async function ProviderView({ params }: PageProps) {
                 </a>
               </div>
             )}
+            {socials.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 border-t border-line pt-3">
+                {socials.map((x) => (
+                  <ContactLink key={x.k} providerId={p.id} href={x.url} target="_blank" rel="noopener noreferrer nofollow" className="chip text-xs">
+                    {x.label}
+                  </ContactLink>
+                ))}
+              </div>
+            )}
             <p className="border-t border-line pt-3 text-xs text-muted">HalloVN không môi giới và không nhận hoa hồng — bạn thỏa thuận trực tiếp với nhà cung cấp.</p>
           </section>
+
+          {hasHours(p.hours) && (
+            <section aria-labelledby="gio-mo-cua" className="card flex flex-col gap-2 p-4 sm:p-5">
+              <h2 id="gio-mo-cua" className="section-title inline-flex items-center gap-1.5 text-base">
+                <Clock className="size-4 text-muted" aria-hidden /> Giờ mở cửa
+              </h2>
+              <table className="w-full text-sm">
+                <tbody>
+                  {WEEKDAYS.map((d) => (
+                    <tr key={d} className={d === todayKey ? "font-semibold text-foreground" : "text-muted"}>
+                      <th scope="row" className="py-0.5 pr-3 text-left font-[inherit]">
+                        {WEEKDAY_LABEL[d]}
+                        {d === todayKey && <span className="sr-only"> (hôm nay)</span>}
+                      </th>
+                      <td className="py-0.5 text-right">{p.hours[d] || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="text-xs text-muted">Giờ ở Đức. Ngày lễ có thể khác — nên gọi trước.</p>
+            </section>
+          )}
 
           {guides.length > 0 && (
             <section className="card flex flex-col gap-2 p-4 text-sm">

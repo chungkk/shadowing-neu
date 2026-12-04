@@ -6,14 +6,25 @@ import { DIR_REQUEST_KINDS, DIR_REQUEST_LABEL, type DirRequestKind } from "@/lib
 import { Button } from "@/components/ui/Button";
 
 const HINT: Record<DirRequestKind, string> = {
-  claim: "Bạn là chủ hồ sơ: chúng tôi sẽ liên hệ qua email để xác minh, sau đó bạn sửa được mô tả, dịch vụ, giờ hẹn.",
+  claim: "Bạn là chủ hồ sơ: chúng tôi liên hệ qua email để xác minh. Gửi khi đang đăng nhập để sau đó tự sửa mô tả, giờ mở cửa, ảnh trong mục “Hồ sơ của tôi”.",
+  verify: "Dành cho chủ hồ sơ: chúng tôi sẽ email hướng dẫn gửi giấy tờ (Gewerbeanmeldung, giấy phép hành nghề…) để kiểm tra. Giấy tờ chỉ dùng để xác minh rồi xóa, không đăng lên trang.",
   remove: "Hồ sơ sẽ được gỡ trong tối đa 14 ngày. Ghi rõ bạn là chủ hồ sơ hay người liên quan.",
   fix: "Ghi rõ thông tin nào sai / đã cũ (số điện thoại, địa chỉ, đã đóng cửa…).",
   report: "Chỉ dành cho nội dung vi phạm pháp luật. Nêu rõ vị trí và lý do — khiếu nại về chất lượng dịch vụ hãy liên hệ trực tiếp nhà cung cấp.",
 };
 
 /** Nhận quản lý / yêu cầu xóa / báo sai / báo vi phạm cho một hồ sơ */
-export default function RequestForm({ providerId, defaultKind = "fix", user }: { providerId: number; defaultKind?: DirRequestKind; user: { name: string; email: string } | null }) {
+export default function RequestForm({
+  providerId,
+  defaultKind = "fix",
+  user,
+  kinds = DIR_REQUEST_KINDS.filter((k) => k !== "verify"),
+}: {
+  providerId: number;
+  defaultKind?: DirRequestKind;
+  user: { name: string; email: string } | null;
+  kinds?: readonly DirRequestKind[];
+}) {
   const [state, action, sending] = useActionState<DirFormState, FormData>(requestAction, {});
   const [kind, setKind] = useState<DirRequestKind>(defaultKind);
 
@@ -25,7 +36,7 @@ export default function RequestForm({ providerId, defaultKind = "fix", user }: {
       <label className="field">
         Loại yêu cầu
         <select name="kind" value={kind} onChange={(e) => setKind(e.target.value as DirRequestKind)}>
-          {DIR_REQUEST_KINDS.map((k) => (
+          {kinds.map((k) => (
             <option key={k} value={k}>
               {DIR_REQUEST_LABEL[k]}
             </option>

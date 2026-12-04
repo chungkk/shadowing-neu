@@ -210,11 +210,16 @@ export default async function DirectoryView({ searchParams, category }: { search
       <section className="grid gap-3 sm:grid-cols-2">
         <div className="card flex flex-col gap-2 p-4 sm:p-5">
           <h2 className="section-title text-base">Bạn cung cấp dịch vụ bằng tiếng Việt?</h2>
-          <p className="text-sm text-muted">Đăng hồ sơ miễn phí để người Việt ở gần tìm thấy bạn. Hồ sơ được kiểm tra trước khi hiện.</p>
-          <div className="mt-1">
+          <p className="text-sm text-muted">
+            Đăng hồ sơ miễn phí để người Việt ở gần tìm thấy bạn: logo, ảnh, giờ mở cửa, bản tiếng Đức và thống kê lượt xem. Hồ sơ được kiểm tra trước khi hiện.
+          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-3">
             <ButtonLink href={`${danhBaPath}/dang-ky`} variant="ink">
               <Plus className="size-4" aria-hidden /> Đăng hồ sơ miễn phí
             </ButtonLink>
+            <Link href={`${danhBaPath}/quan-ly`} className="text-sm font-semibold text-link hover:underline">
+              Hồ sơ của tôi
+            </Link>
           </div>
         </div>
         <div className="card flex flex-col gap-2 p-4 sm:p-5">

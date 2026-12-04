@@ -46,17 +46,24 @@ function grammarRoute(request: NextRequest): NextResponse | null {
   return notFound(request);
 }
 
+/** Trang công cụ cố định dưới /cam-nang (không phải bài viết) */
+const CAM_NANG_TOOL_PAGES = new Set(["mau-thu", "hoi-dap", "cap-nhat", "nhac-han", "tro-ly"]);
+
 /** /cam-nang/<slug lạ>, /cam-nang/chu-de/<nhóm lạ> hoặc /cam-nang/mau-thu/<slug lạ> → 404 thật */
 function camNangRoute(request: NextRequest): NextResponse | null {
   const parts = under(request.nextUrl.pathname, "/cam-nang");
   if (!parts || parts.length === 0) return null;
-  if (parts.length === 1 && (parts[0] === "mau-thu" || listCamNangSlugs().has(parts[0]) || parts[0].startsWith("opengraph-image"))) return null;
+  if (parts.length === 1 && (CAM_NANG_TOOL_PAGES.has(parts[0]) || listCamNangSlugs().has(parts[0]) || parts[0].startsWith("opengraph-image"))) return null;
   if (parts.length === 2 && parts[0] === "chu-de" && isCamNangCategory(parts[1])) return null;
   if (parts.length === 2 && parts[0] === "mau-thu" && isLetterTemplateSlug(parts[1])) return null;
   // Danh bạ: /cam-nang/danh-ba, /danh-ba/dang-ky, /danh-ba/<hồ sơ> (hồ sơ nằm trong DB → trang tự báo không tìm thấy + noindex),
   // /danh-ba/nganh/<ngành hợp lệ>
   if (parts[0] === "danh-ba") {
     if (parts.length === 1) return null;
+    // Khu quản lý của chủ hồ sơ: /danh-ba/quan-ly[/<id>] — chưa đăng nhập → /login
+    if (parts[1] === "quan-ly" && (parts.length === 2 || (parts.length === 3 && /^\d{1,10}$/.test(parts[2])))) {
+      return request.cookies.has("session") ? null : toLogin(request);
+    }
     if (parts.length === 2 && parts[1] !== "nganh" && /^[a-z0-9-]{1,100}$/.test(parts[1])) return null;
     if (parts.length === 3 && parts[1] === "nganh" && isDirCategory(parts[2])) return null;
   }

@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { DIR_CATEGORIES, type Provider } from "@/lib/danh-ba-types";
 import { Button } from "@/components/ui/Button";
+import ProfileExtraFields from "@/components/danh-ba/ProfileExtraFields";
 import { saveProviderAction, type AdminDirState } from "./actions";
 
 /** Form thêm / sửa hồ sơ trong admin */
@@ -86,6 +87,7 @@ export default function ProviderForm({ p }: { p: Provider | null }) {
           <input name="website" defaultValue={p?.website} className="input" />
         </label>
       </div>
+      <ProfileExtraFields p={p} />
       <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
         <label className="check">
           <input type="checkbox" name="online" defaultChecked={p?.online} /> Tư vấn online
@@ -95,6 +97,9 @@ export default function ProviderForm({ p }: { p: Provider | null }) {
         </label>
         <label className="check">
           <input type="checkbox" name="confirmed" defaultChecked={p?.confirmed} /> Nhà cung cấp đã xác nhận
+        </label>
+        <label className="check">
+          <input type="checkbox" name="verified" defaultChecked={p?.verified} /> Đã xác minh giấy tờ (huy hiệu)
         </label>
       </div>
       {state.error && <p className="field-error text-sm">{state.error}</p>}

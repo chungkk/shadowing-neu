@@ -54,6 +54,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
     })),
     { url: `${SITE_URL}/cam-nang/mau-thu`, changeFrequency: "weekly", priority: 0.88 },
+    { url: `${SITE_URL}/cam-nang/hoi-dap`, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${SITE_URL}/cam-nang/cap-nhat`, changeFrequency: "weekly", priority: 0.75 },
+    { url: `${SITE_URL}/cam-nang/nhac-han`, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${SITE_URL}/cam-nang/tro-ly`, changeFrequency: "monthly", priority: 0.7 },
     ...listLetterTemplateSlugs().map((slug) => ({
       url: `${SITE_URL}/cam-nang/mau-thu/${slug}`,
       changeFrequency: "monthly" as const,

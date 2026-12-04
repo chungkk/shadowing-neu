@@ -22,7 +22,10 @@ import {
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import { ListSkeleton } from "@/components/Skeleton";
+import GuideChecklist from "@/components/cam-nang/GuideChecklist";
+import GuideFacts from "@/components/cam-nang/GuideFacts";
 import GuideMarkdown from "@/components/cam-nang/GuideMarkdown";
+import ReportIssue from "@/components/cam-nang/ReportIssue";
 import GuideVocabBox from "@/components/cam-nang/GuideVocabBox";
 import {
   CAM_NANG_OG_IMAGE,
@@ -97,6 +100,8 @@ async function CamNangContent({ params }: PageProps) {
   const officialLinks = article.sources.filter((s) => s.tier !== "law" && !s.url.includes("gesetze-im-internet.de"));
   const url = `${SITE_URL}/cam-nang/${article.id}`;
   const categoryUrl = category ? `${SITE_URL}${camNangCategoryPath(category.id)}` : null;
+  const [y, m] = article.updated.split("-");
+  const checkedLabel = y && m ? `${m}/${y}` : article.updated;
 
   const breadcrumbItems = [
     { "@type": "ListItem", position: 1, name: "Trang chủ", item: SITE_URL },
@@ -129,6 +134,20 @@ async function CamNangContent({ params }: PageProps) {
         publisher: { "@id": ORGANIZATION_ID },
         ...(article.sources.length > 0 ? { citation: article.sources.map((s) => s.url) } : {}),
       },
+      ...(article.steps.length > 0
+        ? [
+            {
+              "@type": "HowTo",
+              name: article.title,
+              step: article.steps.map((s, i) => ({
+                "@type": "HowToStep",
+                position: i + 1,
+                name: s.title,
+                text: s.law ? `${s.detail} (${s.law})` : s.detail || s.title,
+              })),
+            },
+          ]
+        : []),
       ...(article.faq.length > 0
         ? [
             {
@@ -182,7 +201,7 @@ async function CamNangContent({ params }: PageProps) {
               <Clock className="size-3" aria-hidden /> ~{article.readingMinutes} phút
             </span>
             <span className="badge border border-line bg-sidebar font-mono text-muted tabular-nums">
-              Cập nhật {article.updated}
+              Kiểm tra lần cuối: {checkedLabel}
             </span>
           </>
         }
@@ -207,6 +226,8 @@ async function CamNangContent({ params }: PageProps) {
       {/* Bố cục 2 cột: nội dung chính + mục lục dính bên phải */}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_17.5rem] lg:gap-8">
         <article className="flex min-w-0 flex-col gap-6">
+          <GuideFacts facts={article.facts} />
+          <GuideChecklist articleId={article.id} steps={article.steps} />
           <GuideMarkdown content={article.body} />
 
           {/* Mẫu thư tiếng Đức & hướng dẫn tờ khai áp dụng trực tiếp cho bài này */}
@@ -367,9 +388,17 @@ async function CamNangContent({ params }: PageProps) {
           {/* Miễn trừ trách nhiệm pháp lý */}
           <p className="alert alert-info text-xs leading-relaxed sm:text-sm">
             <span>
-              <b>Lưu ý:</b> Bài viết tổng hợp quy định chung từ văn bản luật và cổng thông tin chính thức của CHLB Đức nhằm hỗ trợ cộng đồng người Việt, không thay thế tư vấn pháp lý cho từng trường hợp cụ thể (<i>Rechtsdienstleistungsgesetz</i>). Khi có vướng mắc hồ sơ cá nhân, hãy liên hệ trực tiếp cơ quan có thẩm quyền tại địa phương hoặc trung tâm tư vấn nhập cư (<i>Migrationsberatung – MBE / JMD</i>).
+              <b>Lưu ý:</b> Bài viết tổng hợp quy định chung từ văn bản luật và cổng thông tin chính thức của CHLB Đức nhằm hỗ trợ cộng đồng người Việt, không thay thế tư vấn pháp lý cho từng trường hợp cụ thể (<i>Rechtsdienstleistungsgesetz</i>). Khi có vướng mắc hồ sơ cá nhân, hãy liên hệ trực tiếp cơ quan có thẩm quyền tại địa phương hoặc trung tâm tư vấn nhập cư (<i>Migrationsberatung – MBE / JMD</i>). HalloVN là dịch vụ tư nhân, không thuộc và không đại diện cho cơ quan nhà nước nào; thông tin của cơ quan nhà nước mới là căn cứ.
             </span>
           </p>
+
+          {/* Minh bạch biên tập + báo lỗi */}
+          <div className="flex flex-col gap-3 border-t border-line pt-4">
+            <p className="text-xs leading-relaxed text-muted">
+              Kiểm tra lần cuối: <b className="text-foreground tabular-nums">{checkedLabel}</b> · Soạn với sự hỗ trợ của AI, có người biên tập và đối chiếu với văn bản luật gốc.
+            </p>
+            <ReportIssue path={`/cam-nang/${article.id}`} title={article.title} />
+          </div>
 
           {/* Thực hành liên quan trên HalloVN */}
           <section aria-labelledby="practice-links-title" className="card flex flex-col gap-3 p-4 sm:p-5">
@@ -455,6 +484,17 @@ async function CamNangContent({ params }: PageProps) {
           <nav aria-label="Mục lục trong bài" className="card flex flex-col gap-2 p-4">
             <div className="text-xs font-bold tracking-wide text-muted uppercase">Trong bài này</div>
             <ul className="flex flex-col gap-1 text-xs">
+              {article.steps.length > 0 && (
+                <li>
+                  <a
+                    href="#cac-buoc"
+                    className="flex items-start gap-2 rounded-lg px-2 py-1.5 text-muted transition-colors hover:bg-card-2 hover:text-foreground"
+                  >
+                    <span className="font-mono font-bold text-ok-text">✓</span>
+                    <span>Các bước cần làm ({article.steps.length})</span>
+                  </a>
+                </li>
+              )}
               {article.headings.map((h, idx) => (
                 <li key={h.id}>
                   <a

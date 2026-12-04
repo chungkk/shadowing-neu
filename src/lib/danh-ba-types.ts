@@ -140,9 +140,48 @@ export type Provider = {
   sourceLicense: string;
   sourceRef: string;
   submitterEmail: string;
+  /** Người liên hệ (tên, chức danh) */
+  contactPerson: string;
+  /** Giờ mở cửa / nhận hẹn theo thứ trong tuần; ô trống = không ghi */
+  hours: OpeningHours;
+  facebook: string;
+  instagram: string;
+  tiktok: string;
+  youtube: string;
+  /** Bản giới thiệu tiếng Đức (cho đồng nghiệp, đối tác người Đức) */
+  descriptionDe: string;
+  /** Tài khoản HalloVN đang quản lý hồ sơ (sau khi admin duyệt yêu cầu nhận hồ sơ, hoặc người tự đăng) */
+  ownerUserId: number | null;
+  /** Admin đã kiểm tra giấy tờ (Gewerbeanmeldung, giấy phép hành nghề…) */
+  verified: boolean;
+  /** Mốc đổi logo (ms), null = chưa có */
+  logoAt: number | null;
+  /** Ảnh giới thiệu: mỗi ảnh là một mốc (ms), cũng là tên file */
+  photos: number[];
   createdAt: string;
   updatedAt: string;
 };
+
+export const WEEKDAYS = ["mo", "tu", "we", "th", "fr", "sa", "su"] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
+export type OpeningHours = Partial<Record<Weekday, string>>;
+export const WEEKDAY_LABEL: Record<Weekday, string> = { mo: "Thứ Hai", tu: "Thứ Ba", we: "Thứ Tư", th: "Thứ Năm", fr: "Thứ Sáu", sa: "Thứ Bảy", su: "Chủ Nhật" };
+export const MAX_PHOTOS = 6;
+export const hasHours = (h: OpeningHours) => WEEKDAYS.some((d) => !!h[d]?.trim());
+
+/** Ảnh của hồ sơ: `logo` hoặc mốc của ảnh giới thiệu; v = mốc để cache lâu */
+export const providerImageUrl = (id: number, file: "logo" | number, v?: number | null) =>
+  `/api/v1/danh-ba/anh/${id}/${file}${file === "logo" && v ? `?v=${v}` : ""}`;
+
+/** Đường dẫn mạng xã hội: nhận cả @tên lẫn link đầy đủ */
+export function socialUrl(kind: "facebook" | "instagram" | "tiktok" | "youtube", raw: string): string {
+  const v = raw.trim();
+  if (!v) return "";
+  if (/^https?:\/\//i.test(v)) return v;
+  const handle = v.replace(/^@/, "");
+  const base = { facebook: "https://www.facebook.com/", instagram: "https://www.instagram.com/", tiktok: "https://www.tiktok.com/@", youtube: "https://www.youtube.com/@" }[kind];
+  return /^[\w.\-]{1,100}$/.test(handle) ? base + handle : "";
+}
 
 export type ProviderListItem = Provider & {
   distanceKm: number | null;
@@ -162,10 +201,11 @@ export type Review = {
   createdAt: string;
 };
 
-export type DirRequestKind = "claim" | "remove" | "fix" | "report";
-export const DIR_REQUEST_KINDS: readonly DirRequestKind[] = ["claim", "remove", "fix", "report"];
+export type DirRequestKind = "claim" | "verify" | "remove" | "fix" | "report";
+export const DIR_REQUEST_KINDS: readonly DirRequestKind[] = ["claim", "verify", "remove", "fix", "report"];
 export const DIR_REQUEST_LABEL: Record<DirRequestKind, string> = {
   claim: "Đây là hồ sơ của tôi",
+  verify: "Xin huy hiệu “Đã xác minh”",
   remove: "Yêu cầu xóa hồ sơ",
   fix: "Báo thông tin sai / cũ",
   report: "Báo vi phạm",
@@ -176,6 +216,9 @@ export type DirRequest = {
   providerName: string | null;
   providerSlug: string | null;
   kind: DirRequestKind;
+  /** Tài khoản đã gửi (nếu đang đăng nhập) — để giao quyền quản lý khi duyệt "nhận hồ sơ" */
+  userId: number | null;
+  userName: string | null;
   name: string;
   email: string;
   message: string;
@@ -191,6 +234,10 @@ export const RADIUS_OPTIONS = [10, 25, 50, 100, 250] as const;
 export const danhBaPath = "/cam-nang/danh-ba";
 export const dirCategoryPath = (id: DirCategoryId) => `${danhBaPath}/nganh/${id}`;
 export const providerPath = (slug: string) => `${danhBaPath}/${slug}`;
+/** Khu quản lý hồ sơ của chủ hồ sơ */
+export const ownerPath = (id?: number) => `${danhBaPath}/quan-ly${id ? `/${id}` : ""}`;
+/** Đoạn đường dẫn đã dùng cho trang khác → không được làm slug hồ sơ */
+export const RESERVED_PROVIDER_SLUGS = new Set(["nganh", "dang-ky", "quan-ly"]);
 
 /** Chữ thường, bỏ dấu (Việt + Đức) để tìm "Nguyễn" bằng "nguyen", "Düsseldorf" bằng "dusseldorf" */
 export function fold(text: string): string {

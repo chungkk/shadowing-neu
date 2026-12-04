@@ -5,10 +5,12 @@ import {
   type CamNangArticle,
   type CamNangCategory,
   type CamNangCategoryId,
+  type CamNangFacts,
   type CamNangFaqItem,
   type CamNangHeading,
   type CamNangLawExcerpt,
   type CamNangSource,
+  type CamNangStep,
   type CamNangSummary,
   type CamNangVocabItem,
   type PracticeLink,
@@ -64,6 +66,7 @@ const FALLBACK_CATEGORY: Record<string, CamNangCategoryId> = {
   "handy-internetvertrag": "doi-song-nha-o",
   "basiskonto-sperrkonto": "doi-song-nha-o",
   "inkasso-mahnbescheid": "doi-song-nha-o",
+  "fristen-uebersicht": "doi-song-nha-o",
   muell: "doi-song-nha-o",
 };
 
@@ -231,6 +234,19 @@ function parseArticleFile(filePath: string): CamNangArticle | null {
         .filter((f) => f.q && f.a)
     : [];
 
+  const str = (x: unknown) => (typeof x === "string" ? x.trim() : "");
+  const rawFacts = meta.facts && typeof meta.facts === "object" ? (meta.facts as Record<string, unknown>) : null;
+  const facts: CamNangFacts | null = rawFacts
+    ? { deadline: str(rawFacts.deadline) || "—", duration: str(rawFacts.duration) || "—", cost: str(rawFacts.cost) || "—" }
+    : null;
+
+  const steps: CamNangStep[] = Array.isArray(meta.steps)
+    ? meta.steps
+        .filter((s): s is Record<string, unknown> => !!s && typeof s === "object")
+        .map((s): CamNangStep => ({ title: str(s.t), detail: str(s.d), ...(str(s.law) ? { law: str(s.law) } : {}) }))
+        .filter((s) => s.title)
+    : [];
+
   const sources: CamNangSource[] = Array.isArray(meta.sources)
     ? meta.sources
         .filter((s): s is Record<string, unknown> => !!s && typeof s === "object")
@@ -257,6 +273,8 @@ function parseArticleFile(filePath: string): CamNangArticle | null {
     laws,
     readingMinutes,
     wordCount,
+    facts,
+    steps,
     body,
     headings,
     vocab,

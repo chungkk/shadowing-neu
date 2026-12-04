@@ -9,11 +9,20 @@ import {
   DIR_REQUEST_LABEL,
   getProvider,
   isDirCategory,
+  MAX_PHOTOS,
+  removeProviderImage,
   saveDirRequest,
+  saveProviderImage,
   saveReview,
   toggleFavorite,
+  trackProvider,
+  updateProvider,
+  listOwnedProviders,
   type DirRequestKind,
+  type Provider,
 } from "@/lib/danh-ba";
+import { readProviderFields } from "@/lib/danh-ba-form";
+import { chatJson, translationEnabled } from "@/lib/translate";
 import { mailConfigured, sendMail } from "@/lib/mail";
 import { allow, clientIp } from "@/lib/rate-limit";
 
@@ -113,9 +122,15 @@ export async function submitProviderAction(_prev: DirFormState, fd: FormData): P
     origin: "submit",
     submitterEmail: contactEmail,
     submittedBy: user?.id ?? null,
+    // Đang đăng nhập → tài khoản này quản lý hồ sơ luôn (sửa được sau khi admin duyệt đăng)
+    ownerUserId: user?.id ?? null,
   });
   notifyAdmin(`Hồ sơ mới chờ duyệt: ${name}`, `${name} · ${city}\nNgười gửi: ${contactEmail}\nMã: #${id}\n\nDuyệt tại /admin/danh-ba?status=pending`, contactEmail);
-  return { ok: "Đã nhận hồ sơ! Chúng tôi sẽ kiểm tra và đăng trong vài ngày, có thể liên hệ qua email để xác nhận." };
+  return {
+    ok: user
+      ? "Đã nhận hồ sơ! Chúng tôi sẽ kiểm tra và đăng trong vài ngày. Bạn có thể bổ sung giờ mở cửa, ảnh, logo ngay ở mục “Hồ sơ của tôi”."
+      : "Đã nhận hồ sơ! Chúng tôi sẽ kiểm tra và đăng trong vài ngày, có thể liên hệ qua email để xác nhận.",
+  };
 }
 
 /** Nhận quản lý / yêu cầu xóa / báo sai / báo vi phạm một hồ sơ (khách cũng gửi được) */
@@ -131,7 +146,8 @@ export async function requestAction(_prev: DirFormState, fd: FormData): Promise<
   const message = text(fd, "message", 3000);
   if (!EMAIL_RE.test(email)) return { error: "Cần email hợp lệ để chúng tôi phản hồi." };
   if (kind !== "remove" && message.length < 10) return { error: "Mô tả ngắn gọn yêu cầu của bạn (ít nhất 10 ký tự)." };
-  const id = saveDirRequest({ providerId: provider?.id ?? null, kind, name, email, message });
+  if (kind === "verify" && (!user || provider?.ownerUserId !== user.id)) return { error: "Chỉ chủ hồ sơ (đã đăng nhập) mới xin xác minh được — hãy gửi “Đây là hồ sơ của tôi” trước." };
+  const id = saveDirRequest({ providerId: provider?.id ?? null, kind, name, email, message, userId: user?.id ?? null });
   notifyAdmin(
     `${DIR_REQUEST_LABEL[kind]}: ${provider?.name ?? "(không rõ hồ sơ)"}`,
     `${message || "(không có lời nhắn)"}\n\n— ${name} <${email}>\nMã yêu cầu: #${id}\nXử lý tại /admin/danh-ba/yeu-cau`,
@@ -141,6 +157,92 @@ export async function requestAction(_prev: DirFormState, fd: FormData): Promise<
     ok:
       kind === "remove"
         ? "Đã nhận yêu cầu xóa. Chúng tôi xử lý trong tối đa 14 ngày và báo lại qua email."
-        : "Đã nhận yêu cầu. Chúng tôi sẽ phản hồi qua email trong vài ngày làm việc.",
+        : kind === "claim" && user
+          ? "Đã nhận yêu cầu. Sau khi xác minh, hồ sơ sẽ hiện trong mục “Hồ sơ của tôi” của tài khoản này để bạn tự sửa."
+          : "Đã nhận yêu cầu. Chúng tôi sẽ phản hồi qua email trong vài ngày làm việc.",
   };
+}
+
+// ---- Chủ hồ sơ ----
+
+/** Hồ sơ mà người đang đăng nhập được quản lý (admin quản lý được mọi hồ sơ) */
+async function ownedProvider(id: number): Promise<{ p: Provider; userId: number; isAdmin: boolean } | null> {
+  const user = await getCurrentUser();
+  if (!user) return null;
+  const p = getProvider(id);
+  if (!p || (p.ownerUserId !== user.id && user.role !== "admin")) return null;
+  return { p, userId: user.id, isAdmin: user.role === "admin" };
+}
+
+/** Chủ hồ sơ tự sửa: hiện ngay (đã được admin giao quyền), admin nhận email để kiểm tra lại */
+export async function ownerSaveAction(_prev: DirFormState, fd: FormData): Promise<DirFormState> {
+  const own = await ownedProvider(Number(fd.get("id")));
+  if (!own) return { error: "Bạn không quản lý hồ sơ này." };
+  if (!allow(`dir-owner:u:${own.userId}`, 30, HOUR)) return { error: "Bạn lưu khá nhiều trong thời gian ngắn, thử lại sau nhé." };
+  const input = readProviderFields(fd);
+  if (typeof input === "string") return { error: input };
+  const { p } = own;
+  // Địa chỉ không đổi → giữ toạ độ cũ (thường chính xác hơn toạ độ theo PLZ)
+  const sameAddress = input.street === p.street && input.plz === p.plz && input.city === p.city;
+  updateProvider(p.id, {
+    ...input,
+    ...(sameAddress && { lat: p.lat, lon: p.lon }),
+    status: p.status,
+    confirmed: true,
+  });
+  if (!own.isAdmin) notifyAdmin(`Chủ hồ sơ vừa sửa: ${input.name}`, `Hồ sơ #${p.id} vừa được chủ hồ sơ cập nhật.\nKiểm tra tại /admin/danh-ba/${p.id}`);
+  refresh();
+  return { ok: "Đã lưu — trang hồ sơ đã cập nhật." };
+}
+
+/** Tải logo / ảnh giới thiệu (trình duyệt đã thu nhỏ thành JPEG trước khi gửi) */
+export async function ownerImageAction(_prev: DirFormState, fd: FormData): Promise<DirFormState> {
+  const own = await ownedProvider(Number(fd.get("id")));
+  if (!own) return { error: "Bạn không quản lý hồ sơ này." };
+  if (!allow(`dir-img:u:${own.userId}`, 40, HOUR)) return { error: "Bạn tải khá nhiều ảnh trong thời gian ngắn, thử lại sau nhé." };
+  const slot = fd.get("slot") === "logo" ? "logo" : "photo";
+  const file = fd.get("file");
+  if (!(file instanceof File) || !file.size) return { error: "Chọn ảnh." };
+  const err = saveProviderImage(own.p.id, slot, new Uint8Array(await file.arrayBuffer()));
+  if (err) return { error: err };
+  refresh();
+  return { ok: slot === "logo" ? "Đã cập nhật logo." : `Đã thêm ảnh (tối đa ${MAX_PHOTOS}).` };
+}
+
+export async function ownerRemoveImageAction(id: number, file: "logo" | number) {
+  const own = await ownedProvider(id);
+  if (!own) return;
+  removeProviderImage(id, file);
+  refresh();
+}
+
+/** Dịch phần giới thiệu tiếng Việt sang tiếng Đức bằng AI (chủ hồ sơ / admin) */
+export async function translateToGermanAction(vi: string): Promise<{ text?: string; error?: string }> {
+  const user = await getCurrentUser();
+  if (!user) return { error: "Đăng nhập để dùng dịch tự động." };
+  if (user.role !== "admin" && !listOwnedProviders(user.id).length) return { error: "Chỉ chủ hồ sơ mới dùng được dịch tự động." };
+  if (!translationEnabled()) return { error: "Server chưa cấu hình AI để dịch." };
+  if (!allow(`dir-tr:u:${user.id}`, 20, HOUR)) return { error: "Bạn dịch khá nhiều trong thời gian ngắn, thử lại sau nhé." };
+  const source = String(vi ?? "").trim().slice(0, 5000);
+  if (source.length < 20) return { error: "Phần giới thiệu tiếng Việt quá ngắn." };
+  try {
+    const r = await chatJson<{ de: string }>(
+      "Bạn là biên dịch viên chuyên nghiệp Việt → Đức. Dịch đoạn giới thiệu doanh nghiệp/dịch vụ sau sang tiếng Đức chuẩn, lịch sự (Sie), tự nhiên như văn bản doanh nghiệp Đức. " +
+        "Giữ nguyên tên riêng, số điện thoại, địa chỉ, xuống dòng và gạch đầu dòng. Không thêm thông tin mới. Trả về JSON {\"de\": \"<bản dịch>\"}.",
+      { text: source },
+      (x): x is { de: string } => typeof (x as { de?: unknown })?.de === "string" && (x as { de: string }).de.trim().length > 0,
+      { prefer: "large", timeoutMs: 45_000 },
+    );
+    return { text: r.de.trim() };
+  } catch (e) {
+    return { error: (e as Error).message || "Không dịch được lúc này." };
+  }
+}
+
+/** Đếm lượt bấm gọi / nhắn / email / website trên trang hồ sơ (thống kê cho chủ hồ sơ) */
+export async function trackContactAction(providerId: number) {
+  if (!Number.isInteger(providerId)) return;
+  if (!allow(`dir-click:ip:${await clientIp()}:${providerId}`, 5, HOUR)) return;
+  const p = getProvider(providerId);
+  if (p?.status === "published") trackProvider(providerId, "contacts");
 }

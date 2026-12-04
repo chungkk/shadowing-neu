@@ -3,13 +3,15 @@
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
+import { readProviderFields } from "@/lib/danh-ba-form";
 import {
   createProvider,
   deleteProvider,
   deleteReview,
+  getDirRequest,
   getProvider,
   importProviders,
-  isDirCategory,
+  setProviderOwner,
   setDirRequestStatus,
   setProviderStatus,
   setReviewStatus,
@@ -27,38 +29,11 @@ const STATUSES: ProviderStatus[] = ["published", "pending", "hidden"];
 const s = (fd: FormData, k: string, max = 500) => String(fd.get(k) ?? "").trim().slice(0, max);
 
 function readForm(fd: FormData): ProviderInput | string {
-  const name = s(fd, "name", 160);
-  const category = s(fd, "category", 40);
   const status = s(fd, "status", 20) as ProviderStatus;
-  if (name.length < 2) return "Thiếu tên";
-  if (!isDirCategory(category)) return "Chọn ngành";
   if (!STATUSES.includes(status)) return "Trạng thái không hợp lệ";
-  const plz = s(fd, "plz", 5);
-  if (plz && !/^\d{5}$/.test(plz)) return "PLZ gồm 5 chữ số";
-  const lat = s(fd, "lat", 20);
-  const lon = s(fd, "lon", 20);
-  return {
-    name,
-    category,
-    status,
-    description: s(fd, "description", 5000),
-    services: s(fd, "services", 2000)
-      .split("\n")
-      .map((x) => x.trim())
-      .filter(Boolean),
-    street: s(fd, "street", 120),
-    plz,
-    city: s(fd, "city", 80),
-    lat: lat ? Number(lat.replace(",", ".")) : null,
-    lon: lon ? Number(lon.replace(",", ".")) : null,
-    phone: s(fd, "phone", 40),
-    email: s(fd, "email", 254),
-    website: s(fd, "website", 300),
-    whatsapp: s(fd, "whatsapp", 40),
-    online: fd.get("online") === "on",
-    evening: fd.get("evening") === "on",
-    confirmed: fd.get("confirmed") === "on",
-  };
+  const base = readProviderFields(fd);
+  if (typeof base === "string") return base;
+  return { ...base, status, confirmed: fd.get("confirmed") === "on", verified: fd.get("verified") === "on" };
 }
 
 export async function saveProviderAction(_prev: AdminDirState, fd: FormData): Promise<AdminDirState> {
@@ -104,6 +79,22 @@ export async function deleteReviewAdminAction(id: number) {
 export async function setRequestStatusAction(id: number, status: "open" | "done") {
   await requireAdmin();
   setDirRequestStatus(id, status);
+  refresh();
+}
+
+/** Duyệt yêu cầu "Đây là hồ sơ của tôi": giao quyền quản lý cho tài khoản đã gửi + đóng yêu cầu */
+export async function grantOwnerFromRequestAction(requestId: number) {
+  await requireAdmin();
+  const r = getDirRequest(requestId);
+  if (!r?.providerId || !r.userId) return;
+  setProviderOwner(r.providerId, r.userId);
+  setDirRequestStatus(requestId, "done");
+  refresh();
+}
+
+export async function removeOwnerAction(providerId: number) {
+  await requireAdmin();
+  setProviderOwner(providerId, null);
   refresh();
 }
 

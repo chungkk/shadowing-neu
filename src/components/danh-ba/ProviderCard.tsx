@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, BadgeCheck, MapPin, MonitorSmartphone, Moon } from "lucide-react";
-import { getDirCategory, providerPath, type ProviderListItem } from "@/lib/danh-ba-types";
+import { getDirCategory, providerImageUrl, providerPath, type ProviderListItem } from "@/lib/danh-ba-types";
 import Stars from "./Stars";
 
 const km = (d: number) => (d < 10 ? d.toFixed(1).replace(".", ",") : Math.round(d).toString());
@@ -11,7 +11,11 @@ export default function ProviderCard({ p, saved }: { p: ProviderListItem; saved?
   return (
     <Link href={providerPath(p.slug)} className="group card card-link flex h-full w-full flex-col gap-2.5 p-4">
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
+        {p.logoAt && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={providerImageUrl(p.id, "logo", p.logoAt)} alt="" width={40} height={40} loading="lazy" className="size-10 shrink-0 rounded-lg border border-line bg-white object-contain" />
+        )}
+        <div className="min-w-0 flex-1">
           <h3 className="text-[15px] leading-snug font-bold text-foreground transition-colors group-hover:text-accent-text">{p.name}</h3>
           <p className="mt-0.5 text-xs text-muted">{cat?.title}</p>
         </div>
@@ -31,7 +35,7 @@ export default function ProviderCard({ p, saved }: { p: ProviderListItem; saved?
         </span>
       </div>
 
-      {(p.confirmed || p.online || p.evening || p.ratingCount > 0 || saved) && (
+      {(p.verified || p.confirmed || p.online || p.evening || p.ratingCount > 0 || saved) && (
         <div className="flex flex-wrap items-center gap-1.5 border-t border-line pt-2.5">
           {p.ratingCount > 0 && p.ratingAvg != null && (
             <span className="inline-flex items-center gap-1 text-xs font-semibold text-foreground">
@@ -40,7 +44,12 @@ export default function ProviderCard({ p, saved }: { p: ProviderListItem; saved?
               <span className="font-normal text-muted tabular-nums">({p.ratingCount})</span>
             </span>
           )}
-          {p.confirmed && (
+          {p.verified && (
+            <span className="badge badge-gold">
+              <BadgeCheck className="size-3" aria-hidden /> Đã xác minh
+            </span>
+          )}
+          {p.confirmed && !p.verified && (
             <span className="badge badge-ok">
               <BadgeCheck className="size-3" aria-hidden /> Đã xác nhận
             </span>
