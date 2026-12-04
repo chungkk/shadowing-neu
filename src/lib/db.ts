@@ -484,6 +484,8 @@ function uniqueSlug(db: DatabaseSync, text: string, exceptId: number | null): st
 // Mở lúc dùng lần đầu, không mở lúc import (lúc build nhiều worker import cùng lúc → "database is locked").
 const g = globalThis as unknown as { __db?: DatabaseSync };
 const conn = () => (g.__db ??= open());
+/** Kết nối dùng chung cho các module dữ liệu tách riêng (vd lib/danh-ba.ts tự tạo bảng của mình) */
+export const dbConn = conn;
 
 type Row = {
   id: number;

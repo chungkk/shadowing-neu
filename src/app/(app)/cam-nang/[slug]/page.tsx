@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import RelatedProviders from "@/components/danh-ba/RelatedProviders";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -12,6 +13,7 @@ import {
   Clock,
   Compass,
   ExternalLink,
+  FileText,
   GraduationCap,
   HelpCircle,
   Landmark,
@@ -33,6 +35,7 @@ import {
   practiceLinksForArticle,
   type PracticeLink,
 } from "@/lib/cam-nang";
+import { templatesForCamNangArticle } from "@/lib/mau-thu";
 import { pageMeta } from "@/lib/page-meta";
 import { ORGANIZATION_ID, WEBSITE_ID, serializeJsonLd } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
@@ -90,6 +93,7 @@ async function CamNangContent({ params }: PageProps) {
   const related = getRelatedCamNang(article.id, article.category, 3);
   const { prev, next } = getAdjacentCamNang(article.id);
   const practiceLinks = practiceLinksForArticle(article.id, article.category);
+  const relatedTemplates = templatesForCamNangArticle(article.id);
   const officialLinks = article.sources.filter((s) => s.tier !== "law" && !s.url.includes("gesetze-im-internet.de"));
   const url = `${SITE_URL}/cam-nang/${article.id}`;
   const categoryUrl = category ? `${SITE_URL}${camNangCategoryPath(category.id)}` : null;
@@ -204,6 +208,56 @@ async function CamNangContent({ params }: PageProps) {
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_17.5rem] lg:gap-8">
         <article className="flex min-w-0 flex-col gap-6">
           <GuideMarkdown content={article.body} />
+
+          {/* Mẫu thư tiếng Đức & hướng dẫn tờ khai áp dụng trực tiếp cho bài này */}
+          {relatedTemplates.length > 0 && (
+            <section
+              id="mau-thu-ap-dung"
+              aria-labelledby="related-templates-title"
+              className="card flex scroll-mt-20 flex-col gap-3.5 p-5 sm:p-6"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 id="related-templates-title" className="section-title flex items-center gap-2 text-lg">
+                  <FileText className="size-5 text-accent-text" aria-hidden />
+                  Mẫu thư &amp; tờ khai áp dụng ngay
+                </h2>
+                <Link
+                  href="/cam-nang/mau-thu"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-link hover:underline"
+                >
+                  Tất cả mẫu thư <ArrowRight className="size-3.5" aria-hidden />
+                </Link>
+              </div>
+              <p className="text-xs leading-relaxed text-muted sm:text-sm">
+                Điền thông tin trực tiếp trên trình duyệt (không lưu dữ liệu cá nhân) để tạo thư tiếng Đức chuẩn DIN 5008, sao chép hoặc tải PDF miễn phí.
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {relatedTemplates.map((t) => (
+                  <Link
+                    key={t.id}
+                    href={`/cam-nang/mau-thu/${t.id}`}
+                    className="group surface card-link flex items-start gap-3 p-3.5"
+                  >
+                    <span className="icon-bubble tint-accent size-9 shrink-0">
+                      <FileText className="size-4" aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-bold text-foreground group-hover:text-accent-text">
+                        {t.title}
+                      </span>
+                      <span lang="de" className="mt-0.5 block text-[11px] font-medium text-muted">
+                        {t.germanTitle}
+                      </span>
+                      <span className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-accent-text">
+                        {t.format === "form-guide" ? "Xem hướng dẫn điền" : "Điền & xuất PDF"}
+                        <ArrowRight className="size-3" aria-hidden />
+                      </span>
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
 
           {/* Hộp từ vựng hành chính Đức–Việt có nút nghe phát âm */}
           <GuideVocabBox vocab={article.vocab} />
@@ -338,6 +392,11 @@ async function CamNangContent({ params }: PageProps) {
             </div>
           </section>
 
+          {/* Nhà cung cấp nói tiếng Việt liên quan (đọc DB → render động riêng phần này) */}
+          <Suspense fallback={null}>
+            <RelatedProviders camNangCategory={article.category} />
+          </Suspense>
+
           {/* Điều hướng bài trước / bài tiếp theo */}
           {(prev || next) && (
             <nav aria-label="Bài cẩm nang kế tiếp" className="grid gap-3 sm:grid-cols-2">
@@ -407,6 +466,17 @@ async function CamNangContent({ params }: PageProps) {
                   </a>
                 </li>
               ))}
+              {relatedTemplates.length > 0 && (
+                <li>
+                  <a
+                    href="#mau-thu-ap-dung"
+                    className="flex items-start gap-2 rounded-lg px-2 py-1.5 text-muted transition-colors hover:bg-card-2 hover:text-foreground"
+                  >
+                    <span className="font-mono font-bold text-accent-text">✉</span>
+                    <span>Mẫu thư áp dụng ({relatedTemplates.length})</span>
+                  </a>
+                </li>
+              )}
               {article.vocab.length > 0 && (
                 <li>
                   <a

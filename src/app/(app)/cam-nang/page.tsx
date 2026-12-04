@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Car, Compass, GraduationCap, Landmark, Languages, Scale } from "lucide-react";
+import { ArrowRight, Car, Compass, Contact, GraduationCap, Landmark, Languages, Scale } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
+import CamNangSubnav from "@/components/cam-nang/CamNangSubnav";
 import GuideCatalog from "@/components/cam-nang/GuideCatalog";
 import {
   CAM_NANG_CATEGORIES,
@@ -9,6 +10,7 @@ import {
   camNangCategoryPath,
   listCamNangSummaries,
 } from "@/lib/cam-nang";
+import { MAU_THU_COUNT } from "@/lib/mau-thu";
 import { pageMeta } from "@/lib/page-meta";
 import { ORGANIZATION_ID, WEBSITE_ID, serializeJsonLd } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
@@ -80,7 +82,9 @@ export default function CamNangIndexPage() {
             </span>
           </>
         }
-      />
+      >
+        <CamNangSubnav active="guides" guideCount={articles.length} templateCount={MAU_THU_COUNT} />
+      </PageHeader>
 
       {/* 5 trang chuyên mục tĩnh theo lĩnh vực (crawlable pillar hubs) */}
       <nav aria-label="5 lĩnh vực cẩm nang" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -103,6 +107,18 @@ export default function CamNangIndexPage() {
           );
         })}
       </nav>
+
+      {/* Lối vào Danh bạ nhà cung cấp nói tiếng Việt */}
+      <Link href="/cam-nang/danh-ba" className="group card card-link flex items-center gap-4 p-4 sm:p-5">
+        <span className="icon-bubble tint-accent size-11 shrink-0">
+          <Contact className="size-5" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-base font-bold text-foreground group-hover:text-accent-text">Danh bạ dịch vụ nói tiếng Việt</span>
+          <span className="block text-xs text-muted sm:text-sm">Bác sĩ, tư vấn thuế, luật sư, phiên dịch, trường lái, chùa & hội đoàn — tìm theo PLZ / thành phố.</span>
+        </span>
+        <ArrowRight className="size-5 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
+      </Link>
 
       <GuideCatalog categories={CAM_NANG_CATEGORIES} articles={articles} />
 

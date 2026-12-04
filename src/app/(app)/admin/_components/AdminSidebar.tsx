@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, Menu, Mic, X } from "lucide-react";
+import { ArrowLeft, Contact, Menu, Mic, X } from "lucide-react";
 import {
   ChristmasAdminIcon as ShieldCheck,
   ChristmasCaptionsIcon as Captions,
@@ -22,6 +22,8 @@ import { Button, IconButton } from "@/components/ui/Button";
 export type SidebarCounts = {
   draftLessons: number;
   openFeedback: number;
+  /** Danh bạ: hồ sơ chờ duyệt + đánh giá chờ duyệt + yêu cầu chưa xử lý */
+  dirPending: number;
 };
 
 type NavItem = {
@@ -99,6 +101,12 @@ const GROUPS: NavGroup[] = [
         label: "Góp ý & Báo lỗi",
         icon: MessageSquare,
         badge: (c) => (c.openFeedback > 0 ? { text: `${c.openFeedback}`, tone: "red" } : null),
+      },
+      {
+        href: "/admin/danh-ba",
+        label: "Danh bạ",
+        icon: Contact,
+        badge: (c) => (c.dirPending > 0 ? { text: `${c.dirPending}`, tone: "warn" } : null),
       },
     ],
   },

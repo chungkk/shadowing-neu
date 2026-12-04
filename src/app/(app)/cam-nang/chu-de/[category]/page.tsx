@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, ChevronLeft, Clock, Compass, Scale } from "lucide-react";
+import { ArrowRight, ChevronLeft, Clock, Compass, FileText, Scale } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import { ListSkeleton } from "@/components/Skeleton";
 import {
@@ -120,6 +120,9 @@ async function CategoryView({ params }: PageProps) {
               {other.title}
             </Link>
           ))}
+          <Link href="/cam-nang/mau-thu" className="chip hit-44 text-xs">
+            <FileText className="size-3.5" aria-hidden /> Mẫu thư &amp; tờ khai
+          </Link>
         </nav>
       </PageHeader>
 

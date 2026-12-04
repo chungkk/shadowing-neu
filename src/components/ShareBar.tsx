@@ -43,7 +43,8 @@ const NETWORKS = [
 const shareable = (p: string) =>
   /^\/tieng-duc\/(?!(?:kenh|trinh-do)(?:\/|$))[^/]+\/?$/.test(p) ||
   /^\/ngu-phap\/[^/]+\/?$/.test(p) ||
-  /^\/cam-nang\/[^/]+\/?$/.test(p) ||
+  /^\/cam-nang\/(?!chu-de(?:\/|$)|mau-thu\/?$)[^/]+\/?$/.test(p) ||
+  /^\/cam-nang\/mau-thu\/[^/]+\/?$/.test(p) ||
   /^\/watch\/[^/]+/.test(p) ||
   /^\/vocab\/decks\/[^/]+/.test(p);
 

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, Compass, LogOut } from "lucide-react";
+import { ChevronDown, Compass, Contact, LogOut } from "lucide-react";
 import {
   ChristmasAdminIcon as ShieldCheck,
   ChristmasCarIcon as Car,
@@ -57,6 +57,7 @@ const USER_ITEMS: Item[] = [
 const LEARN_QUICK: Item[] = [
   { href: "/ngu-phap", label: "Ngữ pháp A1–B2", icon: GraduationCap },
   { href: "/cam-nang", label: "Cẩm nang tại Đức", icon: Compass },
+  { href: "/cam-nang/danh-ba", label: "Danh bạ người Việt", icon: Contact },
   { href: "/vocab", label: "Từ vựng & ôn tập", icon: BookMarked },
   { href: "/leaderboard", label: "Bảng xếp hạng", icon: Trophy },
 ];

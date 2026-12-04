@@ -6,6 +6,8 @@ import { LAIXE_BASE, LAIXE_PRIVATE, isLaixePath } from "@/lib/laixe/routes";
 import { isTiengDucPath } from "@/lib/lesson-routes";
 import { ALL_GRAMMAR_LESSONS } from "@/lib/grammar";
 import { isCamNangCategory, listCamNangSlugs } from "@/lib/cam-nang";
+import { isLetterTemplateSlug } from "@/lib/mau-thu";
+import { isDirCategory } from "@/lib/danh-ba-types";
 
 // Tên miền chính thức: hallovn.de. ckk.pro (tên cũ) chỉ còn trỏ về app này để link cũ và app di động bản cũ không gãy.
 // ckk.biz KHÔNG còn thuộc HalloVN: là dự án riêng (API) của 2 app Führerschein / Leben in Deutschland.
@@ -44,12 +46,20 @@ function grammarRoute(request: NextRequest): NextResponse | null {
   return notFound(request);
 }
 
-/** /cam-nang/<slug lạ> hoặc /cam-nang/chu-de/<nhóm lạ> → 404 thật */
+/** /cam-nang/<slug lạ>, /cam-nang/chu-de/<nhóm lạ> hoặc /cam-nang/mau-thu/<slug lạ> → 404 thật */
 function camNangRoute(request: NextRequest): NextResponse | null {
   const parts = under(request.nextUrl.pathname, "/cam-nang");
   if (!parts || parts.length === 0) return null;
-  if (parts.length === 1 && (listCamNangSlugs().has(parts[0]) || parts[0].startsWith("opengraph-image"))) return null;
+  if (parts.length === 1 && (parts[0] === "mau-thu" || listCamNangSlugs().has(parts[0]) || parts[0].startsWith("opengraph-image"))) return null;
   if (parts.length === 2 && parts[0] === "chu-de" && isCamNangCategory(parts[1])) return null;
+  if (parts.length === 2 && parts[0] === "mau-thu" && isLetterTemplateSlug(parts[1])) return null;
+  // Danh bạ: /cam-nang/danh-ba, /danh-ba/dang-ky, /danh-ba/<hồ sơ> (hồ sơ nằm trong DB → trang tự báo không tìm thấy + noindex),
+  // /danh-ba/nganh/<ngành hợp lệ>
+  if (parts[0] === "danh-ba") {
+    if (parts.length === 1) return null;
+    if (parts.length === 2 && parts[1] !== "nganh" && /^[a-z0-9-]{1,100}$/.test(parts[1])) return null;
+    if (parts.length === 3 && parts[1] === "nganh" && isDirCategory(parts[2])) return null;
+  }
   return notFound(request);
 }
 

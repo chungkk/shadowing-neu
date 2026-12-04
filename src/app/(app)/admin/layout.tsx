@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import type { Metadata } from "next";
 import { getCurrentUser } from "@/lib/auth";
 import { adminSidebarCounts } from "@/lib/db";
+import { adminDirCounts } from "@/lib/danh-ba";
 import AdminSidebar, { AdminSidebarSkeleton } from "./_components/AdminSidebar";
 
 export const metadata: Metadata = {
@@ -12,7 +13,8 @@ export const metadata: Metadata = {
 async function AdminSidebarData() {
   const user = await getCurrentUser();
   if (user?.role !== "admin") return null;
-  return <AdminSidebar counts={adminSidebarCounts()} />;
+  const dir = adminDirCounts();
+  return <AdminSidebar counts={{ ...adminSidebarCounts(), dirPending: dir.pending + dir.pendingReviews + dir.openRequests }} />;
 }
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
