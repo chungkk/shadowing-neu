@@ -112,7 +112,13 @@ export default function LidRunner({ mode, title, backHref: defaultBack, backFrom
       setIdx(Math.max(0, Math.min(questions.length - 1, i)));
       setAnswer(null);
       setPicker(false);
-      top.current?.scrollIntoView({ block: "nearest" });
+      // Như Lái xe: chỉ cuộn khi đầu phiên học đã khuất dưới thanh đầu trang — đưa về đầu để khung câu (cao ≥ màn hình
+      // trên điện thoại) kéo tới đáy màn hình, thanh điều hướng ghim đáy luôn ở cùng một chỗ, không nhảy theo độ dài câu
+      const el = top.current;
+      if (el && el.getBoundingClientRect().top < parseFloat(getComputedStyle(el).scrollMarginTop || "0")) {
+        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        el.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+      }
     },
     [questions.length],
   );
@@ -413,8 +419,10 @@ export default function LidRunner({ mode, title, backHref: defaultBack, backFrom
         </section>
       )}
 
-      {/* Khung câu hỏi: cao theo nội dung (câu có hình vẫn thấy đủ 4 đáp án), nút điều hướng luôn ở đáy khung */}
-      <article className={`card flex min-h-[26rem] flex-col gap-4 sm:p-6 ${answeredNow && !rightNow ? "shake" : ""}`}>
+      {/* Khung câu hỏi: nút điều hướng luôn ở đáy khung. Màn rộng: cao cố định đủ cho câu dài nhất (đo ~625px) để nút không nhảy
+          khi chuyển câu, chỉ cao thêm khi trả lời / mở giải thích. Điện thoại: khung cao ít nhất bằng màn hình (trừ đầu trang) để thanh
+          điều hướng ghim đáy luôn nằm sát đáy màn hình, kể cả câu ngắn. */}
+      <article className={`card flex min-h-[calc(100dvh-5rem)] flex-col md:min-h-[40rem] gap-4 sm:p-6 ${answeredNow && !rightNow ? "shake" : ""}`}>
         <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-muted">
           {q.chapter && <span className="badge badge-muted">{q.chapter}</span>}
           {submitted && !mine && <span className="badge badge-red">Bỏ trống</span>}
@@ -438,6 +446,8 @@ export default function LidRunner({ mode, title, backHref: defaultBack, backFrom
           {trOn && q.tr?.q && <p className="quiz-tr">{q.tr.q}</p>}
         </div>
 
+        {/* Câu có hình: màn rộng đặt hình bên trái, đáp án bên phải (như Lái xe) để khung không cao vọt so với câu chỉ có chữ */}
+        <div className={q.images.length > 0 ? "flex flex-col gap-4 md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:items-start md:gap-6" : "contents"}>
         {q.images.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {q.images.map((src) => {
@@ -516,6 +526,7 @@ export default function LidRunner({ mode, title, backHref: defaultBack, backFrom
               </button>
             );
           })}
+        </div>
         </div>
 
         {showExplain && (

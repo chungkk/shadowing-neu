@@ -575,11 +575,12 @@ export default function DrivingRunner({
         )}
 
         {/* Lái xe: khung cố định như phần mềm thi — đủ cao cho câu dài nhất (đo ~707px ở 800–1280px) để thanh số câu bên dưới
-            không nhảy theo độ dài từng câu; chỉ cao thêm khi tự mở "Giải thích". Điện thoại có thanh điều hướng ghim đáy. */}
+            không nhảy theo độ dài từng câu; chỉ cao thêm khi tự mở "Giải thích". Điện thoại: khung cao ít nhất bằng màn hình (trừ đầu trang,
+            khớp scroll-mt-20) để thanh điều hướng ghim đáy luôn nằm sát đáy màn hình, kể cả câu ngắn. */}
         <article
           key={`${q.id}-${shake}`}
           ref={article}
-          className={`scroll-mt-20 ${fs ? (isExam ? "min-h-[28rem] p-4 sm:min-h-[41rem] sm:p-6" : "min-h-[22rem] p-4 sm:min-h-[45rem] sm:p-6") : "card"} flex flex-col gap-4 ${shake && reveal && !right && mode === "ueben" ? "shake" : ""}`}
+          className={`scroll-mt-20 ${fs ? (isExam ? "min-h-[calc(100dvh-5rem)] p-4 sm:min-h-[41rem] sm:p-6" : "min-h-[calc(100dvh-5rem)] p-4 sm:min-h-[45rem] sm:p-6") : "card"} flex flex-col gap-4 ${shake && reveal && !right && mode === "ueben" ? "shake" : ""}`}
         >
           <div
             className={`flex flex-wrap items-center gap-2 text-xs font-bold ${fs ? "sim-head -mx-4 -mt-4 rounded-t-[calc(var(--radius-lg)-1px)] px-4 py-2 sm:-mx-6 sm:-mt-6 sm:px-6" : "text-muted"}`}
