@@ -41,7 +41,7 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
         tier: "law",
       },
     ],
-    relatedGuides: ["handy-internetvertrag", "haftpflichtversicherung"],
+    relatedGuides: ["handy-internetvertrag", "strom-gas-vertrag", "haftpflichtversicherung"],
     vocab: [
       { term: "Vertragsnummer", article: "die", meaning: "mã số hợp đồng" },
       { term: "Kundennummer", article: "die", meaning: "mã khách hàng" },
@@ -536,7 +536,7 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
         tier: "trusted",
       },
     ],
-    relatedGuides: ["inkasso-mahnbescheid", "nebenkostenabrechnung"],
+    relatedGuides: ["inkasso-mahnbescheid", "strom-gas-vertrag", "nebenkostenabrechnung"],
     vocab: [
       { term: "Ratenzahlung", article: "die", meaning: "việc trả góp theo kỳ" },
       { term: "Rechnungsnummer", article: "die", meaning: "số hoá đơn" },
@@ -798,7 +798,7 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
         tier: "law",
       },
     ],
-    relatedGuides: ["anmeldung", "krankenversicherung", "basiskonto-sperrkonto"],
+    relatedGuides: ["anmeldung", "strom-gas-vertrag", "krankenversicherung", "basiskonto-sperrkonto"],
     vocab: [
       { term: "Adressänderung", article: "die", meaning: "sự thay đổi địa chỉ" },
       { term: "Anschrift", article: "die", meaning: "địa chỉ bưu chính" },

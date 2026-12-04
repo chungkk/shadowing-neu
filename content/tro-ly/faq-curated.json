@@ -3439,5 +3439,235 @@
       "semesterticket"
     ],
     "checked": "2026-10-22"
+  },
+  {
+    "id": "nhao-nam-moc-giam-tien-thue",
+    "category": "doi-song-nha-o",
+    "topic": "nha-o",
+    "articleId": "mietrecht-maengel-auszug",
+    "question": {
+      "vi": "Căn hộ thuê bị nấm mốc (Schimmel) hoặc hỏng sưởi thì báo chủ nhà và giảm tiền thuê (Mietminderung) thế nào cho an toàn?",
+      "en": "My rented flat has mould (Schimmel) or broken heating. How do I report it and reduce the rent (Mietminderung) safely?",
+      "de": "Schimmel oder kaputte Heizung in der Mietwohnung: Wie melde ich den Mangel und mindere die Miete sicher?"
+    },
+    "answer": {
+      "vi": "Chụp ảnh bằng chứng và gửi ngay văn bản báo hư hỏng (Mängelanzeige) cho chủ nhà kèm hạn khắc phục hợp lý (§ 536c Abs. 1 BGB). Quyền giảm tiền thuê (Mietminderung) phát sinh theo luật (§ 536 Abs. 1 BGB), nhưng đừng tự ý trừ quá cao kẻo nợ dồn 2 tháng tiền thuê sẽ bị chủ nhà chấm dứt hợp đồng ngay (§ 543 Abs. 2 Nr. 3 BGB). Cách an toàn nhất là chuyển đủ tiền kèm ghi chú 'Zahlung unter Vorbehalt' và hỏi Mieterverein hoặc luật sư trước khi khấu trừ.",
+      "en": "Document the defect with photos and send a written defect notice (Mängelanzeige) to your landlord immediately with a reasonable deadline (§ 536c Abs. 1 BGB). While rent reduction (Mietminderung) applies by law (§ 536 Abs. 1 BGB), deducting too much can create arrears of 2 months' rent and risk immediate termination (§ 543 Abs. 2 Nr. 3 BGB). The safest approach is paying in full with the note 'Zahlung unter Vorbehalt' and checking the safe percentage with a Mieterverein or lawyer.",
+      "de": "Dokumentieren Sie den Schaden mit Fotos und schicken Sie dem Vermieter sofort eine schriftliche Mängelanzeige mit angemessener Frist (§ 536c Abs. 1 BGB). Die Mietminderung gilt zwar kraft Gesetzes (§ 536 Abs. 1 BGB), eine zu hohe Kürzung kann aber bei 2 Monatsmieten Rückstand zur fristlosen Kündigung führen (§ 543 Abs. 2 Nr. 3 BGB). Sicherer ist die Zahlung unter Vorbehalt und eine Prüfung durch Mieterverein oder Anwalt."
+    },
+    "laws": [
+      "§ 535 Abs. 1 BGB",
+      "§ 536 Abs. 1 BGB",
+      "§ 536c Abs. 1 BGB"
+    ],
+    "sources": [
+      {
+        "title": "§ 536 BGB – Mietminderung bei Sach- und Rechtsmängeln",
+        "url": "https://www.gesetze-im-internet.de/bgb/__536.html",
+        "tier": "law"
+      },
+      {
+        "title": "§ 536c BGB – Mängelanzeige durch den Mieter",
+        "url": "https://www.gesetze-im-internet.de/bgb/__536c.html",
+        "tier": "law"
+      }
+    ],
+    "keywords": [
+      "schimmel",
+      "nấm mốc",
+      "nam moc",
+      "mietminderung",
+      "giảm tiền thuê",
+      "giam tien thue",
+      "hỏng sưởi",
+      "mängelanzeige",
+      "zahlung unter vorbehalt"
+    ],
+    "checked": "2026-12-04"
+  },
+  {
+    "id": "nhao-son-sua-khi-tra-nha",
+    "category": "doi-song-nha-o",
+    "topic": "nha-o",
+    "articleId": "mietrecht-maengel-auszug",
+    "question": {
+      "vi": "Khi dọn ra khỏi nhà thuê ở Đức có bắt buộc phải sơn lại toàn bộ căn hộ (Schönheitsreparaturen) không?",
+      "en": "Do I always have to repaint the entire flat (Schönheitsreparaturen) when moving out in Germany?",
+      "de": "Muss ich beim Auszug in Deutschland immer die ganze Wohnung streichen (Schönheitsreparaturen)?"
+    },
+    "answer": {
+      "vi": "Không phải lúc nào cũng bắt buộc. Theo § 307 BGB và án lệ Tòa án Liên bang Đức (BGH), điều khoản bắt người thuê sơn lại là vô hiệu nếu lúc dọn vào bạn nhận căn hộ chưa sơn mới (unrenoviert) mà không có bù đắp thỏa đáng, hoặc hợp đồng ép sơn theo lịch cứng nhắc bất kể tình trạng tường (starre Fristen). Khi điều khoản vô hiệu, bạn chỉ cần bàn giao căn hộ sạch sẽ (besenrein), lập biên bản bàn giao (Übergabeprotokoll) và nhận lại tiền cọc kèm lãi suất (§ 551 Abs. 3 BGB) sau thời gian kiểm tra hợp lý (thường 3–6 tháng).",
+      "en": "Not always. Under § 307 BGB and Federal Court of Justice (BGH) case law, repainting clauses are invalid if you moved into an unrenovated flat without fair compensation or if the contract imposes rigid schedules regardless of wear (starre Fristen). If invalid, you only need to hand over the flat broom-clean (besenrein), sign a handover protocol (Übergabeprotokoll), and receive your deposit plus interest (§ 551 Abs. 3 BGB) after a reasonable check period (usually 3–6 months).",
+      "de": "Nicht immer. Nach § 307 BGB und BGH-Rechtsprechung sind Klauseln zu Schönheitsreparaturen unwirksam, wenn die Wohnung unrenoviert ohne angemessenen Ausgleich übergeben wurde oder starre Fristen vorgeschrieben sind. Ist die Klausel unwirksam, reicht die besenreine Übergabe mit Übergabeprotokoll; die Kaution samt Zinsen (§ 551 Abs. 3 BGB) muss nach einer angemessenen Prüfungsfrist (meist 3–6 Monate) zurückgezahlt werden."
+    },
+    "laws": [
+      "§ 307 Abs. 1 BGB",
+      "§ 551 Abs. 3 BGB"
+    ],
+    "sources": [
+      {
+        "title": "§ 307 BGB – Inhaltskontrolle (AGB)",
+        "url": "https://www.gesetze-im-internet.de/bgb/__307.html",
+        "tier": "law"
+      },
+      {
+        "title": "§ 551 BGB – Begrenzung und Anlage von Mietsicherheiten",
+        "url": "https://www.gesetze-im-internet.de/bgb/__551.html",
+        "tier": "law"
+      }
+    ],
+    "keywords": [
+      "schönheitsreparaturen",
+      "sơn sửa",
+      "son sua",
+      "trả nhà",
+      "tra nha",
+      "besenrein",
+      "mietkaution",
+      "lấy lại tiền cọc",
+      "übergabeprotokoll"
+    ],
+    "checked": "2026-12-04"
+  },
+  {
+    "id": "tien-hop-dong-dien-gas",
+    "category": "doi-song-nha-o",
+    "topic": "hop-dong",
+    "articleId": "strom-gas-vertrag",
+    "question": {
+      "vi": "Mới dọn vào căn hộ ở Đức cần đăng ký điện, gas thế nào để tránh gói mặc định (Grundversorgung) đắt đỏ?",
+      "en": "How should I register electricity and gas when moving into a German flat to avoid expensive default tariffs (Grundversorgung)?",
+      "de": "Wie melde ich Strom und Gas beim Einzug in Deutschland an, um die teure Grundversorgung zu vermeiden?"
+    },
+    "answer": {
+      "vi": "Ngay ngày nhận chìa khóa, chụp ảnh chỉ số công tơ (Zählerstand), mã công tơ (Zählernummer) và xin mã điểm đo 11 số (MaLo-ID). Nếu chưa ký hợp đồng riêng, bạn tự động vào gói cơ bản Grundversorgung (§ 36 EnWG) — đắt hơn nhưng hủy được với báo trước chỉ 2 tuần (§ 20 Abs. 1 StromGVV). Từ tháng 06/2025 theo quy định chuyển đổi điện 24 giờ (§ 20a EnWG), không còn đăng ký lùi ngày điện, nên hãy đăng ký sớm gói tự chọn (Sondertarif) cam kết 12 tháng, có bảo đảm giá và tránh trả trước một cục (Vorkasse).",
+      "en": "On key handover day, photograph the meter reading (Zählerstand), meter number (Zählernummer), and note the 11-digit MaLo-ID. Without a separate contract, you automatically enter the local Grundversorgung (§ 36 EnWG) — pricier, but cancellable with just 2 weeks' notice (§ 20 Abs. 1 StromGVV). Since June 2025 (§ 20a EnWG 24-hour switching), backdated electricity registration is no longer possible, so sign up early for a 12-month Sondertarif with price guarantee and avoid advance lump-sum payments (Vorkasse).",
+      "de": "Fotografieren Sie am Übergabetag Zählerstand und Zählernummer und notieren Sie die 11-stellige MaLo-ID. Ohne eigenen Vertrag landen Sie automatisch in der Grundversorgung (§ 36 EnWG) — meist teurer, aber mit 2 Wochen Frist kündbar (§ 20 Abs. 1 StromGVV). Seit Juni 2025 (§ 20a EnWG, 24h-Lieferantenwechsel) sind rückwirkende Stromanmeldungen nicht mehr möglich; schließen Sie daher frühzeitig einen Sondertarif (ideal 12 Monate, Preisgarantie, keine Vorkasse) ab."
+    },
+    "laws": [
+      "§ 20a EnWG",
+      "§ 36 Abs. 1 EnWG",
+      "§ 41 Abs. 5 EnWG",
+      "§ 20 Abs. 1 StromGVV"
+    ],
+    "sources": [
+      {
+        "title": "§ 36 EnWG – Grundversorgungspflicht",
+        "url": "https://www.gesetze-im-internet.de/enwg_2005/__36.html",
+        "tier": "law"
+      },
+      {
+        "title": "§ 20 StromGVV – Kündigung",
+        "url": "https://www.gesetze-im-internet.de/stromgvv/__20.html",
+        "tier": "law"
+      },
+      {
+        "title": "Bundesnetzagentur – Energieverträge",
+        "url": "https://www.bundesnetzagentur.de/DE/Vportal/Energie/Vertragsarten/start.html",
+        "tier": "official"
+      }
+    ],
+    "keywords": [
+      "strom",
+      "gas",
+      "điện gas",
+      "dien gas",
+      "grundversorgung",
+      "sondertarif",
+      "zählerstand",
+      "malo-id",
+      "đổi nhà cung cấp điện"
+    ],
+    "checked": "2026-12-04"
+  },
+  {
+    "id": "tien-tu-choi-thua-ke-no",
+    "category": "doi-song-nha-o",
+    "topic": "thoi-han",
+    "articleId": "fristen-uebersicht",
+    "question": {
+      "vi": "Người thân mất để lại nợ ở Đức: thời hạn từ chối thừa kế (Erbausschlagung) là bao lâu?",
+      "en": "A relative passed away leaving debts in Germany: how long do I have to renounce the inheritance (Erbausschlagung)?",
+      "de": "Ein Angehöriger hinterlässt Schulden in Deutschland: Wie lang ist die Frist für die Erbausschlagung?"
+    },
+    "answer": {
+      "vi": "Bạn chỉ có 6 tuần kể từ khi biết mình là người thừa kế để từ chối thừa kế (Erbausschlagung) theo § 1944 Abs. 1 BGB. Nếu người mất cư trú cuối cùng chỉ ở nước ngoài hoặc bạn đang ở nước ngoài vào lúc bắt đầu tính hạn thì thời hạn là 6 tháng (§ 1944 Abs. 3 BGB). Phải làm biên bản trực tiếp tại Tòa di sản (Nachlassgericht) hoặc qua công chứng viên (Notar, § 1945 BGB) — gửi thư thường không hợp lệ. Quá hạn không từ chối thì mặc nhiên gánh cả khoản nợ (§ 1943 BGB).",
+      "en": "You only have 6 weeks from learning that you are an heir to renounce the inheritance (Erbausschlagung) under § 1944 Abs. 1 BGB. If the deceased's last residence was exclusively abroad or you were abroad when the period began, the deadline extends to 6 months (§ 1944 Abs. 3 BGB). Renunciation must be declared in person at the probate court (Nachlassgericht) or via a notary (§ 1945 BGB) — a simple letter is invalid. Missing the deadline means automatically inheriting the debts (§ 1943 BGB).",
+      "de": "Die Ausschlagungsfrist beträgt nur 6 Wochen ab Kenntnis vom Anfall der Erbschaft (§ 1944 Abs. 1 BGB). Hatte der Erblasser seinen letzten Wohnsitz nur im Ausland oder befand sich der Erbe bei Fristbeginn im Ausland, beträgt sie 6 Monate (§ 1944 Abs. 3 BGB). Die Erklärung muss zur Niederschrift beim Nachlassgericht oder notariell beglaubigt erfolgen (§ 1945 BGB) — ein einfacher Brief reicht nicht. Wer die Frist versäumt, erbt auch die Schulden (§ 1943 BGB)."
+    },
+    "laws": [
+      "§ 1943 BGB",
+      "§ 1944 Abs. 1, 3 BGB",
+      "§ 1945 Abs. 1 BGB"
+    ],
+    "sources": [
+      {
+        "title": "§ 1944 BGB – Ausschlagungsfrist",
+        "url": "https://www.gesetze-im-internet.de/bgb/__1944.html",
+        "tier": "law"
+      },
+      {
+        "title": "§ 1945 BGB – Form der Ausschlagung",
+        "url": "https://www.gesetze-im-internet.de/bgb/__1945.html",
+        "tier": "law"
+      }
+    ],
+    "keywords": [
+      "erbausschlagung",
+      "thừa kế",
+      "thua ke",
+      "từ chối thừa kế",
+      "nachlassgericht",
+      "nợ thừa kế"
+    ],
+    "checked": "2026-12-04"
+  },
+  {
+    "id": "arbeit-dang-ky-tu-kinh-doanh",
+    "category": "lao-dong-tai-chinh",
+    "topic": "thue-kinh-doanh",
+    "articleId": "fristen-uebersicht",
+    "question": {
+      "vi": "Mở kinh doanh nhỏ (Gewerbe) hoặc làm nghề tự do (Freiberufler) ở Đức cần khai báo trong thời hạn nào?",
+      "en": "What are the registration deadlines when starting a small business (Gewerbe) or freelancing (Freiberufler) in Germany?",
+      "de": "Welche Meldefristen gelten beim Start eines Gewerbes oder einer freiberuflichen Tätigkeit in Deutschland?"
+    },
+    "answer": {
+      "vi": "Với hoạt động kinh doanh thương mại/dịch vụ, bạn phải đăng ký Gewerbeanmeldung tại Gewerbeamt ngay khi bắt đầu (§ 14 Abs. 1 GewO) — nhớ kiểm tra thẻ cư trú có cho phép tự kinh doanh (Selbstständigkeit) trước khi mở. Cả Gewerbe lẫn nghề tự do (Freiberufler) đều phải nộp tờ khai đăng ký thuế (Fragebogen zur steuerlichen Erfassung) điện tử qua ELSTER cho Finanzamt trong vòng 1 tháng kể từ ngày bắt đầu hoạt động (§ 138 Abs. 1b, 4 AO). Nếu phải kê khai thuế GTGT tạm tính (Umsatzsteuer-Voranmeldung), hạn nộp là ngày 10 sau khi hết tháng/quý (§ 18 Abs. 1 UStG).",
+      "en": "For commercial or service businesses, you must file a Gewerbeanmeldung at the Gewerbeamt upon starting (§ 14 Abs. 1 GewO) — check first whether your residence permit allows self-employment (Selbstständigkeit). Both Gewerbe and freelancers (Freiberufler) must submit the tax registration questionnaire (Fragebogen zur steuerlichen Erfassung) electronically via ELSTER to the Finanzamt within 1 month of starting (§ 138 Abs. 1b, 4 AO). Where advance VAT returns (Umsatzsteuer-Voranmeldung) apply, they are due by the 10th day after the end of the period (§ 18 Abs. 1 UStG).",
+      "de": "Ein Gewerbe muss bei Beginn der Tätigkeit beim Gewerbeamt angemeldet werden (§ 14 Abs. 1 GewO) — prüfen Sie vorher, ob Ihr Aufenthaltstitel eine Selbstständigkeit erlaubt. Sowohl Gewerbetreibende als auch Freiberufler müssen den Fragebogen zur steuerlichen Erfassung innerhalb von 1 Monat nach Tätigkeitsbeginn elektronisch über ELSTER beim Finanzamt einreichen (§ 138 Abs. 1b, 4 AO). Umsatzsteuer-Voranmeldungen sind bis zum 10. Tag nach Ablauf des Voranmeldungszeitraums fällig (§ 18 Abs. 1 UStG)."
+    },
+    "laws": [
+      "§ 14 Abs. 1 GewO",
+      "§ 138 Abs. 1b, 4 AO",
+      "§ 18 Abs. 1 UStG"
+    ],
+    "sources": [
+      {
+        "title": "§ 14 GewO – Anzeigepflicht",
+        "url": "https://www.gesetze-im-internet.de/gewo/__14.html",
+        "tier": "law"
+      },
+      {
+        "title": "§ 138 AO – Anzeigen über die Erwerbstätigkeit",
+        "url": "https://www.gesetze-im-internet.de/ao_1977/__138.html",
+        "tier": "law"
+      },
+      {
+        "title": "§ 18 UStG – Besteuerungsverfahren",
+        "url": "https://www.gesetze-im-internet.de/ustg_1980/__18.html",
+        "tier": "law"
+      }
+    ],
+    "keywords": [
+      "gewerbeanmeldung",
+      "tự kinh doanh",
+      "tu kinh doanh",
+      "freiberufler",
+      "kleingewerbe",
+      "fragebogen zur steuerlichen erfassung",
+      "umsatzsteuer-voranmeldung"
+    ],
+    "checked": "2026-12-04"
   }
 ]

@@ -52,7 +52,7 @@ export const HOUSING_TEMPLATES: LetterTemplateDefinition[] = [
         tier: "law",
       },
     ],
-    relatedGuides: ["wohnung", "abmeldung-beitragserstattung"],
+    relatedGuides: ["mietrecht-maengel-auszug", "wohnung", "abmeldung-beitragserstattung"],
     vocab: [
       { term: "Mietvertrag", article: "der", meaning: "hợp đồng thuê nhà" },
       { term: "Kündigungsfrist", article: "die", meaning: "thời hạn báo trước khi huỷ hợp đồng" },
@@ -186,7 +186,7 @@ export const HOUSING_TEMPLATES: LetterTemplateDefinition[] = [
         tier: "law",
       },
     ],
-    relatedGuides: ["wohnung"],
+    relatedGuides: ["mietrecht-maengel-auszug", "wohnung"],
     vocab: [
       { term: "Mängelanzeige", article: "die", meaning: "thông báo hư hỏng" },
       { term: "Mängelbeseitigung", article: "die", meaning: "việc khắc phục hư hỏng" },
@@ -307,7 +307,7 @@ export const HOUSING_TEMPLATES: LetterTemplateDefinition[] = [
         tier: "law",
       },
     ],
-    relatedGuides: ["wohnung", "abmeldung-beitragserstattung"],
+    relatedGuides: ["mietrecht-maengel-auszug", "wohnung", "abmeldung-beitragserstattung"],
     vocab: [
       { term: "Mietkaution", article: "die", meaning: "tiền đặt cọc thuê nhà" },
       { term: "Rückzahlung", article: "die", meaning: "sự hoàn trả tiền" },
@@ -707,7 +707,7 @@ export const HOUSING_TEMPLATES: LetterTemplateDefinition[] = [
         tier: "official",
       },
     ],
-    relatedGuides: ["wohnung", "reisen-ausland"],
+    relatedGuides: ["mietrecht-maengel-auszug", "wohnung", "reisen-ausland"],
     vocab: [
       { term: "Untervermietung", article: "die", meaning: "việc cho thuê lại nhà/phòng" },
       { term: "Untermieter", article: "der", meaning: "người thuê lại" },

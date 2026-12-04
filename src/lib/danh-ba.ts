@@ -120,8 +120,35 @@ function db(): DatabaseSync {
     d.exec("CREATE INDEX IF NOT EXISTS dir_providers_owner ON dir_providers (owner_user_id) WHERE owner_user_id IS NOT NULL");
     if (!has("dir_requests").has("user_id")) d.exec("ALTER TABLE dir_requests ADD COLUMN user_id INTEGER");
     g.__dirSchema = true;
+    seedOpenStreetMapIfNeeded(d);
   }
   return d;
+}
+
+/** Tự động nạp dữ liệu mở OpenStreetMap (ODbL 1.0) lần đầu nếu chưa có bản ghi OSM nào trong DB */
+function seedOpenStreetMapIfNeeded(d: DatabaseSync) {
+  try {
+    const existing = (d.prepare("SELECT COUNT(*) AS n FROM dir_providers WHERE source_name = 'OpenStreetMap'").get() as { n: number }).n;
+    if (existing > 0) return;
+    const seedPath = path.join(process.cwd(), "content", "danh-ba", "osm-seed.json");
+    if (!fs.existsSync(seedPath)) return;
+    const data = JSON.parse(fs.readFileSync(seedPath, "utf8")) as {
+      source?: { name?: string; url?: string; license?: string };
+      items?: Record<string, unknown>[];
+    };
+    const src = data.source;
+    if (!src?.name || !src?.license || !Array.isArray(data.items) || data.items.length === 0) return;
+    const rows: ImportRow[] = data.items.map((it) => ({
+      ...(it as unknown as ImportRow),
+      sourceRef: String(it.sourceRef ?? ""),
+      sourceName: src.name!,
+      sourceLicense: src.license!,
+      sourceUrl: typeof it.sourceUrl === "string" ? it.sourceUrl : (src.url ?? ""),
+    }));
+    importProviders(rows, "published");
+  } catch {
+    // Bỏ qua nếu không đọc được file seed (không chặn trang Danh bạ)
+  }
 }
 
 // ---- Toạ độ: mã bưu chính / tên nơi → lat, lon (GeoNames CC BY 4.0) ----

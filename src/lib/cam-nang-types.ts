@@ -66,7 +66,7 @@ export const CAM_NANG_CATEGORIES: readonly CamNangCategory[] = [
     order: 5,
     title: "Nhà ở, Bằng lái & Đời sống",
     germanTitle: "Wohnen, Konto, Führerschein & Alltag",
-    description: "Tìm nhà thuê, quyết toán Nebenkosten, phí truyền hình, mở tài khoản, SCHUFA, hợp đồng mạng, đổi bằng lái và xử lý Inkasso.",
+    description: "Tìm nhà thuê, xử lý hư hỏng & trả nhà, Nebenkosten, hợp đồng điện/gas, phí truyền hình, tài khoản ngân hàng, SCHUFA, hợp đồng mạng và đổi bằng lái.",
     seoTitle: "Nhà ở, Bằng lái & Đời sống tại Đức – Cẩm nang",
     seoDescription: "Cẩm nang sinh sống tại Đức: tìm nhà tránh lừa đảo, kiểm tra Nebenkosten, phí ARD ZDF, mở tài khoản, SCHUFA, hủy hợp đồng mạng, đổi bằng lái Việt Nam sang Đức.",
     intro:
@@ -109,9 +109,11 @@ export const CAM_NANG_ARTICLE_ORDER: readonly string[] = [
   "zahnarzt-bonusheft",
   "notruf-nummern",
   "haftpflichtversicherung",
-  // 5. Nhà ở, Bằng lái & Đời sống (10): Nhà ở & Sinh hoạt → Ngân hàng, Tín dụng & Viễn thông → Bằng lái → Đòi nợ → Tổng hợp thời hạn
+  // 5. Nhà ở, Bằng lái & Đời sống (12): Nhà ở & Sinh hoạt → Điện/Gas → Ngân hàng, Tín dụng & Viễn thông → Bằng lái → Đòi nợ → Tổng hợp thời hạn
   "wohnung",
+  "mietrecht-maengel-auszug",
   "nebenkostenabrechnung",
+  "strom-gas-vertrag",
   "rundfunkbeitrag",
   "muell",
   "basiskonto-sperrkonto",

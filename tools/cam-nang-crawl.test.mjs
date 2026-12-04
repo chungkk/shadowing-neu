@@ -20,6 +20,7 @@ import { MAU_THU_TEMPLATE_ORDER, mauThuTemplateOrder } from "../src/lib/mau-thu/
 const ROOT = process.cwd();
 const ARTICLES_DIR = path.join(ROOT, "content", "tro-ly", "articles");
 const CURATED_FAQ_PATH = path.join(ROOT, "content", "tro-ly", "faq-curated.json");
+const OSM_SEED_PATH = path.join(ROOT, "content", "danh-ba", "osm-seed.json");
 const MAU_THU_DIR = path.join(ROOT, "src", "lib", "mau-thu");
 
 function parseFrontmatter(md) {
@@ -62,9 +63,11 @@ function loadTemplateSlugs() {
   return slugs;
 }
 
-test("all 36 cam-nang guide articles parse cleanly with valid single-line JSON sources", () => {
+test("all 38 cam-nang guide articles parse cleanly with valid single-line JSON sources", () => {
   const articles = loadReviewedArticles();
-  assert.equal(articles.size, 36, "Expected all 36 reviewed cam-nang articles to parse");
+  assert.equal(articles.size, 38, "Expected all 38 reviewed cam-nang articles to parse");
+  assert.ok(articles.has("mietrecht-maengel-auszug"), "Expected mietrecht-maengel-auszug article");
+  assert.ok(articles.has("strom-gas-vertrag"), "Expected strom-gas-vertrag article");
   for (const [id, meta] of articles) {
     assert.ok(Array.isArray(meta.sources) && meta.sources.length > 0, `Article ${id} should have parsed sources array`);
     for (const src of meta.sources) {
@@ -99,7 +102,7 @@ test("newcomer checklist has 4 phases, 14 tasks in VI/EN/DE, 5 reminders, 30 sou
   }
 });
 
-test("curated FAQs JSON has all 67 trilingual items with valid categories, articleIds, laws and sources", () => {
+test("curated FAQs JSON has all 72 trilingual items with valid categories, articleIds, laws and sources", () => {
   const articles = loadReviewedArticles();
   const validCategories = new Set([
     "cu-tru",
@@ -109,7 +112,7 @@ test("curated FAQs JSON has all 67 trilingual items with valid categories, artic
     "doi-song-nha-o",
   ]);
   const curated = JSON.parse(fs.readFileSync(CURATED_FAQ_PATH, "utf8"));
-  assert.equal(curated.length, 67, "Expected all 67 curated FAQs");
+  assert.equal(curated.length, 72, "Expected all 72 curated FAQs");
 
   const seenIds = new Set();
   for (const f of curated) {
@@ -126,6 +129,10 @@ test("curated FAQs JSON has all 67 trilingual items with valid categories, artic
   assert.ok(seenIds.has("papiere-reisepass-verloren"));
   assert.ok(seenIds.has("papiere-kind-geboren"));
   assert.ok(seenIds.has("leben-deutschlandticket-kuendigen"));
+  assert.ok(seenIds.has("nhao-nam-moc-giam-tien-thue"));
+  assert.ok(seenIds.has("tien-hop-dong-dien-gas"));
+  assert.ok(seenIds.has("tien-tu-choi-thua-ke-no"));
+  assert.ok(seenIds.has("arbeit-dang-ky-tu-kinh-doanh"));
 });
 
 test("law updates have valid ISO dates and valid articleIds", () => {
@@ -138,11 +145,11 @@ test("law updates have valid ISO dates and valid articleIds", () => {
   }
 });
 
-test("CAM_NANG_ARTICLE_ORDER covers all 36 reviewed articles in lifecycle order without duplicates", () => {
+test("CAM_NANG_ARTICLE_ORDER covers all 38 reviewed articles in lifecycle order without duplicates", () => {
   const articles = loadReviewedArticles();
   const orderSet = new Set(CAM_NANG_ARTICLE_ORDER);
   assert.equal(orderSet.size, CAM_NANG_ARTICLE_ORDER.length, "Duplicate ID in CAM_NANG_ARTICLE_ORDER");
-  assert.equal(CAM_NANG_ARTICLE_ORDER.length, articles.size, "Expected 1-to-1 match with 36 reviewed articles");
+  assert.equal(CAM_NANG_ARTICLE_ORDER.length, articles.size, "Expected 1-to-1 match with 38 reviewed articles");
   for (const id of articles.keys()) {
     assert.ok(orderSet.has(id), `Article ${id} is missing from CAM_NANG_ARTICLE_ORDER`);
   }
@@ -165,7 +172,34 @@ test("CAM_NANG_ARTICLE_ORDER covers all 36 reviewed articles in lifecycle order 
   assert.ok(camNangArticleOrder("arbeitsrechte-grundlagen") < camNangArticleOrder("lohn"));
   assert.ok(camNangArticleOrder("lohn") < camNangArticleOrder("kuendigung"));
   assert.ok(camNangArticleOrder("krankenversicherung") < camNangArticleOrder("arztbesuch"));
-  assert.ok(camNangArticleOrder("wohnung") < camNangArticleOrder("nebenkostenabrechnung"));
+  assert.ok(camNangArticleOrder("wohnung") < camNangArticleOrder("mietrecht-maengel-auszug"));
+  assert.ok(camNangArticleOrder("mietrecht-maengel-auszug") < camNangArticleOrder("nebenkostenabrechnung"));
+  assert.ok(camNangArticleOrder("nebenkostenabrechnung") < camNangArticleOrder("strom-gas-vertrag"));
+});
+
+test("OpenStreetMap seed file has valid ODbL 1.0 metadata and valid directory categories", () => {
+  const validDirCats = new Set([
+    "phap-luat-thue",
+    "bao-hiem-tai-chinh",
+    "dich-thuat",
+    "suc-khoe",
+    "hoc-tieng-nghe",
+    "o-to-lai-xe",
+    "nha-o",
+    "tho-xay-dung",
+    "hoi-doan-chua",
+    "cho-an-uong",
+    "dich-vu-khac",
+  ]);
+  const seed = JSON.parse(fs.readFileSync(OSM_SEED_PATH, "utf8"));
+  assert.equal(seed.source?.name, "OpenStreetMap");
+  assert.ok(String(seed.source?.license ?? "").includes("ODbL"), "Expected ODbL license attribution");
+  assert.ok(Array.isArray(seed.items) && seed.items.length >= 15, `Expected >= 15 OSM items, got ${seed.items?.length}`);
+  for (const it of seed.items) {
+    assert.match(it.sourceRef, /^(node|way|relation)\/\d+$/, `Invalid OSM sourceRef: ${it.sourceRef}`);
+    assert.ok(typeof it.name === "string" && it.name.trim().length > 0, `Empty name on ${it.sourceRef}`);
+    assert.ok(validDirCats.has(it.category), `Invalid DirCategoryId ${it.category} on ${it.sourceRef}`);
+  }
 });
 
 test("MAU_THU_TEMPLATE_ORDER covers all 38 templates in workflow order without duplicates", () => {

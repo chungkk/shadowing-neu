@@ -17,7 +17,7 @@ import { SITE_URL } from "@/lib/site";
 export const metadata: Metadata = pageMeta({
   title: "Cẩm nang cuộc sống & thủ tục tại Đức (Luật gốc)",
   description:
-    "Tổng hợp 36 bài hướng dẫn thủ tục tại Đức cho người Việt: cư trú, học nghề, đi làm, thuế, bảo hiểm y tế và nhà ở — kèm mẫu thư DIN 5008, trợ lý giấy tờ AI và trích dẫn luật gốc.",
+    "Tổng hợp 38 bài hướng dẫn thủ tục tại Đức cho người Việt: cư trú, học nghề, đi làm, thuế, bảo hiểm y tế, nhà ở và điện gas — kèm mẫu thư DIN 5008, trợ lý giấy tờ AI và trích dẫn luật gốc.",
   path: "/cam-nang",
   image: CAM_NANG_OG_IMAGE,
 });
