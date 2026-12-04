@@ -392,9 +392,15 @@ async function fromYtdlp(videoId: string): Promise<Source> {
 export async function getYouTubeTranscript(
   videoId: string,
   lang?: string,
-  { whisper = false, quotaKey, maxSeconds }: { whisper?: boolean; quotaKey?: string; maxSeconds?: number } = {},
+  {
+    whisper = false,
+    quotaKey,
+    maxSeconds,
+    background = false,
+  }: { whisper?: boolean; quotaKey?: string; maxSeconds?: number; background?: boolean } = {},
 ): Promise<Transcript> {
-  await connection(); // luôn chạy lúc request (đọc cache có hạn dùng Date.now())
+  // luôn chạy lúc request (đọc cache có hạn dùng Date.now()). background: gọi từ việc chạy nền (tự đăng bài) — không có request
+  if (!background) await connection();
   // "ytp:" — bản có thêm dấu câu cho phụ đề tự động (đổi tiền tố để không dùng lại cache cũ chưa có dấu câu)
   const cacheKey = `ytp:${videoId}:${lang || "default"}`;
   const cached = germanOnly(getCached<Transcript>(cacheKey));
@@ -549,8 +555,8 @@ async function fetchTranscript(
 }
 
 /** Phụ đề đã lưu (không gọi YouTube) */
-export async function getSavedTranscript(videoId: string): Promise<Transcript | null> {
-  await connection();
+export async function getSavedTranscript(videoId: string, { background = false } = {}): Promise<Transcript | null> {
+  if (!background) await connection();
   return (
     germanOnly(getCached<Transcript>(`ytp:${videoId}:default`)) ??
     germanOnly(getCached<Transcript>(`yt:${videoId}:${defaultWhisper()}`)) ??

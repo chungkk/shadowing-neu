@@ -1,8 +1,8 @@
 import { getCurrentUser } from "@/lib/auth";
-import { createLesson, LEVELS, listChannels, listLessons, type Level } from "@/lib/db";
-import { extractVideoId, getSavedTranscript, getYouTubeTranscript } from "@/lib/youtube";
+import { LEVELS, listChannels, listLessons, type Level } from "@/lib/db";
+import { extractVideoId } from "@/lib/youtube";
 import { apiAdmin, body, fail, str } from "@/lib/api";
-import { prewarmPhrases } from "@/lib/phrases";
+import { createLessonFromVideo } from "@/lib/lesson-from-video";
 import { lessonsFor, lockInfo } from "@/lib/access";
 import { fillLessonChannels } from "@/lib/channels";
 
@@ -46,25 +46,19 @@ export async function POST(req: Request) {
   const existing = listLessons({ includeDrafts: true }).find((l) => l.videoId === videoId);
   if (existing) return Response.json({ error: `Video này đã có bài “${existing.title}”`, id: existing.id }, { status: 409 });
 
-  let segments = (await getSavedTranscript(videoId))?.segments;
-  if (!segments?.length) {
-    try {
-      segments = (await getYouTubeTranscript(videoId, undefined, { whisper: true })).segments;
-    } catch (e) {
-      return fail((e as Error).message, 502);
-    }
+  let id: number;
+  try {
+    id = await createLessonFromVideo({
+      videoId,
+      title,
+      level,
+      description: str(b.description).trim().slice(0, 2000),
+      published: b.published !== false,
+      dictation: b.dictation !== false, // mặc định bật, chỉ tắt khi gửi false
+      whisper: true,
+    });
+  } catch (e) {
+    return fail((e as Error).message, 502);
   }
-  if (!segments.length) return fail("Video không có phụ đề");
-
-  const id = createLesson({
-    title,
-    videoId,
-    description: str(b.description).trim().slice(0, 2000),
-    level,
-    published: b.published !== false,
-    dictation: b.dictation !== false, // mặc định bật, chỉ tắt khi gửi false
-    segments,
-  });
-  prewarmPhrases(segments); // phân tích sẵn cụm từ → mở bài là có tô sáng ngay
   return Response.json({ id }, { status: 201 });
 }

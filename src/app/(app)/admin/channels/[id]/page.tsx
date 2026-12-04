@@ -1,11 +1,13 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CircleCheck, ExternalLink, Tv } from "lucide-react";
+import { ArrowLeft, CircleCheck, ExternalLink, RefreshCw, Tv } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
-import { getChannel, LEVELS, lessonsByVideoIds, saveChannel } from "@/lib/db";
+import { getChannel, LEVELS, lessonsByVideoIds, recentAutoPosts, saveChannel, type AutoPostStatus } from "@/lib/db";
 import { channelIdVideosUrl, ytdlpChannel } from "@/lib/ytdlp";
-import { refreshChannelVideos, removeChannel } from "../../actions";
+import { checkAutoPostNow, refreshChannelVideos, removeChannel, saveAutoPost } from "../../actions";
+import AutoPostForm from "./AutoPostForm";
+import SectionCard from "../../_components/SectionCard";
 import QuickAdd from "./QuickAdd";
 import RefreshButton from "./RefreshButton";
 import DeleteButton from "../../DeleteButton";
@@ -25,6 +27,79 @@ const fmtDuration = (s: number | null) => {
 };
 
 type VideoFilter = "all" | "todo" | "done";
+
+const STATUS: Record<AutoPostStatus, { label: string; cls: string }> = {
+  posted: { label: "Đã đăng", cls: "badge-ok" },
+  pending: { label: "Đang chờ", cls: "badge-gold" },
+  skipped: { label: "Bỏ qua", cls: "badge-muted" },
+  failed: { label: "Lỗi", cls: "badge-red" },
+  baseline: { label: "Có sẵn", cls: "badge-muted" },
+};
+
+const fmtTime = (ms: number) =>
+  new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" }).format(ms);
+
+/** Thẻ "Tự động đăng bài": cài đặt + lần kiểm tra gần nhất + nhật ký video tự đăng */
+async function AutoPost({ params }: PageProps<"/admin/channels/[id]">) {
+  await requireAdmin();
+  const channel = getChannel(Number((await params).id));
+  if (!channel) notFound();
+  const log = recentAutoPosts(channel.id);
+  const { auto } = channel;
+  return (
+    <SectionCard
+      title="Tự động đăng bài"
+      description="Hệ thống kiểm tra kênh mỗi 30 phút. Video đã có trên kênh lúc bật được giữ nguyên — chỉ video đăng SAU đó mới tự thành bài học."
+      aside={
+        auto.enabled ? (
+          <form action={checkAutoPostNow.bind(null, channel.id)}>
+            <button type="submit" className={buttonVariants({ size: "sm" })} title="Kiểm tra video mới của kênh ngay bây giờ">
+              <RefreshCw className="size-3.5" aria-hidden /> Kiểm tra ngay
+            </button>
+          </form>
+        ) : undefined
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <AutoPostForm key={`${auto.enabled}`} config={auto} levels={LEVELS} action={saveAutoPost.bind(null, channel.id)} />
+        {auto.enabled && (
+          <div className="flex flex-col gap-2 border-t border-line pt-3 text-sm">
+            <p className="text-xs text-muted">
+              {channel.autoCheckedAt ? `Kiểm tra lần cuối: ${fmtTime(channel.autoCheckedAt)}` : "Chưa kiểm tra lần nào — sẽ chạy trong ít phút."}
+              {channel.autoBaselineAt ? ` · Bắt đầu theo dõi từ ${fmtTime(channel.autoBaselineAt)}` : ""}
+            </p>
+            {channel.autoError && (
+              <p role="alert" className="alert alert-err text-xs">
+                {channel.autoError}
+              </p>
+            )}
+            {log.length ? (
+              <ul className="flex flex-col divide-y divide-line">
+                {log.map((v) => (
+                  <li key={v.videoId} className="flex items-center gap-2 py-1.5">
+                    <span className={`badge ${STATUS[v.status].cls} shrink-0`}>{STATUS[v.status].label}</span>
+                    <a href={`https://www.youtube.com/watch?v=${v.videoId}`} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate hover:underline" title={v.title}>
+                      {v.title}
+                    </a>
+                    {v.reason && <span className="hidden max-w-[40%] truncate text-xs text-muted md:inline" title={v.reason}>{v.reason}</span>}
+                    {v.lessonId && (
+                      <Link href={`/admin/${v.lessonId}`} className="shrink-0 text-xs font-semibold text-link hover:underline">
+                        Sửa bài
+                      </Link>
+                    )}
+                    <span className="shrink-0 font-mono text-xs text-muted tabular-nums">{fmtTime(v.updatedAt)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-muted">Chưa có video mới nào kể từ khi bật.</p>
+            )}
+          </div>
+        )}
+      </div>
+    </SectionCard>
+  );
+}
 
 async function Videos({ params, searchParams }: PageProps<"/admin/channels/[id]">) {
   await requireAdmin();
@@ -183,6 +258,9 @@ export default function ChannelPage(props: PageProps<"/admin/channels/[id]">) {
     <>
       <Suspense fallback={null}>
         <Header {...props} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <AutoPost {...props} />
       </Suspense>
       <Suspense fallback={<LessonGridSkeleton count={6} />}>
         <Videos {...props} />

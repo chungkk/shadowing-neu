@@ -294,7 +294,36 @@ function open() {
       avatar TEXT NOT NULL DEFAULT '',
       created_at INTEGER NOT NULL
     );
+    -- Tự động đăng bài: mỗi video mới của kênh bật tự đăng được ghi 1 dòng (đã đăng / bỏ qua / đang chờ phụ đề / lỗi)
+    CREATE TABLE IF NOT EXISTS auto_post_videos (
+      video_id TEXT PRIMARY KEY,
+      channel_id INTEGER NOT NULL, -- yt_channels.id
+      title TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL, -- 'baseline' (có sẵn lúc bật) | 'pending' | 'posted' | 'skipped' | 'failed'
+      lesson_id INTEGER,
+      reason TEXT NOT NULL DEFAULT '',
+      attempts INTEGER NOT NULL DEFAULT 0,
+      first_seen INTEGER NOT NULL, -- ms
+      updated_at INTEGER NOT NULL -- ms
+    );
+    CREATE INDEX IF NOT EXISTS auto_post_videos_channel ON auto_post_videos (channel_id, updated_at);
   `);
+  // Cấu hình tự động đăng bài theo từng kênh (trang admin kênh)
+  const chCols = db.prepare("PRAGMA table_info(yt_channels)").all() as { name: string }[];
+  if (!chCols.some((c) => c.name === "auto_post")) {
+    db.exec(`
+      ALTER TABLE yt_channels ADD COLUMN auto_post INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE yt_channels ADD COLUMN auto_level TEXT NOT NULL DEFAULT 'B1';
+      ALTER TABLE yt_channels ADD COLUMN auto_published INTEGER NOT NULL DEFAULT 1;
+      ALTER TABLE yt_channels ADD COLUMN auto_dictation INTEGER NOT NULL DEFAULT 1;
+      ALTER TABLE yt_channels ADD COLUMN auto_whisper INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE yt_channels ADD COLUMN auto_min_sec INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE yt_channels ADD COLUMN auto_max_sec INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE yt_channels ADD COLUMN auto_baseline_at INTEGER;
+      ALTER TABLE yt_channels ADD COLUMN auto_checked_at INTEGER;
+      ALTER TABLE yt_channels ADD COLUMN auto_error TEXT NOT NULL DEFAULT '';
+    `);
+  }
   // Phụ đề YouTube trước đây chỉ lưu 7 ngày → giờ lưu vĩnh viễn
   db.exec("UPDATE transcript_cache SET expires_at = NULL WHERE key LIKE 'ytp:%' AND expires_at IS NOT NULL");
   // Cột thời điểm lưu (cho trang admin "Phụ đề đã lưu")
@@ -627,9 +656,66 @@ export function setCached(key: string, data: unknown, ttlMs: number | null) {
 
 // ---- Kênh YouTube đã lưu (trang admin "Kênh") ----
 
-export type YtChannel = { id: number; channelId: string; title: string; handle: string; avatar: string; createdAt: number };
-type ChannelRow = { id: number; channel_id: string; title: string; handle: string; avatar: string; created_at: number };
-const toChannel = (r: ChannelRow): YtChannel => ({ id: r.id, channelId: r.channel_id, title: r.title, handle: r.handle, avatar: r.avatar, createdAt: r.created_at });
+/** Cấu hình tự động đăng video mới của kênh thành bài học (lib/auto-post.ts) */
+export type AutoPostConfig = {
+  enabled: boolean;
+  level: Level;
+  published: boolean; // false = lưu nháp để admin duyệt
+  dictation: boolean;
+  whisper: boolean; // video chưa có phụ đề tiếng Đức → tạo bằng Whisper (tốn phí) thay vì chờ phụ đề
+  minSec: number; // 0 = không giới hạn
+  maxSec: number; // 0 = không giới hạn
+};
+export type YtChannel = {
+  id: number;
+  channelId: string;
+  title: string;
+  handle: string;
+  avatar: string;
+  createdAt: number;
+  auto: AutoPostConfig;
+  autoBaselineAt: number | null; // lúc chốt danh sách video có sẵn (chỉ video đăng sau mới tự làm bài)
+  autoCheckedAt: number | null;
+  autoError: string;
+};
+type ChannelRow = {
+  id: number;
+  channel_id: string;
+  title: string;
+  handle: string;
+  avatar: string;
+  created_at: number;
+  auto_post: number;
+  auto_level: string;
+  auto_published: number;
+  auto_dictation: number;
+  auto_whisper: number;
+  auto_min_sec: number;
+  auto_max_sec: number;
+  auto_baseline_at: number | null;
+  auto_checked_at: number | null;
+  auto_error: string;
+};
+const toChannel = (r: ChannelRow): YtChannel => ({
+  id: r.id,
+  channelId: r.channel_id,
+  title: r.title,
+  handle: r.handle,
+  avatar: r.avatar,
+  createdAt: r.created_at,
+  auto: {
+    enabled: !!r.auto_post,
+    level: (LEVELS as readonly string[]).includes(r.auto_level) ? (r.auto_level as Level) : "B1",
+    published: !!r.auto_published,
+    dictation: !!r.auto_dictation,
+    whisper: !!r.auto_whisper,
+    minSec: r.auto_min_sec,
+    maxSec: r.auto_max_sec,
+  },
+  autoBaselineAt: r.auto_baseline_at,
+  autoCheckedAt: r.auto_checked_at,
+  autoError: r.auto_error,
+});
 
 export function listChannels(): YtChannel[] {
   return (conn().prepare("SELECT * FROM yt_channels ORDER BY title COLLATE NOCASE").all() as ChannelRow[]).map(toChannel);
@@ -651,7 +737,99 @@ export function saveChannel(c: { channelId: string; title: string; handle: strin
 }
 
 export function deleteChannel(id: number) {
-  conn().prepare("DELETE FROM yt_channels WHERE id = ?").run(id);
+  const db = conn();
+  db.prepare("DELETE FROM yt_channels WHERE id = ?").run(id);
+  db.prepare("DELETE FROM auto_post_videos WHERE channel_id = ?").run(id);
+}
+
+/** Lưu cấu hình tự đăng. Bật lại từ trạng thái tắt → chốt lại mốc: video đã có lúc bật không bị đăng hàng loạt */
+export function setChannelAutoPost(id: number, c: AutoPostConfig) {
+  const db = conn();
+  const was = db.prepare("SELECT auto_post FROM yt_channels WHERE id = ?").get(id) as { auto_post: number } | undefined;
+  if (!was) return;
+  db.prepare(
+    `UPDATE yt_channels SET auto_post = ?, auto_level = ?, auto_published = ?, auto_dictation = ?, auto_whisper = ?, auto_min_sec = ?, auto_max_sec = ?,
+       auto_baseline_at = CASE WHEN ? = 1 AND auto_post = 0 THEN NULL ELSE auto_baseline_at END, auto_error = CASE WHEN ? = 1 THEN auto_error ELSE '' END
+     WHERE id = ?`,
+  ).run(c.enabled ? 1 : 0, c.level, c.published ? 1 : 0, c.dictation ? 1 : 0, c.whisper ? 1 : 0, c.minSec, c.maxSec, c.enabled ? 1 : 0, c.enabled ? 1 : 0, id);
+  // Bật lại: video còn đang chờ từ lần bật trước được coi như có sẵn
+  if (c.enabled && !was.auto_post) db.prepare("UPDATE auto_post_videos SET status = 'baseline', updated_at = ? WHERE channel_id = ? AND status = 'pending'").run(Date.now(), id);
+}
+
+export function listAutoPostChannels(): YtChannel[] {
+  return (conn().prepare("SELECT * FROM yt_channels WHERE auto_post = 1 ORDER BY id").all() as ChannelRow[]).map(toChannel);
+}
+
+export function setChannelAutoState(id: number, s: { baselineAt?: number; checkedAt: number; error: string }) {
+  conn()
+    .prepare("UPDATE yt_channels SET auto_baseline_at = COALESCE(?, auto_baseline_at), auto_checked_at = ?, auto_error = ? WHERE id = ?")
+    .run(s.baselineAt ?? null, s.checkedAt, s.error.slice(0, 500), id);
+}
+
+export type AutoPostStatus = "baseline" | "pending" | "posted" | "skipped" | "failed";
+export type AutoPostVideo = {
+  videoId: string;
+  channelId: number;
+  title: string;
+  status: AutoPostStatus;
+  lessonId: number | null;
+  reason: string;
+  attempts: number;
+  firstSeen: number;
+  updatedAt: number;
+};
+type AutoPostRow = {
+  video_id: string;
+  channel_id: number;
+  title: string;
+  status: AutoPostStatus;
+  lesson_id: number | null;
+  reason: string;
+  attempts: number;
+  first_seen: number;
+  updated_at: number;
+};
+const toAutoPost = (r: AutoPostRow): AutoPostVideo => ({
+  videoId: r.video_id,
+  channelId: r.channel_id,
+  title: r.title,
+  status: r.status,
+  lessonId: r.lesson_id,
+  reason: r.reason,
+  attempts: r.attempts,
+  firstSeen: r.first_seen,
+  updatedAt: r.updated_at,
+});
+
+export function autoPostVideos(videoIds: string[]): Map<string, AutoPostVideo> {
+  const out = new Map<string, AutoPostVideo>();
+  if (!videoIds.length) return out;
+  const rows = conn()
+    .prepare(`SELECT * FROM auto_post_videos WHERE video_id IN (${videoIds.map(() => "?").join(",")})`)
+    .all(...videoIds) as AutoPostRow[];
+  for (const r of rows) out.set(r.video_id, toAutoPost(r));
+  return out;
+}
+
+/** Nhật ký tự đăng của kênh (bỏ các video có sẵn lúc bật), mới nhất trước */
+export function recentAutoPosts(channelId: number, limit = 12): AutoPostVideo[] {
+  return (
+    conn()
+      .prepare("SELECT * FROM auto_post_videos WHERE channel_id = ? AND status != 'baseline' ORDER BY updated_at DESC LIMIT ?")
+      .all(channelId, limit) as AutoPostRow[]
+  ).map(toAutoPost);
+}
+
+export function upsertAutoPost(v: Omit<AutoPostVideo, "firstSeen" | "updatedAt"> & { firstSeen?: number }) {
+  const now = Date.now();
+  conn()
+    .prepare(
+      `INSERT INTO auto_post_videos (video_id, channel_id, title, status, lesson_id, reason, attempts, first_seen, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(video_id) DO UPDATE SET channel_id = excluded.channel_id, title = excluded.title, status = excluded.status,
+         lesson_id = excluded.lesson_id, reason = excluded.reason, attempts = excluded.attempts, updated_at = excluded.updated_at`,
+    )
+    .run(v.videoId, v.channelId, v.title.slice(0, 300), v.status, v.lessonId, v.reason.slice(0, 500), v.attempts, v.firstSeen ?? now, now);
 }
 
 /** videoId → bài đã có (kể cả nháp), để trang kênh đánh dấu video đã làm bài */

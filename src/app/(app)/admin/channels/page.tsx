@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ExternalLink, Tv } from "lucide-react";
+import { Bot, ExternalLink, Tv } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { listChannels, listLessons } from "@/lib/db";
 import { removeChannel } from "../actions";
@@ -31,7 +31,7 @@ async function Channels() {
         crumbs={[{ label: "Nội dung học tập" }, { label: "Kênh YouTube" }]}
         title="Kênh YouTube"
         count={channels.length}
-        description="Lưu sẵn các kênh tiếng Đức hay để duyệt video mới và tạo bài học Shadowing chỉ bằng 1 chạm."
+        description="Lưu sẵn các kênh tiếng Đức hay để duyệt video mới và tạo bài học Shadowing chỉ bằng 1 chạm — hoặc bật Tự động đăng trong trang kênh để video mới tự thành bài."
       />
       <AddChannelForm />
       {channels.length ? (
@@ -56,6 +56,12 @@ async function Channels() {
                     <span className="truncate font-bold text-foreground">{c.title}</span>
                     {c.handle && <span className="truncate text-xs text-muted">{c.handle}</span>}
                     <span className="font-mono text-xs text-sec-text tabular-nums">{n} bài học trên HalloVN</span>
+                    {c.auto.enabled && (
+                      <span className="badge badge-ok mt-0.5 w-fit gap-1 text-xs">
+                        <Bot className="size-3" aria-hidden /> Tự đăng · {c.auto.level}
+                        {c.auto.published ? "" : " · nháp"}
+                      </span>
+                    )}
                   </div>
                 </Link>
                 <div className="mt-auto flex items-center gap-1.5 border-t border-line pt-3">

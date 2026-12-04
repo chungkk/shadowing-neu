@@ -10,7 +10,8 @@ import { prewarmPhrases } from "@/lib/phrases";
 import { removeAccount, validEmail } from "@/lib/account";
 import { channelBack } from "@/lib/channel-back";
 import { slugify } from "@/lib/slug";
-import { saveChannel, deleteChannel, getChannel } from "@/lib/db";
+import { saveChannel, deleteChannel, getChannel, setChannelAutoPost } from "@/lib/db";
+import { runAutoPost } from "@/lib/auto-post";
 import { channelIdVideosUrl, channelVideosUrl, clearChannelCache, ytdlpChannel, YtdlpMissingError } from "@/lib/ytdlp";
 
 export type FormState = { error?: string };
@@ -246,6 +247,44 @@ export async function refreshChannelVideos(id: number) {
   await requireAdmin();
   const channel = getChannel(id);
   if (channel) clearChannelCache(channelIdVideosUrl(channel.channelId));
+  refresh();
+}
+
+export type AutoPostState = { error?: string; saved?: number };
+
+/** Lưu cấu hình "Tự động đăng bài" của kênh. Vừa bật → kiểm tra ngay (chạy nền) để chốt mốc video có sẵn */
+export async function saveAutoPost(id: number, _: AutoPostState, formData: FormData): Promise<AutoPostState> {
+  await requireAdmin();
+  const channel = getChannel(id);
+  if (!channel) return { error: "Không tìm thấy kênh." };
+  const level = String(formData.get("level") ?? "") as Level;
+  if (!LEVELS.includes(level)) return { error: "Cấp độ không hợp lệ." };
+  const minutes = (k: string) => {
+    const n = Number(String(formData.get(k) ?? "").replace(",", "."));
+    return Number.isFinite(n) && n > 0 ? Math.round(n * 60) : 0;
+  };
+  const minSec = minutes("minMin");
+  const maxSec = minutes("maxMin");
+  if (minSec && maxSec && minSec > maxSec) return { error: "Độ dài tối thiểu đang lớn hơn tối đa." };
+  const enabled = formData.get("enabled") === "on";
+  setChannelAutoPost(id, {
+    enabled,
+    level,
+    published: formData.get("published") === "on",
+    dictation: formData.get("dictation") === "on",
+    whisper: formData.get("whisper") === "on",
+    minSec,
+    maxSec,
+  });
+  if (enabled && !channel.auto.enabled) void runAutoPost([id]).catch(() => {});
+  refresh();
+  return { saved: Date.now() };
+}
+
+/** Nút "Kiểm tra ngay": chạy tự đăng cho kênh này, chờ xong rồi tải lại trang */
+export async function checkAutoPostNow(id: number) {
+  await requireAdmin();
+  await runAutoPost([id]);
   refresh();
 }
 
