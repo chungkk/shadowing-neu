@@ -11,9 +11,9 @@ import { ORGANIZATION_ID, WEBSITE_ID, serializeJsonLd } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = pageMeta({
-  title: "Việc cần làm khi mới đến Đức: Checklist 14 bước theo luật",
+  title: "Mới sang Đức: Checklist 14 thủ tục cần làm",
   description:
-    "Lộ trình 14 việc cần làm khi mới sang Đức xếp theo thứ tự: Anmeldung, chọn Krankenkasse, xin thẻ cư trú, mở tài khoản ngân hàng, Steuer-ID, Rundfunkbeitrag, đổi bằng lái và khai thuế năm đầu.",
+    "Checklist 14 việc cần làm khi mới sang Đức theo thứ tự: Anmeldung, Krankenkasse, thẻ cư trú, ngân hàng, Steuer-ID, đổi bằng lái và khai thuế.",
   path: "/cam-nang/moi-den",
   image: CAM_NANG_OG_IMAGE,
 });
@@ -30,7 +30,7 @@ export default function CamNangNewcomerPage() {
         name: "Việc cần làm khi mới đến Đức",
         description:
           "Checklist 14 thủ tục thiết yếu khi mới sang Đức xếp theo mốc 2 tuần đầu, tháng đầu, 3–6 tháng đầu và khi đã ổn định, có trích dẫn điều luật gốc.",
-        inLanguage: ["vi", "en", "de"],
+        inLanguage: ["vi", "de"],
         step: allTasks.map((t, i) => ({
           "@type": "HowToStep",
           position: i + 1,

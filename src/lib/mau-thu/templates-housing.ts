@@ -20,7 +20,7 @@ export const HOUSING_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Ordentliche Kündigung des Mietvertrags",
     summary:
       "Đơn chấm dứt hợp đồng thuê nhà đúng thời hạn 3 tháng theo § 573c BGB, yêu cầu xác nhận bằng văn bản và hẹn ngày bàn giao chìa khoá (Wohnungsübergabe).",
-    seoTitle: "Mẫu đơn chấm dứt hợp đồng thuê nhà tiếng Đức (Kündigung Mietvertrag) – § 573c BGB",
+    seoTitle: "Mẫu đơn huỷ hợp đồng thuê nhà Đức (Kündigung)",
     seoDescription:
       "Mẫu đơn huỷ hợp đồng thuê nhà tại Đức chuẩn DIN 5008 theo §§ 568, 573c BGB. Lưu ý bắt buộc chữ ký tay tất cả người thuê và hạn báo trước 3 tháng.",
     keywords: [
@@ -164,7 +164,7 @@ export const HOUSING_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Mängelanzeige und Bitte um Mängelbeseitigung",
     summary:
       "Thư thông báo chính thức khi căn hộ gặp sự cố (hỏng sưởi, nấm mốc, rò nước, cửa sổ hở…) và đặt thời hạn sửa chữa hợp lý theo §§ 535, 536c BGB.",
-    seoTitle: "Mẫu thư báo hư hỏng nhà cho chủ nhà Đức (Mängelanzeige) – § 536c BGB",
+    seoTitle: "Mẫu thư báo hư hỏng căn hộ Đức (Mängelanzeige)",
     seoDescription:
       "Mẫu thư Mängelanzeige tiếng Đức chuẩn DIN 5008 báo hỏng sưởi, nấm mốc, rò nước cho chủ nhà kèm mốc hạn sửa chữa hợp lý.",
     keywords: [
@@ -290,7 +290,7 @@ export const HOUSING_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Aufforderung zur Abrechnung und Rückzahlung der Mietkaution",
     summary:
       "Thư yêu cầu chủ nhà quyết toán và chuyển lại tiền cọc thuê nhà (kèm lãi phát sinh) sau khi đã bàn giao nhà không hư hỏng theo § 551 BGB.",
-    seoTitle: "Mẫu thư đòi lại tiền cọc thuê nhà Đức (Mietkaution zurückfordern) – § 551 BGB",
+    seoTitle: "Mẫu thư đòi lại tiền cọc nhà Đức (Mietkaution)",
     seoDescription:
       "Mẫu thư DIN 5008 yêu cầu chủ nhà trả lại tiền đặt cọc Mietkaution kèm IBAN và hạn chuyển khoản rõ ràng.",
     keywords: [
@@ -407,7 +407,7 @@ export const HOUSING_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Bitte um Ausstellung der Wohnungsgeberbestätigung nach § 19 BMG",
     summary:
       "Email nhắc chủ nhà hoặc người cho thuê lại cấp tờ giấy Wohnungsgeberbestätigung trong vòng 2 tuần kể từ ngày dọn vào để bạn kịp đi đăng ký hộ khẩu (Anmeldung).",
-    seoTitle: "Mẫu email xin Wohnungsgeberbestätigung từ chủ nhà Đức – § 19 BMG",
+    seoTitle: "Mẫu email xin Wohnungsgeberbestätigung (§ 19 BMG)",
     seoDescription:
       "Mẫu email tiếng Đức chuẩn yêu cầu chủ nhà cấp giấy xác nhận dọn vào Wohnungsgeberbestätigung theo § 19 BMG để làm Anmeldung.",
     keywords: [
@@ -536,7 +536,7 @@ export const HOUSING_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Abmeldung einer Wohnung beim Beitragsservice (ARD, ZDF, Deutschlandradio)",
     summary:
       "Thư gửi Beitragsservice để huỷ mã đóng phí khi bạn chuyển sang ở chung với người đã đóng phí (WG/gia đình) hoặc rời khỏi nước Đức vĩnh viễn.",
-    seoTitle: "Mẫu đơn huỷ phí truyền hình Đức (Abmeldung Rundfunkbeitrag) chuẩn DIN 5008",
+    seoTitle: "Mẫu đơn huỷ phí truyền hình Đức (Rundfunkbeitrag)",
     seoDescription:
       "Mẫu thư Abmeldung gửi ARD ZDF Beitragsservice khi gộp phòng ở chung hoặc rời khỏi Đức (Abmeldebestätigung). Điền form & tải PDF miễn phí.",
     keywords: [
@@ -681,7 +681,7 @@ export const HOUSING_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Bitte um Erlaubnis zur Untervermietung gemäß § 553 BGB",
     summary:
       "Thư xin sự đồng ý bằng văn bản của chủ nhà khi bạn muốn cho thuê lại một phần căn hộ (đi thực tập, đi công tác/trao đổi hoặc chia sẻ chi phí sinh hoạt).",
-    seoTitle: "Mẫu đơn xin phép chủ nhà cho thuê lại phòng ở Đức (Untervermietung) – § 553 BGB",
+    seoTitle: "Mẫu đơn xin cho thuê lại phòng Đức (Untervermietung)",
     seoDescription:
       "Mẫu thư DIN 5008 xin phép chủ nhà cho thuê lại phòng (Untervermietung) theo §§ 540, 553 BGB tại Đức.",
     keywords: [
@@ -812,7 +812,7 @@ export const HOUSING_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Bitte um Belegeinsicht zur Betriebskostenabrechnung",
     summary:
       "Thư yêu cầu chủ nhà cho kiểm tra hoá đơn, chứng từ gốc của bảng quyết toán phí phụ (Nebenkostenabrechnung) trước khi thanh toán khoản truy thu cao bất thường.",
-    seoTitle: "Mẫu thư xin xem hoá đơn gốc Nebenkostenabrechnung (Belegeinsicht) – § 556 BGB",
+    seoTitle: "Mẫu thư xin xem chứng từ Nebenkosten (Belegeinsicht)",
     seoDescription:
       "Mẫu thư DIN 5008 yêu cầu Belegeinsicht kiểm tra chứng từ quyết toán phí phụ Nebenkosten theo §§ 556, 259 BGB.",
     keywords: [

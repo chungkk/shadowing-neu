@@ -13,7 +13,7 @@ import { SITE_URL } from "@/lib/site";
 export const metadata: Metadata = pageMeta({
   title: "Hỏi đáp thủ tục tại Đức cho người Việt",
   description:
-    "Tổng hợp câu hỏi thường gặp về cư trú, hộ chiếu, học nghề, đi làm, thuế, bảo hiểm, nhà ở và Deutschlandticket tại Đức — trả lời bằng tiếng Việt (kèm EN/DE) có dẫn điều luật gốc.",
+    "Giải đáp câu hỏi thường gặp về cư trú, hộ chiếu, học nghề, đi làm, thuế, bảo hiểm và nhà ở tại Đức bằng tiếng Việt, có dẫn điều luật gốc.",
   path: "/cam-nang/hoi-dap",
   image: CAM_NANG_OG_IMAGE,
 });
@@ -31,14 +31,14 @@ export default function CamNangFaqPage() {
         "@type": "FAQPage",
         name: "Hỏi đáp thủ tục tại Đức cho người Việt",
         url: `${SITE_URL}/cam-nang/hoi-dap`,
-        inLanguage: ["vi", "en", "de"],
+        inLanguage: ["vi", "de"],
         isPartOf: { "@id": WEBSITE_ID },
         publisher: { "@id": ORGANIZATION_ID },
         mainEntity: groups.flatMap((g) =>
           g.items.map((it) => ({
             "@type": "Question",
             name: it.q,
-            acceptedAnswer: { "@type": "Answer", text: it.a },
+            acceptedAnswer: { "@type": "Answer", text: it.a.replace(/^\s*-\s+/gm, "• ") },
           })),
         ),
       },

@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/site";
-import { AI_BOTS } from "@/lib/crawl-guard";
+import { AI_SCRAPER_BOTS, AI_SEARCH_BOTS } from "@/lib/crawl-guard";
 
 /** robots.txt: cho index trang chủ + bài học, chặn trang cá nhân / quản trị / API; cấm hẳn bot AI / SEO hút dữ liệu */
 export default function robots(): MetadataRoute.Robots {
@@ -31,9 +31,11 @@ export default function robots(): MetadataRoute.Robots {
           "/leben-in-deutschland/danh-dau",
           "/leben-in-deutschland/thong-ke",
           "/leben-in-deutschland/cai-dat",
+          "/cam-nang/danh-ba/quan-ly",
         ],
       },
-      { userAgent: AI_BOTS, disallow: "/" },
+      { userAgent: AI_SEARCH_BOTS, allow: ["/cam-nang"], disallow: "/" },
+      { userAgent: AI_SCRAPER_BOTS, disallow: "/" },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,
   };

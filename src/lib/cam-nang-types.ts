@@ -75,7 +75,7 @@ export const CAM_NANG_CATEGORIES: readonly CamNangCategory[] = [
 ] as const;
 
 /**
- * Trình tự vòng đời thủ tục cho 36 bài cẩm nang (thay cho sắp xếp A–Z).
+ * Trình tự vòng đời thủ tục cho 38 bài cẩm nang (thay cho sắp xếp A–Z).
  * Dùng chung cho danh sách bài, chuyên mục, điều hướng Bài trước/Bài tiếp theo và gom câu hỏi Hỏi đáp.
  */
 export const CAM_NANG_ARTICLE_ORDER: readonly string[] = [

@@ -14,13 +14,15 @@ import { pageMeta } from "@/lib/page-meta";
 import { ORGANIZATION_ID, WEBSITE_ID, serializeJsonLd } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 
-export const metadata: Metadata = pageMeta({
-  title: "Cẩm nang cuộc sống & thủ tục tại Đức (Luật gốc)",
-  description:
-    "Tổng hợp 38 bài hướng dẫn thủ tục tại Đức cho người Việt: cư trú, học nghề, đi làm, thuế, bảo hiểm y tế, nhà ở và điện gas — kèm mẫu thư DIN 5008, trợ lý giấy tờ AI và trích dẫn luật gốc.",
-  path: "/cam-nang",
-  image: CAM_NANG_OG_IMAGE,
-});
+export function generateMetadata(): Metadata {
+  const guideCount = listCamNangSummaries().length;
+  return pageMeta({
+    title: "Cẩm nang cuộc sống & thủ tục tại Đức (Luật gốc)",
+    description: `Tổng hợp ${guideCount} bài hướng dẫn thủ tục tại Đức: cư trú, học nghề, đi làm, thuế, bảo hiểm, nhà ở — kèm ${MAU_THU_COUNT} mẫu thư DIN 5008 & luật gốc.`,
+    path: "/cam-nang",
+    image: CAM_NANG_OG_IMAGE,
+  });
+}
 
 export default function CamNangIndexPage() {
   const articles = listCamNangSummaries();

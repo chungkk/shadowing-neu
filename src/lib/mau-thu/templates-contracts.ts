@@ -19,7 +19,7 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Ordentliche Kündigung eines Vertrags",
     summary:
       "Mẫu đơn huỷ hợp đồng tiêu dùng thông thường tại Đức (Internet, SIM, Fitnessstudio, bảo hiểm, điện/gas…), kèm huỷ uỷ quyền trừ tiền tự động SEPA-Lastschrift.",
-    seoTitle: "Mẫu đơn huỷ hợp đồng tiếng Đức (Kündigung Vertrag) chuẩn DIN 5008",
+    seoTitle: "Mẫu đơn huỷ hợp đồng dịch vụ Đức (Kündigung)",
     seoDescription:
       "Mẫu đơn Kündigung huỷ hợp đồng mạng, điện thoại, phòng gym, bảo hiểm tại Đức theo § 309 Nr. 9 BGB, tự động kèm huỷ SEPA-Lastschrift.",
     keywords: [
@@ -135,7 +135,7 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Widerruf eines Fernabsatzvertrags nach § 355 BGB",
     summary:
       "Mẫu tuyên bố rút lại đơn đặt hàng hoặc hợp đồng ký qua mạng/điện thoại trong thời hạn 14 ngày theo đúng mẫu luật định của Đức (Anlage 2 EGBGB).",
-    seoTitle: "Mẫu email huỷ đơn hàng online Đức trong 14 ngày (Widerruf) – § 355 BGB",
+    seoTitle: "Mẫu email huỷ đơn online Đức 14 ngày (Widerruf)",
     seoDescription:
       "Mẫu Widerruf chuẩn luật Đức theo § 355 BGB & Muster-Widerrufsformular để huỷ đơn hàng hoặc hợp đồng ký từ xa trong 14 ngày.",
     keywords: [
@@ -283,7 +283,7 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Antrag auf Auskunft und Datenkopie nach Art. 15 DSGVO",
     summary:
       "Thư yêu cầu SCHUFA hoặc bất kỳ công ty/ngân hàng nào cung cấp miễn phí toàn bộ dữ liệu cá nhân đang lưu trữ về bạn theo Điều 15 GDPR (Datenkopie).",
-    seoTitle: "Mẫu đơn xin sao kê SCHUFA miễn phí theo Art. 15 DSGVO – Chuẩn DIN 5008",
+    seoTitle: "Mẫu đơn xin sao kê SCHUFA miễn phí (Art. 15 DSGVO)",
     seoDescription:
       "Mẫu thư yêu cầu dữ liệu cá nhân & SCHUFA Datenkopie miễn phí theo Art. 15 DSGVO. Điền thông tin và xuất PDF miễn phí.",
     keywords: [
@@ -386,7 +386,7 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Antrag auf Abschluss eines Basiskontovertrags nach § 31 ZKG",
     summary:
       "Đơn đề nghị ngân hàng tại Đức mở tài khoản thanh toán cơ bản (Basiskonto) theo quyền luật định tại §§ 31–33 ZKG — áp dụng cho mọi cư dân hợp pháp kể cả người mới sang chưa có SCHUFA.",
-    seoTitle: "Mẫu đơn xin mở tài khoản ngân hàng cơ bản Đức (Basiskonto) – § 31 ZKG",
+    seoTitle: "Mẫu đơn mở tài khoản cơ bản ở Đức (Basiskonto)",
     seoDescription:
       "Mẫu đơn DIN 5008 đề nghị ngân hàng Đức mở tài khoản Basiskonto theo §§ 31–33 ZKG (Zahlungskontengesetz).",
     keywords: [
@@ -500,7 +500,7 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Bitte um Vereinbarung einer Ratenzahlung",
     summary:
       "Thư lịch sự đề nghị chia nhỏ một hoá đơn lớn (quyết toán điện/sưởi, thuế, học phí, hoá đơn y tế…) thành các kỳ trả góp hàng tháng phù hợp thu nhập.",
-    seoTitle: "Mẫu thư xin trả góp hoá đơn tiếng Đức (Bitte um Ratenzahlung) chuẩn DIN 5008",
+    seoTitle: "Mẫu thư xin trả góp hoá đơn Đức (Ratenzahlung)",
     seoDescription:
       "Mẫu thư DIN 5008 đề nghị trả góp (Ratenzahlung) rõ số tiền mỗi tháng và ngày thanh toán hàng tháng.",
     keywords: [
@@ -645,7 +645,7 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Widerspruch gegen eine unberechtigte Inkassoforderung",
     summary:
       "Thư phản đối chính thức khi bạn nhận thư đòi nợ vô lý, đã thanh toán rồi hoặc chưa từng ký hợp đồng, yêu cầu xuất trình giấy uỷ quyền gốc và không chuyển dữ liệu sang SCHUFA.",
-    seoTitle: "Mẫu thư phản đối thư đòi nợ Inkasso ở Đức (Widerspruch Inkasso) – DIN 5008",
+    seoTitle: "Mẫu thư phản đối đòi nợ Inkasso ở Đức (Widerspruch)",
     seoDescription:
       "Mẫu thư Widerspruch phản đối khoản đòi nợ không hợp lệ của Inkasso, yêu cầu chứng minh hợp đồng & cấm báo SCHUFA khi khoản nợ đang tranh chấp.",
     keywords: [
@@ -772,7 +772,7 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Mitteilung über meine neue Anschrift",
     summary:
       "Thư ngắn gọn thông báo địa chỉ mới sau khi chuyển nhà cho ngân hàng, Krankenkasse, chỗ làm, trường học hoặc các nhà cung cấp dịch vụ để không bị thất lạc thư quan trọng.",
-    seoTitle: "Mẫu thư báo đổi địa chỉ mới tiếng Đức (Adressänderung mitteilen) – DIN 5008",
+    seoTitle: "Mẫu thư báo đổi địa chỉ mới ở Đức (Adressänderung)",
     seoDescription:
       "Mẫu thư thông báo thay đổi địa chỉ (Adressänderung) gửi ngân hàng, bảo hiểm y tế, công ty tại Đức chuẩn DIN 5008.",
     keywords: [

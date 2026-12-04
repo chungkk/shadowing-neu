@@ -21,7 +21,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Anzeige einer Nebentätigkeit – Bitte um Zustimmung",
     summary:
       "Thư thông báo và xin xác nhận đồng ý của công ty / cơ sở học nghề trước khi nhận thêm Minijob ngoài giờ làm việc và giờ học trường nghề.",
-    seoTitle: "Mẫu đơn xin phép làm thêm tiếng Đức (Nebentätigkeit) chuẩn DIN 5008",
+    seoTitle: "Mẫu đơn xin phép làm thêm ở Đức (Nebentätigkeit)",
     seoDescription:
       "Mẫu thư thông báo & xin phép làm thêm Minijob (Nebentätigkeit) gửi công ty / Betrieb tại Đức. Điền thông tin và xuất PDF miễn phí.",
     keywords: [
@@ -127,7 +127,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Antrag auf Erholungsurlaub",
     summary:
       "Đơn xin nghỉ phép có lương gửi phòng nhân sự hoặc quản lý trực tiếp, ghi rõ khoảng thời gian nghỉ, số ngày phép và đề nghị phê duyệt bằng văn bản.",
-    seoTitle: "Mẫu đơn xin nghỉ phép tiếng Đức (Urlaubsantrag) chuẩn DIN 5008 – § 7 BUrlG",
+    seoTitle: "Mẫu đơn xin nghỉ phép tiếng Đức (Urlaubsantrag)",
     seoDescription:
       "Mẫu đơn xin nghỉ phép năm tại Đức (Urlaubsantrag) đúng chuẩn hành chính DIN 5008. Điền ngày nghỉ và xuất PDF miễn phí.",
     keywords: [
@@ -225,7 +225,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Krankmeldung / Arbeitsunfähigkeit",
     summary:
       "Email báo ốm ngắn gọn, chuẩn mực gửi sếp/phòng nhân sự trước giờ vào ca theo § 5 EntgFG và thông báo thời điểm có giấy chứng nhận ốm điện tử (eAU).",
-    seoTitle: "Mẫu email báo ốm tiếng Đức (Krankmeldung) cho công ty & trường nghề – § 5 EntgFG",
+    seoTitle: "Mẫu email báo ốm tiếng Đức (Krankmeldung)",
     seoDescription:
       "Mẫu email báo ốm tiếng Đức chuẩn hành chính gửi Arbeitgeber / Betrieb, nhắc thủ tục eAU theo § 5 EntgFG. Điền nhanh & copy miễn phí.",
     keywords: [
@@ -347,7 +347,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Tabellarischer Lebenslauf & Bewerbungsanschreiben",
     summary:
       "Bộ đôi Thư ứng tuyển (Anschreiben chuẩn DIN 5008) và Sơ yếu lý lịch dạng bảng (Tabellarischer Lebenslauf) cho đơn xin học nghề (Ausbildung), Minijob hoặc đi làm chính thức tại Đức.",
-    seoTitle: "Mẫu CV & thư xin việc chuẩn Đức (Lebenslauf & Anschreiben) – Tạo PDF miễn phí",
+    seoTitle: "Mẫu CV & thư xin việc chuẩn Đức (Lebenslauf PDF)",
     seoDescription:
       "Tạo nhanh Sơ yếu lý lịch dạng bảng (Lebenslauf) và Thư ứng tuyển (Anschreiben) chuẩn DIN 5008 cho hồ sơ xin việc và học nghề tại Đức.",
     keywords: [
@@ -499,7 +499,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Bitte um Ausstellung eines qualifizierten Arbeitszeugnisses",
     summary:
       "Thư yêu cầu công ty cấp giấy nhận xét chi tiết (qualifiziertes Arbeitszeugnis) khi nghỉ việc hoặc chuyển bộ phận theo quyền luật định tại § 109 GewO.",
-    seoTitle: "Mẫu đơn xin Arbeitszeugnis tiếng Đức chuẩn DIN 5008 – § 109 GewO",
+    seoTitle: "Mẫu đơn xin Arbeitszeugnis chuẩn Đức (§ 109 GewO)",
     seoDescription:
       "Mẫu thư yêu cầu cấp giấy chứng nhận & nhận xét làm việc (qualifiziertes Arbeitszeugnis) theo § 109 GewO tại Đức.",
     keywords: [
@@ -591,7 +591,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Bitte um Ausstellung eines qualifizierten Ausbildungszeugnisses",
     summary:
       "Thư yêu cầu doanh nghiệp đào tạo (Ausbildungsbetrieb) cấp giấy chứng nhận học nghề chi tiết theo § 16 BBiG khi tốt nghiệp hoặc khi chuyển nơi đào tạo.",
-    seoTitle: "Mẫu đơn xin Ausbildungszeugnis tiếng Đức (§ 16 BBiG) – Chuẩn DIN 5008",
+    seoTitle: "Mẫu đơn xin Ausbildungszeugnis ở Đức (§ 16 BBiG)",
     seoDescription:
       "Mẫu thư yêu cầu công ty đào tạo cấp giấy chứng nhận học nghề Ausbildungszeugnis theo § 16 BBiG tại Đức.",
     keywords: [
@@ -679,7 +679,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Anforderung fehlender Entgeltabrechnungen nach § 108 GewO",
     summary:
       "Thư nhắc công ty gửi bảng lương (Lohnabrechnung / Gehaltsabrechnung) còn thiếu — cần thiết để gia hạn thẻ cư trú, thuê nhà và quyết toán thuế.",
-    seoTitle: "Mẫu thư yêu cầu gửi bảng lương còn thiếu tiếng Đức (Lohnabrechnung) – § 108 GewO",
+    seoTitle: "Mẫu thư đòi bảng lương thiếu ở Đức (Lohnabrechnung)",
     seoDescription:
       "Mẫu thư yêu cầu chủ lao động cấp bảng lương Lohnabrechnung còn thiếu theo § 108 GewO chuẩn DIN 5008.",
     keywords: [
@@ -781,7 +781,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Bitte um Ausstellung einer Urlaubsbescheinigung nach § 6 Abs. 2 BUrlG",
     summary:
       "Thư yêu cầu công ty cũ cấp giấy xác nhận số ngày phép năm đã nghỉ để nộp cho công ty mới khi chuyển việc trong cùng năm dương lịch.",
-    seoTitle: "Mẫu đơn xin Urlaubsbescheinigung tiếng Đức (§ 6 Abs. 2 BUrlG)",
+    seoTitle: "Mẫu đơn xin Urlaubsbescheinigung ở Đức (§ 6 BUrlG)",
     seoDescription:
       "Mẫu thư yêu cầu công ty cũ cấp giấy xác nhận số ngày phép năm đã nghỉ (Urlaubsbescheinigung) khi chuyển việc tại Đức.",
     keywords: [
@@ -870,7 +870,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Ordentliche Kündigung des Arbeitsvertrags",
     summary:
       "Đơn người lao động chấm dứt hợp đồng lao động đúng thời hạn theo § 622 BGB, đồng thời đề nghị xác nhận bằng văn bản và cấp Arbeitszeugnis.",
-    seoTitle: "Mẫu đơn xin nghỉ việc tiếng Đức (Kündigung Arbeitsvertrag) – §§ 622, 623 BGB",
+    seoTitle: "Mẫu đơn xin nghỉ việc tiếng Đức (Kündigung § 623)",
     seoDescription:
       "Mẫu đơn xin nghỉ việc chuẩn DIN 5008 tại Đức kèm cảnh báo bắt buộc ký tay giấy gốc theo § 623 BGB.",
     keywords: [
@@ -981,7 +981,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Antrag auf Freistellung für einen Behördentermin",
     summary:
       "Thư xin công ty / nơi học nghề cho nghỉ vài giờ hoặc 1 buổi để đi lịch hẹn bắt buộc không thể đổi giờ (Sở Ngoại kiều, Bürgeramt, Lãnh sự quán, toà án…).",
-    seoTitle: "Mẫu đơn xin nghỉ đi hẹn cơ quan nhà nước Đức (Freistellung Behördentermin)",
+    seoTitle: "Mẫu đơn xin nghỉ đi hẹn cơ quan Đức (Freistellung)",
     seoDescription:
       "Mẫu thư xin Freistellung đi lịch hẹn Ausländerbehörde / Bürgeramt trong giờ làm việc tại Đức theo § 616 BGB.",
     keywords: [
@@ -1090,9 +1090,9 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Anmeldung der Elternzeit gemäß § 16 BEEG",
     summary:
       "Đơn đăng ký thời gian nghỉ chăm con (Elternzeit) gửi công ty trước ít nhất 7 tuần theo §§ 15–16 BEEG để được hưởng quyền bảo vệ chống sa thải (Kündigungsschutz).",
-    seoTitle: "Mẫu đơn xin nghỉ chăm con tiếng Đức (Antrag Elternzeit) – § 16 BEEG",
+    seoTitle: "Mẫu đơn nghỉ chăm con ở Đức (Antrag Elternzeit)",
     seoDescription:
-      "Mẫu đơn đăng ký Elternzeit chuẩn DIN 5008 theo §§ 15–16 BEEG tại Đức. Lưu ý mốc báo trước 7 tuần, cam kết 2 năm đầu và quy định Schriftform/Textform từ 01.05.2025.",
+      "Mẫu đơn đăng ký Elternzeit chuẩn DIN 5008 (§§ 15–16 BEEG): lưu ý hạn báo trước 7 tuần, cam kết 2 năm đầu và quy định hình thức từ 01.05.2025.",
     keywords: [
       "Elternzeit Antrag Muster",
       "mẫu đơn nghỉ chăm con Đức Elternzeit",
@@ -1214,7 +1214,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Bitte um Ausfüllung der „Erklärung zum Beschäftigungsverhältnis“",
     summary:
       "Email lịch sự nhờ bộ phận nhân sự điền và ký mẫu đơn bắt buộc „Erklärung zum Beschäftigungsverhältnis“ để nộp cho Sở Ngoại kiều / Sở Lao động (BA) khi đổi việc hoặc xin thẻ lao động.",
-    seoTitle: "Mẫu email nhờ công ty điền Erklärung zum Beschäftigungsverhältnis (Ausländerbehörde)",
+    seoTitle: "Mẫu email nhờ công ty điền Erklärung (Cư trú Đức)",
     seoDescription:
       "Mẫu email tiếng Đức chuẩn gửi HR nhờ điền & ký biểu mẫu Erklärung zum Beschäftigungsverhältnis cho hồ sơ thẻ cư trú § 18a/18b/16a AufenthG.",
     keywords: [
@@ -1323,7 +1323,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Aufforderung zur Zahlung ausstehenden Arbeitsentgelts",
     summary:
       "Thư nhắc thanh toán chính thức bằng văn bản khi công ty chậm trả lương hoặc trả thiếu lương, giúp giữ thời hiệu khiếu nại (Ausschlussfrist) trong hợp đồng lao động.",
-    seoTitle: "Mẫu thư đòi lương chưa trả tiếng Đức (Lohn einfordern / Mahnung) – DIN 5008",
+    seoTitle: "Mẫu thư đòi lương chậm trả ở Đức (Lohnmahnung)",
     seoDescription:
       "Mẫu thư yêu cầu công ty thanh toán tiền lương chậm trả / thiếu lương chuẩn DIN 5008 tại Đức, bảo vệ quyền lợi trước Ausschlussfrist.",
     keywords: [

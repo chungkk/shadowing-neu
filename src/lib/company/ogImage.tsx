@@ -38,7 +38,9 @@ export async function renderOgImage({ eyebrow, title, accent }: OgProps) {
     // Facebook (bình luận, Messenger) cắt ô vuông chính giữa làm ảnh nhỏ → mọi nội dung nằm gọn trong cột giữa
     // rộng SAFE px; hai dải bên chỉ là hoạ tiết, bị cắt cũng không mất gì. Mô tả (subtitle) đã có ở og:description.
     const side = (OG_SIZE.width - SAFE) / 2;
-    const titleSize = title.length > 34 ? 54 : title.length > 22 ? 60 : 64;
+    const long = title.length > 48;
+    const titleSize = title.length > 68 ? 36 : title.length > 48 ? 42 : title.length > 34 ? 50 : title.length > 22 ? 60 : 64;
+    const iconSize = long ? 96 : 128;
     // Hoạ tiết chấm ở hai dải bên (Satori không lặp nền gradient → vẽ từng chấm)
     const Dots = () => (
         <div style={{ width: side, height: '100%', display: 'flex', flexWrap: 'wrap', alignContent: 'center', justifyContent: 'center', gap: 22, padding: 20 }}>
@@ -66,10 +68,10 @@ export async function renderOgImage({ eyebrow, title, accent }: OgProps) {
                     }}
                 >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={markSrc} width={128} height={128} alt="" style={{ borderRadius: 28 }} />
-                    <div style={{ marginTop: 26, fontSize: 19, textTransform: 'uppercase', letterSpacing: 1.5, color: accent, fontWeight: 700 }}>{eyebrow}</div>
-                    <div style={{ marginTop: 14, fontSize: titleSize, fontWeight: 800, lineHeight: 1.05, letterSpacing: -2 }}>{title}</div>
-                    <div style={{ marginTop: 30, display: 'flex', alignItems: 'center', gap: 10, fontSize: 26, fontWeight: 700, color: '#3d3a42' }}>
+                    <img src={markSrc} width={iconSize} height={iconSize} alt="" style={{ borderRadius: long ? 22 : 28 }} />
+                    <div style={{ marginTop: long ? 20 : 26, fontSize: 19, textTransform: 'uppercase', letterSpacing: 1.5, color: accent, fontWeight: 700 }}>{eyebrow}</div>
+                    <div style={{ marginTop: 14, fontSize: titleSize, fontWeight: 800, lineHeight: long ? 1.12 : 1.05, letterSpacing: long ? -1 : -2 }}>{title}</div>
+                    <div style={{ marginTop: long ? 24 : 30, display: 'flex', alignItems: 'center', gap: 10, fontSize: 26, fontWeight: 700, color: '#3d3a42' }}>
                         <div style={{ width: 10, height: 10, borderRadius: 5, background: accent }} />
                         hallovn.de
                     </div>

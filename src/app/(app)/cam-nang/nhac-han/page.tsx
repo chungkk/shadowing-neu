@@ -7,9 +7,11 @@ import DeadlineReminders from "@/components/cam-nang/DeadlineReminders";
 import { CAM_NANG_OG_IMAGE, listCamNangSummaries } from "@/lib/cam-nang";
 import { MAU_THU_COUNT } from "@/lib/mau-thu";
 import { pageMeta } from "@/lib/page-meta";
+import { ORGANIZATION_ID, WEBSITE_ID, serializeJsonLd } from "@/lib/seo";
+import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = pageMeta({
-  title: "Nhắc hạn giấy tờ: thẻ cư trú, hộ chiếu, visa tại Đức",
+  title: "Nhắc hạn giấy tờ: thẻ cư trú, hộ chiếu tại Đức",
   description:
     "Lưu ngày hết hạn thẻ cư trú, hộ chiếu, visa, Fiktionsbescheinigung và hợp đồng; xem còn bao nhiêu ngày và thêm lời nhắc vào lịch điện thoại. Miễn phí, không cần tài khoản.",
   path: "/cam-nang/nhac-han",
@@ -17,8 +19,37 @@ export const metadata: Metadata = pageMeta({
 });
 
 export default function CamNangRemindersPage() {
+  const url = `${SITE_URL}/cam-nang/nhac-han`;
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        name: "Nhắc hạn giấy tờ tại Đức – HalloVN",
+        description:
+          "Công cụ theo dõi hạn thẻ cư trú, hộ chiếu, visa, Fiktionsbescheinigung và hợp đồng tại Đức, xuất lời nhắc lịch miễn phí ngay trên trình duyệt.",
+        url,
+        inLanguage: ["vi", "de"],
+        applicationCategory: "UtilitiesApplication",
+        operatingSystem: "All",
+        offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+        isPartOf: { "@id": WEBSITE_ID },
+        publisher: { "@id": ORGANIZATION_ID },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Trang chủ", item: SITE_URL },
+          { "@type": "ListItem", position: 2, name: "Cẩm nang tại Đức", item: `${SITE_URL}/cam-nang` },
+          { "@type": "ListItem", position: 3, name: "Nhắc hạn giấy tờ", item: url },
+        ],
+      },
+    ],
+  };
+
   return (
     <main className="page gap-7" data-sec="de">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
       <PageHeader
         sec="de"
         icon={BellRing}

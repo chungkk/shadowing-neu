@@ -7,18 +7,22 @@ import CamNangSubnav from "@/components/cam-nang/CamNangSubnav";
 import DirectoryView, { type DirSearchParams } from "@/components/danh-ba/DirectoryView";
 import DirectoryNotice from "@/components/danh-ba/DirectoryNotice";
 import { CAM_NANG_OG_IMAGE } from "@/lib/cam-nang";
-import { DIR_CATEGORIES, danhBaPath } from "@/lib/danh-ba-types";
+import { DIR_CATEGORIES, danhBaPath, dirQuerySeoState } from "@/lib/danh-ba-types";
 import { pageMeta } from "@/lib/page-meta";
 import { serializeJsonLd } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 
-export const metadata: Metadata = pageMeta({
-  title: "Danh bạ người Việt tại Đức – bác sĩ, thuế, luật sư, phiên dịch nói tiếng Việt",
-  description:
-    "Tìm bác sĩ, tư vấn thuế, luật sư, phiên dịch, trường lái và dịch vụ nói tiếng Việt gần bạn tại Đức. Tìm theo PLZ / thành phố, miễn phí, không cần đăng nhập.",
-  path: danhBaPath,
-  image: CAM_NANG_OG_IMAGE,
-});
+export async function generateMetadata({ searchParams }: { searchParams: DirSearchParams }): Promise<Metadata> {
+  const { hasFilterOrSort, page, noindex } = dirQuerySeoState(await searchParams);
+  const meta = pageMeta({
+    title: "Danh bạ dịch vụ tiếng Việt tại Đức theo PLZ",
+    description:
+      "Tìm bác sĩ, tư vấn thuế, luật sư, phiên dịch, trường lái và dịch vụ nói tiếng Việt gần bạn tại Đức theo PLZ hoặc thành phố. Miễn phí.",
+    path: !hasFilterOrSort && page > 1 ? `${danhBaPath}?trang=${page}` : danhBaPath,
+    image: CAM_NANG_OG_IMAGE,
+  });
+  return noindex ? { ...meta, robots: { index: false, follow: true } } : meta;
+}
 
 export default function DanhBaPage({ searchParams }: { searchParams: DirSearchParams }) {
   const jsonLd = {

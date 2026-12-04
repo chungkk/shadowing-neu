@@ -5,7 +5,7 @@ category: doi-song-nha-o
 title: "Các thời hạn quan trọng ở Đức (Fristen): bảng tổng hợp cho người Việt"
 seoTitle: "Các thời hạn quan trọng ở Đức (Fristen) – tổng hợp"
 summary: "Tổng hợp các thời hạn hay bị lỡ nhất ở Đức: đăng ký cư trú 2 tuần, khiếu nại quyết định hành chính và thuế 1 tháng, kiện sa thải 3 tuần, báo tìm việc 3 tháng, phản đối Mahnbescheid và phạt hành chính 2 tuần, đổi trả hàng online 14 ngày — kèm cách tính hạn đúng."
-seoDescription: "Thời hạn quan trọng ở Đức: Anmeldung 2 tuần, Widerspruch 1 tháng, Einspruch thuế, Kündigungsschutzklage 3 tuần, arbeitsuchend melden, Mahnbescheid, Bußgeldbescheid, Widerruf 14 ngày."
+seoDescription: "Tổng hợp các thời hạn quan trọng ở Đức: Anmeldung 2 tuần, Widerspruch 1 tháng, kiện sa thải 3 tuần, Mahnbescheid 2 tuần, hoàn hàng online 14 ngày."
 status: reviewed
 reviewed_by: HalloVN
 updated: 2026-12-04

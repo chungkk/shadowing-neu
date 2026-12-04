@@ -3,9 +3,9 @@ id: mietrecht-maengel-auszug
 kind: guide
 category: doi-song-nha-o
 title: "Quyền người thuê nhà ở Đức: hư hỏng, nấm mốc, tăng tiền thuê và trả nhà"
-seoTitle: "Quyền thuê nhà ở Đức: nấm mốc, giảm tiền thuê & trả cọc"
+seoTitle: "Quyền thuê nhà ở Đức: nấm mốc, giảm tiền & trả cọc"
 summary: "Các quyền cốt lõi của người thuê căn hộ tại Đức theo BGB: báo hư hỏng và nấm mốc, giảm tiền thuê (Mietminderung) an toàn, kiểm tra thư tăng tiền thuê, cho thuê lại phòng, đối phó khi chủ nhà hủy hợp đồng và bẫy sơn sửa khi dọn đi."
-seoDescription: "Quyền người thuê nhà tại Đức theo BGB: báo hư hỏng nấm mốc (§ 536c), giảm tiền thuê Mietminderung (§ 536), trần tăng tiền thuê (§ 558), sơn sửa Schönheitsreparaturen (§ 307) và lấy lại tiền cọc."
+seoDescription: "Quyền người thuê nhà tại Đức theo BGB: báo nấm mốc (§ 536c), giảm tiền thuê Mietminderung, trần tăng tiền thuê (§ 558), sơn sửa và hoàn trả tiền cọc."
 status: reviewed
 reviewed_by: HalloVN
 updated: 2026-12-04

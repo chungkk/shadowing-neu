@@ -21,7 +21,7 @@ import CvBuilderWorkspace from "@/components/cam-nang/CvBuilderWorkspace";
 import FormGuideView from "@/components/cam-nang/FormGuideView";
 import GuideVocabBox from "@/components/cam-nang/GuideVocabBox";
 import LetterWorkspace from "@/components/cam-nang/LetterWorkspace";
-import { CAM_NANG_OG_IMAGE, getCamNangArticle } from "@/lib/cam-nang";
+import { getCamNangArticle } from "@/lib/cam-nang";
 import {
   MAU_THU_COUNT,
   getLetterTemplateMeta,
@@ -37,6 +37,8 @@ type PageProps = {
   params: Promise<{ slug: string }>;
 };
 
+const MAU_THU_DEFAULT_UPDATED = "2026-12-04";
+
 export function generateStaticParams() {
   return listLetterTemplateSlugs().map((slug) => ({ slug }));
 }
@@ -46,17 +48,33 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const tpl = getLetterTemplateMeta(slug);
   if (!tpl) return { title: "Không tìm thấy mẫu thư", robots: { index: false, follow: false } };
 
+  const category = getMauThuCategory(tpl.category);
+  const updatedIso = `${tpl.formGuide?.lastChecked ?? MAU_THU_DEFAULT_UPDATED}T00:00:00+01:00`;
+  const ogImage = {
+    url: `/og/mau-thu/${tpl.id}`,
+    width: 1200,
+    height: 630,
+    alt: `${tpl.title} (${tpl.germanTitle}) – HalloVN`,
+  };
   const base = pageMeta({
     title: tpl.seoTitle,
     description: tpl.seoDescription,
     path: `/cam-nang/mau-thu/${tpl.id}`,
-    image: CAM_NANG_OG_IMAGE,
+    image: ogImage,
     type: "article",
   });
 
   return {
     ...base,
     keywords: tpl.keywords,
+    openGraph: {
+      ...base.openGraph,
+      type: "article",
+      publishedTime: updatedIso,
+      modifiedTime: updatedIso,
+      section: category?.title,
+      tags: tpl.keywords.slice(0, 8),
+    },
   };
 }
 
@@ -72,6 +90,8 @@ async function MauThuDetailContent({ params }: PageProps) {
   const relatedTemplates = relatedTemplatesForTemplate(tpl.id, tpl.category, 3);
   const url = `${SITE_URL}/cam-nang/mau-thu/${tpl.id}`;
 
+  const updatedIso = `${tpl.formGuide?.lastChecked ?? MAU_THU_DEFAULT_UPDATED}T00:00:00+01:00`;
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
@@ -82,8 +102,12 @@ async function MauThuDetailContent({ params }: PageProps) {
         description: tpl.seoDescription,
         url,
         mainEntityOfPage: { "@type": "WebPage", "@id": url },
-        image: `${SITE_URL}${CAM_NANG_OG_IMAGE.url}`,
+        image: `${SITE_URL}/og/mau-thu/${tpl.id}`,
         inLanguage: ["vi", "de"],
+        datePublished: updatedIso,
+        dateModified: updatedIso,
+        ...(category ? { articleSection: category.title } : {}),
+        ...(tpl.keywords.length > 0 ? { keywords: tpl.keywords.join(", ") } : {}),
         isAccessibleForFree: true,
         isPartOf: { "@id": WEBSITE_ID },
         author: { "@id": ORGANIZATION_ID },

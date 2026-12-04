@@ -8,8 +8,8 @@ import { ListSkeleton } from "@/components/Skeleton";
 import DirectoryView, { type DirSearchParams } from "@/components/danh-ba/DirectoryView";
 import DirectoryNotice from "@/components/danh-ba/DirectoryNotice";
 import { CAM_NANG_OG_IMAGE, camNangCategoryPath, getCamNangCategory } from "@/lib/cam-nang";
-import { DIR_CATEGORIES, danhBaPath, dirCategoryPath, getDirCategory, isDirCategory } from "@/lib/danh-ba-types";
-import { pageMeta } from "@/lib/page-meta";
+import { DIR_CATEGORIES, danhBaPath, dirCategoryPath, dirQuerySeoState, getDirCategory, isDirCategory } from "@/lib/danh-ba-types";
+import { clip, pageMeta } from "@/lib/page-meta";
 import { serializeJsonLd } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 
@@ -19,16 +19,21 @@ export function generateStaticParams() {
   return DIR_CATEGORIES.map((c) => ({ category: c.id }));
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: PageProps): Promise<Metadata> {
   const { category } = await params;
   const cat = getDirCategory(category);
   if (!cat) return { title: "Không tìm thấy ngành", robots: { index: false, follow: false } };
-  return pageMeta({
-    title: `${cat.title} nói tiếng Việt tại Đức – Danh bạ`,
-    description: `${cat.description} Tìm ${cat.title.toLowerCase()} nói tiếng Việt gần bạn theo PLZ / thành phố. (${cat.germanTitle})`,
-    path: dirCategoryPath(cat.id),
+  const { hasFilterOrSort, page, noindex } = dirQuerySeoState(await searchParams);
+  const fullTitle = `${cat.title} nói tiếng Việt tại Đức – Danh bạ`;
+  const title = fullTitle.length <= 52 ? fullTitle : `${cat.title} tiếng Việt tại Đức`;
+  const basePath = dirCategoryPath(cat.id);
+  const meta = pageMeta({
+    title,
+    description: clip(`${cat.description} Tìm ${cat.title.toLowerCase()} nói tiếng Việt theo PLZ / thành phố.`, 158),
+    path: !hasFilterOrSort && page > 1 ? `${basePath}?trang=${page}` : basePath,
     image: CAM_NANG_OG_IMAGE,
   });
+  return noindex ? { ...meta, robots: { index: false, follow: true } } : meta;
 }
 
 async function Header({ params }: { params: PageProps["params"] }) {

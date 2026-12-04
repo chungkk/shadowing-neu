@@ -20,7 +20,7 @@ export const AUTHORITY_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Antrag auf Verlängerung des Aufenthaltstitels & Terminanfrage",
     summary:
       "Email gửi Sở Ngoại kiều trước khi thẻ cư trú hết hạn để nộp đơn giữ hiệu lực tự động theo § 81 Abs. 4 AufenthG và xin lịch hẹn hoặc Fiktionsbescheinigung.",
-    seoTitle: "Mẫu email xin lịch hẹn gia hạn thẻ cư trú Đức (Ausländerbehörde) – § 81 AufenthG",
+    seoTitle: "Mẫu email xin lịch gia hạn thẻ cư trú Đức (§ 81)",
     seoDescription:
       "Mẫu email tiếng Đức chuẩn gửi Ausländerbehörde xin gia hạn thẻ cư trú (Aufenthaltstitel) và Fiktionsbescheinigung, điền form xem trước và copy miễn phí.",
     keywords: [
@@ -176,7 +176,7 @@ export const AUTHORITY_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Bitte um Fristverlängerung",
     summary:
       "Thư DIN 5008 xin lùi hạn nộp hồ sơ bổ sung khi cơ quan (Sở Ngoại kiều, Finanzamt, Jobcenter, Familienkasse…) đặt thời hạn nhưng bạn chưa kịp nhận giấy tờ từ bên thứ ba.",
-    seoTitle: "Mẫu đơn xin gia hạn thời hạn nộp hồ sơ tiếng Đức (Fristverlängerung) – § 31 VwVfG",
+    seoTitle: "Mẫu đơn xin gia hạn nộp hồ sơ (Fristverlängerung)",
     seoDescription:
       "Mẫu thư DIN 5008 xin gia hạn thời hạn (Bitte um Fristverlängerung) gửi cơ quan nhà nước Đức theo § 31 Abs. 7 VwVfG. Điền form và tải PDF miễn phí.",
     keywords: [
@@ -303,7 +303,7 @@ export const AUTHORITY_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Nachreichung von Unterlagen",
     summary:
       "Thư đính kèm (Anschreiben) khi gửi bổ sung giấy tờ cho hồ sơ đang xử lý để cán bộ dễ khớp đúng mã hồ sơ (Aktenzeichen) và không bị thất lạc.",
-    seoTitle: "Mẫu thư nộp bổ sung giấy tờ tiếng Đức (Nachreichung von Unterlagen) chuẩn DIN 5008",
+    seoTitle: "Mẫu thư nộp bổ sung giấy tờ Đức (Nachreichung)",
     seoDescription:
       "Mẫu thư hành chính DIN 5008 gửi bổ sung giấy tờ cho Sở Ngoại kiều, Finanzamt, BAMF hoặc Familienkasse kèm danh mục Anlagen rõ ràng.",
     keywords: [
@@ -428,7 +428,7 @@ export const AUTHORITY_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Höfliche Sachstandsanfrage",
     summary:
       "Thư lịch sự hỏi tiến độ giải quyết hồ sơ sau nhiều tuần/tháng chờ đợi (gia hạn thẻ cư trú, nhập tịch, công nhận bằng cấp, trợ cấp…).",
-    seoTitle: "Mẫu thư hỏi tiến độ hồ sơ tiếng Đức (Sachstandsanfrage) chuẩn DIN 5008",
+    seoTitle: "Mẫu thư hỏi tiến độ hồ sơ Đức (Sachstandsanfrage)",
     seoDescription:
       "Mẫu thư Sachstandsanfrage lịch sự chuẩn hành chính Đức gửi Sở Ngoại kiều, Einbürgerungsbehörde hoặc cơ quan công nhận bằng cấp.",
     keywords: [
@@ -549,7 +549,7 @@ export const AUTHORITY_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Fristwahrender Widerspruch gegen einen Bescheid",
     summary:
       "Đơn khiếu nại ngắn gọn gửi kịp thời hạn 1 tháng để bảo lưu quyền khiếu nại (fristwahrend) đối với quyết định từ chối/cắt giảm, kèm đề nghị xem hồ sơ (Akteneinsicht) và gửi bản giải trình sau.",
-    seoTitle: "Mẫu đơn khiếu nại giữ hạn tiếng Đức (Fristwahrender Widerspruch) – § 70 VwGO",
+    seoTitle: "Mẫu đơn khiếu nại giữ hạn ở Đức (Widerspruch)",
     seoDescription:
       "Mẫu đơn Fristwahrender Widerspruch chuẩn DIN 5008 theo §§ 68–70 VwGO để kịp giữ thời hạn 1 tháng khi nhận quyết định hành chính tại Đức.",
     keywords: [

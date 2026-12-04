@@ -10,9 +10,9 @@ export const FORM_GUIDE_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Anmeldung einer Wohnung & Wohnungsgeberbestätigung",
     summary:
       "Giải thích chi tiết 15 ô tiếng Đức trên tờ khai Anmeldung (Meldeschein) tại Bürgeramt và giấy xác nhận chủ nhà Wohnungsgeberbestätigung để không bị trả hồ sơ hay trừ nhầm thuế nhà thờ.",
-    seoTitle: "Cách điền tờ khai Anmeldung tại Đức từng ô tiếng Đức–Việt (§ 17 BMG)",
+    seoTitle: "Cách điền tờ khai Anmeldung tại Đức (§ 17 BMG)",
     seoDescription:
-      "Hướng dẫn điền tờ khai đăng ký hộ khẩu Đức (Anmeldeformular) chi tiết từng mục: alleinige Wohnung, Familienstand, Religion (Kirchensteuer), Passdaten và Wohnungsgeberbestätigung.",
+      "Hướng dẫn điền tờ khai Anmeldung tại Đức từng ô Đức–Việt: alleinige Wohnung, Familienstand, Religion (thuế nhà thờ), Passdaten & xác nhận chủ nhà.",
     keywords: [
       "cách điền tờ khai Anmeldung Đức",
       "Anmeldeformular tiếng Việt",
@@ -219,7 +219,7 @@ export const FORM_GUIDE_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Antrag auf Erteilung oder Verlängerung eines Aufenthaltstitels",
     summary:
       "Giải thích chi tiết 15 mục tiếng Đức trên đơn xin cấp lần đầu hoặc gia hạn thẻ cư trú (eAT) tại Ausländerbehörde: cảnh báo lỗi dịch sai Geburtsname, khai người thân ở Việt Nam, lệ phí và mục tiền án § 95 AufenthG.",
-    seoTitle: "Hướng dẫn điền đơn gia hạn thẻ cư trú Đức (Aufenthaltstitel) từng ô tiếng Việt",
+    seoTitle: "Cách điền đơn gia hạn thẻ cư trú Đức từng ô",
     seoDescription:
       "Giải thích chi tiết mẫu đơn Antrag auf Erteilung/Verlängerung eines Aufenthaltstitels tại Ausländerbehörde cho du học sinh, học nghề và người đi làm.",
     keywords: [
@@ -417,7 +417,7 @@ export const FORM_GUIDE_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Antrag auf Kindergeld (KG 1) mit Anlage Kind",
     summary:
       "Giải thích 11 ô chính trên bộ đơn KG 1 và phụ lục Anlage Kind nộp cho Familienkasse (mức 2026: 259 €/con/tháng), kèm phân loại chi tiết từng diện thẻ cư trú được và không được hưởng.",
-    seoTitle: "Cách điền đơn xin Kindergeld (KG 1 & Anlage Kind) bằng tiếng Việt – §§ 62–70 EStG",
+    seoTitle: "Cách điền đơn xin Kindergeld tại Đức (KG 1)",
     seoDescription:
       "Hướng dẫn điền từng mục tờ khai Kindergeld KG 1 và Anlage Kind nộp Familienkasse cho gia đình người Việt tại Đức năm 2026 (259 €/tháng).",
     keywords: [
@@ -579,7 +579,7 @@ export const FORM_GUIDE_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Antrag auf Berufsausbildungsbeihilfe (BAB)",
     summary:
       "Giải thích 10 mục trọng tâm khi nộp đơn xin trợ cấp sinh hoạt phí học nghề BAB tại Agentur für Arbeit (định mức ~822 €/tháng + đi lại), áp dụng cả cho học viên Việt Nam diện § 16a AufenthG.",
-    seoTitle: "Cách điền đơn xin trợ cấp học nghề BAB ở Đức từng mục (§ 56 SGB III)",
+    seoTitle: "Cách điền đơn trợ cấp học nghề BAB (§ 56 SGB III)",
     seoDescription:
       "Hướng dẫn điền tờ khai xin Berufsausbildungsbeihilfe (BAB) tại Agentur für Arbeit cho học viên Ausbildung tại Đức.",
     keywords: [
@@ -747,7 +747,7 @@ export const FORM_GUIDE_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Rundfunkbeitrag: Anmeldung und Befreiung",
     summary:
       "Cách điền biểu mẫu Beitragsservice (ARD ZDF) với mức 2026 là 18,36 €/tháng (55,08 €/quý): đăng ký mới, báo ở chung WG để khỏi đóng trùng, hoặc nộp đơn xin miễn cho người nhận BAföG/BAB.",
-    seoTitle: "Cách điền tờ khai Rundfunkbeitrag: Đăng ký, gộp phòng & xin miễn phí (BAföG/BAB)",
+    seoTitle: "Cách điền tờ khai Rundfunkbeitrag (Đăng ký & Miễn)",
     seoDescription:
       "Hướng dẫn điền tờ khai ARD ZDF Beitragsservice cho người mới sang Đức: Anmeldung, gộp mã Beitragsnummer và xin miễn Befreiung theo § 4 RBStV.",
     keywords: [
@@ -885,7 +885,7 @@ export const FORM_GUIDE_TEMPLATES: LetterTemplateDefinition[] = [
     germanTitle: "Mitgliedschaftsantrag gesetzliche Krankenkasse (GKV)",
     summary:
       "Giải thích 11 ô khi đăng ký bảo hiểm y tế công (TK, AOK, Barmer, DAK…) kèm đủ mốc năm 2026: mức phí 14,6 % + ~2,9 %, ngưỡng Azubi 325 €, bảo hiểm gia đình miễn phí 565 €/603 € và quy định M10 điện tử.",
-    seoTitle: "Cách điền đơn đăng ký bảo hiểm y tế công Đức (GKV Krankenkasse) – § 175 SGB V",
+    seoTitle: "Cách điền đơn bảo hiểm y tế công Đức (Krankenkasse)",
     seoDescription:
       "Hướng dẫn điền tờ khai Mitgliedschaftsantrag đăng ký bảo hiểm y tế bắt buộc (AOK, TK, Barmer, DAK) bằng tiếng Việt kèm số liệu 2026.",
     keywords: [

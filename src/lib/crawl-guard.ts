@@ -107,6 +107,12 @@ export const AI_BOTS = [
   "serpstatbot",
 ];
 
+/** Bot tìm kiếm AI có trích dẫn link nguồn (không train model) → mở riêng /cam-nang để hỗ trợ GEO */
+export const AI_SEARCH_BOTS = ["OAI-SearchBot", "ChatGPT-User", "PerplexityBot"];
+
+/** Bot AI huấn luyện mô hình & bot SEO cào dữ liệu → chặn toàn site trong robots.txt */
+export const AI_SCRAPER_BOTS = AI_BOTS.filter((b) => !AI_SEARCH_BOTS.includes(b));
+
 // Số request tối đa / IP cho 2 phần trên (gộp chung)
 const LIMITS = [
   { name: "m", windowMs: 60_000, max: 40 },

@@ -248,3 +248,13 @@ export function fold(text: string): string {
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "");
 }
+
+const DIR_FILTER_SORT_KEYS = ["q", "o", "r", "online", "toi", "xn", "luu", "sx"] as const;
+
+/** Phân tích query lọc/sắp xếp/phân trang của Danh bạ cho SEO (bỏ qua utm_* để tránh noindex nhầm link chia sẻ) */
+export function dirQuerySeoState(sp: Record<string, string | string[] | undefined>) {
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
+  const hasFilterOrSort = DIR_FILTER_SORT_KEYS.some((k) => Boolean(one(sp[k]).trim()));
+  const page = Math.max(1, Math.floor(Number(one(sp.trang)) || 1));
+  return { hasFilterOrSort, page, noindex: hasFilterOrSort || page > 1 };
+}

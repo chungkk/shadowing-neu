@@ -11,9 +11,8 @@ import { ORGANIZATION_ID, WEBSITE_ID, serializeJsonLd } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = pageMeta({
-  title: "Mẫu thư hành chính tiếng Đức (DIN 5008) & Hướng dẫn điền tờ khai",
-  description:
-    "38 mẫu thư tiếng Đức chuẩn DIN 5008 và hướng dẫn điền tờ khai miễn phí cho người Việt tại Đức: báo ốm, nghỉ việc, gia hạn thẻ cư trú, thuê nhà, huỷ hợp đồng, SCHUFA, Anmeldung.",
+  title: "Mẫu thư tiếng Đức DIN 5008 & Điền tờ khai",
+  description: `${MAU_THU_COUNT} mẫu thư hành chính tiếng Đức chuẩn DIN 5008 & hướng dẫn điền tờ khai miễn phí: báo ốm, nghỉ việc, gia hạn cư trú, thuê nhà, SCHUFA.`,
   path: "/cam-nang/mau-thu",
   image: CAM_NANG_OG_IMAGE,
 });

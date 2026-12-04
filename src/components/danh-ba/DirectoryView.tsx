@@ -126,7 +126,7 @@ export default async function DirectoryView({ searchParams, category }: { search
             </label>
           )}
           {filtered && (
-            <Link href={base} className="text-xs font-semibold text-link hover:underline">
+            <Link href={base} rel="nofollow" className="text-xs font-semibold text-link hover:underline">
               Xóa bộ lọc
             </Link>
           )}
@@ -165,7 +165,7 @@ export default async function DirectoryView({ searchParams, category }: { search
           {results.length > 1 && (
             <nav aria-label="Sắp xếp" className="flex flex-wrap gap-1.5">
               {SORTS.filter((s) => s.id !== "distance" || loc).map((s) => (
-                <Link key={s.id} href={href({ sx: s.id, trang: null })} aria-current={(query.sort ?? (loc ? "distance" : "relevance")) === s.id ? "true" : undefined} className="chip text-xs">
+                <Link key={s.id} href={href({ sx: s.id, trang: null })} rel="nofollow" aria-current={(query.sort ?? (loc ? "distance" : "relevance")) === s.id ? "true" : undefined} className="chip text-xs">
                   {s.label}
                 </Link>
               ))}
@@ -188,7 +188,7 @@ export default async function DirectoryView({ searchParams, category }: { search
               {savedOnly ? "Bạn chưa lưu hồ sơ nào." : total === 0 ? "Danh bạ đang được xây dựng — hãy là nhà cung cấp đầu tiên!" : "Chưa có nhà cung cấp phù hợp. Thử bỏ bớt bộ lọc hoặc tăng bán kính."}
             </p>
             {loc && radius < 250 && (
-              <Link href={href({ r: 250, trang: null })} className="text-sm font-semibold text-link hover:underline">
+              <Link href={href({ r: 250, trang: null })} rel="nofollow" className="text-sm font-semibold text-link hover:underline">
                 Tìm trong 250 km
               </Link>
             )}
@@ -229,7 +229,7 @@ export default async function DirectoryView({ searchParams, category }: { search
           {user ? (
             <p className="text-sm text-muted">
               Bấm “Lưu” trong hồ sơ để giữ lại bác sĩ, phiên dịch, tư vấn thuế quen.{" "}
-              <Link href={href({ luu: 1, trang: null })} className="font-semibold text-link hover:underline">
+              <Link href={href({ luu: 1, trang: null })} rel="nofollow" className="font-semibold text-link hover:underline">
                 Xem {saved.length} hồ sơ đã lưu
               </Link>
             </p>

@@ -29,7 +29,7 @@ import RequestForm from "@/components/danh-ba/RequestForm";
 import ReviewForm from "@/components/danh-ba/ReviewForm";
 import Stars from "@/components/danh-ba/Stars";
 import { getCurrentUser } from "@/lib/auth";
-import { getCamNangCategory, camNangCategoryPath } from "@/lib/cam-nang";
+import { CAM_NANG_OG_IMAGE, getCamNangCategory, camNangCategoryPath } from "@/lib/cam-nang";
 import {
   danhBaPath,
   dirCategoryPath,
@@ -60,10 +60,19 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const p = getProviderBySlug((await params).slug);
   if (!p) return { title: "Không tìm thấy hồ sơ", robots: { index: false, follow: false } };
   const cat = getDirCategory(p.category);
+  const fullTitle = `${p.name} – ${cat?.title ?? "Danh bạ"}${p.city ? ` tại ${p.city}` : ""}`;
+  const title = fullTitle.length <= 52 ? fullTitle : clip(`${p.name}${p.city ? ` – ${p.city}` : ""}`, 52);
+  const image =
+    p.photos.length > 0
+      ? { url: providerImageUrl(p.id, p.photos[0]), alt: p.name }
+      : p.logoAt
+        ? { url: providerImageUrl(p.id, "logo", p.logoAt), alt: `Logo ${p.name}` }
+        : CAM_NANG_OG_IMAGE;
   const meta = pageMeta({
-    title: `${p.name} – ${cat?.title ?? "Danh bạ"}${p.city ? ` tại ${p.city}` : ""}`,
+    title,
     description: clip(p.description || `${p.name}: ${cat?.title ?? ""} nói tiếng Việt${p.city ? ` tại ${p.city}` : ""}. Địa chỉ, điện thoại, liên hệ trực tiếp.`),
     path: providerPath(p.slug),
+    image,
   });
   return isThinProvider(p) ? { ...meta, robots: { index: false, follow: true } } : meta;
 }
@@ -141,9 +150,10 @@ async function ProviderView({ params }: PageProps) {
         "@type": "BreadcrumbList",
         itemListElement: [
           { "@type": "ListItem", position: 1, name: "Trang chủ", item: SITE_URL },
-          { "@type": "ListItem", position: 2, name: "Danh bạ", item: `${SITE_URL}${danhBaPath}` },
-          ...(cat ? [{ "@type": "ListItem", position: 3, name: cat.title, item: `${SITE_URL}${dirCategoryPath(cat.id)}` }] : []),
-          { "@type": "ListItem", position: cat ? 4 : 3, name: p.name, item: `${SITE_URL}${here}` },
+          { "@type": "ListItem", position: 2, name: "Cẩm nang tại Đức", item: `${SITE_URL}/cam-nang` },
+          { "@type": "ListItem", position: 3, name: "Danh bạ", item: `${SITE_URL}${danhBaPath}` },
+          ...(cat ? [{ "@type": "ListItem", position: 4, name: cat.title, item: `${SITE_URL}${dirCategoryPath(cat.id)}` }] : []),
+          { "@type": "ListItem", position: cat ? 5 : 4, name: p.name, item: `${SITE_URL}${here}` },
         ],
       },
     ],

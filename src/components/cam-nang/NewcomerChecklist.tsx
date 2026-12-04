@@ -277,6 +277,7 @@ export default function NewcomerChecklist() {
 
                           <Link
                             href={`/cam-nang/tro-ly?tab=hoi-dap&q=${encodeURIComponent(task.aiQuestion[lang])}`}
+                            rel="nofollow"
                             className="inline-flex items-center gap-1.5 rounded-lg border border-accent/25 bg-accent-soft/60 px-3 py-1.5 text-xs font-semibold text-accent-text hover:bg-accent-soft"
                           >
                             <Sparkles className="size-3.5 shrink-0" aria-hidden />
@@ -345,6 +346,7 @@ export default function NewcomerChecklist() {
           <p className="text-xs leading-relaxed text-muted">{ui.disclaimer}</p>
           <Link
             href="/cam-nang/tro-ly?tab=hoi-dap"
+            rel="nofollow"
             className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-bold text-white hover:opacity-95"
           >
             <Sparkles className="size-3.5" aria-hidden />

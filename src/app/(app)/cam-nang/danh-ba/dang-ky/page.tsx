@@ -5,14 +5,19 @@ import { ChevronLeft, Plus } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import SubmitProviderForm from "@/components/danh-ba/SubmitProviderForm";
 import { getCurrentUser } from "@/lib/auth";
+import { CAM_NANG_OG_IMAGE } from "@/lib/cam-nang";
 import { danhBaPath } from "@/lib/danh-ba-types";
 import { pageMeta } from "@/lib/page-meta";
 
-export const metadata: Metadata = pageMeta({
-  title: "Đăng hồ sơ miễn phí vào danh bạ người Việt tại Đức",
-  description: "Bạn cung cấp dịch vụ bằng tiếng Việt tại Đức? Đăng hồ sơ miễn phí để người Việt ở gần tìm thấy bạn trên HalloVN.",
-  path: `${danhBaPath}/dang-ky`,
-});
+export const metadata: Metadata = {
+  ...pageMeta({
+    title: "Đăng hồ sơ miễn phí vào Danh bạ tại Đức",
+    description: "Bạn cung cấp dịch vụ bằng tiếng Việt tại Đức? Đăng hồ sơ miễn phí để người Việt ở gần tìm thấy bạn trên HalloVN.",
+    path: `${danhBaPath}/dang-ky`,
+    image: CAM_NANG_OG_IMAGE,
+  }),
+  robots: { index: false, follow: true },
+};
 
 async function Form() {
   const user = await getCurrentUser();

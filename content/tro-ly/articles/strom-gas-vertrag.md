@@ -3,9 +3,9 @@ id: strom-gas-vertrag
 kind: guide
 category: doi-song-nha-o
 title: "Hợp đồng điện và gas ở Đức: tránh gói mặc định đắt và cách đổi nhà cung cấp"
-seoTitle: "Hợp đồng điện & gas ở Đức: đổi gói rẻ & kiểm tra hóa đơn"
+seoTitle: "Hợp đồng điện & gas ở Đức: đổi gói rẻ & hóa đơn"
 summary: "Hướng dẫn đăng ký điện và gas khi thuê nhà ở Đức theo EnWG và StromGVV: phân biệt gói mặc định (Grundversorgung) với gói tự chọn, quy tắc đổi nhà cung cấp 24 giờ, quyền hủy khi tăng giá và kiểm tra quyết toán năm."
-seoDescription: "Cách đăng ký và đổi hợp đồng điện, gas ở Đức theo EnWG & StromGVV: thoát gói Grundversorgung đắt, ghi công tơ ngày nhận nhà, quyền hủy khi tăng giá và bảo vệ trước cắt điện."
+seoDescription: "Cách đăng ký và đổi hợp đồng điện, gas ở Đức (EnWG, StromGVV): thoát gói Grundversorgung đắt, ghi công tơ nhận nhà, hủy khi tăng giá và chống cắt điện."
 status: reviewed
 reviewed_by: HalloVN
 updated: 2026-12-04

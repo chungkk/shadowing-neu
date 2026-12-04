@@ -281,6 +281,7 @@ export default function FaqHub({ groups }: { groups: FaqHubGroup[] }) {
                       </Link>
                       <Link
                         href={`/cam-nang/tro-ly?tab=hoi-dap&q=${encodeURIComponent(qText)}`}
+                        rel="nofollow"
                         className="inline-flex items-center gap-1 text-xs font-semibold text-accent-text hover:underline"
                       >
                         <Sparkles className="size-3.5" aria-hidden />
@@ -298,7 +299,7 @@ export default function FaqHub({ groups }: { groups: FaqHubGroup[] }) {
       {total === 0 && (
         <p className="card p-5 text-sm text-muted">
           {ui.empty}{" "}
-          <Link href="/cam-nang/tro-ly?tab=hoi-dap" className="font-semibold text-link hover:underline">
+          <Link href="/cam-nang/tro-ly?tab=hoi-dap" rel="nofollow" className="font-semibold text-link hover:underline">
             {ui.askLink}
           </Link>
           .
