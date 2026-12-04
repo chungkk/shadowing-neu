@@ -48,16 +48,20 @@ type Auth = {
   user: User | null;
   ready: boolean; // đã đọc xong token đã lưu
   login: (email: string, password: string) => Promise<void>;
+  /** Bước 1: kiểm tra email — đã đăng ký → { exists: true }; chưa → gửi mã 6 số & trả { exists: false, cooldown } */
+  checkEmail: (email: string) => Promise<{ exists: true } | { exists: false; cooldown: number }>;
   /** Đăng nhập / tự tạo tài khoản bằng ID token Google / Apple (lấy từ SDK native) */
   oauthLogin: (provider: "google" | "apple", idToken: string, extra?: { name?: string; authorizationCode?: string }) => Promise<void>;
-  /** Gửi mã xác nhận về email (bước 1 đăng ký) */
-  sendSignupCode: (name: string, email: string, password: string) => Promise<void>;
+  /** Gửi lại mã xác nhận 6 số về email */
+  sendSignupCode: (email: string) => Promise<void>;
+  /** Bước 2 đăng ký: kiểm tra mã 6 số, trả signupToken để bước 3 điền tên & mật khẩu */
+  verifySignupCode: (email: string, code: string) => Promise<string>;
   /** Quên mật khẩu: gửi mã đặt lại về email */
   sendPasswordReset: (email: string) => Promise<void>;
   /** Đặt mật khẩu mới bằng mã → đăng nhập luôn */
   resetPassword: (email: string, code: string, password: string) => Promise<void>;
-  /** Tạo tài khoản với mã đã nhận (bước 2) */
-  register: (name: string, email: string, password: string, code: string) => Promise<void>;
+  /** Bước 3 đăng ký: tạo tài khoản sau khi đã xác minh email bằng signupToken */
+  register: (name: string, email: string, password: string, signupToken: string) => Promise<void>;
   logout: () => Promise<void>;
   setUser: (u: User) => void;
   setToken: (t: string) => Promise<void>;
@@ -156,6 +160,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(r.user);
         void syncQuiz(r.user);
       },
+      checkEmail: async (email) =>
+        api<{ exists: true } | { exists: false; cooldown: number }>("/auth/email", {
+          method: "POST",
+          body: { email, lang: currentLang() },
+        }),
       oauthLogin: async (provider, idToken, extra) => {
         const r = await api<{ token: string; user: User }>("/auth/oauth", {
           method: "POST",
@@ -166,8 +175,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(r.user);
         void syncQuiz(r.user);
       },
-      sendSignupCode: async (name, email, password) => {
-        await api("/auth/register/code", { method: "POST", body: { name, email, password, lang: currentLang() } });
+      sendSignupCode: async (email) => {
+        await api("/auth/register/code", { method: "POST", body: { email, lang: currentLang() } });
+      },
+      verifySignupCode: async (email, code) => {
+        const r = await api<{ signupToken: string }>("/auth/register/verify", { method: "POST", body: { email, code } });
+        return r.signupToken;
       },
       sendPasswordReset: async (email) => {
         await api("/auth/forgot", { method: "POST", body: { email, lang: currentLang() } });
@@ -179,10 +192,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(r.user);
         void syncQuiz(r.user);
       },
-      register: async (name, email, password, code) => {
+      register: async (name, email, password, signupToken) => {
         const r = await api<{ token: string; user: User }>("/auth/register", {
           method: "POST",
-          body: { name, email, password, code, lang: currentLang() },
+          body: { name, email, password, signupToken, lang: currentLang() },
         });
         authSeqRef.current += 1;
         await setToken(r.token);

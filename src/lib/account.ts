@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { envAdminEmail, hashPassword, MAX_PASSWORD_LEN, verifyPassword, type User } from "./auth";
+import { envAdminEmail, hashPassword, MAX_PASSWORD_LEN, sign, verifyPassword, type User } from "./auth";
 import {
   bumpEmailCodeAttempts,
   appleRefreshTokens,
@@ -173,25 +173,102 @@ function verifyCode(key: string, code: string): string | null {
 
 // ---- Đăng ký ----
 
-/** Gửi mã xác nhận tới email đăng ký. Trả về lỗi hoặc null */
-export async function sendSignupCode(input: SignupInput): Promise<string | null> {
-  const error = await checkSignup(input);
-  if (error) return error;
+const SIGNUP_TOKEN_TTL = 20 * 60 * 1000; // 20 phút sau khi xác minh mã 6 số để nhập tên & mật khẩu
+
+function createSignupToken(email: string): string {
+  const exp = Date.now() + SIGNUP_TOKEN_TTL;
+  return `${exp}.${sign(`signup:${email}:${exp}`)}`;
+}
+
+function checkSignupToken(email: string, token: string): boolean {
+  const dot = token.indexOf(".");
+  if (dot <= 0) return false;
+  const exp = Number(token.slice(0, dot));
+  const sig = token.slice(dot + 1);
+  if (!Number.isFinite(exp) || exp < Date.now() || !sig) return false;
+  const expected = Buffer.from(sign(`signup:${email}:${exp}`));
+  const actual = Buffer.from(sig);
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
+}
+
+/**
+ * Bước 1 đăng nhập / đăng ký: kiểm tra email.
+ * - Đã có tài khoản → { exists: true } (chuyển sang nhập mật khẩu)
+ * - Chưa có tài khoản → gửi ngay mã 6 số qua email rồi trả { exists: false, cooldown }
+ */
+export async function startEmailAuth(input: {
+  email: string;
+  lang?: string | null;
+}): Promise<{ exists: true } | { exists: false; cooldown: number } | { error: string }> {
   const email = input.email.trim().toLowerCase();
+  if (!authConfigured()) return { error: "Server chưa cấu hình AUTH_SECRET" };
+  if (!validEmail(email)) return { error: "Email không hợp lệ" };
+  if (!(await lookupQuota())) return { error: TOO_MANY_TRIES };
+  if (email === envAdminEmail() || emailTaken(email)) return { exists: true };
+
+  const rec = getEmailCode(email);
+  const wait = resendWait(email);
+  // Người dùng quay lại rồi bấm tiếp cùng email trong lúc mã vừa gửi còn hiệu lực → vào thẳng ô nhập mã
+  if (wait > 0 && rec && rec.expiresAt > Date.now() && rec.attempts < MAX_TRIES) {
+    return { exists: false, cooldown: wait };
+  }
+  if (wait > 0) return { error: `Chờ ${wait} giây rồi gửi lại mã` };
+  if (!(await mailQuota(email))) return { error: TOO_MANY };
+  const err = await issueCode(email, email, "signup", input.lang);
+  if (err) return { error: err };
+  return { exists: false, cooldown: Math.ceil(RESEND_MS / 1000) };
+}
+
+/** Gửi (hoặc gửi lại) mã xác nhận tới email đăng ký. Trả về lỗi hoặc null */
+export async function sendSignupCode(input: {
+  email: string;
+  lang?: string | null;
+  name?: string;
+  password?: string;
+}): Promise<string | null> {
+  const email = input.email.trim().toLowerCase();
+  if (!authConfigured()) return "Server chưa cấu hình AUTH_SECRET";
+  if (!validEmail(email)) return "Email không hợp lệ";
+  if (!(await lookupQuota())) return TOO_MANY_TRIES;
+  if (email === envAdminEmail() || emailTaken(email)) return "Email này đã được đăng ký";
   const wait = resendWait(email);
   if (wait > 0) return `Chờ ${wait} giây rồi gửi lại mã`;
   if (!(await mailQuota(email))) return TOO_MANY;
   return issueCode(email, email, "signup", input.lang);
 }
 
-/** Tạo tài khoản sau khi đã nhập đúng mã gửi về email. Trả về id người dùng hoặc lỗi */
-export async function registerUser(input: SignupInput & { code: string }): Promise<number | string> {
+/** Bước 2 đăng ký: kiểm tra mã 6 số gửi về email, cấp signupToken để bước 3 điền tên & mật khẩu */
+export async function verifySignupCode(input: {
+  email: string;
+  code: string;
+}): Promise<{ signupToken: string } | { error: string }> {
+  const email = input.email.trim().toLowerCase();
+  if (!authConfigured()) return { error: "Server chưa cấu hình AUTH_SECRET" };
+  if (!validEmail(email)) return { error: "Email không hợp lệ" };
+  if (!(await allow(`signup-verify:ip:${await clientIp()}`, 30, LOCK_WINDOW))) return { error: TOO_MANY_TRIES };
+  if (email === envAdminEmail() || emailTaken(email)) return { error: "Email này đã được đăng ký" };
+  const codeError = verifyCode(email, input.code.trim());
+  if (codeError) return { error: codeError };
+  return { signupToken: createSignupToken(email) };
+}
+
+/** Bước 3 đăng ký: tạo tài khoản sau khi đã xác minh email (signupToken, hoặc code cho bản app cũ). Trả về id hoặc lỗi */
+export async function registerUser(
+  input: SignupInput & { signupToken?: string; code?: string },
+): Promise<number | string> {
   const error = await checkSignup(input);
   if (error) return error;
   const name = input.name.trim();
   const email = input.email.trim().toLowerCase();
-  const codeError = verifyCode(email, input.code.trim());
-  if (codeError) return codeError;
+  const token = input.signupToken?.trim();
+  if (token) {
+    if (!checkSignupToken(email, token)) return "Phiên xác nhận đã hết hạn. Hãy nhập lại email.";
+  } else if (input.code?.trim()) {
+    const codeError = verifyCode(email, input.code.trim());
+    if (codeError) return codeError;
+  } else {
+    return "Phiên xác nhận đã hết hạn. Hãy nhập lại email.";
+  }
   try {
     const id = createUser({ email, name, passwordHash: await hashPassword(input.password), role: "user", lang: input.lang });
     deleteEmailCode(email);

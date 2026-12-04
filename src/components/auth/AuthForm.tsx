@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState, useEffect, useState, type ReactNode } from "react";
+import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft, Mail, X } from "lucide-react";
 import {
   checkEmail,
+  confirmSignupCode,
   login,
   register,
   requestSignupCode,
@@ -46,15 +47,15 @@ function EmailRow({
   );
 }
 
-/** Bước đầu: nhập email → server cho biết đã có tài khoản chưa */
+/** Bước đầu: nhập email → server kiểm tra (đã đăng ký → nhập mật khẩu; chưa đăng ký → gửi mã 6 số) */
 function EmailStep({
   email,
   setEmail,
-  onFound,
+  onResult,
 }: {
   email: string;
   setEmail: (v: string) => void;
-  onFound: (exists: boolean) => void;
+  onResult: (res: { exists: true } | { exists: false; cooldown: number }) => void;
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -69,7 +70,7 @@ function EmailStep({
         }));
         setPending(false);
         if ("error" in res) return setError(res.error);
-        onFound(res.exists);
+        onResult(res);
       }}
       className="flex flex-col gap-3"
     >
@@ -164,32 +165,25 @@ function LoginForm({
   );
 }
 
-/** Email chưa có tài khoản → điền tên + mật khẩu → nhận mã 6 số qua email → nhập mã để tạo tài khoản */
-function RegisterForm({
+/** Email chưa có tài khoản → nhập mã 6 số vừa gửi về email → xác minh xong chuyển sang điền tên & mật khẩu */
+function SignupCodeStep({
   email,
-  next,
-  close,
+  initialCooldown,
   back,
+  onVerified,
 }: {
   email: string;
-  next: string;
-  close?: () => void;
+  initialCooldown: number;
   back: () => void;
+  onVerified: (signupToken: string) => void;
 }) {
-  const [state, action, pending] = useActionState<AuthState, FormData>(
-    register,
-    {},
-  );
-  useEffect(() => {
-    if (state.ok) close?.();
-  }, [state.ok, close]);
-  const [step, setStep] = useState<"info" | "code">("info");
-  const [name, setName] = useState("");
-  const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [verifying, setVerifying] = useState(false);
   const [sending, setSending] = useState(false);
-  const [cooldown, setCooldown] = useState(0);
+  const [cooldown, setCooldown] = useState(initialCooldown);
+  const busyRef = useRef(false);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -197,79 +191,44 @@ function RegisterForm({
     return () => clearTimeout(id);
   }, [cooldown]);
 
-  const send = async () => {
-    setSending(true);
+  const verify = async (c = code) => {
+    if (c.length !== 6 || busyRef.current) return;
+    busyRef.current = true;
+    setVerifying(true);
     setError("");
-    const err = await requestSignupCode({ name, email, password });
-    setSending(false);
-    if (err) return setError(err);
-    setStep("code");
-    setCode("");
-    setCooldown(60);
+    setNotice("");
+    const res = await confirmSignupCode(email, c).catch(() => ({
+      error: "Không kết nối được, thử lại.",
+    }));
+    busyRef.current = false;
+    setVerifying(false);
+    if ("error" in res) return setError(res.error);
+    onVerified(res.signupToken);
   };
 
-  const err = step === "code" ? error || state.error : error;
-
-  if (step === "info") {
-    return (
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          send();
-        }}
-        className="flex flex-col gap-3"
-      >
-        <input
-          name="email"
-          value={email}
-          readOnly
-          autoComplete="username"
-          className="hidden"
-        />
-        <EmailRow email={email} onChange={back} />
-        <input
-          placeholder="Tên của bạn"
-          aria-label="Tên của bạn"
-          className="input"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          autoComplete="name"
-          autoFocus
-          required
-        />
-        <input
-          type="password"
-          placeholder="Tạo mật khẩu (ít nhất 8 ký tự)"
-          aria-label="Tạo mật khẩu (ít nhất 8 ký tự)"
-          className="input"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          autoComplete="new-password"
-          minLength={8}
-          required
-        />
-        <ErrorBox>{err}</ErrorBox>
-        <Button
-          type="submit"
-          variant="primary"
-          size="lg"
-          block
-          className="mt-1"
-          disabled={sending}
-        >
-          {sending ? "Đang gửi mã…" : "Gửi mã xác nhận"}
-        </Button>
-      </form>
+  const resend = async () => {
+    if (cooldown > 0 || sending || busyRef.current) return;
+    setSending(true);
+    setError("");
+    setNotice("");
+    const err = await requestSignupCode(email).catch(
+      () => "Không kết nối được, thử lại.",
     );
-  }
+    setSending(false);
+    if (err) return setError(err);
+    setCode("");
+    setCooldown(60);
+    setNotice("Đã gửi mã mới.");
+  };
 
   return (
-    <form action={action} className="flex flex-col gap-3">
-      <input type="hidden" name="next" value={next} />
-      {close && <input type="hidden" name="stay" value="1" />}
-      <input type="hidden" name="name" value={name} />
-      <input type="hidden" name="email" value={email} />
-      <input type="hidden" name="password" value={password} />
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void verify();
+      }}
+      className="flex flex-col gap-3"
+    >
       <p className="alert alert-info">
         <Mail className="mt-px size-4 shrink-0" aria-hidden />
         <span>
@@ -279,7 +238,11 @@ function RegisterForm({
       <input
         name="code"
         value={code}
-        onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+        onChange={(e) => {
+          const next = e.target.value.replace(/\D/g, "").slice(0, 6);
+          setCode(next);
+          if (next.length === 6) void verify(next);
+        }}
         inputMode="numeric"
         autoComplete="one-time-code"
         placeholder="______"
@@ -288,22 +251,23 @@ function RegisterForm({
         autoFocus
         required
       />
-      <ErrorBox>{err}</ErrorBox>
+      {notice && <p className="text-center text-sm font-semibold text-accent-text">{notice}</p>}
+      <ErrorBox>{error}</ErrorBox>
       <Button
         type="submit"
         variant="primary"
         size="lg"
         block
         className="mt-1"
-        disabled={pending || code.length !== 6}
+        disabled={verifying || code.length !== 6}
       >
-        {pending ? "Đang xử lý…" : "Xác nhận & đăng ký"}
+        {verifying ? "Đang kiểm tra…" : "Tiếp tục"}
       </Button>
       <div className="auth-links">
-        <button type="button" onClick={() => setStep("info")}>
-          <ArrowLeft className="size-4" /> Sửa thông tin
+        <button type="button" onClick={back}>
+          <ArrowLeft className="size-4" /> Đổi email
         </button>
-        <button type="button" disabled={cooldown > 0 || sending} onClick={send}>
+        <button type="button" disabled={cooldown > 0 || sending} onClick={resend}>
           {cooldown > 0
             ? `Gửi lại mã (${cooldown}s)`
             : sending
@@ -311,6 +275,80 @@ function RegisterForm({
               : "Gửi lại mã"}
         </button>
       </div>
+    </form>
+  );
+}
+
+/** Email đã xác minh bằng mã 6 số → điền tên và tạo mật khẩu để hoàn tất đăng ký */
+function RegisterProfileForm({
+  email,
+  signupToken,
+  next,
+  close,
+  back,
+}: {
+  email: string;
+  signupToken: string;
+  next: string;
+  close?: () => void;
+  back: () => void;
+}) {
+  const [state, action, pending] = useActionState<AuthState, FormData>(
+    register,
+    {},
+  );
+  const [name, setName] = useState("");
+  useEffect(() => {
+    if (state.ok) close?.();
+  }, [state.ok, close]);
+
+  return (
+    <form action={action} className="flex flex-col gap-3">
+      <input type="hidden" name="next" value={next} />
+      {close && <input type="hidden" name="stay" value="1" />}
+      <input type="hidden" name="signupToken" value={signupToken} />
+      {/* Ô email ẩn (không phải type=hidden) để trình quản lý mật khẩu biết lưu cho tài khoản nào */}
+      <input
+        name="email"
+        value={email}
+        readOnly
+        autoComplete="username"
+        className="hidden"
+      />
+      <EmailRow email={email} onChange={back} />
+      <input
+        name="name"
+        placeholder="Tên của bạn"
+        aria-label="Tên của bạn"
+        className="input"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        autoComplete="name"
+        maxLength={60}
+        autoFocus
+        required
+      />
+      <input
+        name="password"
+        type="password"
+        placeholder="Tạo mật khẩu (ít nhất 8 ký tự)"
+        aria-label="Tạo mật khẩu (ít nhất 8 ký tự)"
+        className="input"
+        autoComplete="new-password"
+        minLength={8}
+        required
+      />
+      <ErrorBox>{state.error}</ErrorBox>
+      <Button
+        type="submit"
+        variant="primary"
+        size="lg"
+        block
+        className="mt-1"
+        disabled={pending}
+      >
+        {pending ? "Đang xử lý…" : "Hoàn tất đăng ký"}
+      </Button>
     </form>
   );
 }
@@ -325,14 +363,20 @@ const HEADINGS = {
     "Nhập email của bạn để đăng ký — nếu đã có tài khoản, bạn có thể đăng nhập ngay.",
   ],
   login: ["Chào mừng trở lại", "Nhập mật khẩu để học tiếp từ chỗ bạn đã dừng."],
-  register: [
-    "Tạo tài khoản mới",
-    "Email này chưa có tài khoản. Điền tên và mật khẩu, chúng tôi gửi mã xác nhận qua email.",
+  code: [
+    "Xác nhận email",
+    "Email này chưa có tài khoản. Nhập mã 6 số vừa gửi tới email để tiếp tục đăng ký.",
+  ],
+  profile: [
+    "Hoàn tất đăng ký",
+    "Email đã được xác nhận. Điền tên và tạo mật khẩu cho tài khoản của bạn.",
   ],
 } as const;
 
 /**
- * Đăng nhập / đăng ký chung 1 form — nhập email trước: đã có tài khoản → hỏi mật khẩu; chưa có → chuyển sang đăng ký.
+ * Đăng nhập / đăng ký chung 1 form — nhập email trước:
+ * - đã có tài khoản → hỏi mật khẩu
+ * - chưa có → gửi mã 6 số về email → nhập mã → điền tên & mật khẩu
  */
 export default function AuthForm({
   next,
@@ -345,10 +389,16 @@ export default function AuthForm({
   mode?: "login" | "register";
   onClose?: () => void; // có = popup đè lên trang đang xem: đăng nhập xong ở lại trang đó (không chuyển tới `next`)
 }) {
-  const [step, setStep] = useState<"email" | "login" | "register">("email");
+  const [step, setStep] = useState<"email" | "login" | "code" | "profile">("email");
   const [email, setEmail] = useState("");
+  const [cooldown, setCooldown] = useState(60);
+  const [signupToken, setSignupToken] = useState("");
+  const normalizedEmail = email.trim().toLowerCase();
   const [title, subtitle] = step === "email" && mode === "register" ? HEADINGS.emailRegister : HEADINGS[step];
-  const back = () => setStep("email");
+  const back = () => {
+    setStep("email");
+    setSignupToken("");
+  };
 
   return (
     <Frame onClose={onClose}>
@@ -389,19 +439,38 @@ export default function AuthForm({
               <EmailStep
                 email={email}
                 setEmail={setEmail}
-                onFound={(exists) => setStep(exists ? "login" : "register")}
+                onResult={(res) => {
+                  if (res.exists) {
+                    setStep("login");
+                  } else {
+                    setCooldown(res.cooldown);
+                    setSignupToken("");
+                    setStep("code");
+                  }
+                }}
               />
             </>
           ) : step === "login" ? (
             <LoginForm
-              email={email.trim().toLowerCase()}
+              email={normalizedEmail}
               next={next}
               close={onClose}
               back={back}
             />
+          ) : step === "code" ? (
+            <SignupCodeStep
+              email={normalizedEmail}
+              initialCooldown={cooldown}
+              back={back}
+              onVerified={(token) => {
+                setSignupToken(token);
+                setStep("profile");
+              }}
+            />
           ) : (
-            <RegisterForm
-              email={email.trim().toLowerCase()}
+            <RegisterProfileForm
+              email={normalizedEmail}
+              signupToken={signupToken}
               next={next}
               close={onClose}
               back={back}

@@ -302,35 +302,67 @@ function ForgotPassword({ initialEmail, onBack }: { initialEmail: string; onBack
   );
 }
 
+/** Email đã nhập ở bước đầu + nút "Đổi" để quay lại sửa */
+function EmailChip({ email, onChange }: { email: string; onChange: () => void }) {
+  const { t } = useI18n();
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 10,
+        minHeight: 46,
+        paddingLeft: 14,
+        paddingRight: 8,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: C.line,
+        backgroundColor: C.card2,
+      }}
+    >
+      <SymbolView name="envelope" size={16} tintColor={C.muted} />
+      <Text numberOfLines={1} style={{ flex: 1, color: C.text, fontSize: 15, fontWeight: "600" }}>
+        {email}
+      </Text>
+      <Pressable
+        onPress={onChange}
+        accessibilityRole="button"
+        hitSlop={8}
+        style={{ minHeight: 40, justifyContent: "center", paddingHorizontal: 8 }}
+      >
+        <Text style={{ color: C.accentText, fontSize: 14, fontWeight: "700" }}>{t("auth.change")}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 /**
  * Màn đăng nhập / đăng ký (dùng chung tài khoản với web).
- * Đăng ký 2 bước: điền thông tin → nhận mã 6 số qua email → nhập mã mới tạo được tài khoản.
+ * Luồng thống nhất: nhập email → đã đăng ký thì nhập mật khẩu; chưa đăng ký thì nhận mã 6 số → nhập mã → điền tên & mật khẩu.
  */
 export function AuthForm() {
-  const { login, register, sendSignupCode } = useAuth();
+  const { checkEmail, login, register, sendSignupCode, verifySignupCode } = useAuth();
   const { t } = useI18n();
-  const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
-  const [name, setName] = useState("");
+  const [step, setStep] = useState<"email" | "login" | "code" | "profile" | "forgot">("email");
   const [email, setEmail] = useState("");
+  const [name, setName] = useState("");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [signupToken, setSignupToken] = useState("");
   const [touched, setTouched] = useState(false); // chỉ báo lỗi từng ô sau lần bấm gửi đầu tiên
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [step, setStep] = useState<"info" | "code">("info");
-  const [code, setCode] = useState("");
-  const [cooldown, setCooldown] = useState(0); // giây chờ trước khi được gửi lại mã
   const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [cooldown, setCooldown] = useState(0); // giây chờ trước khi được gửi lại mã
   const busyRef = useRef(false);
-  const emailRef = useRef<InputRef>(null);
   const passwordRef = useRef<InputRef>(null);
 
-  const isRegister = mode === "register";
+  const normalizedEmail = email.trim().toLowerCase();
   const errors = {
-    name: isRegister && !name.trim() ? t("auth.errName") : undefined,
     email: !email.trim() ? t("auth.errEmail") : !EMAIL_RE.test(email.trim()) ? t("auth.errEmailInvalid") : undefined,
-    password: !password ? t("auth.errPw") : isRegister && password.length < 8 ? t("auth.errPwShort") : undefined,
+    name: step === "profile" && !name.trim() ? t("auth.errName") : undefined,
+    password: !password ? t("auth.errPw") : step === "profile" && password.length < 8 ? t("auth.errPwShort") : undefined,
   };
-  const valid = !errors.name && !errors.email && !errors.password;
   const show = (k: keyof typeof errors) => (touched ? errors[k] : undefined);
 
   useEffect(() => {
@@ -355,56 +387,95 @@ export function AuthForm() {
     }
   };
 
-  const sendCode = (resend = false) =>
-    run(async () => {
-      await sendSignupCode(name.trim(), email.trim(), password);
-      setStep("code");
-      setCode("");
-      setCooldown(60);
-      if (resend) setNotice(t("auth.resent"));
-    });
-
-  const confirm = (c = code) => {
-    if (c.length !== 6 || busyRef.current) return;
-    run(() => register(name.trim(), email.trim(), password, c));
-  };
-
-  const submit = () => {
-    setTouched(true);
-    if (!valid || busyRef.current) return;
-    if (isRegister) sendCode();
-    else run(() => login(email.trim(), password));
-  };
-
-  const switchMode = () => {
-    setMode(isRegister ? "login" : "register");
-    setStep("info");
+  const backToEmail = () => {
+    setStep("email");
     setTouched(false);
+    setPassword("");
+    setCode("");
+    setSignupToken("");
+    setCooldown(0);
     setError("");
     setNotice("");
-    setCode("");
-    setCooldown(0);
   };
 
-  const codeStep = isRegister && step === "code";
+  const submitEmail = () => {
+    setTouched(true);
+    if (errors.email || busyRef.current) return;
+    void run(async () => {
+      const res = await checkEmail(normalizedEmail);
+      setTouched(false);
+      if (res.exists) {
+        setPassword("");
+        setStep("login");
+      } else {
+        setCode("");
+        setSignupToken("");
+        setCooldown(res.cooldown);
+        setStep("code");
+      }
+    });
+  };
 
-  if (mode === "forgot") {
+  const submitLogin = () => {
+    setTouched(true);
+    if (errors.password || busyRef.current) return;
+    void run(() => login(normalizedEmail, password));
+  };
+
+  const verifyCodeStep = (c = code) => {
+    if (c.length !== 6 || busyRef.current) return;
+    void run(async () => {
+      const token = await verifySignupCode(normalizedEmail, c);
+      setSignupToken(token);
+      setTouched(false);
+      setPassword("");
+      setStep("profile");
+    });
+  };
+
+  const resendCode = () => {
+    if (cooldown > 0 || busyRef.current) return;
+    void run(async () => {
+      await sendSignupCode(normalizedEmail);
+      setCode("");
+      setCooldown(60);
+      setNotice(t("auth.resent"));
+    });
+  };
+
+  const submitProfile = () => {
+    setTouched(true);
+    if (errors.name || errors.password || busyRef.current) return;
+    void run(() => register(name.trim(), normalizedEmail, password, signupToken));
+  };
+
+  if (step === "forgot") {
     return (
       <ForgotPassword
-        initialEmail={EMAIL_RE.test(email.trim()) ? email.trim() : ""}
+        initialEmail={EMAIL_RE.test(email.trim()) ? normalizedEmail : ""}
         onBack={() => {
-          setMode("login");
+          setStep(EMAIL_RE.test(email.trim()) ? "login" : "email");
           setError("");
+          setNotice("");
         }}
       />
     );
   }
 
+  const heading =
+    step === "email"
+      ? [t("auth.emailTitle"), t("auth.emailSub")]
+      : step === "login"
+        ? [t("auth.welcome"), t("auth.welcomeSub")]
+        : step === "code"
+          ? [t("auth.codeTitle"), t("auth.codeSub", { email: normalizedEmail })]
+          : [t("auth.profileTitle"), t("auth.profileSub")];
+
   return (
     <View style={{ gap: 18, paddingTop: 4 }}>
       {/* Thương hiệu */}
       <View style={{ alignItems: "center", gap: 8 }}>
-        {codeStep ? (
+        {step === "code" ? (
           <View
             style={{
               width: 72,
@@ -421,9 +492,7 @@ export function AuthForm() {
           <Image source={require("@/assets/images/mascot.svg")} alt="" style={{ width: 84, height: 84 }} />
         )}
         <View style={{ alignItems: "center", gap: 2 }}>
-          <Text style={{ color: C.text, fontFamily: DISPLAY, fontSize: 22, fontWeight: "800" }}>
-            {codeStep ? t("auth.codeTitle") : isRegister ? t("auth.createTitle") : t("auth.welcome")}
-          </Text>
+          <Text style={{ color: C.text, fontFamily: DISPLAY, fontSize: 22, fontWeight: "800" }}>{heading[0]}</Text>
           <Text
             style={{
               color: C.muted,
@@ -432,14 +501,65 @@ export function AuthForm() {
               lineHeight: 21,
             }}
           >
-            {codeStep ? t("auth.codeSub", { email: email.trim() }) : isRegister ? t("auth.createSub") : t("auth.welcomeSub")}
+            {heading[1]}
           </Text>
         </View>
       </View>
 
       {/* Form */}
       <View style={{ gap: 12 }}>
-        {codeStep && (
+        {step === "email" && (
+          <Field
+            label={t("auth.email")}
+            icon="envelope"
+            value={email}
+            onChangeText={setEmail}
+            placeholder={t("auth.emailPh")}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="email"
+            textContentType="emailAddress"
+            keyboardType="email-address"
+            returnKeyType="go"
+            onSubmitEditing={submitEmail}
+            error={show("email")}
+          />
+        )}
+
+        {step === "login" && (
+          <>
+            <EmailChip email={normalizedEmail} onChange={backToEmail} />
+            <Field
+              label={t("auth.password")}
+              icon="lock"
+              secure
+              value={password}
+              onChangeText={setPassword}
+              placeholder={t("auth.pwPh")}
+              autoCapitalize="none"
+              autoComplete="current-password"
+              textContentType="password"
+              returnKeyType="go"
+              onSubmitEditing={submitLogin}
+              autoFocus
+              error={show("password")}
+            />
+            <Pressable
+              onPress={() => {
+                setStep("forgot");
+                setError("");
+                setNotice("");
+              }}
+              accessibilityRole="button"
+              hitSlop={12}
+              style={{ alignSelf: "flex-end", marginTop: -4 }}
+            >
+              <Text style={{ color: C.accentText, fontSize: 14, fontWeight: "700" }}>{t("auth.forgot")}</Text>
+            </Pressable>
+          </>
+        )}
+
+        {step === "code" && (
           <Field
             label={t("auth.code")}
             icon="number"
@@ -447,7 +567,7 @@ export function AuthForm() {
             onChangeText={(v) => {
               const c = v.replace(/\D/g, "").slice(0, 6);
               setCode(c);
-              if (c.length === 6) confirm(c); // đủ 6 số → tự xác nhận
+              if (c.length === 6) verifyCodeStep(c); // đủ 6 số → tự xác nhận
             }}
             placeholder="000000"
             keyboardType="number-pad"
@@ -458,70 +578,41 @@ export function AuthForm() {
             style={{ fontSize: 24, fontWeight: "800", letterSpacing: 8 }}
           />
         )}
-        {!codeStep && isRegister && (
-          <Field
-            label={t("auth.name")}
-            icon="person"
-            value={name}
-            onChangeText={setName}
-            placeholder={t("auth.namePh")}
-            autoComplete="name"
-            textContentType="name"
-            returnKeyType="next"
-            onSubmitEditing={() => emailRef.current?.focus()}
-            submitBehavior="submit"
-            error={show("name")}
-          />
-        )}
-        {!codeStep && (
-          <Field
-            ref={emailRef}
-            label={t("auth.email")}
-            icon="envelope"
-            value={email}
-            onChangeText={setEmail}
-            placeholder={t("auth.emailPh")}
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="email"
-            textContentType="username"
-            keyboardType="email-address"
-            returnKeyType="next"
-            onSubmitEditing={() => passwordRef.current?.focus()}
-            submitBehavior="submit"
-            error={show("email")}
-          />
-        )}
-        {!codeStep && (
-          <Field
-            ref={passwordRef}
-            label={t("auth.password")}
-            icon="lock"
-            secure
-            value={password}
-            onChangeText={setPassword}
-            placeholder={isRegister ? t("auth.pwNewPh") : t("auth.pwPh")}
-            autoCapitalize="none"
-            autoComplete={isRegister ? "new-password" : "current-password"}
-            textContentType={isRegister ? "newPassword" : "password"}
-            returnKeyType="go"
-            onSubmitEditing={submit}
-            error={show("password")}
-          />
-        )}
-        {mode === "login" && (
-          <Pressable
-            onPress={() => {
-              setMode("forgot");
-              setError("");
-              setNotice("");
-            }}
-            accessibilityRole="button"
-            hitSlop={12}
-            style={{ alignSelf: "flex-end", marginTop: -4 }}
-          >
-            <Text style={{ color: C.accentText, fontSize: 14, fontWeight: "700" }}>{t("auth.forgot")}</Text>
-          </Pressable>
+
+        {step === "profile" && (
+          <>
+            <EmailChip email={normalizedEmail} onChange={backToEmail} />
+            <Field
+              label={t("auth.name")}
+              icon="person"
+              value={name}
+              onChangeText={setName}
+              placeholder={t("auth.namePh")}
+              autoComplete="name"
+              textContentType="name"
+              maxLength={60}
+              autoFocus
+              returnKeyType="next"
+              onSubmitEditing={() => passwordRef.current?.focus()}
+              submitBehavior="submit"
+              error={show("name")}
+            />
+            <Field
+              ref={passwordRef}
+              label={t("auth.password")}
+              icon="lock"
+              secure
+              value={password}
+              onChangeText={setPassword}
+              placeholder={t("auth.pwNewPh")}
+              autoCapitalize="none"
+              autoComplete="new-password"
+              textContentType="newPassword"
+              returnKeyType="go"
+              onSubmitEditing={submitProfile}
+              error={show("password")}
+            />
+          </>
         )}
 
         {!!error && (
@@ -545,56 +636,24 @@ export function AuthForm() {
 
         {!!notice && <Text style={{ color: C.accentText, fontSize: 14, textAlign: "center" }}>{notice}</Text>}
 
-        <Pressable
-          onPress={() => {
-            haptic.firm();
-            if (codeStep) confirm();
-            else submit();
-          }}
-          disabled={busy || (codeStep && code.length !== 6)}
-          accessibilityRole="button"
-          accessibilityState={{ busy: !!busy, disabled: busy || (codeStep && code.length !== 6) }}
-          style={({ pressed }) => ({
-            height: 52,
-            marginTop: 2,
-            borderRadius: 12,
-            backgroundColor: C.buttonBg,
-            alignItems: "center",
-            justifyContent: "center",
-            opacity: busy || (codeStep && code.length !== 6) ? 0.6 : 1,
-            transform: [{ scale: pressed ? 0.97 : 1 }],
-          })}
-        >
-          {busy ? (
-            <ActivityIndicator color={C.onAccent} />
-          ) : (
-            <Text style={{ color: C.onAccent, fontSize: 17, fontWeight: "800" }}>
-              {codeStep ? t("auth.confirm") : isRegister ? t("auth.sendCode") : t("login")}
-            </Text>
-          )}
-        </Pressable>
+        {step === "email" && <PrimaryButton title={t("auth.continueEmail")} onPress={submitEmail} busy={busy} />}
+        {step === "login" && <PrimaryButton title={t("login")} onPress={submitLogin} busy={busy} />}
+        {step === "code" && (
+          <PrimaryButton title={t("auth.verifyCode")} onPress={() => verifyCodeStep()} busy={busy} disabled={code.length !== 6} />
+        )}
+        {step === "profile" && <PrimaryButton title={t("auth.completeSignup")} onPress={submitProfile} busy={busy} />}
 
-        {!codeStep && <SocialLogin onError={setError} />}
+        {step === "email" && <SocialLogin onError={setError} />}
       </View>
 
       {/* Bước nhập mã: đổi email / gửi lại mã */}
-      {codeStep && (
+      {step === "code" && (
         <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: -6 }}>
-          <Pressable
-            onPress={() => {
-              setStep("info");
-              setCode("");
-              setCooldown(0);
-              setError("");
-              setNotice("");
-            }}
-            accessibilityRole="button"
-            hitSlop={12}
-          >
+          <Pressable onPress={backToEmail} accessibilityRole="button" hitSlop={12}>
             <Text style={{ color: C.accentText, fontSize: 15, fontWeight: "700" }}>← {t("auth.changeEmail")}</Text>
           </Pressable>
           <Pressable
-            onPress={() => sendCode(true)}
+            onPress={resendCode}
             disabled={cooldown > 0 || busy}
             accessibilityRole="button"
             accessibilityState={{ disabled: cooldown > 0 || busy }}
@@ -606,14 +665,6 @@ export function AuthForm() {
           </Pressable>
         </View>
       )}
-
-      {/* Chuyển chế độ */}
-      <View style={{ flexDirection: "row", justifyContent: "center", gap: 6 }}>
-        <Text style={{ color: C.muted, fontSize: 15 }}>{isRegister ? t("auth.hasAccount") : t("auth.noAccount")}</Text>
-        <Pressable onPress={switchMode} accessibilityRole="button" hitSlop={12}>
-          <Text style={{ color: C.accentText, fontSize: 15, fontWeight: "800" }}>{isRegister ? t("login") : t("auth.signupFree")}</Text>
-        </Pressable>
-      </View>
 
       <Text
         style={{
