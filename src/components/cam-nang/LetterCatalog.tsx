@@ -2,9 +2,10 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ClipboardList, FileText, Mail, PenTool, Search, X } from "lucide-react";
+import { ArrowRight, ClipboardList, FileSearch, FileText, Mail, PenLine, PenTool, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import type { LetterTemplateMeta, MauThuCategory, MauThuCategoryId, MauThuFormat } from "@/lib/mau-thu";
+import { MAU_THU_UI, setMauThuLang, useMauThuLang, type MauThuUiLang } from "@/lib/mau-thu/ui-lang";
 
 function normalizeVi(str: string): string {
   return str
@@ -25,6 +26,12 @@ const FORMAT_META: Record<MauThuFormat, { label: string; badgeClass: string }> =
   "form-guide": { label: "TỜ KHAI", badgeClass: "badge-coral" },
 };
 
+const LANGS: { id: MauThuUiLang; label: string }[] = [
+  { id: "vi", label: "VI" },
+  { id: "en", label: "EN" },
+  { id: "de", label: "DE" },
+];
+
 function FormatIcon({ format }: { format: MauThuFormat }) {
   if (format === "email") return <Mail className="size-3" aria-hidden />;
   if (format === "form-guide") return <ClipboardList className="size-3" aria-hidden />;
@@ -38,11 +45,19 @@ export default function LetterCatalog({
   categories: readonly MauThuCategory[];
   templates: LetterTemplateMeta[];
 }) {
+  const lang = useMauThuLang();
+  const ui = MAU_THU_UI[lang];
   const [query, setQuery] = useState("");
   const [selectedCat, setSelectedCat] = useState<MauThuCategoryId | "ALL">("ALL");
   const [selectedFormat, setSelectedFormat] = useState<MauThuFormat | "ALL">("ALL");
 
   const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+
+  const catLabel = (cat: MauThuCategory) =>
+    lang === "en" ? cat.englishTitle : lang === "de" ? cat.germanTitle : cat.title;
+
+  const tplTitle = (t: LetterTemplateMeta) =>
+    lang === "en" ? (t.englishTitle ?? t.title) : lang === "de" ? t.germanTitle : t.title;
 
   const filtered = useMemo(() => {
     const q = normalizeVi(query.trim());
@@ -52,7 +67,7 @@ export default function LetterCatalog({
       if (!q) return true;
       const cat = catMap.get(t.category);
       const hay = normalizeVi(
-        `${t.title} ${t.germanTitle} ${t.summary} ${t.keywords.join(" ")} ${t.laws.join(" ")} ${cat?.title ?? ""} ${cat?.germanTitle ?? ""}`,
+        `${t.title} ${t.englishTitle ?? ""} ${t.germanTitle} ${t.summary} ${t.keywords.join(" ")} ${t.laws.join(" ")} ${cat?.title ?? ""} ${cat?.englishTitle ?? ""} ${cat?.germanTitle ?? ""}`,
       );
       return hay.includes(q);
     });
@@ -78,6 +93,40 @@ export default function LetterCatalog({
 
   return (
     <div className="flex flex-col gap-6">
+      {/* Thanh chuyển nhanh 3 công cụ Thư từ (Quét thư · Mẫu thư · Viết với AI) + nút ngôn ngữ VI/EN/DE */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/cam-nang/tro-ly?tab=quet-thu" className="chip hit-44 text-xs">
+            <FileSearch className="size-3.5 text-accent-text" aria-hidden />
+            {ui.quickScan}
+          </Link>
+          <span className="chip hit-44 text-xs" aria-current="page" data-active="true">
+            <FileText className="size-3.5 text-accent-text" aria-hidden />
+            {ui.quickTemplates} ({templates.length})
+          </span>
+          <Link href="/cam-nang/tro-ly?tab=viet-thu" className="chip hit-44 text-xs">
+            <PenLine className="size-3.5 text-accent-text" aria-hidden />
+            {ui.quickWrite}
+          </Link>
+        </div>
+
+        <div role="group" aria-label={ui.langLabel} className="inline-flex items-center gap-1 rounded-lg border border-line bg-sidebar p-1">
+          {LANGS.map((l) => (
+            <button
+              key={l.id}
+              type="button"
+              aria-pressed={lang === l.id}
+              onClick={() => setMauThuLang(l.id)}
+              className={`rounded-md px-2.5 py-1 text-xs font-bold transition-colors ${
+                lang === l.id ? "bg-card text-foreground shadow-xs" : "text-muted hover:text-foreground"
+              }`}
+            >
+              {l.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Thanh tìm kiếm + lọc 5 nhóm + lọc định dạng */}
       <div className="card flex flex-col gap-3.5 p-4 sm:p-5">
         <div className="relative">
@@ -86,8 +135,8 @@ export default function LetterCatalog({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Tìm mẫu thư hoặc tờ khai (vd: báo ốm, Kündigung, gia hạn thẻ, thuê nhà, SCHUFA, Anmeldung…)"
-            aria-label="Tìm mẫu thư tiếng Đức"
+            placeholder={ui.searchPlaceholder}
+            aria-label={ui.searchPlaceholder}
             className="input w-full pl-10 pr-10 text-sm"
           />
           {query && (
@@ -109,7 +158,7 @@ export default function LetterCatalog({
             aria-pressed={selectedCat === "ALL"}
             className="chip hit-44 text-xs"
           >
-            Tất cả <span className="tabular-nums opacity-75">{templates.length}</span>
+            {ui.all} <span className="tabular-nums opacity-75">{templates.length}</span>
           </button>
           {categories.map((cat) => {
             const cnt = countByCat.get(cat.id) ?? 0;
@@ -122,21 +171,21 @@ export default function LetterCatalog({
                 aria-pressed={selectedCat === cat.id}
                 className="chip hit-44 text-xs"
               >
-                {cat.title} <span className="tabular-nums opacity-75">{cnt}</span>
+                {catLabel(cat)} <span className="tabular-nums opacity-75">{cnt}</span>
               </button>
             );
           })}
         </nav>
 
         <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
-          <span className="text-xs font-semibold text-muted">Định dạng:</span>
+          <span className="text-xs font-semibold text-muted">{ui.formatLabel}</span>
           {(
             [
-              ["ALL", "Tất cả"],
-              ["din5008", "Thư DIN 5008"],
-              ["email", "Email"],
-              ["bewerbung", "CV & Thư xin việc"],
-              ["form-guide", "Hướng dẫn tờ khai"],
+              ["ALL", ui.formatAll],
+              ["din5008", ui.formatDin],
+              ["email", ui.formatEmail],
+              ["bewerbung", ui.formatCv],
+              ["form-guide", ui.formatForm],
             ] as const
           ).map(([val, label]) => (
             <button
@@ -155,8 +204,8 @@ export default function LetterCatalog({
       {/* Danh sách mẫu thư theo từng nhóm */}
       {grouped.length === 0 ? (
         <div className="card empty py-10">
-          <p className="text-base font-semibold text-foreground">Không tìm thấy mẫu thư hoặc tờ khai phù hợp.</p>
-          <p className="text-sm text-muted">Thử từ khoá ngắn hơn như “Kündigung”, “ốm”, “thuê nhà”, “Anmeldung” hoặc xoá bộ lọc.</p>
+          <p className="text-base font-semibold text-foreground">{ui.emptyTitle}</p>
+          <p className="text-sm text-muted">{ui.emptyHint}</p>
           <Button
             className="mt-2"
             onClick={() => {
@@ -165,7 +214,7 @@ export default function LetterCatalog({
               setSelectedFormat("ALL");
             }}
           >
-            Xem tất cả {templates.length} mẫu
+            {ui.resetFilters} ({templates.length})
           </Button>
         </div>
       ) : (
@@ -180,11 +229,13 @@ export default function LetterCatalog({
               <div className="flex flex-col gap-1">
                 <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
                   <h2 id={`mt-cat-${category.id}`} className="section-title">
-                    {category.title}
+                    {catLabel(category)}
                   </h2>
-                  <span lang="de" className="text-xs font-medium text-muted">
-                    {category.germanTitle}
-                  </span>
+                  {lang !== "de" && (
+                    <span lang="de" className="text-xs font-medium text-muted">
+                      {category.germanTitle}
+                    </span>
+                  )}
                   <span className="badge badge-muted font-mono tabular-nums">{items.length}</span>
                 </div>
                 <p className="text-sm text-muted">{category.description}</p>
@@ -207,7 +258,7 @@ export default function LetterCatalog({
                           {t.requiresWetSignature && (
                             <span className="badge badge-gold text-[11px]">
                               <PenTool className="size-3" aria-hidden />
-                              Ký tay gốc
+                              {ui.wetSigBadge}
                             </span>
                           )}
                         </div>
@@ -215,10 +266,10 @@ export default function LetterCatalog({
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0 flex-1">
                             <h3 className="text-base leading-snug font-bold text-foreground transition-colors group-hover:text-accent-text">
-                              {t.title}
+                              {tplTitle(t)}
                             </h3>
                             <p lang="de" className="mt-0.5 text-xs font-medium text-muted">
-                              {t.germanTitle}
+                              {lang === "de" ? t.title : t.germanTitle}
                             </p>
                           </div>
                           <ArrowRight
@@ -242,7 +293,7 @@ export default function LetterCatalog({
                             ))}
                           </div>
                           <span className="text-xs font-semibold text-accent-text">
-                            {t.format === "form-guide" ? "Xem cách điền" : "Điền & tải PDF"}
+                            {t.format === "form-guide" ? ui.openFormGuide : ui.openTemplate}
                           </span>
                         </div>
                       </Link>

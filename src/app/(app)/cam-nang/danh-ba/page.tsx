@@ -1,9 +1,9 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ChevronLeft, Contact } from "lucide-react";
+import { Contact } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import { ListSkeleton } from "@/components/Skeleton";
+import CamNangSubnav from "@/components/cam-nang/CamNangSubnav";
 import DirectoryView, { type DirSearchParams } from "@/components/danh-ba/DirectoryView";
 import DirectoryNotice from "@/components/danh-ba/DirectoryNotice";
 import { CAM_NANG_OG_IMAGE } from "@/lib/cam-nang";
@@ -33,13 +33,6 @@ export default function DanhBaPage({ searchParams }: { searchParams: DirSearchPa
   return (
     <main className="page gap-6 md:gap-8" data-sec="de">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
-      <nav aria-label="Đường dẫn" className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
-        <Link href="/cam-nang" className="inline-flex items-center gap-1 font-semibold hover:text-foreground hover:underline">
-          <ChevronLeft className="size-3.5" aria-hidden /> Cẩm nang tại Đức
-        </Link>
-        <span aria-hidden>/</span>
-        <span className="font-semibold text-foreground">Danh bạ</span>
-      </nav>
 
       <PageHeader
         sec="de"
@@ -53,7 +46,9 @@ export default function DanhBaPage({ searchParams }: { searchParams: DirSearchPa
             <span className="badge border border-ok/25 bg-ok-soft font-semibold text-ok-text">Miễn phí · không cần đăng nhập</span>
           </>
         }
-      />
+      >
+        <CamNangSubnav active="directory" />
+      </PageHeader>
 
       <Suspense fallback={<ListSkeleton rows={6} />}>
         <DirectoryView searchParams={searchParams} />

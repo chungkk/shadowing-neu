@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { HelpCircle } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import CamNangSubnav from "@/components/cam-nang/CamNangSubnav";
-import FaqHub, { type FaqHubGroup } from "@/components/cam-nang/FaqHub";
-import { CAM_NANG_CATEGORIES, CAM_NANG_OG_IMAGE, getCamNangArticle, listCamNangSummaries } from "@/lib/cam-nang";
+import FaqHub from "@/components/cam-nang/FaqHub";
+import { CAM_NANG_OG_IMAGE, listCamNangSummaries } from "@/lib/cam-nang";
+import { listCuratedFaqs, listMergedFaqGroups } from "@/lib/cam-nang-faq";
 import { MAU_THU_COUNT } from "@/lib/mau-thu";
 import { pageMeta } from "@/lib/page-meta";
 import { ORGANIZATION_ID, WEBSITE_ID, serializeJsonLd } from "@/lib/seo";
@@ -12,23 +13,16 @@ import { SITE_URL } from "@/lib/site";
 export const metadata: Metadata = pageMeta({
   title: "Hỏi đáp thủ tục tại Đức cho người Việt",
   description:
-    "Tổng hợp câu hỏi thường gặp về cư trú, học nghề, đi làm, thuế, bảo hiểm và nhà ở tại Đức, trả lời bằng tiếng Việt có dẫn điều luật gốc.",
+    "Tổng hợp câu hỏi thường gặp về cư trú, hộ chiếu, học nghề, đi làm, thuế, bảo hiểm, nhà ở và Deutschlandticket tại Đức — trả lời bằng tiếng Việt (kèm EN/DE) có dẫn điều luật gốc.",
   path: "/cam-nang/hoi-dap",
   image: CAM_NANG_OG_IMAGE,
 });
 
 export default function CamNangFaqPage() {
   const summaries = listCamNangSummaries();
-  const groups: FaqHubGroup[] = CAM_NANG_CATEGORIES.map((c) => ({
-    id: c.id,
-    title: c.title,
-    items: summaries
-      .filter((s) => s.category === c.id)
-      .flatMap((s) =>
-        (getCamNangArticle(s.id)?.faq ?? []).map((f) => ({ q: f.q, a: f.a, articleId: s.id, articleTitle: s.title })),
-      ),
-  })).filter((g) => g.items.length > 0);
+  const groups = listMergedFaqGroups();
   const total = groups.reduce((n, g) => n + g.items.length, 0);
+  const curatedCount = listCuratedFaqs().length;
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -37,11 +31,15 @@ export default function CamNangFaqPage() {
         "@type": "FAQPage",
         name: "Hỏi đáp thủ tục tại Đức cho người Việt",
         url: `${SITE_URL}/cam-nang/hoi-dap`,
-        inLanguage: "vi",
+        inLanguage: ["vi", "en", "de"],
         isPartOf: { "@id": WEBSITE_ID },
         publisher: { "@id": ORGANIZATION_ID },
         mainEntity: groups.flatMap((g) =>
-          g.items.map((it) => ({ "@type": "Question", name: it.q, acceptedAnswer: { "@type": "Answer", text: it.a } })),
+          g.items.map((it) => ({
+            "@type": "Question",
+            name: it.q,
+            acceptedAnswer: { "@type": "Answer", text: it.a },
+          })),
         ),
       },
       {
@@ -62,11 +60,16 @@ export default function CamNangFaqPage() {
         sec="de"
         icon={HelpCircle}
         title="Hỏi đáp thủ tục tại Đức"
-        sub="Câu hỏi người Việt hay gặp khi làm giấy tờ ở Đức, trả lời ngắn gọn kèm điều luật. Mỗi câu dẫn tới bài hướng dẫn đầy đủ."
+        sub="Câu hỏi người Việt hay gặp nhất khi sống, học và làm việc tại Đức — trả lời rõ ràng kèm điều luật, nguồn chính thức và liên kết bài hướng dẫn đầy đủ."
         meta={
-          <span className="badge border border-line bg-sidebar font-semibold text-foreground tabular-nums">
-            {total} câu hỏi
-          </span>
+          <>
+            <span className="badge border border-line bg-sidebar font-semibold text-foreground tabular-nums">
+              {total} câu hỏi
+            </span>
+            <span className="badge border border-ok/25 bg-ok-soft font-semibold text-ok-text tabular-nums">
+              {curatedCount} câu đối chiếu luật · VI / EN / DE
+            </span>
+          </>
         }
       >
         <CamNangSubnav active="faq" guideCount={summaries.length} templateCount={MAU_THU_COUNT} />

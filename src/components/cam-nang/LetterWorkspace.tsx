@@ -1,12 +1,14 @@
 "use client";
 
 import { Fragment, useMemo, useState, useSyncExternalStore } from "react";
-import { AlertTriangle, Check, Copy, Eye, Mail, Printer, RotateCcw, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, Check, Copy, Eye, Languages, Loader2, Mail, Printer, RotateCcw, ShieldCheck } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/Button";
 import {
   buildDin5008PrintHtml,
   formatEmailBodyOnly,
   formatRenderedAsPlainText,
+  maskPiiForAi,
   renderLetterBySlug,
   todayGermanDate,
   type Din5008Document,
@@ -14,6 +16,13 @@ import {
   type PersistKey,
   type TemplateField,
 } from "@/lib/mau-thu";
+import { MAU_THU_UI, setMauThuLang, useMauThuLang, type MauThuUiLang } from "@/lib/mau-thu/ui-lang";
+
+const LANGS: { id: MauThuUiLang; label: string }[] = [
+  { id: "vi", label: "VI" },
+  { id: "en", label: "EN" },
+  { id: "de", label: "DE" },
+];
 
 const SENDER_STORAGE_KEY = "hallovn:letter-sender";
 const SENDER_EVENT = "hallovn:letter-sender-change";
@@ -174,32 +183,61 @@ function Din5008Preview({ doc }: { doc: Din5008Document }) {
   );
 }
 
-const SECTION_LABELS: Record<TemplateField["section"], string> = {
-  sender: "1. Thông tin người gửi",
-  recipient: "2. Thông tin người nhận",
-  details: "3. Nội dung chi tiết của thư",
-};
-
-function buildInitialValues(fields: TemplateField[]): Record<string, string> {
-  const init: Record<string, string> = {};
-  for (const f of fields) {
-    init[f.id] = f.defaultValue ?? "";
-  }
-  return init;
-}
-
 export default function LetterWorkspace({ template }: { template: LetterTemplateMeta }) {
+  const lang = useMauThuLang();
+  const ui = MAU_THU_UI[lang];
   const fields = useMemo(() => template.fields ?? [], [template.fields]);
   const [overrides, setOverrides] = useState<Record<string, string>>({});
   const [copiedMode, setCopiedMode] = useState<"full" | "subject" | null>(null);
+  const [trBusy, setTrBusy] = useState<string | null>(null);
+  const [trMap, setTrMap] = useState<Record<string, { source: string; german: string }>>({});
+  const [trError, setTrError] = useState<{ fieldId: string; msg: string; login?: boolean } | null>(null);
 
   const todayDe = useSyncExternalStore(emptySubscribe, todayGermanDate, () => "04.12.2026");
   const savedRaw = useSyncExternalStore(subscribeSenderStorage, readSavedSenderRaw, () => null);
   const savedSender = useMemo(() => parseSavedSender(savedRaw), [savedRaw]);
   const rememberSender = savedSender !== null;
 
+  const sectionLabels: Record<TemplateField["section"], string> = useMemo(
+    () => ({
+      sender: ui.secSender,
+      recipient: ui.secRecipient,
+      details: ui.secDetails,
+    }),
+    [ui],
+  );
+
+  const fieldLabel = (f: TemplateField) =>
+    lang === "en" ? (f.labelEn ?? f.label) : lang === "de" ? (f.labelDe ?? f.germanHint ?? f.label) : f.label;
+
+  async function translateField(field: TemplateField, rawText: string) {
+    const clean = rawText.trim();
+    if (!clean) return;
+    setTrBusy(field.id);
+    setTrError(null);
+    try {
+      const r = await fetch("/api/v1/tro-ly", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "to_de", text: maskPiiForAi(clean), context: "letter_field" }),
+      });
+      const data = (await r.json().catch(() => ({}))) as { result?: { german?: string }; error?: string };
+      if (r.status === 401) {
+        setTrError({ fieldId: field.id, msg: "Đăng nhập (miễn phí) để dùng AI dịch sang tiếng Đức.", login: true });
+        return;
+      }
+      if (!r.ok || !data.result?.german) throw new Error(data.error || "Không dịch được lúc này.");
+      setTrMap((prev) => ({ ...prev, [field.id]: { source: clean, german: data.result!.german! } }));
+    } catch (e) {
+      setTrError({ fieldId: field.id, msg: (e as Error).message });
+    } finally {
+      setTrBusy(null);
+    }
+  }
+
   const values = useMemo(() => {
-    const merged = buildInitialValues(fields);
+    const merged: Record<string, string> = {};
+    for (const f of fields) merged[f.id] = f.defaultValue ?? "";
     if (savedSender) {
       for (const f of fields) {
         if (f.persistKey && savedSender[f.persistKey] && !merged[f.id]) {
@@ -249,11 +287,11 @@ export default function LetterWorkspace({ template }: { template: LetterTemplate
     return order
       .map((sec) => ({
         section: sec,
-        title: SECTION_LABELS[sec],
+        title: sectionLabels[sec],
         items: fields.filter((f) => f.section === sec),
       }))
       .filter((g) => g.items.length > 0);
-  }, [fields]);
+  }, [fields, sectionLabels]);
 
   if (!rendered) return null;
 
@@ -324,17 +362,32 @@ export default function LetterWorkspace({ template }: { template: LetterTemplate
               checked={rememberSender}
               onChange={(e) => toggleRemember(e.target.checked)}
             />
-            <span>Nhớ thông tin người gửi trên máy này</span>
+            <span>{ui.rememberSender}</span>
           </label>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <div role="group" aria-label={ui.langLabel} className="inline-flex items-center gap-0.5 rounded-lg border border-line bg-sidebar p-0.5">
+              {LANGS.map((l) => (
+                <button
+                  key={l.id}
+                  type="button"
+                  aria-pressed={lang === l.id}
+                  onClick={() => setMauThuLang(l.id)}
+                  className={`rounded-md px-2 py-0.5 text-[11px] font-bold transition-colors ${
+                    lang === l.id ? "bg-card text-foreground shadow-xs" : "text-muted hover:text-foreground"
+                  }`}
+                >
+                  {l.label}
+                </button>
+              ))}
+            </div>
             <a
               href="#xem-truoc-thu"
               className="inline-flex items-center gap-1 text-xs font-semibold text-link hover:underline lg:hidden"
             >
-              <Eye className="size-3.5" aria-hidden /> Xem trước
+              <Eye className="size-3.5" aria-hidden /> {ui.previewLink}
             </a>
             <Button variant="ghost" size="sm" onClick={handleReset}>
-              <RotateCcw className="size-3.5" aria-hidden /> Đặt lại
+              <RotateCcw className="size-3.5" aria-hidden /> {ui.reset}
             </Button>
           </div>
         </div>
@@ -344,50 +397,121 @@ export default function LetterWorkspace({ template }: { template: LetterTemplate
             <h2 className="text-sm font-bold text-foreground">{group.title}</h2>
             <div className="grid gap-3.5 sm:grid-cols-2">
               {group.items.map((field) => {
-                const isWide = field.type === "textarea" || field.id === "apartmentDesc" || field.id === "positionTitle" || field.id === "senderAddress" || field.id === "oldAddress";
+                const isWide =
+                  field.type === "textarea" ||
+                  field.id === "apartmentDesc" ||
+                  field.id === "positionTitle" ||
+                  field.id === "senderAddress" ||
+                  field.id === "oldAddress" ||
+                  field.id === "recipientContact";
+                const curVal = values[field.id] ?? "";
+                const trimmedVal = curVal.trim();
+                const trHit = trMap[field.id]?.source === trimmedVal ? trMap[field.id].german : "";
                 return (
-                  <label key={field.id} className={`field ${isWide ? "sm:col-span-2" : ""}`}>
-                    <span className="flex items-baseline justify-between gap-2 text-xs font-semibold sm:text-sm">
-                      <span>
-                        {field.label}
-                        {field.required && <span className="ml-0.5 text-red-400" aria-hidden>*</span>}
+                  <div key={field.id} className={`flex flex-col gap-1.5 ${isWide ? "sm:col-span-2" : ""}`}>
+                    <label className="field">
+                      <span className="flex items-baseline justify-between gap-2 text-xs font-semibold sm:text-sm">
+                        <span>
+                          {fieldLabel(field)}
+                          {field.required && <span className="ml-0.5 text-red-400" aria-hidden>*</span>}
+                        </span>
                       </span>
-                    </span>
-                    {field.germanHint && (
-                      <span lang="de" className="field-hint -mt-1">
-                        {field.germanHint}
-                      </span>
+                      {field.germanHint && lang !== "de" && (
+                        <span lang="de" className="field-hint -mt-1">
+                          {field.germanHint}
+                        </span>
+                      )}
+                      {field.type === "textarea" ? (
+                        <textarea
+                          rows={3}
+                          value={curVal}
+                          onChange={(e) => updateField(field, e.target.value)}
+                          placeholder={field.placeholder}
+                          className="input min-h-22 w-full resize-y"
+                        />
+                      ) : field.type === "select" ? (
+                        <select
+                          value={curVal}
+                          onChange={(e) => updateField(field, e.target.value)}
+                          className="w-full"
+                        >
+                          {(field.options ?? []).map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          type={field.type}
+                          value={curVal}
+                          onChange={(e) => updateField(field, e.target.value)}
+                          placeholder={field.placeholder}
+                          className="input w-full"
+                        />
+                      )}
+                    </label>
+
+                    {field.translateToGerman && trimmedVal && (
+                      <div className="flex flex-col gap-1.5">
+                        {trimmedVal.length > 600 ? (
+                          <span className="text-xs text-muted">{ui.translateTooLong}</span>
+                        ) : (
+                          <div>
+                            <Button
+                              type="button"
+                              variant="default"
+                              size="sm"
+                              disabled={trBusy !== null}
+                              onClick={() => translateField(field, trimmedVal)}
+                            >
+                              {trBusy === field.id ? (
+                                <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                              ) : (
+                                <Languages className="size-3.5" aria-hidden />
+                              )}
+                              {trBusy === field.id ? ui.translatingBtn : ui.translateBtn}
+                            </Button>
+                          </div>
+                        )}
+                        {trError?.fieldId === field.id && (
+                          <p className="text-xs text-red-dark">
+                            {trError.msg}{" "}
+                            {trError.login && (
+                              <Link href={`/login?next=/cam-nang/mau-thu/${template.id}`} className="font-bold underline">
+                                Đăng nhập
+                              </Link>
+                            )}
+                          </p>
+                        )}
+                        {trHit && (
+                          <div className="card flex flex-col gap-2 border-accent/30 bg-sidebar p-3 text-xs">
+                            <span className="font-semibold text-accent-text">{ui.translatedBadge}</span>
+                            <p lang="de" className="leading-relaxed whitespace-pre-wrap text-foreground">
+                              {trHit}
+                            </p>
+                            <div>
+                              <Button
+                                type="button"
+                                variant="primary"
+                                size="sm"
+                                onClick={() => {
+                                  updateField(field, trHit);
+                                  setTrMap((prev) => {
+                                    const copy = { ...prev };
+                                    delete copy[field.id];
+                                    return copy;
+                                  });
+                                }}
+                              >
+                                {ui.useTranslation}
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     )}
-                    {field.type === "textarea" ? (
-                      <textarea
-                        rows={3}
-                        value={values[field.id] ?? ""}
-                        onChange={(e) => updateField(field, e.target.value)}
-                        placeholder={field.placeholder}
-                        className="input min-h-22 w-full resize-y"
-                      />
-                    ) : field.type === "select" ? (
-                      <select
-                        value={values[field.id] ?? ""}
-                        onChange={(e) => updateField(field, e.target.value)}
-                        className="w-full"
-                      >
-                        {(field.options ?? []).map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
-                    ) : (
-                      <input
-                        type={field.type}
-                        value={values[field.id] ?? ""}
-                        onChange={(e) => updateField(field, e.target.value)}
-                        placeholder={field.placeholder}
-                        className="input w-full"
-                      />
-                    )}
-                  </label>
+                  </div>
                 );
               })}
             </div>
@@ -397,7 +521,7 @@ export default function LetterWorkspace({ template }: { template: LetterTemplate
         <div className="alert alert-info text-xs leading-relaxed">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent-text" aria-hidden />
           <span>
-            <b>Bảo mật tuyệt đối:</b> Mọi thông tin bạn nhập (họ tên, địa chỉ, ngày sinh, IBAN, mã hồ sơ…) chỉ được ghép thư trực tiếp ngay trên trình duyệt của bạn — <b>không gửi lên máy chủ</b> và không lưu vào cơ sở dữ liệu HalloVN.
+            <b>{ui.privacyTitle}</b> {ui.privacyBody}
           </span>
         </div>
       </div>
@@ -408,7 +532,7 @@ export default function LetterWorkspace({ template }: { template: LetterTemplate
           <div className="alert alert-warn mau-thu-no-print text-xs leading-relaxed sm:text-sm">
             <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber" aria-hidden />
             <span>
-              <b>Bắt buộc bản giấy &amp; chữ ký tay:</b> {template.wetSignatureNote}
+              <b>{ui.wetSigPrefix}</b> {template.wetSignatureNote}
             </span>
           </div>
         )}
@@ -417,26 +541,26 @@ export default function LetterWorkspace({ template }: { template: LetterTemplate
           <Button variant="primary" size="sm" onClick={handleCopyFull}>
             {copiedMode === "full" ? (
               <>
-                <Check className="size-4" aria-hidden /> Đã sao chép
+                <Check className="size-4" aria-hidden /> {ui.copied}
               </>
             ) : (
               <>
-                <Copy className="size-4" aria-hidden /> Sao chép thư
+                <Copy className="size-4" aria-hidden /> {ui.copyLetter}
               </>
             )}
           </Button>
           <Button variant="default" size="sm" onClick={handlePrintPdf}>
-            <Printer className="size-4" aria-hidden /> In / Lưu PDF (DIN 5008)
+            <Printer className="size-4" aria-hidden /> {ui.printPdf}
           </Button>
           {rendered.kind === "email" && (
             <Button variant="default" size="sm" onClick={handleCopySubject}>
               {copiedMode === "subject" ? (
                 <>
-                  <Check className="size-4" aria-hidden /> Đã chép tiêu đề
+                  <Check className="size-4" aria-hidden /> {ui.copiedSubject}
                 </>
               ) : (
                 <>
-                  <Copy className="size-4" aria-hidden /> Chép tiêu đề
+                  <Copy className="size-4" aria-hidden /> {ui.copySubject}
                 </>
               )}
             </Button>
@@ -446,7 +570,7 @@ export default function LetterWorkspace({ template }: { template: LetterTemplate
             className={buttonVariants({ size: "sm" })}
             title="Mở ứng dụng email trên máy với tiêu đề và nội dung đã điền sẵn"
           >
-            <Mail className="size-4" aria-hidden /> Mở Email
+            <Mail className="size-4" aria-hidden /> {ui.openEmail}
           </a>
         </div>
 
@@ -460,7 +584,7 @@ export default function LetterWorkspace({ template }: { template: LetterTemplate
                   ? "DIN 5008 · ANSCHREIBEN & LEBENSLAUF"
                   : "BRIEF · DIN 5008"}
             </span>
-            <span className="text-[11px] text-muted">Ô màu vàng là chỗ cần điền</span>
+            <span className="text-[11px] text-muted">{ui.blankHint}</span>
           </div>
 
           {rendered.kind === "din5008" && <Din5008Preview doc={rendered} />}

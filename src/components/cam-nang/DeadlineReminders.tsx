@@ -17,6 +17,7 @@ export const DOC_TYPES: DocType[] = [
   { id: "probezeit", label: "Hết thời gian thử việc / học nghề", leadDays: 14, articleId: "kuendigung", hint: "Sau thử việc, thời hạn báo nghỉ thay đổi." },
   { id: "vertrag", label: "Hợp đồng điện thoại / Internet", leadDays: 35, articleId: "handy-internetvertrag", hint: "Hủy trước khi tự gia hạn nếu muốn đổi nhà mạng." },
   { id: "steuer", label: "Hạn nộp tờ khai thuế", leadDays: 30, articleId: "steuererklaerung", hint: "Diện bắt buộc: 31.07 năm sau." },
+  { id: "thu", label: "Hạn trả lời thư", leadDays: 7, hint: "Hạn ghi trong thư: trả lời, nộp giấy tờ hoặc đóng tiền trước ngày này." },
   { id: "other", label: "Giấy tờ khác", leadDays: 30, hint: "" },
 ];
 
@@ -56,6 +57,13 @@ function save(items: Item[]) {
     localStorage.setItem(KEY, JSON.stringify(items));
     window.dispatchEvent(new Event(EVENT));
   } catch {}
+}
+
+/** Thêm một hạn từ nơi khác (vd Trợ lý AI đọc được hạn trong thư); trùng tên + ngày thì bỏ qua */
+export function addReminder(name: string, date: string, leadDays = 7, type = "thu"): void {
+  const items = parse(readRaw());
+  if (items.some((i) => i.name === name && i.date === date)) return;
+  save([...items, { id: Math.random().toString(36).slice(2, 10), type, name, date, leadDays }]);
 }
 
 const DAY = 86_400_000;

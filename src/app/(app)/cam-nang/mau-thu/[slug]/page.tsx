@@ -17,11 +17,13 @@ import {
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import { ListSkeleton } from "@/components/Skeleton";
+import CvBuilderWorkspace from "@/components/cam-nang/CvBuilderWorkspace";
 import FormGuideView from "@/components/cam-nang/FormGuideView";
 import GuideVocabBox from "@/components/cam-nang/GuideVocabBox";
 import LetterWorkspace from "@/components/cam-nang/LetterWorkspace";
 import { CAM_NANG_OG_IMAGE, getCamNangArticle } from "@/lib/cam-nang";
 import {
+  MAU_THU_COUNT,
   getLetterTemplateMeta,
   getMauThuCategory,
   listLetterTemplateSlugs,
@@ -175,9 +177,11 @@ async function MauThuDetailContent({ params }: PageProps) {
         )}
       </PageHeader>
 
-      {/* Công cụ điền thư trực tiếp hoặc Hướng dẫn điền từng ô tờ khai */}
+      {/* Công cụ điền thư trực tiếp, trình tạo CV chuyên biệt hoặc Hướng dẫn điền từng ô tờ khai */}
       {tpl.format === "form-guide" && tpl.formGuide ? (
         <FormGuideView guide={tpl.formGuide} />
+      ) : tpl.format === "bewerbung" ? (
+        <CvBuilderWorkspace template={tpl} />
       ) : (
         <LetterWorkspace template={tpl} />
       )}
@@ -208,13 +212,29 @@ async function MauThuDetailContent({ params }: PageProps) {
       {/* Nguồn luật & Cổng thông tin chính thức */}
       {tpl.sources.length > 0 && (
         <section aria-labelledby="mt-sources-title" className="mau-thu-no-print card flex flex-col gap-3 p-5 sm:p-6">
-          <h2 id="mt-sources-title" className="section-title flex items-center gap-2 text-base sm:text-lg">
-            <Scale className="size-5 text-accent-text" aria-hidden />
-            Nguồn luật &amp; cổng thông tin đối chiếu
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="mt-sources-title" className="section-title flex items-center gap-2 text-base sm:text-lg">
+              <Scale className="size-5 text-accent-text" aria-hidden />
+              Nguồn luật &amp; cổng thông tin đối chiếu
+            </h2>
+            {tpl.formGuide?.lastChecked && (
+              <span className="text-xs text-muted">
+                Kiểm tra lần cuối: <span className="font-mono font-semibold text-foreground">{tpl.formGuide.lastChecked}</span>
+              </span>
+            )}
+          </div>
           <ul className="flex flex-col gap-2 text-sm">
             {tpl.sources.map((s) => (
-              <li key={s.url}>
+              <li key={s.url} className="flex flex-wrap items-center gap-2">
+                {s.tier && (
+                  <span
+                    className={`badge font-mono text-[10px] ${
+                      s.tier === "law" ? "badge-accent" : s.tier === "official" ? "badge-link" : "badge-muted"
+                    }`}
+                  >
+                    {s.tier === "law" ? "LUẬT" : s.tier === "official" ? "CHÍNH THỨC" : "UY TÍN"}
+                  </span>
+                )}
                 <a
                   href={s.url}
                   target="_blank"
@@ -264,7 +284,7 @@ async function MauThuDetailContent({ params }: PageProps) {
               Mẫu thư khác cùng nhóm
             </h2>
             <Link href="/cam-nang/mau-thu" className="inline-flex items-center gap-1 text-xs font-bold text-link hover:underline">
-              Tất cả 38 mẫu thư <ArrowRight className="size-3.5" aria-hidden />
+              Tất cả {MAU_THU_COUNT} mẫu thư <ArrowRight className="size-3.5" aria-hidden />
             </Link>
           </div>
           <ul className="grid gap-3 sm:grid-cols-3">

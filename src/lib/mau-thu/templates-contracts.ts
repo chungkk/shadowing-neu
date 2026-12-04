@@ -1,5 +1,6 @@
 import {
   buildRecipientLines,
+  buildSalutation,
   buildSenderBlock,
   formatDateDe,
   standardRecipientFields,
@@ -14,6 +15,7 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
     category: "hop-dong-tien",
     format: "din5008",
     title: "Huỷ hợp đồng dịch vụ (mạng, điện thoại, gym, bảo hiểm…)",
+    englishTitle: "Cancelling a service contract",
     germanTitle: "Ordentliche Kündigung eines Vertrags",
     summary:
       "Mẫu đơn huỷ hợp đồng tiêu dùng thông thường tại Đức (Internet, SIM, Fitnessstudio, bảo hiểm, điện/gas…), kèm huỷ uỷ quyền trừ tiền tự động SEPA-Lastschrift.",
@@ -113,11 +115,11 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
         metaLines,
         cityDateLine: `${sender.city}, ${todayDe}`,
         subject: `Ordentliche Kündigung – ${valOrBlank(v, "contractType", "Vertrag")} (Kundennummer: ${kd})`,
-        salutation: "Sehr geehrte Damen und Herren,",
+        salutation: buildSalutation(v.recipientContact),
         bodyParagraphs: [
           `hiermit kündige ich meinen bestehenden ${valOrBlank(v, "contractType", "Vertrag")} (Kundennummer: ${kd}${vn ? `, Vertragsnummer: ${vn}` : ""}) ordentlich und fristgerecht ${timing}.`,
           "Gleichzeitig widerrufe ich die Ihnen erteilte Einzugsermächtigung (SEPA-Lastschriftmandat) mit Wirkung zum Zeitpunkt der Vertragsbeendigung.",
-          "Bitte senden Sie mir eine schriftliche Kündigungsbestätigung unter Angabe des genauen Beendigungsdatums zu. Von telefonischen Rückwerbeversuchen bitte ich abzusehen.",
+          "Bitte senden Sie mir eine schriftliche Kündigungsbestätigung unter Angabe des genauen Beendigungsdatums zu. Einer weiteren Nutzung meiner Daten zu Werbezwecken widerspreche ich.",
         ],
         closing: "Mit freundlichen Grüßen",
         signatureName: sender.senderName,
@@ -129,6 +131,7 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
     category: "hop-dong-tien",
     format: "email",
     title: "Huỷ đơn mua hàng / hợp đồng online trong 14 ngày (Widerruf)",
+    englishTitle: "Withdrawing from an online purchase (14 days)",
     germanTitle: "Widerruf eines Fernabsatzvertrags nach § 355 BGB",
     summary:
       "Mẫu tuyên bố rút lại đơn đặt hàng hoặc hợp đồng ký qua mạng/điện thoại trong thời hạn 14 ngày theo đúng mẫu luật định của Đức (Anlage 2 EGBGB).",
@@ -140,7 +143,7 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
       "huỷ đơn hàng online Đức 14 ngày",
       "Muster-Widerrufsformular",
     ],
-    laws: ["§ 355 BGB", "§ 312g BGB", "Anlage 2 EGBGB"],
+    laws: ["§ 355 BGB", "§ 356 BGB", "§ 357 BGB", "Anlage 2 EGBGB"],
     sources: [
       {
         title: "§ 355 BGB – Widerrufsrecht bei Verbraucherverträgen",
@@ -148,8 +151,18 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
         tier: "law",
       },
       {
-        title: "§ 312g BGB – Widerrufsrecht (Fernabsatzverträge)",
-        url: "https://www.gesetze-im-internet.de/bgb/__312g.html",
+        title: "§ 356 BGB – Widerrufsrecht im Fernabsatz (cách tính hạn 14 ngày)",
+        url: "https://www.gesetze-im-internet.de/bgb/__356.html",
+        tier: "law",
+      },
+      {
+        title: "§ 357 BGB – Rechtsfolgen des Widerrufs (hoàn tiền & trả hàng)",
+        url: "https://www.gesetze-im-internet.de/bgb/__357.html",
+        tier: "law",
+      },
+      {
+        title: "Anlage 2 EGBGB – Muster für das Widerrufsformular",
+        url: "https://www.gesetze-im-internet.de/bgbeg/art_253anlage_2.html",
         tier: "law",
       },
     ],
@@ -191,6 +204,14 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
         type: "text",
         section: "recipient",
         required: true,
+      },
+      {
+        id: "shopAddress",
+        label: "Địa chỉ bưu chính của cửa hàng (tuỳ chọn)",
+        germanHint: "Anschrift des Unternehmers (optional)",
+        placeholder: "Shopstraße 1, 10115 Berlin",
+        type: "text",
+        section: "recipient",
       },
       {
         id: "recipientEmail",
@@ -237,11 +258,12 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
     render: (v, todayDe) => {
       const name = valOrBlank(v, "senderName", "Vor- und Nachname");
       const received = (v.receivedDate ?? "").trim();
+      const shopAddr = (v.shopAddress ?? "").trim();
       return {
         kind: "email",
         toEmail: (v.recipientEmail ?? "").trim() || undefined,
         subject: `Widerruf – Bestellnummer ${valOrBlank(v, "orderNumber", "Bestellnummer")}`,
-        salutation: `An ${valOrBlank(v, "shopName", "Unternehmen")},\n\nSehr geehrte Damen und Herren,`,
+        salutation: `An ${valOrBlank(v, "shopName", "Unternehmen")}${shopAddr ? `\n${shopAddr}` : ""},\n\nSehr geehrte Damen und Herren,`,
         bodyParagraphs: [
           `hiermit widerrufe ich den von mir abgeschlossenen Vertrag über den Kauf der folgenden Waren bzw. die Erbringung der folgenden Dienstleistung gemäß § 355 BGB:`,
           `Ware / Dienstleistung: ${valOrBlank(v, "itemDesc", "Bezeichnung")}\nBestell- / Vertragsnummer: ${valOrBlank(v, "orderNumber", "Bestellnummer")}\nBestellt am: ${formatDateDe(v.orderDate)}${received ? `\nErhalten am: ${formatDateDe(received)}` : ""}`,
@@ -257,6 +279,7 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
     category: "hop-dong-tien",
     format: "din5008",
     title: "Yêu cầu sao kê dữ liệu cá nhân / SCHUFA miễn phí (Art. 15 DSGVO)",
+    englishTitle: "Requesting personal data / free SCHUFA copy (Art. 15 GDPR)",
     germanTitle: "Antrag auf Auskunft und Datenkopie nach Art. 15 DSGVO",
     summary:
       "Thư yêu cầu SCHUFA hoặc bất kỳ công ty/ngân hàng nào cung cấp miễn phí toàn bộ dữ liệu cá nhân đang lưu trữ về bạn theo Điều 15 GDPR (Datenkopie).",
@@ -268,12 +291,17 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
       "xin SCHUFA miễn phí ở Đức",
       "Auskunftsersuchen DSGVO",
     ],
-    laws: ["Art. 15 DSGVO"],
+    laws: ["Art. 15 DSGVO", "Art. 12 DSGVO"],
     sources: [
       {
         title: "Art. 15 DSGVO – Auskunftsrecht der betroffenen Person",
-        url: "https://eur-lex.europa.eu/legal-content/DE/TXT/?uri=CELEX:32016R0679",
-        tier: "official",
+        url: "https://dsgvo-gesetz.de/art-15-dsgvo/",
+        tier: "trusted",
+      },
+      {
+        title: "Art. 12 DSGVO – Fristen und Unentgeltlichkeit (1 tháng, gia hạn tối đa 2 tháng)",
+        url: "https://dsgvo-gesetz.de/art-12-dsgvo/",
+        tier: "trusted",
       },
     ],
     relatedGuides: ["schufa-auskunft"],
@@ -308,11 +336,20 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
         type: "text",
         section: "details",
       },
+      {
+        id: "accountEmail",
+        label: "Email bạn đã đăng ký với bên này (tuỳ chọn)",
+        germanHint: "Dort hinterlegte E-Mail-Adresse (optional)",
+        placeholder: "ten.cua.ban@example.de",
+        type: "text",
+        section: "details",
+      },
     ],
     render: (v, todayDe) => {
       const sender = buildSenderBlock(v);
       const prevAddr = (v.previousAddress ?? "").trim();
       const kd = (v.customerNumber ?? "").trim();
+      const accEmail = (v.accountEmail ?? "").trim();
       const metaLines: { label: string; value: string }[] = [];
       if ((v.senderDob ?? "").trim()) {
         metaLines.push({ label: "Geburtsdatum", value: formatDateDe(v.senderDob) });
@@ -329,10 +366,10 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
         metaLines,
         cityDateLine: `${sender.city}, ${todayDe}`,
         subject: "Antrag auf unentgeltliche Auskunft und Datenkopie gemäß Art. 15 DSGVO",
-        salutation: "Sehr geehrte Damen und Herren,",
+        salutation: buildSalutation(v.recipientContact),
         bodyParagraphs: [
-          "hiermit mache ich von meinem Recht auf Auskunft gemäß Art. 15 Abs. 1 DSGVO sowie auf Erhalt einer unentgeltlichen Datenkopie gemäß Art. 15 Abs. 3 DSGVO Gebrauch.",
-          `Bitte teilen Sie mir mit, ob und welche personenbezogenen Daten über mich bei Ihnen gespeichert sind (einschließlich etwaiger Score-Werte, Verarbeitungszwecke, Herkunft der Daten sowie Empfänger, an die Daten übermittelt wurden).${prevAddr ? `\n\nZur eindeutigen Zuordnung nenne ich zusätzlich meine frühere Anschrift: ${prevAddr}.` : ""}`,
+          "hiermit mache ich von meinem Recht auf Auskunft gemäß Art. 15 Abs. 1 DSGVO sowie auf Erhalt einer unentgeltlichen Datenkopie gemäß Art. 15 Abs. 3 DSGVO (möglichst in einem gängigen elektronischen Format) Gebrauch.",
+          `Bitte bestätigen Sie, ob Sie personenbezogene Daten zu meiner Person verarbeiten, und informieren Sie mich insbesondere über:\n- die Verarbeitungszwecke und die Kategorien der verarbeiteten Daten,\n- die Empfänger oder Kategorien von Empfängern (einschließlich Drittländer),\n- die geplante Speicherdauer bzw. die Kriterien für ihre Festlegung,\n- die Herkunft der Daten, soweit sie nicht bei mir erhoben wurden,\n- das Bestehen einer automatisierten Entscheidungsfindung einschließlich Profiling / Score-Werten sowie aussagekräftige Informationen über die verwendete Logik.${prevAddr ? `\n\nFrühere Anschrift zur Zuordnung: ${prevAddr}.` : ""}${accEmail ? `\nHinterlegte E-Mail-Adresse: ${accEmail}.` : ""}`,
           "Ich bitte um Übersendung der vollständigen Auskunft unverzüglich, spätestens jedoch innerhalb der gesetzlichen Frist von einem Monat gemäß Art. 12 Abs. 3 DSGVO.",
         ],
         closing: "Mit freundlichen Grüßen",
@@ -345,6 +382,7 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
     category: "hop-dong-tien",
     format: "din5008",
     title: "Đề nghị mở tài khoản ngân hàng cơ bản (Basiskonto)",
+    englishTitle: "Applying for a basic bank account (Basiskonto)",
     germanTitle: "Antrag auf Abschluss eines Basiskontovertrags nach § 31 ZKG",
     summary:
       "Đơn đề nghị ngân hàng tại Đức mở tài khoản thanh toán cơ bản (Basiskonto) theo quyền luật định tại §§ 31–33 ZKG — áp dụng cho mọi cư dân hợp pháp kể cả người mới sang chưa có SCHUFA.",
@@ -356,11 +394,21 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
       "mở tài khoản ngân hàng Đức Basiskonto",
       "§ 31 ZKG",
     ],
-    laws: ["§§ 31–33 ZKG"],
+    laws: ["§ 31 ZKG", "§ 33 ZKG", "§ 35 ZKG"],
     sources: [
       {
         title: "§ 31 ZKG – Anspruch auf Abschluss eines Basiskontovertrags",
         url: "https://www.gesetze-im-internet.de/zkg/__31.html",
+        tier: "law",
+      },
+      {
+        title: "§ 33 ZKG – Antrag auf Abschluss eines Basiskontovertrags",
+        url: "https://www.gesetze-im-internet.de/zkg/__33.html",
+        tier: "law",
+      },
+      {
+        title: "§ 35 ZKG – Ablehnung bei bestehendem Zahlungskonto",
+        url: "https://www.gesetze-im-internet.de/zkg/__35.html",
         tier: "law",
       },
       {
@@ -387,6 +435,14 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
         namePlaceholder: "Berliner Sparkasse / Deutsche Bank / Postbank …",
       }),
       {
+        id: "birthplace",
+        label: "Nơi sinh (như trên hộ chiếu)",
+        germanHint: "Geburtsort",
+        placeholder: "Hanoi, Vietnam",
+        type: "text",
+        section: "details",
+      },
+      {
         id: "nationality",
         label: "Quốc tịch (tiếng Đức)",
         germanHint: "Staatsangehörigkeit",
@@ -408,6 +464,7 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
     ],
     render: (v, todayDe) => {
       const sender = buildSenderBlock(v);
+      const birthplace = (v.birthplace ?? "").trim();
       const metaLines: { label: string; value: string }[] = [];
       if ((v.senderDob ?? "").trim()) {
         metaLines.push({ label: "Geburtsdatum", value: formatDateDe(v.senderDob) });
@@ -423,10 +480,10 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
         metaLines,
         cityDateLine: `${sender.city}, ${todayDe}`,
         subject: "Antrag auf Abschluss eines Basiskontovertrags gemäß § 31 ZKG",
-        salutation: "Sehr geehrte Damen und Herren,",
+        salutation: buildSalutation(v.recipientContact),
         bodyParagraphs: [
-          `hiermit beantrage ich gemäß § 31 Abs. 1 des Zahlungskontengesetzes (ZKG) den Abschluss eines Basiskontovertrags bei Ihrem Institut. Ich bin rechtmäßig in der Europäischen Union aufhältig (Staatsangehörigkeit: ${valOrBlank(v, "nationality", "Staatsangehörigkeit")}) und verfüge derzeit über kein nutzbares Zahlungskonto bei einem anderen Kreditinstitut in Deutschland.`,
-          `Zur Identitätsprüfung liegen mir folgende Unterlagen vor: ${valOrBlank(v, "idDoc", "Ausweisdokument")}.`,
+          `hiermit beantrage ich gemäß § 31 Abs. 1 des Zahlungskontengesetzes (ZKG) den Abschluss eines Basiskontovertrags bei Ihrem Institut. Ich bin rechtmäßig in der Europäischen Union aufhältig (Staatsangehörigkeit: ${valOrBlank(v, "nationality", "Staatsangehörigkeit")}${birthplace ? `, Geburtsort: ${birthplace}` : ""}) und verfüge derzeit über kein nutzbares Zahlungskonto bei einem anderen Kreditinstitut in Deutschland.`,
+          `Zur Identitätsprüfung liegen mir folgende Unterlagen vor: ${valOrBlank(v, "idDoc", "Ausweisdokument")}. Falls Sie für den Antrag das amtliche Antragsformular nach § 33 Abs. 2 ZKG benötigen, senden Sie es mir bitte zu.`,
           "Ich bitte um schriftliche Eingangsbestätigung sowie um Bearbeitung meines Antrags innerhalb der gesetzlichen Frist von zehn Geschäftstagen gemäß § 31 Abs. 2 ZKG. Für einen Termin zur Legitimation stehe ich Ihnen gerne zur Verfügung.",
         ],
         closing: "Mit freundlichen Grüßen",
@@ -439,6 +496,7 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
     category: "hop-dong-tien",
     format: "din5008",
     title: "Xin chia nhỏ trả góp một khoản thanh toán (Ratenzahlung)",
+    englishTitle: "Asking to pay in instalments",
     germanTitle: "Bitte um Vereinbarung einer Ratenzahlung",
     summary:
       "Thư lịch sự đề nghị chia nhỏ một hoá đơn lớn (quyết toán điện/sưởi, thuế, học phí, hoá đơn y tế…) thành các kỳ trả góp hàng tháng phù hợp thu nhập.",
@@ -450,12 +508,32 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
       "xin trả góp hoá đơn ở Đức",
       "Ratenzahlungsvereinbarung",
     ],
-    laws: ["§ 271 BGB"],
+    laws: ["§ 266 BGB", "§ 212 Abs. 1 Nr. 1 BGB", "§ 13a RDG", "§ 222 AO"],
     sources: [
       {
-        title: "§ 271 BGB – Leistungszeit",
-        url: "https://www.gesetze-im-internet.de/bgb/__271.html",
+        title: "§ 266 BGB – Teilleistungen (chủ nợ không bắt buộc phải đồng ý trả góp)",
+        url: "https://www.gesetze-im-internet.de/bgb/__266.html",
         tier: "law",
+      },
+      {
+        title: "§ 212 BGB – Neubeginn der Verjährung (thừa nhận nợ làm chạy lại thời hiệu)",
+        url: "https://www.gesetze-im-internet.de/bgb/__212.html",
+        tier: "law",
+      },
+      {
+        title: "§ 13a RDG – Nghĩa vụ công khai phí trả góp của công ty Inkasso",
+        url: "https://www.gesetze-im-internet.de/rdg/__13a.html",
+        tier: "law",
+      },
+      {
+        title: "§ 222 AO – Stundung (xin hoãn / chia nhỏ nợ thuế tại Finanzamt)",
+        url: "https://www.gesetze-im-internet.de/ao_1977/__222.html",
+        tier: "law",
+      },
+      {
+        title: "Verbraucherzentrale Hamburg – Lưu ý khi thoả thuận trả góp với Inkasso",
+        url: "https://www.vzhh.de/themen/einkauf-reise-freizeit/mahnungen-inkasso/ratenvereinbarung-beim-inkasso-das-sollten-sie-nicht-akzeptieren",
+        tier: "trusted",
       },
     ],
     relatedGuides: ["inkasso-mahnbescheid", "nebenkostenabrechnung"],
@@ -465,8 +543,9 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
       { term: "Tilgung", article: "die", meaning: "việc thanh toán dần khoản nợ" },
     ],
     sendingTips: [
-      "Liên hệ CÀNG SỚM CÀNG TỐT trước khi quá hạn thanh toán để tránh phí phạt chậm trả (Mahngebühren) hoặc bị chuyển sang công ty đòi nợ Inkasso.",
-      "Đề xuất mức trả góp thực tế mà bạn chắc chắn trả đúng hạn mỗi tháng.",
+      "CHỈ DÙNG khi khoản tiền là ĐÚNG: xin trả góp thường được coi là thừa nhận nợ và làm thời hiệu đòi nợ (Verjährung) chạy lại từ đầu (§ 212 BGB). Không ai có quyền ép bên kia đồng ý trả góp (§ 266 BGB) — thoả thuận chỉ có hiệu lực khi họ xác nhận bằng văn bản.",
+      "Với công ty Inkasso: tuyệt đối KHÔNG ký giấy nhận nợ (Schuldanerkenntnis) hay giấy nhượng lương (Lohnabtretung); họ phải báo trước chi phí phát sinh của thoả thuận trả góp (§ 13a RDG).",
+      "Với nợ thuế tại Finanzamt: xin hoãn hoặc chia nhỏ bằng thủ tục „Stundung“ (§ 222 AO, thường có tính lãi). Liên hệ càng sớm càng tốt trước hạn thanh toán để tránh phí phạt Mahngebühren.",
     ],
     fields: [
       ...standardSenderFields(),
@@ -517,10 +596,20 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
         section: "details",
         required: true,
       },
+      {
+        id: "reason",
+        label: "Lý do ngắn (không bắt buộc — có nút AI dịch sang tiếng Đức)",
+        germanHint: "Kurze Begründung (optional)",
+        placeholder: "Aufgrund meiner derzeitigen Ausbildungssituation kann ich den Betrag nicht in einer Summe begleichen.",
+        type: "textarea",
+        section: "details",
+        translateToGerman: true,
+      },
     ],
     render: (v, todayDe) => {
       const sender = buildSenderBlock(v);
       const ref = valOrBlank(v, "invoiceNumber", "Rechnungsnummer");
+      const reason = (v.reason ?? "").trim();
       return {
         kind: "din5008",
         senderName: sender.senderName,
@@ -533,11 +622,13 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
         ],
         cityDateLine: `${sender.city}, ${todayDe}`,
         subject: `Bitte um Vereinbarung einer Ratenzahlung – Rechnung Nr. ${ref}`,
-        salutation: "Sehr geehrte Damen und Herren,",
+        salutation: buildSalutation(v.recipientContact),
         bodyParagraphs: [
           `bezugnehmend auf Ihre Rechnung Nr. ${ref} vom ${formatDateDe(v.invoiceDate)} über ${valOrBlank(v, "totalAmount", "Gesamtbetrag")} möchte ich Sie höflich um eine Ratenzahlungsvereinbarung bitten.`,
-          `Aufgrund meiner derzeitigen finanziellen Situation ist mir die Begleichung des Gesamtbetrags in einer Summe leider nicht möglich. Ich bin jedoch sehr daran interessiert, die offene Forderung zuverlässig und vollständig zu begleichen.`,
-          `Ich schlage daher vor, den offenen Betrag in monatlichen Raten zu je ${valOrBlank(v, "monthlyRate", "Monatsrate")} jeweils zum Monatsanfang, beginnend am ${formatDateDe(v.firstRateDate)}, zu überweisen.`,
+          reason
+            ? `${reason} Ich bin jedoch sehr daran interessiert, die offene Forderung zuverlässig und vollständig zu begleichen.`
+            : "Aufgrund meiner derzeitigen finanziellen Situation ist mir die Begleichung des Gesamtbetrags in einer Summe leider nicht möglich. Ich bin jedoch sehr daran interessiert, die offene Forderung zuverlässig und vollständig zu begleichen.",
+          `Ich schlage daher vor, den offenen Betrag in monatlichen Raten zu je ${valOrBlank(v, "monthlyRate", "Monatsrate")} jeweils zum gleichen Tag der folgenden Monate, beginnend am ${formatDateDe(v.firstRateDate)}, zu überweisen.`,
           "Ich bitte Sie um eine kurze schriftliche Bestätigung, ob Sie diesem Zahlungsvorschlag zustimmen, sowie um Mitteilung der genauen Bankverbindung und des Verwendungszwecks.",
         ],
         closing: "Mit freundlichen Grüßen",
@@ -550,6 +641,7 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
     category: "hop-dong-tien",
     format: "din5008",
     title: "Phản đối khoản đòi tiền từ công ty Inkasso",
+    englishTitle: "Disputing a debt collector claim (Inkasso)",
     germanTitle: "Widerspruch gegen eine unberechtigte Inkassoforderung",
     summary:
       "Thư phản đối chính thức khi bạn nhận thư đòi nợ vô lý, đã thanh toán rồi hoặc chưa từng ký hợp đồng, yêu cầu xuất trình giấy uỷ quyền gốc và không chuyển dữ liệu sang SCHUFA.",
@@ -562,17 +654,32 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
       "bị đòi nợ vô lý ở Đức SCHUFA",
       "§ 13e RDG",
     ],
-    laws: ["§ 13e RDG", "§ 31 BDSG"],
+    laws: ["§ 13a RDG", "§ 31 BDSG", "§ 692 ZPO", "§ 694 ZPO", "§ 700 ZPO"],
     sources: [
       {
-        title: "§ 31 BDSG – Schutz des Wirtschaftsverkehrs bei Scoring und Bonitätsauskünften",
+        title: "§ 13a RDG – Nghĩa vụ công khai thông tin khoản nợ của Inkasso",
+        url: "https://www.gesetze-im-internet.de/rdg/__13a.html",
+        tier: "law",
+      },
+      {
+        title: "§ 31 BDSG – Cấm báo nợ xấu SCHUFA khi khoản nợ đang tranh chấp",
         url: "https://www.gesetze-im-internet.de/bdsg_2018/__31.html",
         tier: "law",
       },
       {
-        title: "Verbraucherzentrale – Inkasso-Check",
+        title: "§ 692 & § 694 ZPO – Phản đối Mahnbescheid của Tòa án trong 2 tuần",
+        url: "https://www.gesetze-im-internet.de/zpo/__694.html",
+        tier: "law",
+      },
+      {
+        title: "§ 700 & § 719 ZPO – Einspruch chống Vollstreckungsbescheid",
+        url: "https://www.gesetze-im-internet.de/zpo/__700.html",
+        tier: "law",
+      },
+      {
+        title: "Verbraucherzentrale – Inkasso-Check & hướng dẫn phản đối",
         url: "https://www.verbraucherzentrale.de/inkasso-check",
-        tier: "official",
+        tier: "trusted",
       },
     ],
     relatedGuides: ["inkasso-mahnbescheid"],
@@ -582,9 +689,9 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
       { term: "Mahnbescheid", article: "der", meaning: "trát đòi nợ của toà án (phong bì vàng)" },
     ],
     sendingTips: [
-      "Chỉ dùng mẫu này khi khoản nợ KHÔNG ĐÚNG (chưa từng ký hợp đồng, đã huỷ hợp đồng hợp lệ, hoặc đã trả tiền). Nếu thực sự nợ, hãy dùng mẫu xin trả góp hoặc trả khoản nợ gốc hợp lý.",
-      "Khi khoản nợ đã bị phản đối bằng văn bản (bestrittene Forderung), theo § 31 BDSG công ty Inkasso KHÔNG ĐƯỢC báo nợ xấu sang SCHUFA.",
-      "ĐẶC BIỆT: Nếu nhận phong bì màu vàng của Toà án (Gerichtlicher Mahnbescheid), phải nộp đơn phản đối trực tiếp lên Toà án trong vòng 2 tuần!",
+      "Chỉ dùng khi khoản đòi sai hoặc chưa rõ (chưa từng ký hợp đồng, đã huỷ hợp đồng hợp lệ, hoặc đã trả). Khi chưa rõ: KHÔNG trả tiền và KHÔNG ký giấy nhận nợ. Hãy tra tên công ty Inkasso trên „Rechtsdienstleistungsregister“ của Bundesamt für Justiz.",
+      "Khi khoản nợ đã bị phản đối bằng văn bản (bestrittene Forderung), công ty Inkasso KHÔNG ĐƯỢC báo nợ xấu sang SCHUFA (§ 31 BDSG).",
+      "ĐẶC BIỆT: Nếu nhận phong bì vàng của Tòa án (Mahnbescheid), BẮT BUỘC dùng tờ phản đối đính kèm gửi thẳng lên Amtsgericht trong 2 tuần (§§ 692, 694 ZPO) — thư này không thay thế được. Nếu đã nhận Vollstreckungsbescheid, cần nộp Einspruch ngay lập tức (§ 700 ZPO) và tìm tư vấn Verbraucherzentrale / luật sư vì chủ nợ có thể cưỡng chế ngay!",
     ],
     fields: [
       ...standardSenderFields(),
@@ -620,12 +727,13 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
       },
       {
         id: "reason",
-        label: "Lý do phản đối (tiếng Đức)",
+        label: "Lý do phản đối (viết tiếng Đức hoặc tiếng Việt rồi bấm AI dịch)",
         germanHint: "Begründung des Widerspruchs auf Deutsch",
         placeholder: "Zwischen mir und dem angeblichen Auftraggeber besteht kein wirksamer Vertrag (bzw. die Hauptforderung wurde bereits am … vollständig beglichen).",
         type: "textarea",
         section: "details",
         required: true,
+        translateToGerman: true,
       },
     ],
     render: (v, todayDe) => {
@@ -643,12 +751,12 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
         ],
         cityDateLine: `${sender.city}, ${todayDe}`,
         subject: `Widerspruch gegen Ihre Forderung vom ${formatDateDe(v.letterDate)} (Aktenzeichen: ${az})`,
-        salutation: "Sehr geehrte Damen und Herren,",
+        salutation: buildSalutation(v.recipientContact),
         bodyParagraphs: [
-          `hiermit widerspreche ich der von Ihnen mit Schreiben vom ${formatDateDe(v.letterDate)} geltend gemachten Forderung in Höhe von ${valOrBlank(v, "claimedAmount", "Betrag")} (Aktenzeichen: ${az}) vollumfänglich.`,
+          `hiermit widerspreche ich der von Ihnen mit Schreiben vom ${formatDateDe(v.letterDate)} geltend gemachten Forderung in Höhe von ${valOrBlank(v, "claimedAmount", "Betrag")} (Aktenzeichen: ${az}) dem Grunde und der Höhe nach.`,
           `Begründung: ${valOrBlank(v, "reason", "Begründung")}`,
-          "Sollten Sie an Ihrer Forderung festhalten, fordere ich Sie auf, mir unverzüglich eine ordnungsgemäße Originalvollmacht bzw. Abtretungsurkunde sowie einen prüffähigen Nachweis über das Zustandekommen des zugrunde liegenden Vertrags vorzulegen.",
-          "Ich weise ausdrücklich darauf hin, dass die Forderung bestritten ist. Eine Übermittlung meiner Daten an Auskunfteien (insbesondere die SCHUFA) ist daher gemäß § 31 BDSG und Art. 6 DSGVO unzulässig.",
+          "Bitte weisen Sie die Forderung vollständig nach (§ 13a RDG). Senden Sie mir insbesondere Name und Anschrift Ihres Auftraggebers, den Namen des ursprünglichen Gläubigers, eine ordnungsgemäße Vollmacht bzw. Abtretungsurkunde, den zugrunde liegenden Vertrag mit Gegenstand und Datum des Vertragsschlusses sowie eine nachvollziehbare Aufstellung von Hauptforderung, Zinsen und Kosten.",
+          "Bis zur vollständigen Klärung leiste ich keine Zahlung. Ein Anerkenntnis der Forderung ist mit diesem Schreiben ausdrücklich nicht verbunden. Da die Forderung bestritten ist, ist eine Übermittlung meiner Daten an Auskunfteien (insbesondere die SCHUFA) gemäß § 31 BDSG und Art. 6 DSGVO unzulässig.",
         ],
         closing: "Mit freundlichen Grüßen",
         signatureName: sender.senderName,
@@ -660,6 +768,7 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
     category: "hop-dong-tien",
     format: "din5008",
     title: "Báo đổi địa chỉ mới (ngân hàng, bảo hiểm, công ty…)",
+    englishTitle: "Reporting your new address",
     germanTitle: "Mitteilung über meine neue Anschrift",
     summary:
       "Thư ngắn gọn thông báo địa chỉ mới sau khi chuyển nhà cho ngân hàng, Krankenkasse, chỗ làm, trường học hoặc các nhà cung cấp dịch vụ để không bị thất lạc thư quan trọng.",
@@ -671,11 +780,21 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
       "báo đổi địa chỉ mới ở Đức",
       "thông báo chuyển nhà ngân hàng bảo hiểm Đức",
     ],
-    laws: ["§ 17 BMG"],
+    laws: ["§ 17 BMG", "§ 72 AufenthV", "§ 11 Abs. 6 GwG"],
     sources: [
       {
         title: "§ 17 BMG – Anmeldung bei Wohnungswechsel",
         url: "https://www.gesetze-im-internet.de/bmg/__17.html",
+        tier: "law",
+      },
+      {
+        title: "§ 72 AufenthV – Bürgeramt tự báo đổi địa chỉ cho Sở Ngoại kiều",
+        url: "https://www.gesetze-im-internet.de/aufenthv/__72.html",
+        tier: "law",
+      },
+      {
+        title: "§ 11 GwG – Nghĩa vụ báo đổi địa chỉ với ngân hàng",
+        url: "https://www.gesetze-im-internet.de/gwg_2017/__11.html",
         tier: "law",
       },
     ],
@@ -686,8 +805,9 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
       { term: "Umzug", article: "der", meaning: "việc chuyển nhà" },
     ],
     sendingTips: [
-      "Ngay sau khi chuyển nhà, nhớ cập nhật địa chỉ ở ít nhất 6 nơi: Bürgeramt (Anmeldung), ngân hàng, Krankenkasse, chỗ làm/trường học, Ausländerbehörde (nếu đang chờ hồ sơ) và Beitragsservice.",
-      "Bạn có thể cân nhắc đăng ký dịch vụ chuyển tiếp thư Nachsendeauftrag của Deutsche Post trong 6 tháng đầu sau khi chuyển nhà để tránh lỡ thư phạt hoặc hoá đơn.",
+      "Bước 1: Đăng ký nơi ở mới tại Bürgeramt trong 2 tuần (§ 17 BMG). Bürgeramt tự báo cho Ausländerbehörde (§ 72 AufenthV), nhưng bạn nhớ xin dán tem địa chỉ mới lên thẻ cư trú eAT tại Bürgeramt/Ausländerbehörde.",
+      "Bước 2: Báo bằng thư/email cho ngân hàng (bắt buộc theo § 11 Abs. 6 GwG), Krankenkasse, công ty/trường, Jobcenter/Familienkasse (nếu đang nhận trợ cấp) và riêng cho Beitragsservice (đăng ký ở Bürgeramt không tự đổi phí truyền hình).",
+      "Mẹo: Đặt dịch vụ chuyển tiếp thư Nachsendeauftrag của Deutsche Post trong 6 tháng đầu để tránh lỡ thư phạt hoặc hoá đơn.",
     ],
     fields: [
       ...standardSenderFields(),
@@ -738,7 +858,7 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
         metaLines,
         cityDateLine: `${sender.city}, ${todayDe}`,
         subject: `Mitteilung über meine Adressänderung${kd ? ` (Nr.: ${kd})` : ""}`,
-        salutation: "Sehr geehrte Damen und Herren,",
+        salutation: buildSalutation(v.recipientContact),
         bodyParagraphs: [
           `hiermit teile ich Ihnen mit, dass sich meine Anschrift ab dem ${formatDateDe(v.effectiveDate)} geändert hat.`,
           `Bisherige Anschrift: ${valOrBlank(v, "oldAddress", "Alte Anschrift")}\nNeue Anschrift: ${newAddr}`,

@@ -53,6 +53,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "monthly" as const,
       priority: 0.8,
     })),
+    { url: `${SITE_URL}/cam-nang/moi-den`, changeFrequency: "monthly", priority: 0.88 },
     { url: `${SITE_URL}/cam-nang/mau-thu`, changeFrequency: "weekly", priority: 0.88 },
     { url: `${SITE_URL}/cam-nang/hoi-dap`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${SITE_URL}/cam-nang/cap-nhat`, changeFrequency: "weekly", priority: 0.75 },

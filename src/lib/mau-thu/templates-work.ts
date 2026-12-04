@@ -1,7 +1,9 @@
 import {
   buildRecipientLines,
+  buildSalutation,
   buildSenderBlock,
   formatDateDe,
+  isBeforeThirdBirthday,
   linesFromTextarea,
   standardRecipientFields,
   standardSenderFields,
@@ -15,6 +17,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     category: "viec-lam-hoc-nghe",
     format: "din5008",
     title: "Xin phép làm thêm ngoài giờ (Nebentätigkeit)",
+    englishTitle: "Asking permission for a side job",
     germanTitle: "Anzeige einer Nebentätigkeit – Bitte um Zustimmung",
     summary:
       "Thư thông báo và xin xác nhận đồng ý của công ty / cơ sở học nghề trước khi nhận thêm Minijob ngoài giờ làm việc và giờ học trường nghề.",
@@ -80,11 +83,12 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
       },
       {
         id: "extraNote",
-        label: "Ghi chú thêm (tiếng Đức, tuỳ chọn)",
-        germanHint: "Weitere Angaben (optional)",
-        placeholder: "Die Tätigkeit findet ausschließlich am Wochenende statt.",
+        label: "Lý do / ghi chú thêm (viết tiếng Việt hoặc tiếng Đức — có nút AI dịch)",
+        germanHint: "Weitere Angaben / Begründung (optional)",
+        placeholder: "Tôi muốn làm thêm cuối tuần để trang trải sinh hoạt phí, không ảnh hưởng lịch học nghề.",
         type: "textarea",
         section: "details",
+        translateToGerman: true,
       },
     ],
     render: (v, todayDe) => {
@@ -107,7 +111,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
         metaLines: [{ label: "Datum", value: todayDe }],
         cityDateLine: `${sender.city}, ${todayDe}`,
         subject: "Anzeige einer Nebentätigkeit – Bitte um schriftliche Zustimmung",
-        salutation: "Sehr geehrte Damen und Herren,",
+        salutation: buildSalutation(v.recipientContact),
         bodyParagraphs,
         closing: "Mit freundlichen Grüßen",
         signatureName: sender.senderName,
@@ -119,6 +123,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     category: "viec-lam-hoc-nghe",
     format: "din5008",
     title: "Đơn xin nghỉ phép năm (Urlaubsantrag)",
+    englishTitle: "Requesting annual leave",
     germanTitle: "Antrag auf Erholungsurlaub",
     summary:
       "Đơn xin nghỉ phép có lương gửi phòng nhân sự hoặc quản lý trực tiếp, ghi rõ khoảng thời gian nghỉ, số ngày phép và đề nghị phê duyệt bằng văn bản.",
@@ -200,7 +205,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
         metaLines: [{ label: "Datum", value: todayDe }],
         cityDateLine: `${sender.city}, ${todayDe}`,
         subject: `Urlaubsantrag für den Zeitraum ${formatDateDe(v.fromDate)} bis ${formatDateDe(v.toDate)}`,
-        salutation: "Sehr geehrte Damen und Herren,",
+        salutation: buildSalutation(v.recipientContact),
         bodyParagraphs: [
           `hiermit beantrage ich Erholungsurlaub für den Zeitraum vom ${formatDateDe(v.fromDate)} bis einschließlich ${formatDateDe(v.toDate)} (insgesamt ${valOrBlank(v, "workDays", "Anzahl Urlaubstage")}).${ret ? ` Mein erster Arbeitstag nach dem Urlaub wäre der ${formatDateDe(ret)}.` : ""}`,
           "Meine laufenden Aufgaben werde ich vor Beginn des Urlaubs ordnungsgemäß abschließen bzw. übergeben.",
@@ -216,6 +221,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     category: "viec-lam-hoc-nghe",
     format: "email",
     title: "Báo ốm qua email (Krankmeldung)",
+    englishTitle: "Calling in sick (email)",
     germanTitle: "Krankmeldung / Arbeitsunfähigkeit",
     summary:
       "Email báo ốm ngắn gọn, chuẩn mực gửi sếp/phòng nhân sự trước giờ vào ca theo § 5 EntgFG và thông báo thời điểm có giấy chứng nhận ốm điện tử (eAU).",
@@ -307,8 +313,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     ],
     render: (v, todayDe) => {
       const name = valOrBlank(v, "senderName", "Vor- und Nachname");
-      const rec = (v.recipientName ?? "").trim();
-      const salutation = rec ? `Sehr geehrte(r) ${rec},` : "Sehr geehrte Damen und Herren,";
+      const salutation = buildSalutation(v.recipientName);
       const until = formatDateDe(v.untilDate);
       const eauLine =
         v.doctorStatus === "done"
@@ -338,6 +343,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     category: "viec-lam-hoc-nghe",
     format: "bewerbung",
     title: "CV & Thư xin việc chuẩn Đức (Lebenslauf & Anschreiben)",
+    englishTitle: "German CV & cover letter",
     germanTitle: "Tabellarischer Lebenslauf & Bewerbungsanschreiben",
     summary:
       "Bộ đôi Thư ứng tuyển (Anschreiben chuẩn DIN 5008) và Sơ yếu lý lịch dạng bảng (Tabellarischer Lebenslauf) cho đơn xin học nghề (Ausbildung), Minijob hoặc đi làm chính thức tại Đức.",
@@ -449,9 +455,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
         metaLines: [{ label: "Datum", value: todayDe }],
         cityDateLine: `${sender.city}, ${todayDe}`,
         subject: `Bewerbung als ${valOrBlank(v, "positionTitle", "Position / Ausbildungsplatz")}`,
-        salutation: (v.recipientContact ?? "").trim()
-          ? `Sehr geehrte(r) ${v.recipientContact.trim()},`
-          : "Sehr geehrte Damen und Herren,",
+        salutation: buildSalutation(v.recipientContact),
         bodyParagraphs: [
           `mit großem Interesse bewerbe ich mich bei Ihnen um die ausgeschriebene Stelle als ${valOrBlank(v, "positionTitle", "Position / Ausbildungsplatz")}.`,
           valOrBlank(v, "motivation", "Ihre Motivation und Stärken auf Deutsch"),
@@ -491,6 +495,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     category: "viec-lam-hoc-nghe",
     format: "din5008",
     title: "Xin giấy nhận xét quá trình làm việc (Arbeitszeugnis)",
+    englishTitle: "Requesting an employment reference",
     germanTitle: "Bitte um Ausstellung eines qualifizierten Arbeitszeugnisses",
     summary:
       "Thư yêu cầu công ty cấp giấy nhận xét chi tiết (qualifiziertes Arbeitszeugnis) khi nghỉ việc hoặc chuyển bộ phận theo quyền luật định tại § 109 GewO.",
@@ -565,7 +570,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
         metaLines: [{ label: "Datum", value: todayDe }],
         cityDateLine: `${sender.city}, ${todayDe}`,
         subject: `Bitte um Ausstellung eines ${docType} gemäß § 109 GewO`,
-        salutation: "Sehr geehrte Damen und Herren,",
+        salutation: buildSalutation(v.recipientContact),
         bodyParagraphs: [
           isZwischen
             ? `seit dem ${formatDateDe(v.employmentFrom)} bin ich in Ihrem Unternehmen als ${valOrBlank(v, "jobTitle", "Position")} beschäftigt. Hiermit bitte ich Sie höflich um die Ausstellung eines qualifizierten Zwischenzeugnisses, das neben Art und Dauer meiner Tätigkeit auch Angaben zu meiner Leistung und meinem Verhalten enthält.`
@@ -582,6 +587,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     category: "viec-lam-hoc-nghe",
     format: "din5008",
     title: "Xin giấy chứng nhận học nghề của công ty (Ausbildungszeugnis)",
+    englishTitle: "Requesting a training reference",
     germanTitle: "Bitte um Ausstellung eines qualifizierten Ausbildungszeugnisses",
     summary:
       "Thư yêu cầu doanh nghiệp đào tạo (Ausbildungsbetrieb) cấp giấy chứng nhận học nghề chi tiết theo § 16 BBiG khi tốt nghiệp hoặc khi chuyển nơi đào tạo.",
@@ -653,7 +659,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
         metaLines: [{ label: "Datum", value: todayDe }],
         cityDateLine: `${sender.city}, ${todayDe}`,
         subject: "Bitte um Ausstellung eines qualifizierten Ausbildungszeugnisses gemäß § 16 BBiG",
-        salutation: "Sehr geehrte Damen und Herren,",
+        salutation: buildSalutation(v.recipientContact),
         bodyParagraphs: [
           `meine Berufsausbildung im Ausbildungsberuf ${valOrBlank(v, "profession", "Ausbildungsberuf")} in Ihrem Betrieb (Zeitraum: ${formatDateDe(v.fromDate)} bis ${formatDateDe(v.toDate)}) endet bzw. wurde beendet.`,
           "Hiermit bitte ich Sie gemäß § 16 Abs. 1 und Abs. 2 BBiG um die Ausstellung eines qualifizierten schriftlichen Ausbildungszeugnisses, das Angaben über Art, Dauer und Ziel der Berufsausbildung, die erworbenen beruflichen Fertigkeiten, Kenntnisse und Fähigkeiten sowie über Verhalten und Leistung enthält.",
@@ -669,6 +675,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     category: "viec-lam-hoc-nghe",
     format: "din5008",
     title: "Yêu cầu gửi bảng lương còn thiếu (Lohnabrechnung)",
+    englishTitle: "Requesting missing payslips",
     germanTitle: "Anforderung fehlender Entgeltabrechnungen nach § 108 GewO",
     summary:
       "Thư nhắc công ty gửi bảng lương (Lohnabrechnung / Gehaltsabrechnung) còn thiếu — cần thiết để gia hạn thẻ cư trú, thuê nhà và quyết toán thuế.",
@@ -695,7 +702,8 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
       { term: "Lohnsteuerbescheinigung", article: "die", meaning: "giấy tổng kết thuế lương cuối năm" },
     ],
     sendingTips: [
-      "Theo § 108 GewO, công ty có nghĩa vụ cấp bảng lương bằng văn bản (Textform – giấy hoặc PDF) cho mỗi kỳ trả lương. Hãy giữ đủ mọi bảng lương ít nhất vài năm cho đến khi về hưu hoặc gia hạn thẻ.",
+      "Theo § 108 GewO, công ty có nghĩa vụ cấp bảng lương bằng văn bản (Textform – giấy hoặc PDF) cho mỗi kỳ trả lương. Hãy giữ đủ mọi bảng lương ít nhất vài năm để dùng khi gia hạn thẻ cư trú, thuê nhà và khai thuế.",
+      "Lưu ý § 108 Abs. 2 GewO: nếu các khoản lương không thay đổi so với tháng trước, công ty không bắt buộc phải lập bảng lương mới mỗi tháng — trừ khi có thay đổi.",
     ],
     fields: [
       ...standardSenderFields(),
@@ -713,6 +721,22 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
         required: true,
       },
       {
+        id: "purpose",
+        label: "Bạn cần để làm gì (không bắt buộc, vd. für die Ausländerbehörde)",
+        germanHint: "Verwendungszweck (optional)",
+        placeholder: "für die Ausländerbehörde",
+        type: "text",
+        section: "details",
+      },
+      {
+        id: "staffNo",
+        label: "Mã nhân viên (không bắt buộc)",
+        germanHint: "Personalnummer (optional)",
+        placeholder: "P-1042",
+        type: "text",
+        section: "details",
+      },
+      {
         id: "deadline",
         label: "Mong nhận trước ngày",
         germanHint: "Frist (z. B. in 14 Tagen)",
@@ -723,19 +747,24 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     ],
     render: (v, todayDe) => {
       const sender = buildSenderBlock(v);
+      const purpose = (v.purpose ?? "").trim();
+      const staffNo = (v.staffNo ?? "").trim();
+      const metaLines: { label: string; value: string }[] = [];
+      if (staffNo) metaLines.push({ label: "Personalnummer", value: staffNo });
+      metaLines.push({ label: "Datum", value: todayDe });
       return {
         kind: "din5008",
         senderName: sender.senderName,
         senderLines: sender.senderLines,
         returnAddressLine: sender.returnAddressLine,
         recipientLines: buildRecipientLines(v, "Arbeitgeber"),
-        metaLines: [{ label: "Datum", value: todayDe }],
+        metaLines,
         cityDateLine: `${sender.city}, ${todayDe}`,
         subject: "Bitte um Zusendung fehlender Entgeltabrechnungen gemäß § 108 GewO",
-        salutation: "Sehr geehrte Damen und Herren,",
+        salutation: buildSalutation(v.recipientContact),
         bodyParagraphs: [
           `für die folgenden Abrechnungsmonate habe ich bislang noch keine Entgeltabrechnung erhalten: ${valOrBlank(v, "missingMonths", "fehlende Monate")}.`,
-          `Da ich die Abrechnungen für meine Unterlagen (sowie ggf. für behördliche und steuerliche Zwecke) benötige, bitte ich Sie gemäß § 108 GewO um Zusendung der fehlenden Lohn- bzw. Gehaltsabrechnungen bis zum ${formatDateDe(v.deadline)} per Post oder per E-Mail.`,
+          `Da ich die Abrechnungen ${purpose ? `${purpose} ` : "für meine Unterlagen (sowie ggf. für behördliche und steuerliche Zwecke) "}benötige, bitte ich Sie gemäß § 108 GewO um Zusendung der fehlenden Lohn- bzw. Gehaltsabrechnungen bis zum ${formatDateDe(v.deadline)} in Textform (per PDF/E-Mail oder per Post).`,
           "Vielen Dank im Voraus für Ihre schnelle Bearbeitung.",
         ],
         closing: "Mit freundlichen Grüßen",
@@ -748,6 +777,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     category: "viec-lam-hoc-nghe",
     format: "din5008",
     title: "Xin giấy xác nhận ngày phép khi nghỉ việc (Urlaubsbescheinigung)",
+    englishTitle: "Requesting a leave certificate when leaving",
     germanTitle: "Bitte um Ausstellung einer Urlaubsbescheinigung nach § 6 Abs. 2 BUrlG",
     summary:
       "Thư yêu cầu công ty cũ cấp giấy xác nhận số ngày phép năm đã nghỉ để nộp cho công ty mới khi chuyển việc trong cùng năm dương lịch.",
@@ -799,9 +829,18 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
         section: "details",
         required: true,
       },
+      {
+        id: "newAddress",
+        label: "Địa chỉ mới (nếu bạn đã chuyển nhà, không bắt buộc)",
+        germanHint: "Neue Anschrift (optional)",
+        placeholder: "Neue Straße 8, 10115 Berlin",
+        type: "text",
+        section: "details",
+      },
     ],
     render: (v, todayDe) => {
       const sender = buildSenderBlock(v);
+      const newAddr = (v.newAddress ?? "").trim();
       return {
         kind: "din5008",
         senderName: sender.senderName,
@@ -811,11 +850,11 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
         metaLines: [{ label: "Datum", value: todayDe }],
         cityDateLine: `${sender.city}, ${todayDe}`,
         subject: `Bitte um Ausstellung einer Urlaubsbescheinigung für ${valOrBlank(v, "year", "Jahr")}`,
-        salutation: "Sehr geehrte Damen und Herren,",
+        salutation: buildSalutation(v.recipientContact),
         bodyParagraphs: [
           `mein Arbeitsverhältnis bei Ihnen endet bzw. endete am ${formatDateDe(v.endDate)}.`,
           `Zur Vorlage bei meinem neuen Arbeitgeber bitte ich Sie gemäß § 6 Abs. 2 BUrlG um die Ausstellung einer Urlaubsbescheinigung über den mir im laufenden Kalenderjahr ${valOrBlank(v, "year", "Jahr")} gewährten bzw. abgegoltenen Urlaub.`,
-          "Bitte senden Sie mir die Bescheinigung an meine oben genannte Anschrift (gerne vorab zusätzlich per E-Mail). Vielen Dank im Voraus.",
+          `Bitte senden Sie mir die Bescheinigung zusammen mit meinen übrigen Arbeitspapieren an meine Anschrift${newAddr ? ` (neue Anschrift: ${newAddr})` : ""} zu. Vielen Dank im Voraus.`,
         ],
         closing: "Mit freundlichen Grüßen",
         signatureName: sender.senderName,
@@ -827,6 +866,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     category: "viec-lam-hoc-nghe",
     format: "din5008",
     title: "Đơn xin nghỉ việc (Kündigung Arbeitsvertrag)",
+    englishTitle: "Resigning from your job",
     germanTitle: "Ordentliche Kündigung des Arbeitsvertrags",
     summary:
       "Đơn người lao động chấm dứt hợp đồng lao động đúng thời hạn theo § 622 BGB, đồng thời đề nghị xác nhận bằng văn bản và cấp Arbeitszeugnis.",
@@ -838,7 +878,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
       "mẫu đơn xin nghỉ việc tiếng Đức",
       "§ 622 BGB § 623 BGB",
     ],
-    laws: ["§ 622 BGB", "§ 623 BGB"],
+    laws: ["§ 622 BGB", "§ 623 BGB", "§ 126 BGB", "§ 22 BBiG"],
     sources: [
       {
         title: "§ 623 BGB – Schriftform der Kündigung (bắt buộc giấy & chữ ký tay)",
@@ -848,6 +888,16 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
       {
         title: "§ 622 BGB – Kündigungsfristen bei Arbeitsverhältnissen",
         url: "https://www.gesetze-im-internet.de/bgb/__622.html",
+        tier: "law",
+      },
+      {
+        title: "§ 126 BGB – Schriftform",
+        url: "https://www.gesetze-im-internet.de/bgb/__126.html",
+        tier: "law",
+      },
+      {
+        title: "§ 22 BBiG – Kündigung des Berufsausbildungsverhältnisses (học nghề)",
+        url: "https://www.gesetze-im-internet.de/bbig_2005/__22.html",
         tier: "law",
       },
     ],
@@ -872,6 +922,14 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
         namePlaceholder: "Muster GmbH – Personalabteilung",
       }),
       {
+        id: "staffNo",
+        label: "Mã nhân viên (không bắt buộc)",
+        germanHint: "Personalnummer (optional)",
+        placeholder: "P-1042",
+        type: "text",
+        section: "details",
+      },
+      {
         id: "contractDate",
         label: "Ngày ký hợp đồng lao động (tuỳ chọn)",
         germanHint: "Arbeitsvertrag vom (optional)",
@@ -890,19 +948,23 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     render: (v, todayDe) => {
       const sender = buildSenderBlock(v);
       const cDate = (v.contractDate ?? "").trim();
+      const staffNo = (v.staffNo ?? "").trim();
+      const metaLines: { label: string; value: string }[] = [];
+      if (staffNo) metaLines.push({ label: "Personalnummer", value: staffNo });
+      metaLines.push({ label: "Datum", value: todayDe });
       return {
         kind: "din5008",
         senderName: sender.senderName,
         senderLines: sender.senderLines,
         returnAddressLine: sender.returnAddressLine,
         recipientLines: buildRecipientLines(v, "Arbeitgeber"),
-        metaLines: [{ label: "Datum", value: todayDe }],
+        metaLines,
         cityDateLine: `${sender.city}, ${todayDe}`,
         subject: "Ordentliche Kündigung meines Arbeitsvertrags",
-        salutation: "Sehr geehrte Damen und Herren,",
+        salutation: buildSalutation(v.recipientContact),
         bodyParagraphs: [
           `hiermit kündige ich mein bestehendes Arbeitsverhältnis${cDate ? ` (Arbeitsvertrag vom ${formatDateDe(cDate)})` : ""} ordentlich und fristgerecht zum ${formatDateDe(v.endDate)}, hilfsweise zum nächstmöglichen Zeitpunkt.`,
-          "Ich bitte Sie um eine schriftliche Bestätigung des Eingangs dieser Kündigung sowie des Beendigungsdatums. Zudem bitte ich um die Ausstellung eines qualifizierten Arbeitszeugnisses sowie der erforderlichen Arbeitspapiere zum Ende des Arbeitsverhältnisses.",
+          "Ich bitte Sie um eine schriftliche Bestätigung des Eingangs dieser Kündigung sowie des Beendigungsdatums. Zudem bitte ich zum Ende des Arbeitsverhältnisses um ein qualifiziertes Arbeitszeugnis sowie um eine Urlaubsbescheinigung für das laufende Kalenderjahr.",
           "Für die angenehme Zusammenarbeit und die gesammelten Erfahrungen bedanke ich mich herzlich und wünsche dem Unternehmen weiterhin viel Erfolg.",
         ],
         closing: "Mit freundlichen Grüßen",
@@ -915,6 +977,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     category: "viec-lam-hoc-nghe",
     format: "din5008",
     title: "Xin nghỉ để đi hẹn tại cơ quan nhà nước (Behördentermin)",
+    englishTitle: "Asking for time off for an official appointment",
     germanTitle: "Antrag auf Freistellung für einen Behördentermin",
     summary:
       "Thư xin công ty / nơi học nghề cho nghỉ vài giờ hoặc 1 buổi để đi lịch hẹn bắt buộc không thể đổi giờ (Sở Ngoại kiều, Bürgeramt, Lãnh sự quán, toà án…).",
@@ -942,7 +1005,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     ],
     sendingTips: [
       "Đính kèm bản in hoặc ảnh chụp thư/email xác nhận lịch hẹn (Terminbestätigung) từ cơ quan nhà nước.",
-      "Hỏi trước công ty xem buổi nghỉ này được tính nghỉ hưởng lương (§ 616 BGB), trừ giờ làm thêm (Überstunden) hay xin nửa ngày phép.",
+      "Thời gian vắng mặt có được trả lương hay không tùy vào hợp đồng lao động, thỏa ước tập thể (Tarifvertrag) và § 616 BGB — nếu chưa rõ hãy hỏi phòng nhân sự hoặc hội đồng công nhân (Betriebsrat).",
     ],
     fields: [
       ...standardSenderFields(),
@@ -968,17 +1031,35 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
         required: true,
       },
       {
+        id: "appointmentTime",
+        label: "Giờ hẹn (vd. 09:30)",
+        germanHint: "Uhrzeit des Termins",
+        placeholder: "09:30",
+        type: "text",
+        section: "details",
+      },
+      {
         id: "timeWindow",
         label: "Khung giờ cần xin vắng mặt (bao gồm cả đi lại)",
-        germanHint: "Uhrzeit von – bis",
-        placeholder: "09:00 bis ca. 12:30 Uhr",
+        germanHint: "Abwesenheit (von – bis)",
+        placeholder: "08:30 bis ca. 11:30 Uhr",
         type: "text",
         section: "details",
         required: true,
       },
+      {
+        id: "purpose",
+        label: "Lý do hẹn (tiếng Đức, không bắt buộc, vd. Verlängerung meines Aufenthaltstitels)",
+        germanHint: "Anlass (optional)",
+        placeholder: "Verlängerung meines Aufenthaltstitels",
+        type: "text",
+        section: "details",
+      },
     ],
     render: (v, todayDe) => {
       const sender = buildSenderBlock(v);
+      const apptTime = (v.appointmentTime ?? "").trim();
+      const purpose = (v.purpose ?? "").trim();
       return {
         kind: "din5008",
         senderName: sender.senderName,
@@ -988,11 +1069,11 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
         metaLines: [{ label: "Datum", value: todayDe }],
         cityDateLine: `${sender.city}, ${todayDe}`,
         subject: `Antrag auf Freistellung für einen Behördentermin am ${formatDateDe(v.appointmentDate)}`,
-        salutation: "Sehr geehrte Damen und Herren,",
+        salutation: buildSalutation(v.recipientContact),
         bodyParagraphs: [
-          `am ${formatDateDe(v.appointmentDate)} habe ich einen verbindlichen persönlichen Termin bei der ${valOrBlank(v, "authorityName", "Behörde")}, der leider nicht außerhalb meiner regulären Arbeitszeit wahrgenommen werden kann.`,
-          `Hiermit bitte ich Sie um Freistellung am ${formatDateDe(v.appointmentDate)} im Zeitraum von ${valOrBlank(v, "timeWindow", "Uhrzeit")} (inklusive An- und Abreise). Eine Kopie der Terminbestätigung füge ich bei.`,
-          "Selbstverständlich nehme ich meine Arbeit unmittelbar nach dem Termin wieder auf bzw. gleiche die Fehlzeit nach Absprache aus. Vielen Dank für Ihr Verständnis.",
+          `am ${formatDateDe(v.appointmentDate)}${apptTime ? ` um ${apptTime} Uhr` : ""} habe ich einen verbindlichen persönlichen Termin bei der ${valOrBlank(v, "authorityName", "Behörde")}, der leider nicht außerhalb meiner regulären Arbeitszeit wahrgenommen werden kann.${purpose ? ` Anlass des Termins: ${purpose}.` : ""}`,
+          `Hiermit bitte ich Sie um Freistellung am ${formatDateDe(v.appointmentDate)} im Zeitraum von ${valOrBlank(v, "timeWindow", "Uhrzeit")} (inklusive An- und Abreise). Eine Kopie der Terminbestätigung lege ich Ihnen gern vor.`,
+          "Bitte teilen Sie mir mit, ob Sie damit einverstanden sind und wie die Abwesenheit erfasst werden soll. Vielen Dank für Ihr Verständnis.",
         ],
         closing: "Mit freundlichen Grüßen",
         signatureName: sender.senderName,
@@ -1005,22 +1086,38 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     category: "viec-lam-hoc-nghe",
     format: "din5008",
     title: "Báo nghỉ chăm con (Elternzeit verlangen)",
+    englishTitle: "Taking parental leave (Elternzeit)",
     germanTitle: "Anmeldung der Elternzeit gemäß § 16 BEEG",
     summary:
       "Đơn đăng ký thời gian nghỉ chăm con (Elternzeit) gửi công ty trước ít nhất 7 tuần theo §§ 15–16 BEEG để được hưởng quyền bảo vệ chống sa thải (Kündigungsschutz).",
     seoTitle: "Mẫu đơn xin nghỉ chăm con tiếng Đức (Antrag Elternzeit) – § 16 BEEG",
     seoDescription:
-      "Mẫu đơn đăng ký Elternzeit chuẩn DIN 5008 theo §§ 15–16 BEEG tại Đức. Lưu ý mốc báo trước 7 tuần và chữ ký tay bắt buộc.",
+      "Mẫu đơn đăng ký Elternzeit chuẩn DIN 5008 theo §§ 15–16 BEEG tại Đức. Lưu ý mốc báo trước 7 tuần, cam kết 2 năm đầu và quy định Schriftform/Textform từ 01.05.2025.",
     keywords: [
       "Elternzeit Antrag Muster",
       "mẫu đơn nghỉ chăm con Đức Elternzeit",
       "§ 16 BEEG",
     ],
-    laws: ["§ 15 BEEG", "§ 16 BEEG"],
+    laws: ["§ 15 BEEG", "§ 16 BEEG", "§ 18 BEEG", "§ 28 BEEG"],
     sources: [
       {
         title: "§ 16 BEEG – Inanspruchnahme der Elternzeit",
         url: "https://www.gesetze-im-internet.de/beeg/__16.html",
+        tier: "law",
+      },
+      {
+        title: "§ 15 BEEG – Anspruch auf Elternzeit",
+        url: "https://www.gesetze-im-internet.de/beeg/__15.html",
+        tier: "law",
+      },
+      {
+        title: "§ 18 BEEG – Kündigungsschutz",
+        url: "https://www.gesetze-im-internet.de/beeg/__18.html",
+        tier: "law",
+      },
+      {
+        title: "§ 28 BEEG – Übergangsvorschrift (Schriftform cho con sinh trước 01.05.2025)",
+        url: "https://www.gesetze-im-internet.de/beeg/__28.html",
         tier: "law",
       },
     ],
@@ -1032,10 +1129,11 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     ],
     requiresWetSignature: true,
     wetSignatureNote:
-      "Đơn đăng ký Elternzeit theo § 16 Abs. 1 BEEG cần nộp đúng hình thức theo hợp đồng/luật (nên in giấy ký tay mực tươi để tránh tranh cãi) và nộp TRƯỚC ngày bắt đầu nghỉ ít nhất 7 tuần (với con dưới 3 tuổi).",
+      "Con sinh TRƯỚC 01.05.2025 (§ 28 BEEG): BẮT BUỘC nộp bản giấy có chữ ký tay gốc (email/fax vô hiệu và mất quyền chống sa thải). Con sinh TỪ 01.05.2025: email (Textform) đã hợp lệ, nhưng thư giấy ký tay nộp lấy biên nhận vẫn là cách an toàn nhất.",
     sendingTips: [
-      "Với con sinh từ 01.05.2025 trở đi, § 16 BEEG đã cho phép Textform, tuy nhiên nộp bản giấy ký tay và lấy chữ ký xác nhận ngày nhận từ công ty vẫn là cách an toàn nhất.",
-      "Bạn phải chốt rõ kế hoạch nghỉ cho 2 năm đầu tiên (Bindungszeitraum) ngay trong đơn đầu tiên.",
+      "Thời hạn báo trước (§ 16 BEEG): chậm nhất 7 tuần trước ngày nghỉ nếu nghỉ trước sinh nhật 3 tuổi của con; 13 tuần nếu nghỉ khi con từ 3 đến 8 tuổi.",
+      "Nếu bắt đầu nghỉ trước sinh nhật 3 tuổi của con, mẫu tự động chèn câu cam kết ràng buộc 2 năm đầu (Bindungszeitraum theo § 16 Abs. 1 Satz 2 BEEG) — câu này bắt buộc và muốn đổi sau này cần công ty đồng ý.",
+      "Quyền chống sa thải (Kündigungsschutz theo § 18 BEEG) bắt đầu khi bạn gửi đơn, nhưng sớm nhất là 8 tuần trước ngày nghỉ (14 tuần nếu nghỉ sau khi con 3 tuổi) — đừng nộp sớm hơn mốc này nếu sợ rủi ro.",
     ],
     fields: [
       ...standardSenderFields(),
@@ -1045,12 +1143,11 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
       }),
       {
         id: "childName",
-        label: "Tên con (hoặc ghi „unseres erwarteten Kindes“ nếu chưa sinh)",
-        germanHint: "Name des Kindes",
-        placeholder: "Nguyễn Minh Khôi (bzw. unseres erwarteten Kindes)",
+        label: "Tên con (nếu con đã sinh; để trống nếu chưa sinh)",
+        germanHint: "Name des Kindes (optional)",
+        placeholder: "Nguyễn Minh Khôi",
         type: "text",
         section: "details",
-        required: true,
       },
       {
         id: "childDob",
@@ -1079,6 +1176,19 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     ],
     render: (v, todayDe) => {
       const sender = buildSenderBlock(v);
+      const childName = (v.childName ?? "").trim();
+      const before3 = isBeforeThirdBirthday(v.childDob, v.fromDate);
+      const bodyParagraphs = [
+        `hiermit verlange ich fristgerecht Elternzeit gemäß §§ 15, 16 BEEG für mein Kind, geboren bzw. voraussichtlich geboren am ${formatDateDe(v.childDob)}, für den Zeitraum vom ${formatDateDe(v.fromDate)} bis einschließlich ${formatDateDe(v.toDate)}.${childName ? `\nName des Kindes: ${childName}` : ""}`,
+      ];
+      if (before3) {
+        bodyParagraphs.push(
+          "Innerhalb von zwei Jahren ab Beginn der Elternzeit nehme ich Elternzeit ausschließlich in dem oben genannten Zeitraum (§ 16 Abs. 1 Satz 2 BEEG).",
+        );
+      }
+      bodyParagraphs.push(
+        "Ich bitte Sie um eine schriftliche Bestätigung meiner Elternzeit unter Angabe des genauen Zeitraums. Eine Kopie der Geburtsurkunde reiche ich – sofern noch nicht vorliegend – unverzüglich nach.",
+      );
       return {
         kind: "din5008",
         senderName: sender.senderName,
@@ -1088,12 +1198,8 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
         metaLines: [{ label: "Datum", value: todayDe }],
         cityDateLine: `${sender.city}, ${todayDe}`,
         subject: "Anmeldung der Elternzeit gemäß §§ 15, 16 BEEG",
-        salutation: "Sehr geehrte Damen und Herren,",
-        bodyParagraphs: [
-          `hiermit melde ich fristgerecht meine Elternzeit gemäß §§ 15, 16 BEEG für mein Kind ${valOrBlank(v, "childName", "Name des Kindes")} (geboren / voraussichtlich geboren am ${formatDateDe(v.childDob)}) an.`,
-          `Ich möchte die Elternzeit für den folgenden Zeitraum in Anspruch nehmen: vom ${formatDateDe(v.fromDate)} bis einschließlich ${formatDateDe(v.toDate)}.`,
-          "Ich bitte Sie um eine schriftliche Bestätigung meiner Elternzeit unter Angabe des genauen Zeitraums. Eine Kopie der Geburtsurkunde reiche ich – sofern noch nicht vorliegend – unverzüglich nach.",
-        ],
+        salutation: buildSalutation(v.recipientContact),
+        bodyParagraphs,
         closing: "Mit freundlichen Grüßen",
         signatureName: sender.senderName,
       };
@@ -1104,6 +1210,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     category: "viec-lam-hoc-nghe",
     format: "email",
     title: "Nhờ công ty điền „Erklärung zum Beschäftigungsverhältnis“",
+    englishTitle: "Asking the employer to fill in the employment declaration",
     germanTitle: "Bitte um Ausfüllung der „Erklärung zum Beschäftigungsverhältnis“",
     summary:
       "Email lịch sự nhờ bộ phận nhân sự điền và ký mẫu đơn bắt buộc „Erklärung zum Beschäftigungsverhältnis“ để nộp cho Sở Ngoại kiều / Sở Lao động (BA) khi đổi việc hoặc xin thẻ lao động.",
@@ -1115,12 +1222,22 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
       "nhờ công ty điền giấy Sở Ngoại kiều",
       "§ 18 AufenthG",
     ],
-    laws: ["§ 18 AufenthG", "§ 39 AufenthG"],
+    laws: ["§ 18 AufenthG", "§ 39 Abs. 4 AufenthG"],
     sources: [
       {
-        title: "§ 18 AufenthG – Grundsatz der Fachkräfteeinwanderung",
-        url: "https://www.gesetze-im-internet.de/aufenthg_2004/__18.html",
+        title: "Bundesagentur für Arbeit – Mẫu PDF „Erklärung zum Beschäftigungsverhältnis“",
+        url: "https://www.arbeitsagentur.de/datei/erklaerung-zum-beschaeftigungsverhaeltnis_ba047549.pdf",
+        tier: "official",
+      },
+      {
+        title: "§ 39 AufenthG – Zustimmung zur Beschäftigung (nghĩa vụ cung cấp thông tin của chủ)",
+        url: "https://www.gesetze-im-internet.de/aufenthg_2004/__39.html",
         tier: "law",
+      },
+      {
+        title: "Faire Integration – Tư vấn miễn phí về quyền lao động tại Đức",
+        url: "https://www.faire-integration.de/",
+        tier: "trusted",
       },
     ],
     relatedGuides: ["aufenthaltszweck-wechsel", "verlaengerung"],
@@ -1130,7 +1247,8 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
       { term: "Zustimmung der Bundesagentur für Arbeit", article: "die", meaning: "sự chấp thuận của Sở Lao động Liên bang" },
     ],
     sendingTips: [
-      "Tải sẵn file PDF trống mới nhất của mẫu „Erklärung zum Beschäftigungsverhältnis“ (từ trang Bundesagentur für Arbeit hoặc Ausländerbehörde) và đính kèm ngay vào email này để HR tiện điền.",
+      "Email đã đính kèm sẵn link tải PDF chính thức của Bundesagentur für Arbeit để HR tải và điền nhanh. Xin sớm trước khi thẻ hết hạn để kịp nộp đơn gia hạn.",
+      "Khi gia hạn thẻ hoặc đổi chỗ làm, Sở Ngoại kiều thường yêu cầu thêm bảng lương (2 tháng đầu và 2 tháng gần nhất). Khai sai trên mẫu này là vi phạm pháp luật.",
     ],
     fields: [
       {
@@ -1180,16 +1298,15 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     ],
     render: (v) => {
       const name = valOrBlank(v, "senderName", "Vor- und Nachname");
-      const rec = (v.recipientName ?? "").trim();
-      const salutation = rec ? `Sehr geehrte(r) ${rec},` : "Sehr geehrte Damen und Herren,";
+      const salutation = buildSalutation(v.recipientName);
       return {
         kind: "email",
         toEmail: (v.recipientEmail ?? "").trim() || undefined,
         subject: `Bitte um Ausfüllung des Formulars „Erklärung zum Beschäftigungsverhältnis“ – ${name}`,
         salutation,
         bodyParagraphs: [
-          `für die ${valOrBlank(v, "purpose", "Verlängerung / Beantragung meines Aufenthaltstitels")} verlangt die zuständige Ausländerbehörde das amtliche Formular „Erklärung zum Beschäftigungsverhältnis“, das vom Arbeitgeber auszufüllen und zu unterschreiben ist.`,
-          `Im Anhang sende ich Ihnen das aktuelle Formular als PDF. Ich wäre Ihnen sehr dankbar, wenn Sie die Angaben zum Arbeitsverhältnis eintragen, das Dokument unterschreiben (gerne mit Firmenstempel) und mir bis zum ${formatDateDe(v.neededBy)} als PDF oder im Original zukommen lassen könnten.`,
+          `für die ${valOrBlank(v, "purpose", "Verlängerung / Beantragung meines Aufenthaltstitels")} verlangt die zuständige Ausländerbehörde das amtliche Formular „Erklärung zum Beschäftigungsverhältnis“ der Bundesagentur für Arbeit, das vom Arbeitgeber auszufüllen und zu unterschreiben ist.`,
+          `Ich wäre Ihnen sehr dankbar, wenn Sie die Angaben zum Arbeitsverhältnis eintragen, das Dokument unterschreiben (gerne mit Firmenstempel) und mir bis zum ${formatDateDe(v.neededBy)} als PDF oder im Original zukommen lassen könnten. Sie finden das aktuelle Formular auch direkt hier:\nhttps://www.arbeitsagentur.de/datei/erklaerung-zum-beschaeftigungsverhaeltnis_ba047549.pdf`,
           "Sollten Sie Rückfragen zu einzelnen Punkten haben, stehe ich Ihnen jederzeit gerne zur Verfügung. Herzlichen Dank für Ihre Unterstützung!",
         ],
         closing: "Mit freundlichen Grüßen",
@@ -1202,6 +1319,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     category: "viec-lam-hoc-nghe",
     format: "din5008",
     title: "Yêu cầu thanh toán tiền lương còn nợ (Lohnforderung)",
+    englishTitle: "Claiming unpaid wages",
     germanTitle: "Aufforderung zur Zahlung ausstehenden Arbeitsentgelts",
     summary:
       "Thư nhắc thanh toán chính thức bằng văn bản khi công ty chậm trả lương hoặc trả thiếu lương, giúp giữ thời hiệu khiếu nại (Ausschlussfrist) trong hợp đồng lao động.",
@@ -1212,14 +1330,39 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
       "ausstehenden Lohn einfordern Muster",
       "đòi lương chậm trả ở Đức",
       "Ausschlussfrist Arbeitsvertrag",
-      "§ 611a BGB",
+      "§ 614 BGB",
     ],
-    laws: ["§ 611a BGB", "§ 286 BGB", "MiLoG"],
+    laws: ["§ 614 BGB", "§ 286 Abs. 2 Nr. 1 BGB", "§ 3 MiLoG", "§ 17 BBiG"],
     sources: [
       {
-        title: "§ 611a BGB – Arbeitsvertrag (nghĩa vụ trả lương đúng hạn)",
-        url: "https://www.gesetze-im-internet.de/bgb/__611a.html",
+        title: "§ 614 BGB – Fälligkeit der Vergütung",
+        url: "https://www.gesetze-im-internet.de/bgb/__614.html",
         tier: "law",
+      },
+      {
+        title: "§ 286 BGB – Verzug des Schuldners",
+        url: "https://www.gesetze-im-internet.de/bgb/__286.html",
+        tier: "law",
+      },
+      {
+        title: "§ 3 MiLoG – Unabdingbarkeit des Mindestlohns",
+        url: "https://www.gesetze-im-internet.de/milog/__3.html",
+        tier: "law",
+      },
+      {
+        title: "Fünfte Mindestlohnanpassungsverordnung – 13,90 €/giờ từ 01.01.2026",
+        url: "https://www.gesetze-im-internet.de/milov5/BJNR10C0A0025.html",
+        tier: "law",
+      },
+      {
+        title: "§ 22 MiLoG & § 17 BBiG – Lương tối thiểu học nghề (Azubi)",
+        url: "https://www.gesetze-im-internet.de/bbig_2005/__17.html",
+        tier: "law",
+      },
+      {
+        title: "Faire Integration – Tư vấn miễn phí về lao động và tiền lương",
+        url: "https://www.faire-integration.de/",
+        tier: "trusted",
       },
     ],
     relatedGuides: ["lohn", "arbeitsrechte-grundlagen"],
@@ -1229,8 +1372,9 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
       { term: "Ausschlussfrist", article: "die", meaning: "thời hiệu mất quyền đòi nợ trong hợp đồng (thường 3 tháng!)" },
     ],
     sendingTips: [
-      "RẤT QUAN TRỌNG: Nhiều hợp đồng lao động ở Đức có điều khoản „Ausschlussfrist“ (thường 3 tháng kể từ ngày đến hạn lương). Nếu bạn không gửi thư đòi bằng văn bản trong hạn này, quyền đòi lương có thể bị mất!",
-      "Gửi bằng Einwurf-Einschreiben hoặc nhờ nhận trực tiếp có chữ ký xác nhận ngày. Nếu quá hạn trong thư công ty vẫn không trả, liên hệ ngay công đoàn (Gewerkschaft), tư vấn Faire Integration hoặc luật sư lao động.",
+      "RẤT QUAN TRỌNG: Nhiều hợp đồng lao động và Tarifvertrag có „Ausschlussfrist“ 1 hoặc 2 bước (thường phải đòi bằng văn bản trong 3 tháng; nếu bị từ chối phải kiện trong hạn bước 2). Riêng phần lương tối thiểu 2026 (13,90 €/giờ) KHÔNG bị mất vì Ausschlussfrist (§ 3 MiLoG). Người học nghề (Azubi) áp dụng mức lương học nghề tối thiểu theo § 17 BBiG.",
+      "Không đòi khoản phí phạt cố định 40 € (Verzugspauschale không áp dụng cho người lao động). Gửi bản ký tay bằng Einwurf-Einschreiben hoặc nộp trực tiếp xin ký nhận, kèm thêm 1 bản email.",
+      "Nếu quá hạn công ty vẫn không trả, liên hệ ngay Faire Integration (miễn phí nhiều thứ tiếng), công đoàn (Gewerkschaft) hoặc trực tiếp nộp đơn kiện (kể cả khai bằng lời nói tại Rechtsantragstelle) ở Tòa án Lao động (Arbeitsgericht).",
     ],
     fields: [
       ...standardSenderFields(),
@@ -1249,16 +1393,15 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
       },
       {
         id: "amount",
-        label: "Số tiền ước tính / còn thiếu (Brutto hoặc Netto)",
-        germanHint: "Ausstehender Betrag",
-        placeholder: "2.200,00 EUR brutto (bzw. 1.580,00 EUR netto)",
+        label: "Số tiền còn thiếu trước thuế (không bắt buộc nếu chưa biết chính xác)",
+        germanHint: "Offener Betrag brutto (optional)",
+        placeholder: "2.200,00 EUR brutto",
         type: "text",
         section: "details",
-        required: true,
       },
       {
         id: "paymentDeadline",
-        label: "Hạn cuối thanh toán (thường 7–10 ngày kể từ ngày gửi)",
+        label: "Hạn cuối thanh toán (thường 7–14 ngày kể từ ngày gửi)",
         germanHint: "Zahlungsfrist",
         type: "date",
         section: "details",
@@ -1267,6 +1410,7 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
     ],
     render: (v, todayDe) => {
       const sender = buildSenderBlock(v);
+      const amount = (v.amount ?? "").trim();
       return {
         kind: "din5008",
         senderName: sender.senderName,
@@ -1276,10 +1420,10 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
         metaLines: [{ label: "Datum", value: todayDe }],
         cityDateLine: `${sender.city}, ${todayDe}`,
         subject: `Aufforderung zur Zahlung des ausstehenden Arbeitsentgelts (${valOrBlank(v, "period", "Zeitraum")})`,
-        salutation: "Sehr geehrte Damen und Herren,",
+        salutation: buildSalutation(v.recipientContact),
         bodyParagraphs: [
-          `für meine geleistete Arbeit im Zeitraum ${valOrBlank(v, "period", "Abrechnungszeitraum")} ist mein fälliges Arbeitsentgelt in Höhe von ${valOrBlank(v, "amount", "Betrag")} bislang nicht auf meinem Konto eingegangen.`,
-          `Hiermit mache ich diesen Lohnanspruch ausdrücklich und fristwahrend schriftlich geltend und fordere Sie auf, den ausstehenden Betrag sowie die dazugehörige Entgeltabrechnung bis spätestens zum ${formatDateDe(v.paymentDeadline)} auf meine Ihnen bekannte Bankverbindung zu überweisen.`,
+          `mein Lohn für den Zeitraum ${valOrBlank(v, "period", "Abrechnungszeitraum")} ist bis heute nicht oder nur teilweise auf meinem Konto eingegangen.${amount ? ` Offen ist ein Betrag von ${amount}.` : ""}`,
+          `Hiermit mache ich diesen Lohnanspruch ausdrücklich – auch zur Wahrung etwaiger Ausschlussfristen – schriftlich geltend und fordere Sie auf, den ausstehenden Betrag sowie die dazugehörige Lohnabrechnung bis spätestens zum ${formatDateDe(v.paymentDeadline)} auf meine Ihnen bekannte Bankverbindung zu überweisen.`,
           "Sollte bis zum genannten Datum kein Zahlungseingang erfolgen, behalte ich mir vor, meine Ansprüche unter Hinzuziehung rechtlicher Unterstützung bzw. gerichtlich durchzusetzen.",
         ],
         closing: "Mit freundlichen Grüßen",

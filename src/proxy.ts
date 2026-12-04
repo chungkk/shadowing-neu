@@ -47,7 +47,7 @@ function grammarRoute(request: NextRequest): NextResponse | null {
 }
 
 /** Trang công cụ cố định dưới /cam-nang (không phải bài viết) */
-const CAM_NANG_TOOL_PAGES = new Set(["mau-thu", "hoi-dap", "cap-nhat", "nhac-han", "tro-ly"]);
+const CAM_NANG_TOOL_PAGES = new Set(["moi-den", "mau-thu", "hoi-dap", "cap-nhat", "nhac-han", "tro-ly"]);
 
 /** /cam-nang/<slug lạ>, /cam-nang/chu-de/<nhóm lạ> hoặc /cam-nang/mau-thu/<slug lạ> → 404 thật */
 function camNangRoute(request: NextRequest): NextResponse | null {

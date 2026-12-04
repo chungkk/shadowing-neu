@@ -64,15 +64,69 @@ export const CAM_NANG_CATEGORIES: readonly CamNangCategory[] = [
   {
     id: "doi-song-nha-o",
     order: 5,
-    title: "Bằng lái, Nhà ở & Đời sống",
-    germanTitle: "Führerschein, Wohnen & Alltag",
-    description: "Đổi bằng lái Việt sang Đức, tìm nhà, Nebenkosten, tài khoản ngân hàng, hợp đồng mạng, Rundfunkbeitrag và SCHUFA.",
-    seoTitle: "Bằng lái, Nhà ở & Đời sống tại Đức – Cẩm nang",
-    seoDescription: "Cẩm nang sinh sống tại Đức: đổi bằng lái Việt Nam sang Đức, tìm nhà tránh lừa đảo, kiểm tra Nebenkosten, mở tài khoản, hủy hợp đồng mạng, phí ARD ZDF và SCHUFA.",
+    title: "Nhà ở, Bằng lái & Đời sống",
+    germanTitle: "Wohnen, Konto, Führerschein & Alltag",
+    description: "Tìm nhà thuê, quyết toán Nebenkosten, phí truyền hình, mở tài khoản, SCHUFA, hợp đồng mạng, đổi bằng lái và xử lý Inkasso.",
+    seoTitle: "Nhà ở, Bằng lái & Đời sống tại Đức – Cẩm nang",
+    seoDescription: "Cẩm nang sinh sống tại Đức: tìm nhà tránh lừa đảo, kiểm tra Nebenkosten, phí ARD ZDF, mở tài khoản, SCHUFA, hủy hợp đồng mạng, đổi bằng lái Việt Nam sang Đức.",
     intro:
-      "Từ 6 tháng đầu sử dụng bằng lái Việt Nam (§ 29, § 31 FeV), ký hợp đồng thuê nhà kiểm tra quyết toán Nebenkosten (§ 556 BGB), mở tài khoản cơ bản/Sperrkonto đến xử lý phí truyền hình Rundfunkbeitrag, điểm tín dụng SCHUFA và thư đòi nợ Inkasso — mọi thủ tục đời sống tại Đức đều được đối chiếu theo luật và quy định chính thức.",
+      "Từ tìm nhà thuê và kiểm tra quyết toán Nebenkosten (§ 556 BGB), phí truyền hình Rundfunkbeitrag, mở tài khoản cơ bản/Sperrkonto, điểm tín dụng SCHUFA đến 6 tháng đầu sử dụng bằng lái Việt Nam (§ 29, § 31 FeV), hủy hợp đồng mạng và xử lý thư đòi nợ Inkasso — mọi thủ tục đời sống tại Đức đều được đối chiếu theo luật và quy định chính thức.",
   },
 ] as const;
+
+/**
+ * Trình tự vòng đời thủ tục cho 36 bài cẩm nang (thay cho sắp xếp A–Z).
+ * Dùng chung cho danh sách bài, chuyên mục, điều hướng Bài trước/Bài tiếp theo và gom câu hỏi Hỏi đáp.
+ */
+export const CAM_NANG_ARTICLE_ORDER: readonly string[] = [
+  // 1. Cư trú, Visa & Quốc tịch (8): Mới đến → Gia hạn → Đổi mục đích → Gia đình & Đi lại → Định cư → Quốc tịch → Rời Đức
+  "anmeldung",
+  "verlaengerung",
+  "aufenthaltszweck-wechsel",
+  "familiennachzug",
+  "reisen-ausland",
+  "niederlassungserlaubnis",
+  "einbuergerung",
+  "abmeldung-beitragserstattung",
+  // 2. Học tập, Học nghề & Tiếng Đức (6): Ngôn ngữ & Bằng cấp → Tài chính & Làm thêm → Đổi chỗ học → Thi tốt nghiệp
+  "deutschkurs-foerderung",
+  "anerkennung-abschluss",
+  "bab-bafoeg",
+  "arbeiten-studium-16b",
+  "betriebswechsel-16a",
+  "pruefungen-ihk-hwk",
+  // 3. Đi làm, Lương, Thuế & Trợ cấp (7): Hợp đồng cơ bản → Lương → Báo ốm → Khai thuế → Thai sản & Con cái → Nghỉ việc
+  "arbeitsrechte-grundlagen",
+  "lohn",
+  "krank",
+  "steuererklaerung",
+  "mutterschutz",
+  "kindergeld",
+  "kuendigung",
+  // 4. Y tế, Bảo hiểm & Khẩn cấp (5): Bảo hiểm y tế bắt buộc → Khám bệnh → Nha khoa → Cấp cứu → Bảo hiểm trách nhiệm
+  "krankenversicherung",
+  "arztbesuch",
+  "zahnarzt-bonusheft",
+  "notruf-nummern",
+  "haftpflichtversicherung",
+  // 5. Nhà ở, Bằng lái & Đời sống (10): Nhà ở & Sinh hoạt → Ngân hàng, Tín dụng & Viễn thông → Bằng lái → Đòi nợ → Tổng hợp thời hạn
+  "wohnung",
+  "nebenkostenabrechnung",
+  "rundfunkbeitrag",
+  "muell",
+  "basiskonto-sperrkonto",
+  "schufa-auskunft",
+  "handy-internetvertrag",
+  "fuehrerschein-umschreiben",
+  "inkasso-mahnbescheid",
+  "fristen-uebersicht",
+] as const;
+
+const ARTICLE_ORDER_MAP = new Map<string, number>(CAM_NANG_ARTICLE_ORDER.map((id, i) => [id, i]));
+
+export function camNangArticleOrder(id: string): number {
+  return ARTICLE_ORDER_MAP.get(id) ?? 999;
+}
 
 export type CamNangVocabItem = {
   term: string;
@@ -102,7 +156,7 @@ export type CamNangStep = {
 export type CamNangSource = {
   url: string;
   title: string;
-  tier?: "law" | "official";
+  tier?: "law" | "official" | "trusted";
 };
 
 export type CamNangLawExcerpt = {

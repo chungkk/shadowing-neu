@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   CAM_NANG_CATEGORIES,
+  camNangArticleOrder,
   type CamNangArticle,
   type CamNangCategory,
   type CamNangCategoryId,
@@ -298,7 +299,12 @@ function loadAll() {
       if (article) list.push(article);
     }
   }
-  list.sort((a, b) => (catOrder.get(a.category) ?? 99) - (catOrder.get(b.category) ?? 99) || a.title.localeCompare(b.title, "vi"));
+  list.sort(
+    (a, b) =>
+      (catOrder.get(a.category) ?? 99) - (catOrder.get(b.category) ?? 99) ||
+      camNangArticleOrder(a.id) - camNangArticleOrder(b.id) ||
+      a.title.localeCompare(b.title, "vi"),
+  );
   const byId = new Map(list.map((a) => [a.id, a]));
   const slugs = new Set(byId.keys());
   const result = { list, byId, slugs };
@@ -349,12 +355,48 @@ export function getAdjacentCamNang(slug: string): { prev: CamNangSummary | null;
   };
 }
 
+function lawCodes(laws: string[]): Set<string> {
+  const out = new Set<string>();
+  for (const law of laws) {
+    const trimmed = law.trim().toLowerCase();
+    if (trimmed) out.add(trimmed);
+    const tokens = trimmed.split(/\s+/);
+    const code = tokens[tokens.length - 1];
+    if (code && /^[a-zäöüß]{2,}$/i.test(code)) out.add(code);
+  }
+  return out;
+}
+
 export function getRelatedCamNang(slug: string, category: CamNangCategoryId, limit = 3): CamNangSummary[] {
-  const all = listCamNangSummaries();
-  const same = all.filter((a) => a.category === category && a.id !== slug);
-  if (same.length >= limit) return same.slice(0, limit);
-  const rest = all.filter((a) => a.category !== category && a.id !== slug);
-  return [...same, ...rest].slice(0, limit);
+  const { byId } = loadAll();
+  const cur = byId.get(slug);
+  const curOrder = camNangArticleOrder(slug);
+  const curLaws = cur ? lawCodes(cur.laws) : new Set<string>();
+  const curKeywords = new Set((cur?.keywords ?? []).map((k) => k.trim().toLowerCase()).filter(Boolean));
+
+  const candidates = listCamNangSummaries().filter((a) => a.id !== slug);
+  return candidates
+    .map((cand) => {
+      let score = 0;
+      if (cand.category === category) {
+        score += 20;
+        score += Math.max(0, 6 - Math.abs(camNangArticleOrder(cand.id) - curOrder));
+      }
+      if (curLaws.size > 0) {
+        for (const lc of lawCodes(cand.laws)) {
+          if (curLaws.has(lc)) score += 5;
+        }
+      }
+      if (curKeywords.size > 0) {
+        for (const kw of cand.keywords) {
+          if (curKeywords.has(kw.trim().toLowerCase())) score += 3;
+        }
+      }
+      return { cand, score };
+    })
+    .sort((a, b) => b.score - a.score || camNangArticleOrder(a.cand.id) - camNangArticleOrder(b.cand.id))
+    .slice(0, limit)
+    .map((x) => x.cand);
 }
 
 /** Gợi ý 2 công cụ học tập liên quan mật thiết nhất trên HalloVN cho mỗi bài cẩm nang */

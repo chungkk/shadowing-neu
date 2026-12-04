@@ -2,9 +2,10 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, ChevronLeft, Clock, Compass, FileText, Scale } from "lucide-react";
+import { ArrowRight, ChevronLeft, Clock, Compass, Scale } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import { ListSkeleton } from "@/components/Skeleton";
+import CamNangSubnav from "@/components/cam-nang/CamNangSubnav";
 import {
   CAM_NANG_CATEGORIES,
   CAM_NANG_OG_IMAGE,
@@ -109,7 +110,8 @@ async function CategoryView({ params }: PageProps) {
           </>
         }
       >
-        <nav aria-label="Chuyển lĩnh vực cẩm nang" className="flex flex-wrap gap-2 pt-1">
+        <CamNangSubnav active="guides" />
+        <nav aria-label="Chuyển lĩnh vực cẩm nang" className="flex flex-wrap gap-2">
           {CAM_NANG_CATEGORIES.map((other) => (
             <Link
               key={other.id}
@@ -117,12 +119,9 @@ async function CategoryView({ params }: PageProps) {
               aria-current={other.id === cat.id ? "page" : undefined}
               className={`chip hit-44 text-xs ${other.id === cat.id ? "border-accent bg-accent-soft font-bold text-accent-text" : ""}`}
             >
-              {other.title}
+              {other.order}. {other.title}
             </Link>
           ))}
-          <Link href="/cam-nang/mau-thu" className="chip hit-44 text-xs">
-            <FileText className="size-3.5" aria-hidden /> Mẫu thư &amp; tờ khai
-          </Link>
         </nav>
       </PageHeader>
 

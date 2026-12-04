@@ -1131,9 +1131,19 @@ export async function chatJson<T>(
   system: string,
   user: unknown,
   valid: (x: unknown) => x is T,
-  opts: { prefer?: "groq-gemini" | "large"; timeoutMs?: number; providersList?: Provider[]; signal?: AbortSignal } = {},
+  opts: {
+    prefer?: "groq-gemini" | "large";
+    timeoutMs?: number;
+    providersList?: Provider[];
+    signal?: AbortSignal;
+    /** Ảnh/PDF dạng data URL gửi kèm (chỉ Gemini đọc được PDF; ảnh thì Gemini + OpenAI) */
+    attachments?: string[];
+  } = {},
 ): Promise<T & { provider: string }> {
-  const list = opts.providersList ?? nextChatJsonProviders(opts.prefer);
+  const files = opts.attachments ?? [];
+  const hasPdf = files.some((f) => f.startsWith("data:application/pdf"));
+  let list = opts.providersList ?? nextChatJsonProviders(opts.prefer);
+  if (files.length) list = list.filter((p) => p.vendor === "gemini" || (p.vendor === "openai" && !hasPdf));
   if (!list.length) throw new Error("Server chưa cấu hình AI để dịch.");
   for (const p of list) {
     if (opts.signal?.aborted) break;
@@ -1147,7 +1157,15 @@ export async function chatJson<T>(
           response_format: { type: "json_object" },
           messages: [
             { role: "system", content: system },
-            { role: "user", content: JSON.stringify(user) },
+            {
+              role: "user",
+              content: files.length
+                ? [
+                    { type: "text", text: JSON.stringify(user) },
+                    ...files.map((url) => ({ type: "image_url", image_url: { url } })),
+                  ]
+                : JSON.stringify(user),
+            },
           ],
           ...p.extra,
         },

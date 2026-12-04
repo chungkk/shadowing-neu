@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Megaphone } from "lucide-react";
+import { ArrowRight, ExternalLink, Megaphone } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import CamNangSubnav from "@/components/cam-nang/CamNangSubnav";
 import UpcomingBadge from "@/components/cam-nang/UpcomingBadge";
@@ -26,6 +26,16 @@ const fmt = (iso: string) => {
 
 export default function CamNangUpdatesPage() {
   const updates = listCamNangUpdates();
+  const byYear = new Map<string, typeof updates>();
+  for (const u of updates) {
+    const year = u.effective.slice(0, 4);
+    const list = byYear.get(year);
+    if (list) list.push(u);
+    else byYear.set(year, [u]);
+  }
+  const yearGroups = [...byYear.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+  const minYear = yearGroups[yearGroups.length - 1]?.[0];
+  const maxYear = yearGroups[0]?.[0];
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -56,41 +66,78 @@ export default function CamNangUpdatesPage() {
         sec="de"
         icon={Megaphone}
         title="Cập nhật luật & mức mới"
-        sub="Những thay đổi quy định có ảnh hưởng trực tiếp tới người Việt ở Đức, xếp theo ngày có hiệu lực. Mỗi mục dẫn tới bài hướng dẫn đã cập nhật."
+        sub="Những thay đổi quy định có ảnh hưởng trực tiếp tới người Việt ở Đức, xếp theo năm và ngày có hiệu lực. Mỗi mục dẫn tới bài hướng dẫn đã cập nhật."
+        meta={
+          <>
+            <span className="badge border border-line bg-sidebar font-semibold text-foreground tabular-nums">
+              {updates.length} mốc thay đổi
+            </span>
+            {minYear && maxYear && (
+              <span className="badge border border-line bg-sidebar font-mono font-semibold text-muted tabular-nums">
+                {minYear}–{maxYear}
+              </span>
+            )}
+          </>
+        }
       >
         <CamNangSubnav active="updates" guideCount={listCamNangSummaries().length} templateCount={MAU_THU_COUNT} />
       </PageHeader>
 
-      <ol className="flex flex-col gap-3">
-        {updates.map((u) => {
-          const article = getCamNangArticle(u.articleId);
-          return (
-            <li key={`${u.effective}-${u.title}`} className="card flex flex-col gap-2 p-5">
-              <div className="flex flex-wrap items-center gap-2">
-                <time dateTime={u.effective} className="badge border border-line bg-sidebar font-mono font-semibold tabular-nums">
-                  Từ {fmt(u.effective)}
-                </time>
-                <UpcomingBadge effective={u.effective} />
-                {u.law && (
-                  <span lang="de" className="font-mono text-xs font-semibold text-muted">
-                    {u.law}
-                  </span>
-                )}
-              </div>
-              <h2 className="text-base leading-snug font-bold text-foreground">{u.title}</h2>
-              <p className="text-sm leading-relaxed text-foreground/85">{u.body}</p>
-              {article && (
-                <Link
-                  href={`/cam-nang/${article.id}`}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-link hover:underline"
-                >
-                  Đọc bài: {article.title} <ArrowRight className="size-3.5" aria-hidden />
-                </Link>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+      <div className="flex flex-col gap-7">
+        {yearGroups.map(([year, items]) => (
+          <section key={year} aria-labelledby={`updates-year-${year}`} className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 id={`updates-year-${year}`} className="section-title text-lg tabular-nums">
+                Năm {year}
+              </h2>
+              <span className="badge badge-muted font-mono tabular-nums">{items.length} thay đổi</span>
+            </div>
+
+            <ol className="flex flex-col gap-3">
+              {items.map((u) => {
+                const article = getCamNangArticle(u.articleId);
+                return (
+                  <li key={`${u.effective}-${u.title}`} className="card flex flex-col gap-2 p-5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <time dateTime={u.effective} className="badge border border-line bg-sidebar font-mono font-semibold tabular-nums">
+                        Từ {fmt(u.effective)}
+                      </time>
+                      <UpcomingBadge effective={u.effective} />
+                      {u.law && (
+                        <span lang="de" className="font-mono text-xs font-semibold text-muted">
+                          {u.law}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="text-base leading-snug font-bold text-foreground">{u.title}</h3>
+                    <p className="text-sm leading-relaxed text-foreground/85">{u.body}</p>
+                    <div className="flex flex-wrap items-center gap-4">
+                      {article && (
+                        <Link
+                          href={`/cam-nang/${article.id}`}
+                          className="inline-flex items-center gap-1 text-xs font-bold text-link hover:underline"
+                        >
+                          Đọc bài: {article.title} <ArrowRight className="size-3.5" aria-hidden />
+                        </Link>
+                      )}
+                      {u.source && (
+                        <a
+                          href={u.source.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-muted hover:text-link hover:underline"
+                        >
+                          Nguồn: {u.source.title} <ExternalLink className="size-3" aria-hidden />
+                        </a>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        ))}
+      </div>
     </main>
   );
 }

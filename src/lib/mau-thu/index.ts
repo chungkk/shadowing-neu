@@ -3,6 +3,7 @@ import { CONTRACT_TEMPLATES } from "./templates-contracts";
 import { FORM_GUIDE_TEMPLATES } from "./templates-forms";
 import { HOUSING_TEMPLATES } from "./templates-housing";
 import { WORK_TEMPLATES } from "./templates-work";
+import { MAU_THU_TEMPLATE_ORDER, mauThuTemplateOrder } from "./order";
 import {
   MAU_THU_CATEGORIES,
   type LetterTemplateDefinition,
@@ -12,15 +13,22 @@ import {
 } from "./types";
 
 export * from "./types";
+export { MAU_THU_TEMPLATE_ORDER, mauThuTemplateOrder };
 export { buildDin5008PrintHtml, formatEmailBodyOnly, formatRenderedAsPlainText } from "./print-html";
 
+const CATEGORY_ORDER = new Map<MauThuCategoryId, number>(MAU_THU_CATEGORIES.map((c) => [c.id, c.order]));
+
 const ALL_DEFINITIONS: readonly LetterTemplateDefinition[] = [
-  ...WORK_TEMPLATES,
   ...AUTHORITY_TEMPLATES,
+  ...WORK_TEMPLATES,
   ...HOUSING_TEMPLATES,
   ...CONTRACT_TEMPLATES,
   ...FORM_GUIDE_TEMPLATES,
-];
+].sort(
+  (a, b) =>
+    (CATEGORY_ORDER.get(a.category) ?? 99) - (CATEGORY_ORDER.get(b.category) ?? 99) ||
+    mauThuTemplateOrder(a.id) - mauThuTemplateOrder(b.id),
+);
 
 const BY_ID = new Map<string, LetterTemplateDefinition>(ALL_DEFINITIONS.map((t) => [t.id, t]));
 const SLUG_SET = new Set<string>(ALL_DEFINITIONS.map((t) => t.id));
@@ -72,12 +80,27 @@ export function templatesForCamNangArticle(articleId: string): LetterTemplateMet
   return ALL_METAS.filter((t) => t.relatedGuides.includes(articleId));
 }
 
-/** Gợi ý các mẫu thư khác cùng nhóm lĩnh vực */
+/** Gợi ý các mẫu thư khác cùng nhóm (ưu tiên chung bài hướng dẫn liên quan & gần nhau theo quy trình) */
 export function relatedTemplatesForTemplate(slug: string, category: MauThuCategoryId, limit = 3): LetterTemplateMeta[] {
-  const same = ALL_METAS.filter((t) => t.category === category && t.id !== slug);
-  if (same.length >= limit) return same.slice(0, limit);
-  const rest = ALL_METAS.filter((t) => t.category !== category && t.id !== slug);
-  return [...same, ...rest].slice(0, limit);
+  const cur = BY_ID.get(slug);
+  const curGuides = new Set(cur?.relatedGuides ?? []);
+  const curOrder = mauThuTemplateOrder(slug);
+
+  return ALL_METAS.filter((t) => t.id !== slug)
+    .map((cand) => {
+      let score = 0;
+      if (cand.category === category) {
+        score += 20;
+        score += Math.max(0, 6 - Math.abs(mauThuTemplateOrder(cand.id) - curOrder));
+      }
+      for (const g of cand.relatedGuides) {
+        if (curGuides.has(g)) score += 8;
+      }
+      return { cand, score };
+    })
+    .sort((a, b) => b.score - a.score || mauThuTemplateOrder(a.cand.id) - mauThuTemplateOrder(b.cand.id))
+    .slice(0, limit)
+    .map((x) => x.cand);
 }
 
 /** Định dạng ngày hiện tại theo chuẩn Đức DD.MM.YYYY */

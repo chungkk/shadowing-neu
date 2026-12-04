@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { BellRing, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, BellRing, ShieldCheck } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import CamNangSubnav from "@/components/cam-nang/CamNangSubnav";
 import DeadlineReminders from "@/components/cam-nang/DeadlineReminders";
@@ -29,7 +30,7 @@ export default function CamNangRemindersPage() {
 
       <DeadlineReminders />
 
-      <section aria-labelledby="rem-privacy" className="card flex flex-col gap-2 p-5 sm:p-6">
+      <section aria-labelledby="rem-privacy" className="card flex flex-col gap-3 p-5 sm:p-6">
         <h2 id="rem-privacy" className="section-title flex items-center gap-2 text-base">
           <ShieldCheck className="size-5 text-accent-text" aria-hidden />
           Dữ liệu nằm trên máy của bạn
@@ -37,6 +38,14 @@ export default function CamNangRemindersPage() {
         <p className="text-sm leading-relaxed text-muted">
           Danh sách chỉ lưu trong trình duyệt này, không gửi lên máy chủ HalloVN. Đổi máy hoặc xoá dữ liệu trình duyệt thì danh sách mất, nên hãy bấm <b>Thêm vào lịch</b> để lời nhắc nằm trong lịch của bạn. File lịch có hai lời nhắc: trước hạn theo số ngày bạn chọn và một ngày trước khi hết hạn.
         </p>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-3.5 text-xs font-bold">
+          <Link href="/cam-nang/fristen-uebersicht" className="inline-flex items-center gap-1 text-link hover:underline">
+            Bảng tổng hợp các thời hạn quan trọng tại Đức <ArrowRight className="size-3.5" aria-hidden />
+          </Link>
+          <Link href="/cam-nang/tro-ly" className="inline-flex items-center gap-1 text-link hover:underline">
+            Quét thư cơ quan Đức bằng AI để lưu hạn tự động <ArrowRight className="size-3.5" aria-hidden />
+          </Link>
+        </div>
       </section>
     </main>
   );

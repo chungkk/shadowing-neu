@@ -1,5 +1,6 @@
 import {
   buildRecipientLines,
+  buildSalutation,
   buildSenderBlock,
   formatDateDe,
   linesFromTextarea,
@@ -15,6 +16,7 @@ export const AUTHORITY_TEMPLATES: LetterTemplateDefinition[] = [
     category: "co-quan-nha-nuoc",
     format: "email",
     title: "Xin lịch hẹn gia hạn thẻ cư trú (Ausländerbehörde)",
+    englishTitle: "Asking for a permit renewal appointment",
     germanTitle: "Antrag auf Verlängerung des Aufenthaltstitels & Terminanfrage",
     summary:
       "Email gửi Sở Ngoại kiều trước khi thẻ cư trú hết hạn để nộp đơn giữ hiệu lực tự động theo § 81 Abs. 4 AufenthG và xin lịch hẹn hoặc Fiktionsbescheinigung.",
@@ -102,6 +104,15 @@ export const AUTHORITY_TEMPLATES: LetterTemplateDefinition[] = [
         section: "details",
       },
       {
+        id: "nationality",
+        label: "Quốc tịch (tiếng Đức)",
+        germanHint: "Staatsangehörigkeit",
+        placeholder: "vietnamesisch",
+        type: "text",
+        section: "details",
+        defaultValue: "vietnamesisch",
+      },
+      {
         id: "permitType",
         label: "Diện cư trú hiện tại (tiếng Đức)",
         germanHint: "Aktueller Aufenthaltstitel / Paragraf",
@@ -134,12 +145,13 @@ export const AUTHORITY_TEMPLATES: LetterTemplateDefinition[] = [
       const addr = valOrBlank(v, "senderAddress", "Aktuelle Anschrift");
       const permit = valOrBlank(v, "permitType", "Aufenthaltstitel");
       const expiry = formatDateDe(v.expiryDate, "[Ablaufdatum]");
+      const nat = (v.nationality ?? "").trim() || "vietnamesisch";
       const az = (v.aktenzeichen ?? "").trim();
       const extra = (v.extraNote ?? "").trim();
       const bodyParagraphs = [
         `hiermit beantrage ich fristgerecht die Verlängerung meines bestehenden Aufenthaltstitels (${permit}), der am ${expiry} abläuft, und bitte um die Vergabe eines Vorsprachetermins.`,
-        `Meine persönlichen Daten:\nName: ${name}\nGeburtsdatum: ${dob}\nAnschrift: ${addr}${az ? `\nAktenzeichen: ${az}` : ""}`,
-        "Ich bitte um eine kurze Eingangsbestätigung sowie um Mitteilung, welche Unterlagen ich zum Termin mitbringen bzw. vorab übersenden soll. Sollte eine Entscheidung vor Ablauf meines aktuellen Titels nicht möglich sein, bitte ich um die Ausstellung einer Fiktionsbescheinigung gemäß § 81 Abs. 4 AufenthG.",
+        `Meine persönlichen Daten:\nName: ${name}\nGeburtsdatum: ${dob}\nStaatsangehörigkeit: ${nat}\nAnschrift: ${addr}${az ? `\nAktenzeichen: ${az}` : ""}`,
+        "Sollte vor Ablauf meiner Aufenthaltserlaubnis kein Termin frei sein, bitte ich um eine kurze Mitteilung, wie ich den Antrag fristwahrend stellen kann (z. B. online oder per Post), sowie um eine Eingangsbestätigung und ggf. die Ausstellung einer Fiktionsbescheinigung gemäß § 81 Abs. 4 AufenthG.",
       ];
       if (extra) bodyParagraphs.push(extra);
       const signatureLines = [name];
@@ -160,6 +172,7 @@ export const AUTHORITY_TEMPLATES: LetterTemplateDefinition[] = [
     category: "co-quan-nha-nuoc",
     format: "din5008",
     title: "Xin gia hạn thời hạn nộp giấy tờ với cơ quan nhà nước",
+    englishTitle: "Asking an authority for a deadline extension",
     germanTitle: "Bitte um Fristverlängerung",
     summary:
       "Thư DIN 5008 xin lùi hạn nộp hồ sơ bổ sung khi cơ quan (Sở Ngoại kiều, Finanzamt, Jobcenter, Familienkasse…) đặt thời hạn nhưng bạn chưa kịp nhận giấy tờ từ bên thứ ba.",
@@ -243,12 +256,13 @@ export const AUTHORITY_TEMPLATES: LetterTemplateDefinition[] = [
       },
       {
         id: "reason",
-        label: "Lý do ngắn gọn (tiếng Đức)",
+        label: "Lý do ngắn gọn (viết tiếng Đức hoặc tiếng Việt rồi bấm AI dịch)",
         germanHint: "Kurze Begründung auf Deutsch",
         placeholder: "Die erforderliche Bescheinigung meines Arbeitgebers liegt mir trotz rechtzeitiger Anfrage noch nicht vor.",
         type: "textarea",
         section: "details",
         required: true,
+        translateToGerman: true,
       },
     ],
     render: (v, todayDe) => {
@@ -268,7 +282,7 @@ export const AUTHORITY_TEMPLATES: LetterTemplateDefinition[] = [
         metaLines,
         cityDateLine: `${sender.city}, ${todayDe}`,
         subject: `Bitte um Fristverlängerung – Ihr Schreiben vom ${formatDateDe(v.letterDate)}`,
-        salutation: "Sehr geehrte Damen und Herren,",
+        salutation: buildSalutation(v.recipientContact),
         bodyParagraphs: [
           `vielen Dank für Ihr Schreiben vom ${formatDateDe(v.letterDate)}, in dem Sie mich um ${valOrBlank(v, "requestedItems", "die angeforderten Unterlagen")} bis zum ${formatDateDe(v.currentDeadline)} gebeten haben.`,
           `Leider ist es mir aus folgenden Gründen nicht möglich, diese Frist einzuhalten: ${valOrBlank(v, "reason", "Begründung")}`,
@@ -285,6 +299,7 @@ export const AUTHORITY_TEMPLATES: LetterTemplateDefinition[] = [
     category: "co-quan-nha-nuoc",
     format: "din5008",
     title: "Nộp bổ sung giấy tờ cho cơ quan nhà nước",
+    englishTitle: "Sending missing documents to an authority",
     germanTitle: "Nachreichung von Unterlagen",
     summary:
       "Thư đính kèm (Anschreiben) khi gửi bổ sung giấy tờ cho hồ sơ đang xử lý để cán bộ dễ khớp đúng mã hồ sơ (Aktenzeichen) và không bị thất lạc.",
@@ -396,7 +411,7 @@ export const AUTHORITY_TEMPLATES: LetterTemplateDefinition[] = [
         metaLines,
         cityDateLine: `${sender.city}, ${todayDe}`,
         subject: `Nachreichung von Unterlagen – ${valOrBlank(v, "applicationName", "Antrag")}`,
-        salutation: "Sehr geehrte Damen und Herren,",
+        salutation: buildSalutation(v.recipientContact),
         bodyParagraphs,
         closing: "Mit freundlichen Grüßen",
         signatureName: sender.senderName,
@@ -409,6 +424,7 @@ export const AUTHORITY_TEMPLATES: LetterTemplateDefinition[] = [
     category: "co-quan-nha-nuoc",
     format: "din5008",
     title: "Hỏi tình trạng xử lý hồ sơ (Sachstandsanfrage)",
+    englishTitle: "Asking about application status",
     germanTitle: "Höfliche Sachstandsanfrage",
     summary:
       "Thư lịch sự hỏi tiến độ giải quyết hồ sơ sau nhiều tuần/tháng chờ đợi (gia hạn thẻ cư trú, nhập tịch, công nhận bằng cấp, trợ cấp…).",
@@ -473,18 +489,27 @@ export const AUTHORITY_TEMPLATES: LetterTemplateDefinition[] = [
         required: true,
       },
       {
+        id: "permitExpiry",
+        label: "Giấy phép cư trú hiện tại hết hạn ngày (nếu liên quan)",
+        germanHint: "Aktueller Aufenthaltstitel gültig bis (optional)",
+        type: "date",
+        section: "details",
+      },
+      {
         id: "urgencyNote",
-        label: "Lý do cần biết tiến độ (tuỳ chọn, tiếng Đức)",
+        label: "Lý do cần biết tiến độ (tuỳ chọn — có nút AI dịch sang tiếng Đức)",
         germanHint: "Optionaler Hinweis auf Dringlichkeit",
         placeholder: "Mein Arbeitgeber benötigt eine Rückmeldung zur weiteren Beschäftigung ab dem 01.03.2027.",
         type: "textarea",
         section: "details",
+        translateToGerman: true,
       },
     ],
     render: (v, todayDe) => {
       const sender = buildSenderBlock(v);
       const az = valOrBlank(v, "aktenzeichen", "Aktenzeichen");
       const urgency = (v.urgencyNote ?? "").trim();
+      const permitExpiry = (v.permitExpiry ?? "").trim();
       const metaLines = [{ label: "Aktenzeichen", value: az }];
       if ((v.senderDob ?? "").trim()) {
         metaLines.push({ label: "Geburtsdatum", value: formatDateDe(v.senderDob) });
@@ -493,7 +518,7 @@ export const AUTHORITY_TEMPLATES: LetterTemplateDefinition[] = [
 
       const bodyParagraphs = [
         `am ${formatDateDe(v.submittedDate)} habe ich bei Ihnen meinen ${valOrBlank(v, "applicationName", "Antrag")} eingereicht. Bisher habe ich leider noch keine Rückmeldung zum weiteren Verlauf erhalten.`,
-        "Ich erkundige mich daher höflich nach dem aktuellen Bearbeitungsstand meines Antrags und möchte mich vergewissern, ob Ihnen alle erforderlichen Unterlagen vollständig vorliegen oder noch Nachweise benötigt werden.",
+        `Ich erkundige mich daher höflich nach dem aktuellen Bearbeitungsstand meines Antrags und möchte mich vergewissern, ob Ihnen alle erforderlichen Unterlagen vollständig vorliegen oder noch Nachweise benötigt werden.${permitExpiry ? ` Mein derzeitiger Aufenthaltstitel ist gültig bis zum ${formatDateDe(permitExpiry)}.` : ""}`,
       ];
       if (urgency) bodyParagraphs.push(urgency);
       bodyParagraphs.push(
@@ -508,7 +533,7 @@ export const AUTHORITY_TEMPLATES: LetterTemplateDefinition[] = [
         metaLines,
         cityDateLine: `${sender.city}, ${todayDe}`,
         subject: `Sachstandsanfrage zu meinem ${valOrBlank(v, "applicationName", "Antrag")} vom ${formatDateDe(v.submittedDate)}`,
-        salutation: "Sehr geehrte Damen und Herren,",
+        salutation: buildSalutation(v.recipientContact),
         bodyParagraphs,
         closing: "Mit freundlichen Grüßen",
         signatureName: sender.senderName,
@@ -520,6 +545,7 @@ export const AUTHORITY_TEMPLATES: LetterTemplateDefinition[] = [
     category: "co-quan-nha-nuoc",
     format: "din5008",
     title: "Khiếu nại quyết định hành chính giữ thời hạn (Widerspruch)",
+    englishTitle: "Objecting to an official decision (Widerspruch)",
     germanTitle: "Fristwahrender Widerspruch gegen einen Bescheid",
     summary:
       "Đơn khiếu nại ngắn gọn gửi kịp thời hạn 1 tháng để bảo lưu quyền khiếu nại (fristwahrend) đối với quyết định từ chối/cắt giảm, kèm đề nghị xem hồ sơ (Akteneinsicht) và gửi bản giải trình sau.",
@@ -532,7 +558,7 @@ export const AUTHORITY_TEMPLATES: LetterTemplateDefinition[] = [
       "khiếu nại quyết định cơ quan Đức",
       "§ 70 VwGO",
     ],
-    laws: ["§§ 68–70 VwGO", "§ 29 VwVfG"],
+    laws: ["§ 70 VwGO", "§ 84 SGG", "§ 41 VwVfG", "§ 58 VwGO", "§ 347 AO", "§ 84 AufenthG"],
     sources: [
       {
         title: "§ 70 VwGO – Form und Frist des Widerspruchs",
@@ -540,8 +566,33 @@ export const AUTHORITY_TEMPLATES: LetterTemplateDefinition[] = [
         tier: "law",
       },
       {
+        title: "§ 58 VwGO – Rechtsbehelfsbelehrung (thời hạn 1 năm nếu thiếu/sai hướng dẫn)",
+        url: "https://www.gesetze-im-internet.de/vwgo/__58.html",
+        tier: "law",
+      },
+      {
+        title: "§ 41 VwVfG – Bekanntgabe (ngày thứ 4 sau ngày gửi bưu điện)",
+        url: "https://www.gesetze-im-internet.de/vwvfg/__41.html",
+        tier: "law",
+      },
+      {
         title: "§ 29 VwVfG – Akteneinsicht durch Beteiligte",
-        url: "https://www.gesetze-im-internet.de/vwgo/__70.html",
+        url: "https://www.gesetze-im-internet.de/vwvfg/__29.html",
+        tier: "law",
+      },
+      {
+        title: "§ 84 SGG – Widerspruch im Sozialrecht (Jobcenter, Krankenkasse…)",
+        url: "https://www.gesetze-im-internet.de/sgg/__84.html",
+        tier: "law",
+      },
+      {
+        title: "§ 347 & § 357 AO – Einspruch (quyết định thuế & Kindergeld)",
+        url: "https://www.gesetze-im-internet.de/ao_1977/__347.html",
+        tier: "law",
+      },
+      {
+        title: "§ 84 AufenthG – Wirkungen von Widerspruch und Klage (không tự hoãn thi hành)",
+        url: "https://www.gesetze-im-internet.de/aufenthg_2004/__84.html",
         tier: "law",
       },
     ],
@@ -554,11 +605,11 @@ export const AUTHORITY_TEMPLATES: LetterTemplateDefinition[] = [
     ],
     requiresWetSignature: true,
     wetSignatureNote:
-      "Widerspruch theo § 70 VwGO BẮT BUỘC nộp bằng văn bản có chữ ký tay (hoặc tới trực tiếp cơ quan lập biên bản „zur Niederschrift“). Email thông thường KHÔNG đảm bảo hình thức hợp lệ!",
+      "Widerspruch theo § 70 VwGO BẮT BUỘC nộp bằng văn bản giấy có chữ ký tay gốc (hoặc tới trực tiếp cơ quan lập biên bản „zur Niederschrift“). Email thông thường KHÔNG hợp lệ!",
     sendingTips: [
-      "Đọc kỹ mục „Rechtsbehelfsbelehrung“ ở trang cuối quyết định (Bescheid) để biết chắc: (1) thời hạn là 1 tháng kể từ ngày nhận thư, (2) gửi đúng địa chỉ cơ quan ghi trong đó, và (3) bang của bạn còn thủ tục Widerspruch hay phải nộp Klage trực tiếp lên Verwaltungsgericht.",
-      "In ra, ký tay mực tươi, gửi bằng Einwurf-Einschreiben hoặc nộp trực tiếp tại quầy lễ tân cơ quan và xin đóng dấu xác nhận ngày nhận (Eingangsstempel) lên bản photo.",
-      "Mẫu này giúp bạn KỊP GIỮ HẠN. Sau khi gửi, hãy mang quyết định tới luật sư chuyên ngành (Fachanwalt) hoặc trung tâm tư vấn nhập cư miễn phí (MBE / JMD / Verbraucherzentrale) để viết bản giải trình chi tiết (Begründung).",
+      "Chỉ dùng mẫu này khi mục „Rechtsbehelfsbelehrung“ cuối quyết định ghi „Widerspruch“. Nếu ghi „Klage“ (nhiều lĩnh vực ở Bayern, NRW và một số bang khác), bạn phải kiện thẳng ra toà trong cùng thời hạn — KHÔNG dùng mẫu này! Với quyết định thuế & Kindergeld thì gọi là „Einspruch“ (§ 347 AO: thuế tốt nhất gửi qua ELSTER, Kindergeld gửi Familienkasse).",
+      "Tính hạn 1 tháng: thư gửi bưu điện thường được tính đã nhận vào ngày thứ 4 sau ngày gửi (§ 41 VwVfG). ĐẶC BIỆT: nếu thư đến bằng phong bì màu vàng (Postzustellungsurkunde), hạn 1 tháng tính ngay từ ngày ghi trên phong bì (KHÔNG cộng 4 ngày). Thiếu hoặc sai hướng dẫn khiếu nại thì hạn là 1 năm (§ 58 VwGO).",
+      "Lưu ý § 84 AufenthG: khiếu nại KHÔNG phải lúc nào cũng tạm hoãn nghĩa vụ thi hành (vd. từ chối gia hạn thẻ cư trú, đòi phí hay thuế). Hãy mang quyết định hỏi ngay nơi tư vấn miễn phí (MBE / JMD) hoặc luật sư chuyên ngành (Fachanwalt).",
     ],
     fields: [
       ...standardSenderFields({ withDob: true }),
@@ -599,16 +650,35 @@ export const AUTHORITY_TEMPLATES: LetterTemplateDefinition[] = [
         section: "details",
         required: true,
       },
+      {
+        id: "reason",
+        label: "Lý do ngắn (không bắt buộc — có thể gửi giải trình chi tiết sau; có nút AI dịch)",
+        germanHint: "Kurze Begründung (optional)",
+        placeholder: "Die vorgelegten Einkommensnachweise wurden bei der Berechnung nicht vollständig berücksichtigt.",
+        type: "textarea",
+        section: "details",
+        translateToGerman: true,
+      },
     ],
     render: (v, todayDe) => {
       const sender = buildSenderBlock(v);
       const az = valOrBlank(v, "aktenzeichen", "Aktenzeichen");
       const received = (v.receivedDate ?? "").trim();
+      const reason = (v.reason ?? "").trim();
       const metaLines = [{ label: "Aktenzeichen", value: az }];
       if ((v.senderDob ?? "").trim()) {
         metaLines.push({ label: "Geburtsdatum", value: formatDateDe(v.senderDob) });
       }
       metaLines.push({ label: "Datum", value: todayDe });
+
+      const bodyParagraphs = [
+        `hiermit lege ich gegen Ihren ${valOrBlank(v, "bescheidSubject", "Bescheid")} vom ${formatDateDe(v.bescheidDate)}${received ? `, mir zugegangen am ${formatDateDe(received)}` : ""}, (Aktenzeichen: ${az}) fristgerecht Widerspruch ein.`,
+      ];
+      if (reason) bodyParagraphs.push(`Vorläufige Begründung: ${reason}`);
+      bodyParagraphs.push(
+        "Zur Wahrung der gesetzlichen Frist erfolgt dieser Widerspruch zunächst ohne abschließende Begründung. Eine ausführliche Begründung werde ich nach eingehender Prüfung – gegebenenfalls nach erfolgter Akteneinsicht – gesondert nachreichen.",
+        "Ich bitte um eine schriftliche Eingangsbestätigung sowie um Gewährung von Akteneinsicht in die dem Bescheid zugrunde liegenden Unterlagen gemäß § 29 VwVfG (bzw. § 25 SGB X).",
+      );
 
       return {
         kind: "din5008",
@@ -619,12 +689,8 @@ export const AUTHORITY_TEMPLATES: LetterTemplateDefinition[] = [
         metaLines,
         cityDateLine: `${sender.city}, ${todayDe}`,
         subject: `Fristwahrender Widerspruch gegen Ihren Bescheid vom ${formatDateDe(v.bescheidDate)}`,
-        salutation: "Sehr geehrte Damen und Herren,",
-        bodyParagraphs: [
-          `hiermit lege ich gegen Ihren ${valOrBlank(v, "bescheidSubject", "Bescheid")} vom ${formatDateDe(v.bescheidDate)}${received ? `, mir zugegangen am ${formatDateDe(received)}` : ""}, (Aktenzeichen: ${az}) fristgerecht Widerspruch ein.`,
-          "Zur Wahrung der gesetzlichen Frist erfolgt dieser Widerspruch zunächst ohne ausführliche Begründung. Eine detaillierte Begründung werde ich nach eingehender Prüfung – gegebenenfalls nach erfolgter Akteneinsicht – gesondert nachreichen.",
-          "Ich bitte um eine schriftliche Eingangsbestätigung sowie um Gewährung von Akteneinsicht in die dem Bescheid zugrunde liegenden Unterlagen gemäß § 29 VwVfG (bzw. § 25 SGB X).",
-        ],
+        salutation: buildSalutation(v.recipientContact),
+        bodyParagraphs,
         closing: "Mit freundlichen Grüßen",
         signatureName: sender.senderName,
       };

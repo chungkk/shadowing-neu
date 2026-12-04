@@ -142,18 +142,19 @@ export default function GuideCatalog({
                   <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
                     <h2 id={`cat-${category.id}`} className="section-title">
                       <Link href={`/cam-nang/chu-de/${category.id}`} className="hover:text-accent-text hover:underline">
-                        {category.title}
+                        {category.order}. {category.title}
                       </Link>
                     </h2>
                     <span lang="de" className="text-xs font-medium text-muted">
                       {category.germanTitle}
                     </span>
+                    <span className="badge badge-muted font-mono tabular-nums">{items.length}</span>
                   </div>
                   <Link
                     href={`/cam-nang/chu-de/${category.id}`}
                     className="inline-flex items-center gap-1 text-xs font-bold text-link hover:underline"
                   >
-                    Trang lĩnh vực <ArrowRight className="size-3.5" aria-hidden />
+                    Xem chuyên mục <ArrowRight className="size-3.5" aria-hidden />
                   </Link>
                 </div>
                 <p className="text-sm text-muted">{category.description}</p>

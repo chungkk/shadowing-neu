@@ -56,10 +56,12 @@ const USER_ITEMS: Item[] = [
 ];
 const LEARN_QUICK: Item[] = [
   { href: "/ngu-phap", label: "Ngữ pháp A1–B2", icon: GraduationCap },
-  { href: "/cam-nang", label: "Cẩm nang tại Đức", icon: Compass },
-  { href: "/cam-nang/danh-ba", label: "Danh bạ người Việt", icon: Contact },
   { href: "/vocab", label: "Từ vựng & ôn tập", icon: BookMarked },
   { href: "/leaderboard", label: "Bảng xếp hạng", icon: Trophy },
+];
+const GUIDE_QUICK: Item[] = [
+  { href: "/cam-nang", label: "Cẩm nang tại Đức", icon: Compass },
+  { href: "/cam-nang/danh-ba", label: "Danh bạ người Việt", icon: Contact },
 ];
 /** Một lối vào duy nhất — các mục con (bài học, kênh, phụ đề, người dùng, góp ý) nằm ở tab trong trang /admin */
 const ADMIN_ITEMS: Item[] = [{ href: "/admin", label: "Trang quản trị", short: "Admin", icon: ShieldCheck }];
@@ -292,7 +294,7 @@ function useGreeting() {
 export function UserDropdown({ user, due = 0 }: { user: NavUser; due?: number }) {
   const admin = user.role === "admin";
   const greeting = useGreeting();
-  const current = useCurrent([...ITEMS, ...LEARN_QUICK, ...USER_ITEMS, ...(admin ? ADMIN_ITEMS : [])]);
+  const current = useCurrent([...ITEMS, ...LEARN_QUICK, ...GUIDE_QUICK, ...USER_ITEMS, ...(admin ? ADMIN_ITEMS : [])]);
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -371,6 +373,8 @@ export function UserDropdown({ user, due = 0 }: { user: NavUser; due?: number })
             {USER_ITEMS.map(item)}
             <div className="menu-sep" />
             {LEARN_QUICK.map(item)}
+            <div className="menu-sep" />
+            {GUIDE_QUICK.map(item)}
             {admin && (
               <>
                 <div className="menu-sep" />
