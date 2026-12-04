@@ -1,5 +1,6 @@
 "use client";
 
+import { revealUnderHeader } from "@/lib/quiz/reveal";
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -179,13 +180,9 @@ export default function DrivingRunner({
       setPicker(false);
       const nq = questions[next];
       if (nq && isExam) setTab(nq.grund ? "grund" : "zusatz");
-      // Chỉ cuộn khi đầu câu hỏi đã bị cuộn khuất (dưới thanh đầu trang). Trước đây luôn scrollIntoView cả khung →
+      // Chỉ cuộn khi đầu câu hỏi bị thanh đầu trang che. Trước đây luôn scrollIntoView cả khung →
       // bấm thanh số câu ở dưới là trang trượt lên, thanh số câu chạy khỏi con trỏ (giật mỗi lần chuyển câu)
-      const art = article.current;
-      if (art && art.getBoundingClientRect().top < parseFloat(getComputedStyle(art).scrollMarginTop || "0")) {
-        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        art.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
-      }
+      revealUnderHeader(article.current);
     },
     [questions, isExam],
   );
@@ -576,11 +573,11 @@ export default function DrivingRunner({
 
         {/* Lái xe: khung cố định như phần mềm thi — đủ cao cho câu dài nhất (đo ~707px ở 800–1280px) để thanh số câu bên dưới
             không nhảy theo độ dài từng câu; chỉ cao thêm khi tự mở "Giải thích". Điện thoại: khung cao ít nhất bằng màn hình (trừ đầu trang,
-            khớp scroll-mt-20) để thanh điều hướng ghim đáy luôn nằm sát đáy màn hình, kể cả câu ngắn. */}
+            khớp scroll-mt-16) để thanh điều hướng ghim đáy luôn nằm sát đáy màn hình, kể cả câu ngắn. */}
         <article
           key={`${q.id}-${shake}`}
           ref={article}
-          className={`scroll-mt-20 ${fs ? (isExam ? "min-h-[calc(100dvh-5rem)] p-4 sm:min-h-[41rem] sm:p-6" : "min-h-[calc(100dvh-5rem)] p-4 sm:min-h-[45rem] sm:p-6") : "card"} flex flex-col gap-4 ${shake && reveal && !right && mode === "ueben" ? "shake" : ""}`}
+          className={`scroll-mt-16 ${fs ? (isExam ? "min-h-[calc(100dvh-4rem)] p-4 sm:min-h-[41rem] sm:p-6" : "min-h-[calc(100dvh-4rem)] p-4 sm:min-h-[45rem] sm:p-6") : "card"} flex flex-col gap-4 ${shake && reveal && !right && mode === "ueben" ? "shake" : ""}`}
         >
           <div
             className={`flex flex-wrap items-center gap-2 text-xs font-bold ${fs ? "sim-head -mx-4 -mt-4 rounded-t-[calc(var(--radius-lg)-1px)] px-4 py-2 sm:-mx-6 sm:-mt-6 sm:px-6" : "text-muted"}`}

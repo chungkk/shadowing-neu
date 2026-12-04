@@ -1,5 +1,6 @@
 "use client";
 
+import { revealUnderHeader } from "@/lib/quiz/reveal";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -114,11 +115,7 @@ export default function LidRunner({ mode, title, backHref: defaultBack, backFrom
       setPicker(false);
       // Như Lái xe: chỉ cuộn khi đầu phiên học đã khuất dưới thanh đầu trang — đưa về đầu để khung câu (cao ≥ màn hình
       // trên điện thoại) kéo tới đáy màn hình, thanh điều hướng ghim đáy luôn ở cùng một chỗ, không nhảy theo độ dài câu
-      const el = top.current;
-      if (el && el.getBoundingClientRect().top < parseFloat(getComputedStyle(el).scrollMarginTop || "0")) {
-        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        el.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
-      }
+      revealUnderHeader(top.current);
     },
     [questions.length],
   );
@@ -324,7 +321,7 @@ export default function LidRunner({ mode, title, backHref: defaultBack, backFrom
       : -1;
 
   return (
-    <div ref={top} className="quiz-session flex scroll-mt-20 flex-col gap-4">
+    <div ref={top} className="quiz-session flex scroll-mt-16 flex-col gap-4">
       {/* Đầu trang: [←]  tiêu đề  [giờ] [bản dịch] */}
       <div className="flex flex-wrap items-center gap-2">
         <IconButtonLink href={backHref} aria-label={testing ? "Thoát bài thi" : "Quay lại"} title={testing ? "Thoát" : "Quay lại"}>
