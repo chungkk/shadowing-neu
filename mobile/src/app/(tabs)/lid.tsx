@@ -34,7 +34,6 @@ export default function LidTab() {
   const stIds = useMemo(() => stateIds(state), [state]);
   const all = summarize(pool, mod.stats);
   const genSum = summarize(genIds, mod.stats);
-  const stSum = summarize(stIds, mod.stats);
   const poolSet = useMemo(() => new Set(pool), [pool]);
   const marked = mod.marked.filter((id) => poolSet.has(id)).length;
   const lastExam = useMemo(
@@ -101,32 +100,8 @@ export default function LidTab() {
         </Pressable>
       )}
 
-      {/* Thẻ Bang nổi bật kèm Wappen + nút 1 chạm vào 10 câu bang & tách 300 câu chung */}
+      {/* Tiến độ 300 câu chung toàn Đức */}
       <View style={{ backgroundColor: C.card, borderRadius: R.lg, ...STICKER, padding: 14, gap: 12 }}>
-        <Pressable
-          onPress={() => openRun("lid", "ueben", "state")}
-          style={({ pressed }) => ({
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 12,
-            padding: 10,
-            borderRadius: R.md,
-            backgroundColor: pressed ? C.card2 : sec.secSoft,
-          })}
-        >
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ color: C.text, fontSize: 15, fontWeight: "800" }}>
-              {st.name} · {L("10 câu bang", "10 Landesfragen")}
-            </Text>
-            <Text style={{ color: C.muted, fontSize: 12 }}>
-              {L("Thủ phủ", "Hauptstadt")}: {st.capital} · {stSum.done}/{stSum.total} {L("đã làm", "bearbeitet")}
-            </Text>
-          </View>
-          <View style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, backgroundColor: sec.sec }}>
-            <Text style={{ color: sec.onSec, fontSize: 12, fontWeight: "800" }}>{L("Luyện ngay", "Üben")}</Text>
-          </View>
-        </Pressable>
-
         <View style={{ gap: 6 }}>
           <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
             <Text style={{ color: C.text, fontSize: 13, fontWeight: "700" }}>{L("300 câu chung toàn Đức", "300 allgemeine Fragen")}</Text>
