@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, Compass, Contact, LogOut } from "lucide-react";
+import { ChevronDown, Compass, LogOut } from "lucide-react";
 import {
   ChristmasAdminIcon as ShieldCheck,
   ChristmasCarIcon as Car,
@@ -61,7 +61,6 @@ const LEARN_QUICK: Item[] = [
 ];
 const GUIDE_QUICK: Item[] = [
   { href: "/cam-nang", label: "Cẩm nang tại Đức", icon: Compass },
-  { href: "/cam-nang/danh-ba", label: "Danh bạ người Việt", icon: Contact },
 ];
 /** Một lối vào duy nhất — các mục con (bài học, kênh, phụ đề, người dùng, góp ý) nằm ở tab trong trang /admin */
 const ADMIN_ITEMS: Item[] = [{ href: "/admin", label: "Trang quản trị", short: "Admin", icon: ShieldCheck }];

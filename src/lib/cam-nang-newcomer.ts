@@ -627,15 +627,9 @@ export const NEWCOMER_REMINDERS: NewcomerReminder[] = [
       de: "Unterschreiben Sie nichts, was Sie nicht verstehen. Die Migrationsberatung (MBE für Erwachsene, JMD für junge Menschen unter 27) ist kostenlos.",
     },
     laws: [],
-    href: "/cam-nang/danh-ba",
+    href: "https://bamf-navi.bamf.de/",
+    external: true,
     actionLabel: {
-      vi: "Danh bạ dịch vụ tiếng Việt",
-      en: "Vietnamese service directory",
-      de: "Vietnamesisches Verzeichnis",
-    },
-    secondaryHref: "https://bamf-navi.bamf.de/",
-    secondaryExternal: true,
-    secondaryLabel: {
       vi: "Tìm MBE/JMD (BAMF-NAvI)",
       en: "Find MBE/JMD (BAMF-NAvI)",
       de: "MBE/JMD finden (BAMF-NAvI)",

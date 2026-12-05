@@ -2,7 +2,6 @@ import Link from "next/link";
 import {
   BellRing,
   BookOpen,
-  Contact,
   FileText,
   HelpCircle,
   ListChecks,
@@ -20,8 +19,7 @@ export type CamNangSection =
   | "updates"
   | "templates"
   | "assistant"
-  | "reminders"
-  | "directory";
+  | "reminders";
 
 type TabDef = { id: CamNangSection; href: string; label: string; Icon: LucideIcon };
 
@@ -38,7 +36,6 @@ const TOOL_TABS: TabDef[] = [
   { id: "templates", href: "/cam-nang/mau-thu", label: "Mẫu thư & tờ khai", Icon: FileText },
   { id: "assistant", href: "/cam-nang/tro-ly", label: "Trợ lý AI", Icon: Sparkles },
   { id: "reminders", href: "/cam-nang/nhac-han", label: "Nhắc hạn", Icon: BellRing },
-  { id: "directory", href: "/cam-nang/danh-ba", label: "Danh bạ", Icon: Contact },
 ];
 
 export default function CamNangSubnav({

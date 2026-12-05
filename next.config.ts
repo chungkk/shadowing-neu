@@ -9,10 +9,8 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/api/fuehrerschein/**": ["./content/laixe/catalog/*.json", "./content/laixe/catalog_all/*.json"],
     "/api/v1/dub/**": ["./node_modules/onnxruntime-node/bin/**/*"],
-    "/cam-nang/**": ["./content/tro-ly/articles/*.md", "./content/tro-ly/laws/*.md", "./content/danh-ba/geo-de.json"],
+    "/cam-nang/**": ["./content/tro-ly/articles/*.md", "./content/tro-ly/laws/*.md"],
     "/og/cam-nang/**": ["./content/tro-ly/articles/*.md"],
-    // Danh bạ: toạ độ mã bưu chính (lưu hồ sơ trong admin tự lấy toạ độ theo PLZ)
-    "/admin/**": ["./content/danh-ba/geo-de.json"],
     "/sitemap.xml": ["./content/tro-ly/articles/*.md"],
   },
   // Ảnh trên các trang giới thiệu của hallovn.de

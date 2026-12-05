@@ -22,7 +22,7 @@ sources: [{"url":"https://www.gesetze-im-internet.de/bmg/__17.html","title":"§ 
 
 Ở Đức, rất nhiều quyền lợi mất đi không phải vì bạn sai, mà vì **lỡ hạn (Frist)**: quá 1 tháng là quyết định của Sở Ngoại kiều có hiệu lực dù sai, quá 3 tuần là không kiện được việc bị sa thải, quá 2 tuần là lệnh đòi nợ thành lệnh cưỡng chế. Bài này gom các thời hạn hay gặp nhất vào một chỗ — mỗi mục có link sang bài hướng dẫn chi tiết.
 
-> Đây là thông tin tổng quát, không thay cho tư vấn pháp lý. Khi có thư quan trọng sát hạn, hãy tìm [luật sư hoặc tư vấn nói tiếng Việt](/cam-nang/danh-ba/nganh/phap-luat-thue) ngay — đừng đợi.
+> Đây là thông tin tổng quát, không thay cho tư vấn pháp lý. Khi có thư quan trọng sát hạn, hãy tìm luật sư hoặc tư vấn (Verbraucherzentrale, Migrationsberatung) ngay — đừng đợi.
 
 ## Cách tính hạn đúng (đọc trước khi xem bảng)
 
@@ -97,4 +97,4 @@ Mẹo: chưa kịp viết lý do thì cứ gửi một câu ngắn trong hạn (
 1. **Đừng bỏ mặc** — vẫn gửi đơn khiếu nại ngay, càng sớm càng tốt.
 2. Nếu lỡ hạn **không do lỗi của bạn** (nằm viện, thư thất lạc, tai nạn…), gửi kèm đơn xin **khôi phục thời hạn (Wiedereinsetzung in den vorigen Stand)** và giấy tờ chứng minh. Hạn xin rất ngắn — tùy loại việc từ 1 tuần (phạt hành chính) đến 1 tháng (thuế), hay gặp nhất là 2 tuần — tính từ khi trở ngại chấm dứt.
 3. Với quyết định đã có hiệu lực, vẫn có thể xin cơ quan **xem xét lại (Überprüfungsantrag)** ở một số lĩnh vực, ví dụ quyết định của Jobcenter.
-4. Tìm tư vấn: Verbraucherzentrale (hợp đồng, nợ), công đoàn hoặc luật sư lao động (sa thải), Migrationsberatung (cư trú), hoặc [nhà cung cấp nói tiếng Việt trong danh bạ](/cam-nang/danh-ba).
+4. Tìm tư vấn: Verbraucherzentrale (hợp đồng, nợ), công đoàn hoặc luật sư lao động (sa thải), Migrationsberatung (cư trú).

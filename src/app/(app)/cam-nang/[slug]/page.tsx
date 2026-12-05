@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import RelatedProviders from "@/components/danh-ba/RelatedProviders";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -426,11 +425,6 @@ async function CamNangContent({ params }: PageProps) {
               ))}
             </div>
           </section>
-
-          {/* Nhà cung cấp nói tiếng Việt liên quan (đọc DB → render động riêng phần này) */}
-          <Suspense fallback={null}>
-            <RelatedProviders camNangCategory={article.category} />
-          </Suspense>
 
           {/* Điều hướng bài trước / bài tiếp theo */}
           {(prev || next) && (

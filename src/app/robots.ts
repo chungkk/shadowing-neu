@@ -31,7 +31,6 @@ export default function robots(): MetadataRoute.Robots {
           "/leben-in-deutschland/danh-dau",
           "/leben-in-deutschland/thong-ke",
           "/leben-in-deutschland/cai-dat",
-          "/cam-nang/danh-ba/quan-ly",
         ],
       },
       { userAgent: AI_SEARCH_BOTS, allow: ["/cam-nang"], disallow: "/" },

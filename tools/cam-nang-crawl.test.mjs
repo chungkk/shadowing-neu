@@ -20,7 +20,6 @@ import { MAU_THU_TEMPLATE_ORDER, mauThuTemplateOrder } from "../src/lib/mau-thu/
 const ROOT = process.cwd();
 const ARTICLES_DIR = path.join(ROOT, "content", "tro-ly", "articles");
 const CURATED_FAQ_PATH = path.join(ROOT, "content", "tro-ly", "faq-curated.json");
-const OSM_SEED_PATH = path.join(ROOT, "content", "danh-ba", "osm-seed.json");
 const MAU_THU_DIR = path.join(ROOT, "src", "lib", "mau-thu");
 
 function parseFrontmatter(md) {
@@ -175,31 +174,6 @@ test("CAM_NANG_ARTICLE_ORDER covers all 38 reviewed articles in lifecycle order 
   assert.ok(camNangArticleOrder("wohnung") < camNangArticleOrder("mietrecht-maengel-auszug"));
   assert.ok(camNangArticleOrder("mietrecht-maengel-auszug") < camNangArticleOrder("nebenkostenabrechnung"));
   assert.ok(camNangArticleOrder("nebenkostenabrechnung") < camNangArticleOrder("strom-gas-vertrag"));
-});
-
-test("OpenStreetMap seed file has valid ODbL 1.0 metadata and valid directory categories", () => {
-  const validDirCats = new Set([
-    "phap-luat-thue",
-    "bao-hiem-tai-chinh",
-    "dich-thuat",
-    "suc-khoe",
-    "hoc-tieng-nghe",
-    "o-to-lai-xe",
-    "nha-o",
-    "tho-xay-dung",
-    "hoi-doan-chua",
-    "cho-an-uong",
-    "dich-vu-khac",
-  ]);
-  const seed = JSON.parse(fs.readFileSync(OSM_SEED_PATH, "utf8"));
-  assert.equal(seed.source?.name, "OpenStreetMap");
-  assert.ok(String(seed.source?.license ?? "").includes("ODbL"), "Expected ODbL license attribution");
-  assert.ok(Array.isArray(seed.items) && seed.items.length >= 15, `Expected >= 15 OSM items, got ${seed.items?.length}`);
-  for (const it of seed.items) {
-    assert.match(it.sourceRef, /^(node|way|relation)\/\d+$/, `Invalid OSM sourceRef: ${it.sourceRef}`);
-    assert.ok(typeof it.name === "string" && it.name.trim().length > 0, `Empty name on ${it.sourceRef}`);
-    assert.ok(validDirCats.has(it.category), `Invalid DirCategoryId ${it.category} on ${it.sourceRef}`);
-  }
 });
 
 test("MAU_THU_TEMPLATE_ORDER covers all 38 templates in workflow order without duplicates", () => {

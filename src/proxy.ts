@@ -7,7 +7,6 @@ import { isTiengDucPath } from "@/lib/lesson-routes";
 import { ALL_GRAMMAR_LESSONS } from "@/lib/grammar";
 import { isCamNangCategory, listCamNangSlugs } from "@/lib/cam-nang";
 import { isLetterTemplateSlug } from "@/lib/mau-thu";
-import { isDirCategory } from "@/lib/danh-ba-types";
 
 // Tên miền chính thức: hallovn.de. ckk.pro (tên cũ) chỉ còn trỏ về app này để link cũ và app di động bản cũ không gãy.
 // ckk.biz KHÔNG còn thuộc HalloVN: là dự án riêng (API) của 2 app Führerschein / Leben in Deutschland.
@@ -56,17 +55,8 @@ function camNangRoute(request: NextRequest): NextResponse | null {
   if (parts.length === 1 && (CAM_NANG_TOOL_PAGES.has(parts[0]) || listCamNangSlugs().has(parts[0]) || parts[0].startsWith("opengraph-image"))) return null;
   if (parts.length === 2 && parts[0] === "chu-de" && isCamNangCategory(parts[1])) return null;
   if (parts.length === 2 && parts[0] === "mau-thu" && isLetterTemplateSlug(parts[1])) return null;
-  // Danh bạ: /cam-nang/danh-ba, /danh-ba/dang-ky, /danh-ba/<hồ sơ> (hồ sơ nằm trong DB → trang tự báo không tìm thấy + noindex),
-  // /danh-ba/nganh/<ngành hợp lệ>
-  if (parts[0] === "danh-ba") {
-    if (parts.length === 1) return null;
-    // Khu quản lý của chủ hồ sơ: /danh-ba/quan-ly[/<id>] — chưa đăng nhập → /login
-    if (parts[1] === "quan-ly" && (parts.length === 2 || (parts.length === 3 && /^\d{1,10}$/.test(parts[2])))) {
-      return request.cookies.has("session") ? null : toLogin(request);
-    }
-    if (parts.length === 2 && parts[1] !== "nganh" && /^[a-z0-9-]{1,100}$/.test(parts[1])) return null;
-    if (parts.length === 3 && parts[1] === "nganh" && isDirCategory(parts[2])) return null;
-  }
+  // Danh bạ đã bỏ (12/2026): mọi đường dẫn cũ /cam-nang/danh-ba/** → 301 về Cẩm nang để link & index cũ không gãy
+  if (parts[0] === "danh-ba") return NextResponse.redirect(new URL("/cam-nang", request.url), 301);
   return notFound(request);
 }
 

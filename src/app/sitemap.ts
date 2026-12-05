@@ -5,7 +5,6 @@ import { listDecks } from "@/lib/decks";
 import { ALL_GRAMMAR_LESSONS } from "@/lib/grammar";
 import { CAM_NANG_CATEGORIES, camNangCategoryPath, listCamNangSummaries } from "@/lib/cam-nang";
 import { listLetterTemplateSlugs } from "@/lib/mau-thu";
-import { DIR_CATEGORIES, danhBaPath, dirCategoryPath, isThinProvider, listProviders, providerPath } from "@/lib/danh-ba";
 import { CHANNEL_MIN_INDEX, INDEX_VIDEO_LESSONS, activeLessonLevels, lessonChannels, levelCatalogPath } from "@/lib/lesson-seo";
 import { LID_UPDATED } from "@/lib/lid";
 import { SITE_URL } from "@/lib/site";
@@ -64,17 +63,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "monthly" as const,
       priority: 0.8,
     })),
-    // Danh bạ: trang chính, trang ngành, hồ sơ đủ nội dung (hồ sơ tổng hợp mỏng đã noindex → không đưa vào)
-    { url: SITE_URL + danhBaPath, changeFrequency: "daily", priority: 0.85 },
-    ...DIR_CATEGORIES.map((c) => ({ url: SITE_URL + dirCategoryPath(c.id), changeFrequency: "weekly" as const, priority: 0.75 })),
-    ...listProviders()
-      .filter((p) => !isThinProvider(p))
-      .map((p) => ({
-        url: SITE_URL + providerPath(p.slug),
-        lastModified: new Date(p.updatedAt.replace(" ", "T") + "Z"),
-        changeFrequency: "monthly" as const,
-        priority: 0.6,
-      })),
     { url: `${SITE_URL}/vocab`, changeFrequency: "monthly", priority: 0.8 },
     ...listDecks().map((d) => ({ url: `${SITE_URL}/vocab/decks/${d.slug}`, changeFrequency: "monthly" as const, priority: 0.75 })),
     { url: `${SITE_URL}/lai-xe`, changeFrequency: "monthly", priority: 0.9 },

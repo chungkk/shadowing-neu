@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Car, Compass, Contact, FileText, GraduationCap, Landmark, Languages, ListChecks, Scale, Sparkles } from "lucide-react";
+import { ArrowRight, Car, Compass, FileText, GraduationCap, Landmark, Languages, ListChecks, Scale, Sparkles } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import CamNangSubnav from "@/components/cam-nang/CamNangSubnav";
 import GuideCatalog from "@/components/cam-nang/GuideCatalog";
@@ -90,8 +90,8 @@ export default function CamNangIndexPage() {
         <CamNangSubnav active="guides" guideCount={articles.length} templateCount={MAU_THU_COUNT} />
       </PageHeader>
 
-      {/* 4 lối vào nhanh cân đối: Lộ trình mới đến · Quét/viết thư AI · Mẫu thư DIN 5008 · Danh bạ tiếng Việt */}
-      <section aria-label="Công cụ & lộ trình nhanh" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {/* 3 lối vào nhanh: Lộ trình mới đến · Quét/viết thư AI · Mẫu thư DIN 5008 */}
+      <section aria-label="Công cụ & lộ trình nhanh" className="grid gap-3 sm:grid-cols-3">
         <Link href="/cam-nang/moi-den" className="group card card-link flex flex-col gap-2.5 p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="icon-bubble tint-ok size-10 shrink-0">
@@ -131,18 +131,6 @@ export default function CamNangIndexPage() {
           </span>
         </Link>
 
-        <Link href="/cam-nang/danh-ba" className="group card card-link flex flex-col gap-2.5 p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="icon-bubble tint-gold size-10 shrink-0">
-              <Contact className="size-5" aria-hidden />
-            </span>
-            <ArrowRight className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent-text motion-reduce:transition-none" aria-hidden />
-          </div>
-          <span className="text-sm font-bold text-foreground group-hover:text-accent-text">Danh bạ tiếng Việt</span>
-          <span className="text-xs leading-relaxed text-muted">
-            Tìm bác sĩ, tư vấn thuế, luật sư, phiên dịch, trường lái theo PLZ.
-          </span>
-        </Link>
       </section>
 
       <GuideCatalog categories={CAM_NANG_CATEGORIES} articles={articles} />
