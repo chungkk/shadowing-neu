@@ -164,6 +164,15 @@ function Chip({ icon, iconOn, on, onPress, label, hint }: { icon: SFSymbol; icon
   );
 }
 
+function SwitchRow({ label, value, onChange }: { label: string; value: boolean; onChange: () => void }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+      <Text style={{ flex: 1, color: C.text, fontSize: 15, fontWeight: "600" }}>{label}</Text>
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: C.accent }} />
+    </View>
+  );
+}
+
 function ChipGroup<T extends string>({ icon, hint, options, value, onChange }: { icon: SFSymbol; hint: string; options: readonly (readonly [T, string])[]; value: T; onChange: (v: T) => void }) {
   return (
     <View
@@ -1369,20 +1378,8 @@ export default function Player({
   const modeBar = (
     <View style={{ backgroundColor: C.background, borderBottomWidth: 1, borderBottomColor: C.border }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingVertical: 10, alignItems: "center" }}>
-        {!dictation && (
-          <Chip icon="repeat" on={shadowModeOn} label={t("player.shadowMode")} hint={t("player.shadowMode")} onPress={toggleShadowMode} />
-        )}
-        {!dictation && (
-          <Chip
-            icon="eye.slash"
-            on={hideText}
-            label={t("player.chipHide")}
-            hint={t("player.hideText")}
-            onPress={() => {
-              setHideText((v) => !v);
-              setRevealed(new Set());
-            }}
-          />
+        {!!user && !dictation && (
+          <Chip icon="star" iconOn="star.fill" on={starredOnly} label={t("player.chipStarred")} hint={t("player.starredOnly")} onPress={toggleStarredOnly} />
         )}
         {dictation && (
           <ChipGroup
@@ -1397,16 +1394,10 @@ export default function Player({
             onChange={setDictLevel}
           />
         )}
+        <Chip icon="rectangle.dashed" on={hideMedia} label={t("player.hideMedia")} hint={t("player.hideMedia")} onPress={() => setHideMedia((v) => !v)} />
         <Chip icon="translate" on={showTr} label={t("player.translation")} hint={t("player.translation")} onPress={toggleTranslation} />
         {!dictation && (
-          <Chip icon="pause.circle" iconOn="pause.circle.fill" on={autoStop} label={t("player.chipAutoStop")} hint={t("player.autoStop")} onPress={toggleAutoStop} />
-        )}
-        <Chip icon="rectangle.dashed" on={hideMedia} label={t("player.hideMedia")} hint={t("player.hideMedia")} onPress={() => setHideMedia((v) => !v)} />
-        {!dictation && (
-          <Chip icon="slider.horizontal.3" on={repeat > 1 || gapFactor > 0 || autoNext} label={t("player.settings")} hint={t("player.settings")} onPress={() => setSettingsOpen(true)} />
-        )}
-        {!!user && !dictation && (
-          <Chip icon="star" iconOn="star.fill" on={starredOnly} label={t("player.chipStarred")} hint={t("player.starredOnly")} onPress={toggleStarredOnly} />
+          <Chip icon="slider.horizontal.3" on={hideText || repeat > 1 || gapFactor > 0 || autoNext} label={t("player.settings")} hint={t("player.settings")} onPress={() => setSettingsOpen(true)} />
         )}
       </ScrollView>
     </View>
@@ -2008,6 +1999,17 @@ export default function Player({
                   <Text style={{ color: C.accentText, fontWeight: "700" }}>{t("close")}</Text>
                 </Pressable>
               </View>
+
+              <SwitchRow label={t("player.shadowMode")} value={shadowModeOn} onChange={toggleShadowMode} />
+              <SwitchRow
+                label={t("player.hideText")}
+                value={hideText}
+                onChange={() => {
+                  setHideText((v) => !v);
+                  setRevealed(new Set());
+                }}
+              />
+              <SwitchRow label={t("player.autoStop")} value={autoStop} onChange={toggleAutoStop} />
 
               <View style={{ gap: 8 }}>
                 <Text style={{ color: C.muted, fontSize: 13, fontWeight: "700" }}>{t("player.repeatCount")}</Text>

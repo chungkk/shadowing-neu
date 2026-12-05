@@ -328,11 +328,13 @@ export type ActionSheetOption = {
 export function ActionSheetModal({
   visible,
   title,
+  message,
   options,
   onClose,
 }: {
   visible: boolean;
   title?: string;
+  message?: string;
   options: ActionSheetOption[];
   onClose: () => void;
 }) {
@@ -376,6 +378,7 @@ export function ActionSheetModal({
               {title}
             </Text>
           )}
+          {!!message && <Text style={{ color: C.muted, fontSize: 12, textAlign: "center", marginTop: -6, paddingBottom: 4 }}>{message}</Text>}
           <ScrollView style={{ maxHeight: 360 }} bounces={false}>
             <View style={{ borderRadius: 16, backgroundColor: C.background, ...STICKER, overflow: "hidden" }}>
               {options.map((opt, i) => (

@@ -10,6 +10,7 @@ import { Button } from "./ui";
 import { C, STICKER, alpha, themed } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
 import { useLayout } from "@/lib/layout";
+import { haptic } from "@/lib/haptics";
 
 const BOX = themed((): Record<WordState | "hint", { border: string; bg: string; fg: string }> => ({
   correct: { border: alpha(C.ok, 0.6), bg: C.okSoft, fg: C.okText },
@@ -130,6 +131,9 @@ export function DictationPanel({
   // Số từ đã bấm xem
   const revealedCount = result.words.filter((w) => w.state === "revealed").length;
   const [focused, setFocused] = useState(!!autoFocus);
+  const [holdTip, setHoldTip] = useState(false); // chạm nhanh vào mắt → nhắc "giữ để xem"
+  const holdTipTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(holdTipTimer.current), []);
   const inputRef = useRef<TextInput>(null);
   const focusInput = () => inputRef.current?.focus();
   // Vừa nhảy ô: JS xoá ô nhập nhưng gõ nhanh thì bản gốc có thể chưa kịp xoá ("also" + "n" → "alson") → cắt phần từ trước đi
@@ -372,25 +376,51 @@ export function DictationPanel({
                 </Pressable>
                 {k === activeSlot && isOpenWord(w) && !result.done && (
                   <Pressable
-                    onPress={() => reveal([k])}
+                    // Giữ mới mở (chạm nhầm khi đổi ô không mất Exp); chạm nhanh chỉ nhắc "giữ để xem"
+                    onLongPress={() => {
+                      haptic.firm();
+                      setHoldTip(false);
+                      reveal([k]);
+                    }}
+                    delayLongPress={450}
+                    onPress={() => {
+                      haptic.tap();
+                      setHoldTip(true);
+                      clearTimeout(holdTipTimer.current);
+                      holdTipTimer.current = setTimeout(() => setHoldTip(false), 1600);
+                    }}
                     hitSlop={5}
                     accessibilityRole="button"
                     accessibilityLabel={t("dict.revealWord")}
-                    style={{
+                    accessibilityHint={t("dict.holdToReveal")}
+                    accessibilityActions={[{ name: "activate" }]}
+                    onAccessibilityAction={() => reveal([k])}
+                    style={({ pressed }) => ({
                       position: "absolute",
                       top: -13,
                       width: 20,
                       height: 20,
                       borderRadius: 10,
                       borderWidth: 1.5,
-                      borderColor: C.border,
-                      backgroundColor: C.card,
+                      borderColor: pressed ? C.gold : C.border,
+                      backgroundColor: pressed ? alpha(C.gold, 0.25) : C.card,
                       alignItems: "center",
                       justifyContent: "center",
-                    }}
+                      transform: [{ scale: pressed ? 1.25 : 1 }],
+                    })}
                   >
                     <SymbolView name="eye" size={12} tintColor={C.text} />
                   </Pressable>
+                )}
+                {k === activeSlot && holdTip && isOpenWord(w) && !result.done && (
+                  <View
+                    pointerEvents="none"
+                    style={{ position: "absolute", top: -40, alignSelf: "center", paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: C.text, zIndex: 10 }}
+                  >
+                    <Text numberOfLines={1} style={{ color: C.background, fontSize: 12, fontWeight: "700" }}>
+                      {t("dict.holdToReveal")}
+                    </Text>
+                  </View>
                 )}
               </Stick>
             );

@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActionSheetIOS, ActivityIndicator, Alert, Platform, Pressable, ScrollView, Share, View } from "react-native";
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, Share, View } from "react-native";
 import { FREE_PICKS } from "@shared/lesson-lock";
 import { Text } from "@/components/Text";
 import { Image } from "expo-image";
@@ -190,26 +190,9 @@ export default function LessonScreen() {
       ),
     );
 
-  const menu = () => {
-    if (Platform.OS !== "ios") {
-      setMenuOpen(true);
-      return;
-    }
-    ActionSheetIOS.showActionSheetWithOptions(
-      {
-        title: lesson.title,
-        message: lesson.published ? t("admin.isPublished") : t("admin.isDraft"),
-        options: [t("admin.edit"), lesson.published ? t("admin.unpublish") : t("admin.publish"), t("admin.deleteLesson"), t("cancel")],
-        destructiveButtonIndex: 2,
-        cancelButtonIndex: 3,
-      },
-      (i) => {
-        if (i === 0) setEditing(true);
-        else if (i === 1) togglePublished();
-        else if (i === 2) remove();
-      },
-    );
-  };
+  const menu = () => setMenuOpen(true);
+  // Đợi khay chọn đóng hẳn rồi mới mở modal/hộp thoại kế tiếp (iOS không mở được khi modal khác đang đóng)
+  const afterMenu = (fn: () => void) => () => setTimeout(fn, Platform.OS === "ios" ? 350 : 0);
 
   const shareLesson = () => {
     const path = lesson.slug ? `/tieng-duc/${lesson.slug}` : `/lesson/${lesson.id}`;
@@ -276,11 +259,12 @@ export default function LessonScreen() {
         <ActionSheetModal
           visible={menuOpen}
           title={lesson.title}
+          message={lesson.published ? t("admin.isPublished") : t("admin.isDraft")}
           onClose={() => setMenuOpen(false)}
           options={[
-            { label: t("admin.edit"), icon: "pencil", onPress: () => setEditing(true) },
+            { label: t("admin.edit"), icon: "pencil", onPress: afterMenu(() => setEditing(true)) },
             { label: lesson.published ? t("admin.unpublish") : t("admin.publish"), icon: lesson.published ? "eye.slash" : "eye", onPress: () => void togglePublished() },
-            { label: t("admin.deleteLesson"), icon: "trash", destructive: true, onPress: remove },
+            { label: t("admin.deleteLesson"), icon: "trash", destructive: true, onPress: afterMenu(remove) },
           ]}
         />
       )}
