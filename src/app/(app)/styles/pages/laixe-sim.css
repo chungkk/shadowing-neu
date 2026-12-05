@@ -16,8 +16,12 @@
     --sim-current: #1a73e8;
     --sim-num: #e3b13c;
     --sim-answered: #fff3b0;
-    --sim-ok: #9fe3b5;
-    --sim-bad: #ffb3b8;
+    --sim-sol: #009e54;
+    --sim-ok: #2f9444;
+    --sim-bad: #e01a22;
+    --sim-ok-ink: #0d7a3a;
+    --sim-bad-ink: #d91414;
+    --sim-active-ink: #ffe600;
     --sim-ok-old: #d9f5e2;
     --sim-bad-old: #ffe0e2;
   }
@@ -136,9 +140,11 @@
   }
   .sim-cell[data-state="ok"] {
     background-color: var(--sim-ok);
+    color: #fff;
   }
   .sim-cell[data-state="bad"] {
     background-color: var(--sim-bad);
+    color: #fff;
   }
   .sim-cell[data-state="ok-old"] {
     background-color: var(--sim-ok-old);
@@ -151,6 +157,16 @@
     background-color: #fff;
     color: var(--sim-current);
     box-shadow: inset 0 -3px 0 var(--sim-current);
+  }
+  .sim-cell[data-state="ok"][aria-current="true"] {
+    background-color: var(--sim-ok);
+    color: var(--sim-active-ink);
+    box-shadow: none;
+  }
+  .sim-cell[data-state="bad"][aria-current="true"] {
+    background-color: var(--sim-bad);
+    color: var(--sim-active-ink);
+    box-shadow: none;
   }
   .sim-cell[data-ring][aria-current="true"] {
     border-width: 1px;
@@ -194,37 +210,67 @@
     @apply cursor-not-allowed;
     opacity: 0.5;
   }
-  /* Phương án trả lời: ô vuông tích đen như phần mềm thi; sau khi chấm tô nền đúng / sai */
+  /* Phương án trả lời: ô vuông tích đen như phần mềm thi; sau khi chấm hiện ô xanh nhỏ bên dưới + vạch đỏ bên trái nếu lệch */
   .sim-option {
-    @apply relative flex w-full cursor-pointer items-center gap-3 overflow-hidden p-2 text-left disabled:cursor-default;
+    @apply relative flex w-full cursor-pointer items-start gap-3 py-1.5 pr-2 pl-3 text-left disabled:cursor-default;
     border-radius: var(--radius-sm);
     transition: background-color var(--dur-fast);
   }
   @media (hover: hover) {
     .sim-option:not(:disabled):hover {
-      background-color: rgb(255 255 255 / 0.6);
+      background-color: rgb(255 255 255 / 0.45);
     }
   }
-  .sim-option[data-state="on"] {
-    background-color: rgb(255 255 255 / 0.7);
+  .sim-option:not(:disabled)[data-state="on"] {
+    background-color: rgb(255 255 255 / 0.55);
   }
-  .sim-option[data-state="correct"] {
-    background-color: var(--ok-soft);
-    box-shadow: inset 0 0 0 2px var(--ok);
+  .sim-check-col {
+    @apply relative flex shrink-0 flex-col items-start;
   }
-  .sim-option[data-state="wrong"] {
-    background-color: var(--red-soft);
-    box-shadow: inset 0 0 0 2px var(--red);
+  .sim-err-bar {
+    position: absolute;
+    top: 0;
+    left: -7px;
+    width: 3px;
+    height: 1.75rem;
+    background-color: var(--sim-bad);
   }
-  .sim-option[data-state="idle"] {
-    color: var(--muted);
+  .sim-err-bar[data-tall] {
+    height: 2.25rem;
   }
   .sim-check {
     @apply flex size-7 shrink-0 items-center justify-center;
-    border-radius: 4px;
+    border-radius: 2px;
     border: 2px solid #000;
     background-color: #fff;
-    color: #000;
+    color: #fff;
+  }
+  .sim-check[data-tick="on"] {
+    background-color: #000;
+    color: #fff;
+  }
+  .sim-sol {
+    @apply mt-1 flex size-[18px] items-center justify-center;
+    border-radius: 2px;
+    border: 1.5px solid var(--sim-sol);
+    background-color: #fff;
+    color: #fff;
+  }
+  .sim-sol[data-correct="true"] {
+    background-color: var(--sim-sol);
+  }
+  .sim-verdict {
+    @apply text-sm font-bold sm:text-base;
+  }
+  .sim-verdict[data-ok="true"] {
+    color: var(--sim-ok-ink);
+  }
+  .sim-verdict[data-ok="false"] {
+    color: var(--sim-bad-ink);
+  }
+  .sim-sol-text {
+    color: var(--sim-ok-ink);
+    font-weight: 700;
   }
   .sim-input {
     @apply px-2 text-base outline-none;

@@ -4,8 +4,8 @@
 .theme-fahrschule,
 [data-theme="dark"] .theme-fahrschule {
   color-scheme: light;
-  --background: #f2f7f3;
-  --sidebar: #e6f0e8;
+  --background: #dff5e3;
+  --sidebar: #d4edd9;
   --foreground: #091710;
   --ink: #b9d4c2;
   --line: #cfe0d4;
@@ -14,20 +14,20 @@
   --card-2: #e3efe6;
   --card-hover: #f3f9f5;
   --raised: #ffffff;
-  --border: #b6d1be;
+  --border: #a7cfb2;
   --muted: #3b5a4b;
   --link: #15803d;
   --link-soft: #ecfdf5;
   --on-link: #ffffff;
   --accent: #15803d;
   --accent-dark: #166534;
-  --accent-text: #15803d;
+  --accent-text: #14532d;
   --accent-soft: #ecfdf5;
   --on-accent: #ffffff;
   --ok: #16a34a;
   --ok-dark: #15803d;
   --ok-soft: #dcfce7;
-  --ok-text: #15803d;
+  --ok-text: #14532d;
   --amber: #92400e;
   --amber-dark: #78350f;
   --gold: #d97706;

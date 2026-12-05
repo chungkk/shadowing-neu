@@ -686,10 +686,22 @@ export default function DrivingRunner({
                         const orig = q.options.indexOf(o);
                         const img = q.optionImages ? q.images[orig] : null;
                         const trText = q.tr?.o[orig];
-                        // Đọc: tích sẵn đáp án đúng · Luyện/Thi sau khi chấm: tô đúng/sai
+                        // Đọc: tích sẵn đáp án đúng · Luyện/Thi sau khi chấm: tô đúng/sai (riêng Lái xe dùng ô giải màu xanh + vạch đỏ như phần mềm thi thật)
                         const ticked = mode === "lesen" ? correct : on;
                         const mistake = reveal && mode !== "lesen" && on !== correct;
-                        const state = !reveal ? (on ? "on" : "") : correct ? "correct" : on ? "wrong" : "idle";
+                        const state = fs
+                          ? !reveal && on
+                            ? "on"
+                            : ""
+                          : !reveal
+                            ? on
+                              ? "on"
+                              : ""
+                            : correct
+                              ? "correct"
+                              : on
+                                ? "wrong"
+                                : "idle";
                         return (
                           <li key={o.key}>
                             <button
@@ -702,7 +714,17 @@ export default function DrivingRunner({
                               className={fs ? "sim-option" : "quiz-option"}
                             >
                               {fs ? (
-                                <span className="sim-check">{ticked && <Check className="size-5" strokeWidth={3.5} />}</span>
+                                <span className="sim-check-col">
+                                  {mistake && <span className="sim-err-bar" aria-hidden />}
+                                  <span className="sim-check" data-tick={ticked ? "on" : undefined}>
+                                    {ticked && <Check className="size-5" strokeWidth={3.5} />}
+                                  </span>
+                                  {reveal && mode !== "lesen" && (
+                                    <span className="sim-sol" data-correct={correct || undefined} aria-hidden>
+                                      {correct && <Check className="size-3.5" strokeWidth={3.5} />}
+                                    </span>
+                                  )}
+                                </span>
                               ) : (
                                 <span
                                   className={`quiz-mark ${cfg.single ? "rounded-full" : "rounded-lg"}`}
@@ -711,7 +733,7 @@ export default function DrivingRunner({
                                   {ticked ? <Check className="size-5" strokeWidth={3} /> : <span>{n + 1}</span>}
                                 </span>
                               )}
-                              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                              <span className={`flex min-w-0 flex-1 flex-col gap-0.5 ${fs ? "pt-0.5" : ""}`}>
                                 {img ? (
                                   // eslint-disable-next-line @next/next/no-img-element
                                   <img
@@ -721,15 +743,26 @@ export default function DrivingRunner({
                                     loading="lazy"
                                   />
                                 ) : (
-                                  <span className={fs ? "text-[0.95rem] font-semibold sm:text-base" : "font-semibold"}>
+                                  <span className={fs ? "text-[0.95rem] font-semibold leading-snug sm:text-base" : "font-semibold"}>
                                     {o.text || `Lựa chọn ${o.key} (xem hình)`}
                                   </span>
                                 )}
                                 {showTr && trText && trText !== o.text && (
                                   <span className="quiz-tr border-l-0 pl-0 text-sm font-normal">{trText}</span>
                                 )}
+                                {fs && reveal && mode !== "lesen" && (
+                                  <span className="sr-only">
+                                    {correct
+                                      ? on
+                                        ? " — Đáp án đúng, đã chọn"
+                                        : " — Đáp án đúng, bỏ sót"
+                                      : on
+                                        ? " — Không phải đáp án đúng, đã chọn nhầm"
+                                        : " — Không phải đáp án đúng"}
+                                  </span>
+                                )}
                               </span>
-                              {reveal && mode !== "lesen" && (
+                              {!fs && reveal && mode !== "lesen" && (
                                 <span
                                   className="shrink-0"
                                   aria-label={correct ? (on ? "Chọn đúng" : "Bỏ sót đáp án đúng") : on ? "Chọn sai" : undefined}
@@ -778,12 +811,12 @@ export default function DrivingRunner({
               </div>
             )}
 
-            {reveal && mode !== "lesen" && (
+            {!fs && reveal && mode !== "lesen" && (
               <p className="quiz-verdict" data-ok={right} role="status">
                 <span className={`flex size-7 shrink-0 items-center justify-center rounded-full text-white ${right ? "bg-ok" : "bg-red"}`} aria-hidden>
                   {right ? <Check className="size-4" strokeWidth={3} /> : <X className="size-4" strokeWidth={3} />}
                 </span>
-                {right ? "Đúng rồi!" : `${mine.length ? "Chưa đúng" : "Chưa trả lời"}${module === "fuehrerschein" ? ` · ${q.points} điểm lỗi` : ""}`}
+                {right ? "Đúng rồi!" : mine.length ? "Chưa đúng" : "Chưa trả lời"}
               </p>
             )}
 
@@ -812,25 +845,93 @@ export default function DrivingRunner({
             )}
           </div>
 
-          {/* Điều hướng: trên điện thoại ở chế độ học (ueben/lesen) ghim sticky đáy màn hình giống LidRunner; Desktop có nút "Câu tiếp" rõ ngay cạnh "Làm lại" */}
+          {/* Phản hồi đúng/sai kiểu phần mềm thi thật ở cuối khung khi xem lại bài thi */}
+          {fs && isExam && reveal && (
+            <div className="mt-auto pt-1">
+              <SimVerdict right={right} answered={mine.length > 0} points={q.points} showTr={showTr} />
+            </div>
+          )}
+
+          {/* Điều hướng: trên điện thoại ở chế độ học (ueben/lesen) ghim sticky đáy màn hình giống LidRunner; Desktop có phản hồi bên trái + nút hành động bên phải */}
           {!(fs && isExam) && (
             <div
-              className={`mt-auto flex flex-wrap items-center gap-2 ${
+              className={
                 fs
-                  ? "max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-4 max-sm:-mb-4 max-sm:flex-nowrap max-sm:justify-between max-sm:border-t max-sm:border-line max-sm:bg-card/95 max-sm:px-3 max-sm:pt-3 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:backdrop-blur-md"
-                  : ""
-              }`}
+                  ? `mt-auto flex flex-col gap-2 max-sm:sticky max-sm:bottom-0 max-sm:z-20 max-sm:-mx-4 max-sm:-mb-4 max-sm:border-t max-sm:border-line max-sm:bg-card/95 max-sm:px-3 max-sm:pt-2.5 max-sm:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-sm:backdrop-blur-md sm:flex-row sm:items-center sm:justify-between sm:gap-4 ${mode === "lesen" ? "sm:hidden" : ""}`
+                  : "mt-auto flex flex-wrap items-center gap-2"
+              }
             >
+              {fs && reveal && mode !== "lesen" && (
+                <SimVerdict right={right} answered={mine.length > 0} points={q.points} showTr={showTr} />
+              )}
               {fs ? (
-                <Button
-                  type="button"
-                  className="min-h-12 min-w-12 px-3 sm:hidden"
-                  onClick={() => go(idx - 1)}
-                  disabled={idx === 0}
-                  aria-label="Câu trước"
-                >
-                  <ChevronLeft className="size-5" />
-                </Button>
+                <div className="flex items-center justify-between gap-2 sm:ml-auto">
+                  <Button
+                    type="button"
+                    className="min-h-12 min-w-12 px-3 sm:hidden"
+                    onClick={() => go(idx - 1)}
+                    disabled={idx === 0}
+                    aria-label="Câu trước"
+                  >
+                    <ChevronLeft className="size-5" />
+                  </Button>
+
+                  {mode === "lesen" && (
+                    <Button
+                      type="button"
+                      onClick={() => setPicker(true)}
+                      className="min-h-12 min-w-0 flex-1 sm:hidden"
+                      aria-haspopup="dialog"
+                      aria-label={`Câu ${idx + 1} trên ${questions.length} — mở bảng chọn câu`}
+                    >
+                      <LayoutGrid className="size-4 text-muted" aria-hidden />
+                      <span className="truncate tabular-nums">
+                        {idx + 1} / {questions.length}
+                      </span>
+                    </Button>
+                  )}
+
+                  {mode === "ueben" && !reveal && !videoStep && !cfg.single && (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      className="max-sm:min-h-12 max-sm:flex-1"
+                      onClick={() => check()}
+                      disabled={!mine.length}
+                    >
+                      <Check className="size-4" /> Kiểm tra
+                    </Button>
+                  )}
+
+                  {mode === "ueben" && reveal && (
+                    <>
+                      <Button type="button" className="max-sm:min-h-12 max-sm:flex-1" onClick={retry}>
+                        <RotateCcw className="size-4" /> Làm lại
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="primary"
+                        className="max-sm:hidden"
+                        onClick={() => go(idx + 1)}
+                        disabled={idx === questions.length - 1}
+                      >
+                        Câu tiếp <ChevronRight className="size-4" />
+                      </Button>
+                    </>
+                  )}
+
+                  <Button
+                    type="button"
+                    variant={reveal && mode !== "lesen" ? "primary" : undefined}
+                    className="min-h-12 min-w-12 px-3 sm:hidden"
+                    onClick={() => go(idx + 1)}
+                    disabled={idx === questions.length - 1}
+                    aria-label="Câu tiếp"
+                  >
+                    {reveal && mode !== "lesen" && <span>Tiếp</span>}
+                    <ChevronRight className="size-5" />
+                  </Button>
+                </div>
               ) : (
                 <>
                   <NavBtn label="Câu đầu" disabled={idx === 0} onClick={() => go(0)} icon={ChevronFirst} hideSm />
@@ -838,90 +939,38 @@ export default function DrivingRunner({
                   <Button type="button" onClick={() => go(idx - 1)} disabled={idx === 0}>
                     <ChevronLeft className="size-4" /> Trước
                   </Button>
-                </>
-              )}
 
-              {fs && mode === "lesen" && (
-                <Button
-                  type="button"
-                  onClick={() => setPicker(true)}
-                  className="min-h-12 min-w-0 flex-1 sm:hidden"
-                  aria-haspopup="dialog"
-                  aria-label={`Câu ${idx + 1} trên ${questions.length} — mở bảng chọn câu`}
-                >
-                  <LayoutGrid className="size-4 text-muted" aria-hidden />
-                  <span className="truncate tabular-nums">
-                    {idx + 1} / {questions.length}
-                  </span>
-                </Button>
-              )}
+                  <div className="flex-1" />
 
-              <div className={`flex-1 ${fs ? "max-sm:hidden" : ""}`} />
+                  {mode === "ueben" && !reveal && !videoStep && !cfg.single && (
+                    <Button type="button" variant="primary" onClick={() => check()} disabled={!mine.length}>
+                      <Check className="size-4" /> Kiểm tra
+                    </Button>
+                  )}
 
-              {mode === "ueben" && !reveal && !videoStep && !cfg.single && (
-                <Button
-                  type="button"
-                  variant="primary"
-                  className="max-sm:min-h-12 max-sm:flex-1"
-                  onClick={() => check()}
-                  disabled={!mine.length}
-                >
-                  <Check className="size-4" /> Kiểm tra
-                </Button>
-              )}
+                  {mode === "ueben" && reveal && (
+                    <Button type="button" onClick={retry}>
+                      <RotateCcw className="size-4" /> Làm lại
+                    </Button>
+                  )}
 
-              {mode === "ueben" && reveal && (
-                <>
-                  <Button type="button" className="max-sm:min-h-12 max-sm:flex-1" onClick={retry}>
-                    <RotateCcw className="size-4" /> Làm lại
-                  </Button>
-                  {fs && (
+                  <div className="flex-1" />
+
+                  {mode === "exam" && !submitted && idx === questions.length - 1 ? (
+                    <Button type="button" variant="primary" onClick={askSubmit}>
+                      <Flag className="size-4" /> Nộp bài
+                    </Button>
+                  ) : (
                     <Button
                       type="button"
-                      variant="primary"
-                      className="max-sm:hidden"
+                      variant={reveal || mode === "exam" ? "primary" : undefined}
                       onClick={() => go(idx + 1)}
                       disabled={idx === questions.length - 1}
                     >
-                      Câu tiếp <ChevronRight className="size-4" />
+                      Tiếp <ChevronRight className="size-4" />
                     </Button>
                   )}
-                </>
-              )}
 
-              <div className={`flex-1 ${fs ? "max-sm:hidden" : ""}`} />
-
-              {mode === "exam" && !submitted && !fs && idx === questions.length - 1 ? (
-                <Button type="button" variant="primary" onClick={askSubmit}>
-                  <Flag className="size-4" /> Nộp bài
-                </Button>
-              ) : fs ? null : (
-                <Button
-                  type="button"
-                  variant={reveal || mode === "exam" ? "primary" : undefined}
-                  onClick={() => go(idx + 1)}
-                  disabled={idx === questions.length - 1}
-                >
-                  Tiếp <ChevronRight className="size-4" />
-                </Button>
-              )}
-
-              {fs && (
-                <Button
-                  type="button"
-                  variant={reveal && mode !== "lesen" ? "primary" : undefined}
-                  className="min-h-12 min-w-12 px-3 sm:hidden"
-                  onClick={() => go(idx + 1)}
-                  disabled={idx === questions.length - 1}
-                  aria-label="Câu tiếp"
-                >
-                  {reveal && mode !== "lesen" && <span>Tiếp</span>}
-                  <ChevronRight className="size-5" />
-                </Button>
-              )}
-
-              {!fs && (
-                <>
                   <NavBtn label="Tiến 10 câu" disabled={idx === questions.length - 1} onClick={() => go(idx + 10)} icon={ChevronsRight} hideSm />
                   <NavBtn label="Câu cuối" disabled={idx === questions.length - 1} onClick={() => go(questions.length - 1)} icon={ChevronLast} hideSm />
                 </>
@@ -960,6 +1009,24 @@ export default function DrivingRunner({
       )}
 
       {zoom && <ImageLightbox src={zoom.src} alt={zoom.alt} onClose={() => setZoom(null)} />}
+    </div>
+  );
+}
+
+/** Thông báo đúng / sai theo phần mềm thi lý thuyết Đức: "Diese Frage wurde richtig / falsch beantwortet!" */
+function SimVerdict({ right, answered, points, showTr }: { right: boolean; answered: boolean; points: number; showTr: boolean }) {
+  return (
+    <div className="sim-verdict flex flex-col" data-ok={right} role="status">
+      <p>
+        Diese Frage wurde{" "}
+        <span className="underline decoration-2 underline-offset-2">{right ? "richtig" : "falsch"}</span>{" "}
+        beantwortet!
+      </p>
+      {showTr && (
+        <p className="text-xs font-medium text-muted">
+          {right ? "Câu này đã trả lời đúng!" : `${answered ? "Câu này đã trả lời sai!" : "Chưa trả lời — tính sai"} · ${points} điểm lỗi`}
+        </p>
+      )}
     </div>
   );
 }
@@ -1634,7 +1701,8 @@ function FsNumberAnswer({
             </span>
           )}
         </span>
-        <span className="flex flex-wrap items-center gap-2.5">
+        <span className="relative flex flex-wrap items-center gap-2.5">
+          {correct !== null && !ok && <span className="sim-err-bar" data-tall aria-hidden />}
           <input
             inputMode="decimal"
             value={value}
@@ -1654,10 +1722,11 @@ function FsNumberAnswer({
           )}
         </span>
       </label>
-      {correct !== null && !ok && (
-        <p className="text-ok-text">
-          Đáp án đúng: {correct}
+      {correct !== null && (
+        <p className="sim-sol-text">
+          Richtige Antwort: {correct}
           {hint?.unit ? ` ${hint.unit}` : ""}
+          {showTr && <span className="ml-1.5 font-normal text-muted">(Đáp án đúng)</span>}
         </p>
       )}
       {!disabled && (
@@ -1789,7 +1858,9 @@ function ResultBar({
         )}
       </div>
       <p className="text-sm text-muted">
-        Bấm số câu để xem lại từng câu: viền xanh lá = đáp án đúng, viền đỏ = chọn sai, nhãn „Bỏ sót“ = đáp án đúng chưa chọn.
+        {lid
+          ? "Bấm số câu để xem lại từng câu: viền xanh lá = đáp án đúng, viền đỏ = chọn sai."
+          : "Bấm số câu để xem lại từng câu: ô nhỏ màu xanh lá bên dưới chỉ đáp án đúng, vạch đỏ bên trái báo mục bạn chọn chưa khớp."}
         {savedId ? (
           <>
             {" "}
