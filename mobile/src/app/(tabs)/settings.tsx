@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { router, useFocusEffect, type Href } from "expo-router";
-import { SymbolView } from "expo-symbols";
+import { SymbolView, type SFSymbol } from "expo-symbols";
 import Constants from "expo-constants";
 import {
   Alert,
@@ -39,6 +39,7 @@ import {
   syncDailyReminder,
   type DailyPrefs,
 } from "@/lib/reminders";
+import { toggleReminderMute, useReminderMutes, type ReminderSection } from "@/lib/reminderPrefs";
 
 /** Một ô số liệu trong thẻ hồ sơ */
 function Tile({
@@ -290,7 +291,40 @@ function ReminderSettings() {
           }
         />
       )}
+      {p.on && <ReminderSectionRows />}
     </Section>
+  );
+}
+
+/** Bật / tắt nhắc học hằng ngày theo từng phần (Tiếng Đức · Lái xe · LiD) */
+function ReminderSectionRows() {
+  const { t } = useI18n();
+  const { user } = useAuth();
+  const uid = user?.id ?? null;
+  const mutes = useReminderMutes(uid);
+  const rows: [ReminderSection, string, SFSymbol, string][] = [
+    ["de", t("remind.secDeutsch"), "book.fill", ICON.gem],
+    ["laixe", t("remind.secLaixe"), "car.fill", ICON.coral],
+    ["lid", t("remind.secLid"), "building.columns.fill", ICON.gold],
+  ];
+  const toggle = async (sec: ReminderSection) => {
+    await toggleReminderMute(sec, uid);
+    void syncDailyReminder(true);
+  };
+  return (
+    <>
+      {rows.map(([sec, label, icon, bg]) => (
+        <Row
+          key={sec}
+          icon={icon}
+          iconBg={bg}
+          title={label}
+          subtitle={t("remind.sections")}
+          chevron={false}
+          trailing={<Switch value={!mutes[sec]} onValueChange={() => void toggle(sec)} accessibilityLabel={label} />}
+        />
+      ))}
+    </>
   );
 }
 

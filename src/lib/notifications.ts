@@ -1,4 +1,4 @@
-// Hộp thư thông báo của chuông trên web. Thêm thông báo chung: thêm 1 mục vào NOTICES (id không đổi về sau,
+// Hộp thư thông báo của chuông (web + app, trạng thái đã thấy / đã đọc lưu trên server: lib/notice-state.ts). Thêm thông báo chung: thêm 1 mục vào NOTICES (id không đổi về sau,
 // vì trạng thái đã đọc lưu theo id trên máy người học).
 
 export type NoticeLink = { href: string; label: string; sec?: "de" | "laixe" | "lid" };
@@ -23,18 +23,21 @@ const NOTICES: Notice[] = [];
 /** created_at của SQLite ("YYYY-MM-DD HH:MM:SS", giờ UTC) → ms */
 export const sqliteTime = (s: string) => Date.parse(`${s.replace(" ", "T")}Z`) || 0;
 
-/** Thông báo của 1 người: lời chào lúc tạo tài khoản + thông báo chung từ sau ngày đó */
-export function noticesFor(user: { name: string; createdAt: number }): Notice[] {
+/** Thông báo của 1 người: lời chào lúc tạo tài khoản + thông báo chung từ sau ngày đó. lang "de": bản tiếng Đức cho app. */
+export function noticesFor(user: { name: string; createdAt: number }, lang: "vi" | "de" = "vi"): Notice[] {
   const first = user.name.trim().split(/\s+/).pop() || user.name;
+  const de = lang === "de";
   const welcome: Notice = {
     id: "welcome",
     kind: "welcome",
     at: user.createdAt,
-    title: `Chào mừng ${first} đến với HalloVN!`,
-    body: "Học tiếng Đức qua video thật, ôn lý thuyết lái xe và Leben in Deutschland — tất cả có tiếng Việt, miễn phí. Bạn muốn bắt đầu từ đâu?",
+    title: de ? `Willkommen bei HalloVN, ${first}!` : `Chào mừng ${first} đến với HalloVN!`,
+    body: de
+      ? "Deutsch mit echten Videos lernen, Führerschein-Theorie und Leben in Deutschland üben — alles kostenlos. Womit möchtest du anfangen?"
+      : "Học tiếng Đức qua video thật, ôn lý thuyết lái xe và Leben in Deutschland — tất cả có tiếng Việt, miễn phí. Bạn muốn bắt đầu từ đâu?",
     links: [
-      { href: "/tieng-duc", label: "Tiếng Đức", sec: "de" },
-      { href: "/lai-xe", label: "Lái xe", sec: "laixe" },
+      { href: "/tieng-duc", label: de ? "Deutsch" : "Tiếng Đức", sec: "de" },
+      { href: "/lai-xe", label: de ? "Führerschein" : "Lái xe", sec: "laixe" },
       { href: "/leben-in-deutschland", label: "LiD", sec: "lid" },
     ],
   };

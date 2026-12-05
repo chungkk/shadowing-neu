@@ -18,14 +18,34 @@ import {
   ChristmasCarIcon as Car,
   ChristmasLidIcon as Landmark,
 } from "./FestiveIcons";
-import { useLocalStorage } from "@/hooks/useLocalStorage";
+import { clientApi } from "@/lib/client-api";
 import { noticesFor, type Notice, type NoticeLink } from "@/lib/notifications";
 import Mascot from "./Mascot";
 import { IconButton } from "@/components/ui/Button";
 
-const READ_KEY = "hallovn-notices-read";
-/** Đã thấy (mở chuông) — như Facebook: mở chuông là tắt số đỏ, còn chấm "chưa đọc" từng mục giữ đến khi bấm vào */
-const SEEN_KEY = "hallovn-notices-seen";
+/** Khoá cũ lưu trên trình duyệt — chuyển lên server một lần rồi xoá */
+const LEGACY_READ_KEY = "hallovn-notices-read";
+const LEGACY_SEEN_KEY = "hallovn-notices-seen";
+
+type NoticeState = { seen: string[]; read: string[] };
+
+function takeLegacy(userId: number): NoticeState {
+  const out: NoticeState = { seen: [], read: [] };
+  try {
+    for (const [k, field] of [
+      [LEGACY_SEEN_KEY, "seen"],
+      [LEGACY_READ_KEY, "read"],
+    ] as const) {
+      const key = `${k}:${userId}`;
+      const raw = localStorage.getItem(key);
+      if (!raw) continue;
+      const v = JSON.parse(raw);
+      if (Array.isArray(v)) out[field] = v.filter((x) => typeof x === "string");
+      localStorage.removeItem(key);
+    }
+  } catch {}
+  return out;
+}
 
 const SEC_ICON: Record<
   NonNullable<NoticeLink["sec"]>,
@@ -62,14 +82,10 @@ export default function NotificationBell({
   const panelId = useId();
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(0);
-  const [read, setRead] = useLocalStorage<string[]>(
-    `${READ_KEY}:${user.id}`,
-    [],
-  );
-  const [seen, setSeen] = useLocalStorage<string[]>(
-    `${SEEN_KEY}:${user.id}`,
-    [],
-  );
+  // Trạng thái đã thấy / đã đọc lưu trên server (dùng chung với app) — null khi chưa tải xong thì chưa hiện số đỏ
+  const [state, setState] = useState<NoticeState | null>(null);
+  const read = useMemo(() => state?.read ?? [], [state]);
+  const seen = useMemo(() => state?.seen ?? [], [state]);
   const box = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
 
@@ -78,21 +94,47 @@ export default function NotificationBell({
     () => noticesFor({ name, createdAt }),
     [name, createdAt],
   );
+  const userId = user.id;
+  const save = useCallback((patch: { seen?: string[] | "all"; read?: string[] | "all" }) => {
+    clientApi<NoticeState>("/notices", { method: "POST", body: patch })
+      .then(setState)
+      .catch(() => {});
+  }, []);
+
+  const refresh = useCallback(() => {
+    clientApi<NoticeState>("/notices")
+      .then((s) => {
+        setState(s);
+        const legacy = takeLegacy(userId);
+        if (legacy.seen.length || legacy.read.length) save(legacy);
+      })
+      .catch(() => {});
+  }, [userId, save]);
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
+
   const readSet = useMemo(() => new Set(read), [read]);
   const unread = notices.filter((n) => !readSet.has(n.id)).length;
   // Số đỏ trên chuông: chỉ đếm thông báo chưa thấy (chưa mở chuông lần nào kể từ khi có)
-  const unseen = notices.filter(
-    (n) => !readSet.has(n.id) && !seen.includes(n.id),
-  ).length;
+  const unseen = state
+    ? notices.filter((n) => !readSet.has(n.id) && !seen.includes(n.id)).length
+    : 0;
 
   const markRead = useCallback(
     (ids: string[]) => {
-      const next = [...new Set([...read, ...ids])].filter((id) =>
-        notices.some((n) => n.id === id),
+      const fresh = ids.filter(
+        (id) => !readSet.has(id) && notices.some((n) => n.id === id),
       );
-      if (next.length !== read.length) setRead(next);
+      if (!fresh.length) return;
+      setState((s) => ({
+        seen: [...new Set([...(s?.seen ?? []), ...fresh])],
+        read: [...new Set([...(s?.read ?? []), ...fresh])],
+      }));
+      save({ read: fresh });
     },
-    [read, notices, setRead],
+    [readSet, notices, save],
   );
 
   const close = useCallback((restoreFocus = false) => {
@@ -124,7 +166,14 @@ export default function NotificationBell({
     if (open) return close();
     setNow(Date.now());
     setOpen(true);
-    if (unseen) setSeen(notices.map((n) => n.id));
+    if (unseen) {
+      const ids = notices.map((n) => n.id);
+      setState((s) => ({
+        seen: [...new Set([...(s?.seen ?? []), ...ids])],
+        read: s?.read ?? [],
+      }));
+      save({ seen: ids });
+    } else refresh();
   };
 
   const item = (n: Notice) => {

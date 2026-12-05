@@ -6,7 +6,7 @@ import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BAND, C, type BandZone } from "@/lib/theme";
 import { PointsBadge } from "./Points";
-import { ReminderBell } from "./ReminderBell";
+import { NotificationBell } from "./NotificationBell";
 import { DISPLAY, Text } from "./Text";
 import { ThemeToggle } from "./ThemeRoot";
 
@@ -45,7 +45,7 @@ export function BrandBar({ zone = "default" }: { zone?: BandZone }) {
           <Wordmark onBand accentColor={b.accent} />
         </View>
         <PointsBadge onBand />
-        <ReminderBell onBand accentColor={b.accent} />
+        <NotificationBell onBand accentColor={b.accent} />
         <ThemeToggle onBand />
       </View>
     </View>

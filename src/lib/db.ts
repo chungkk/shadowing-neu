@@ -220,6 +220,14 @@ function open() {
       at INTEGER NOT NULL, -- ms
       PRIMARY KEY (user_id, module, key)
     );
+    -- Hộp thư thông báo (chuông web + app): có dòng = đã thấy, read = 1 khi đã đọc
+    CREATE TABLE IF NOT EXISTS notice_state (
+      user_id INTEGER NOT NULL,
+      notice_id TEXT NOT NULL,
+      read INTEGER NOT NULL DEFAULT 0,
+      at INTEGER NOT NULL, -- ms
+      PRIMARY KEY (user_id, notice_id)
+    );
     CREATE TABLE IF NOT EXISTS vocab_examples (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       vocab_id INTEGER NOT NULL,
@@ -1045,6 +1053,7 @@ export function deleteUser(id: number) {
     conn().prepare("DELETE FROM quiz_bookmarks WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM quiz_exams WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM quiz_prefs WHERE user_id = ?").run(id);
+    conn().prepare("DELETE FROM notice_state WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM progress WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM study_time WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM crazy_reps WHERE user_id = ?").run(id);
