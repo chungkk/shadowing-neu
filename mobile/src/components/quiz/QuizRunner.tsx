@@ -26,6 +26,7 @@ import { stemVi } from "@shared/laixe/stems-vi";
 import { NUM_PRE_VI, NUM_UNIT_VI } from "@shared/laixe/units";
 import { Text, TextInput } from "@/components/Text";
 import { Button, Segmented, styles } from "@/components/ui";
+import { maybeShowInterstitial } from "@/lib/ads";
 import { haptic } from "@/lib/haptics";
 import { useAuth } from "@/lib/auth";
 import { C, STICKER, alpha, isDark } from "@/lib/theme";
@@ -105,6 +106,23 @@ export function QuizRunner({
   useEffect(() => {
     if (run.resumeKey && q) setPos(run.resumeKey, q.id);
   }, [run.resumeKey, q]);
+
+  // Quảng cáo xen kẽ khi rời màn làm bài — chỉ khi đã học đủ (≥ 5 câu xem/làm hoặc đã nộp bài thi), không chen giữa lúc đang làm
+  const engaged = useRef({ seen: new Set<string>(), answered: 0, submitted: false });
+  useEffect(() => {
+    if (q && examStarted) engaged.current.seen.add(q.id);
+  }, [q, examStarted]);
+  useEffect(() => {
+    engaged.current.answered = answeredCount;
+    engaged.current.submitted = mode === "exam" && !!result;
+  }, [answeredCount, mode, result]);
+  useEffect(
+    () => () => {
+      const e = engaged.current;
+      if (mode !== "review" && (e.submitted || e.seen.size >= 5 || e.answered >= 5)) maybeShowInterstitial();
+    },
+    [mode],
+  );
 
   const go = useCallback(
     (i: number) => {
