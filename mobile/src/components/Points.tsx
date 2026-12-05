@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Image } from "expo-image";
-import { router, useFocusEffect } from "expo-router";
-import { AccessibilityInfo, Animated, Easing, Pressable, View } from "react-native";
+import { useFocusEffect } from "expo-router";
+import { AccessibilityInfo, Animated, Easing, View } from "react-native";
 import { FONT, Text } from "./Text";
 import { api, type Points } from "@/lib/api";
 import { C, alpha, themed } from "@/lib/theme";
@@ -64,13 +64,14 @@ export function PointsPill({ total, earned, gain = 0, onBand = false }: { total:
         flexDirection: "row",
         alignItems: "center",
         gap: 5,
-        paddingLeft: 4,
-        paddingRight: 9,
-        paddingVertical: 4,
+        paddingLeft: onBand ? 8 : 4,
+        paddingRight: onBand ? 11 : 9,
+        paddingVertical: onBand ? 0 : 4,
+        height: onBand ? 38 : undefined,
         borderRadius: 10,
         borderWidth: 1,
-        borderColor: onBand ? "rgba(255,255,255,0.22)" : alpha(C.gem, 0.3),
-        backgroundColor: onBand ? "rgba(255,255,255,0.12)" : C.gemSoft,
+        borderColor: onBand ? "rgba(255,255,255,0.2)" : alpha(C.gem, 0.3),
+        backgroundColor: onBand ? "rgba(255,255,255,0.1)" : C.gemSoft,
       }}
     >
       <Animated.Text
@@ -134,7 +135,6 @@ export function PointsPill({ total, earned, gain = 0, onBand = false }: { total:
 /** Huy hiệu tổng điểm trên đầu các tab (như thanh trên cùng của web): mở tab → lấy số mới nhất; khách không hiện */
 export function PointsBadge({ onBand = false }: { onBand?: boolean }) {
   const { user } = useAuth();
-  const { t } = useI18n();
   const id = user?.id;
   const total = usePoints(id);
   useFocusEffect(
@@ -153,9 +153,5 @@ export function PointsBadge({ onBand = false }: { onBand?: boolean }) {
     }, [id]),
   );
   if (total === null) return null;
-  return (
-    <Pressable onPress={() => router.push("/leaderboard")} hitSlop={8} accessibilityRole="button" accessibilityLabel={t("board.title")}>
-      <PointsPill total={total} earned={0} onBand={onBand} />
-    </Pressable>
-  );
+  return <PointsPill total={total} earned={0} onBand={onBand} />;
 }

@@ -454,7 +454,7 @@ export const styles = themed(() =>
     },
     btnText: { fontWeight: "700", fontSize: 16, flexShrink: 1, textAlign: "center" },
     seg: { flexDirection: "row", backgroundColor: C.card2, borderRadius: R.md, padding: 3, alignSelf: "center", borderWidth: 1, borderColor: C.line },
-    segItem: { borderRadius: 9, minHeight: 34, justifyContent: "center", paddingHorizontal: 16 },
+    segItem: { borderRadius: 9, minHeight: 34, alignItems: "center", justifyContent: "center", paddingHorizontal: 16, borderWidth: 1, borderColor: "transparent" },
     segOn: isDark()
       ? { backgroundColor: C.raised, borderWidth: 1, borderColor: C.border, boxShadow: "0 1px 2px rgba(0,0,0,0.35)" }
       : { backgroundColor: C.card, borderWidth: 1, borderColor: C.line, boxShadow: "0 1px 2px rgba(9,9,11,0.06)" },

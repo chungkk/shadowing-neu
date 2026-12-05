@@ -112,8 +112,8 @@ export function ThemeToggle({ onBand = false }: { onBand?: boolean } = {}) {
       accessibilityLabel={label}
       hitSlop={4}
       style={({ pressed }) => ({
-        width: 40,
-        height: 40,
+        width: onBand ? 38 : 40,
+        height: onBand ? 38 : 40,
         borderRadius: onBand ? 10 : 12,
         borderWidth: 1,
         borderColor: onBand ? "rgba(255,255,255,0.2)" : C.border,

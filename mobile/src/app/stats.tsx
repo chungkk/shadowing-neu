@@ -251,7 +251,6 @@ export default function StatsScreen() {
                 <Button title={t("stats.goReview")} onPress={() => router.push("/review")} style={{ flexGrow: 1 }} />
                 <Button title={t("stats.goLaixe")} onPress={() => router.push("/laixe")} style={{ flexGrow: 1 }} />
                 <Button title={t("stats.goLid")} onPress={() => router.push("/lid")} style={{ flexGrow: 1 }} />
-                <Button title={t("stats.goBoard")} onPress={() => router.push("/leaderboard")} style={{ flexGrow: 1 }} />
               </View>
             </Card>
           </>

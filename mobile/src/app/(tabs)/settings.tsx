@@ -130,7 +130,7 @@ function ProfileCard({ user }: { user: User }) {
   );
 }
 
-/** Học tập: từ vựng · thống kê · xếp hạng · hạng bằng + bang LiD */
+/** Học tập: từ vựng · thống kê · hạng bằng + bang LiD */
 function LearningSection({ user }: { user: User | null }) {
   const { t } = useI18n();
   const due = useDueCount();
@@ -146,7 +146,6 @@ function LearningSection({ user }: { user: User | null }) {
         onPress={() => router.push("/vocab")}
       />
       {user && <Row icon="chart.bar.fill" iconBg={ICON.grape} title={t("acc.viewStats")} onPress={() => router.push("/stats")} />}
-      <Row icon="trophy.fill" iconBg={ICON.gold} title={t("board.title")} onPress={() => router.push("/leaderboard")} />
       <Row icon="slider.horizontal.3" iconBg={ICON.gem} title={t("acc.learnPrefs")} onPress={() => router.push("/quiz/settings")} />
     </Section>
   );
