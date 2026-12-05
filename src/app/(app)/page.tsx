@@ -118,6 +118,10 @@ export default function Home() {
               trên web, app iPhone, và xem YouTube có thuyết minh tiếng Việt.
             </p>
 
+            <p className="font-display text-lg font-bold tracking-[-0.01em] text-foreground sm:text-xl">
+              Tôi dùng miễn phí, <span className="text-accent-text">bạn cũng thế.</span>
+            </p>
+
             <div className="flex w-full flex-col gap-2.5 pt-1 sm:w-auto sm:flex-row">
               <a href="#tai-app" className={buttonVariants({ variant: "primary", size: "lg" })}>
                 <Smartphone className="size-4" /> Tải app

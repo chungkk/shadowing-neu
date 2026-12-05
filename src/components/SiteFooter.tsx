@@ -52,6 +52,9 @@ export default function SiteFooter() {
               <p className="max-w-[48ch] text-sm leading-relaxed text-muted">
                 Tiếng Đức, lý thuyết lái xe và Leben in Deutschland — có tiếng Việt cho từng câu.
               </p>
+              <p className="font-display text-sm font-bold text-foreground">
+                Tôi dùng miễn phí, <span className="text-accent-text">bạn cũng thế.</span>
+              </p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
               <a
