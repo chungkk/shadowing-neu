@@ -87,6 +87,8 @@ export function HeroCard({
   summary,
   onSettings,
   settingsLabel,
+  settingsIcon,
+  settingsText,
 }: {
   sec: Sec;
   icon: SFSymbol;
@@ -95,6 +97,9 @@ export function HeroCard({
   summary: { total: number; done: number; ok: number; wrong: number };
   onSettings?: () => void;
   settingsLabel?: string;
+  /** Thay biểu tượng & chữ mặc định ("Tuỳ chọn") của nút góc phải, ví dụ huy hiệu bang + "Đổi bang" */
+  settingsIcon?: ReactNode;
+  settingsText?: string;
 }) {
   const L = useL();
   const pct = summary.total ? Math.round((summary.ok / summary.total) * 100) : 0;
@@ -126,8 +131,8 @@ export function HeroCard({
               backgroundColor: pressed ? C.card2 : C.card,
             })}
           >
-            <SymbolView name="slider.horizontal.3" size={14} tintColor={C.text} weight="semibold" />
-            <Text style={{ color: C.text, fontWeight: "600", fontSize: 13 }}>{L("Tuỳ chọn", "Optionen")}</Text>
+            {settingsIcon ?? <SymbolView name="slider.horizontal.3" size={14} tintColor={C.text} weight="semibold" />}
+            <Text style={{ color: C.text, fontWeight: "600", fontSize: 13 }}>{settingsText ?? L("Tuỳ chọn", "Optionen")}</Text>
           </Pressable>
         )
       }

@@ -5,7 +5,7 @@ import { router, useFocusEffect, type Href } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { summarize } from "@shared/quiz/types";
 import { Text } from "@/components/Text";
-import { BigTile, HeroCard, IconButton, IconRow, MenuRow, ProgressBar, QuizTabScreen, TONES, openRun } from "@/components/quiz/QuizParts";
+import { BigTile, HeroCard, IconButton, IconRow, ProgressBar, QuizTabScreen, TONES, openRun } from "@/components/quiz/QuizParts";
 import { useAuth } from "@/lib/auth";
 import { EXAM, EXAM_TOTAL, generalIds, getSet, getState, stateIds } from "@/lib/quiz/lid";
 import { syncQuiz, useModule, usePrefs } from "@/lib/quiz/store";
@@ -62,6 +62,16 @@ export default function LidTab() {
         title="Leben in Deutschland"
         subtitle={L(`Bang: ${st.name} · ${pool.length} câu`, `Bundesland: ${st.name} · ${pool.length} Fragen`)}
         summary={all}
+        onSettings={() => router.push({ pathname: "/quiz/settings", params: { module: "lid" } })}
+        settingsLabel={L("Đổi bang và tuỳ chọn", "Bundesland und Optionen ändern")}
+        settingsText={L("Đổi bang", "Land ändern")}
+        settingsIcon={
+          WAPPEN[st.code] ? (
+            <Image source={WAPPEN[st.code]} style={{ width: 16, height: 18 }} contentFit="contain" />
+          ) : (
+            <SymbolView name="mappin.and.ellipse" size={14} tintColor={C.text} weight="semibold" />
+          )
+        }
       />
 
       {!stateChosen && (
@@ -104,9 +114,6 @@ export default function LidTab() {
             backgroundColor: pressed ? C.card2 : sec.secSoft,
           })}
         >
-          {WAPPEN[st.code] && (
-            <Image source={WAPPEN[st.code]} style={{ width: 34, height: 38 }} contentFit="contain" />
-          )}
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={{ color: C.text, fontSize: 15, fontWeight: "800" }}>
               {st.name} · {L("10 câu bang", "10 Landesfragen")}
@@ -151,8 +158,6 @@ export default function LidTab() {
         <IconButton icon="star.fill" tone={tone.marked} label={L("Đánh dấu", "Markiert")} count={marked} onPress={() => openRun("lid", "ueben", "marked")} />
         <IconButton icon="chart.bar.fill" tone={tone.stats} label={L("Thống kê", "Statistik")} count={mod.exams.length + mod.remote.length} onPress={() => router.push({ pathname: "/quiz/stats", params: { module: "lid" } })} />
       </IconRow>
-      <MenuRow icon="shuffle" tone={tone.all} title={L("Luyện tất cả 310 câu", "Alle 310 Fragen üben")} subtitle={L("300 câu chung + 10 câu của bang, nhớ vị trí", "Allgemein + Bundesland, mit Merkposition")} onPress={() => openRun("lid", "ueben", "hoc")} />
-      <MenuRow icon="doc.plaintext" tone={tone.doc} title={L("Đọc nhanh 300 câu chung", "300 Fragen lesen")} subtitle={L("Hiện sẵn đáp án đúng và giải thích", "Mit markierten Lösungen & Erklärung")} onPress={() => openRun("lid", "lesen", "tat-ca")} />
     </QuizTabScreen>
   );
 }
