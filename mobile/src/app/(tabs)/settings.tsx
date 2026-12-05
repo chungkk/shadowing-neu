@@ -19,12 +19,14 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Segmented, styles } from "@/components/ui";
 import { AuthForm } from "@/components/AuthForm";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
+import { ExpIcon } from "@/components/Points";
 import { ICON, Row, Section } from "@/components/SettingsList";
 import { api, API_URL, type Stats, type User } from "@/lib/api";
 import { BrandBar } from "@/components/Brand";
 import { useSwitchTheme } from "@/components/ThemeRoot";
 import { useAuth } from "@/lib/auth";
 import { useDueCount } from "@/lib/due";
+import { usePoints } from "@/lib/points";
 import { openLegal } from "@/lib/legal";
 import { C, STICKER, useScheme, useThemePref } from "@/lib/theme";
 import { LANGS, useI18n } from "@/lib/i18n";
@@ -75,9 +77,10 @@ function Tile({
   );
 }
 
-/** Thẻ hồ sơ: ảnh · tên · email (chạm → Tài khoản) + số liệu học tập (chạm → Thống kê) */
+/** Thẻ hồ sơ: ảnh · tên · email · Exp (chạm → Tài khoản) + số liệu học tập (chạm → Thống kê) */
 function ProfileCard({ user }: { user: User }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const exp = usePoints(user.id); // tổng Exp, thanh trên cùng đã tải
   const [stats, setStats] = useState<Pick<Stats, "streak" | "dueToday" | "mastery"> | null>(null);
 
   // Số từ đã lưu + chuỗi ngày / mục đến hạn: tải lại mỗi lần mở tab
@@ -112,6 +115,14 @@ function ProfileCard({ user }: { user: User }) {
           <Text style={{ color: C.muted, fontSize: 14 }} numberOfLines={1}>
             {user.email}
           </Text>
+          {exp !== null && (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 }}>
+              <ExpIcon size={16} />
+              <Text style={{ color: C.gem, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+                {exp.toLocaleString(lang === "de" ? "de-DE" : "vi-VN")} Exp
+              </Text>
+            </View>
+          )}
           <Text style={{ color: C.accentText, fontSize: 13, fontWeight: "600", marginTop: 2 }}>{t("acc.manage")}</Text>
         </View>
         <SymbolView name="chevron.right" size={13} tintColor={C.muted} weight="semibold" />

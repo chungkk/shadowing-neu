@@ -310,12 +310,13 @@ export function QuizRunner({
       options={{
         title: run.title,
         headerRight: () => (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
             {mode === "exam" && examStarted && !submitted && exam && (
               <Timer minutes={exam.minutes} startedAt={startedAt} onEnd={submit} />
             )}
             <HeaderIcon
-              icon={showTr ? "character.bubble.fill" : "character.bubble"}
+              icon="translate"
+              tint={showTr ? C.accentText : undefined}
               label={showTr ? L("Ẩn bản dịch", "Übersetzung ausblenden") : L("Hiện bản dịch", "Übersetzung einblenden")}
               onPress={() => setPrefs(isExam ? { trExam: !showTr } : { trLearn: !showTr })}
             />
@@ -813,10 +814,17 @@ const chipBtn = () => ({
   backgroundColor: C.card,
 });
 
+/** Nút icon trên thanh tiêu đề: icon đơn sắc cùng cỡ trong ô 34×34, bật thì đổi màu (dịch: xanh, đánh dấu: vàng) */
 function HeaderIcon({ icon, label, onPress, tint }: { icon: SFSymbol; label: string; onPress: () => void; tint?: string }) {
   return (
-    <Pressable onPress={onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel={label}>
-      <SymbolView name={icon} size={22} tintColor={tint ?? C.link} />
+    <Pressable
+      onPress={onPress}
+      hitSlop={4}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => ({ width: 34, height: 34, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
+    >
+      <SymbolView name={icon} size={19} tintColor={tint ?? C.text} weight="medium" />
     </Pressable>
   );
 }

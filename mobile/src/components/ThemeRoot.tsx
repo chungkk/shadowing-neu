@@ -1,10 +1,8 @@
 import { Image } from "expo-image";
 import { SymbolView } from "expo-symbols";
 import { createContext, Fragment, use, useEffect, useState, type ReactNode } from "react";
-import { Animated, Easing, Pressable, StyleSheet } from "react-native";
-import { haptic } from "@/lib/haptics";
-import { useI18n } from "@/lib/i18n";
-import { C, PALETTE, getScheme, setThemePref, useScheme, type Scheme, type ThemePref } from "@/lib/theme";
+import { Animated, Easing, StyleSheet } from "react-native";
+import { PALETTE, getScheme, setThemePref, useScheme, type Scheme, type ThemePref } from "@/lib/theme";
 import { useReduceMotion } from "./Points";
 
 const SwitchCtx = createContext<(next: ThemePref) => void>(setThemePref);
@@ -92,48 +90,5 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
       <Fragment key={scheme}>{children}</Fragment>
       {veil && <Veil key={veil.id} next={veil.next} onCovered={() => setThemePref(veil.next)} onDone={() => setVeil(null)} />}
     </SwitchCtx>
-  );
-}
-
-/** Nút tròn sáng / tối ở thanh trên cùng, như web */
-export function ThemeToggle({ onBand = false }: { onBand?: boolean } = {}) {
-  const { t } = useI18n();
-  const scheme = useScheme();
-  const switchTo = useSwitchTheme();
-  const dark = scheme === "dark";
-  const label = t(dark ? "theme.toLight" : "theme.toDark");
-  return (
-    <Pressable
-      onPress={() => {
-        haptic.select();
-        switchTo(dark ? "light" : "dark");
-      }}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      hitSlop={4}
-      style={({ pressed }) => ({
-        width: onBand ? 38 : 40,
-        height: onBand ? 38 : 40,
-        borderRadius: onBand ? 10 : 12,
-        borderWidth: 1,
-        borderColor: onBand ? "rgba(255,255,255,0.2)" : C.border,
-        backgroundColor: onBand
-          ? pressed
-            ? "rgba(255,255,255,0.18)"
-            : "rgba(255,255,255,0.1)"
-          : pressed
-            ? C.card2
-            : C.card,
-        alignItems: "center",
-        justifyContent: "center",
-        transform: [{ scale: pressed ? 0.97 : 1 }],
-      })}
-    >
-      <SymbolView
-        name={dark ? "sun.max.fill" : "moon.fill"}
-        size={onBand ? 18 : 19}
-        tintColor={onBand ? (dark ? "#fcd34d" : "#ffffff") : dark ? C.gold : C.text}
-      />
-    </Pressable>
   );
 }

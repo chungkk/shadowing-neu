@@ -8,7 +8,6 @@ import { BAND, C, type BandZone } from "@/lib/theme";
 import { PointsBadge } from "./Points";
 import { NotificationBell } from "./NotificationBell";
 import { DISPLAY, Text } from "./Text";
-import { ThemeToggle } from "./ThemeRoot";
 
 /** Chữ "HalloVN" như logo web: trên dải xanh (.on-band) là chữ trắng + "VN" màu vạch nhấn khu vực */
 export function Wordmark({ size = 20, onBand = false, accentColor }: { size?: number; onBand?: boolean; accentColor?: string }) {
@@ -25,7 +24,7 @@ export function Wordmark({ size = 20, onBand = false, accentColor }: { size?: nu
   );
 }
 
-/** Thanh trên cùng các tab (.site-header.on-band): dải màu khu vực + linh vật + HalloVN · Exp · chuông · sáng/tối */
+/** Thanh trên cùng các tab (.site-header.on-band): dải màu khu vực + linh vật + HalloVN · Exp · chuông */
 export function BrandBar({ zone = "default" }: { zone?: BandZone }) {
   const { top } = useSafeAreaInsets();
   const [focused, setFocused] = useState(false);
@@ -46,7 +45,6 @@ export function BrandBar({ zone = "default" }: { zone?: BandZone }) {
         </View>
         <PointsBadge onBand />
         <NotificationBell onBand accentColor={b.accent} />
-        <ThemeToggle onBand />
       </View>
     </View>
   );
