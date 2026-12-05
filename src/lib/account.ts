@@ -1,8 +1,7 @@
 import "server-only";
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import { envAdminEmail, hashPassword, MAX_PASSWORD_LEN, sign, verifyPassword, type User } from "./auth";
+import { AuthBusyError, envAdminEmail, hashPassword, MAX_PASSWORD_LEN, signPurpose, verifyPassword, type User } from "./auth";
 import {
-  bumpEmailCodeAttempts,
   appleRefreshTokens,
   createUser,
   deleteEmailCode,
@@ -25,6 +24,7 @@ import {
   setUserPassword,
   updateUserName,
   updateVocabMeaning,
+  verifyAndStepEmailCode,
   type StarredSentence,
   type VocabItem,
 } from "./db";
@@ -158,16 +158,13 @@ async function issueCode(
   return null;
 }
 
-/** Kiểm tra mã người dùng nhập. Trả về lỗi hoặc null */
-function verifyCode(key: string, code: string): string | null {
-  const rec = getEmailCode(key);
-  if (!rec || rec.expiresAt < Date.now()) return "Mã xác nhận đã hết hạn. Hãy gửi mã mới.";
-  if (rec.attempts >= MAX_TRIES) return "Nhập sai quá nhiều lần. Hãy gửi mã mới.";
-  const ok = /^\d{6}$/.test(code) && timingSafeEqual(hashCode(key, code), Buffer.from(rec.codeHash, "hex"));
-  if (!ok) {
-    bumpEmailCodeAttempts(key);
-    return "Mã xác nhận không đúng";
-  }
+/** Kiểm tra mã người dùng nhập (nguyên tử trong SQLite BEGIN IMMEDIATE). Trả về lỗi hoặc null */
+function verifyCode(key: string, code: string, consume = false): string | null {
+  const candidate = /^\d{6}$/.test(code) ? hashCode(key, code) : randomBytes(32);
+  const status = verifyAndStepEmailCode(key, candidate, MAX_TRIES, consume);
+  if (status === "expired") return "Mã xác nhận đã hết hạn. Hãy gửi mã mới.";
+  if (status === "locked") return "Nhập sai quá nhiều lần. Hãy gửi mã mới.";
+  if (status === "wrong") return "Mã xác nhận không đúng";
   return null;
 }
 
@@ -177,7 +174,7 @@ const SIGNUP_TOKEN_TTL = 20 * 60 * 1000; // 20 phút sau khi xác minh mã 6 s�
 
 function createSignupToken(email: string): string {
   const exp = Date.now() + SIGNUP_TOKEN_TTL;
-  return `${exp}.${sign(`signup:${email}:${exp}`)}`;
+  return `${exp}.${signPurpose("signup", `signup:${email}:${exp}`)}`;
 }
 
 function checkSignupToken(email: string, token: string): boolean {
@@ -186,7 +183,7 @@ function checkSignupToken(email: string, token: string): boolean {
   const exp = Number(token.slice(0, dot));
   const sig = token.slice(dot + 1);
   if (!Number.isFinite(exp) || exp < Date.now() || !sig) return false;
-  const expected = Buffer.from(sign(`signup:${email}:${exp}`));
+  const expected = Buffer.from(signPurpose("signup", `signup:${email}:${exp}`));
   const actual = Buffer.from(sig);
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
@@ -264,13 +261,20 @@ export async function registerUser(
   if (token) {
     if (!checkSignupToken(email, token)) return "Phiên xác nhận đã hết hạn. Hãy nhập lại email.";
   } else if (input.code?.trim()) {
-    const codeError = verifyCode(email, input.code.trim());
+    const codeError = verifyCode(email, input.code.trim(), true);
     if (codeError) return codeError;
   } else {
     return "Phiên xác nhận đã hết hạn. Hãy nhập lại email.";
   }
+  let passwordHash: string;
   try {
-    const id = createUser({ email, name, passwordHash: await hashPassword(input.password), role: "user", lang: input.lang });
+    passwordHash = await hashPassword(input.password);
+  } catch (e) {
+    if (e instanceof AuthBusyError) return e.message;
+    throw e;
+  }
+  try {
+    const id = createUser({ email, name, passwordHash, role: "user", lang: input.lang });
     deleteEmailCode(email);
     return id;
   } catch {
@@ -296,7 +300,12 @@ export async function sendEmailChangeCode(user: User, input: { email: string; pa
   const checked = checkNewEmail(user, input.email);
   if ("error" in checked) return checked.error;
   const u = getUserWithHash({ id: user.id });
-  if (!u || (u.hasPassword && !(await verifyPassword(input.password, u.passwordHash)))) return "Mật khẩu không đúng";
+  try {
+    if (!u || (u.hasPassword && !(await verifyPassword(input.password, u.passwordHash)))) return "Mật khẩu không đúng";
+  } catch (e) {
+    if (e instanceof AuthBusyError) return e.message;
+    throw e;
+  }
   const key = changeKey(user.id, checked.email);
   const wait = resendWait(key);
   if (wait > 0) return `Chờ ${wait} giây rồi gửi lại mã`;
@@ -310,14 +319,13 @@ export function confirmEmailChange(user: User, input: { email: string; code: str
   const checked = checkNewEmail(user, input.email);
   if ("error" in checked) return checked.error;
   const key = changeKey(user.id, checked.email);
-  const codeError = verifyCode(key, input.code.trim());
+  const codeError = verifyCode(key, input.code.trim(), true);
   if (codeError) return codeError;
   try {
     setVerifiedEmail(user.id, checked.email);
   } catch {
     return "Email này đã được dùng"; // vừa có người đăng ký cùng lúc
   }
-  deleteEmailCode(key);
   notifyEmailChanged(user, checked.email);
   return null;
 }
@@ -360,21 +368,28 @@ export async function sendPasswordReset(input: { email: string; lang?: string | 
 /** Đặt mật khẩu mới bằng mã đã gửi. Trả về id người dùng (để đăng nhập luôn) hoặc lỗi */
 export async function resetPasswordWithCode(input: { email: string; code: string; password: string }): Promise<number | string> {
   const email = input.email.trim().toLowerCase();
+  if (!allow(`reset-verify:ip:${await clientIp()}`, 30, LOCK_WINDOW)) return TOO_MANY_TRIES;
   if (input.password.length < 8) return "Mật khẩu mới cần ít nhất 8 ký tự";
   if (input.password.length > MAX_PASSWORD_LEN) return `Mật khẩu tối đa ${MAX_PASSWORD_LEN} ký tự`;
   const key = resetKey(email);
-  const codeError = verifyCode(key, input.code.trim());
+  const codeError = verifyCode(key, input.code.trim(), true);
   if (codeError) return codeError;
   const user = getUserWithHash({ email });
   if (!user || email === envAdminEmail()) return "Mã xác nhận không đúng";
-  setUserPassword(user.id, await hashPassword(input.password)); // mọi phiên cũ trên các thiết bị hết hiệu lực
+  let passwordHash: string;
+  try {
+    passwordHash = await hashPassword(input.password);
+  } catch (e) {
+    if (e instanceof AuthBusyError) return e.message;
+    throw e;
+  }
+  setUserPassword(user.id, passwordHash); // mọi phiên cũ trên các thiết bị hết hiệu lực
   notifyPasswordChanged(user);
   // Vừa chứng minh sở hữu email: Google / Apple liên kết từ trước khi email được xác minh có thể là của người khác
   if (!user.emailVerified) {
     await dropOAuthLinks(user.id);
     markEmailVerified(user.id);
   }
-  deleteEmailCode(key);
   return user.id;
 }
 

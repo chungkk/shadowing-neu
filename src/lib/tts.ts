@@ -1,5 +1,5 @@
 import "server-only";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { TTS_DIR } from "./db";
@@ -96,7 +96,16 @@ const fileFor = (text: string) =>
   path.join(TTS_DIR, createHash("sha1").update(`${provider}|${MODEL}|${VOICE}|${text}`).digest("hex") + ".mp3");
 
 /** Đã có file sẵn (đọc lại không tốn tiền API → không tính vào giới hạn lượt) */
-export const hasSpeech = (text: string) => fs.existsSync(fileFor(text));
+export async function hasSpeech(text: string): Promise<boolean> {
+  const file = fileFor(text);
+  if (pending.has(file)) return true;
+  try {
+    await fs.promises.access(file);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Thư mục mp3 nằm chung volume với DB — đầy đĩa thì SQLite không ghi được → giới hạn dung lượng
@@ -104,22 +113,33 @@ export const hasSpeech = (text: string) => fs.existsSync(fileFor(text));
  */
 const CACHE_MAX_BYTES = (Number(process.env.TTS_CACHE_MB) || 2000) * 1024 * 1024;
 let writes = 0;
-function pruneCache() {
+let pruning = false;
+async function pruneCache() {
+  if (pruning) return;
+  pruning = true;
   try {
-    const files = fs.readdirSync(TTS_DIR).flatMap((name) => {
-      if (!name.endsWith(".mp3")) return [];
-      const st = fs.statSync(path.join(TTS_DIR, name));
-      return [{ name, size: st.size, used: Math.max(st.atimeMs, st.mtimeMs) }];
-    });
-    let total = files.reduce((n, f) => n + f.size, 0);
+    const names = await fs.promises.readdir(TTS_DIR);
+    const files: { name: string; size: number; used: number }[] = [];
+    let total = 0;
+    for (const name of names) {
+      if (!name.endsWith(".mp3")) continue;
+      try {
+        const st = await fs.promises.stat(path.join(TTS_DIR, name));
+        const used = Math.max(st.atimeMs, st.mtimeMs);
+        files.push({ name, size: st.size, used });
+        total += st.size;
+      } catch {}
+    }
     if (total <= CACHE_MAX_BYTES) return;
     for (const f of files.sort((a, b) => a.used - b.used)) {
       if (total <= CACHE_MAX_BYTES * 0.8) break;
-      fs.rmSync(path.join(TTS_DIR, f.name), { force: true });
+      await fs.promises.rm(path.join(TTS_DIR, f.name), { force: true }).catch(() => {});
       total -= f.size;
     }
   } catch (e) {
     console.error("Dọn cache TTS lỗi:", e);
+  } finally {
+    pruning = false;
   }
 }
 
@@ -130,15 +150,21 @@ const pending = new Map<string, Promise<Buffer>>();
 export async function germanSpeech(text: string): Promise<Buffer> {
   const file = fileFor(text);
   try {
-    return fs.readFileSync(file);
+    return await fs.promises.readFile(file);
   } catch {}
   let job = pending.get(file);
   if (!job) {
     job = synthesize(text)
-      .then((audio) => {
-        fs.mkdirSync(TTS_DIR, { recursive: true });
-        fs.writeFileSync(file, audio);
-        if (++writes % 100 === 0) pruneCache(); // thỉnh thoảng kiểm tra dung lượng (không phải mỗi lần ghi)
+      .then(async (audio) => {
+        await fs.promises.mkdir(TTS_DIR, { recursive: true });
+        const tmp = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
+        try {
+          await fs.promises.writeFile(tmp, audio);
+          await fs.promises.rename(tmp, file);
+        } catch {
+          await fs.promises.rm(tmp, { force: true }).catch(() => {});
+        }
+        if (++writes % 100 === 0) void pruneCache(); // thỉnh thoảng kiểm tra dung lượng (chạy nền, không chặn request)
         return audio;
       })
       .finally(() => pending.delete(file));

@@ -100,6 +100,7 @@ chrome.runtime.onConnect.addListener((port) => {
 
       const res = await fetch(endpoint, {
         method: "POST",
+        credentials: "omit",
         headers: authHeaders(authToken, {
           "Content-Type": "application/json",
           Accept: "application/x-ndjson",
@@ -209,6 +210,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             for (let attempt = 0; attempt < 2; attempt++) {
               try {
                 res = await fetch(url, {
+                  credentials: "omit",
                   headers: authHeaders(authToken),
                   signal: AbortSignal.timeout(TTS_FETCH_TIMEOUT_MS),
                 });
@@ -236,6 +238,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           qs.set("p", "1");
           qs.set("promote", "1");
           void fetch(`${settings.apiBase}/api/v1/dub/tts?${qs.toString()}`, {
+            credentials: "omit",
             headers: authHeaders(authToken),
             signal: AbortSignal.timeout(4000),
           }).catch(() => {});
@@ -265,6 +268,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const lang = msg.lang === "de" || msg.lang === "en" ? msg.lang : "";
         if (lang) qs.set("l", lang);
         await fetch(`${settings.apiBase}/api/v1/dub/tts?${qs.toString()}`, {
+          credentials: "omit",
           headers: authHeaders(authToken),
           signal: AbortSignal.timeout(4000),
         }).catch(() => {});
@@ -286,6 +290,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         const { settings } = await getConfig();
         const res = await fetch(`${settings.apiBase}/api/v1/auth/login`, {
           method: "POST",
+          credentials: "omit",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email: msg.email, password: msg.password }),
         });
@@ -317,7 +322,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       sendResponse({
         ok: true,
         settings: cfg.settings,
-        authUser: cfg.authUser,
+        authUser: sender?.tab ? null : cfg.authUser,
         signedIn: Boolean(cfg.authToken),
       }),
     );

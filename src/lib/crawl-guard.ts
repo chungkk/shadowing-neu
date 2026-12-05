@@ -1,5 +1,6 @@
 import { lookup, reverse } from "node:dns/promises";
 import { NextResponse, type NextRequest } from "next/server";
+import { BoundedWindowCounter, evictBoundedMap, extractClientIp } from "./security-core";
 
 /**
  * Chống crawl bộ câu hỏi trên web (tab Lái xe, Leben in Deutschland) — chạy trong proxy.ts.
@@ -127,26 +128,16 @@ const SHEET_RE = /^\/lai-xe\/de-mau\/(\d+)\/?$/;
 const SHEET_MAX = 5;
 const SHEET_WINDOW_MS = 3_600_000;
 const sheets = new Map<string, { ids: Set<string>; resetAt: number }>();
+const sheetsPruneState = { lastPrune: 0 };
 
-type Entry = { count: number; resetAt: number };
-const hits = new Map<string, Entry>();
-
-function hit(key: string, windowMs: number, now: number): Entry {
-  if (hits.size > 20_000) for (const [k, e] of hits) if (now > e.resetAt) hits.delete(k);
-  let e = hits.get(key);
-  if (!e || now > e.resetAt) hits.set(key, (e = { count: 0, resetAt: now + windowMs }));
-  e.count++;
-  return e;
-}
+const hits = new BoundedWindowCounter(50_000);
 
 /**
  * IP thật của người gửi — như lib/rate-limit.ts: proxy của Coolify (Traefik) thêm IP nó thấy vào CUỐI X-Forwarded-For,
- * phần đầu do trình duyệt / scraper tự gửi (đổi mỗi request là vượt mọi giới hạn) → đếm từ cuối theo TRUSTED_PROXY_HOPS.
+ * phần đầu do trình duyệt / scraper tự gửi (đổi mỗi request là vượt mọi giới hạn) → đếm từ cuối theo TRUSTED_PROXY_HOPS và gom IPv6 /64.
  */
 export function clientIp(req: Request): string {
-  const ips = req.headers.get("x-forwarded-for")?.split(",").map((s) => s.trim()).filter(Boolean) ?? [];
-  const hops = Number(process.env.TRUSTED_PROXY_HOPS) || 1;
-  return ips[Math.max(0, ips.length - hops)] || req.headers.get("x-real-ip") || "unknown";
+  return extractClientIp(req.headers.get("x-forwarded-for"), req.headers.get("x-real-ip"), "unknown");
 }
 
 // Bot tìm kiếm được miễn giới hạn tần suất: UA → tên miền mà reverse DNS của IP phải thuộc về
@@ -157,6 +148,7 @@ const SEARCH_BOTS: { ua: RegExp; hosts: RegExp }[] = [
   { ua: /applebot(?!-extended)/, hosts: /\.applebot\.apple\.com$/ },
 ];
 const verified = new Map<string, { ok: boolean; exp: number }>();
+const verifiedPruneState = { lastPrune: 0 };
 const VERIFY_TTL_MS = 24 * 3600_000;
 
 /** Bot tìm kiếm thật? (reverse DNS + forward DNS, nhớ kết quả 1 ngày; lỗi DNS / quá 1,5 giây → coi như không phải) */
@@ -176,7 +168,7 @@ async function isVerifiedSearchBot(ua: string, ip: string): Promise<boolean> {
       ok = addrs.some((a) => a.address === ip);
     }
   } catch {}
-  if (verified.size > 5000) verified.clear();
+  evictBoundedMap(verified, 10_000, (v, t) => v.exp <= t, verifiedPruneState, 10_000, now);
   verified.set(ip, { ok, exp: now + VERIFY_TTL_MS });
   return ok;
 }
@@ -203,7 +195,7 @@ export async function crawlGuard(req: NextRequest): Promise<NextResponse | null>
 
   const sheet = SHEET_RE.exec(pathname)?.[1];
   if (sheet) {
-    if (sheets.size > 20_000) for (const [k, e] of sheets) if (now > e.resetAt) sheets.delete(k);
+    evictBoundedMap(sheets, 20_000, (v, t) => t > v.resetAt, sheetsPruneState, 10_000, now);
     let e = sheets.get(ip);
     if (!e || now > e.resetAt) sheets.set(ip, (e = { ids: new Set(), resetAt: now + SHEET_WINDOW_MS }));
     if (!e.ids.has(sheet)) {
@@ -220,8 +212,9 @@ export async function crawlGuard(req: NextRequest): Promise<NextResponse | null>
   const clientNav = req.headers.has("next-url"); // chuyển trang / prefetch từ trong app
   const bucket = clientNav ? "nav" : "doc";
   for (const l of LIMITS) {
-    const e = hit(`${bucket}:${l.name}:${ip}`, l.windowMs, now);
-    if (e.count > l.max * (clientNav ? CLIENT_NAV_FACTOR : 1)) {
+    const limit = l.max * (clientNav ? CLIENT_NAV_FACTOR : 1);
+    const e = hits.hit(`${bucket}:${l.name}:${ip}`, limit, l.windowMs, now);
+    if (!e.allowed) {
       const wait = Math.max(1, Math.ceil((e.resetAt - now) / 1000));
       const when = wait < 120 ? `${wait} giây` : wait < 7200 ? `${Math.ceil(wait / 60)} phút` : `${Math.ceil(wait / 3600)} giờ`;
       return page(429, "Bạn mở trang quá nhanh", `Để chống sao chép bộ đề tự động, mỗi người chỉ được mở một số trang nhất định. Thử lại sau khoảng ${when}.`, {

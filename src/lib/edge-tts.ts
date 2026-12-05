@@ -141,6 +141,17 @@ export function hasEdgeDubSpeech(voiceId: EdgeVoiceId, speed: number, text: stri
   return memCache.has(file) || fs.existsSync(file);
 }
 
+export async function hasEdgeDubSpeechAsync(voiceId: EdgeVoiceId, speed: number, text: string): Promise<boolean> {
+  const file = cacheFileFor(voiceId, normalizeEdgeSpeed(speed), text.replace(/\s+/g, " ").trim());
+  if (memCache.has(file)) return true;
+  try {
+    await fs.promises.access(file);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function isEdgeDubPending(voiceId: EdgeVoiceId, speed: number, text: string): boolean {
   const file = cacheFileFor(voiceId, normalizeEdgeSpeed(speed), text.replace(/\s+/g, " ").trim());
   return pending.has(file);

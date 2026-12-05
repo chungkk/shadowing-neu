@@ -1,10 +1,10 @@
+import { validEmail } from "@/lib/account";
 import { getCurrentUser, envAdminEmail } from "@/lib/auth";
 import { body, fail, str } from "@/lib/api";
 import { FEEDBACK_KINDS, saveFeedback, type FeedbackKind } from "@/lib/db";
 import { mailConfigured, sendMail } from "@/lib/mail";
 import { allow, clientIp } from "@/lib/rate-limit";
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const HOUR = 60 * 60 * 1000;
 
 const KIND_LABEL: Record<FeedbackKind, string> = { idea: "Góp ý", bug: "Báo lỗi", content: "Nội dung bài học", other: "Khác" };
@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   if (message.length < 5) return fail("Viết thêm một chút để chúng tôi hiểu rõ hơn nhé.");
   if (message.length > 5000) return fail("Nội dung tối đa 5000 ký tự");
   const typed = str(b.email).trim().toLowerCase();
-  if (typed && !EMAIL_RE.test(typed)) return fail("Email không hợp lệ");
+  if (typed && !validEmail(typed)) return fail("Email không hợp lệ");
   const email = user?.email ?? typed;
   const device = str(b.device).slice(0, 200);
 

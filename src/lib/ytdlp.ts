@@ -82,7 +82,7 @@ async function updateCommand(): Promise<[string, string[]] | null> {
   const dir = path.dirname(bin);
   const python = [path.join(dir, "python3"), path.join(dir, "python")].find((p) => existsSync(p));
   if (python && existsSync(path.join(dir, "pip")))
-    return [python, ["-m", "pip", "install", "--no-cache-dir", "--disable-pip-version-check", "--only-binary", ":all:", "-U", "yt-dlp"]];
+    return [python, ["-I", "-m", "pip", "install", "--isolated", "--no-cache-dir", "--disable-pip-version-check", "--only-binary", ":all:", "-U", "yt-dlp"]];
   return null;
 }
 

@@ -17,7 +17,7 @@ export async function GET(req: Request) {
   const text = (new URL(req.url).searchParams.get("text") ?? "").replace(/\s+/g, " ").trim();
   if (!text) return fail("Thiếu câu cần đọc");
   if (text.length > TTS_MAX_CHARS) return fail("Câu quá dài", 413);
-  if (!hasSpeech(text) && !allow(`tts:u:${user.id}`, 300, WINDOW_MS)) return fail("Nghe quá nhiều câu mới, thử lại sau ít phút.", 429);
+  if (!(await hasSpeech(text)) && !allow(`tts:u:${user.id}`, 300, WINDOW_MS)) return fail("Nghe quá nhiều câu mới, thử lại sau ít phút.", 429);
 
   try {
     return new Response(new Uint8Array(await germanSpeech(text)), {

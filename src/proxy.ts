@@ -126,6 +126,34 @@ export async function proxy(request: NextRequest) {
   }
 
   if (pathname.startsWith("/api/fuehrerschein")) return fuehrerscheinGuard(request);
+
+  // Bảo vệ API ghi trạng thái bằng cookie (chống thiếu Origin header khi không dùng Bearer token / token nội bộ)
+  if (
+    pathname.startsWith("/api/") &&
+    request.method !== "GET" &&
+    request.method !== "HEAD" &&
+    request.method !== "OPTIONS" &&
+    request.cookies.has("session") &&
+    !request.headers.has("authorization") &&
+    !request.headers.has("x-auto-post-token") &&
+    !request.headers.get("origin")
+  ) {
+    return NextResponse.json({ error: "Yêu cầu không hợp lệ (thiếu Origin)" }, { status: 403 });
+  }
+
+  // Chặn sớm các trang riêng tư / quản trị khi chưa có cookie phiên (tránh stream vỏ trang HTTP 200 trước khi redirect)
+  if (
+    !request.cookies.has("session") &&
+    (pathname === "/admin" ||
+      pathname.startsWith("/admin/") ||
+      pathname === "/settings" ||
+      pathname.startsWith("/settings/") ||
+      pathname === "/vocab/notebook" ||
+      pathname.startsWith("/vocab/notebook/"))
+  ) {
+    return toLogin(request);
+  }
+
   return (
     (await crawlGuard(request)) ?? lidRoute(request) ?? laixeRoute(request) ?? tiengDucRoute(request) ?? grammarRoute(request) ?? camNangRoute(request) ?? NextResponse.next()
   );

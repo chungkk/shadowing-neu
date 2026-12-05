@@ -1,12 +1,12 @@
 import { getCurrentUser } from "@/lib/auth";
 import {
   EDGE_TTS_MAX_CHARS,
-  hasEdgeDubSpeech,
+  hasEdgeDubSpeechAsync,
   isEdgeVoice,
   normalizeEdgeSpeed,
   synthesizeEdgeDub,
 } from "@/lib/edge-tts";
-import { PiperBusyError, hasPiperDubSpeech, isServerPiperVoice, promotePiperDub, synthesizePiperDub } from "@/lib/piper-tts";
+import { PiperBusyError, hasPiperDubSpeechAsync, isServerPiperVoice, promotePiperDub, synthesizePiperDub } from "@/lib/piper-tts";
 import { toForeignLang } from "@/lib/kokoro-vi/frontend";
 import { allow, clientIp } from "@/lib/rate-limit";
 
@@ -106,8 +106,10 @@ export async function GET(req: Request) {
   }
 
   try {
-    // Cache hit trên đĩa → trả ngay, không tính hạn mức
-    const cachedOnDisk = edgeVoice ? hasEdgeDubSpeech(edgeVoice, speed, text) : hasPiperDubSpeech(piperVoice!, speed, text, lang);
+    // Cache hit trên đĩa → trả ngay, không tính hạn mức (kiểm tra bất đồng bộ để không chặn Event Loop)
+    const cachedOnDisk = edgeVoice
+      ? await hasEdgeDubSpeechAsync(edgeVoice, speed, text)
+      : await hasPiperDubSpeechAsync(piperVoice!, speed, text, lang);
     if (!cachedOnDisk) {
       const user = await getCurrentUser();
       if (user?.role !== "admin") {

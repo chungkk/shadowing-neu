@@ -13,7 +13,7 @@ const YEAR = 365 * 24 * 3600;
 
 export async function setLicenseClass(cls: string) {
   if (!isClassId(cls)) return;
-  (await cookies()).set(CLASS_COOKIE, cls, { maxAge: YEAR, sameSite: "lax", path: "/" });
+  (await cookies()).set(CLASS_COOKIE, cls, { maxAge: YEAR, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/" });
   const user = await getCurrentUser();
   if (user) setQuizPref(user.id, "fuehrerschein", "class", cls);
   refresh();
@@ -22,7 +22,7 @@ export async function setLicenseClass(cls: string) {
 /** Leben in Deutschland: bang đang ở (câu riêng của bang + đề thi thử) */
 export async function setLidState(code: string) {
   if (!getState(code)) return;
-  (await cookies()).set(STATE_COOKIE, code, { maxAge: YEAR, sameSite: "lax", path: "/" });
+  (await cookies()).set(STATE_COOKIE, code, { maxAge: YEAR, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/" });
   const user = await getCurrentUser();
   if (user) setQuizPref(user.id, "lid", "state", code);
   refresh();

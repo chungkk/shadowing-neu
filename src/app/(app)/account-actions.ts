@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { changePassword, destroySession, envAdminEmail, getCurrentUser, logoutEverywhere, requireUser, verifyPassword } from "@/lib/auth";
+import { AuthBusyError, changePassword, destroySession, envAdminEmail, getCurrentUser, logoutEverywhere, requireUser, verifyPassword } from "@/lib/auth";
 import { addWord, aiWordMeaning, confirmEmailChange, editProfile, removeAccount, sendEmailChangeCode } from "@/lib/account";
 import { AVATAR_MAX_BYTES, imageType, removeAvatar, saveAvatar } from "@/lib/avatar";
 import { deleteVocab, getUserWithHash, reviewVocab, updateVocabMeaning } from "@/lib/db";
@@ -63,7 +63,7 @@ export async function uploadAvatar(formData: FormData): Promise<{ error?: string
   if (file.size > AVATAR_MAX_BYTES) return { error: "Ảnh quá lớn (tối đa 1 MB)" };
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (!imageType(bytes)) return { error: "Chỉ nhận ảnh JPEG, PNG hoặc WebP" };
-  saveAvatar(user.id, bytes);
+  await saveAvatar(user.id, bytes);
   refresh();
   return {};
 }
@@ -71,7 +71,7 @@ export async function uploadAvatar(formData: FormData): Promise<{ error?: string
 /** Xoá ảnh đại diện → quay về chữ cái đầu tên */
 export async function deleteAvatar() {
   const user = await requireUser("/settings");
-  removeAvatar(user.id);
+  await removeAvatar(user.id);
   refresh();
 }
 
@@ -81,8 +81,13 @@ export async function deleteAccount(_: FormResult, formData: FormData): Promise<
   if (user.email === envAdminEmail()) return { error: "Không thể xoá tài khoản admin chính." };
   if (!allow(`acct-del:u:${user.id}`, 10, 10 * 60 * 1000)) return { error: "Thử quá nhiều lần, chờ ít phút." };
   const u = getUserWithHash({ id: user.id });
-  if (!u || (u.hasPassword && !(await verifyPassword(String(formData.get("password") ?? ""), u.passwordHash))))
-    return { error: "Mật khẩu không đúng" };
+  try {
+    if (!u || (u.hasPassword && !(await verifyPassword(String(formData.get("password") ?? ""), u.passwordHash))))
+      return { error: "Mật khẩu không đúng" };
+  } catch (e) {
+    if (e instanceof AuthBusyError) return { error: e.message };
+    throw e;
+  }
   await removeAccount(user.id);
   await destroySession();
   redirect("/");

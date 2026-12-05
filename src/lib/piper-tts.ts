@@ -164,6 +164,17 @@ export function hasPiperDubSpeech(voiceId: ServerPiperVoiceId, speed: number, te
   return state.memCache.has(file) || fs.existsSync(file);
 }
 
+export async function hasPiperDubSpeechAsync(voiceId: ServerPiperVoiceId, speed: number, text: string, lang?: ForeignLang): Promise<boolean> {
+  const file = cacheFileFor(voiceId, normalizeEdgeSpeed(speed), text.replace(/\s+/g, " ").trim(), lang);
+  if (state.memCache.has(file)) return true;
+  try {
+    await fs.promises.access(file);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function isPiperDubPending(voiceId: ServerPiperVoiceId, speed: number, text: string, lang?: ForeignLang): boolean {
   const file = cacheFileFor(voiceId, normalizeEdgeSpeed(speed), text.replace(/\s+/g, " ").trim(), lang);
   return state.pending.has(file);

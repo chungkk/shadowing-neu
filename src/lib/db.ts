@@ -1,4 +1,5 @@
 import "server-only";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -43,8 +44,8 @@ export const TTS_DIR = path.join(path.dirname(DB_PATH), "tts");
 function open() {
   mkdirSync(path.dirname(DB_PATH), { recursive: true });
   const db = new DatabaseSync(DB_PATH, { timeout: 5000 }); // chờ tối đa 5s nếu DB đang bị khoá
-  // WAL: đọc không chặn ghi, ghi không fsync mỗi lệnh (NORMAL vẫn an toàn khi app sập, chỉ có thể mất vài giao dịch cuối nếu mất điện)
-  db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;");
+  // WAL: đọc không chặn ghi, ghi không fsync mỗi lệnh; busy_timeout + cache_size ~32MB giúp chịu tải đồng thời cao
+  db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 5000; PRAGMA temp_store = MEMORY; PRAGMA cache_size = -32000;");
   db.exec(`
     CREATE TABLE IF NOT EXISTS lessons (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -136,6 +137,7 @@ function open() {
       pts INTEGER NOT NULL DEFAULT 1 -- điểm trừ mỗi từ lúc xem (lần xem theo luật cũ giữ −1)
     );
     CREATE INDEX IF NOT EXISTS dict_hints_user ON dict_hints (user_id, at);
+    CREATE INDEX IF NOT EXISTS dict_hints_user_source_idx ON dict_hints (user_id, source, idx);
     -- Lịch sử từng lần cộng điểm chính tả (để tính đúng điểm kiếm được trong 1 lượt kể cả câu đã làm dở ở lượt trước)
     CREATE TABLE IF NOT EXISTS dict_point_events (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -364,6 +366,7 @@ function open() {
   // Bài học riêng: người dùng lưu video YouTube tự dán thành bài của riêng mình (luôn ẩn, chỉ chủ bài xem)
   if (!lessonCols.some((c) => c.name === "owner_id")) db.exec("ALTER TABLE lessons ADD COLUMN owner_id INTEGER");
   db.exec("CREATE INDEX IF NOT EXISTS lessons_owner ON lessons (owner_id, video_id)");
+  db.exec("CREATE INDEX IF NOT EXISTS lessons_public ON lessons (published, created_at DESC, id DESC) WHERE owner_id IS NULL");
   // Kênh YouTube của video (để chia thư viện bài theo kênh) — NULL = chưa lấy, lấy dần lúc có người mở danh sách bài
   if (!lessonCols.some((c) => c.name === "channel_title")) {
     db.exec("ALTER TABLE lessons ADD COLUMN channel_title TEXT");
@@ -528,7 +531,18 @@ const toSummary = (r: Row): LessonSummary => ({
   segmentCount: r.segment_count ?? 0,
 });
 
+// Cache danh sách bài của site trong RAM (invalidate ngay khi thêm / sửa / xoá / đổi trạng thái / cập nhật kênh)
+let publishedLessonsCache: LessonSummary[] | null = null;
+let allLessonsCache: LessonSummary[] | null = null;
+
+function invalidateLessonsCache() {
+  publishedLessonsCache = null;
+  allLessonsCache = null;
+}
+
 export function listLessons({ includeDrafts = false } = {}): LessonSummary[] {
+  const cached = includeDrafts ? allLessonsCache : publishedLessonsCache;
+  if (cached) return cached.map((r) => ({ ...r }));
   const rows = conn()
     .prepare(
       `SELECT id, title, slug, video_id, description, level, published, dictation, owner_id, channel_title, channel_url, created_at,
@@ -537,7 +551,10 @@ export function listLessons({ includeDrafts = false } = {}): LessonSummary[] {
        ORDER BY created_at DESC, id DESC`,
     )
     .all() as Row[];
-  return rows.map((r) => ({ ...toSummary(r), ...lessonStats(r.id) }));
+  const list = rows.map((r) => ({ ...toSummary(r), ...lessonStats(r.id) }));
+  if (includeDrafts) allLessonsCache = list;
+  else publishedLessonsCache = list;
+  return list.map((r) => ({ ...r }));
 }
 
 /**
@@ -585,6 +602,7 @@ export function createLesson(l: LessonInput): number {
       "INSERT INTO lessons (title, slug, video_id, description, level, segments, published, dictation) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .run(l.title, uniqueSlug(db, l.slug || l.title, null), l.videoId, l.description, l.level, JSON.stringify(l.segments), l.published ? 1 : 0, l.dictation ? 1 : 0);
+  invalidateLessonsCache();
   return Number(res.lastInsertRowid);
 }
 
@@ -597,10 +615,12 @@ export function updateLesson(id: number, l: LessonInput) {
   ).run(l.videoId, l.videoId, l.title, l.videoId, l.description, l.level, JSON.stringify(l.segments), l.published ? 1 : 0, l.dictation ? 1 : 0, id);
   if (l.slug) db.prepare("UPDATE lessons SET slug = ? WHERE id = ?").run(uniqueSlug(db, l.slug, id), id);
   statsCache.delete(id);
+  invalidateLessonsCache();
 }
 
 export function deleteLesson(id: number) {
   statsCache.delete(id);
+  invalidateLessonsCache();
   conn().prepare("DELETE FROM lessons WHERE id = ?").run(id);
   conn().prepare("DELETE FROM progress WHERE source = ?").run(`/lesson/${id}`);
   conn().prepare("DELETE FROM crazy_reps WHERE source = ?").run(`/lesson/${id}`);
@@ -618,6 +638,7 @@ export function videosMissingChannel(limit: number): string[] {
 /** Ghi kênh YouTube cho mọi bài dùng video này */
 export function setVideoChannel(videoId: string, title: string, url: string) {
   conn().prepare("UPDATE lessons SET channel_title = ?, channel_url = ? WHERE video_id = ?").run(title, url, videoId);
+  invalidateLessonsCache();
 }
 
 // ---- Bài học riêng (người dùng tự tạo từ video YouTube) ----
@@ -1030,6 +1051,50 @@ export function deleteEmailCode(email: string) {
   conn().prepare("DELETE FROM email_codes WHERE email = ?").run(email);
 }
 
+/**
+ * Kiểm tra mã xác nhận email nguyên tử trong BEGIN IMMEDIATE:
+ * - Tự động kiểm tra hạn & số lần thử, tăng attempts khi sai, và xoá mã ngay khi khớp (nếu consumeOnMatch = true)
+ *   để ngăn đua luồng TOCTOU khi gửi nhiều request song song.
+ */
+export function verifyAndStepEmailCode(
+  emailKey: string,
+  candidateHash: Buffer,
+  maxTries: number,
+  consumeOnMatch: boolean,
+  now = Date.now(),
+): "ok" | "expired" | "locked" | "wrong" {
+  const db = conn();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const r = db
+      .prepare("SELECT code_hash, expires_at, attempts FROM email_codes WHERE email = ?")
+      .get(emailKey) as { code_hash: string; expires_at: number; attempts: number } | undefined;
+    if (!r || r.expires_at < now) {
+      db.exec("COMMIT");
+      return "expired";
+    }
+    if (r.attempts >= maxTries) {
+      db.exec("COMMIT");
+      return "locked";
+    }
+    const stored = Buffer.from(r.code_hash, "hex");
+    const ok = stored.length === candidateHash.length && timingSafeEqual(stored, candidateHash);
+    if (!ok) {
+      db.prepare("UPDATE email_codes SET attempts = attempts + 1 WHERE email = ?").run(emailKey);
+      db.exec("COMMIT");
+      return "wrong";
+    }
+    if (consumeOnMatch) {
+      db.prepare("DELETE FROM email_codes WHERE email = ?").run(emailKey);
+    }
+    db.exec("COMMIT");
+    return "ok";
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}
+
 export function listUsers(): User[] {
   return (conn().prepare("SELECT * FROM users ORDER BY created_at DESC, id DESC").all() as UserRow[]).map(toUser);
 }
@@ -1040,7 +1105,7 @@ export function setUserRole(id: number, role: Role) {
 
 export function deleteUser(id: number) {
   const db = conn();
-  db.exec("BEGIN");
+  db.exec("BEGIN IMMEDIATE");
   try {
     deleteOAuthLinks(id);
     conn().prepare("DELETE FROM vocab WHERE user_id = ?").run(id);
@@ -1068,6 +1133,7 @@ export function deleteUser(id: number) {
     db.exec("ROLLBACK");
     throw e;
   }
+  (globalThis as unknown as { __avatarCache?: Map<number, unknown> }).__avatarCache?.delete(id);
   rmSync(path.join(AVATAR_DIR, String(id)), { force: true }); // ảnh đại diện
 }
 
@@ -1456,7 +1522,7 @@ export function deleteVocab(userId: number, id: number): boolean {
 /** Xoá nhiều mục 1 lần (1 giao dịch) → số mục đã xoá */
 export function deleteVocabs(userId: number, ids: number[]): number {
   const db = conn();
-  db.exec("BEGIN");
+  db.exec("BEGIN IMMEDIATE");
   try {
     let n = 0;
     for (const id of ids) if (deleteVocab(userId, id)) n++;
@@ -1524,7 +1590,7 @@ export type DeckNoteInput = {
  */
 export function addDeckWords(userId: number, words: DeckNoteInput[], sourceTitle: string, tested = false): number {
   const db = conn();
-  db.exec("BEGIN");
+  db.exec("BEGIN IMMEDIATE");
   try {
     let added = 0;
     for (const w of words) {
@@ -1561,7 +1627,7 @@ export function deckLearnedAt(userId: number): Map<string, number> {
 export function markDeckLearned(userId: number, deck: string, keys: string[], at = Date.now()) {
   const db = conn();
   const insert = db.prepare("INSERT OR IGNORE INTO deck_learned (user_id, deck, word_key, at) VALUES (?, ?, ?, ?)");
-  db.exec("BEGIN");
+  db.exec("BEGIN IMMEDIATE");
   try {
     for (const key of keys) insert.run(userId, deck, key, at);
     db.exec("COMMIT");
@@ -1592,6 +1658,31 @@ export function setSetting(key: string, value: unknown) {
   conn().prepare("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)").run(key, JSON.stringify(value));
 }
 
+const serverSecrets = new Map<string, string>();
+
+/**
+ * Khoá ngẫu nhiên 256-bit lưu bền vững trong bảng `settings` của SQLite (tạo 1 lần duy nhất cho mỗi mục đích),
+ * giúp tách biệt khoá ký cho các token phụ (vd. signupToken) ngay cả khi server chưa đặt AUTH_SECRET riêng.
+ */
+export function getOrCreateServerSecret(name: string): string {
+  const cached = serverSecrets.get(name);
+  if (cached) return cached;
+  const key = `secret:${name}`;
+  const db = conn();
+  const existing = db.prepare("SELECT value FROM settings WHERE key = ?").get(key) as { value: string } | undefined;
+  if (existing) {
+    const val = JSON.parse(existing.value) as string;
+    serverSecrets.set(name, val);
+    return val;
+  }
+  const fresh = randomBytes(32).toString("hex");
+  db.prepare("INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)").run(key, JSON.stringify(fresh));
+  const row = db.prepare("SELECT value FROM settings WHERE key = ?").get(key) as { value: string };
+  const val = JSON.parse(row.value) as string;
+  serverSecrets.set(name, val);
+  return val;
+}
+
 // ---- Bài đã mở khoá ----
 
 /** Các bài người này đã trả để mở (Exp hoặc lượt chọn) — bài bị ẩn sau đó vẫn học được */
@@ -1614,6 +1705,7 @@ export function lessonUnlockStats(): { pick: number; buy: number; legacy: number
 
 export function setLessonPublished(id: number, published: boolean) {
   conn().prepare("UPDATE lessons SET published = ? WHERE id = ?").run(published ? 1 : 0, id);
+  invalidateLessonsCache();
 }
 
 // ---- Bản dịch câu ----
@@ -1633,7 +1725,7 @@ export function saveTranslations(rows: { key: string; text: string; translation:
     "INSERT OR REPLACE INTO translations (key, text, translation, provider) VALUES (?, ?, ?, ?)",
   );
   const db = conn();
-  db.exec("BEGIN");
+  db.exec("BEGIN IMMEDIATE");
   try {
     for (const r of rows) stmt.run(r.key, r.text, r.translation, r.provider);
     db.exec("COMMIT");
@@ -1792,11 +1884,11 @@ export type LeaderboardEntry = { rank: number; id: number; name: string; total: 
 /** top: những người đứng đầu · me.rank: null = chưa có hạng (điểm ≤ 0) · players: số người có hạng */
 export type Leaderboard = { top: LeaderboardEntry[]; me: { rank: number | null; total: number }; players: number };
 
-/**
- * Bảng xếp hạng theo đúng số điểm trên huy hiệu (getPoints): chỉ người có điểm > 0, bằng điểm thì cùng hạng.
- * Chỉ trả tên + điểm — không có email; ảnh đại diện vẫn chỉ chính chủ / admin xem được (route /avatar).
- */
-export function getLeaderboard(userId: number, limit = 50): Leaderboard {
+const LEADERBOARD_TTL_MS = 15_000;
+let leaderboardCache: { rows: LeaderboardEntry[]; byUser: Map<number, LeaderboardEntry>; exp: number } | null = null;
+
+function readLeaderboardSnapshot(now = Date.now()) {
+  if (leaderboardCache && leaderboardCache.exp > now) return leaderboardCache;
   const rows = conn()
     .prepare(
       `SELECT RANK() OVER (ORDER BY t.total DESC) AS rank, u.id, u.name, t.total FROM (
@@ -1809,8 +1901,40 @@ export function getLeaderboard(userId: number, limit = 50): Leaderboard {
        ORDER BY t.total DESC, u.id`,
     )
     .all() as LeaderboardEntry[];
-  const mine = rows.find((r) => r.id === userId);
-  return { top: rows.slice(0, limit), me: { rank: mine?.rank ?? null, total: mine?.total ?? getPoints(userId).total }, players: rows.length };
+  const byUser = new Map<number, LeaderboardEntry>(rows.map((r) => [r.id, r]));
+  leaderboardCache = { rows, byUser, exp: now + LEADERBOARD_TTL_MS };
+  return leaderboardCache;
+}
+
+/** Tìm hạng tức thì của 1 mức điểm trên mảng giảm dần `rows` (O(log N)) */
+function rankForTotal(rows: LeaderboardEntry[], total: number): number {
+  let lo = 0;
+  let hi = rows.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (rows[mid].total > total) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo + 1;
+}
+
+/**
+ * Bảng xếp hạng theo đúng số điểm trên huy hiệu (getPoints): chỉ người có điểm > 0, bằng điểm thì cùng hạng.
+ * Danh sách top được cache 15 giây trong RAM để tránh quét toàn bảng dưới tải cao; riêng điểm & hạng của user đang xem
+ * luôn đọc tức thì theo index. Chỉ trả tên + điểm — không có email.
+ */
+export function getLeaderboard(userId: number, limit = 50): Leaderboard {
+  const snap = readLeaderboardSnapshot();
+  if (userId <= 0) {
+    return { top: snap.rows.slice(0, limit), me: { rank: null, total: 0 }, players: snap.rows.length };
+  }
+  const myTotal = getPoints(userId).total;
+  const cachedMine = snap.byUser.get(userId);
+  if (myTotal <= 0) {
+    return { top: snap.rows.slice(0, limit), me: { rank: null, total: myTotal }, players: snap.rows.length };
+  }
+  const rank = cachedMine && cachedMine.total === myTotal ? cachedMine.rank : rankForTotal(snap.rows, myTotal);
+  return { top: snap.rows.slice(0, limit), me: { rank, total: myTotal }, players: snap.rows.length };
 }
 
 /** Các câu của 1 bài đã tính đủ điểm */
@@ -2055,7 +2179,7 @@ export function recordQuizAnswers(userId: number, module: QuizModule, answers: {
        correct = correct + excluded.correct, wrong = wrong + excluded.wrong, last_ok = excluded.last_ok, at = excluded.at`,
   );
   const now = Date.now();
-  db.exec("BEGIN");
+  db.exec("BEGIN IMMEDIATE");
   try {
     for (const a of answers) upsert.run(userId, module, a.qid, a.ok ? 1 : 0, a.ok ? 0 : 1, a.ok ? 1 : 0, now);
     db.exec("COMMIT");
@@ -2180,7 +2304,7 @@ export function recordQuizExam(userId: number, module: QuizModule, e: QuizExamIn
     .get(userId, module, answersJson, Date.now() - 6 * 3600_000) as { id: number } | undefined;
   if (dup) return dup.id;
   let id: number;
-  db.exec("BEGIN");
+  db.exec("BEGIN IMMEDIATE");
   try {
     id = Number(
       db

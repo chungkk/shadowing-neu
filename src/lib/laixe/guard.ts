@@ -1,5 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { clientIp } from '@/lib/crawl-guard';
+import { BoundedWindowCounter } from '@/lib/security-core';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
@@ -41,37 +42,12 @@ if (!VALID_APP_KEY && process.env.NODE_ENV === 'production') {
   console.error('[laixe/guard] Thiếu FUEHRERSCHEIN_APP_KEY — app lái xe sẽ bị áp hạn mức của caller không có key');
 }
 
-interface RateLimitEntry {
-  count: number;
-  resetAt: number;
-}
-
-// In-memory sliding window rate limiter
-const rateLimitMap = new Map<string, RateLimitEntry>();
+// In-memory bounded rate limiter (trần 20.000 khoá)
+const rateLimiter = new BoundedWindowCounter(20_000);
 
 function checkRateLimit(key: string, limit: number, windowMs: number): { allowed: boolean; remaining: number; resetAt: number } {
-  const now = Date.now();
-
-  // Lazy cleanup if map grows too large
-  if (rateLimitMap.size > 5000) {
-    for (const [k, entry] of rateLimitMap.entries()) {
-      if (now > entry.resetAt) rateLimitMap.delete(k);
-    }
-  }
-
-  const entry = rateLimitMap.get(key);
-  if (!entry || now > entry.resetAt) {
-    const newEntry = { count: 1, resetAt: now + windowMs };
-    rateLimitMap.set(key, newEntry);
-    return { allowed: true, remaining: limit - 1, resetAt: newEntry.resetAt };
-  }
-
-  if (entry.count >= limit) {
-    return { allowed: false, remaining: 0, resetAt: entry.resetAt };
-  }
-
-  entry.count += 1;
-  return { allowed: true, remaining: limit - entry.count, resetAt: entry.resetAt };
+  const res = rateLimiter.hit(key, limit, windowMs);
+  return { allowed: res.allowed, remaining: res.remaining, resetAt: res.resetAt };
 }
 
 export function fuehrerscheinGuard(request: NextRequest): NextResponse {

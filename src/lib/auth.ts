@@ -1,20 +1,22 @@
 import "server-only";
-import { createHmac, randomBytes, scrypt, timingSafeEqual, type ScryptOptions } from "node:crypto";
-import { promisify } from "node:util";
+import { createHmac, randomBytes, timingSafeEqual, type ScryptOptions } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { bumpSessionVersion, getUserWithHash, setUserPassword, upsertEnvAdmin, type User } from "./db";
+import { bumpSessionVersion, getOrCreateServerSecret, getUserWithHash, setUserPassword, upsertEnvAdmin, type User } from "./db";
 import { notifyPasswordChanged } from "./mail";
 import { allow, clientIp } from "./rate-limit";
+import { AuthBusyError, createScryptGate, derivePurposeKey, evictBoundedMap, isSameOriginCookieAllowed, type ScryptGate } from "./security-core";
 
+export { AuthBusyError };
 export type { User };
 
 const COOKIE = "session";
 const MAX_AGE = 60 * 60 * 24 * 30; // 30 ngày
 const RENEW_BEFORE_MS = 15 * 24 * 60 * 60 * 1000; // cookie web còn dưới 15 ngày → gia hạn
 
-const scryptAsync = promisify(scrypt) as (pw: string, salt: Buffer, len: number, options: ScryptOptions) => Promise<Buffer>;
+const gGate = globalThis as unknown as { __scryptGate?: ScryptGate };
+const scryptGate = (gGate.__scryptGate ??= createScryptGate(Number(process.env.SCRYPT_CONCURRENCY) || 4, 32));
 
 // Hash mới "v2:<salt>:<hash>" (mức OWASP khuyến nghị); hash cũ "<salt>:<hash>" vẫn đọc được.
 // Không băm lại lúc đăng nhập: đổi hash = đổi chữ ký phiên → các thiết bị khác bị đăng xuất
@@ -31,6 +33,21 @@ if (process.env.NODE_ENV === "production" && !process.env.AUTH_SECRET) {
 const secret = () => process.env.AUTH_SECRET || process.env.ADMIN_PASSWORD || "";
 export const sign = (value: string) => createHmac("sha256", secret()).update(value).digest("base64url");
 
+const purposeKeys = new Map<string, { base: string; key: Buffer }>();
+/**
+ * Ký HMAC với khoá dẫn xuất riêng 256-bit (HKDF + salt ngẫu nhiên lưu trong SQLite) theo từng mục đích (vd. "signup").
+ * Đảm bảo token có plaintext dễ đoán không thể dùng để dò offline ADMIN_PASSWORD ngay cả khi chưa đặt AUTH_SECRET riêng.
+ */
+export function signPurpose(purpose: string, value: string): string {
+  const base = secret();
+  let entry = purposeKeys.get(purpose);
+  if (!entry || entry.base !== base) {
+    entry = { base, key: derivePurposeKey(base, getOrCreateServerSecret(purpose), purpose) };
+    purposeKeys.set(purpose, entry);
+  }
+  return createHmac("sha256", entry.key).update(value).digest("base64url");
+}
+
 /** Email admin cố định (biến môi trường), luôn đăng nhập bằng ADMIN_PASSWORD */
 export const envAdminEmail = () => process.env.ADMIN_EMAIL?.trim().toLowerCase() || null;
 
@@ -40,7 +57,7 @@ export const MAX_PASSWORD_LEN = 256;
 
 export async function hashPassword(password: string): Promise<string> {
   const salt = randomBytes(16);
-  const hash = await scryptAsync(password, salt, 64, SCRYPT_V2);
+  const hash = await scryptGate.run(password, salt, 64, SCRYPT_V2);
   return `v2:${salt.toString("hex")}:${hash.toString("hex")}`;
 }
 
@@ -51,7 +68,7 @@ export async function verifyPassword(password: string, stored: string): Promise<
   const [saltHex, hashHex] = v2 ? parts.slice(1) : parts;
   if (!saltHex || !hashHex) return false;
   const expected = Buffer.from(hashHex, "hex");
-  const actual = await scryptAsync(password, Buffer.from(saltHex, "hex"), expected.length, v2 ? SCRYPT_V2 : SCRYPT_V1);
+  const actual = await scryptGate.run(password, Buffer.from(saltHex, "hex"), expected.length, v2 ? SCRYPT_V2 : SCRYPT_V1);
   return timingSafeEqual(expected, actual);
 }
 
@@ -65,8 +82,9 @@ const safeEqual = (a: string, b: string) => {
 // - mỗi IP 30 lần thử / 10 phút, bất kể email nào (chặn thử 1 mật khẩu trên nhiều email, spam băm tốn CPU)
 // - sai 5 lần từ cùng IP → khoá cặp email + IP đó, người khác không khoá được chủ tài khoản đang ở IP khác
 // - sai 50 lần trên 1 email từ mọi IP cộng lại → khoá email đó (dò mật khẩu từ nhiều IP)
-const g = globalThis as unknown as { __loginFailures?: Map<string, { count: number; until: number }> };
+const g = globalThis as unknown as { __loginFailures?: Map<string, { count: number; until: number }>; __loginFailuresPrune?: { lastPrune: number } };
 const failures = (g.__loginFailures ??= new Map());
+const failuresPrune = (g.__loginFailuresPrune ??= { lastPrune: 0 });
 const MAX_IP_TRIES = 30;
 const MAX_PAIR_FAILS = 5;
 const MAX_EMAIL_FAILS = 50;
@@ -91,27 +109,41 @@ export async function authenticate(email: string, password: string): Promise<num
   });
   if (counters.some((c) => c.prev >= c.max)) return "Đăng nhập sai quá nhiều lần. Thử lại sau 10 phút.";
   // Tính lần thử TRƯỚC khi băm (await): gửi song song nhiều request cũng không vượt giới hạn
+  evictBoundedMap(failures, 20_000, (v, t) => v.until <= t, failuresPrune, 10_000, now);
   for (const c of counters) failures.set(c.key, { count: c.prev + 1, until: now + LOCK_MS });
-  if (failures.size > 10_000) for (const [k, v] of failures) if (v.until < now) failures.delete(k);
 
   let userId: number | null = null;
-  if (email === envAdminEmail()) {
-    const expected = process.env.ADMIN_PASSWORD;
-    if (expected && safeEqual(password, expected)) {
-      // Chỉ băm lại khi ADMIN_PASSWORD đổi (băm lại = đổi chữ ký → đăng xuất các thiết bị khác)
-      const u = getUserWithHash({ email });
-      userId =
-        u?.role === "admin" && (await verifyPassword(password, u.passwordHash))
-          ? u.id
-          : upsertEnvAdmin(email, await hashPassword(password));
+  try {
+    if (email === envAdminEmail()) {
+      const expected = process.env.ADMIN_PASSWORD;
+      if (expected && safeEqual(password, expected)) {
+        // Chỉ băm lại khi ADMIN_PASSWORD đổi (băm lại = đổi chữ ký → đăng xuất các thiết bị khác)
+        const u = getUserWithHash({ email });
+        userId =
+          u?.role === "admin" && (await verifyPassword(password, u.passwordHash))
+            ? u.id
+            : upsertEnvAdmin(email, await hashPassword(password));
+      } else {
+        // Băm giả để thời gian phản hồi sai mật khẩu của ADMIN_EMAIL giống tài khoản thường
+        await verifyPassword(password, DUMMY_HASH);
+      }
     } else {
-      // Băm giả để thời gian phản hồi sai mật khẩu của ADMIN_EMAIL giống tài khoản thường
-      await verifyPassword(password, DUMMY_HASH);
+      const u = getUserWithHash({ email });
+      const ok = await verifyPassword(password, u?.hasPassword ? u.passwordHash : DUMMY_HASH);
+      if (u && ok) userId = u.id;
     }
-  } else {
-    const u = getUserWithHash({ email });
-    const ok = await verifyPassword(password, u?.hasPassword ? u.passwordHash : DUMMY_HASH);
-    if (u && ok) userId = u.id;
+  } catch (e) {
+    if (e instanceof AuthBusyError) {
+      // Hoàn lại lượt đếm tạm để người dùng thật không bị khoá oan lúc cao điểm
+      for (const c of counters) {
+        const cur = failures.get(c.key);
+        if (!cur) continue;
+        if (cur.count <= 1) failures.delete(c.key);
+        else failures.set(c.key, { count: cur.count - 1, until: cur.until });
+      }
+      return e.message;
+    }
+    throw e;
   }
 
   if (userId === null) return "Sai email hoặc mật khẩu";
@@ -177,8 +209,21 @@ function userFromToken(token: string): User | null {
 export async function getCurrentUser(): Promise<User | null> {
   await connection(); // chỉ chạy lúc request (dùng Date.now() để kiểm tra hạn)
   if (!secret()) return null;
-  const bearer = (await headers()).get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
-  const token = bearer ?? (await cookies()).get(COOKIE)?.value;
+  const h = await headers();
+  const bearer = h.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
+  if (bearer) return userFromToken(bearer);
+  if (
+    !isSameOriginCookieAllowed({
+      origin: h.get("origin"),
+      host: h.get("host"),
+      forwardedHost: h.get("x-forwarded-host"),
+      secFetchSite: h.get("sec-fetch-site"),
+      secFetchMode: h.get("sec-fetch-mode"),
+    })
+  ) {
+    return null;
+  }
+  const token = (await cookies()).get(COOKIE)?.value;
   return token ? userFromToken(token) : null;
 }
 
@@ -204,11 +249,16 @@ export async function changePassword(user: User, current: string, next: string):
   if (user.email === envAdminEmail()) return "Mật khẩu admin chính lấy từ biến ADMIN_PASSWORD trên server.";
   if (!allow(`pw-change:u:${user.id}`, 10, LOCK_MS)) return "Thử quá nhiều lần, chờ ít phút.";
   const u = getUserWithHash({ id: user.id });
-  // Tài khoản Google / Apple chưa có mật khẩu → đặt mật khẩu lần đầu, không cần mật khẩu cũ
-  if (!u || (u.hasPassword && !(await verifyPassword(current, u.passwordHash)))) return "Mật khẩu hiện tại không đúng";
   if (next.length < 8) return "Mật khẩu mới cần ít nhất 8 ký tự";
   if (next.length > MAX_PASSWORD_LEN) return `Mật khẩu tối đa ${MAX_PASSWORD_LEN} ký tự`;
-  setUserPassword(user.id, await hashPassword(next));
+  try {
+    // Tài khoản Google / Apple chưa có mật khẩu → đặt mật khẩu lần đầu, không cần mật khẩu cũ
+    if (!u || (u.hasPassword && !(await verifyPassword(current, u.passwordHash)))) return "Mật khẩu hiện tại không đúng";
+    setUserPassword(user.id, await hashPassword(next));
+  } catch (e) {
+    if (e instanceof AuthBusyError) return e.message;
+    throw e;
+  }
   await createSession(user.id); // phiên hiện tại ký lại bằng mật khẩu mới, các thiết bị khác bị đăng xuất
   notifyPasswordChanged(user);
   return null;
@@ -221,7 +271,12 @@ export async function changePassword(user: User, current: string, next: string):
 export async function adminSetPassword(userId: number, next: string): Promise<string | null> {
   if (next.length < 8) return "Mật khẩu mới cần ít nhất 8 ký tự";
   if (next.length > MAX_PASSWORD_LEN) return `Mật khẩu tối đa ${MAX_PASSWORD_LEN} ký tự`;
-  setUserPassword(userId, await hashPassword(next));
+  try {
+    setUserPassword(userId, await hashPassword(next));
+  } catch (e) {
+    if (e instanceof AuthBusyError) return e.message;
+    throw e;
+  }
   const target = getUserWithHash({ id: userId });
   if (target) notifyPasswordChanged(target);
   return null;

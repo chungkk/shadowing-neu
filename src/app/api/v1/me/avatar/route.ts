@@ -32,7 +32,7 @@ export async function POST(req: Request) {
   if (file.size > AVATAR_MAX_BYTES) return fail("Ảnh quá lớn (tối đa 1 MB)", 413);
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (!imageType(bytes)) return fail("Chỉ nhận ảnh JPEG, PNG hoặc WebP");
-  saveAvatar(user.id, bytes);
+  await saveAvatar(user.id, bytes);
   return Response.json({ user: publicUser(getUserById(user.id)!) });
 }
 
@@ -40,6 +40,6 @@ export async function POST(req: Request) {
 export async function DELETE() {
   const user = await apiUser();
   if (user instanceof Response) return user;
-  removeAvatar(user.id);
+  await removeAvatar(user.id);
   return Response.json({ user: publicUser(getUserById(user.id)!) });
 }

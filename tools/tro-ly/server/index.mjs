@@ -38,10 +38,15 @@ Cách trả lời:
 
 // ---------- Giới hạn tần suất đơn giản trong bộ nhớ ----------
 const hits = new Map();
+const MAX_HITS_KEYS = 10_000;
 function rateLimited(ip) {
   const now = Date.now();
   const list = (hits.get(ip) ?? []).filter((t) => now - t < 10 * 60 * 1000);
   list.push(now);
+  if (!hits.has(ip) && hits.size >= MAX_HITS_KEYS) {
+    const oldest = hits.keys().next().value;
+    if (oldest !== undefined) hits.delete(oldest);
+  }
   hits.set(ip, list);
   return list.length > RATE_LIMIT;
 }
@@ -105,7 +110,9 @@ async function readJson(req, max = 64 * 1024) {
 }
 
 async function handleChat(req, res) {
-  const ip = (req.headers["x-forwarded-for"]?.split(",")[0] ?? req.socket.remoteAddress ?? "").trim();
+  const hops = Math.max(1, Number(process.env.TRUSTED_PROXY_HOPS) || 1);
+  const forwarded = String(req.headers["x-forwarded-for"] ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const ip = (forwarded[Math.max(0, forwarded.length - hops)] ?? req.socket.remoteAddress ?? "").trim();
   if (rateLimited(ip)) {
     res.writeHead(429, { "Content-Type": "application/json" });
     return res.end(JSON.stringify({ error: "Bạn hỏi hơi nhanh, đợi vài phút rồi thử lại nhé." }));

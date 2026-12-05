@@ -85,6 +85,8 @@ export async function findPhrases(sentences: string[], lang: WordLang): Promise<
 
 const PREWARM_LANGS: WordLang[] = ["vi", "de"]; // ngôn ngữ giao diện của app
 const prewarming = new Set<string>();
+const prewarmDone = new Set<string>();
+const MAX_PREWARM_DONE = 2000;
 
 /**
  * Phân tích sẵn cụm từ cho cả bài ngay khi bài / phụ đề được lưu (chạy nền sau khi trả response) →
@@ -94,15 +96,26 @@ export function prewarmPhrases(segments: Segment[]) {
   const sentences = [...new Set(mergeIntoSentences(segments).map((s) => s.text.trim()))].filter(Boolean);
   if (!sentences.length) return;
   const id = createHash("sha1").update(sentences.join("\n")).digest("hex");
-  if (prewarming.has(id)) return;
+  if (prewarmDone.has(id) || prewarming.has(id)) return;
   prewarming.add(id);
   const run = async () => {
+    let allOk = true;
     try {
       for (const lang of PREWARM_LANGS) {
         for (let i = 0; i < sentences.length; i += BATCH * 2) {
           // 1 lô lỗi (AI quá tải…) thì bỏ qua lô đó — app sẽ hỏi lại khi người học tới câu đó
-          await findPhrases(sentences.slice(i, i + BATCH * 2), lang).catch((e) => console.error("[phrases] prewarm:", (e as Error).message));
+          await findPhrases(sentences.slice(i, i + BATCH * 2), lang).catch((e) => {
+            allOk = false;
+            console.error("[phrases] prewarm:", (e as Error).message);
+          });
         }
+      }
+      if (allOk) {
+        if (prewarmDone.size >= MAX_PREWARM_DONE) {
+          const oldest = prewarmDone.values().next().value;
+          if (oldest !== undefined) prewarmDone.delete(oldest);
+        }
+        prewarmDone.add(id);
       }
     } finally {
       prewarming.delete(id);

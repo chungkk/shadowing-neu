@@ -1,5 +1,6 @@
 import "server-only";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { AVATAR_DIR, setUserAvatar } from "./db";
 
@@ -9,6 +10,20 @@ import { AVATAR_DIR, setUserAvatar } from "./db";
  */
 
 export const AVATAR_MAX_BYTES = 1024 * 1024; // ảnh 400×400 JPEG chỉ ~50 KB
+const MAX_AVATAR_MEM_CACHE = 64;
+
+const ga = globalThis as unknown as { __avatarCache?: Map<number, { bytes: Buffer; type: string }> };
+const avatarCache = (ga.__avatarCache ??= new Map());
+
+function putAvatarCache(userId: number, entry: { bytes: Buffer; type: string }) {
+  if (avatarCache.has(userId)) avatarCache.delete(userId);
+  avatarCache.set(userId, entry);
+  while (avatarCache.size > MAX_AVATAR_MEM_CACHE) {
+    const oldest = avatarCache.keys().next().value;
+    if (oldest !== undefined) avatarCache.delete(oldest);
+    else break;
+  }
+}
 
 /** JPEG / PNG / WebP → kiểu MIME; còn lại → null */
 export function imageType(b: Uint8Array): string | null {
@@ -20,23 +35,43 @@ export function imageType(b: Uint8Array): string | null {
 
 const fileOf = (userId: number) => path.join(AVATAR_DIR, String(userId));
 
-export function saveAvatar(userId: number, bytes: Uint8Array) {
-  mkdirSync(AVATAR_DIR, { recursive: true });
-  writeFileSync(fileOf(userId), bytes);
+export async function saveAvatar(userId: number, bytes: Uint8Array) {
+  await mkdir(AVATAR_DIR, { recursive: true });
+  const target = fileOf(userId);
+  const tmp = `${target}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
+  try {
+    await writeFile(tmp, bytes);
+    await rename(tmp, target);
+  } catch (e) {
+    await rm(tmp, { force: true }).catch(() => {});
+    throw e;
+  }
+  const type = imageType(bytes);
+  if (type) putAvatarCache(userId, { bytes: Buffer.from(bytes), type });
+  else avatarCache.delete(userId);
   setUserAvatar(userId, Date.now());
 }
 
-export function removeAvatar(userId: number) {
-  rmSync(fileOf(userId), { force: true });
+export async function removeAvatar(userId: number) {
+  avatarCache.delete(userId);
+  await rm(fileOf(userId), { force: true });
   setUserAvatar(userId, null);
 }
 
 /** null = chưa có ảnh */
-export function readAvatar(userId: number): { bytes: Buffer; type: string } | null {
+export async function readAvatar(userId: number): Promise<{ bytes: Buffer; type: string } | null> {
+  const hit = avatarCache.get(userId);
+  if (hit) {
+    putAvatarCache(userId, hit);
+    return hit;
+  }
   try {
-    const bytes = readFileSync(fileOf(userId));
+    const bytes = await readFile(fileOf(userId));
     const type = imageType(bytes);
-    return type ? { bytes, type } : null;
+    if (!type) return null;
+    const entry = { bytes, type };
+    putAvatarCache(userId, entry);
+    return entry;
   } catch {
     return null;
   }
