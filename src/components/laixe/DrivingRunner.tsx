@@ -462,16 +462,18 @@ export default function DrivingRunner({
           {subtitle && <p className="truncate text-sm text-muted">{subtitle}</p>}
         </div>
         {mode === "exam" && !submitted && exam && <Timer minutes={exam.minutes} startedAt={startedAt} onEnd={submit} />}
-        <Button
-          type="button"
-          onClick={() => setShowTr(!showTr)}
-          aria-pressed={showTr}
-          variant={showTr ? "soft" : "ghost"}
-          aria-label={showTr ? "Ẩn bản dịch" : "Hiện bản dịch"}
-          title="Hiện / ẩn bản dịch"
-        >
-          <Languages className="size-4" /> <span className="hidden sm:inline">{showTr ? "Ẩn bản dịch" : "Hiện bản dịch"}</span>
-        </Button>
+        {!fs && (
+          <Button
+            type="button"
+            onClick={() => setShowTr(!showTr)}
+            aria-pressed={showTr}
+            variant={showTr ? "soft" : "ghost"}
+            aria-label={showTr ? "Ẩn bản dịch" : "Hiện bản dịch"}
+            title="Hiện / ẩn bản dịch"
+          >
+            <Languages className="size-4" /> <span className="hidden sm:inline">{showTr ? "Ẩn bản dịch" : "Hiện bản dịch"}</span>
+          </Button>
+        )}
       </div>
 
       {modeLinks && (mode === "lesen" || mode === "ueben") && (
@@ -577,10 +579,10 @@ export default function DrivingRunner({
         <article
           key={`${q.id}-${shake}`}
           ref={article}
-          className={`scroll-mt-16 ${fs ? (isExam ? "min-h-[calc(100dvh-4rem)] p-4 sm:min-h-[37rem] sm:p-6" : "min-h-[calc(100dvh-4rem)] p-4 sm:min-h-[41rem] sm:p-6") : "card"} flex flex-col gap-4 ${shake && reveal && !right && mode === "ueben" ? "shake" : ""}`}
+          className={`scroll-mt-16 ${fs ? (isExam ? "min-h-[calc(100dvh-4rem)] gap-3 p-4 sm:min-h-[30rem] sm:p-5" : "min-h-[calc(100dvh-4rem)] gap-3 p-4 sm:min-h-[33rem] sm:p-5") : "card gap-4"} flex flex-col ${shake && reveal && !right && mode === "ueben" ? "shake" : ""}`}
         >
           <div
-            className={`flex flex-wrap items-center gap-2 text-xs font-bold ${fs ? "sim-head -mx-4 -mt-4 rounded-t-[calc(var(--radius-lg)-1px)] px-4 py-2 sm:-mx-6 sm:-mt-6 sm:px-6" : "text-muted"}`}
+            className={`flex flex-wrap items-center gap-2 text-xs font-bold ${fs ? "sim-head -mx-4 -mt-4 rounded-t-[calc(var(--radius-lg)-1px)] px-4 py-1.5 sm:-mx-5 sm:-mt-5 sm:px-5" : "text-muted"}`}
           >
             <button
               type="button"
@@ -602,7 +604,22 @@ export default function DrivingRunner({
               </span>
             )}
             <span className="flex-1" />
-            {!cfg.single && q.options.length > 0 && !reveal && <span>Có thể có nhiều đáp án đúng</span>}
+            {!cfg.single && q.options.length > 0 && !reveal && <span className={fs ? "max-sm:hidden" : undefined}>Có thể có nhiều đáp án đúng</span>}
+            {fs && (
+              <button
+                type="button"
+                onClick={() => setShowTr(!showTr)}
+                aria-pressed={showTr}
+                aria-label={showTr ? "Ẩn bản dịch" : "Hiện bản dịch"}
+                title="Hiện / ẩn bản dịch"
+                className={`hit-44 inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 transition-colors ${
+                  showTr ? "bg-white text-[#111814] hover:bg-white/90" : "bg-white/15 text-white hover:bg-white/25"
+                }`}
+              >
+                <Languages className="size-3.5" aria-hidden />
+                <span className="max-sm:hidden">{showTr ? "Ẩn dịch" : "Dịch"}</span>
+              </button>
+            )}
             {loggedIn && !(fs && isExam) ? (
               <IconButton
                 type="button"
@@ -619,7 +636,7 @@ export default function DrivingRunner({
 
           <div className={fs ? "flex flex-1 flex-col gap-4" : "contents"}>
             <div className="flex flex-col gap-1">
-              <h2 className="section-title whitespace-pre-line">
+              <h2 className={`section-title whitespace-pre-line ${fs ? "text-base sm:text-lg" : ""}`}>
                 {videoStep ? "Bitte starten Sie den Film, um sich mit der Situation vertraut zu machen." : q.q}
               </h2>
               {showTr && videoStep && (
@@ -639,7 +656,7 @@ export default function DrivingRunner({
                 onAnswer={() => setVideo({ answering: true })}
               />
             ) : (
-              <div className={fs && hasLeftMedia ? "grid items-start gap-4 sm:grid-cols-2 sm:gap-8" : "flex flex-col gap-4"}>
+              <div className={fs && hasLeftMedia ? "grid items-start gap-4 sm:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] sm:gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]" : "flex flex-col gap-4"}>
                 {hasLeftMedia && (
                   <div className="min-w-0">
                     <Media
@@ -685,7 +702,7 @@ export default function DrivingRunner({
                               className={fs ? "sim-option" : "quiz-option"}
                             >
                               {fs ? (
-                                <span className="sim-check">{ticked && <Check className="size-6" strokeWidth={3.5} />}</span>
+                                <span className="sim-check">{ticked && <Check className="size-5" strokeWidth={3.5} />}</span>
                               ) : (
                                 <span
                                   className={`quiz-mark ${cfg.single ? "rounded-full" : "rounded-lg"}`}
