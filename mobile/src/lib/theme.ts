@@ -249,13 +249,12 @@ export const BAND = themed((): Record<BandZone, { bg: string; deep: string; acce
 );
 
 /** Màu nhận diện khu vực (data-sec của web): toàn app dùng xanh lá Emerald, riêng ink đơn sắc đen/trắng */
-export type Sec = "de" | "laixe" | "lid" | "dub" | "ink";
+export type Sec = "de" | "laixe" | "lid" | "ink";
 export type SecColors = { sec: string; secDark: string; secSoft: string; secText: string; onSec: string };
 export const SEC = themed((): Record<Sec, SecColors> => ({
   de: { sec: C.buttonBg, secDark: C.accentDark, secSoft: C.accentSoft, secText: C.accentText, onSec: C.onAccent },
   laixe: { sec: C.buttonBg, secDark: C.accentDark, secSoft: C.accentSoft, secText: C.accentText, onSec: C.onAccent },
   lid: { sec: C.buttonBg, secDark: C.accentDark, secSoft: C.accentSoft, secText: C.accentText, onSec: C.onAccent },
-  dub: { sec: C.buttonBg, secDark: C.accentDark, secSoft: C.accentSoft, secText: C.accentText, onSec: C.onAccent },
   ink: { sec: C.text, secDark: C.text, secSoft: C.card2, secText: C.text, onSec: C.background },
 }));
 

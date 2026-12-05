@@ -1696,14 +1696,14 @@ export default function Player({
     setPlaying(false);
     const msg =
       codeStr === "embed_not_allowed" || code === 101 || code === 150
-        ? t("dub.ytBlocked", { code: Number.isFinite(code) ? code : 150 })
+        ? t("player.ytBlocked", { code: Number.isFinite(code) ? code : 150 })
         : codeStr === "video_not_found" || code === 100
-          ? t("dub.ytNotFound")
+          ? t("player.ytNotFound")
           : codeStr === "invalid_parameter" || code === 2
-            ? t("dub.ytInvalid")
+            ? t("player.ytInvalid")
             : codeStr === "HTML5_error" || code === 5
-              ? t("dub.ytHtml5")
-              : t("dub.ytGeneric", { code: Number.isFinite(code) ? code : codeStr || "?" });
+              ? t("player.ytHtml5")
+              : t("player.ytGeneric", { code: Number.isFinite(code) ? code : codeStr || "?" });
     setYtErrState({ videoId, msg });
   };
 

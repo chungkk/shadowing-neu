@@ -230,7 +230,7 @@ export function PageHeader({
   children?: ReactNode;
 }) {
   const iconBox =
-    sec === "de" || sec === "dub"
+    sec === "de"
       ? { bg: C.accentSoft, border: alpha(C.accent, 0.25), fg: C.accentText }
       : sec === "laixe" || sec === "lid"
         ? { bg: C.accent, border: "transparent", fg: C.onAccent }

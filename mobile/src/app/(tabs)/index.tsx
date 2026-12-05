@@ -33,7 +33,6 @@ import {
   type ProgressSummary,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { fmtDuration } from "@/lib/dub";
 import { haptic } from "@/lib/haptics";
 import { useI18n, type TFn } from "@/lib/i18n";
 import { useLayout } from "@/lib/layout";
@@ -911,4 +910,16 @@ export default function LessonsScreen() {
       <AdBanner />
     </SafeAreaView>
   );
+}
+
+/** Thời lượng video: 75 → 1:15, 3700 → 1:01:40 */
+function fmtDuration(s: number | null | undefined): string {
+  if (s == null || !Number.isFinite(s) || s < 0) return "";
+  const total = Math.floor(s);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  return h
+    ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`
+    : `${m}:${String(sec).padStart(2, "0")}`;
 }
