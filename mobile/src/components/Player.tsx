@@ -164,11 +164,24 @@ function Chip({ icon, iconOn, on, onPress, label, hint }: { icon: SFSymbol; icon
   );
 }
 
-function SwitchRow({ label, value, onChange }: { label: string; value: boolean; onChange: () => void }) {
+function SwitchRow({ label, sub, value, onChange }: { label: string; sub?: string; value: boolean; onChange: () => void }) {
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-      <Text style={{ flex: 1, color: C.text, fontSize: 15, fontWeight: "600" }}>{label}</Text>
+    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 36 }}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ color: C.text, fontSize: 15, fontWeight: "600" }}>{label}</Text>
+        {!!sub && <Text style={{ color: C.muted, fontSize: 12 }}>{sub}</Text>}
+      </View>
       <Switch value={value} onValueChange={onChange} trackColor={{ true: C.accent }} />
+    </View>
+  );
+}
+
+/** Nhóm trong khay Cài đặt: tiêu đề nhỏ viết hoa + thẻ chứa các dòng */
+function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={{ color: C.muted, fontSize: 12, fontWeight: "800", letterSpacing: 0.6, textTransform: "uppercase" }}>{title}</Text>
+      <View style={{ gap: 14, padding: 14, borderRadius: R.lg, backgroundColor: C.card2, borderWidth: 1, borderColor: C.line }}>{children}</View>
     </View>
   );
 }
@@ -1395,10 +1408,13 @@ export default function Player({
           />
         )}
         <Chip icon="rectangle.dashed" on={hideMedia} label={t("player.hideMedia")} hint={t("player.hideMedia")} onPress={() => setHideMedia((v) => !v)} />
-        <Chip icon="translate" on={showTr} label={t("player.translation")} hint={t("player.translation")} onPress={toggleTranslation} />
-        {!dictation && (
-          <Chip icon="slider.horizontal.3" on={hideText || repeat > 1 || gapFactor > 0 || autoNext} label={t("player.settings")} hint={t("player.settings")} onPress={() => setSettingsOpen(true)} />
-        )}
+        <Chip
+          icon="slider.horizontal.3"
+          on={!dictation && (hideText || repeat > 1 || gapFactor > 0 || autoNext)}
+          label={t("player.settings")}
+          hint={t("player.settings")}
+          onPress={() => setSettingsOpen(true)}
+        />
       </ScrollView>
     </View>
   );
@@ -2000,75 +2016,84 @@ export default function Player({
                 </Pressable>
               </View>
 
-              <SwitchRow label={t("player.shadowMode")} value={shadowModeOn} onChange={toggleShadowMode} />
-              <SwitchRow
-                label={t("player.hideText")}
-                value={hideText}
-                onChange={() => {
-                  setHideText((v) => !v);
-                  setRevealed(new Set());
-                }}
-              />
-              <SwitchRow label={t("player.autoStop")} value={autoStop} onChange={toggleAutoStop} />
+              <SettingsSection title={t("player.secDisplay")}>
+                <SwitchRow label={t("player.translation")} value={showTr} onChange={toggleTranslation} />
+                {!dictation && (
+                  <SwitchRow
+                    label={t("player.chipHide")}
+                    sub={t("player.hideTextHint")}
+                    value={hideText}
+                    onChange={() => {
+                      setHideText((v) => !v);
+                      setRevealed(new Set());
+                    }}
+                  />
+                )}
+              </SettingsSection>
 
-              <View style={{ gap: 8 }}>
-                <Text style={{ color: C.muted, fontSize: 13, fontWeight: "700" }}>{t("player.repeatCount")}</Text>
-                <View style={{ flexDirection: "row", gap: 8 }}>
-                  {REPEATS.map((r) => (
-                    <Pressable
-                      key={r}
-                      onPress={() => {
-                        setRepeat(r);
-                        if (r > 1) {
-                          setAutoStop(true);
-                          if (playing && current) stopAt.current = current.end;
-                        }
-                      }}
-                      style={{ flex: 1, paddingVertical: 10, borderRadius: R.md, alignItems: "center", backgroundColor: repeat === r ? C.accentSoft : C.card2, borderWidth: 1, borderColor: repeat === r ? C.accent : C.line }}
-                    >
-                      <Text style={{ color: repeat === r ? C.accentText : C.text, fontWeight: "700" }}>{r}×</Text>
-                    </Pressable>
-                  ))}
+              {!dictation && (
+                <SettingsSection title={t("player.secShadow")}>
+                  <SwitchRow label={t("player.shadowMode")} sub={t("player.shadowModeHint")} value={shadowModeOn} onChange={toggleShadowMode} />
+                  <SwitchRow label={t("player.autoStop")} value={autoStop} onChange={toggleAutoStop} />
+                  <SwitchRow
+                    label={t("player.autoNext")}
+                    value={autoNext}
+                    onChange={() => {
+                      const v = !autoNext;
+                      setAutoNext(v);
+                      if (v) {
+                        setAutoStop(true);
+                        if (playing && current) stopAt.current = current.end;
+                      }
+                    }}
+                  />
+
+                <View style={{ gap: 8 }}>
+                  <Text style={{ color: C.muted, fontSize: 13, fontWeight: "700" }}>{t("player.repeatCount")}</Text>
+                  <View style={{ flexDirection: "row", gap: 8 }}>
+                    {REPEATS.map((r) => (
+                      <Pressable
+                        key={r}
+                        onPress={() => {
+                          setRepeat(r);
+                          if (r > 1) {
+                            setAutoStop(true);
+                            if (playing && current) stopAt.current = current.end;
+                          }
+                        }}
+                        style={{ flex: 1, paddingVertical: 10, borderRadius: R.md, alignItems: "center", backgroundColor: repeat === r ? C.accentSoft : C.card2, borderWidth: 1, borderColor: repeat === r ? C.accent : C.line }}
+                      >
+                        <Text style={{ color: repeat === r ? C.accentText : C.text, fontWeight: "700" }}>{r}×</Text>
+                      </Pressable>
+                    ))}
+                  </View>
                 </View>
-              </View>
 
-              <View style={{ gap: 8 }}>
-                <Text style={{ color: C.muted, fontSize: 13, fontWeight: "700" }}>{t("player.gapLabel")}</Text>
-                <View style={{ flexDirection: "row", gap: 6 }}>
-                  {GAP_FACTORS.map((g) => (
-                    <Pressable
-                      key={g}
-                      onPress={() => {
-                        setGapFactor(g);
-                        if (g > 0) {
-                          setAutoStop(true);
-                          if (playing && current) stopAt.current = current.end;
-                        }
-                      }}
-                      style={{ flex: 1, paddingVertical: 10, borderRadius: R.md, alignItems: "center", backgroundColor: gapFactor === g ? C.accentSoft : C.card2, borderWidth: 1, borderColor: gapFactor === g ? C.accent : C.line }}
-                    >
-                      <Text style={{ color: gapFactor === g ? C.accentText : C.text, fontWeight: "700", fontSize: 12 }}>
-                        {g === 0 ? t("player.gapOff") : `${g}×`}
-                      </Text>
-                    </Pressable>
-                  ))}
+                <View style={{ gap: 8 }}>
+                  <Text style={{ color: C.muted, fontSize: 13, fontWeight: "700" }}>{t("player.gapLabel")}</Text>
+                  <View style={{ flexDirection: "row", gap: 6 }}>
+                    {GAP_FACTORS.map((g) => (
+                      <Pressable
+                        key={g}
+                        onPress={() => {
+                          setGapFactor(g);
+                          if (g > 0) {
+                            setAutoStop(true);
+                            if (playing && current) stopAt.current = current.end;
+                          }
+                        }}
+                        style={{ flex: 1, paddingVertical: 10, borderRadius: R.md, alignItems: "center", backgroundColor: gapFactor === g ? C.accentSoft : C.card2, borderWidth: 1, borderColor: gapFactor === g ? C.accent : C.line }}
+                      >
+                        <Text style={{ color: gapFactor === g ? C.accentText : C.text, fontWeight: "700", fontSize: 12 }}>
+                          {g === 0 ? t("player.gapOff") : `${g}×`}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
                 </View>
-              </View>
 
-              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 4 }}>
-                <Text style={{ color: C.text, fontSize: 15, fontWeight: "600" }}>{t("player.autoNext")}</Text>
-                <Switch
-                  value={autoNext}
-                  onValueChange={(v) => {
-                    setAutoNext(v);
-                    if (v) {
-                      setAutoStop(true);
-                      if (playing && current) stopAt.current = current.end;
-                    }
-                  }}
-                  trackColor={{ true: C.accent }}
-                />
-              </View>
+                </SettingsSection>
+              )}
             </ScrollView>
           </View>
         </View>
