@@ -522,6 +522,39 @@ export async function fetchFittedDubCue(
   return (await fetchDubCueFile(cue.text, voiceId, need, opts)) ?? base;
 }
 
+/**
+ * Tải trước file audio của câu đọc được đầu tiên trong lúc đang hiện màn hình tải
+ * để khi vào trình phát, bấm Phát là phát trơn tru ngay từ lần đầu.
+ */
+export async function prewarmFirstDubCue(
+  result: DubResult,
+  voiceId: DubVoiceId,
+  speed = 1.15,
+  timeoutMs = 4000,
+): Promise<void> {
+  setDubSourceLang(result.sourceLang);
+  const firstIdx = result.cues.findIndex((c) => !c.pending && Boolean(c.text.trim()));
+  if (firstIdx < 0) return;
+
+  const firstPromise = fetchFittedDubCue(result.cues, firstIdx, voiceId, speed, { urgent: true });
+  void firstPromise.then(() => {
+    const nextIdx = result.cues.findIndex((c, i) => i > firstIdx && !c.pending && Boolean(c.text.trim()));
+    if (nextIdx >= 0) void fetchFittedDubCue(result.cues, nextIdx, voiceId, speed);
+  });
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      firstPromise.then(() => {}),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, timeoutMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // ---- 3. Lịch sử video thuyết minh đã xem gần đây (lưu trên máy) ----
 
 const recentFile = new File(Paths.document, "dub-recent.json");

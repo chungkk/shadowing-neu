@@ -29,135 +29,35 @@ const DUB_VOL_LEVELS = [100, 60, 0] as const;
 
 /** Các mức âm lượng tiếng gốc trên Android (chỉnh được âm lượng thật). */
 const ORIG_LEVELS = [0, 15, 30, 50, 100] as const;
-/** iOS dự phòng (khi Web Audio không chạy): 0 = tắt, 25 = nhỏ qua AVAudioSession duckOthers (~20–25%), 100 = bật 100%. */
+/** iOS: 0 = tắt, 25 = nhỏ qua AVAudioSession duckOthers (~20–25%), 100 = bật 100%. */
 const ORIG_IOS_LEVELS = [0, 25, 100] as const;
 
-/** Tiền tố trạng thái GainNode gửi về RN qua kênh `playbackRateChange` của react-native-youtube-iframe. */
-const GAIN_MSG = "__dubGain:";
-/**
- * iOS bỏ qua `video.volume` trong WKWebView. Thử chỉnh âm lượng tiếng gốc bằng Web Audio:
- * nối `<video>` trong iframe YouTube qua GainNode. Một số luồng (HLS) cho ra im lặng — khi đó
- * kết quả là "silent" và app chuyển về cách duckOthers. Lỗi này nhớ trong phiên chạy app.
- */
-let iosWebAudioBroken = false;
-
 const YT_DUB_SHIM = `
-(function () {
-  if (window.top !== window) return;
-  window.__dubMuted = true;
-  var FORWARD_GAIN = ${Platform.OS === "ios" ? "true" : "false"};
-  function toFrame(v) {
-    if (!FORWARD_GAIN) return;
-    var f = document.querySelector("iframe");
-    if (f && f.contentWindow) f.contentWindow.postMessage(JSON.stringify({ __dubGain: v }), "*");
-  }
-  window.addEventListener("message", function (e) {
-    if (typeof e.data !== "string") return;
+window.addEventListener("message", function (e) {
+  if (typeof e.data !== "string") return;
+  try {
+    var m = JSON.parse(e.data);
+    if (!window.player || !m || !m.eventName) return;
+    if (m.eventName === "setVolume" && m.meta && typeof m.meta.volume === "number") {
+      if (m.meta.volume >= 1000) {
+        var realVol = m.meta.volume % 1000;
+        if (realVol >= 0 && realVol <= 100) player.setVolume(realVol);
+        player.playVideo();
+      } else {
+        player.setVolume(m.meta.volume);
+      }
+    }
+  } catch (_) {}
+});
+(function hideCaptions() {
+  if (!window.player || typeof player.getPlayerState !== "function") return setTimeout(hideCaptions, 300);
+  player.addEventListener("onStateChange", function (e) {
+    if (e.data !== 1) return;
     try {
-      var m = JSON.parse(e.data);
-      // iframe có thể nạp sau lệnh setVolume: gửi lại mức hiện tại khi iframe báo sẵn sàng
-      if (m && m.__dubGainHello) {
-        if (typeof window.__dubGain === "number") toFrame(window.__dubGain);
-        return;
-      }
-      if (m && typeof m.__dubGainState === "string") {
-        window.ReactNativeWebView.postMessage(JSON.stringify({ eventType: "playbackRateChange", data: "${GAIN_MSG}" + m.__dubGainState }));
-        return;
-      }
-      if (!window.player || !m || !m.eventName) return;
-      switch (m.eventName) {
-        case "playVideo": player.playVideo(); break;
-        case "pauseVideo": player.pauseVideo(); break;
-        case "muteVideo": window.__dubMuted = true; player.mute(); break;
-        case "unMuteVideo": window.__dubMuted = false; player.unMute(); break;
-        case "setVolume":
-          if (m.meta && typeof m.meta.volume === "number") {
-            player.setVolume(m.meta.volume);
-            window.__dubGain = m.meta.volume / 100;
-            toFrame(window.__dubGain);
-          }
-          break;
-      }
+      player.unloadModule("captions");
+      player.unloadModule("cc");
     } catch (_) {}
   });
-
-  (function hookPlayer() {
-    if (!window.player || typeof player.getPlayerState !== "function") return setTimeout(hookPlayer, 250);
-    if (window.__dubMuted) { try { player.mute(); } catch (_) {} }
-    player.addEventListener("onStateChange", function (e) {
-      if (e.data !== 1) return;
-      try {
-        if (window.__dubMuted) player.mute();
-        player.unloadModule("captions");
-        player.unloadModule("cc");
-      } catch (_) {}
-    });
-  })();
-})();
-(function () {
-  if (window.top === window) return;
-  if (!/(^|\\.)youtube(-nocookie)?\\.com$/.test(location.hostname)) return;
-  if (window.__dubGainInit) return;
-  window.__dubGainInit = true;
-  var target = 1, ctx = null, gain = null, analyser = null, wired = null, state = "", heard = false, silentMs = 0;
-  function report(s) {
-    if (s === state) return;
-    state = s;
-    try { window.parent.postMessage(JSON.stringify({ __dubGainState: s }), "*"); } catch (_) {}
-  }
-  function wire() {
-    var v = document.querySelector("video");
-    if (!v) return;
-    if (wired === v) return;
-    var AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) { report("unsupported"); return; }
-    try {
-      // YouTube đôi khi thay thẻ <video> (quảng cáo/đổi chất lượng): nối lại thẻ mới vào cùng AudioContext
-      if (!ctx) ctx = new AC();
-      heard = false;
-      silentMs = 0;
-      var src = ctx.createMediaElementSource(v);
-      gain = ctx.createGain();
-      gain.gain.value = target;
-      analyser = ctx.createAnalyser();
-      analyser.fftSize = 2048;
-      src.connect(gain);
-      gain.connect(ctx.destination);
-      src.connect(analyser);
-      wired = v;
-      v.addEventListener("play", function () { if (ctx.state !== "running") ctx.resume(); });
-      if (!v.paused && ctx.state !== "running") ctx.resume();
-      report("wired");
-    } catch (e) {
-      report("error");
-    }
-  }
-  // Kiểm tra tín hiệu thật: ~5 giây phát có tiếng (không mute) mà toàn số 0 → WebKit trả im lặng
-  var buf = new Float32Array(2048);
-  setInterval(function () {
-    if (target < 0.999 && !wired) wire();
-    if (!wired || heard || !analyser) return;
-    var v = wired;
-    if (v.paused || v.muted || v.readyState < 3) return;
-    if (ctx.state !== "running") { ctx.resume(); }
-    analyser.getFloatTimeDomainData(buf);
-    for (var i = 0; i < buf.length; i++) {
-      if (Math.abs(buf[i]) > 1e-4) { heard = true; report("ok"); return; }
-    }
-    silentMs += 250;
-    if (silentMs >= 5000) report("silent");
-  }, 250);
-  window.addEventListener("message", function (e) {
-    if (typeof e.data !== "string" || e.data.indexOf("__dubGain") < 0) return;
-    try {
-      var m = JSON.parse(e.data);
-      if (typeof m.__dubGain !== "number") return;
-      target = Math.max(0, Math.min(1, m.__dubGain));
-      if (gain) gain.gain.value = target;
-      else if (target < 0.999) wire();
-    } catch (_) {}
-  });
-  try { window.parent.postMessage(JSON.stringify({ __dubGainHello: 1 }), "*"); } catch (_) {}
 })();
 true;
 `;
@@ -250,32 +150,28 @@ export default function DubPlayer({
   const pausedCueRef = useRef<{ cueIndex: number; voiceId: DubVoiceId; speed: number } | null>(null);
 
   const [playing, setPlaying] = useState(false);
-  const [ytPlayNudge, setYtPlayNudge] = useState(false);
+  const [resumeTick, setResumeTick] = useState(0);
   const [ytReady, setYtReady] = useState(false);
   const ytReadyRef = useRef(false);
   const ytStateRef = useRef<string>("");
   const pendingSeekRef = useRef<{ targetSec: number; until: number } | null>(null);
-  const warmGenRef = useRef(0);
   const mountedRef = useRef(true);
   const scrollTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const nudgeTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const lastNativePlayAtRef = useRef(0);
+  const lastPlayCmdAtRef = useRef(0);
   const lastAutoResumeAtRef = useRef(0);
   const [voiceMenuOpen, setVoiceMenuOpen] = useState(false);
-  const [warmingFirst, setWarmingFirst] = useState(false);
   const [voiceId, setVoiceId] = useState<DubVoiceId>(() => (isDubVoiceId(initialVoice) ? initialVoice : "piper:adam_bua"));
   const [speedIdx, setSpeedIdx] = useState(1); // mặc định 1.15x
-  const [origVol, setOrigVol] = useState(() => (iosWebAudioBroken ? 25 : 50)); // mặc định tiếng gốc 50%
-  const [webAudioBroken, setWebAudioBroken] = useState(iosWebAudioBroken);
-  const [ytKey, setYtKey] = useState(0);
-  const resumeAtRef = useRef<number | null>(null);
-  const canGain = Platform.OS !== "ios" || !webAudioBroken;
-  const iosDuck = Platform.OS === "ios" && webAudioBroken && origVol > 0 && origVol < 100;
+  const [origVol, setOrigVol] = useState(() => (Platform.OS === "ios" ? 25 : 50));
+  const canGain = Platform.OS !== "ios";
+  const iosDuck = Platform.OS === "ios" && origVol > 0 && origVol < 100;
   const iosDuckRef = useRef(false);
   const appliedDuckRef = useRef(false);
+  const sessionReadyRef = useRef(false);
   const focusedRef = useRef(false);
   const [dubVol, setDubVol] = useState<number>(100);
-  const [showOrig, setShowOrig] = useState(false);
+  const [showBilingual, setShowBilingual] = useState(true);
   const [activeCueIdx, setActiveCueIdx] = useState(-1);
   const activeCueIdxRef = useRef(-1);
   const [engineErr, setEngineErr] = useState("");
@@ -319,7 +215,8 @@ export default function DubPlayer({
     if (pausedCueRef.current) pausedCueRef.current.cueIndex = remap(pausedCueRef.current.cueIndex);
   }, [cues]);
 
-  const ensureDubAudioSession = useCallback(async (duck = iosDuckRef.current) => {
+  const ensureDubAudioSession = useCallback(async (duck = iosDuckRef.current, force = false) => {
+    if (!force && sessionReadyRef.current && appliedDuckRef.current === duck) return;
     const nextMode = duck ? "duckOthers" : "mixWithOthers";
     const wasDucked = appliedDuckRef.current;
     const p = audioRef.current;
@@ -343,6 +240,7 @@ export default function DubPlayer({
         interruptionMode: nextMode,
       });
       appliedDuckRef.current = duck;
+      sessionReadyRef.current = true;
       await setIsAudioActiveAsync(true);
       if (resumeCueAfterUnduck && mountedRef.current && stateRef.current.playing) {
         try {
@@ -354,22 +252,16 @@ export default function DubPlayer({
 
   useEffect(() => {
     iosDuckRef.current = iosDuck;
-    if (!focusedRef.current || appliedDuckRef.current === iosDuck) return;
+    if (!focusedRef.current || (sessionReadyRef.current && appliedDuckRef.current === iosDuck)) return;
     void ensureDubAudioSession(iosDuck);
   }, [iosDuck, ensureDubAudioSession]);
 
-  const nudgeYoutubePlay = useCallback(() => {
-    clearTimeout(nudgeTimerRef.current);
-    setYtPlayNudge(true);
-    nudgeTimerRef.current = setTimeout(() => {
-      if (mountedRef.current) setYtPlayNudge(false);
-    }, 60);
+  const resumeYoutubeDirect = useCallback(() => {
+    setResumeTick((n) => (n % 10) + 1);
   }, []);
 
   const stopDub = useCallback(() => {
     speakGenRef.current += 1;
-    clearTimeout(nudgeTimerRef.current);
-    setYtPlayNudge(false);
     playingCueRef.current = null;
     pausedCueRef.current = null;
     try {
@@ -379,8 +271,6 @@ export default function DubPlayer({
 
   const pauseDub = useCallback(() => {
     speakGenRef.current += 1;
-    clearTimeout(nudgeTimerRef.current);
-    setYtPlayNudge(false);
     const p = audioRef.current;
     if (p && playingCueRef.current && !pausedCueRef.current) {
       const hasRemaining = p.playing || (p.duration > 0 && p.currentTime < p.duration - 0.15);
@@ -433,14 +323,13 @@ export default function DubPlayer({
 
   useEffect(() => {
     mountedRef.current = true;
-    const p = createAudioPlayer(null, { keepAudioSessionActive: true });
+    const p = createAudioPlayer(null, { keepAudioSessionActive: true, allowsExternalPlayback: false });
     audioRef.current = p;
 
     return () => {
       mountedRef.current = false;
-      warmGenRef.current += 1;
+      sessionReadyRef.current = false;
       clearTimeout(scrollTimerRef.current);
-      clearTimeout(nudgeTimerRef.current);
       stopDub();
       try {
         p.remove();
@@ -465,7 +354,7 @@ export default function DubPlayer({
   useEffect(() => {
     const sub = AppState.addEventListener("change", (st) => {
       if (st === "active") {
-        void ensureDubAudioSession();
+        void ensureDubAudioSession(iosDuckRef.current, true);
       } else if (stateRef.current.playing) {
         stateRef.current.playing = false;
         setPlaying(false);
@@ -481,6 +370,7 @@ export default function DubPlayer({
       void ensureDubAudioSession(iosDuckRef.current);
       return () => {
         focusedRef.current = false;
+        sessionReadyRef.current = false;
         stateRef.current.playing = false;
         setPlaying(false);
         pauseDub();
@@ -509,12 +399,15 @@ export default function DubPlayer({
     }
   }, [dubVol]);
 
-  // Prefetch trước từ vị trí hiện tại
+  // Prefetch trước từ vị trí hiện tại (bỏ qua câu rỗng/pending, ưu tiên câu đọc được đầu tiên)
   useEffect(() => {
     const startIdx = Math.max(0, activeCueIdxRef.current);
-    const count = voiceId.startsWith("piper:") ? 2 : 3;
-    for (let k = startIdx; k < Math.min(cues.length, startIdx + count); k++) {
-      void fetchFittedDubCue(cues, k, voiceId, speed);
+    const maxCount = voiceId.startsWith("piper:") ? 2 : 3;
+    let fetched = 0;
+    for (let k = startIdx; k < cues.length && fetched < maxCount; k++) {
+      if (cues[k].pending || !cues[k].text.trim()) continue;
+      void fetchFittedDubCue(cues, k, voiceId, speed, fetched === 0 ? { urgent: true } : undefined);
+      fetched += 1;
     }
   }, [cues, voiceId, speed]);
 
@@ -605,8 +498,8 @@ export default function DubPlayer({
     lastPollWallRef.current = 0;
     let busy = false;
     const timer = setInterval(async () => {
-      if (busy || !ytRef.current || !ytReadyRef.current || ytStateRef.current === PLAYER_STATES.BUFFERING) {
-        if (ytStateRef.current === PLAYER_STATES.BUFFERING) lastPollWallRef.current = 0;
+      if (busy || !ytRef.current || !ytReadyRef.current || ytStateRef.current !== PLAYER_STATES.PLAYING) {
+        if (ytStateRef.current !== PLAYER_STATES.PLAYING) lastPollWallRef.current = 0;
         return;
       }
       busy = true;
@@ -615,7 +508,7 @@ export default function DubPlayer({
           ytRef.current.getCurrentTime(),
           new Promise<number>((_, rej) => setTimeout(() => rej(new Error("yt_timeout")), 1000)),
         ]);
-        if (!Number.isFinite(tSec) || ytStateRef.current === PLAYER_STATES.BUFFERING) return;
+        if (!Number.isFinite(tSec) || ytStateRef.current !== PLAYER_STATES.PLAYING) return;
         const ps = pendingSeekRef.current;
         if (ps) {
           if (Math.abs(tSec - ps.targetSec) <= 1.5 || Date.now() >= ps.until) {
@@ -682,37 +575,21 @@ export default function DubPlayer({
     return () => clearInterval(timer);
   }, [playing, speakCue, stopDub]);
 
-  const togglePlay = async () => {
+  const togglePlay = () => {
     if (ytErr || !ytReadyRef.current) return;
     haptic.tap();
     if (playing) {
-      warmGenRef.current += 1;
       stateRef.current.playing = false;
       setPlaying(false);
       pauseDub();
       return;
     }
-    const myWarmGen = ++warmGenRef.current;
-    await ensureDubAudioSession();
-    if (!mountedRef.current || myWarmGen !== warmGenRef.current || ytErr) return;
-    // Tải trước câu sắp đọc để video & giọng Việt bắt đầu khớp nhau
-    const targetIdx = activeCueIdx >= 0 ? activeCueIdx : cues.findIndex((c) => !c.pending && c.text.trim());
+    void ensureDubAudioSession();
+    const targetIdx = activeCueIdx >= 0 ? activeCueIdx : cues.findIndex((c) => !c.pending && Boolean(c.text.trim()));
     if (targetIdx >= 0 && lastSpokenIdxRef.current < targetIdx) {
-      setWarmingFirst(true);
-      let warmTimer: ReturnType<typeof setTimeout> | undefined;
-      try {
-        await Promise.race([
-          fetchFittedDubCue(cues, targetIdx, voiceId, speed, { urgent: true }),
-          new Promise<void>((r) => {
-            warmTimer = setTimeout(r, 2500);
-          }),
-        ]);
-      } finally {
-        clearTimeout(warmTimer);
-        if (mountedRef.current) setWarmingFirst(false);
-      }
+      void fetchFittedDubCue(cues, targetIdx, voiceId, speed, { urgent: true });
     }
-    if (!mountedRef.current || myWarmGen !== warmGenRef.current || ytErr) return;
+    lastPlayCmdAtRef.current = Date.now();
     stateRef.current.playing = true;
     setPlaying(true);
   };
@@ -720,13 +597,14 @@ export default function DubPlayer({
   const restart = () => {
     if (ytErr || !ytReadyRef.current) return;
     haptic.tap();
-    warmGenRef.current += 1;
     void ensureDubAudioSession();
     stopDub();
     lastSpokenIdxRef.current = -1;
     lastYtTimeRef.current = 0;
     lastPollWallRef.current = 0;
-    pendingSeekRef.current = { targetSec: 0, until: Date.now() + 1500 };
+    const now = Date.now();
+    lastPlayCmdAtRef.current = now;
+    pendingSeekRef.current = { targetSec: 0, until: now + 1500 };
     setActiveCueIdx(-1);
     ytRef.current?.seekTo(0, true);
     stateRef.current.playing = true;
@@ -738,7 +616,6 @@ export default function DubPlayer({
     const cue = cues[index];
     if (!cue) return;
     haptic.tap();
-    warmGenRef.current += 1;
     void ensureDubAudioSession();
     stopDub();
     lastSpokenIdxRef.current = -1;
@@ -746,7 +623,9 @@ export default function DubPlayer({
     lastYtTimeRef.current = targetSec;
     lastPollWallRef.current = 0;
     // eslint-disable-next-line react-hooks/purity -- chỉ chạy khi người dùng bấm chọn câu, không phải lúc render
-    pendingSeekRef.current = { targetSec, until: Date.now() + 1500 };
+    const now = Date.now();
+    lastPlayCmdAtRef.current = now;
+    pendingSeekRef.current = { targetSec, until: now + 1500 };
     setActiveCueIdx(index);
     ytRef.current?.seekTo(targetSec, true);
     stateRef.current.playing = true;
@@ -780,23 +659,6 @@ export default function DubPlayer({
     setVoiceMenuOpen(true);
   };
 
-  // Kết quả thử GainNode từ iframe YouTube (chỉ iOS). Câm/lỗi → về cách duckOthers và nạp lại player,
-  // vì <video> đã nối vào Web Audio thì không gỡ ra được nữa.
-  const onGainState = (s: string) => {
-    if (__DEV__) console.log("[dub] webaudio gain:", s);
-    if (Platform.OS !== "ios" || iosWebAudioBroken) return;
-    if (s !== "silent" && s !== "error" && s !== "unsupported") return;
-    iosWebAudioBroken = true;
-    setWebAudioBroken(true);
-    setOrigVol((v) => (v <= 0 ? 0 : v >= 100 ? 100 : 25));
-    resumeAtRef.current = lastYtTimeRef.current;
-    stopDub();
-    lastSpokenIdxRef.current = -1;
-    ytReadyRef.current = false;
-    setYtReady(false);
-    setYtKey((k) => k + 1);
-  };
-
   const cycleOrigVol = () => {
     const levels: readonly number[] = canGain ? ORIG_LEVELS : ORIG_IOS_LEVELS;
     setOrigVol((v) => levels.find((l) => l > v) ?? 0);
@@ -825,7 +687,6 @@ export default function DubPlayer({
 
   const onYtError = (codeStr: string) => {
     const code = codeStr ? Number(codeStr) : NaN;
-    warmGenRef.current += 1;
     stopDub();
     stateRef.current.playing = false;
     setPlaying(false);
@@ -862,18 +723,17 @@ export default function DubPlayer({
       bounces={false}
       scrollEnabled={split}
       style={{ width: split ? videoWidth : "100%", flexGrow: 0, backgroundColor: C.background }}
-      contentContainerStyle={{ alignItems: "center", paddingBottom: split ? insets.bottom + 12 : 0 }}
+      contentContainerStyle={{ alignItems: "center", paddingBottom: split ? 12 : 0 }}
     >
       <View style={{ width: videoWidth, height: Math.round((videoWidth * 9) / 16), backgroundColor: "#000" }}>
         <YoutubePlayer
-          key={ytKey}
           ref={ytRef}
           height={Math.round((videoWidth * 9) / 16)}
           width={videoWidth}
           videoId={videoId}
-          play={playing && !ytPlayNudge}
+          play={playing}
           mute={origVol <= 0}
-          volume={canGain ? (origVol > 0 ? origVol : 100) : 100}
+          volume={(canGain ? (origVol > 0 ? origVol : 100) : 100) + resumeTick * 1000}
           initialPlayerParams={{
             rel: false,
             controls: true,
@@ -884,25 +744,13 @@ export default function DubPlayer({
           }}
           webViewProps={{
             injectedJavaScript: YT_DUB_SHIM,
-            // iOS: chèn cả vào iframe YouTube để thử GainNode; khi đã hỏng thì chỉ chèn khung chính
-            injectedJavaScriptForMainFrameOnly: Platform.OS !== "ios" || webAudioBroken,
+            injectedJavaScriptForMainFrameOnly: true,
             allowsInlineMediaPlayback: true,
             mediaPlaybackRequiresUserAction: false,
           }}
           onReady={() => {
             ytReadyRef.current = true;
             setYtReady(true);
-            const resumeAt = resumeAtRef.current;
-            if (resumeAt != null) {
-              resumeAtRef.current = null;
-              lastYtTimeRef.current = resumeAt;
-              lastPollWallRef.current = 0;
-              pendingSeekRef.current = { targetSec: resumeAt, until: Date.now() + 1500 };
-              ytRef.current?.seekTo(resumeAt, true);
-            }
-          }}
-          onPlaybackRateChange={(r: unknown) => {
-            if (typeof r === "string" && r.startsWith(GAIN_MSG)) onGainState(r.slice(GAIN_MSG.length));
           }}
           onError={onYtError}
           onChangeState={(s: string) => {
@@ -910,24 +758,22 @@ export default function DubPlayer({
             if (s === PLAYER_STATES.PLAYING) {
               stateRef.current.playing = true;
               setPlaying(true);
-              if (Platform.OS === "ios" && iosDuckRef.current) {
-                lastNativePlayAtRef.current = Date.now();
-                void setIsAudioActiveAsync(true).catch(() => {});
-              }
               void resumeDub();
             } else if (s === PLAYER_STATES.BUFFERING) {
               pauseDub();
             } else if (s === PLAYER_STATES.PAUSED) {
               const now = Date.now();
+              const spuriousStartupPause = now - lastPlayCmdAtRef.current < 1800;
+              const spuriousNativeAudioPause = now - lastNativePlayAtRef.current < 1500;
               if (
                 Platform.OS === "ios" &&
                 stateRef.current.playing &&
                 AppState.currentState === "active" &&
-                now - lastNativePlayAtRef.current < 650 &&
-                now - lastAutoResumeAtRef.current > 2500
+                (spuriousStartupPause || spuriousNativeAudioPause) &&
+                now - lastAutoResumeAtRef.current > 1200
               ) {
                 lastAutoResumeAtRef.current = now;
-                nudgeYoutubePlay();
+                resumeYoutubeDirect();
                 return;
               }
               stateRef.current.playing = false;
@@ -960,9 +806,10 @@ export default function DubPlayer({
               setEngineErr("");
               if (activeCueIdx >= 0) {
                 lastSpokenIdxRef.current = activeCueIdx;
+                lastPlayCmdAtRef.current = Date.now();
                 stateRef.current.playing = true;
                 setPlaying(true);
-                if (ytStateRef.current !== PLAYER_STATES.PLAYING) nudgeYoutubePlay();
+                if (ytStateRef.current !== PLAYER_STATES.PLAYING) resumeYoutubeDirect();
                 void speakCue(activeCueIdx);
               }
             }}
@@ -1069,7 +916,7 @@ export default function DubPlayer({
                   ? bgError || t("dub.bgFailed")
                   : bgStatus === "reconnecting"
                     ? t("dub.reconnecting")
-                    : t("dub.bgTranslating", { d: bgProgress.done, n: bgProgress.total })}
+                    : t("loading")}
               </Text>
             </View>
             {bgStatus === "failed" && onRetryBg ? (
@@ -1120,18 +967,39 @@ export default function DubPlayer({
       >
         {activeCue ? (
           <>
-            {activeCue.untranslated ? (
-              <Text style={{ color: C.muted, fontSize: 15, lineHeight: 21, fontStyle: "italic", textAlign: "center" }}>
-                {activeCue.orig} ({t("dub.untranslated")})
-              </Text>
-            ) : (
-              <Text style={{ color: C.text, fontSize: 16, lineHeight: 22, fontWeight: "700", textAlign: "center" }}>
-                {activeCue.pending ? t("dub.translatingCue") : activeCue.text}
-              </Text>
-            )}
-            {showOrig && !!activeCue.orig && !activeCue.untranslated && (
-              <Text style={{ color: C.muted, fontSize: 13, lineHeight: 18, textAlign: "center" }}>
-                {activeCue.orig}
+            <Text
+              style={{
+                color: !activeCue.orig && (activeCue.pending || activeCue.untranslated) ? C.muted : C.text,
+                fontSize: 16,
+                lineHeight: 22,
+                fontWeight: "700",
+                fontStyle: !activeCue.orig && (activeCue.pending || activeCue.untranslated) ? "italic" : "normal",
+                textAlign: "center",
+              }}
+            >
+              {activeCue.orig
+                ? activeCue.orig
+                : activeCue.pending
+                  ? t("dub.translatingCue")
+                  : activeCue.untranslated
+                    ? t("dub.untranslated")
+                    : activeCue.text}
+            </Text>
+            {showBilingual && !!activeCue.orig && (
+              <Text
+                style={{
+                  color: C.muted,
+                  fontSize: 14,
+                  lineHeight: 19,
+                  fontStyle: activeCue.pending || activeCue.untranslated ? "italic" : "normal",
+                  textAlign: "center",
+                }}
+              >
+                {activeCue.pending
+                  ? t("dub.translatingCue")
+                  : activeCue.untranslated
+                    ? `(${t("dub.untranslated")})`
+                    : activeCue.text}
               </Text>
             )}
           </>
@@ -1142,58 +1010,13 @@ export default function DubPlayer({
         )}
       </View>
 
-      {/* Thanh điều khiển ngang */}
+      {/* Thanh tuỳ chỉnh ngang (đồng bộ với modeBar của Shadowing) */}
       <View style={{ width: "100%", maxWidth: CONTENT_MAX, borderBottomWidth: 1, borderBottomColor: C.border }}>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ paddingHorizontal: 14, paddingVertical: 10, gap: 8, alignItems: "center" }}
         >
-          <Pressable
-            onPress={() => void togglePlay()}
-            disabled={!ytReady || !!ytErr || warmingFirst}
-            accessibilityRole="button"
-            style={({ pressed }) => ({
-              height: 36,
-              paddingHorizontal: 14,
-              borderRadius: 18,
-              backgroundColor: !ytReady || ytErr ? C.card2 : sec.sec,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              opacity: !ytReady && !ytErr ? 0.65 : pressed ? 0.85 : 1,
-            })}
-          >
-            {warmingFirst || (!ytReady && !ytErr) ? (
-              <ActivityIndicator size="small" color={ytReady ? sec.onSec : C.muted} />
-            ) : (
-              <SymbolView name={playing ? "pause.fill" : "play.fill"} size={14} tintColor={ytErr ? C.muted : sec.onSec} weight="bold" />
-            )}
-            <Text style={{ color: !ytReady || ytErr ? C.muted : sec.onSec, fontSize: 14, fontWeight: "800" }}>
-              {playing ? t("dub.pause") : t("dub.play")}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={restart}
-            disabled={!ytReady || !!ytErr}
-            accessibilityRole="button"
-            accessibilityLabel={t("player.restart")}
-            style={({ pressed }) => ({
-              width: 34,
-              height: 34,
-              borderRadius: 17,
-              backgroundColor: C.card2,
-              borderWidth: 1,
-              borderColor: C.border,
-              alignItems: "center",
-              justifyContent: "center",
-              opacity: !ytReady || ytErr ? 0.45 : pressed ? 0.72 : 1,
-            })}
-          >
-            <SymbolView name="gobackward" size={15} tintColor={C.text} weight="semibold" />
-          </Pressable>
-
           <Pill icon="waveform" label={voiceLabel} on onPress={pickVoice} />
           <Pill icon="gauge.with.dots.needle.67percent" label={`${speed.toFixed(2).replace(/\.00$/, "")}×`} onPress={cycleSpeed} />
           <Pill
@@ -1209,7 +1032,7 @@ export default function DubPlayer({
             onPress={cycleDubVol}
           />
           {hasOrig && (
-            <Pill icon="captions.bubble" label={t("dub.bilingual")} on={showOrig} onPress={() => setShowOrig((v) => !v)} />
+            <Pill icon="captions.bubble" label={t("dub.bilingual")} on={showBilingual} onPress={() => setShowBilingual((v) => !v)} />
           )}
           {onRetranslate && (
             <Pill
@@ -1238,7 +1061,7 @@ export default function DubPlayer({
       contentContainerStyle={{
         paddingHorizontal: tablet ? 20 : 14,
         paddingTop: 12,
-        paddingBottom: insets.bottom + 24,
+        paddingBottom: split ? insets.bottom + 24 : 24,
         gap: 6,
       }}
       onScrollToIndexFailed={({ index, averageItemLength }) => {
@@ -1293,27 +1116,112 @@ export default function DubPlayer({
             <View style={{ flex: 1, gap: 3 }}>
               <Text
                 style={{
-                  color: item.pending || item.untranslated ? C.muted : C.text,
+                  color: !item.orig && (item.pending || item.untranslated) ? C.muted : C.text,
                   fontSize: 15,
                   lineHeight: 21,
                   fontWeight: active ? "700" : "500",
-                  fontStyle: item.pending || item.untranslated ? "italic" : "normal",
+                  fontStyle: !item.orig && (item.pending || item.untranslated) ? "italic" : "normal",
                 }}
               >
-                {item.pending
-                  ? t("dub.translatingCue")
-                  : item.untranslated
-                    ? `${item.orig ?? ""} (${t("dub.untranslated")})`
-                    : item.text}
+                {item.orig
+                  ? item.orig
+                  : item.pending
+                    ? t("dub.translatingCue")
+                    : item.untranslated
+                      ? t("dub.untranslated")
+                      : item.text}
               </Text>
-              {showOrig && !!item.orig && !item.untranslated && (
-                <Text style={{ color: C.muted, fontSize: 13, lineHeight: 18 }}>{item.orig}</Text>
+              {showBilingual && !!item.orig && (
+                <Text
+                  style={{
+                    color: C.muted,
+                    fontSize: 13,
+                    lineHeight: 18,
+                    fontStyle: item.pending || item.untranslated ? "italic" : "normal",
+                  }}
+                >
+                  {item.pending
+                    ? t("dub.translatingCue")
+                    : item.untranslated
+                      ? `(${t("dub.untranslated")})`
+                      : item.text}
+                </Text>
               )}
             </View>
           </Pressable>
         );
       }}
     />
+  );
+
+  const playDisabled = !ytReady || !!ytErr;
+  const dock = (
+    <View
+      style={{
+        backgroundColor: C.card,
+        borderTopColor: C.border,
+        borderTopWidth: 1,
+        paddingHorizontal: 12,
+        paddingTop: tablet ? 10 : 8,
+        paddingBottom: Math.max(insets.bottom, tablet ? 12 : 8),
+      }}
+    >
+      <View
+        style={{
+          width: "100%",
+          maxWidth: 560,
+          alignSelf: "center",
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 20,
+        }}
+      >
+        <Pressable
+          onPress={restart}
+          disabled={playDisabled}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel={t("player.restart")}
+          accessibilityState={{ disabled: playDisabled }}
+          style={({ pressed }) => ({
+            width: 44,
+            height: 44,
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: playDisabled ? 0.3 : pressed ? 0.5 : 1,
+          })}
+        >
+          <SymbolView name="arrow.counterclockwise" size={20} tintColor={C.text} weight="semibold" />
+        </Pressable>
+
+        <Pressable
+          onPress={togglePlay}
+          disabled={playDisabled}
+          accessibilityRole="button"
+          accessibilityLabel={playing ? t("dub.pause") : t("dub.play")}
+          accessibilityState={{ disabled: playDisabled }}
+          style={({ pressed }) => ({
+            width: tablet ? 56 : 48,
+            height: tablet ? 56 : 48,
+            borderRadius: tablet ? 28 : 24,
+            backgroundColor: C.buttonBg,
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: playDisabled ? 0.45 : 1,
+            transform: [{ scale: pressed ? 0.92 : 1 }],
+          })}
+        >
+          {!ytReady && !ytErr ? (
+            <ActivityIndicator size="small" color={C.onAccent} />
+          ) : (
+            <SymbolView name={playing ? "pause.fill" : "play.fill"} size={tablet ? 24 : 20} tintColor={C.onAccent} />
+          )}
+        </Pressable>
+
+        <View style={{ width: 44, height: 44 }} pointerEvents="none" />
+      </View>
+    </View>
   );
 
   return (
@@ -1329,8 +1237,21 @@ export default function DubPlayer({
         }}
       />
       <View style={{ flex: 1, flexDirection: split ? "row" : "column" }}>
-        <View style={split ? { borderRightWidth: 1, borderRightColor: C.border } : undefined}>{videoPane}</View>
-        {scriptList}
+        {split ? (
+          <>
+            <View style={{ width: videoWidth, borderRightWidth: 1, borderRightColor: C.border }}>
+              <View style={{ flex: 1 }}>{videoPane}</View>
+              {dock}
+            </View>
+            {scriptList}
+          </>
+        ) : (
+          <>
+            {videoPane}
+            {scriptList}
+            {dock}
+          </>
+        )}
       </View>
       <ActionSheetModal
         visible={voiceMenuOpen}

@@ -8,10 +8,10 @@ import {
   ensureDubVoiceLoaded,
   getDubVoice,
   isDubVoiceId,
+  prewarmFirstDubCue,
   saveRecentDub,
   startDubPrepareStream,
   type DubBgProgress,
-  type DubProgress,
   type DubResult,
   type DubVoiceId,
 } from "@/lib/dub";
@@ -41,14 +41,15 @@ function mergeSession(prev: DubResult, next: DubResult): DubResult {
  */
 export default function DubWatchScreen() {
   const { videoId, voice } = useLocalSearchParams<{ videoId: string; voice?: string }>();
-  const { lang, t } = useI18n();
+  const { t } = useI18n();
   const sec = SEC.dub;
 
   const initialVoice: DubVoiceId = isDubVoiceId(voice) ? voice : getDubVoice();
 
   const [session, setSession] = useState<DubResult | null>(null);
+  const [audioPrewarmed, setAudioPrewarmed] = useState(false);
   const [activeVoice, setActiveVoice] = useState<DubVoiceId>(initialVoice);
-  const [prep, setPrep] = useState<DubProgress>({ pct: 3, stage: t("dub.connecting") });
+  const [prepPct, setPrepPct] = useState(3);
   const [bgProgress, setBgProgress] = useState<DubBgProgress | null>(null);
   const [bgStatus, setBgStatus] = useState<"reconnecting" | "failed" | null>(null);
   const [bgError, setBgError] = useState("");
@@ -57,6 +58,7 @@ export default function DubWatchScreen() {
   const abortRef = useRef<(() => void) | null>(null);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const waitActiveRef = useRef(false);
+  const prewarmedVideoRef = useRef(false);
   const mountedRef = useRef(true);
   const loadSeqRef = useRef(0);
   const tRef = useRef(t);
@@ -84,11 +86,22 @@ export default function DubWatchScreen() {
       if (!resume) {
         setError("");
         setSession(null);
+        prewarmedVideoRef.current = false;
+        setAudioPrewarmed(false);
         setBgProgress(null);
         setBgStatus(null);
         setRepairing(false);
-        setPrep({ pct: 3, stage: tRef.current("dub.connecting") });
+        setPrepPct(3);
       }
+
+      const triggerPrewarm = (data: DubResult) => {
+        if (prewarmedVideoRef.current) return;
+        prewarmedVideoRef.current = true;
+        if (!resume) setPrepPct((prev) => Math.max(prev, 92));
+        void prewarmFirstDubCue(data, voiceRef.current, 1.15).finally(() => {
+          if (mountedRef.current) setAudioPrewarmed(true);
+        });
+      };
 
       let becameReady = resume;
       const { promise, abort } = startDubPrepareStream(videoId, {
@@ -97,7 +110,7 @@ export default function DubWatchScreen() {
         force: opts?.force,
         repair: opts?.repair,
         onProgress: (p) => {
-          if (!resume) setPrep(p);
+          if (!resume) setPrepPct(p.pct);
         },
         onReady: (partial, bg) => {
           if (!becameReady) saveRecentDub(partial.videoId, partial.title || partial.videoId);
@@ -106,6 +119,7 @@ export default function DubWatchScreen() {
           setBgError("");
           setSession((prev) => (prev ? mergeSession(prev, partial) : partial));
           setBgProgress(bg);
+          triggerPrewarm(partial);
         },
         onChunk: (start, translations, skipped, bg) => {
           setBgStatus(null);
@@ -145,6 +159,7 @@ export default function DubWatchScreen() {
           setBgStatus(null);
           setBgError("");
           if (!becameReady) saveRecentDub(full.videoId, full.title || full.videoId);
+          triggerPrewarm(full);
         })
         .catch((e: Error) => {
           if (e.name === "AbortError") return;
@@ -219,18 +234,7 @@ export default function DubWatchScreen() {
     return () => sub.remove();
   }, [connect]);
 
-  const prepLabel =
-    lang === "de"
-      ? prep.done != null && prep.total != null && prep.total > 0
-        ? `Übersetze ins Vietnamesische (${prep.done}/${prep.total})…`
-        : prep.pct >= 45
-          ? "Übersetze Untertitel ins Vietnamesische…"
-          : prep.pct >= 15
-            ? "Untertitel werden geladen…"
-            : t("dub.connecting")
-      : prep.stage;
-
-  if (!session) {
+  if (!session || !audioPrewarmed) {
     return (
       <View style={{ flex: 1, backgroundColor: C.background, justifyContent: "center", padding: 20 }}>
         <Stack.Screen options={{ title: t("dub.title") }} />
@@ -248,15 +252,15 @@ export default function DubWatchScreen() {
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 10, flex: 1 }}>
                   <ActivityIndicator color={sec.secText} />
-                  <Text style={{ color: C.text, fontSize: 15, fontWeight: "700", flex: 1 }}>{prepLabel}</Text>
+                  <Text style={{ color: C.text, fontSize: 15, fontWeight: "700", flex: 1 }}>{t("loading")}</Text>
                 </View>
                 <Text style={{ color: sec.secText, fontSize: 15, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
-                  {prep.pct}%
+                  {prepPct}%
                 </Text>
               </View>
 
               <View style={{ height: 8, borderRadius: 4, backgroundColor: alpha(sec.sec, 0.18), overflow: "hidden" }}>
-                <View style={{ height: "100%", width: `${Math.max(4, prep.pct)}%`, backgroundColor: sec.sec }} />
+                <View style={{ height: "100%", width: `${Math.max(4, prepPct)}%`, backgroundColor: sec.sec }} />
               </View>
 
               <Button

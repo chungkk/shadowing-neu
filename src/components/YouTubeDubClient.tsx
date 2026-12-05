@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Link2, Loader2, Play, RefreshCw, TriangleAlert, Tv, X } from "lucide-react";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { extractChannelInput, extractVideoId } from "@/lib/youtube-id";
-import KokoroLivePlayer, { preloadYouTubeIframeApi, type LiveCue, type LiveVoiceId } from "./KokoroLivePlayer";
+import KokoroLivePlayer, { preloadYouTubeIframeApi, prewarmFirstLiveCue, type LiveCue, type LiveVoiceId } from "./KokoroLivePlayer";
 import { Button, ButtonLink, IconButton, buttonVariants } from "@/components/ui/Button";
 
 export type DubSuggestion = {
@@ -495,6 +495,30 @@ function YouTubeDubClientInner({
       setPrep({ pct: 6, stage: "Đang chuẩn bị video…" });
       setErr("");
       let becameReady = false;
+      let pendingReady: LiveSession | null = null;
+      let prewarmDone = false;
+      let prewarmTask: Promise<void> | null = null;
+
+      const applyChunkToCues = (cuesList: LiveCue[], start: number, translations: string[], skipped?: number[]): LiveCue[] => {
+        const skipSet = new Set(skipped ?? []);
+        const nextCues = cuesList.slice();
+        translations.forEach((tr, k) => {
+          const idx = start + k;
+          if (nextCues[idx]) {
+            const isSkip = skipSet.has(k);
+            nextCues[idx] = {
+              start_ms: nextCues[idx].start_ms,
+              end_ms: nextCues[idx].end_ms,
+              // "" = AI chưa dịch được → không đọc (đừng thay bằng câu gốc)
+              text: tr,
+              orig: nextCues[idx].orig,
+              ...(nextCues[idx].spk ? { spk: nextCues[idx].spk } : {}),
+              ...(tr || isSkip ? {} : { untranslated: true }),
+            };
+          }
+        });
+        return nextCues;
+      };
 
       try {
         let data: PrepareResult | null = null;
@@ -520,46 +544,44 @@ function YouTubeDubClientInner({
                   const firstReady = !becameReady;
                   becameReady = true;
                   const title = partial.title || partial.videoId;
-                  setSession({
+                  const nextSession: LiveSession = {
                     videoId: partial.videoId,
                     title,
                     sourceLang: partial.sourceLang,
                     cues: partial.cues,
                     voiceId: voice,
                     autoPlay: opts?.autoPlay,
-                  });
+                  };
                   setBgProgress(bg);
                   if (firstReady) {
-                    setLoading(false);
-                    setLoadingVideoId(null);
-                    setPrep(null);
-                    recordOpen(partial.videoId, title);
+                    pendingReady = nextSession;
+                    setPrep({ pct: 95, stage: "Đang chuẩn bị giọng đọc…" });
+                    prewarmTask = prewarmFirstLiveCue(partial.cues, voice, speedRef.current, partial.sourceLang).finally(() => {
+                      prewarmDone = true;
+                      if (!isActive() || !pendingReady) return;
+                      setSession(pendingReady);
+                      setLoading(false);
+                      setLoadingVideoId(null);
+                      setPrep(null);
+                      recordOpen(pendingReady.videoId, pendingReady.title);
+                    });
+                  } else if (prewarmDone) {
+                    setSession(nextSession);
+                  } else {
+                    pendingReady = nextSession;
                   }
                 },
                 onChunk: (start, translations, bg, skipped) => {
                   if (!isActive()) return;
                   setBgProgress(bg);
-                  const skipSet = new Set(skipped ?? []);
-                  setSession((prev) => {
-                    if (!prev || prev.videoId !== videoId) return prev;
-                    const nextCues = prev.cues.slice();
-                    translations.forEach((tr, k) => {
-                      const idx = start + k;
-                      if (nextCues[idx]) {
-                        const isSkip = skipSet.has(k);
-                        nextCues[idx] = {
-                          start_ms: nextCues[idx].start_ms,
-                          end_ms: nextCues[idx].end_ms,
-                          // "" = AI chưa dịch được → không đọc (đừng thay bằng câu gốc)
-                          text: tr,
-                          orig: nextCues[idx].orig,
-                          ...(nextCues[idx].spk ? { spk: nextCues[idx].spk } : {}),
-                          ...(tr || isSkip ? {} : { untranslated: true }),
-                        };
-                      }
-                    });
-                    return { ...prev, cues: nextCues };
-                  });
+                  if (pendingReady && !prewarmDone && pendingReady.videoId === videoId) {
+                    pendingReady = { ...pendingReady, cues: applyChunkToCues(pendingReady.cues, start, translations, skipped) };
+                  }
+                  setSession((prev) =>
+                    !prev || prev.videoId !== videoId
+                      ? prev
+                      : { ...prev, cues: applyChunkToCues(prev.cues, start, translations, skipped) },
+                  );
                 },
               },
               ac.signal,
@@ -581,7 +603,13 @@ function YouTubeDubClientInner({
           }
         }
 
+        if (prewarmTask) await prewarmTask;
         if (!isActive() || !data) return;
+        if (!becameReady) {
+          setPrep({ pct: 95, stage: "Đang chuẩn bị giọng đọc…" });
+          await prewarmFirstLiveCue(data.cues, voice, speedRef.current, data.sourceLang);
+          if (!isActive()) return;
+        }
         const title = data.title || data.videoId;
         setSession({
           videoId: data.videoId,

@@ -206,6 +206,91 @@ function truncateTtsText(text: string, maxChars: number): string {
   return (lastBreak > maxChars * 0.6 ? cut.slice(0, lastBreak) : cut).trim();
 }
 
+const prewarmRawCache = new Map<string, Promise<ArrayBuffer | null>>();
+
+function buildServerTtsUrl(
+  cues: LiveCue[],
+  index: number,
+  vId: LiveVoiceId,
+  speed: number,
+  ytRate: number,
+  foreignLang: string | undefined,
+  urgent: boolean,
+): { url: string; firstSpd: number } | null {
+  const cue = cues[index];
+  if (!cue || cue.pending || !cue.text.trim()) return null;
+  const normSpd = Math.round(speed * 20) / 20;
+  const next = cues[index + 1];
+  const slot = next ? (next.start_ms - cue.start_ms) / 1000 / ytRate - 0.1 : 0;
+  let firstSpd = normSpd;
+  if (slot > 0.4 && normSpd < MAX_FIT_SPEED) {
+    const estDur = estimateViDurSec(cue.text, normSpd);
+    if (estDur > slot + 0.15) {
+      firstSpd = Math.min(MAX_FIT_SPEED, Math.ceil(((normSpd * estDur) / slot) * 20) / 20);
+    }
+  }
+  const qs = new URLSearchParams({
+    v: vId,
+    s: firstSpd.toFixed(2),
+    t: truncateTtsText(cue.text, EDGE_MAX_CHARS),
+  });
+  if (urgent) qs.set("p", "1");
+  if (foreignLang) qs.set("l", foreignLang);
+  return { url: `/api/v1/dub/tts?${qs.toString()}`, firstSpd };
+}
+
+/**
+ * Tải trước file audio câu đọc được đầu tiên trong lúc đang hiện thanh tải
+ * để khi trình phát xuất hiện, bấm Phát chạy ngay lập tức ở lần bấm đầu tiên.
+ */
+export async function prewarmFirstLiveCue(
+  cues: LiveCue[],
+  voiceId?: LiveVoiceId,
+  speed = 1.15,
+  sourceLang?: string,
+  timeoutMs = 3500,
+): Promise<void> {
+  if (typeof window === "undefined") return;
+  const vId = resolveInitialVoice(voiceId);
+  const engKey = getPiperVoiceKey(vId);
+  if (engKey && isPiperReady(engKey)) return;
+
+  const idx = cues.findIndex((c) => !c.pending && Boolean(c.text.trim()));
+  if (idx < 0) return;
+
+  const spec = buildServerTtsUrl(cues, idx, vId, speed, 1, toForeignLang(sourceLang), true);
+  if (!spec) return;
+
+  let req = prewarmRawCache.get(spec.url);
+  if (!req) {
+    req = fetchWithTimeout(spec.url, TTS_FETCH_TIMEOUT_MS)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .catch(() => null)
+      .then((buf) => {
+        if (!buf) prewarmRawCache.delete(spec.url);
+        return buf;
+      });
+    prewarmRawCache.set(spec.url, req);
+    while (prewarmRawCache.size > 8) {
+      const oldest = prewarmRawCache.keys().next().value;
+      if (oldest !== undefined) prewarmRawCache.delete(oldest);
+      else break;
+    }
+  }
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      req.then(() => {}),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, timeoutMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 type ScheduledPlayback = {
   cueIndex: number;
   buf: AudioBuffer;
@@ -285,8 +370,6 @@ export default function KokoroLivePlayer({
   const lastYtTimeRef = useRef<number>(0);
   const lastPollWallRef = useRef<number>(0);
   const activeRowRef = useRef<HTMLButtonElement | null>(null);
-  const warmingRef = useRef(false);
-  const gatedCueRef = useRef(-1);
   const prevCuesRef = useRef<LiveCue[]>(cues);
   const autoPlayRef = useRef(autoPlay);
   useEffect(() => {
@@ -300,7 +383,6 @@ export default function KokoroLivePlayer({
   const [progress, setProgress] = useState<KokoroProgress>({ stage: "Đang khởi tạo giọng đọc AI…", pct: 0 });
   const [engineErr, setEngineErr] = useState("");
   const [audioBlocked, setAudioBlocked] = useState(false);
-  const [warmingAudio, setWarmingAudio] = useState(false);
 
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(initialSpeed);
@@ -339,7 +421,6 @@ export default function KokoroLivePlayer({
     lastSpokenIdxRef.current = -1;
     lastYtTimeRef.current = 0;
     lastPollWallRef.current = 0;
-    gatedCueRef.current = -1;
     prevCuesRef.current = [];
     return () => {
       cache.clear();
@@ -366,7 +447,6 @@ export default function KokoroLivePlayer({
       return floor;
     };
     lastSpokenIdxRef.current = remapIdx(lastSpokenIdxRef.current);
-    gatedCueRef.current = remapIdx(gatedCueRef.current);
     if (playbackRef.current) {
       const mapped = remapIdx(playbackRef.current.cueIndex);
       if (mapped >= 0) playbackRef.current.cueIndex = mapped;
@@ -376,10 +456,6 @@ export default function KokoroLivePlayer({
       if (mapped >= 0) pb.cueIndex = mapped;
     }
   }, [cues]);
-
-  useEffect(() => {
-    gatedCueRef.current = -1;
-  }, [voiceId]);
 
   useEffect(() => {
     return () => {
@@ -563,6 +639,24 @@ export default function KokoroLivePlayer({
         if (urgent) qs.set("p", "1");
         if (stateRef.current.foreignLang) qs.set("l", stateRef.current.foreignLang);
         const url = `/api/v1/dub/tts?${qs.toString()}`;
+
+        let matchedPrewarmUrl: string | null = prewarmRawCache.has(url) ? url : null;
+        if (!matchedPrewarmUrl && !urgent) {
+          const urgentQs = new URLSearchParams(qs);
+          urgentQs.set("p", "1");
+          const urgentUrl = `/api/v1/dub/tts?${urgentQs.toString()}`;
+          if (prewarmRawCache.has(urgentUrl)) matchedPrewarmUrl = urgentUrl;
+        }
+        if (matchedPrewarmUrl) {
+          const preReq = prewarmRawCache.get(matchedPrewarmUrl);
+          prewarmRawCache.delete(matchedPrewarmUrl);
+          const preArr = preReq ? await preReq : null;
+          if (preArr) {
+            setLastSynthMs(Math.round(performance.now() - t0));
+            return decodeAudioFast(getAudioCtx(), preArr.slice(0));
+          }
+        }
+
         let res: Response | null = null;
         let lastErr: unknown = null;
         for (let attempt = 0; attempt < 2; attempt++) {
@@ -652,15 +746,23 @@ export default function KokoroLivePlayer({
     [getCueBuffer],
   );
 
-  // Tải xong câu hiện tại (urgent) trước rồi mới prefetch các câu tiếp theo
+  // Tải xong câu đọc được đầu tiên (urgent) trước rồi mới prefetch các câu tiếp theo
   useEffect(() => {
     let active = true;
-    const start = Math.max(0, stateRef.current.activeCueIdx);
+    const baseIdx = Math.max(0, stateRef.current.activeCueIdx);
+    let firstSpeakable = -1;
+    for (let i = baseIdx; i < cues.length; i++) {
+      if (!cues[i].pending && cues[i].text.trim()) {
+        firstSpeakable = i;
+        break;
+      }
+    }
+    const target = firstSpeakable >= 0 ? firstSpeakable : baseIdx;
     const spd = stateRef.current.speed;
-    if (start < cues.length) {
-      void getCueBuffer(start, voiceId, spd, true).then(() => {
+    if (target < cues.length) {
+      void getCueBuffer(target, voiceId, spd, true).then(() => {
         if (active && stateRef.current.voiceId === voiceId) {
-          prefetchAfter(start + 1, voiceId, spd);
+          prefetchAfter(target + 1, voiceId, spd);
         }
       });
     }
@@ -835,14 +937,6 @@ export default function KokoroLivePlayer({
     return hit >= 0 ? hit : 0;
   }, []);
 
-  const isCueCached = useCallback((cueIndex: number, vId: LiveVoiceId, spd: number): boolean => {
-    const cue = stateRef.current.cues[cueIndex];
-    if (!cue || cue.pending || !cue.text.trim()) return false;
-    const normSpd = Math.round(spd * 20) / 20;
-    const ytRate = Math.round((ytRef.current?.getPlaybackRate?.() || 1) * 20) / 20;
-    return bufCacheRef.current.has(`${vId}:${normSpd.toFixed(2)}:${ytRate.toFixed(2)}:${cue.start_ms}:${cue.text}`);
-  }, []);
-
   // Mount YouTube IFrame Player
   useEffect(() => {
     let cancelled = false;
@@ -885,36 +979,6 @@ export default function KokoroLivePlayer({
           onStateChange: (ev: { data: number }) => {
             lastPollWallRef.current = 0;
             if (ev.data === 1) {
-              // Nếu câu đầu tại vị trí hiện tại chưa có sẵn audio trong RAM → giữ video tạm dừng tới khi tải xong giọng Việt
-              if (
-                activeSrcsRef.current.size === 0 &&
-                !playbackRef.current &&
-                !warmingRef.current &&
-                stateRef.current.voiceReady &&
-                stateRef.current.cues.length
-              ) {
-                const start = findTargetCueIndex((player?.getCurrentTime?.() ?? 0) * 1000);
-                const cue = start >= 0 ? stateRef.current.cues[start] : undefined;
-                if (
-                  start >= 0 &&
-                  gatedCueRef.current !== start &&
-                  cue &&
-                  !cue.pending &&
-                  cue.text.trim() &&
-                  !isCueCached(start, stateRef.current.voiceId, stateRef.current.speed)
-                ) {
-                  gatedCueRef.current = start;
-                  warmingRef.current = true;
-                  setWarmingAudio(true);
-                  player?.pauseVideo();
-                  void getCueBuffer(start, stateRef.current.voiceId, stateRef.current.speed, true).finally(() => {
-                    warmingRef.current = false;
-                    setWarmingAudio(false);
-                    if (!cancelled) ytRef.current?.playVideo();
-                  });
-                  return;
-                }
-              }
               setPlaying(true);
               resumeSpeech();
               // Trên iOS Safari, bấm Play trực tiếp trong iframe đôi khi tự bỏ mute → áp lại mức âm gốc ngay khi phát
@@ -945,7 +1009,7 @@ export default function KokoroLivePlayer({
       player?.destroy();
       el.remove();
     };
-  }, [videoId, findTargetCueIndex, getAudioCtx, getCueBuffer, isCueCached, pauseSpeech, resumeSpeech, stopSpeech]);
+  }, [videoId, getAudioCtx, pauseSpeech, resumeSpeech, stopSpeech]);
 
   // Real-time scheduler & lookahead prefetch loop (every 100ms)
   useEffect(() => {
@@ -1096,39 +1160,24 @@ export default function KokoroLivePlayer({
     return () => clearInterval(timer);
   }, [getAudioCtx, getCueBuffer, prefetchAfter, stopActiveSources, stopSpeech]);
 
-  const togglePlay = useCallback(async () => {
+  const togglePlay = useCallback(() => {
     const yt = ytRef.current;
-    if (!yt || ytErr || warmingRef.current) return;
-    getAudioCtx();
+    if (!yt || ytErr) return;
+    const ctx = getAudioCtx();
+    if (ctx.state === "suspended") {
+      void ctx.resume().catch(() => {});
+    }
     if (playing) {
       yt.pauseVideo();
       pauseSpeech();
       return;
     }
     const start = findTargetCueIndex((yt.getCurrentTime?.() ?? 0) * 1000);
-    const cue = start >= 0 ? stateRef.current.cues[start] : undefined;
-    if (
-      start >= 0 &&
-      gatedCueRef.current !== start &&
-      cue &&
-      !cue.pending &&
-      cue.text.trim() &&
-      !isCueCached(start, stateRef.current.voiceId, stateRef.current.speed)
-    ) {
-      gatedCueRef.current = start;
-      warmingRef.current = true;
-      setWarmingAudio(true);
-      try {
-        await getCueBuffer(start, stateRef.current.voiceId, stateRef.current.speed, true);
-      } finally {
-        warmingRef.current = false;
-        setWarmingAudio(false);
-      }
-      if (ytRef.current === yt) yt.playVideo();
-      return;
+    if (start >= 0) {
+      void getCueBuffer(start, stateRef.current.voiceId, stateRef.current.speed, true);
     }
     yt.playVideo();
-  }, [findTargetCueIndex, getAudioCtx, getCueBuffer, isCueCached, pauseSpeech, playing, ytErr]);
+  }, [findTargetCueIndex, getAudioCtx, getCueBuffer, pauseSpeech, playing, ytErr]);
 
   // Phím tắt Space để Phát / Tạm dừng nhanh khi không đang gõ chữ hoặc bấm nút khác
   useEffect(() => {
@@ -1136,18 +1185,21 @@ export default function KokoroLivePlayer({
       if (e.code !== "Space" || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
       const el = document.activeElement as HTMLElement | null;
       if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON|A)$/.test(el.tagName))) return;
-      if (!ytReady || !voiceReady || warmingAudio || ytErr) return;
+      if (!ytReady || !voiceReady || ytErr) return;
       e.preventDefault();
-      void togglePlay();
+      togglePlay();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [togglePlay, voiceReady, warmingAudio, ytErr, ytReady]);
+  }, [togglePlay, voiceReady, ytErr, ytReady]);
 
   const restart = () => {
     const yt = ytRef.current;
     if (!yt) return;
-    getAudioCtx();
+    const ctx = getAudioCtx();
+    if (ctx.state === "suspended") {
+      void ctx.resume().catch(() => {});
+    }
     stopSpeech();
     lastSpokenIdxRef.current = -1;
     lastYtTimeRef.current = 0;
@@ -1161,7 +1213,10 @@ export default function KokoroLivePlayer({
     const yt = ytRef.current;
     const cue = cues[idx];
     if (!yt || !cue) return;
-    getAudioCtx();
+    const ctx = getAudioCtx();
+    if (ctx.state === "suspended") {
+      void ctx.resume().catch(() => {});
+    }
     stopSpeech();
     lastSpokenIdxRef.current = -1;
     lastYtTimeRef.current = cue.start_ms / 1000;
@@ -1439,18 +1494,13 @@ export default function KokoroLivePlayer({
                 variant="primary"
                 size="sm"
                 className="min-w-[104px] tabular-nums"
-                disabled={!ytReady || !voiceReady || warmingAudio || Boolean(ytErr)}
-                onClick={() => void togglePlay()}
+                disabled={!ytReady || !voiceReady || Boolean(ytErr)}
+                onClick={togglePlay}
               >
                 {!voiceReady ? (
                   <>
                     <Loader2 className="size-3.5 animate-spin" />
                     Nạp {progress.pct}%
-                  </>
-                ) : warmingAudio ? (
-                  <>
-                    <Loader2 className="size-3.5 animate-spin" />
-                    Tải giọng…
                   </>
                 ) : (
                   <>

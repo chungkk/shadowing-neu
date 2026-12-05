@@ -16,34 +16,66 @@ export default function LearnScreen() {
   const { cls } = usePrefs();
   const { stats } = useModule("fuehrerschein");
   const tree = useMemo(() => learnTree(cls), [cls]);
+  const [openParts, setOpenParts] = useState<Record<string, boolean>>({});
   const [open, setOpen] = useState<string | null>(null);
+
+  const togglePart = (key: string) => {
+    LayoutAnimation.easeInEaseOut();
+    setOpenParts((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   return (
     <QuizPage>
       <Stack.Screen options={{ title: L(`Học · Hạng ${cls}`, `Lernen · Klasse ${cls}`) }} />
-      {tree.map((p) => (
-        <Group key={p.key} title={`${p.title} · ${p.ids.length}`}>
-          <SetRow
-            first
-            title={L(p.key === "grund" ? "Toàn bộ phần cơ bản" : `Toàn bộ phần riêng hạng ${cls}`, p.key === "grund" ? "Alle Grundstoff-Fragen" : `Alle Zusatzstoff-Fragen ${cls}`)}
-            summary={summarize(p.ids, stats)}
-            onLesen={() => openRun("fuehrerschein", "lesen", p.key)}
-            onUeben={() => openRun("fuehrerschein", "ueben", p.key)}
-          />
-          {p.themes.map((t) => (
-            <ThemeRow
-              key={t.id}
-              theme={t}
-              stats={stats}
-              open={open === t.id}
-              onToggle={() => {
-                LayoutAnimation.easeInEaseOut();
-                setOpen(open === t.id ? null : t.id);
-              }}
-            />
-          ))}
-        </Group>
-      ))}
+      {tree.map((p) => {
+        const partOpen = Boolean(openParts[p.key]);
+        const partSummary = summarize(p.ids, stats);
+        return (
+          <Group key={p.key} title={`${p.title} · ${p.ids.length}`}>
+            <View style={{ padding: 14, gap: 8 }}>
+              <Pressable
+                onPress={() => togglePart(p.key)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: partOpen }}
+                style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, opacity: pressed ? 0.75 : 1 })}
+              >
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={{ color: C.text, fontSize: 16, fontWeight: "700" }}>
+                    {L(p.key === "grund" ? "Toàn bộ phần cơ bản" : `Toàn bộ phần riêng hạng ${cls}`, p.key === "grund" ? "Alle Grundstoff-Fragen" : `Alle Zusatzstoff-Fragen ${cls}`)}
+                  </Text>
+                  <Text style={{ color: C.muted, fontSize: 13 }}>
+                    {L(`${p.title} · ${p.themes.length} chủ đề · ${p.ids.length} câu`, `${p.title} · ${p.themes.length} Themen · ${p.ids.length} Fragen`)}
+                  </Text>
+                </View>
+                <SymbolView name={partOpen ? "chevron.down" : "chevron.right"} size={13} tintColor={C.muted} weight="semibold" />
+              </Pressable>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                <View style={{ flex: 1, gap: 4 }}>
+                  <ProgressBar ok={partSummary.ok} wrong={partSummary.wrong} total={partSummary.total} />
+                  <Text style={{ color: C.muted, fontSize: 12, fontVariant: ["tabular-nums"] }}>
+                    {partSummary.done}/{partSummary.total} · ✓ {partSummary.ok} · ✗ {partSummary.wrong}
+                  </Text>
+                </View>
+                <SmallBtn title="Lesen" onPress={() => openRun("fuehrerschein", "lesen", p.key)} />
+                <SmallBtn title="Üben" primary onPress={() => openRun("fuehrerschein", "ueben", p.key)} />
+              </View>
+            </View>
+            {partOpen &&
+              p.themes.map((t) => (
+                <ThemeRow
+                  key={t.id}
+                  theme={t}
+                  stats={stats}
+                  open={open === t.id}
+                  onToggle={() => {
+                    LayoutAnimation.easeInEaseOut();
+                    setOpen(open === t.id ? null : t.id);
+                  }}
+                />
+              ))}
+          </Group>
+        );
+      })}
     </QuizPage>
   );
 }
