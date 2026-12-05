@@ -203,10 +203,6 @@ function writeGuestMap(next: Record<string, GuestDictSession>) {
   emit();
 }
 
-export function getMobileGuestDictMap(): Record<string, GuestDictSession> {
-  return ensureGuestLoaded();
-}
-
 export function readMobileGuestDictSession(lessonId: number): GuestDictSession | null {
   return ensureGuestLoaded()[String(lessonId)] ?? null;
 }

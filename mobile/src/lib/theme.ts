@@ -191,10 +191,6 @@ export function setThemePref(next: ThemePref) {
   listeners.forEach((l) => l());
 }
 
-export function setScheme(next: Scheme) {
-  setThemePref(next);
-}
-
 const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => void listeners.delete(l);
@@ -230,16 +226,8 @@ export function alpha(hex: string, a: number) {
   return `rgba(${r},${g},${b},${a})`;
 }
 
-/** Nền dòng đang học: màu nền dịu đã pha sẵn theo từng giao diện (như --aqua/--leaf/--sun/--candy của web) */
-export function stageBg(hex: string) {
-  return hex;
-}
-
 /** Khung phẳng như .card của web: nền trắng/obsidian + viền mảnh 1px */
 export const STICKER = themed(() => ({ borderWidth: 1, borderColor: C.line }));
-
-/** Bóng mềm — chỉ cho thứ thật sự nổi (popover, sheet, toast, nút nổi) */
-export const FLOAT = themed(() => ({ boxShadow: isDark() ? "0 6px 20px rgba(0,0,0,0.55)" : "0 4px 16px rgba(9,9,11,0.09)" }));
 
 /** Bo góc chung: khung 16 · ô / nút 12 · nhỏ 8 */
 export const R = { sm: 8, md: 12, lg: 16, xl: 20 } as const;

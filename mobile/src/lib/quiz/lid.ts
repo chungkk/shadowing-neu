@@ -2,7 +2,7 @@ import data from "@content/lid/questions.json";
 import type { DrivingQ, Tr } from "@shared/laixe/rules";
 import { STATE_CODES } from "./ids";
 import { l } from "./strings";
-import { shuffle } from "./util";
+import { shuffle } from "@shared/review";
 
 // Bộ câu hỏi "Leben in Deutschland" — cùng file dữ liệu với web (src/content/lid), đóng gói trong app.
 // 300 câu chung + 10 câu riêng mỗi bang. Thi thật: 33 câu (30 chung + 3 của bang), đúng ≥ 17 là đậu, 60 phút.
@@ -16,7 +16,6 @@ export const SET_SIZE = 30;
 export type State = { code: string; name: string; capital: string };
 export const STATES: State[] = data.states;
 export const getState = (code: string) => STATES.find((s) => s.code === code) ?? null;
-export { DEFAULT_STATE } from "./ids";
 if (__DEV__ && STATES.map((s) => s.code).join() !== STATE_CODES.join()) console.warn("quiz/ids.ts: STATE_CODES lệch với questions.json");
 
 type Topic = "politik" | "geschichte" | "gesellschaft";
@@ -63,7 +62,6 @@ export const CATEGORIES: { key: Topic; de: string; vi: string }[] = [
 export const generalIds = () => lidIndex().general.map((x) => x.q.id);
 export const stateIds = (code: string) => (lidIndex().stateQs[code] ?? []).map((x) => x.q.id);
 export const hasQuestion = (id: string) => lidIndex().all.has(id);
-export const isGeneral = (id: string) => lidIndex().all.get(id)?.general ?? false;
 
 /** Bộ luyện 30 câu theo số câu chính thức: 1 → câu 1–30, 2 → 31–60, … */
 export function listSets() {

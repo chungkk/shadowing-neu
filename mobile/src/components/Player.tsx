@@ -29,7 +29,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import YoutubePlayer, { PLAYER_STATES, type YoutubeIframeRef } from "react-native-youtube-iframe";
-import { comboGain, dictationWordCount, hasWords, hasWrongSlot, normalizeDictLevel, POINTS_HINT, slotsFromInput, type DictationLevel } from "@shared/dictation";
+import { comboGain, dictationWordCount, hasWords, hasWrongSlot, normalizeDictLevel, pickDictation, POINTS_HINT, slotsFromInput, type DictationLevel } from "@shared/dictation";
 import {
   DICTATION_MIN_PERCENT,
   calcDictationPercent,
@@ -44,7 +44,6 @@ import { formatTime, mergeIntoSentences, type Segment } from "@shared/subtitles"
 import { api, thumb, type DictResult, type Points, type Progress, type VocabItem } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { askLogin, micDenied, showError } from "@/lib/dialogs";
-import { pickDictation } from "@/lib/dictPick";
 import { haptic } from "@/lib/haptics";
 import { useI18n } from "@/lib/i18n";
 import { CONTENT_MAX, useLayout } from "@/lib/layout";
@@ -60,7 +59,7 @@ import {
   useDictationBlocker,
 } from "@/lib/progress";
 import { prefetchGerman } from "@/lib/speak";
-import { C, R, alpha, isDark, stageBg } from "@/lib/theme";
+import { C, R, alpha, isDark } from "@/lib/theme";
 import { DictationPanel, type DictDraft } from "./DictationPanel";
 import { Mascot } from "./Mascot";
 import { ExpIcon, PointsPill } from "./Points";
@@ -1787,7 +1786,7 @@ export default function Player({
               borderRadius: 16,
               borderWidth: 1,
               borderColor: index === idx ? alpha(C.accent, 0.45) : C.line,
-              backgroundColor: index === idx ? stageBg(stage) : "transparent",
+              backgroundColor: index === idx ? stage : "transparent",
               gap: 6,
             }}
           >

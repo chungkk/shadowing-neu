@@ -1,6 +1,6 @@
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import type { ComponentRef, ReactNode, Ref } from "react";
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View, type PressableProps, type TextInputProps, type ViewStyle } from "react-native";
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View, type TextInputProps, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { haptic } from "@/lib/haptics";
 import { useI18n } from "@/lib/i18n";
@@ -269,20 +269,6 @@ export function PageHeader({
   );
 }
 
-/** Khung phẳng mảnh (giữ export tên cũ để tương thích ngược, bỏ viền đôi kiểu nhãn vở) */
-export function Nhan({ children, small, style }: { children: ReactNode; small?: boolean; style?: ViewStyle }) {
-  return (
-    <View
-      style={[
-        { backgroundColor: C.card, ...STICKER, borderRadius: small ? 12 : 16, padding: small ? 10 : 14, paddingHorizontal: small ? 12 : 16, gap: 6 },
-        style,
-      ]}
-    >
-      {children}
-    </View>
-  );
-}
-
 /** Nhãn nhỏ gọn (.badge) */
 export function CoverTag({ children, icon }: { children: ReactNode; icon?: SFSymbol }) {
   return (
@@ -302,21 +288,6 @@ export function SectionTitle({ children, right }: { children: ReactNode; right?:
       </Text>
       {right}
     </View>
-  );
-}
-
-/** Hàng bấm được (≥ 44pt) — co nhẹ khi bấm */
-export function Tap({ style, onPress, ...props }: Omit<PressableProps, "style"> & { style?: ViewStyle | ((s: { pressed: boolean }) => ViewStyle) }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={(e) => {
-        haptic.tap();
-        onPress?.(e);
-      }}
-      {...props}
-      style={({ pressed }) => [{ minHeight: 44 }, typeof style === "function" ? style({ pressed }) : style, pressScale(pressed, !!props.disabled), pressed && { opacity: 0.9 }]}
-    />
   );
 }
 
@@ -343,11 +314,6 @@ export function EmptyState({
       {action && <View style={{ marginTop: 6 }}>{action}</View>}
     </View>
   );
-}
-
-/** Đang tải — vòng xoay màu thương hiệu, canh giữa */
-export function Loading({ style }: { style?: ViewStyle }) {
-  return <ActivityIndicator color={C.accentText} style={[{ marginTop: 40 }, style]} />;
 }
 
 export type ActionSheetOption = {

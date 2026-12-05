@@ -4,7 +4,7 @@ import type { DrivingQ, ExamConfig } from "@shared/laixe/rules";
 import { CLASS_IDS as LIGHT_CLASS_IDS } from "./ids";
 import { hallovnMedia } from "./media";
 import { l } from "./strings";
-import { shuffle } from "./util";
+import { shuffle } from "@shared/review";
 
 // Bộ câu hỏi lý thuyết lái xe cho mọi hạng — cùng file dữ liệu với tab Lái xe của web (src/content/fuehrerschein),
 // đóng gói trong app nên học được khi không có mạng. Bản app của src/lib/laixe/index.ts (không đọc cookie / server).
@@ -13,8 +13,6 @@ type Raw = (typeof data.questions)[number];
 
 export type ClassId = (typeof data.classOrder)[number];
 export const CLASS_ORDER = data.classOrder as ClassId[];
-export { DEFAULT_CLASS } from "./ids";
-export const isClassId = (v: unknown): v is ClassId => (CLASS_ORDER as unknown[]).includes(v);
 if (__DEV__ && CLASS_ORDER.join() !== LIGHT_CLASS_IDS.join()) console.warn("quiz/ids.ts: CLASS_IDS lệch với questions.json");
 
 export const CLASS_GROUPS: { title: string; de: string; classes: ClassId[] }[] = [
@@ -48,7 +46,6 @@ export const hasQuestion = (id: string) => byId().has(id);
 export const isGrund = (id: string) => id.startsWith("1.");
 export const classQuestions = (cls: ClassId) => classMap().get(cls)!;
 export const classQuestionIds = (cls: ClassId) => classQuestions(cls).map((q) => q.id);
-export const catalogDate = () => data.date;
 
 const names = (map: Record<string, { de: string; vi: string }>, id: string, fallback: string) => map[id] ?? { de: fallback, vi: "" };
 export const chapterName = (id: string) => names(data.chapters, id, `Kapitel ${id}`);
