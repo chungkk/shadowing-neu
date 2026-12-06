@@ -643,10 +643,15 @@ export default function LessonGrid({
             <div className="card flex flex-col gap-3.5 border-accent/40 bg-accent-soft/35 p-4 sm:p-5">
               <div className="flex flex-col gap-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="badge badge-accent gap-1 text-xs">
-                    <Lock className="size-3" aria-hidden /> Đã mở tối đa {activeBlockers.length}/{DICTATION_MAX_CONCURRENT} bài Chính tả cùng lúc · Mốc mở bài mới: {DICTATION_MIN_PERCENT}%
+                  {/* Bài dở từ trước khi có giới hạn có thể vượt 3 → không ghi "19/3" */}
+                  <span className="badge badge-accent badge-wrap gap-1 text-xs">
+                    <Lock className="size-3 shrink-0" aria-hidden />
+                    {activeBlockers.length > DICTATION_MAX_CONCURRENT
+                      ? `Đang dở ${activeBlockers.length} bài Chính tả (tối đa ${DICTATION_MAX_CONCURRENT} cùng lúc)`
+                      : `Đã mở tối đa ${DICTATION_MAX_CONCURRENT}/${DICTATION_MAX_CONCURRENT} bài Chính tả cùng lúc`}{" "}
+                    · Mốc mở bài mới: {DICTATION_MIN_PERCENT}%
                   </span>
-                  <span className="badge badge-ok gap-1 text-xs">
+                  <span className="badge badge-ok badge-wrap gap-1 text-xs">
                     <Mic className="size-3" aria-hidden /> Shadowing vẫn mở tự do mọi bài
                   </span>
                 </div>
@@ -710,8 +715,8 @@ export default function LessonGrid({
           ) : (
             <div className="card flex flex-col gap-3 border-line p-4">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="badge badge-accent gap-1 text-xs">
-                  <Keyboard className="size-3" aria-hidden /> Đang luyện Chính tả {activeBlockers.length}/{DICTATION_MAX_CONCURRENT} bài cùng lúc
+                <span className="badge badge-accent badge-wrap gap-1 text-xs">
+                  <Keyboard className="size-3 shrink-0" aria-hidden /> Đang luyện Chính tả {activeBlockers.length}/{DICTATION_MAX_CONCURRENT} bài cùng lúc
                 </span>
                 <span className="text-xs font-medium text-muted">
                   Còn mở thêm được <b className="text-foreground">{DICTATION_MAX_CONCURRENT - activeBlockers.length} bài</b> Chính tả mới · Shadowing mở tự do mọi bài
