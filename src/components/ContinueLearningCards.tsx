@@ -9,6 +9,7 @@ import { SectionHeader } from "./LessonGrid";
 import LevelBadge from "./LevelBadge";
 import { IconButton } from "@/components/ui/Button";
 import { clientApi } from "@/lib/client-api";
+import { DICTATION_MAX_CONCURRENT, DICTATION_MIN_PERCENT } from "@/lib/lesson-lock";
 
 export type ContinueItem = {
   source: string;
@@ -44,9 +45,11 @@ function relativeTime(at: number, now: number): string | null {
 /** Danh sách thẻ "Tiếp tục học" có vuốt ngang trên mobile và nút ẩn từng bài */
 export default function ContinueLearningCards({
   items,
+  activeDictCount = 0,
   renderedAt,
 }: {
   items: ContinueItem[];
+  activeDictCount?: number;
   renderedAt: number;
 }) {
   const [dismissed, setDismissed] = useState<string[]>([]);
@@ -62,9 +65,18 @@ export default function ContinueLearningCards({
       .catch(() => {});
   };
 
+  const needFinishLessons =
+    activeDictCount >= DICTATION_MAX_CONCURRENT ? activeDictCount - DICTATION_MAX_CONCURRENT + 1 : 0;
+  const dictSub =
+    activeDictCount <= 0
+      ? undefined
+      : activeDictCount >= DICTATION_MAX_CONCURRENT
+        ? `Đang mở tối đa ${activeDictCount}/${DICTATION_MAX_CONCURRENT} bài Chính tả cùng lúc — đạt ≥ ${DICTATION_MIN_PERCENT}% ở ${needFinishLessons === 1 ? `1 trong ${DICTATION_MAX_CONCURRENT} bài` : `${needFinishLessons} bài`} để mở Chính tả bài mới (Shadowing vẫn mở tự do)`
+        : `Đang luyện Chính tả ${activeDictCount}/${DICTATION_MAX_CONCURRENT} bài cùng lúc · còn mở thêm được ${DICTATION_MAX_CONCURRENT - activeDictCount} bài mới`;
+
   return (
     <section className="flex flex-col gap-4" aria-label="Tiếp tục học" data-sec="de">
-      <SectionHeader title="Tiếp tục học" />
+      <SectionHeader title="Tiếp tục học" sub={dictSub} />
       <div
         className={`gap-3.5 sm:grid sm:grid-cols-2 xl:grid-cols-4 ${
           visible.length > 1
@@ -130,7 +142,7 @@ export default function ContinueLearningCards({
                   {item.dictBlocking && (
                     <p className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent-text tabular-nums">
                       <Lock className="size-3 shrink-0" aria-hidden />
-                      Cần ≥ 60% để mở bài mới (còn {item.dictNeedMore} câu)
+                      Suất Chính tả ({Math.min(activeDictCount, DICTATION_MAX_CONCURRENT)}/{DICTATION_MAX_CONCURRENT}) · Cần ≥ {DICTATION_MIN_PERCENT}% (còn {item.dictNeedMore} câu)
                     </p>
                   )}
 

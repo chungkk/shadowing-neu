@@ -1,4 +1,4 @@
-import { activeMode, doneCount, percent, unfinished } from "@/lib/progress";
+import { activeMode, doneCount, getDictationBlockers, percent, unfinished } from "@/lib/progress";
 import {
   DICTATION_MIN_PERCENT,
   calcDictationPercent,
@@ -9,8 +9,9 @@ import ContinueLearningCards, { type ContinueItem } from "./ContinueLearningCard
 
 const QUEUE_LIMIT = 12;
 
-function loadContinueItems(userId: number): { items: ContinueItem[]; renderedAt: number } {
+function loadContinueItems(userId: number): { items: ContinueItem[]; activeDictCount: number; renderedAt: number } {
   const renderedAt = Date.now();
+  const activeDictCount = getDictationBlockers(userId).length;
   const raw = unfinished(userId, QUEUE_LIMIT);
   const items: ContinueItem[] = raw.map(({ p, href, title, videoId, level, lesson }) => {
     const mode = activeMode(p);
@@ -44,13 +45,13 @@ function loadContinueItems(userId: number): { items: ContinueItem[]; renderedAt:
       dictNeedMore,
     };
   });
-  return { items, renderedAt };
+  return { items, activeDictCount, renderedAt };
 }
 
 /** Các bài / video đang học dở của người đang đăng nhập, mới nhất trước */
 export default function ContinueLearning({ userId }: { userId: number }) {
-  const { items, renderedAt } = loadContinueItems(userId);
+  const { items, activeDictCount, renderedAt } = loadContinueItems(userId);
   if (!items.length) return null;
 
-  return <ContinueLearningCards items={items} renderedAt={renderedAt} />;
+  return <ContinueLearningCards items={items} activeDictCount={activeDictCount} renderedAt={renderedAt} />;
 }

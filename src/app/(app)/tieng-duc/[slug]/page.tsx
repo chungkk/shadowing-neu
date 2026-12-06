@@ -9,7 +9,7 @@ import { getLessonBySlug, type Lesson } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { canViewLesson } from "@/lib/access";
 import { hasWords } from "@/lib/dictation";
-import { getDictationBlockerSnapshot, getLessonDictationProgress } from "@/lib/progress";
+import { getDictationBlockersSnapshot, getLessonDictationProgress } from "@/lib/progress";
 import { PlayerSkeleton } from "@/components/Skeleton";
 import { channelPath, lessonPath } from "@/lib/slug";
 import { SITE_URL } from "@/lib/site";
@@ -301,9 +301,9 @@ async function LessonView({ params }: PageProps<"/tieng-duc/[slug]">) {
   const dictTotal = enforceDictationLock
     ? mergeIntoSentences(lesson.segments).filter((s) => hasWords(s.text)).length
     : 0;
-  const { blocker: serverBlocker, at: serverAt } = enforceDictationLock
-    ? getDictationBlockerSnapshot(user?.id ?? null)
-    : { blocker: null, at: 0 };
+  const { blockers: serverBlockers, at: serverAt } = enforceDictationLock
+    ? getDictationBlockersSnapshot(user?.id ?? null)
+    : { blockers: [], at: 0 };
   const initialDict =
     user && enforceDictationLock
       ? getLessonDictationProgress(user.id, lesson.id, dictTotal)
@@ -325,7 +325,7 @@ async function LessonView({ params }: PageProps<"/tieng-duc/[slug]">) {
         allowDictation={lesson.dictation}
         earnPoints={!own}
         enforceDictationLock={enforceDictationLock}
-        serverBlocker={serverBlocker}
+        serverBlockers={serverBlockers}
         serverAt={serverAt}
         initialDictPercent={initialDict.dictPercent}
         initialCompleted={initialDict.completed}

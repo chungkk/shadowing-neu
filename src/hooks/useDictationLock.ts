@@ -2,7 +2,7 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 import {
-  computeGuestDictationBlocker,
+  computeGuestDictationBlockers,
   GUEST_DICT_KEY,
   parseGuestDictMap,
   parseUserDictSync,
@@ -14,6 +14,7 @@ import {
 } from "@/lib/lesson-lock";
 
 const EMPTY_GUEST_MAP: Record<string, GuestDictSession> = {};
+const EMPTY_BLOCKERS: DictationBlocker[] = [];
 
 /**
  * Đọc tiến độ Chính tả của khách từ localStorage (an toàn SSR: server luôn trả {}).
@@ -29,19 +30,19 @@ export function useGuestDictMap(enabled: boolean): Record<string, GuestDictSessi
 }
 
 /**
- * Bài Chính tả đang học dở (< 60%) hiện tại:
- * - Đã đăng nhập: kết hợp `serverBlocker` (SSR) với đồng bộ tức thì trên client (`hallovn-dict-lock:u:<id>`), bản mới hơn thắng.
- * - Khách: tính trực tiếp từ `hallovn-guest-dict` trong localStorage (SSR trả null).
+ * Danh sách bài Chính tả đang học dở (< 90%) hiện tại (tối đa 3 bài đồng thời):
+ * - Đã đăng nhập: kết hợp `serverBlockers` (SSR) với đồng bộ tức thì trên client (`hallovn-dict-lock:v2:u:<id>`), bản mới hơn thắng.
+ * - Khách: tính trực tiếp từ `hallovn-guest-dict` trong localStorage (SSR trả mảng rỗng cố định).
  */
-export function useActiveDictationBlocker({
+export function useActiveDictationBlockers({
   userId,
-  serverBlocker,
+  serverBlockers,
   serverAt,
 }: {
   userId: number | null;
-  serverBlocker: DictationBlocker | null;
+  serverBlockers: DictationBlocker[];
   serverAt: number;
-}): DictationBlocker | null {
+}): DictationBlocker[] {
   const key = userId !== null ? userDictSyncKey(userId) : GUEST_DICT_KEY;
   const raw = useSyncExternalStore(
     subscribeDictationLock,
@@ -52,10 +53,10 @@ export function useActiveDictationBlocker({
   return useMemo(() => {
     if (userId !== null) {
       const synced = parseUserDictSync(raw);
-      if (synced && synced.updatedAt > serverAt) return synced.blocker;
-      return serverBlocker;
+      if (synced && synced.updatedAt > serverAt) return synced.blockers;
+      return serverBlockers;
     }
-    if (!raw) return null;
-    return computeGuestDictationBlocker(parseGuestDictMap(raw));
-  }, [userId, raw, serverBlocker, serverAt]);
+    if (!raw) return EMPTY_BLOCKERS;
+    return computeGuestDictationBlockers(parseGuestDictMap(raw));
+  }, [userId, raw, serverBlockers, serverAt]);
 }

@@ -39,18 +39,24 @@ import { emitPoints } from "@/lib/points";
 import { prefetchGerman } from "@/lib/speak";
 import { lessonPath } from "@/lib/slug";
 import {
+  DICTATION_MAX_CONCURRENT,
   DICTATION_MIN_PERCENT,
   calcDictationPercent,
   hasStartedDictation,
   isDictationUnlocked,
+  lessonsNeededToUnlock,
   minDictationSentences,
+  pickClosestBlocker,
   readGuestDictSession,
+  remainingToUnlock,
+  removeDictationBlocker,
   resetGuestDictSession,
   saveGuestDictSession,
-  writeUserDictationBlocker,
+  upsertDictationBlocker,
+  writeUserDictationBlockers,
   type DictationBlocker,
 } from "@/lib/lesson-lock";
-import { useActiveDictationBlocker } from "@/hooks/useDictationLock";
+import { useActiveDictationBlockers } from "@/hooks/useDictationLock";
 import { useRecorder } from "@/hooks/useRecorder";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { useBackHref } from "@/hooks/useBackHref";
@@ -246,6 +252,8 @@ function SentenceText({
 /** Các trang được coi là "danh sách" để nút ← của bài học quay về */
 const BACK_FROM = ["/tieng-duc", "/tieng-duc/kenh/", "/tieng-duc/trinh-do/", "/vocab/notebook"] as const;
 
+const EMPTY_SERVER_BLOCKERS: DictationBlocker[] = [];
+
 export default function ShadowPlayer({
   lessonId,
   lessonSlug,
@@ -260,7 +268,7 @@ export default function ShadowPlayer({
   allowDictation = false,
   earnPoints = true,
   enforceDictationLock = false,
-  serverBlocker = null,
+  serverBlockers = EMPTY_SERVER_BLOCKERS,
   serverAt = 0,
   initialDictPercent = 0,
   initialCompleted = 0,
@@ -275,8 +283,8 @@ export default function ShadowPlayer({
   sourceUrl?: string | null; // trang hiện tại (/lesson/1), lưu kèm từ vựng để mở lại
   allowDictation?: boolean; // bài admin bật Chính tả; video tự dán chỉ Shadowing
   earnPoints?: boolean; // false: bài riêng — chép chính tả không được / không mất Exp
-  enforceDictationLock?: boolean; // true: bài công khai bật Chính tả → áp dụng khoá ≥ 60% bài đang dở
-  serverBlocker?: DictationBlocker | null;
+  enforceDictationLock?: boolean; // true: bài công khai bật Chính tả → áp dụng khoá tối đa 3 bài đồng thời / ≥ 90%
+  serverBlockers?: DictationBlocker[];
   serverAt?: number;
   initialDictPercent?: number;
   initialCompleted?: number;
@@ -321,7 +329,8 @@ export default function ShadowPlayer({
   const [dictDone, setDictDone] = useState<Record<number, DictResult>>({}); // câu chính tả đã xong
   const [dictDrafts, setDictDrafts] = useState<Record<number, DictDraft>>({}); // chữ đã gõ / từ đã xem của từng câu (quay lại vẫn còn)
   const [localCompleted, setLocalCompleted] = useState(initialCompleted);
-  const [unlockedToast, setUnlockedToast] = useState(false); // vừa vượt mốc 60% trong phiên này
+  const [unlockedToast, setUnlockedToast] = useState(false); // vừa vượt mốc 90% trong phiên này
+  const [shadowLockBannerDismissed, setShadowLockBannerDismissed] = useState(false);
   const [guestLoadedFor, setGuestLoadedFor] = useState<number | null>(null);
   const forcedDictModeRef = useRef(false); // mở qua link ?mode=dictation → ưu tiên vào thẳng Chính tả
   const [dictEpoch, setDictEpoch] = useState(0); // "Học lại từ đầu" → dựng lại ô chính tả
@@ -361,12 +370,14 @@ export default function ShadowPlayer({
   const gapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
-  const activeBlocker = useActiveDictationBlocker({
+  const activeBlockers = useActiveDictationBlockers({
     userId,
-    serverBlocker,
+    serverBlockers,
     serverAt,
   });
+  const activeBlockersRef = useRef(activeBlockers);
   const doneCount = Object.keys(dictDone).length;
+  const dictStartedNow = hasStartedDictation(doneCount, Object.keys(dictDrafts).length);
   const localDictPercent = calcDictationPercent(doneCount, dictTotal);
   const effectiveCompleted = Math.max(initialCompleted, localCompleted);
   const syncProgress = loggedIn && !!sourceUrl;
@@ -374,6 +385,18 @@ export default function ShadowPlayer({
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const ready = !syncProgress || loadedKey === loadKey; // đã tải xong tiến độ (hoặc không cần tải)
   const effectiveDictPercent = ready ? localDictPercent : Math.max(initialDictPercent, localDictPercent);
+  const otherBlockers = useMemo(
+    () => activeBlockers.filter((b) => b.lessonId !== lessonId),
+    [activeBlockers, lessonId],
+  );
+  const isCurrentSlotActive =
+    !!enforceDictationLock &&
+    effectiveCompleted === 0 &&
+    dictStartedNow &&
+    localDictPercent < DICTATION_MIN_PERCENT;
+  const liveActiveCount = otherBlockers.length + (isCurrentSlotActive ? 1 : 0);
+  const closestBlocker = useMemo(() => pickClosestBlocker(activeBlockers), [activeBlockers]);
+  const needLessons = lessonsNeededToUnlock(activeBlockers);
   const dictationLocked =
     !!enforceDictationLock &&
     lessonId !== undefined &&
@@ -381,7 +404,7 @@ export default function ShadowPlayer({
       lessonId,
       dictPercent: effectiveDictPercent,
       completed: effectiveCompleted,
-      blocker: activeBlocker,
+      blockers: activeBlockers,
     });
   const dictationRequested = settings.practice === "dictation";
   const dictation = dictationRequested && !dictationLocked;
@@ -399,6 +422,7 @@ export default function ShadowPlayer({
   useEffect(() => {
     live.current = { settings, stored, segments, idx, recorder, nextIdx, prevIdx, picked, dictation };
     draftsRef.current = dictDrafts;
+    activeBlockersRef.current = activeBlockers;
   });
 
   const enqueuePoints = useCallback((fn: () => Promise<void>) => {
@@ -991,11 +1015,11 @@ export default function ShadowPlayer({
     progressLoaded.current = false;
     if (!syncProgress || !segments.length) return;
     let alive = true;
-    clientApi<{ progress: Progress | null; dictationBlocker?: DictationBlocker | null }>(`/progress?source=${encodeURIComponent(sourceUrl!)}`)
+    clientApi<{ progress: Progress | null; dictationBlockers?: DictationBlocker[] }>(`/progress?source=${encodeURIComponent(sourceUrl!)}`)
       .then((res) => {
         if (!alive) return;
-        if (userId !== null && "dictationBlocker" in res) {
-          writeUserDictationBlocker(userId, res.dictationBlocker ?? null);
+        if (userId !== null && Array.isArray(res.dictationBlockers)) {
+          writeUserDictationBlockers(userId, res.dictationBlockers);
         }
         const p = res.progress;
         if (!p) return;
@@ -1187,18 +1211,17 @@ export default function ShadowPlayer({
     pendingSave.current = null;
     // keepalive: vẫn gửi được khi đang đóng tab / chuyển trang
     if (b) {
-      clientApi<{ dictationBlocker?: DictationBlocker | null }>("/progress", { method: "PUT", body: b, keepalive: true })
+      clientApi<{ dictationBlockers?: DictationBlocker[] }>("/progress", { method: "PUT", body: b, keepalive: true })
         .then((res) => {
-          if (userId !== null && "dictationBlocker" in res) {
-            writeUserDictationBlocker(userId, res.dictationBlocker ?? null);
+          if (userId !== null && Array.isArray(res.dictationBlockers)) {
+            writeUserDictationBlockers(userId, res.dictationBlockers);
           }
         })
         .catch(() => { });
     }
   }, [userId]);
 
-  // Theo dõi mốc bắt đầu Chính tả & mốc vượt 60% để đồng bộ tức thì (không bị race condition khi quay lại danh sách)
-  const dictStartedNow = hasStartedDictation(doneCount, Object.keys(dictDrafts).length);
+  // Theo dõi mốc bắt đầu Chính tả & mốc vượt 90% để đồng bộ tức thì (không bị race condition khi quay lại danh sách)
   const prevDictMilestoneRef = useRef<{ started: boolean; pct: number } | null>(null);
 
   // Lưu sau 1,5 giây kể từ thay đổi cuối (đổi câu, đổi chế độ, làm xong câu chính tả…).
@@ -1221,32 +1244,38 @@ export default function ShadowPlayer({
 
     const prev = prevDictMilestoneRef.current;
     const hitStart = !!prev && !prev.started && dictStartedNow;
-    const crossed60 = !!prev && prev.pct < DICTATION_MIN_PERCENT && localDictPercent >= DICTATION_MIN_PERCENT;
+    const crossedMinPct = !!prev && prev.pct < DICTATION_MIN_PERCENT && localDictPercent >= DICTATION_MIN_PERCENT;
     prevDictMilestoneRef.current = { started: dictStartedNow, pct: localDictPercent };
 
     if (enforceDictationLock && userId !== null && lessonId !== undefined && lessonSlug) {
       if (effectiveCompleted === 0 && dictStartedNow && localDictPercent < DICTATION_MIN_PERCENT && dictTotal > 0) {
-        writeUserDictationBlocker(userId, {
-          lessonId,
-          slug: lessonSlug,
-          title,
-          level: level ?? "",
-          videoId,
-          done: Math.min(dictTotal, doneCount),
-          total: dictTotal,
-          need: minDictationSentences(dictTotal),
-          percent: localDictPercent,
-        });
-      } else if (crossed60 && activeBlocker?.lessonId === lessonId) {
-        writeUserDictationBlocker(userId, null);
+        writeUserDictationBlockers(
+          userId,
+          upsertDictationBlocker(activeBlockersRef.current, {
+            lessonId,
+            slug: lessonSlug,
+            title,
+            level: level ?? "",
+            videoId,
+            done: Math.min(dictTotal, doneCount),
+            total: dictTotal,
+            need: minDictationSentences(dictTotal),
+            percent: localDictPercent,
+          }),
+        );
+      } else if (
+        (crossedMinPct || effectiveCompleted > 0 || !dictStartedNow) &&
+        activeBlockersRef.current.some((item) => item.lessonId === lessonId)
+      ) {
+        writeUserDictationBlockers(userId, removeDictationBlocker(activeBlockersRef.current, lessonId));
       }
     }
 
-    if (crossed60 && effectiveCompleted === 0) {
+    if (crossedMinPct && effectiveCompleted === 0) {
       setUnlockedToast(true);
     }
 
-    if (hitStart || crossed60) {
+    if (hitStart || crossedMinPct) {
       flushProgress();
       return;
     }
@@ -1279,7 +1308,6 @@ export default function ShadowPlayer({
     doneCount,
     dictTotal,
     effectiveCompleted,
-    activeBlocker?.lessonId,
   ]);
 
   // Khách chưa đăng nhập: lưu tiến độ Chính tả vào localStorage mỗi khi thay đổi
@@ -1287,9 +1315,9 @@ export default function ShadowPlayer({
     if (loggedIn || !allowDictation || !enforceDictationLock || lessonId === undefined || !lessonSlug || guestLoadedFor !== lessonId) return;
     if (dictationLocked) return;
     const prev = prevDictMilestoneRef.current;
-    const crossed60 = !!prev && prev.pct < DICTATION_MIN_PERCENT && localDictPercent >= DICTATION_MIN_PERCENT;
+    const crossedMinPct = !!prev && prev.pct < DICTATION_MIN_PERCENT && localDictPercent >= DICTATION_MIN_PERCENT;
     prevDictMilestoneRef.current = { started: dictStartedNow, pct: localDictPercent };
-    if (crossed60 && effectiveCompleted === 0) {
+    if (crossedMinPct && effectiveCompleted === 0) {
       setUnlockedToast(true);
     }
     if (!dictStartedNow && effectiveCompleted === 0) return;
@@ -1346,10 +1374,10 @@ export default function ShadowPlayer({
     // Đã làm hết cả bài (chép hết các câu chép được / nghe hết các câu) → báo server giữ là "đã hoàn thành"
     const finished = dictation ? dictTotal > 0 && doneCount >= dictTotal : seenCount >= segments.length;
     if (syncProgress) {
-      clientApi<{ dictationBlocker?: DictationBlocker | null }>(`/progress?source=${encodeURIComponent(sourceUrl!)}${finished ? "&done=1" : ""}`, { method: "DELETE" })
+      clientApi<{ dictationBlockers?: DictationBlocker[] }>(`/progress?source=${encodeURIComponent(sourceUrl!)}${finished ? "&done=1" : ""}`, { method: "DELETE" })
         .then((res) => {
-          if (userId !== null && "dictationBlocker" in res) {
-            writeUserDictationBlocker(userId, res.dictationBlocker ?? null);
+          if (userId !== null && Array.isArray(res.dictationBlockers)) {
+            writeUserDictationBlockers(userId, res.dictationBlockers);
           }
         })
         .catch(() => { });
@@ -1391,7 +1419,9 @@ export default function ShadowPlayer({
           ) : (
             "Chính tả"
           ),
-          dictationLocked ? `Hoàn thành tối thiểu ${DICTATION_MIN_PERCENT}% bài đang dở để mở Chính tả bài này` : undefined,
+          dictationLocked
+            ? `Đã mở tối đa ${DICTATION_MAX_CONCURRENT}/${DICTATION_MAX_CONCURRENT} bài Chính tả cùng lúc — hoàn thành ≥ ${DICTATION_MIN_PERCENT}% 1 bài đang dở để mở bài này`
+            : undefined,
         ],
       ] as const,
     [dictationLocked],
@@ -1699,73 +1729,148 @@ export default function ShadowPlayer({
           </div>
         )}
 
-        {dictationRequested && dictationLocked && activeBlocker && (
+        {!dictationRequested && dictationLocked && !shadowLockBannerDismissed && activeBlockers.length > 0 && (
+          <div className="surface flex items-start gap-2.5 border-accent/35 bg-accent-soft/25 p-3 text-xs leading-relaxed text-muted" role="status">
+            <Lock className="mt-0.5 size-4 shrink-0 text-accent-text" aria-hidden />
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <p className="text-foreground">
+                <b>Shadowing mở tự do</b> — bạn cứ nghe, xem phụ đề và ghi âm bài này thoải mái. Riêng phần{" "}
+                <b>Chính tả</b> đang tạm khoá vì bạn đang học đồng thời{" "}
+                <b>{activeBlockers.length}/{DICTATION_MAX_CONCURRENT} bài</b> chưa đạt <b>{DICTATION_MIN_PERCENT}%</b>.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => changePractice("dictation")}
+                  className="inline-flex cursor-pointer items-center gap-1 font-semibold text-accent-text hover:underline"
+                >
+                  Xem chi tiết {activeBlockers.length} bài đang dở <ArrowRight className="size-3.5" aria-hidden />
+                </button>
+              </div>
+            </div>
+            <IconButton
+              className="size-7 shrink-0 text-muted hover:text-foreground"
+              onClick={() => setShadowLockBannerDismissed(true)}
+              title="Đóng thông báo"
+              aria-label="Đóng thông báo"
+            >
+              <X className="size-3.5" />
+            </IconButton>
+          </div>
+        )}
+
+        {dictation &&
+          enforceDictationLock &&
+          effectiveCompleted === 0 &&
+          !dictStartedNow &&
+          localDictPercent < DICTATION_MIN_PERCENT &&
+          otherBlockers.length === DICTATION_MAX_CONCURRENT - 1 && (
+            <div className="surface flex items-start gap-2.5 border-accent/35 bg-accent-soft/25 p-3 text-xs leading-relaxed text-muted" role="status">
+              <Keyboard className="mt-0.5 size-4 shrink-0 text-accent-text" aria-hidden />
+              <p className="flex-1 text-foreground">
+                Đây là suất Chính tả <b>{DICTATION_MAX_CONCURRENT}/{DICTATION_MAX_CONCURRENT}</b> cùng lúc của bạn (hiện đã có{" "}
+                <b>{otherBlockers.length} bài</b> đang dở dưới {DICTATION_MIN_PERCENT}%). Khi bắt đầu chép câu đầu tiên ở bài này, các bài mới khác sẽ tạm khoá Chính tả cho tới khi 1 trong {DICTATION_MAX_CONCURRENT} bài đạt ≥ <b>{DICTATION_MIN_PERCENT}%</b> (Shadowing vẫn mở tự do).
+              </p>
+            </div>
+          )}
+
+        {dictationRequested && dictationLocked && activeBlockers.length > 0 && closestBlocker && (
           <div className="rise-in flex flex-col items-center gap-4 py-2 text-center">
             <Mascot animated className="size-20" />
             <div className="flex flex-col items-center gap-1.5">
               <span className="badge badge-accent gap-1.5">
-                <Lock className="size-3.5" aria-hidden /> Cần đạt {DICTATION_MIN_PERCENT}% bài đang dở
+                <Lock className="size-3.5" aria-hidden /> Đã mở tối đa {activeBlockers.length}/{DICTATION_MAX_CONCURRENT} bài Chính tả cùng lúc · Mốc mở bài mới: {DICTATION_MIN_PERCENT}%
               </span>
               <h2 className="font-display text-lg leading-snug font-bold text-foreground sm:text-xl">
-                Hoàn thành bài đang học dở để mở Chính tả bài mới
+                Hoàn thành ≥ {DICTATION_MIN_PERCENT}% {needLessons === 1 ? `1 trong ${DICTATION_MAX_CONCURRENT} bài đang học` : `${needLessons} bài đang dở`} để mở Chính tả bài này
               </h2>
               <p className="max-w-md text-sm leading-relaxed text-muted">
-                Để tránh học dàn trải mỗi bài một chút rồi bỏ dở, bạn cần chép chính tả đạt tối thiểu{" "}
-                <b className="text-foreground">{DICTATION_MIN_PERCENT}%</b> ở bài trước khi chuyển sang bài mới.
+                Để tránh học lan man nhiều bài cùng lúc, mỗi người chỉ luyện <b className="text-foreground">Chính tả tối đa {DICTATION_MAX_CONCURRENT} bài đồng thời</b>. Bạn{" "}
+                <b className="text-foreground">vẫn xem và luyện Shadowing bài này tự do</b>; muốn mở Chính tả bài này, hãy chép đạt tối thiểu{" "}
+                <b className="text-foreground">{DICTATION_MIN_PERCENT}% số câu</b> ở ít nhất{" "}
+                <b className="text-foreground">{needLessons === 1 ? "1 bài" : `${needLessons} bài`}</b> dưới đây:
               </p>
             </div>
 
-            <div className="surface flex w-full flex-col gap-3 p-3.5 text-left">
-              <div className="flex items-center gap-3">
-                <div className="relative aspect-video w-24 shrink-0 overflow-hidden rounded-lg border border-line bg-sidebar">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={`https://i.ytimg.com/vi/${activeBlocker.videoId}/mqdefault.jpg`}
-                    alt=""
-                    className="size-full object-cover"
-                  />
-                </div>
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <div className="flex items-center gap-1.5">
-                    {activeBlocker.level && <LevelBadge level={activeBlocker.level} className="px-1.5 py-0 text-[11px]" />}
-                    <span className="text-xs font-semibold text-muted">Bài đang dở</span>
-                  </div>
-                  <p className="line-clamp-2 text-sm leading-snug font-bold text-foreground">{activeBlocker.title}</p>
-                </div>
-              </div>
+            <div className="flex w-full flex-col gap-2.5 text-left">
+              {activeBlockers.map((b, i) => {
+                const remain = remainingToUnlock(b);
+                const isClosest = closestBlocker.lessonId === b.lessonId;
+                return (
+                  <div
+                    key={b.lessonId}
+                    className={`surface flex flex-col gap-2.5 p-3.5 ${isClosest ? "border-accent/45" : ""}`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="relative aspect-video w-20 shrink-0 overflow-hidden rounded-lg border border-line bg-sidebar">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={`https://i.ytimg.com/vi/${b.videoId}/mqdefault.jpg`}
+                          alt=""
+                          className="size-full object-cover"
+                        />
+                      </div>
+                      <div className="flex min-w-0 flex-1 flex-col gap-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="badge badge-muted px-1.5 py-0 text-[11px] font-mono tabular-nums">
+                            Bài {i + 1}/{activeBlockers.length}
+                          </span>
+                          {b.level && <LevelBadge level={b.level} className="px-1.5 py-0 text-[11px]" />}
+                          {isClosest && (
+                            <span className="badge badge-accent px-1.5 py-0 text-[11px]">
+                              Gần đạt {DICTATION_MIN_PERCENT}% nhất · còn {remain} câu
+                            </span>
+                          )}
+                        </div>
+                        <p className="line-clamp-2 text-sm leading-snug font-bold text-foreground">{b.title}</p>
+                      </div>
+                    </div>
 
-              <div className="flex flex-col gap-1.5">
-                <div className="flex items-center gap-2 text-xs font-semibold tabular-nums">
-                  <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-card">
-                    <div className="progress-bar h-full" style={{ width: `${activeBlocker.percent}%` }} />
-                    <span
-                      className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-foreground/45"
-                      style={{ left: `${DICTATION_MIN_PERCENT}%` }}
-                      aria-hidden
-                    />
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-center gap-2 text-xs font-semibold tabular-nums">
+                        <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-card">
+                          <div className="progress-bar h-full" style={{ width: `${b.percent}%` }} />
+                          <span
+                            className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-foreground/45"
+                            style={{ left: `${DICTATION_MIN_PERCENT}%` }}
+                            aria-hidden
+                          />
+                        </div>
+                        <span className="shrink-0 font-mono text-accent-text">
+                          {b.percent}% / {DICTATION_MIN_PERCENT}%
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted tabular-nums">
+                        <span>
+                          Đã chép <b className="text-foreground">{b.done}/{b.total}</b> câu · cần thêm{" "}
+                          <b className="text-foreground">{remain} câu</b> để đạt {DICTATION_MIN_PERCENT}% ({b.need}/{b.total} câu)
+                        </span>
+                        <ButtonLink
+                          href={`${lessonPath(b.slug)}?mode=dictation`}
+                          variant={isClosest ? "primary" : "soft"}
+                          size="sm"
+                          className="shrink-0"
+                        >
+                          Học tiếp <ArrowRight className="size-3.5" aria-hidden />
+                        </ButtonLink>
+                      </div>
+                    </div>
                   </div>
-                  <span className="shrink-0 font-mono text-accent-text">
-                    {activeBlocker.percent}% / {DICTATION_MIN_PERCENT}%
-                  </span>
-                </div>
-                <p className="text-xs text-muted tabular-nums">
-                  Đã chép <b className="text-foreground">{activeBlocker.done}/{activeBlocker.total}</b> câu · cần thêm{" "}
-                  <b className="text-foreground">{Math.max(1, activeBlocker.need - activeBlocker.done)} câu</b> nữa để mở khoá bài mới.
-                </p>
-              </div>
+                );
+              })}
             </div>
 
             <div className="flex w-full flex-col gap-2">
               <ButtonLink
-                href={`${lessonPath(activeBlocker.slug)}?mode=dictation`}
+                href={`${lessonPath(closestBlocker.slug)}?mode=dictation`}
                 variant="primary"
                 size="lg"
                 className="w-full justify-center"
               >
-                Học tiếp bài đang dở <ArrowRight className="size-4" aria-hidden />
+                Học tiếp bài nhanh mở khoá nhất (còn {remainingToUnlock(closestBlocker)} câu) <ArrowRight className="size-4" aria-hidden />
               </ButtonLink>
               <Button type="button" variant="soft" size="lg" className="w-full justify-center" onClick={() => changePractice("shadow")}>
-                <Mic className="size-4" aria-hidden /> Chuyển sang luyện Shadowing bài này
+                <Mic className="size-4" aria-hidden /> Luyện Shadowing bài này ngay (mở tự do)
               </Button>
             </div>
           </div>
@@ -1775,8 +1880,16 @@ export default function ShadowPlayer({
           <div className="alert alert-ok items-start py-2 pr-1.5" role="status">
             <CircleCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span className="flex-1 text-sm">
-              Đã đạt <b>{progress}%</b> — bạn đã đủ mốc {DICTATION_MIN_PERCENT}% để mở Chính tả bài tiếp theo!
-              {left > 0 ? ` Chép nốt ${left} câu còn lại để hoàn thành 100% bài này nhé.` : ""}
+              {otherBlockers.length < DICTATION_MAX_CONCURRENT ? (
+                <>
+                  Đã đạt <b>{progress}%</b> ({doneCount}/{dictTotal} câu) — vượt mốc <b>{DICTATION_MIN_PERCENT}%</b>! Bài này đã giải phóng 1 suất Chính tả (hiện còn <b>{otherBlockers.length}/{DICTATION_MAX_CONCURRENT}</b> bài đang dở, bạn đã mở được Chính tả bài tiếp theo).
+                  {left > 0 ? ` Chép nốt ${left} câu còn lại để hoàn thành trọn vẹn 100% nhé.` : ""}
+                </>
+              ) : (
+                <>
+                  Đã đạt <b>{progress}%</b> ({doneCount}/{dictTotal} câu) — vượt mốc <b>{DICTATION_MIN_PERCENT}%</b>! Hiện vẫn còn <b>{otherBlockers.length}</b> bài đang dở dưới {DICTATION_MIN_PERCENT}%, hoàn thành thêm <b>{otherBlockers.length - DICTATION_MAX_CONCURRENT + 1}</b> bài nữa để mở bài mới.
+                </>
+              )}
             </span>
             <IconButton
               className="size-8 shrink-0 text-muted hover:text-foreground"
@@ -1794,7 +1907,7 @@ export default function ShadowPlayer({
             <span className="flex-1">
               Tiếp tục từ câu {resumed + 1}/{segments.length}
             </span>
-            {!(dictation && progress < DICTATION_MIN_PERCENT && effectiveCompleted === 0) && (
+            {!(enforceDictationLock && dictStartedNow && localDictPercent < DICTATION_MIN_PERCENT && effectiveCompleted === 0) && (
               <Button variant="ghost" size="sm" className="shrink-0 text-link" onClick={restartProgress}>
                 Học lại từ đầu
               </Button>
@@ -1823,7 +1936,7 @@ export default function ShadowPlayer({
               </div>
               {enforceDictationLock && effectiveCompleted === 0 && progress < DICTATION_MIN_PERCENT && dictNeedCount > 0 && (
                 <p className="text-[11px] text-muted tabular-nums">
-                  Mốc mở bài mới: {DICTATION_MIN_PERCENT}% ({doneCount}/{dictNeedCount} câu)
+                  Mốc mở bài mới: {DICTATION_MIN_PERCENT}% ({doneCount}/{dictNeedCount} câu · còn {Math.max(1, dictNeedCount - doneCount)} câu) · Suất đang học: {Math.max(1, liveActiveCount)}/{DICTATION_MAX_CONCURRENT} bài
                 </p>
               )}
             </div>
@@ -2019,7 +2132,15 @@ export default function ShadowPlayer({
                 <div className="grid w-full gap-2 sm:grid-cols-2">
                   {allowDictation && (
                     <Button variant="primary" size="lg" className="sm:col-span-2" onClick={() => changePractice("dictation")}>
-                      <Keyboard className="size-5" /> Chép chính tả bài này
+                      {dictationLocked ? (
+                        <>
+                          <Lock className="size-4" /> Chép chính tả bài này (đang đầy {DICTATION_MAX_CONCURRENT}/{DICTATION_MAX_CONCURRENT} bài)
+                        </>
+                      ) : (
+                        <>
+                          <Keyboard className="size-5" /> Chép chính tả bài này
+                        </>
+                      )}
                     </Button>
                   )}
                   {loggedIn && (
@@ -2103,7 +2224,7 @@ export default function ShadowPlayer({
             </div>
             {dictation && enforceDictationLock && effectiveCompleted === 0 && progress < DICTATION_MIN_PERCENT && dictNeedCount > 0 && (
               <p className="text-xs text-muted tabular-nums">
-                Mốc mở bài mới: {DICTATION_MIN_PERCENT}% ({doneCount}/{dictNeedCount} câu)
+                Mốc mở bài mới: {DICTATION_MIN_PERCENT}% ({doneCount}/{dictNeedCount} câu · còn {Math.max(1, dictNeedCount - doneCount)} câu) · Đang học {Math.max(1, liveActiveCount)}/{DICTATION_MAX_CONCURRENT} bài
               </p>
             )}
           </div>

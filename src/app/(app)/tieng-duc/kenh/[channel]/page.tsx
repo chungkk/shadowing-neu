@@ -7,7 +7,7 @@ import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { fillLessonChannels } from "@/lib/channels";
 import { lessonGridItems } from "@/lib/lesson-items";
-import { getDictationBlockerSnapshot } from "@/lib/progress";
+import { getDictationBlockersSnapshot } from "@/lib/progress";
 import { CHANNEL_MIN_INDEX, INDEX_VIDEO_LESSONS, lessonChannels } from "@/lib/lesson-seo";
 import { clip, pageMeta, shortVideoTitle } from "@/lib/page-meta";
 import { ORGANIZATION_ID, serializeJsonLd } from "@/lib/seo";
@@ -44,7 +44,7 @@ async function ChannelView({ params }: PageProps<"/tieng-duc/kenh/[channel]">) {
   const admin = user?.role === "admin";
   fillLessonChannels();
   const lessons = lessonGridItems(user, (l) => !!l.channel?.trim() && channelSlug(l.channel) === ch.slug);
-  const { blocker: dictationBlocker, at: renderedAt } = getDictationBlockerSnapshot(user?.id ?? null);
+  const { blockers: dictationBlockers, at: renderedAt } = getDictationBlockersSnapshot(user?.id ?? null);
   const first = lessons[0];
   const others = lessonChannels().filter((c) => c.slug !== ch.slug).slice(0, 12);
   const avatar = lessons.find((l) => l.channelAvatar)?.channelAvatar ?? null;
@@ -147,7 +147,7 @@ async function ChannelView({ params }: PageProps<"/tieng-duc/kenh/[channel]">) {
         admin={admin}
         channel={ch.name}
         userId={user?.id ?? null}
-        dictationBlocker={dictationBlocker}
+        dictationBlockers={dictationBlockers}
         renderedAt={renderedAt}
       />
     </>

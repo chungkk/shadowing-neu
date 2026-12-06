@@ -5,7 +5,9 @@ import {
   DICTATION_MIN_PERCENT,
   calcDictationPercent,
   hasStartedDictation,
+  isDictationPoolFull,
   minDictationSentences,
+  pickClosestBlocker,
   type DictationBlocker,
 } from "./lesson-lock";
 import { lessonPath } from "./slug";
@@ -66,15 +68,16 @@ export function unfinished(userId: number, limit = 4) {
 }
 
 /**
- * Tìm bài Chính tả công khai đang học dở dưới 60% mới nhất của người dùng (null nếu không có).
+ * Danh sách toàn bộ bài Chính tả công khai đang học dở dưới 90% của người dùng (mới nhất trước).
  * Chỉ tính bài đã thực sự bắt đầu chép (có ít nhất 1 câu xong hoặc bản nháp) và chưa từng hoàn thành cả bài (completed === 0).
  */
-export function getDictationBlocker(userId: number): DictationBlocker | null {
+export function getDictationBlockers(userId: number): DictationBlocker[] {
   const lessons = new Map(
     lessonsFor(userId)
       .filter((l) => l.dictation && !l.ownerId)
       .map((l) => [String(l.id), l]),
   );
+  const out: DictationBlocker[] = [];
   for (const p of listProgress(userId)) {
     const [, kind, id] = p.source.split("/");
     if (kind !== "lesson") continue;
@@ -86,7 +89,7 @@ export function getDictationBlocker(userId: number): DictationBlocker | null {
     if (!hasStartedDictation(done, Object.keys(p.dictDrafts).length)) continue;
     const pct = calcDictationPercent(done, total);
     if (pct < DICTATION_MIN_PERCENT) {
-      return {
+      out.push({
         lessonId: lesson.id,
         slug: lesson.slug,
         title: lesson.title,
@@ -96,19 +99,25 @@ export function getDictationBlocker(userId: number): DictationBlocker | null {
         total,
         need: minDictationSentences(total),
         percent: pct,
-      };
+      });
     }
   }
-  return null;
+  return out;
+}
+
+/** Tương thích ngược cho client cũ / app mobile: chỉ trả bài chặn khi đã đầy ≥ 3 bài đang dở */
+export function getDictationBlocker(userId: number): DictationBlocker | null {
+  const blockers = getDictationBlockers(userId);
+  return isDictationPoolFull(blockers) ? pickClosestBlocker(blockers) : null;
 }
 
 /** Trả kèm thời điểm đọc phía server để client so sánh với bản đồng bộ tức thì */
-export function getDictationBlockerSnapshot(userId: number | null): {
-  blocker: DictationBlocker | null;
+export function getDictationBlockersSnapshot(userId: number | null): {
+  blockers: DictationBlocker[];
   at: number;
 } {
   return {
-    blocker: userId !== null ? getDictationBlocker(userId) : null,
+    blockers: userId !== null ? getDictationBlockers(userId) : [],
     at: Date.now(),
   };
 }

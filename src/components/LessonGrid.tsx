@@ -26,13 +26,18 @@ import {
 import type { ComponentType } from "react";
 import { channelPath, lessonPath } from "@/lib/slug";
 import {
+  DICTATION_MAX_CONCURRENT,
   DICTATION_MIN_PERCENT,
   calcDictationPercent,
+  isDictationPoolFull,
   isDictationUnlocked,
+  lessonsNeededToUnlock,
+  pickClosestBlocker,
+  remainingToUnlock,
   type DictationBlocker,
   type GuestDictSession,
 } from "@/lib/lesson-lock";
-import { useActiveDictationBlocker, useGuestDictMap } from "@/hooks/useDictationLock";
+import { useActiveDictationBlockers, useGuestDictMap } from "@/hooks/useDictationLock";
 import LevelBadge from "./LevelBadge";
 import Mascot from "./Mascot";
 import { Button, ButtonLink, IconButton, buttonVariants } from "@/components/ui/Button";
@@ -174,12 +179,14 @@ function formatDuration(total: number) {
 function LessonCard({
   l,
   className = "",
-  blocker = null,
+  blockers = [],
+  slotInfo = null,
   guestSession = null,
 }: {
   l: Item;
   className?: string;
-  blocker?: DictationBlocker | null;
+  blockers?: readonly DictationBlocker[];
+  slotInfo?: { blocker: DictationBlocker; slot: number } | null;
   guestSession?: GuestDictSession | null;
 }) {
   const guestDone = guestSession ? Math.min(guestSession.total, Object.keys(guestSession.done ?? {}).length) : 0;
@@ -187,14 +194,14 @@ function LessonCard({
   const effectiveDictPercent = Math.max(l.dictPercent ?? 0, guestDictPct);
   const effectiveCompleted = Math.max(l.completed, guestSession?.completed ?? 0);
   const effectivePercent = Math.max(l.percent, guestDictPct);
-  const isBlockerCard = blocker?.lessonId === l.id;
+  const isBlockerCard = !!slotInfo;
   const dictLocked =
     l.dictation &&
     !isDictationUnlocked({
       lessonId: l.id,
       dictPercent: effectiveDictPercent,
       completed: effectiveCompleted,
-      blocker,
+      blockers,
     });
 
   return (
@@ -238,19 +245,19 @@ function LessonCard({
               <Mic className="size-3 text-accent-text" aria-hidden /> Shadowing
             </span>
             {l.dictation &&
-              (isBlockerCard && blocker ? (
+              (slotInfo ? (
                 <span
                   className="inline-flex items-center gap-1 rounded-md border border-accent/40 bg-accent-soft px-1.5 py-0.5 font-semibold text-accent-text tabular-nums"
-                  title={`Đang học dở Chính tả — cần đạt ${DICTATION_MIN_PERCENT}% để mở bài mới`}
+                  title={`Bài Chính tả đang học (${slotInfo.slot}/${DICTATION_MAX_CONCURRENT}) — đã chép ${slotInfo.blocker.done}/${slotInfo.blocker.total} câu, cần thêm ${remainingToUnlock(slotInfo.blocker)} câu để đạt ${DICTATION_MIN_PERCENT}%`}
                 >
-                  <Keyboard className="size-3" aria-hidden /> Chính tả · {blocker.percent}%/{DICTATION_MIN_PERCENT}%
+                  <Keyboard className="size-3" aria-hidden /> Chính tả ({slotInfo.slot}/{DICTATION_MAX_CONCURRENT}) · {slotInfo.blocker.percent}%/{DICTATION_MIN_PERCENT}%
                 </span>
               ) : dictLocked ? (
                 <span
                   className="inline-flex items-center gap-1 rounded-md border border-line bg-sidebar px-1.5 py-0.5 text-muted opacity-75"
-                  title={`Hoàn thành tối thiểu ${DICTATION_MIN_PERCENT}% bài đang dở để mở Chính tả bài này`}
+                  title={`Đã mở tối đa ${DICTATION_MAX_CONCURRENT}/${DICTATION_MAX_CONCURRENT} bài Chính tả cùng lúc. Bạn vẫn xem được Shadowing; hoàn thành ≥ ${DICTATION_MIN_PERCENT}% 1 trong ${DICTATION_MAX_CONCURRENT} bài đang dở để mở Chính tả bài này.`}
                 >
-                  <Lock className="size-3" aria-hidden /> Chính tả
+                  <Lock className="size-3" aria-hidden /> Chính tả (đầy {DICTATION_MAX_CONCURRENT}/{DICTATION_MAX_CONCURRENT})
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 rounded-md border border-line bg-sidebar px-1.5 py-0.5 text-foreground/85">
@@ -325,12 +332,14 @@ function ChannelTitle({ href, className, title, children }: { href: string | nul
 function ChannelSection({
   g,
   href,
-  blocker,
+  blockers,
+  blockerMap,
   guestMap,
 }: {
   g: Group;
   href: string | null;
-  blocker: DictationBlocker | null;
+  blockers: readonly DictationBlocker[];
+  blockerMap: Map<number, { blocker: DictationBlocker; slot: number }>;
   guestMap: Record<string, GuestDictSession>;
 }) {
   const rowRef = useRef<HTMLDivElement>(null);
@@ -420,7 +429,8 @@ function ChannelSection({
           <LessonCard
             key={l.id}
             l={l}
-            blocker={blocker}
+            blockers={blockers}
+            slotInfo={blockerMap.get(l.id) ?? null}
             guestSession={guestMap[String(l.id)] ?? null}
             className={`snap-start ${g.lessons.length > 1 ? "w-[78vw] max-w-[272px] sm:w-[256px] lg:w-[268px]" : "w-full sm:w-[268px]"}`}
           />
@@ -443,7 +453,7 @@ export default function LessonGrid({
   flat: flatProp = false,
   showExplore = false,
   userId = null,
-  dictationBlocker = null,
+  dictationBlockers = [],
   renderedAt = 0,
 }: {
   lessons: Item[];
@@ -452,17 +462,21 @@ export default function LessonGrid({
   flat?: boolean;
   showExplore?: boolean;
   userId?: number | null;
-  dictationBlocker?: DictationBlocker | null;
+  dictationBlockers?: DictationBlocker[];
   renderedAt?: number;
 }) {
   const searchParams = useSearchParams();
   const [topicId, setTopicId] = useState<string | null>(null);
-  const activeBlocker = useActiveDictationBlocker({
+  const activeBlockers = useActiveDictationBlockers({
     userId,
-    serverBlocker: dictationBlocker,
+    serverBlockers: dictationBlockers,
     serverAt: renderedAt,
   });
   const guestMap = useGuestDictMap(userId === null);
+  const blockerMap = new Map(activeBlockers.map((b, i) => [b.lessonId, { blocker: b, slot: i + 1 }]));
+  const poolFull = isDictationPoolFull(activeBlockers);
+  const closestBlocker = pickClosestBlocker(activeBlockers);
+  const needLessons = lessonsNeededToUnlock(activeBlockers);
 
   if (!lessons.length)
     return (
@@ -624,45 +638,116 @@ export default function LessonGrid({
           count={shown.length}
         />
 
-        {activeBlocker && (
-          <div className="card flex flex-col gap-3 border-accent/35 bg-accent-soft/35 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        {activeBlockers.length > 0 &&
+          (poolFull ? (
+            <div className="card flex flex-col gap-3.5 border-accent/40 bg-accent-soft/35 p-4 sm:p-5">
+              <div className="flex flex-col gap-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="badge badge-accent gap-1 text-xs">
+                    <Lock className="size-3" aria-hidden /> Đã mở tối đa {activeBlockers.length}/{DICTATION_MAX_CONCURRENT} bài Chính tả cùng lúc · Mốc mở bài mới: {DICTATION_MIN_PERCENT}%
+                  </span>
+                  <span className="badge badge-ok gap-1 text-xs">
+                    <Mic className="size-3" aria-hidden /> Shadowing vẫn mở tự do mọi bài
+                  </span>
+                </div>
+                <p className="text-sm leading-relaxed text-foreground">
+                  Để tránh học lan man nhiều bài cùng lúc, mỗi người chỉ luyện <b>Chính tả tối đa {DICTATION_MAX_CONCURRENT} bài đồng thời</b>. Bạn vẫn xem và luyện nói <b>Shadowing</b> thoải mái ở bất kỳ video nào; riêng phần <b>Chính tả</b> cần hoàn thành tối thiểu <b>{DICTATION_MIN_PERCENT}%</b> ở{" "}
+                  <b>{needLessons === 1 ? `1 trong ${DICTATION_MAX_CONCURRENT} bài đang học` : `${needLessons} bài đang dở`}</b> dưới đây để mở bài tiếp theo:
+                </p>
+              </div>
+
+              <div className="grid gap-3 lg:grid-cols-3">
+                {activeBlockers.map((b, i) => {
+                  const remain = remainingToUnlock(b);
+                  const isClosest = closestBlocker?.lessonId === b.lessonId;
+                  return (
+                    <div
+                      key={b.lessonId}
+                      className={`surface flex flex-col gap-2.5 p-3.5 ${isClosest ? "border-accent/45" : ""}`}
+                    >
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="badge badge-muted px-1.5 py-0 text-[11px] font-mono tabular-nums">
+                          Bài {i + 1}/{activeBlockers.length}
+                        </span>
+                        {b.level && <LevelBadge level={b.level} className="px-1.5 py-0 text-[11px]" />}
+                        {isClosest && (
+                          <span className="badge badge-accent ml-auto px-1.5 py-0 text-[11px]">
+                            Nhanh nhất · còn {remain} câu
+                          </span>
+                        )}
+                      </div>
+                      <p className="line-clamp-2 text-sm leading-snug font-semibold text-foreground">{b.title}</p>
+                      <div className="flex items-center gap-2 text-xs text-muted tabular-nums">
+                        <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-card">
+                          <div className="progress-bar h-full" style={{ width: `${b.percent}%` }} />
+                          <span
+                            className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-foreground/45"
+                            style={{ left: `${DICTATION_MIN_PERCENT}%` }}
+                            aria-hidden
+                          />
+                        </div>
+                        <span className="shrink-0 font-mono font-semibold text-foreground">
+                          {b.percent}% / {DICTATION_MIN_PERCENT}%
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted tabular-nums">
+                        Đã chép <b className="text-foreground">{b.done}/{b.total}</b> câu · cần thêm{" "}
+                        <b className="text-foreground">{remain} câu</b> để đạt {DICTATION_MIN_PERCENT}% ({b.need}/{b.total} câu).
+                      </p>
+                      <ButtonLink
+                        href={`${lessonPath(b.slug)}?mode=dictation`}
+                        variant={isClosest ? "primary" : "soft"}
+                        size="sm"
+                        className="mt-auto w-full justify-center"
+                      >
+                        Học tiếp bài này <ArrowRight className="size-3.5" aria-hidden />
+                      </ButtonLink>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="card flex flex-col gap-3 border-line p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="badge badge-accent gap-1 text-xs">
-                  <Lock className="size-3" aria-hidden /> Chính tả · cần đạt {DICTATION_MIN_PERCENT}%
+                  <Keyboard className="size-3" aria-hidden /> Đang luyện Chính tả {activeBlockers.length}/{DICTATION_MAX_CONCURRENT} bài cùng lúc
                 </span>
-                <LevelBadge level={activeBlocker.level} className="px-1.5 py-0 text-[11px]" />
-              </div>
-              <p className="text-sm font-semibold text-foreground">
-                Đang học dở: <span className="text-accent-text">{activeBlocker.title}</span>
-              </p>
-              <div className="flex max-w-md items-center gap-2.5 text-xs text-muted tabular-nums">
-                <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-card">
-                  <div className="progress-bar h-full" style={{ width: `${activeBlocker.percent}%` }} />
-                  <span
-                    className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-foreground/40"
-                    style={{ left: `${DICTATION_MIN_PERCENT}%` }}
-                    aria-hidden
-                  />
-                </div>
-                <span className="shrink-0 font-mono font-semibold text-foreground">
-                  {activeBlocker.percent}% / {DICTATION_MIN_PERCENT}%
+                <span className="text-xs font-medium text-muted">
+                  Còn mở thêm được <b className="text-foreground">{DICTATION_MAX_CONCURRENT - activeBlockers.length} bài</b> Chính tả mới · Shadowing mở tự do mọi bài
                 </span>
               </div>
-              <p className="text-xs text-muted tabular-nums">
-                Đã chép {activeBlocker.done}/{activeBlocker.total} câu — hoàn thành thêm{" "}
-                <b className="text-foreground">{Math.max(1, activeBlocker.need - activeBlocker.done)} câu</b> nữa để mở Chính tả bài mới (Shadowing vẫn mở tự do).
+              <p className="text-xs leading-relaxed text-muted">
+                Quy tắc tập trung: mỗi người học đồng thời tối đa <b className="text-foreground">{DICTATION_MAX_CONCURRENT} bài Chính tả</b> để tránh lan man. Khi mở đủ {DICTATION_MAX_CONCURRENT} bài, bạn cần hoàn thành tối thiểu <b className="text-foreground">{DICTATION_MIN_PERCENT}%</b> ở ít nhất 1 bài mới mở được Chính tả bài tiếp theo.
               </p>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {activeBlockers.map((b, i) => {
+                  const remain = remainingToUnlock(b);
+                  return (
+                    <Link
+                      key={b.lessonId}
+                      href={`${lessonPath(b.slug)}?mode=dictation`}
+                      className="surface card-link flex items-center justify-between gap-3 p-3"
+                    >
+                      <div className="flex min-w-0 flex-1 flex-col gap-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono text-[11px] font-semibold text-accent-text tabular-nums">
+                            Suất {i + 1}/{DICTATION_MAX_CONCURRENT}
+                          </span>
+                          {b.level && <LevelBadge level={b.level} className="px-1.5 py-0 text-[11px]" />}
+                        </div>
+                        <p className="truncate text-sm font-semibold text-foreground">{b.title}</p>
+                        <p className="text-xs text-muted tabular-nums">
+                          {b.percent}%/{DICTATION_MIN_PERCENT}% ({b.done}/{b.total} câu · còn {remain} câu đạt {DICTATION_MIN_PERCENT}%)
+                        </p>
+                      </div>
+                      <ArrowRight className="size-4 shrink-0 text-accent-text" aria-hidden />
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
-            <ButtonLink
-              href={`${lessonPath(activeBlocker.slug)}?mode=dictation`}
-              variant="primary"
-              className="shrink-0 justify-center max-sm:w-full"
-            >
-              Học tiếp bài đang dở <ArrowRight className="size-4" aria-hidden />
-            </ButtonLink>
-          </div>
-        )}
+          ))}
 
         {/* Chủ đề đang lọc (bấm để bỏ) */}
         {activeTopic && (
@@ -704,7 +789,13 @@ export default function LessonGrid({
         ) : flat ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {shown.map((l) => (
-              <LessonCard key={l.id} l={l} blocker={activeBlocker} guestSession={guestMap[String(l.id)] ?? null} />
+              <LessonCard
+                key={l.id}
+                l={l}
+                blockers={activeBlockers}
+                slotInfo={blockerMap.get(l.id) ?? null}
+                guestSession={guestMap[String(l.id)] ?? null}
+              />
             ))}
           </div>
         ) : (
@@ -714,7 +805,8 @@ export default function LessonGrid({
                 key={`${level}-${g.key}`}
                 g={g}
                 href={channelHref(g)}
-                blocker={activeBlocker}
+                blockers={activeBlockers}
+                blockerMap={blockerMap}
                 guestMap={guestMap}
               />
             ))}

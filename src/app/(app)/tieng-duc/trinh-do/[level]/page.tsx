@@ -6,7 +6,7 @@ import { ArrowRight, BookOpen, CheckCircle2, ChevronLeft, GraduationCap, Languag
 import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { lessonGridItems } from "@/lib/lesson-items";
-import { getDictationBlockerSnapshot } from "@/lib/progress";
+import { getDictationBlockersSnapshot } from "@/lib/progress";
 import {
   LEVEL_CATALOG,
   activeLessonLevels,
@@ -46,7 +46,7 @@ async function LevelCatalogView({ params }: PageProps<"/tieng-duc/trinh-do/[leve
   const user = await getCurrentUser();
   const admin = user?.role === "admin";
   const lessons = lessonGridItems(user, (l) => l.level === lv);
-  const { blocker: dictationBlocker, at: renderedAt } = getDictationBlockerSnapshot(user?.id ?? null);
+  const { blockers: dictationBlockers, at: renderedAt } = getDictationBlockersSnapshot(user?.id ?? null);
   const active = activeLessonLevels();
   const deck = deckForLevel(lv);
   const first = lessons[0];
@@ -162,7 +162,7 @@ async function LevelCatalogView({ params }: PageProps<"/tieng-duc/trinh-do/[leve
         admin={admin}
         flat
         userId={user?.id ?? null}
-        dictationBlocker={dictationBlocker}
+        dictationBlockers={dictationBlockers}
         renderedAt={renderedAt}
       />
 

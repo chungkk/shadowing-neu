@@ -1,7 +1,8 @@
 /**
  * Mọi bài học Shadowing đã đăng đều mở tự do; Exp chỉ dùng làm điểm tích luỹ trên bảng xếp hạng.
- * Riêng phần Chính tả (Dictation) trên /tieng-duc: bài đang học dở phải đạt ≥ 60% số câu có chữ
- * mới mở khoá Chính tả cho bài mới, tránh học dàn trải mỗi bài một chút rồi bỏ.
+ * Riêng phần Chính tả (Dictation) trên /tieng-duc: mỗi người học đồng thời tối đa 3 bài cùng lúc;
+ * khi đã mở đủ 3 bài đang dở, phải hoàn thành ≥ 90% số câu có chữ ở ít nhất 1 trong 3 bài đó
+ * mới mở khoá Chính tả cho bài tiếp theo, tránh học dàn trải lan man.
  *
  * File thuần TypeScript (không import React hay server-only) để dùng chung cho Server, Client và unit test.
  */
@@ -11,10 +12,13 @@ export const FREE_PICKS = 0;
 /** Tình trạng khoá bài cũ — giữ để tương thích ngược với API và ứng dụng di động */
 export type LockInfo = { enabled: boolean; loggedIn: boolean; picksLeft: number; price: number; points: number };
 
-/** Ngưỡng tối thiểu (%) phần Chính tả cần đạt ở bài đang dở trước khi mở Chính tả bài mới */
-export const DICTATION_MIN_PERCENT = 60;
+/** Số bài Chính tả tối đa được học dở đồng thời */
+export const DICTATION_MAX_CONCURRENT = 3;
 
-/** Bài Chính tả đang học dở dưới 60% cần hoàn thành trước khi mở Chính tả bài mới */
+/** Ngưỡng tối thiểu (%) phần Chính tả cần đạt ở 1 trong 3 bài đang dở trước khi mở Chính tả bài mới */
+export const DICTATION_MIN_PERCENT = 90;
+
+/** Bài Chính tả đang học dở dưới 90% (chiếm 1 trong 3 suất học đồng thời) */
 export type DictationBlocker = {
   lessonId: number;
   slug: string;
@@ -30,7 +34,7 @@ export type DictationBlocker = {
 export type GuestDictResult = { correct: number; total: number };
 export type GuestDictDraft = { input: string; revealed: number[] };
 
-/** Tiến độ Chính tả của khách chưa đăng nhập (lưu localStorage để giữ tiến độ & áp dụng quy tắc ≥ 60%) */
+/** Tiến độ Chính tả của khách chưa đăng nhập (lưu localStorage để giữ tiến độ & áp dụng quy tắc 3 bài / ≥ 90%) */
 export type GuestDictSession = {
   lessonId: number;
   slug: string;
@@ -47,7 +51,7 @@ export type GuestDictSession = {
 };
 
 export type UserDictSync = {
-  blocker: DictationBlocker | null;
+  blockers: DictationBlocker[];
   updatedAt: number;
 };
 
@@ -64,8 +68,8 @@ export function calcDictationPercent(done: number, total: number): number {
 }
 
 /**
- * Số câu tối thiểu cần chép xong để đạt ngưỡng mở bài mới (60%).
- * Với mọi total >= 1: calcDictationPercent(done, total) >= 60 ⇔ done >= minDictationSentences(total).
+ * Số câu tối thiểu cần chép xong để đạt ngưỡng mở bài mới (90%).
+ * Với mọi total >= 1: calcDictationPercent(done, total) >= 90 ⇔ done >= minDictationSentences(total).
  */
 export function minDictationSentences(total: number): number {
   if (total <= 0) return 0;
@@ -77,22 +81,68 @@ export function hasStartedDictation(doneCount: number, draftCount: number): bool
   return doneCount > 0 || draftCount > 0;
 }
 
+/** Đã chạm trần số bài Chính tả học đồng thời (≥ 3 bài đang dở) chưa */
+export function isDictationPoolFull(blockers: readonly DictationBlocker[]): boolean {
+  return blockers.length >= DICTATION_MAX_CONCURRENT;
+}
+
+/** Số bài đang dở cần đạt ≥ 90% để giải phóng ít nhất 1 suất mở bài mới (0 nếu chưa đầy; thông thường = 1 khi đủ 3 bài) */
+export function lessonsNeededToUnlock(blockers: readonly DictationBlocker[]): number {
+  return blockers.length >= DICTATION_MAX_CONCURRENT ? blockers.length - DICTATION_MAX_CONCURRENT + 1 : 0;
+}
+
+/** Số câu còn thiếu của 1 bài đang dở để cán mốc 90% */
+export function remainingToUnlock(b: Pick<DictationBlocker, "done" | "need">): number {
+  return Math.max(1, b.need - b.done);
+}
+
+/** Chọn bài đang dở nhanh cán mốc 90% nhất (ít câu còn thiếu nhất → % cao nhất → giữ thứ tự mới học gần nhất) */
+export function pickClosestBlocker(blockers: readonly DictationBlocker[]): DictationBlocker | null {
+  if (!blockers.length) return null;
+  let best = blockers[0]!;
+  for (let i = 1; i < blockers.length; i++) {
+    const cur = blockers[i]!;
+    const remDiff = remainingToUnlock(cur) - remainingToUnlock(best);
+    if (remDiff < 0 || (remDiff === 0 && cur.percent > best.percent)) {
+      best = cur;
+    }
+  }
+  return best;
+}
+
+/** Thêm hoặc cập nhật 1 bài đang dở lên đầu danh sách (mới nhất trước) mà không xoá các bài đang dở khác */
+export function upsertDictationBlocker(
+  blockers: readonly DictationBlocker[],
+  item: DictationBlocker,
+): DictationBlocker[] {
+  return [item, ...blockers.filter((b) => b.lessonId !== item.lessonId)];
+}
+
+/** Gỡ 1 bài khỏi danh sách đang dở (khi đã đạt ≥ 90% hoặc hoàn thành) */
+export function removeDictationBlocker(
+  blockers: readonly DictationBlocker[],
+  lessonId: number,
+): DictationBlocker[] {
+  return blockers.filter((b) => b.lessonId !== lessonId);
+}
+
 /** Kiểm tra bài có được mở khung Chính tả không */
 export function isDictationUnlocked(opts: {
   lessonId: number;
   dictPercent: number;
   completed: number;
-  blocker: DictationBlocker | null;
+  blockers: readonly DictationBlocker[];
 }): boolean {
-  if (!opts.blocker) return true;
-  if (opts.blocker.lessonId === opts.lessonId) return true;
   if (opts.completed > 0) return true;
-  return opts.dictPercent >= DICTATION_MIN_PERCENT;
+  if (opts.dictPercent >= DICTATION_MIN_PERCENT) return true;
+  if (opts.blockers.some((b) => b.lessonId === opts.lessonId)) return true;
+  return opts.blockers.length < DICTATION_MAX_CONCURRENT;
 }
 
-/** Tìm bài Chính tả học dở (< 60%) mới nhất của khách chưa đăng nhập */
-export function computeGuestDictationBlocker(map: Record<string, GuestDictSession>): DictationBlocker | null {
+/** Danh sách các bài Chính tả đang học dở (< 90%) của khách chưa đăng nhập, mới nhất trước */
+export function computeGuestDictationBlockers(map: Record<string, GuestDictSession>): DictationBlocker[] {
   const entries = Object.values(map).sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
+  const out: DictationBlocker[] = [];
   for (const s of entries) {
     if (!s || s.completed > 0 || s.total <= 0) continue;
     const doneCount = Math.min(s.total, Object.keys(s.done ?? {}).length);
@@ -100,7 +150,7 @@ export function computeGuestDictationBlocker(map: Record<string, GuestDictSessio
     if (!hasStartedDictation(doneCount, draftCount)) continue;
     const pct = calcDictationPercent(doneCount, s.total);
     if (pct < DICTATION_MIN_PERCENT) {
-      return {
+      out.push({
         lessonId: s.lessonId,
         slug: s.slug,
         title: s.title,
@@ -110,16 +160,16 @@ export function computeGuestDictationBlocker(map: Record<string, GuestDictSessio
         total: s.total,
         need: minDictationSentences(s.total),
         percent: pct,
-      };
+      });
     }
   }
-  return null;
+  return out;
 }
 
 // ---- Bộ lưu trữ localStorage (chỉ chạy trên trình duyệt, an toàn khi gọi từ client) ----
 
 export const GUEST_DICT_KEY = "hallovn-guest-dict";
-export const userDictSyncKey = (userId: number) => `hallovn-dict-lock:u:${userId}`;
+export const userDictSyncKey = (userId: number) => `hallovn-dict-lock:v2:u:${userId}`;
 const MAX_GUEST_SESSIONS = 20;
 
 const lockListeners = new Set<() => void>();
@@ -136,7 +186,7 @@ export function subscribeDictationLock(cb: () => void): () => void {
     };
   }
   const onStorage = (e: StorageEvent) => {
-    if (!e.key || e.key === GUEST_DICT_KEY || e.key.startsWith("hallovn-dict-lock:u:")) cb();
+    if (!e.key || e.key === GUEST_DICT_KEY || e.key.startsWith("hallovn-dict-lock:")) cb();
   };
   window.addEventListener("storage", onStorage);
   return () => {
@@ -220,8 +270,8 @@ export function parseUserDictSync(raw: string | null): UserDictSync | null {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as UserDictSync;
-    if (parsed && typeof parsed === "object" && typeof parsed.updatedAt === "number") {
-      return { blocker: parsed.blocker ?? null, updatedAt: parsed.updatedAt };
+    if (parsed && typeof parsed === "object" && typeof parsed.updatedAt === "number" && Array.isArray(parsed.blockers)) {
+      return { blockers: parsed.blockers, updatedAt: parsed.updatedAt };
     }
   } catch {
     // Bỏ qua JSON hỏng
@@ -229,9 +279,9 @@ export function parseUserDictSync(raw: string | null): UserDictSync | null {
   return null;
 }
 
-export function writeUserDictationBlocker(userId: number, blocker: DictationBlocker | null): void {
+export function writeUserDictationBlockers(userId: number, blockers: DictationBlocker[]): void {
   if (typeof window === "undefined") return;
-  const payload: UserDictSync = { blocker, updatedAt: Date.now() };
+  const payload: UserDictSync = { blockers, updatedAt: Date.now() };
   try {
     window.localStorage.setItem(userDictSyncKey(userId), JSON.stringify(payload));
   } catch {

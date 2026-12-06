@@ -2,7 +2,16 @@ import type { NextRequest } from "next/server";
 import { getProgress, getRoundPoints, listProgress, resetProgress, saveProgress, type DictDraft, type DictResult } from "@/lib/db";
 import { normalizeDictLevel } from "@/lib/dictation";
 import { apiUser, body, fail, str } from "@/lib/api";
-import { getDictationBlocker, percent } from "@/lib/progress";
+import { isDictationPoolFull, pickClosestBlocker } from "@/lib/lesson-lock";
+import { getDictationBlockers, percent } from "@/lib/progress";
+
+const dictationLockFields = (userId: number) => {
+  const dictationBlockers = getDictationBlockers(userId);
+  return {
+    dictationBlockers,
+    dictationBlocker: isDictationPoolFull(dictationBlockers) ? pickClosestBlocker(dictationBlockers) : null,
+  };
+};
 
 /**
  * Tiến độ học của người đang đăng nhập — đồng bộ giữa web và app.
@@ -20,7 +29,7 @@ export async function GET(req: NextRequest) {
     const p = SOURCE_RE.test(source) ? getProgress(user.id, source) : null;
     return Response.json({
       progress: p && { ...p, ...getRoundPoints(user.id, source, p) },
-      dictationBlocker: getDictationBlocker(user.id),
+      ...dictationLockFields(user.id),
     });
   }
   // Danh sách: bỏ chi tiết từng câu, chỉ trả số câu chính tả đã làm / bản nháp / số câu đã nghe
@@ -32,7 +41,7 @@ export async function GET(req: NextRequest) {
       dictDraftCount: Object.keys(dictDrafts).length,
       seenCount: seen.length,
     })),
-    dictationBlocker: getDictationBlocker(user.id),
+    ...dictationLockFields(user.id),
   });
 }
 
@@ -97,7 +106,7 @@ export async function PUT(req: Request) {
   });
   return Response.json({
     progress: getProgress(user.id, source),
-    dictationBlocker: getDictationBlocker(user.id),
+    ...dictationLockFields(user.id),
   });
 }
 
@@ -112,5 +121,5 @@ export async function DELETE(req: NextRequest) {
   if (!SOURCE_RE.test(source)) return fail("source không hợp lệ");
   const prev = getProgress(user.id, source);
   resetProgress(user.id, source, !!prev && (percent(prev) >= 100 || req.nextUrl.searchParams.get("done") === "1"));
-  return Response.json({ ok: true, at: Date.now(), dictationBlocker: getDictationBlocker(user.id) });
+  return Response.json({ ok: true, at: Date.now(), ...dictationLockFields(user.id) });
 }

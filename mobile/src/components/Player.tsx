@@ -31,11 +31,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import YoutubePlayer, { PLAYER_STATES, type YoutubeIframeRef } from "react-native-youtube-iframe";
 import { comboGain, dictationWordCount, hasWords, hasWrongSlot, normalizeDictLevel, pickDictation, POINTS_HINT, slotsFromInput, type DictationLevel } from "@shared/dictation";
 import {
+  DICTATION_MAX_CONCURRENT,
   DICTATION_MIN_PERCENT,
   calcDictationPercent,
   hasStartedDictation,
   isDictationUnlocked,
+  lessonsNeededToUnlock,
   minDictationSentences,
+  pickClosestBlocker,
+  remainingToUnlock,
   type DictationBlocker,
 } from "@shared/lesson-lock";
 import { tokenize, type Phrase } from "@shared/phrase-match";
@@ -53,10 +57,12 @@ import {
   noteProgress,
   progressSaved,
   readMobileGuestDictSession,
+  removeLocalUserDictationBlocker,
   resetMobileGuestDictSession,
   saveMobileGuestDictSession,
-  setServerDictationBlocker,
-  useDictationBlocker,
+  setServerDictationBlockers,
+  upsertLocalUserDictationBlocker,
+  useDictationBlockers,
 } from "@/lib/progress";
 import { prefetchGerman } from "@/lib/speak";
 import { C, R, alpha, isDark } from "@/lib/theme";
@@ -351,6 +357,7 @@ export default function Player({
   const [dictPick, setDictPick] = useState<number[]>(() => initialGuestRound);
   const [localCompleted, setLocalCompleted] = useState(() => initialGuest?.completed ?? 0);
   const [unlockedToast, setUnlockedToast] = useState(false);
+  const [shadowLockBannerDismissed, setShadowLockBannerDismissed] = useState(false);
   const loadKey = `${sourceUrl}|${segments.length}`;
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const progressLoadedState = !user || loadedKey === loadKey;
@@ -422,8 +429,9 @@ export default function Player({
   const playback = useAudioPlayer(null);
 
   const current = segments[idx];
-  const activeBlocker = useDictationBlocker(user?.id ?? null);
+  const activeBlockers = useDictationBlockers(user?.id ?? null);
   const doneCount = Object.keys(dictDone).length;
+  const dictStartedNow = hasStartedDictation(doneCount, Object.keys(dictDrafts).length);
   const localDictPercent = calcDictationPercent(doneCount, dictTotal);
   const known = useMemo(
     () => (user && lessonId !== undefined ? getKnownLessonDictProgress(user.id, lessonId, dictTotal) : null),
@@ -431,6 +439,18 @@ export default function Player({
   );
   const effectiveDictPercent = progressLoadedState ? localDictPercent : Math.max(known?.dictPercent ?? 0, localDictPercent);
   const effectiveCompleted = Math.max(serverCompleted ? 1 : 0, localCompleted, progressLoadedState ? 0 : (known?.completed ?? 0));
+  const otherBlockers = useMemo(
+    () => activeBlockers.filter((b) => b.lessonId !== lessonId),
+    [activeBlockers, lessonId],
+  );
+  const isCurrentSlotActive =
+    !!enforceDictationLock &&
+    effectiveCompleted === 0 &&
+    dictStartedNow &&
+    localDictPercent < DICTATION_MIN_PERCENT;
+  const liveActiveCount = otherBlockers.length + (isCurrentSlotActive ? 1 : 0);
+  const closestBlocker = useMemo(() => pickClosestBlocker(activeBlockers), [activeBlockers]);
+  const needLessons = lessonsNeededToUnlock(activeBlockers);
   const dictationLocked =
     !!enforceDictationLock &&
     lessonId !== undefined &&
@@ -439,7 +459,7 @@ export default function Player({
       lessonId,
       dictPercent: effectiveDictPercent,
       completed: effectiveCompleted,
-      blocker: activeBlocker,
+      blockers: activeBlockers,
     });
   const dictationRequested = allowDictation && practice === "dictation";
   const dictation = dictationRequested && !dictationLocked;
@@ -899,10 +919,10 @@ export default function Player({
     progressLoaded.current = false;
     if (!user || !segments.length) return;
     let alive = true;
-    api<{ progress: Progress | null; dictationBlocker?: DictationBlocker | null }>(`/progress?source=${encodeURIComponent(sourceUrl)}`)
+    api<{ progress: Progress | null; dictationBlockers?: DictationBlocker[] }>(`/progress?source=${encodeURIComponent(sourceUrl)}`)
       .then((res) => {
         if (!alive) return;
-        if ("dictationBlocker" in res) setServerDictationBlocker(user.id, res.dictationBlocker ?? null);
+        if (Array.isArray(res.dictationBlockers)) setServerDictationBlockers(user.id, res.dictationBlockers);
         const p = res.progress;
         if (!p) {
           if (allowDictation && forcedDictModeRef.current) {
@@ -1089,15 +1109,14 @@ export default function Player({
     const b = pendingSave.current;
     pendingSave.current = null;
     if (b)
-      api<{ progress: Progress | null; dictationBlocker?: DictationBlocker | null }>("/progress", { method: "PUT", body: b.body })
+      api<{ progress: Progress | null; dictationBlockers?: DictationBlocker[] }>("/progress", { method: "PUT", body: b.body })
         .then((r) => {
           progressSaved(b.user, b.body.source, b.seq, r.progress?.updatedAt ?? 0);
-          if ("dictationBlocker" in r) setServerDictationBlocker(b.user, r.dictationBlocker ?? null);
+          if (Array.isArray(r.dictationBlockers)) setServerDictationBlockers(b.user, r.dictationBlockers);
         })
         .catch(() => {});
   }, []);
 
-  const dictStartedNow = hasStartedDictation(doneCount, Object.keys(dictDrafts).length);
   const prevDictMilestoneRef = useRef<{ started: boolean; pct: number } | null>(null);
 
   useEffect(() => {
@@ -1126,12 +1145,12 @@ export default function Player({
 
     const prev = prevDictMilestoneRef.current;
     const hitStart = !!prev && !prev.started && dictStartedNow;
-    const crossed60 = !!prev && prev.pct < DICTATION_MIN_PERCENT && localDictPercent >= DICTATION_MIN_PERCENT;
+    const crossedMinPct = !!prev && prev.pct < DICTATION_MIN_PERCENT && localDictPercent >= DICTATION_MIN_PERCENT;
     prevDictMilestoneRef.current = { started: dictStartedNow, pct: localDictPercent };
 
     if (enforceDictationLock && lessonId !== undefined) {
       if (effectiveCompleted === 0 && dictStartedNow && localDictPercent < DICTATION_MIN_PERCENT && dictTotal > 0) {
-        setServerDictationBlocker(user.id, {
+        upsertLocalUserDictationBlocker(user.id, {
           lessonId,
           slug: lessonSlug ?? String(lessonId),
           title,
@@ -1142,16 +1161,16 @@ export default function Player({
           need: minDictationSentences(dictTotal),
           percent: localDictPercent,
         });
-      } else if (crossed60 && activeBlocker?.lessonId === lessonId) {
-        setServerDictationBlocker(user.id, null);
+      } else if (crossedMinPct || effectiveCompleted > 0 || !dictStartedNow) {
+        removeLocalUserDictationBlocker(user.id, lessonId);
       }
     }
 
-    if (crossed60 && effectiveCompleted === 0) {
+    if (crossedMinPct && effectiveCompleted === 0) {
       setUnlockedToast(true);
     }
 
-    if (hitStart || crossed60) {
+    if (hitStart || crossedMinPct) {
       flushProgress();
       return;
     }
@@ -1186,7 +1205,6 @@ export default function Player({
     doneCount,
     dictTotal,
     effectiveCompleted,
-    activeBlocker?.lessonId,
   ]);
 
   // Khách chưa đăng nhập: lưu tiến độ Chính tả vào file cục bộ
@@ -1194,9 +1212,9 @@ export default function Player({
     if (user || !allowDictation || !enforceDictationLock || lessonId === undefined) return;
     if (dictationLocked) return;
     const prev = prevDictMilestoneRef.current;
-    const crossed60 = !!prev && prev.pct < DICTATION_MIN_PERCENT && localDictPercent >= DICTATION_MIN_PERCENT;
+    const crossedMinPct = !!prev && prev.pct < DICTATION_MIN_PERCENT && localDictPercent >= DICTATION_MIN_PERCENT;
     prevDictMilestoneRef.current = { started: dictStartedNow, pct: localDictPercent };
-    if (crossed60 && effectiveCompleted === 0) {
+    if (crossedMinPct && effectiveCompleted === 0) {
       setUnlockedToast(true);
     }
     if (!dictStartedNow && effectiveCompleted === 0) return;
@@ -1266,13 +1284,13 @@ export default function Player({
     const finished = dictation ? dictTotal > 0 && doneN >= dictTotal : new Set(seen).add(idx).size >= segments.length;
     if (user) {
       const seq = noteProgress(user.id, sourceUrl, null);
-      api<{ at?: number; dictationBlocker?: DictationBlocker | null }>(
+      api<{ at?: number; dictationBlockers?: DictationBlocker[] }>(
         `/progress?source=${encodeURIComponent(sourceUrl)}${finished ? "&done=1" : ""}`,
         { method: "DELETE" },
       )
         .then((r) => {
           progressSaved(user.id, sourceUrl, seq, r.at ?? 0);
-          if ("dictationBlocker" in r) setServerDictationBlocker(user.id, r.dictationBlocker ?? null);
+          if (Array.isArray(r.dictationBlockers)) setServerDictationBlockers(user.id, r.dictationBlockers);
         })
         .catch(() => {});
     } else if (lessonId !== undefined) {
@@ -1360,7 +1378,7 @@ export default function Player({
     <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 12, marginTop: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, backgroundColor: alpha(C.accent, 0.12), borderWidth: 1, borderColor: alpha(C.accent, 0.35) }}>
       <SymbolView name="arrow.uturn.forward.circle.fill" size={18} tintColor={C.accentText} />
       <Text style={{ flex: 1, color: C.text, fontSize: 14, fontWeight: "600" }}>{t("player.resumed", { i: resumed + 1, n: segments.length })}</Text>
-      {!(dictation && localDictPercent < DICTATION_MIN_PERCENT && effectiveCompleted === 0) && (
+      {!(enforceDictationLock && dictStartedNow && localDictPercent < DICTATION_MIN_PERCENT && effectiveCompleted === 0) && (
         <Pressable onPress={restart} hitSlop={8}>
           <Text style={{ color: C.amber, fontSize: 14, fontWeight: "800" }}>{t("player.restart")}</Text>
         </Pressable>
@@ -1377,6 +1395,44 @@ export default function Player({
     const i = roundStart(ensureRound());
     if (i !== undefined && i !== idx) select(i);
   };
+
+  const shadowLockBanner =
+    !dictationRequested && dictationLocked && !shadowLockBannerDismissed && activeBlockers.length > 0 && (
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "flex-start",
+          gap: 10,
+          marginHorizontal: 12,
+          marginTop: 10,
+          paddingVertical: 10,
+          paddingHorizontal: 12,
+          borderRadius: 12,
+          backgroundColor: C.accentSoft,
+          borderWidth: 1,
+          borderColor: alpha(C.accent, 0.35),
+        }}
+      >
+        <SymbolView name="lock.fill" size={14} tintColor={C.accentText} style={{ marginTop: 2 }} />
+        <View style={{ flex: 1, gap: 6 }}>
+          <Text style={{ color: C.text, fontSize: 12, lineHeight: 18 }}>
+            {t("dict.shadowLockNote", {
+              count: activeBlockers.length,
+              max: DICTATION_MAX_CONCURRENT,
+              p: DICTATION_MIN_PERCENT,
+            })}
+          </Text>
+          <Pressable onPress={() => changePractice("dictation")} hitSlop={6} accessibilityRole="button" style={{ alignSelf: "flex-start" }}>
+            <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "800" }}>
+              {t("dict.shadowSeeBlockers", { n: activeBlockers.length })}
+            </Text>
+          </Pressable>
+        </View>
+        <Pressable onPress={() => setShadowLockBannerDismissed(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t("close")}>
+          <SymbolView name="xmark" size={13} tintColor={C.muted} />
+        </Pressable>
+      </View>
+    );
   const practiceSwitch = allowDictation ? (
     <Segmented
       options={[
@@ -1453,7 +1509,14 @@ export default function Player({
           : t("player.almostBody", { spoken: spokenCount, total: segments.length })}
       </Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        {allowDictation && <Button title={t("player.goDictation")} variant="primary" onPress={() => changePractice("dictation")} style={{ flex: 1 }} />}
+        {allowDictation && (
+          <Button
+            title={dictationLocked ? t("player.goDictationLocked", { max: DICTATION_MAX_CONCURRENT }) : t("player.goDictation")}
+            variant="primary"
+            onPress={() => changePractice("dictation")}
+            style={{ flex: 1 }}
+          />
+        )}
         {!!user && <Button title={t("player.goVocab")} onPress={() => router.push("/review")} style={{ flex: 1 }} />}
         <Button title={t("player.goBack")} onPress={() => router.back()} style={{ flex: 1 }} />
       </View>
@@ -1462,7 +1525,7 @@ export default function Player({
 
   const dictNeedCount = minDictationSentences(dictTotal);
 
-  const lockedDictCard = dictationRequested && dictationLocked && activeBlocker && (
+  const lockedDictCard = dictationRequested && dictationLocked && activeBlockers.length > 0 && closestBlocker && (
     <View
       style={{
         gap: 14,
@@ -1475,92 +1538,130 @@ export default function Player({
       }}
     >
       <Mascot size={76} animated />
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 6,
-          paddingHorizontal: 10,
-          paddingVertical: 4,
-          borderRadius: 999,
-          backgroundColor: C.accentSoft,
-        }}
-      >
-        <SymbolView name="lock.fill" size={12} tintColor={C.accentText} />
-        <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "800" }}>
-          {t("dict.lockBadge", { p: DICTATION_MIN_PERCENT })}
-        </Text>
-      </View>
-      <Text style={{ color: C.text, fontSize: 18, fontWeight: "800", textAlign: "center", lineHeight: 24 }}>
-        {t("dict.lockTitle")}
-      </Text>
-      <Text style={{ color: C.muted, fontSize: 14, lineHeight: 20, textAlign: "center" }}>
-        {t("dict.lockBody", { p: DICTATION_MIN_PERCENT })}
-      </Text>
-
-      <View
-        style={{
-          width: "100%",
-          gap: 10,
-          padding: 12,
-          borderRadius: 14,
-          backgroundColor: C.card2,
-          borderWidth: 1,
-          borderColor: C.line,
-        }}
-      >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-          <Image
-            source={thumb(activeBlocker.videoId)}
-            alt=""
-            style={{ width: 84, aspectRatio: 16 / 9, borderRadius: 8, backgroundColor: C.card }}
-            contentFit="cover"
-          />
-          <View style={{ flex: 1, gap: 4 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-              {!!activeBlocker.level && <LevelBadge level={activeBlocker.level} style={{ paddingHorizontal: 6, paddingVertical: 1 }} />}
-              <Text style={{ color: C.muted, fontSize: 12, fontWeight: "600" }}>{t("dict.lockInProgress")}</Text>
-            </View>
-            <Text style={{ color: C.text, fontSize: 14, fontWeight: "700", lineHeight: 19 }} numberOfLines={2}>
-              {activeBlocker.title}
-            </Text>
-          </View>
-        </View>
-
-        <View style={{ gap: 6 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <View style={{ flex: 1, height: 7, borderRadius: 4, backgroundColor: C.card, overflow: "hidden" }}>
-              <View style={{ width: `${activeBlocker.percent}%`, height: "100%", backgroundColor: C.accent }} />
-              <View
-                style={{
-                  position: "absolute",
-                  top: 0,
-                  bottom: 0,
-                  left: `${DICTATION_MIN_PERCENT}%`,
-                  width: 2,
-                  backgroundColor: alpha(C.text, 0.4),
-                }}
-              />
-            </View>
-            <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
-              {activeBlocker.percent}% / {DICTATION_MIN_PERCENT}%
-            </Text>
-          </View>
-          <Text style={{ color: C.muted, fontSize: 12, lineHeight: 17 }}>
-            {t("dict.lockNeed", {
-              done: activeBlocker.done,
-              total: activeBlocker.total,
-              n: Math.max(1, activeBlocker.need - activeBlocker.done),
-            })}
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, flexWrap: "wrap" }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 6,
+            paddingHorizontal: 10,
+            paddingVertical: 4,
+            borderRadius: 999,
+            backgroundColor: C.accentSoft,
+          }}
+        >
+          <SymbolView name="lock.fill" size={12} tintColor={C.accentText} />
+          <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "800" }}>
+            {t("dict.lockBadgeFull", { count: activeBlockers.length, max: DICTATION_MAX_CONCURRENT, p: DICTATION_MIN_PERCENT })}
           </Text>
         </View>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 4,
+            paddingHorizontal: 9,
+            paddingVertical: 4,
+            borderRadius: 999,
+            backgroundColor: C.okSoft,
+          }}
+        >
+          <SymbolView name="mic.fill" size={11} tintColor={C.okText} />
+          <Text style={{ color: C.okText, fontSize: 11, fontWeight: "800" }}>{t("dict.shadowFreeBadge")}</Text>
+        </View>
+      </View>
+      <Text style={{ color: C.text, fontSize: 18, fontWeight: "800", textAlign: "center", lineHeight: 24 }}>
+        {t("dict.lockTitle", { p: DICTATION_MIN_PERCENT, need: needLessons, count: activeBlockers.length })}
+      </Text>
+      <Text style={{ color: C.muted, fontSize: 14, lineHeight: 20, textAlign: "center" }}>
+        {t("dict.lockBody", { max: DICTATION_MAX_CONCURRENT, p: DICTATION_MIN_PERCENT, need: needLessons })}
+      </Text>
+
+      <View style={{ width: "100%", gap: 10 }}>
+        {activeBlockers.map((b, i) => {
+          const remain = remainingToUnlock(b);
+          const isClosest = closestBlocker.lessonId === b.lessonId;
+          return (
+            <Pressable
+              key={b.lessonId}
+              onPress={() => router.replace(`/lesson/${b.lessonId}?mode=dictation`)}
+              accessibilityRole="button"
+              style={({ pressed }) => ({
+                width: "100%",
+                gap: 10,
+                padding: 12,
+                borderRadius: 14,
+                backgroundColor: pressed ? C.card : C.card2,
+                borderWidth: 1,
+                borderColor: isClosest ? alpha(C.accent, 0.5) : C.line,
+              })}
+            >
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                <Image
+                  source={thumb(b.videoId)}
+                  alt=""
+                  style={{ width: 80, aspectRatio: 16 / 9, borderRadius: 8, backgroundColor: C.card }}
+                  contentFit="cover"
+                />
+                <View style={{ flex: 1, gap: 4 }}>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                    <Text style={{ color: C.muted, fontSize: 11, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
+                      {t("dict.itemSlot", { i: i + 1, count: activeBlockers.length })}
+                    </Text>
+                    {!!b.level && <LevelBadge level={b.level} style={{ paddingHorizontal: 6, paddingVertical: 1 }} />}
+                    {isClosest && (
+                      <View style={{ paddingHorizontal: 7, paddingVertical: 1, borderRadius: 999, backgroundColor: C.accentSoft }}>
+                        <Text style={{ color: C.accentText, fontSize: 10, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
+                          {t("dict.closestBadge", { n: remain })}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text style={{ color: C.text, fontSize: 14, fontWeight: "700", lineHeight: 19 }} numberOfLines={2}>
+                    {b.title}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={{ gap: 6 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <View style={{ flex: 1, height: 7, borderRadius: 4, backgroundColor: C.card, overflow: "hidden" }}>
+                    <View style={{ width: `${b.percent}%`, height: "100%", backgroundColor: C.accent }} />
+                    <View
+                      style={{
+                        position: "absolute",
+                        top: 0,
+                        bottom: 0,
+                        left: `${DICTATION_MIN_PERCENT}%`,
+                        width: 2,
+                        backgroundColor: alpha(C.text, 0.45),
+                      }}
+                    />
+                  </View>
+                  <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
+                    {b.percent}% / {DICTATION_MIN_PERCENT}%
+                  </Text>
+                </View>
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <Text style={{ flex: 1, color: C.muted, fontSize: 12, lineHeight: 17, fontVariant: ["tabular-nums"] }}>
+                    {t("dict.lockNeed", { done: b.done, total: b.total, n: remain, p: DICTATION_MIN_PERCENT, need: b.need })}
+                  </Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+                    <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "800" }}>{t("dict.lockContinueItem")}</Text>
+                    <SymbolView name="chevron.right" size={11} tintColor={C.accentText} weight="semibold" />
+                  </View>
+                </View>
+              </View>
+            </Pressable>
+          );
+        })}
       </View>
 
       <View style={{ width: "100%", gap: 8 }}>
         <Button
-          title={t("dict.lockContinue")}
+          title={t("dict.lockContinueClosest", { n: remainingToUnlock(closestBlocker) })}
           variant="primary"
-          onPress={() => router.replace(`/lesson/${activeBlocker.lessonId}?mode=dictation`)}
+          onPress={() => router.replace(`/lesson/${closestBlocker.lessonId}?mode=dictation`)}
         />
         <Button
           title={t("dict.lockSwitchShadow")}
@@ -1574,6 +1675,35 @@ export default function Player({
   const controls = (
     <View style={{ width: "100%", maxWidth: CONTENT_MAX, alignSelf: "center", paddingVertical: 14, gap: 14 }}>
       {lockedDictCard}
+      {dictation &&
+        enforceDictationLock &&
+        effectiveCompleted === 0 &&
+        !dictStartedNow &&
+        localDictPercent < DICTATION_MIN_PERCENT &&
+        otherBlockers.length === DICTATION_MAX_CONCURRENT - 1 && (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "flex-start",
+              gap: 10,
+              paddingVertical: 10,
+              paddingHorizontal: 12,
+              borderRadius: 12,
+              backgroundColor: C.accentSoft,
+              borderWidth: 1,
+              borderColor: alpha(C.accent, 0.35),
+            }}
+          >
+            <SymbolView name="pencil" size={14} tintColor={C.accentText} style={{ marginTop: 2 }} />
+            <Text style={{ flex: 1, color: C.text, fontSize: 12, lineHeight: 18 }}>
+              {t("dict.lastSlotWarn", {
+                max: DICTATION_MAX_CONCURRENT,
+                other: otherBlockers.length,
+                p: DICTATION_MIN_PERCENT,
+              })}
+            </Text>
+          </View>
+        )}
       {unlockedToast && dictation && (
         <View
           style={{
@@ -1589,7 +1719,23 @@ export default function Player({
           }}
         >
           <Text style={{ flex: 1, color: C.okText, fontSize: 13, fontWeight: "700", lineHeight: 19 }}>
-            {t("dict.unlockedToast", { pct: localDictPercent, min: DICTATION_MIN_PERCENT })}
+            {otherBlockers.length < DICTATION_MAX_CONCURRENT
+              ? t("dict.unlockedToast", {
+                  pct: localDictPercent,
+                  done: doneCount,
+                  total: dictTotal,
+                  min: DICTATION_MIN_PERCENT,
+                  other: otherBlockers.length,
+                  max: DICTATION_MAX_CONCURRENT,
+                })
+              : t("dict.unlockedToastMore", {
+                  pct: localDictPercent,
+                  done: doneCount,
+                  total: dictTotal,
+                  min: DICTATION_MIN_PERCENT,
+                  other: otherBlockers.length,
+                  needMore: otherBlockers.length - DICTATION_MAX_CONCURRENT + 1,
+                })}
           </Text>
           <Pressable onPress={() => setUnlockedToast(false)} hitSlop={8}>
             <SymbolView name="xmark" size={14} tintColor={C.okText} />
@@ -1649,7 +1795,15 @@ export default function Player({
                   </View>
                   <Text style={{ color: C.muted, fontSize: 11, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
                     {showTarget
-                      ? t("dict.targetHint", { pct, min: DICTATION_MIN_PERCENT, done: doneCount, need: dictNeedCount })
+                      ? t("dict.targetHint", {
+                          pct,
+                          min: DICTATION_MIN_PERCENT,
+                          done: doneCount,
+                          need: dictNeedCount,
+                          left: Math.max(1, dictNeedCount - doneCount),
+                          active: Math.max(1, liveActiveCount),
+                          max: DICTATION_MAX_CONCURRENT,
+                        })
                       : t("player.doneOf", { d: doneInQueue, n: queue.length })}
                   </Text>
                 </View>
@@ -1961,6 +2115,7 @@ export default function Player({
             </View>
           )}
           {resumeBanner}
+          {shadowLockBanner}
           {!typing && !(dictationRequested && dictationLocked) && modeBar}
           {split ? (dictationRequested ? <View style={{ flex: 1 }} /> : null) : transcript}
           {dock}
