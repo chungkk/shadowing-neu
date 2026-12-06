@@ -1551,25 +1551,47 @@ export function setVocabNoun(userId: number, id: number, n: { gender: NounGender
   conn().prepare("UPDATE vocab SET gender = ?, singular = ?, plural = ? WHERE id = ? AND user_id = ?").run(n.gender, n.singular, n.plural, id, userId);
 }
 
-/** Từ đã có trong sổ (đúng hoa thường → nghĩa) + số mục / số mục đến hạn ôn */
-export function vocabOverview(userId: number, now = Date.now()): { notes: Map<string, string>; total: number; due: number } {
+/** Từ đã có trong sổ (đúng hoa thường → nghĩa) + số mục / số mục đến hạn ôn / số từ mới */
+export function vocabOverview(userId: number, now = Date.now()): { notes: Map<string, string>; total: number; due: number; fresh: number } {
   const rows = conn().prepare("SELECT word, meaning, srs_stage, due_at FROM vocab WHERE user_id = ?").all(userId) as {
     word: string;
     meaning: string;
     srs_stage: number;
     due_at: number | null;
   }[];
+  let due = 0;
+  let fresh = 0;
+  for (const r of rows) {
+    if (r.srs_stage === 0) fresh++;
+    else if (isDue({ stage: r.srs_stage, dueAt: r.due_at }, now)) due++;
+  }
   return {
     notes: new Map(rows.map((r) => [r.word, r.meaning])),
     total: rows.length,
-    due: rows.filter((r) => isDue({ stage: r.srs_stage, dueAt: r.due_at }, now)).length,
+    due,
+    fresh,
   };
 }
 
-/** Số từ đến hạn ôn (badge "Từ vựng" trên thanh điều hướng — chạy mỗi trang nên chỉ đọc 2 cột) */
+/** Tổng số từ, số từ đến hạn ôn và số từ mới — tổng hợp ngay trong SQL, không kéo cả bảng về JS */
+export function vocabCounts(userId: number, now = Date.now()): { total: number; due: number; fresh: number } {
+  return conn()
+    .prepare(
+      `SELECT
+         COUNT(*) AS total,
+         COALESCE(SUM(CASE WHEN srs_stage > 0 AND due_at IS NOT NULL AND due_at <= ? THEN 1 ELSE 0 END), 0) AS due,
+         COALESCE(SUM(CASE WHEN srs_stage = 0 THEN 1 ELSE 0 END), 0) AS fresh
+       FROM vocab WHERE user_id = ?`,
+    )
+    .get(now, userId) as { total: number; due: number; fresh: number };
+}
+
+/** Số từ đến hạn ôn (badge "Từ vựng" trên thanh điều hướng — đếm ngay trong SQL) */
 export function dueCount(userId: number, now = Date.now()): number {
-  const rows = conn().prepare("SELECT srs_stage, due_at FROM vocab WHERE user_id = ?").all(userId) as { srs_stage: number; due_at: number | null }[];
-  return rows.filter((r) => isDue({ stage: r.srs_stage, dueAt: r.due_at }, now)).length;
+  const r = conn()
+    .prepare("SELECT COUNT(*) AS n FROM vocab WHERE user_id = ? AND srs_stage > 0 AND due_at IS NOT NULL AND due_at <= ?")
+    .get(userId, now) as { n: number };
+  return r.n;
 }
 
 /** 1 mục của bộ từ cần đưa vào sổ — cách gộp nghĩa / phân biệt từ trùng do lib/decks quyết định */

@@ -25,7 +25,7 @@ import {
   type ReviewWord,
   type Step,
 } from "@/lib/review";
-import { stageInfo } from "@/lib/srs";
+import { stageInfo, type Mastery } from "@/lib/srs";
 import type { VocabItem } from "@/lib/db";
 import { Button, IconButton, iconButtonClass } from "@/components/ui/Button";
 
@@ -82,8 +82,8 @@ const PROMPT_SENTENCE: Partial<Record<Kind, string>> = {
 
 const PRAISE = ["Tuyệt vời!", "Chính xác!", "Giỏi lắm!", "Xuất sắc!", "Quá chuẩn!"];
 
-/** Màu mức nhớ: "Thuộc lâu" = đã thuộc → ok (accent giờ là xanh lam của hành động) */
-const stageColor = (stage: number) => (stage >= 5 ? "text-ok-text" : stageInfo(stage).color);
+/** Màu mức nhớ theo stage + mastery */
+const stageColor = (stage: number, mastery?: Mastery) => stageInfo(stage, mastery).color;
 
 /** Ô / nút đáp án: phẳng, viền 1.5px, bấm = thu nhỏ nhẹ (không gờ dưới) */
 const tile =
@@ -164,10 +164,9 @@ function ListenButtons({ word }: { word: string }) {
 }
 
 type Feedback = { ok: boolean; note?: string; combo: number };
-type Graded = { item: ReviewWord; correct: boolean; stage?: number };
-type Streak = { day: string; count: number };
+type Graded = { item: ReviewWord; correct: boolean; stage?: number; mastery?: Mastery };
 
-const ymd = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+const nowMs = () => Date.now();
 
 /**
  * Ôn từ chuyên sâu kiểu bài học Duolingo, theo lịch lặp lại ngắt quãng:
@@ -189,7 +188,7 @@ export default function VocabReview({
 }) {
   const tts = true;
   const [sound, setSound] = useLocalStorage("vocab-review-speak", true);
-  const [streak, setStreak] = useLocalStorage<Streak>("vocab-streak", { day: "", count: 0 });
+  const [serverStreak, setServerStreak] = useState<number | null>(null);
   const [queue, setQueue] = useState(() => {
     const q = buildQueue(items);
     return q.length ? [resolveStep(q[0], pool, true), ...q.slice(1)] : q;
@@ -208,13 +207,16 @@ export default function VocabReview({
   // Kết quả buổi ôn
   const [graded, setGraded] = useState<Graded[]>([]);
   const [practice, setPractice] = useState(false); // luyện thêm từ sai: không chấm lại vào lịch ôn
-  const [changed, setChanged] = useState(false); // đã chấm vào lịch ôn → đóng thì tải lại sổ từ
   const [unsaved, setUnsaved] = useState(0); // lượt chấm không lưu được (mất mạng / hết phiên đăng nhập)
+  const [closing, setClosing] = useState(false);
   const [combo, setCombo] = useState(0);
   const [bestCombo, setBestCombo] = useState(0);
   const [startedAt, setStartedAt] = useState(() => Date.now());
   const [finishedAt, setFinishedAt] = useState<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const pendingGradesRef = useRef<Set<Promise<unknown>>>(new Set());
+  const savedAnyRef = useRef(false);
+  const closingRef = useRef(false);
 
   // Đọc từ kèm mạo từ: tra theo sổ từ (cả phương án nhiễu); danh từ chưa biết mạo từ thì hỏi 1 lần lúc vào buổi ôn
   const [nouns, setNouns] = useState<Map<number, { gender: VocabItem["gender"]; singular: string; plural: string }>>(new Map());
@@ -269,16 +271,23 @@ export default function VocabReview({
       const entry: Graded = { item: v, correct: ok };
       setGraded((g) => [...g, entry]);
       if (!practice) {
-        setChanged(true);
-        // Lỗi mạng → thử lại 1 lần; vẫn lỗi → đếm để báo ở màn tổng kết (không âm thầm mất kết quả ôn)
+        // Lỗi mạng → thử lại 1 lần; theo dõi promise đang chạy để không đóng buổi ôn trước khi DB lưu xong
         const grade = () => gradeWord(v.id, ok, kind);
-        grade()
+        const task = grade()
           .catch(() => new Promise((r) => setTimeout(r, 2000)).then(grade))
           .then((res) => {
-            if (res && "stage" in res) setGraded((g) => g.map((x) => (x === entry ? { ...x, stage: res.stage } : x)));
-            else if (res && "error" in res) setUnsaved((n) => n + 1);
+            if (res && "stage" in res) {
+              savedAnyRef.current = true;
+              setGraded((g) => g.map((x) => (x === entry ? { ...x, stage: res.stage, mastery: res.mastery } : x)));
+            } else if (res && "error" in res) {
+              setUnsaved((n) => n + 1);
+            }
           })
-          .catch(() => setUnsaved((n) => n + 1));
+          .catch(() => setUnsaved((n) => n + 1))
+          .finally(() => {
+            pendingGradesRef.current.delete(task);
+          });
+        pendingGradesRef.current.add(task);
       }
     }
     if (kind === "match") return;
@@ -322,22 +331,43 @@ export default function VocabReview({
     setBadPair([]);
   };
 
+  const closeReview = () => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    const pending = [...pendingGradesRef.current];
+    if (!pending.length) {
+      onClose(savedAnyRef.current);
+      return;
+    }
+    setClosing(true);
+    void Promise.allSettled(pending).then(() => {
+      onClose(savedAnyRef.current);
+    });
+  };
+
   const next = () => {
     const n = pos + 1;
     if (queue[n]) setQueue((q) => q.map((s, i) => (i === n ? resolveStep(s, pool, tts) : s)));
-    else {
-      setFinishedAt(Date.now());
-      // Chuỗi ngày ôn liên tiếp (lưu trên máy này)
-      if (!practice && graded.length) {
-        const today = new Date();
-        const yesterday = new Date(today);
-        yesterday.setDate(today.getDate() - 1);
-        if (streak.day !== ymd(today)) setStreak({ day: ymd(today), count: streak.day === ymd(yesterday) ? streak.count + 1 : 1 });
-      }
-    }
+    else setFinishedAt(nowMs());
     setPos(n);
     reset();
   };
+
+  // Đồng bộ chuỗi ngày học thật từ server khi hoàn thành buổi ôn (sau khi các lượt chấm lưu xong)
+  useEffect(() => {
+    if (!done || practice || !graded.length) return;
+    let alive = true;
+    const pending = [...pendingGradesRef.current];
+    void Promise.allSettled(pending)
+      .then(() => clientApi<{ streak: number }>(`/stats?tz=${new Date().getTimezoneOffset()}`))
+      .then((r) => {
+        if (alive) setServerStreak(r.streak);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [done, practice, graded.length]);
 
   const restart = (list: ReviewWord[]) => {
     const q = buildQueue(list);
@@ -346,6 +376,7 @@ export default function VocabReview({
     reset();
     setGraded([]);
     setPractice(true);
+    setServerStreak(null);
     setCombo(0);
     setBestCombo(0);
     setStartedAt(Date.now());
@@ -376,7 +407,7 @@ export default function VocabReview({
   // Phím tắt
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") return onClose(changed);
+      if (e.key === "Escape") return closeReview();
       if (done) return;
       // Nút đang được focus tự nhận Enter/Space → không xử lý thêm lần nữa
       if ((e.key === "Enter" || e.key === " ") && (e.target as HTMLElement).closest?.("button")) return;
@@ -800,7 +831,7 @@ export default function VocabReview({
     <div className="fixed inset-0 z-50 flex flex-col bg-background">
       {/* Thanh trên: thoát · tiến độ · chuỗi đúng · âm thanh */}
       <div className="mx-auto flex w-full max-w-2xl items-center gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3 sm:pb-4">
-        <IconButton title="Thoát (Esc)" aria-label="Thoát" className="size-9 shrink-0 text-muted" onClick={() => onClose(changed)}>
+        <IconButton title="Thoát (Esc)" aria-label="Thoát" className="size-9 shrink-0 text-muted" onClick={closeReview} disabled={closing}>
           <X className="size-6" />
         </IconButton>
         <div className="progress h-3 flex-1" data-sec="de">
@@ -834,9 +865,9 @@ export default function VocabReview({
           </span>
           <div>
             <p className="display">{practice ? "Luyện xong!" : "Hoàn thành bài ôn!"}</p>
-            {!practice && streak.count > 0 && (
+            {!practice && serverStreak != null && serverStreak > 0 && (
               <p className="mt-1 flex items-center justify-center gap-1 font-bold text-amber">
-                <Flame className="size-5" /> {streak.count} ngày ôn liên tiếp
+                <Flame className="size-5" /> {serverStreak} ngày học liên tiếp
               </p>
             )}
           </div>
@@ -852,7 +883,9 @@ export default function VocabReview({
             ))}
           </div>
           <p className="lead max-w-md text-sm sm:text-sm">
-            Đúng ngay lần đầu {firstTry}/{graded.length} từ · chuỗi dài nhất {bestCombo} câu. Từ đúng được hẹn ôn lại xa hơn, từ sai quay lại vào ngày mai.
+            {practice
+              ? `Đúng ngay lần đầu ${firstTry}/${graded.length} từ · chuỗi dài nhất ${bestCombo} câu. Lượt luyện thêm không làm thay đổi lịch ôn SRS.`
+              : `Đúng ngay lần đầu ${firstTry}/${graded.length} từ · chuỗi dài nhất ${bestCombo} câu. Từ đúng đúng hạn được giãn lịch ôn xa hơn; từ sai sẽ được hẹn ôn lại sớm.`}
           </p>
           {unsaved > 0 && (
             <p role="alert" className="alert alert-err max-w-md text-left">
@@ -873,7 +906,9 @@ export default function VocabReview({
                   <p className="min-w-0 flex-1 wrap-anywhere">
                     <b>{g.item.word}</b> <span className="text-muted">— {g.item.meaning || "chưa ghi nghĩa"}</span>
                   </p>
-                  {g.stage != null && <span className={`text-xs font-bold ${stageColor(g.stage)}`}>{stageInfo(g.stage).label}</span>}
+                  {g.stage != null && (
+                    <span className={`text-xs font-bold ${stageColor(g.stage, g.mastery)}`}>{stageInfo(g.stage, g.mastery).label}</span>
+                  )}
                   <SpeakButton text={spoken(g.item.word)} tts={tts} />
                 </div>
               ))}
@@ -881,12 +916,12 @@ export default function VocabReview({
           )}
           <div className="flex flex-wrap justify-center gap-3 max-sm:w-full max-sm:flex-col-reverse">
             {wrong.length > 0 && (
-              <Button size="lg" onClick={() => restart(shuffle(wrong.map((g) => ({ ...g.item, stage: g.stage ?? 1 }))))}>
+              <Button size="lg" onClick={() => restart(shuffle(wrong.map((g) => ({ ...g.item, stage: g.stage ?? 1 }))))} disabled={closing}>
                 <RotateCcw className="size-4" /> Luyện thêm từ sai
               </Button>
             )}
-            <Button variant="primary" size="lg" className="sm:min-w-40" onClick={() => onClose(changed)}>
-              Tiếp tục
+            <Button variant="primary" size="lg" className="sm:min-w-40" onClick={closeReview} disabled={closing}>
+              {closing ? "Đang lưu…" : "Tiếp tục"}
             </Button>
           </div>
         </div>

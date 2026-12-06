@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { createHmac, randomBytes, timingSafeEqual, type ScryptOptions } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -205,8 +206,9 @@ function userFromToken(token: string): User | null {
 /**
  * Người dùng đang đăng nhập (đọc lại từ DB để quyền / xoá tài khoản có hiệu lực ngay), hoặc null.
  * App gửi "Authorization: Bearer <token>", web dùng cookie.
+ * Bọc React.cache để gom nhiều lần gọi trong cùng 1 lượt render SSR thành 1 lần đọc cookie + DB.
  */
-export async function getCurrentUser(): Promise<User | null> {
+export const getCurrentUser = cache(async (): Promise<User | null> => {
   await connection(); // chỉ chạy lúc request (dùng Date.now() để kiểm tra hạn)
   if (!secret()) return null;
   const h = await headers();
@@ -225,7 +227,7 @@ export async function getCurrentUser(): Promise<User | null> {
   }
   const token = (await cookies()).get(COOKIE)?.value;
   return token ? userFromToken(token) : null;
-}
+});
 
 /** Token mới để trả trong JSON, chỉ cho app (gửi Bearer). Web dùng cookie httpOnly: không để script trên trang đọc được token */
 export async function tokenForApp(userId: number): Promise<string | null | undefined> {

@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -19,8 +19,9 @@ import {
   ChristmasVocabIcon as Library,
 } from "@/components/FestiveIcons";
 import { getCurrentUser } from "@/lib/auth";
-import { vocabOverview } from "@/lib/db";
-import { deckCounts, deckMarks, getDeck, listDecks, type Deck, type DeckSummary, type DeckWord } from "@/lib/decks";
+import { vocabCounts } from "@/lib/db";
+import { deckLearned, getDeck, listDecks, type Deck, type DeckSummary, type DeckWord } from "@/lib/decks";
+import { DAILY_DUE_LIMIT, DAILY_FRESH_LIMIT } from "@/lib/srs";
 import LevelBadge from "@/components/LevelBadge";
 import { LoginLink } from "@/components/auth/LoginDialog";
 import PageHeader from "@/components/PageHeader";
@@ -48,7 +49,7 @@ const VOCAB_FAQ = [
   },
   {
     q: "Ôn tập lặp lại ngắt quãng (SRS) hoạt động như thế nào?",
-    a: "Khi bạn đánh dấu đã thuộc hoặc trả lời đúng trong bài kiểm tra (Trắc nghiệm, Điền câu, Gõ chính tả), hệ thống tự giãn dần khoảng cách nhắc ôn (ví dụ 1 ngày → 3 ngày → 7 ngày → 21 ngày). Từ nào trả lời sai sẽ quay lại sớm hơn, giúp bạn chỉ tập trung thời gian vào những từ thực sự hay quên.",
+    a: "Khi bạn đánh dấu đã thuộc hoặc trả lời đúng trong bài kiểm tra (Trắc nghiệm, Điền câu, Gõ chính tả), hệ thống tự giãn dần khoảng cách nhắc ôn (ví dụ 1 ngày → 3 ngày → 7 ngày → 14 ngày). Từ nào trả lời sai sẽ quay lại sớm hơn, giúp bạn chỉ tập trung thời gian vào những từ thực sự hay quên.",
   },
   {
     q: "Nên học Aspekte neu B2 & C1, Werkstatt C1 và Nomen-Verb-Verbindungen vào giai đoạn nào?",
@@ -153,11 +154,8 @@ function DeckIcon({ kind }: { kind: "goethe" | "aspekte" | "c1" | "nv" | "pflege
   return <Award className="size-4" aria-hidden />;
 }
 
-async function DueBadgeMeta() {
-  const user = await getCurrentUser();
-  const due = user ? vocabOverview(user.id).due : 0;
-  return due ? <span className="badge badge-coral tabular-nums">{due} từ đến hạn ôn</span> : null;
-}
+const getVocabCounts = cache((userId: number) => vocabCounts(userId));
+const getDeckLearned = cache((userId: number) => deckLearned(userId));
 
 async function DeckProgress({ slug, wordCount }: { slug: string; wordCount: number }) {
   const user = await getCurrentUser();
@@ -170,8 +168,8 @@ async function DeckProgress({ slug, wordCount }: { slug: string; wordCount: numb
   }
   const deck = getDeck(slug);
   if (!deck) return null;
-  const marks = deckMarks(user.id);
-  const { learned } = deckCounts(deck, marks);
+  const learnedKeys = getDeckLearned(user.id).get(slug);
+  const learned = learnedKeys ? deck.words.filter((w) => learnedKeys.has(w.key)).length : 0;
   if (!learned) {
     return (
       <span className="inline-flex items-center gap-1 text-xs font-semibold text-accent-text">
@@ -191,32 +189,71 @@ async function DeckProgress({ slug, wordCount }: { slug: string; wordCount: numb
   );
 }
 
-function NotebookBanner({ notebook }: { notebook: { total: number; due: number } | null }) {
+type NotebookStats = { total: number; due: number; fresh: number };
+
+function NotebookBanner({ notebook }: { notebook: NotebookStats | null }) {
+  const action = notebook
+    ? notebook.due > 0
+      ? {
+          href: "/vocab/notebook?review=due",
+          label: `Ôn ${Math.min(notebook.due, DAILY_DUE_LIMIT).toLocaleString("vi-VN")} từ ngay`,
+        }
+      : notebook.fresh > 0
+        ? {
+            href: "/vocab/notebook?review=1",
+            label: `Ôn ${Math.min(notebook.fresh, DAILY_FRESH_LIMIT).toLocaleString("vi-VN")} từ mới`,
+          }
+        : null
+    : null;
+
+  const subtitle = !notebook ? (
+    "Đăng nhập miễn phí để lưu từ từ video/bộ từ và ôn tự động theo lịch lặp lại ngắt quãng"
+  ) : notebook.total === 0 ? (
+    "Chưa có từ nào · Lưu từ khi học video hoặc bộ từ để ôn theo lịch SRS"
+  ) : (
+    <>
+      <span>{notebook.total.toLocaleString("vi-VN")} từ đã lưu</span>
+      <span aria-hidden> · </span>
+      {notebook.due > 0 ? (
+        <span className="font-medium text-accent-text">{notebook.due.toLocaleString("vi-VN")} từ đến hạn ôn hôm nay</span>
+      ) : notebook.fresh > 0 ? (
+        <span className="font-medium text-foreground">{notebook.fresh.toLocaleString("vi-VN")} từ mới chưa ôn</span>
+      ) : (
+        <span>Hôm nay đã ôn xong</span>
+      )}
+    </>
+  );
+
   const inner = (
     <>
       <span className="icon-bubble tint-sec size-10 sm:size-11">
         <BookOpen className="size-5" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-sm font-semibold text-foreground sm:text-base">Sổ từ vựng cá nhân &amp; Ôn tập SRS</span>
-        <span className="truncate text-xs text-muted sm:text-sm">
-          {notebook
-            ? [`${notebook.total.toLocaleString("vi-VN")} từ đã lưu`, notebook.due ? `${notebook.due} từ đến hạn ôn hôm nay` : "Hôm nay đã ôn xong"].join(" · ")
-            : "Đăng nhập miễn phí để lưu từ từ video/bộ từ và ôn tự động theo lịch lặp lại ngắt quãng"}
+        <span className="text-sm font-semibold text-foreground transition-colors group-hover:text-accent-text sm:text-base">
+          Sổ từ vựng cá nhân &amp; Ôn tập SRS
         </span>
+        <span className="line-clamp-2 text-xs leading-snug text-muted tabular-nums sm:text-sm">{subtitle}</span>
       </span>
-      {!notebook?.due && <ChevronRight className="size-4 shrink-0 text-muted" />}
+      <ChevronRight
+        className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent-text motion-reduce:transition-none"
+        aria-hidden
+      />
     </>
   );
-  const cls = "card card-link flex items-center gap-3 p-4";
-  if (notebook?.due) {
+
+  const cls = "group card card-link flex items-center gap-3 p-4";
+  if (action) {
     return (
-      <div className="card flex items-center gap-3 p-4 max-[480px]:flex-col max-[480px]:items-stretch">
-        <Link href="/vocab/notebook" className="flex min-w-0 flex-1 items-center gap-3">
+      <div className="card flex items-center gap-3 p-4 max-sm:flex-col max-sm:items-stretch">
+        <Link
+          href="/vocab/notebook"
+          className="group -m-1.5 flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1.5 transition-colors hover:bg-card-2/70"
+        >
           {inner}
         </Link>
-        <ButtonLink href="/vocab/notebook?review=1" variant="primary" className="shrink-0 max-[480px]:w-full">
-          <Layers className="size-4" /> Ôn {notebook.due} từ ngay
+        <ButtonLink href={action.href} variant="primary" className="shrink-0 tabular-nums max-sm:w-full">
+          <Layers className="size-4" /> {action.label}
         </ButtonLink>
       </div>
     );
@@ -234,8 +271,7 @@ function NotebookBanner({ notebook }: { notebook: { total: number; due: number }
 
 async function Notebook() {
   const user = await getCurrentUser();
-  const o = user ? vocabOverview(user.id) : null;
-  return <NotebookBanner notebook={o && { total: o.total, due: o.due }} />;
+  return <NotebookBanner notebook={user ? getVocabCounts(user.id) : null} />;
 }
 
 function DeckCard({ deck, samples }: { deck: DeckSummary; samples: DeckWord[] }) {
@@ -319,7 +355,7 @@ export default function VocabPage() {
   const summaries = listDecks();
   const bySlug = new Map(summaries.map((d) => [d.slug, d]));
 
-  // Thống kê thật từ toàn bộ 6 bộ từ (tĩnh, tính sẵn lúc render)
+  // Thống kê thật từ toàn bộ các bộ từ (tĩnh, tính sẵn lúc render)
   let totalWords = 0;
   let totalTopics = 0;
   let totalNouns = 0;
@@ -413,9 +449,6 @@ export default function VocabPage() {
                 {totalWords.toLocaleString("vi-VN")} mục từ
               </span>
               <span className="badge border border-ok/25 bg-ok-soft font-semibold text-ok-text">Miễn phí</span>
-              <Suspense>
-                <DueBadgeMeta />
-              </Suspense>
             </>
           }
         >
@@ -448,7 +481,7 @@ export default function VocabPage() {
           <Notebook />
         </Suspense>
 
-        {/* Tra cứu tức thì 11.562 mục từ */}
+        {/* Tra cứu tức thì toàn bộ mục từ */}
         <VocabQuickSearch totalWords={totalWords} />
       </div>
 
@@ -522,7 +555,7 @@ export default function VocabPage() {
 
       {/* ── Cẩm nang chọn bộ từ, quy tắc der/die/das & phương pháp ôn SRS ── */}
       <article aria-labelledby="vocab-compare-title" className="flex flex-col gap-6 border-t border-line pt-8">
-        {/* Bảng so sánh 6 bộ từ theo mục tiêu tại Đức */}
+        {/* Bảng so sánh các bộ từ theo mục tiêu tại Đức */}
         <section className="card flex flex-col gap-4 p-5 sm:p-6">
           <div className="flex flex-col gap-1">
             <h2 id="vocab-compare-title" className="section-title">

@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { getCurrentUser } from "@/lib/auth";
 import { dueCount, getPoints } from "@/lib/db";
 import PointsBadge from "./PointsBadge";
@@ -7,16 +8,18 @@ import { LoginLink } from "./auth/LoginDialog";
 import Sidebar, { DeutschOnly, HeaderNav, UserDropdown } from "./Sidebar";
 import { ButtonLink, buttonVariants } from "@/components/ui/Button";
 
+const getDueCount = cache((userId: number) => dueCount(userId));
+
 /** Thanh dưới đáy (điện thoại) có thông tin người dùng */
 export async function SidebarWithUser() {
   const user = await getCurrentUser();
-  return <Sidebar user={user && { id: user.id, name: user.name, role: user.role, avatarAt: user.avatarAt }} due={user ? dueCount(user.id) : 0} />;
+  return <Sidebar user={user && { id: user.id, name: user.name, role: user.role, avatarAt: user.avatarAt }} due={user ? getDueCount(user.id) : 0} />;
 }
 
 /** Lối tắt thanh trên cùng (máy tính) */
 export async function HeaderNavWithUser() {
   const user = await getCurrentUser();
-  return <HeaderNav due={user ? dueCount(user.id) : 0} />;
+  return <HeaderNav due={user ? getDueCount(user.id) : 0} />;
 }
 
 /** Góc phải thanh trên cùng */
@@ -34,7 +37,7 @@ export default async function UserMenu() {
       </div>
     );
   }
-  const due = dueCount(user.id);
+  const due = getDueCount(user.id);
   return (
     <div className="flex items-center gap-1.5 sm:gap-2.5">
       <DeutschOnly>

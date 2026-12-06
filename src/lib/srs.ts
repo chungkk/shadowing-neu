@@ -4,13 +4,18 @@
 export const SRS_INTERVALS = [0, 1, 3, 7, 14, 30, 60, 120, 240];
 export const SRS_MAX_STAGE = SRS_INTERVALS.length - 1;
 
+/** Giới hạn mặc định mỗi buổi ôn: tối đa 30 từ đến hạn + 10 từ mới */
+export const DAILY_DUE_LIMIT = 30;
+export const DAILY_FRESH_LIMIT = 10;
+
 /** Từ đã ôn ít nhất 1 lần và tới hạn ôn lại */
 export const isDue = (v: { stage: number; dueAt: number | null }, now: number) => v.stage > 0 && v.dueAt != null && v.dueAt <= now;
 
-export function stageInfo(stage: number): { label: string; color: string } {
+export function stageInfo(stage: number, mastery?: Mastery): { label: string; color: string } {
+  if (mastery === "mastered") return { label: "Thuộc lâu", color: "text-ok-text" };
   if (stage === 0) return { label: "Mới", color: "text-muted" };
   if (stage <= 2) return { label: "Đang học", color: "text-red-400" };
-  if (stage <= 4) return { label: "Khá nhớ", color: "text-amber" };
+  if (stage <= 4 || mastery === "active") return { label: "Khá nhớ", color: "text-amber" };
   return { label: "Thuộc lâu", color: "text-ok-text" };
 }
 

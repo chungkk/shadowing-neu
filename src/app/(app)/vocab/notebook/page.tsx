@@ -12,10 +12,16 @@ import { ButtonLink } from "@/components/ui/Button";
 // Sổ từ cá nhân (phải đăng nhập) → không cho index
 export const metadata: Metadata = { title: "Sổ từ vựng", robots: { index: false, follow: false } };
 
+function loadNotebook(userId: number) {
+  return { items: listVocab(userId), now: Date.now() };
+}
+
 async function Vocab({ searchParams }: { searchParams: PageProps<"/vocab/notebook">["searchParams"] }) {
   const { review } = await searchParams;
-  const user = await requireUser(review === "1" ? "/vocab/notebook?review=1" : "/vocab/notebook");
-  const items = listVocab(user.id);
+  const autoReview = review === "due" ? "due" : review === "1" ? "today" : null;
+  const user = await requireUser(autoReview ? `/vocab/notebook?review=${review}` : "/vocab/notebook");
+  const { items, now } = loadNotebook(user.id);
+  const masteredCount = items.filter((v) => v.mastery === "mastered").length;
   return (
     <>
       <PageHeader
@@ -26,12 +32,12 @@ async function Vocab({ searchParams }: { searchParams: PageProps<"/vocab/noteboo
         sub={<span title="Ôn đúng hẹn mỗi ngày để nhớ lâu">Ôn đúng hẹn mỗi ngày để nhớ lâu.</span>}
         meta={
           <span className="tabular-nums">
-            {items.length} từ đã lưu · {items.filter((v) => v.stage >= 5).length} từ thuộc lâu
+            {items.length.toLocaleString("vi-VN")} từ đã lưu · {masteredCount.toLocaleString("vi-VN")} từ thuộc lâu
           </span>
         }
       />
-      {/* ?review=1 (nút "Ôn" ở banner / thanh điều hướng) → mở ngay buổi ôn hôm nay */}
-      <VocabList items={items} autoReview={review === "1"} />
+      {/* ?review=due (nút "Ôn N từ ngay" ở banner) · ?review=1 (ôn buổi hôm nay) */}
+      <VocabList items={items} initialNow={now} autoReview={autoReview} />
     </>
   );
 }

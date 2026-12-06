@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -23,7 +23,7 @@ import type { VocabExample, VocabItem } from "@/lib/db";
 import { clientApi } from "@/lib/client-api";
 import { isPhrase, spokenWord } from "@/lib/review";
 import { speakGerman } from "@/lib/speak";
-import { isDue, stageInfo } from "@/lib/srs";
+import { DAILY_DUE_LIMIT, DAILY_FRESH_LIMIT, isDue, stageInfo } from "@/lib/srs";
 import VocabReview from "./VocabReview";
 import WordPopup from "./WordPopup";
 import { Button, IconButton } from "@/components/ui/Button";
@@ -31,9 +31,6 @@ import { Button, IconButton } from "@/components/ui/Button";
 const noop = () => () => {};
 /** true sau khi chạy trên trình duyệt (server render dùng ngày UTC để khỏi lệch hydrate) */
 const useMounted = () => useSyncExternalStore(noop, () => true, () => false);
-
-/** Giờ hiện tại (làm tròn phút để giá trị ổn định giữa các lần vẽ); server → null */
-const useNow = () => useSyncExternalStore(noop, () => Math.floor(Date.now() / 60_000) * 60_000, () => null);
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -101,16 +98,24 @@ function downloadCsv(items: VocabItem[]) {
   URL.revokeObjectURL(url);
 }
 
-/** Mức nhớ + lần ôn tới ("ôn lại sau 3 ngày" / "đến hạn ôn") */
-function Stage({ v, now }: { v: VocabItem; now: number | null }) {
-  const info = stageInfo(v.stage);
+/** Mức nhớ + lần ôn tới ("ôn lại sau 8 giờ" / "ôn lại sau 3 ngày" / "đến hạn ôn") */
+function Stage({ v, now }: { v: VocabItem; now: number }) {
+  const info = stageInfo(v.stage, v.mastery);
   const label = info.label;
-  // "Thuộc lâu" = đã thuộc → màu ok (xanh lá); accent giờ là xanh lam của hành động
-  const color = v.stage >= 5 ? "text-ok-text" : info.color;
+  const color = info.color;
   let when = "";
-  if (now != null && v.stage > 0 && v.dueAt != null) {
-    const days = Math.ceil((v.dueAt - now) / 86_400_000);
-    when = days <= 0 ? "đến hạn ôn" : days === 1 ? "ôn lại ngày mai" : `ôn lại sau ${days} ngày`;
+  if (v.stage > 0 && v.dueAt != null) {
+    const diffMs = v.dueAt - now;
+    if (diffMs <= 0) {
+      when = "đến hạn ôn";
+    } else if (diffMs < 86_400_000) {
+      const hours = Math.max(1, Math.ceil(diffMs / 3_600_000));
+      // Mục mới học lại sau 8 giờ → hiện theo giờ; lịch 1 ngày (20 giờ do trừ 4 giờ đệm) → ngày mai
+      when = hours <= 12 ? `ôn lại sau ${hours} giờ` : "ôn lại ngày mai";
+    } else {
+      const days = Math.ceil(diffMs / 86_400_000);
+      when = days === 1 ? "ôn lại ngày mai" : `ôn lại sau ${days} ngày`;
+    }
   }
   return (
     <p className="text-xs text-muted">
@@ -134,7 +139,7 @@ function VocabRow({
   onOpenDetail,
 }: {
   v: VocabItem;
-  now: number | null;
+  now: number;
   speaking: string | null;
   onSpeak: (text: string, slow?: boolean) => void;
   onOpenDetail: (v: VocabItem, currentMeaning: string) => void;
@@ -146,19 +151,22 @@ function VocabRow({
   const [pending, start] = useTransition();
   const [aiPending, startAi] = useTransition();
   const [aiError, setAiError] = useState("");
-  const save = () => {
-    if (meaning.trim() === saved) return;
+  const save = useCallback(() => {
+    const trimmed = meaning.trim();
+    if (trimmed === saved) return;
     start(async () => {
-      await setWordMeaning(v.id, meaning);
-      setSaved(meaning.trim());
+      try {
+        await setWordMeaning(v.id, trimmed);
+        setSaved(trimmed);
+      } catch {}
     });
-  };
+  }, [meaning, saved, v.id]);
   // Tự lưu khi ngừng gõ (không chỉ lúc rời ô — trên điện thoại có thể chuyển trang mà ô không kịp blur)
   useEffect(() => {
     if (meaning.trim() === saved) return;
     const t = setTimeout(save, 800);
     return () => clearTimeout(t);
-  });
+  }, [meaning, saved, save]);
   const ai = () =>
     startAi(async () => {
       setAiError("");
@@ -409,7 +417,15 @@ function AddWordDialog({ onClose }: { onClose: () => void }) {
 // Sổ lớn (hàng nghìn từ) vẽ hết 1 lần thì trang rất nặng → hiện dần
 const PAGE = 60;
 
-export default function VocabList({ items, autoReview = false }: { items: VocabItem[]; autoReview?: boolean }) {
+export default function VocabList({
+  items,
+  initialNow,
+  autoReview = null,
+}: {
+  items: VocabItem[];
+  initialNow: number;
+  autoReview?: "today" | "due" | null;
+}) {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [limit, setLimit] = useState(PAGE);
@@ -421,8 +437,12 @@ export default function VocabList({ items, autoReview = false }: { items: VocabI
   const requestedNouns = useRef<Set<number>>(new Set());
   const local = useMounted();
   const router = useRouter();
-  // Giờ hiện tại chỉ lấy trên trình duyệt (server render không biết → khỏi lệch hydrate)
-  const now = useNow();
+  // Khởi tạo từ mốc giờ server để khớp tuyệt đối với banner /vocab và không lệch hydrate; cập nhật mỗi phút nếu giữ tab mở
+  const [now, setNow] = useState(initialNow);
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
 
   const merged = useMemo(
     () => (nouns.size ? items.map((v) => (nouns.has(v.id) ? { ...v, ...nouns.get(v.id)! } : v)) : items),
@@ -430,22 +450,28 @@ export default function VocabList({ items, autoReview = false }: { items: VocabI
   );
 
   const due = useMemo(
-    () => (now == null ? [] : merged.filter((v) => isDue(v, now)).sort((a, b) => (a.dueAt ?? 0) - (b.dueAt ?? 0))),
+    () => merged.filter((v) => isDue(v, now)).sort((a, b) => (a.dueAt ?? 0) - (b.dueAt ?? 0)),
     [merged, now],
   );
   const fresh = useMemo(() => merged.filter((v) => v.stage === 0), [merged]);
-  const mastered = useMemo(() => merged.filter((v) => v.stage >= 5), [merged]);
+  const mastered = useMemo(() => merged.filter((v) => v.mastery === "mastered"), [merged]);
   // Mỗi buổi: tối đa 30 từ đến hạn (quá hạn lâu nhất trước) + 10 từ mới (mới lưu nhất trước)
-  const today = useMemo(() => [...due.slice(0, 30), ...fresh.slice(0, 10)], [due, fresh]);
+  const dueBatch = useMemo(() => due.slice(0, DAILY_DUE_LIMIT), [due]);
+  const today = useMemo(() => [...dueBatch, ...fresh.slice(0, DAILY_FRESH_LIMIT)], [dueBatch, fresh]);
 
-  // Vào từ nút "Ôn" (?review=1) → mở buổi ôn hôm nay ngay khi biết giờ (chỉ 1 lần, khỏi bấm thêm "Ôn hôm nay")
+  // Vào từ nút "Ôn" (?review=due hoặc ?review=1) → mở đúng buổi ôn tương ứng 1 lần
   const autoStarted = useRef(false);
   useEffect(() => {
-    if (!autoReview || autoStarted.current || now == null) return;
+    if (!autoReview || autoStarted.current) return;
     autoStarted.current = true;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- mở buổi ôn 1 lần khi vào trang từ nút "Ôn"
-    if (today.length) setReview({ title: "Hôm nay", items: today });
-  }, [autoReview, now, today]);
+    const target = autoReview === "due" ? { title: "Đến hạn ôn", items: dueBatch } : { title: "Hôm nay", items: today };
+    if (target.items.length) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- mở buổi ôn 1 lần khi vào trang từ nút "Ôn"
+      setReview(target);
+    } else {
+      window.history.replaceState(null, "", "/vocab/notebook");
+    }
+  }, [autoReview, dueBatch, today]);
 
   const query = q.trim().toLowerCase();
   const base = filter === "due" ? due : filter === "fresh" ? fresh : filter === "mastered" ? mastered : merged;
@@ -552,7 +578,7 @@ export default function VocabList({ items, autoReview = false }: { items: VocabI
             className="h-11 flex-1 sm:flex-none"
             title={`${due.length} từ đến hạn ôn · ${fresh.length} từ mới`}
             onClick={() => setReview({ title: "Hôm nay", items: today })}
-            disabled={now == null || !today.length}
+            disabled={!today.length}
           >
             <CalendarCheck className="size-4" /> Ôn hôm nay ({today.length})
           </Button>
@@ -655,7 +681,7 @@ export default function VocabList({ items, autoReview = false }: { items: VocabI
           pool={merged}
           onClose={(changed) => {
             setReview(null);
-            if (autoReview) router.replace("/vocab/notebook", { scroll: false }); // bỏ ?review=1 → tải lại trang không tự mở lại
+            if (autoReview) window.history.replaceState(null, "", "/vocab/notebook"); // bỏ ?review=… không đè lên router.refresh()
             if (changed) router.refresh(); // cập nhật mức nhớ / lịch ôn trên các thẻ
           }}
         />
