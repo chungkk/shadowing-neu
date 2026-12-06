@@ -720,7 +720,7 @@ export default function LessonGrid({
               <p className="text-xs leading-relaxed text-muted">
                 Quy tắc tập trung: mỗi người học đồng thời tối đa <b className="text-foreground">{DICTATION_MAX_CONCURRENT} bài Chính tả</b> để tránh lan man. Khi mở đủ {DICTATION_MAX_CONCURRENT} bài, bạn cần hoàn thành tối thiểu <b className="text-foreground">{DICTATION_MIN_PERCENT}%</b> ở ít nhất 1 bài mới mở được Chính tả bài tiếp theo.
               </p>
-              <div className="grid gap-2.5 sm:grid-cols-2">
+              <div className="grid gap-2.5 grid-cols-1 sm:grid-cols-2 *:min-w-0">
                 {activeBlockers.map((b, i) => {
                   const remain = remainingToUnlock(b);
                   return (
