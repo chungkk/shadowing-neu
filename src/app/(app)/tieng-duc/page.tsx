@@ -66,6 +66,7 @@ async function DeutschContent() {
         userId={user?.id ?? null}
         dictationBlockers={dictationBlockers}
         renderedAt={renderedAt}
+        hideDictationNotice
       />
     </>
   );

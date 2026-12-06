@@ -40,7 +40,7 @@ import {
 import { useActiveDictationBlockers, useGuestDictMap } from "@/hooks/useDictationLock";
 import LevelBadge from "./LevelBadge";
 import Mascot from "./Mascot";
-import { Button, ButtonLink, IconButton, buttonVariants } from "@/components/ui/Button";
+import { Button, IconButton, buttonVariants } from "@/components/ui/Button";
 
 const levelCatalogPath = (lv: string) => `/tieng-duc/trinh-do/${lv.toLowerCase()}`;
 
@@ -455,6 +455,7 @@ export default function LessonGrid({
   userId = null,
   dictationBlockers = [],
   renderedAt = 0,
+  hideDictationNotice = false,
 }: {
   lessons: Item[];
   admin?: boolean;
@@ -464,6 +465,8 @@ export default function LessonGrid({
   userId?: number | null;
   dictationBlockers?: DictationBlocker[];
   renderedAt?: number;
+  /** Trang có khối "Tiếp tục học" đã giải thích luật Chính tả → không nhắc lại */
+  hideDictationNotice?: boolean;
 }) {
   const searchParams = useSearchParams();
   const [topicId, setTopicId] = useState<string | null>(null);
@@ -638,121 +641,24 @@ export default function LessonGrid({
           count={shown.length}
         />
 
-        {activeBlockers.length > 0 &&
-          (poolFull ? (
-            <div className="card flex flex-col gap-3.5 border-accent/40 bg-accent-soft/35 p-4 sm:p-5">
-              <div className="flex flex-col gap-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  {/* Bài dở từ trước khi có giới hạn có thể vượt 3 → không ghi "19/3" */}
-                  <span className="badge badge-accent badge-wrap gap-1 text-xs">
-                    <Lock className="size-3 shrink-0" aria-hidden />
-                    {activeBlockers.length > DICTATION_MAX_CONCURRENT
-                      ? `Đang dở ${activeBlockers.length} bài Chính tả (tối đa ${DICTATION_MAX_CONCURRENT} cùng lúc)`
-                      : `Đã mở tối đa ${DICTATION_MAX_CONCURRENT}/${DICTATION_MAX_CONCURRENT} bài Chính tả cùng lúc`}{" "}
-                    · Mốc mở bài mới: {DICTATION_MIN_PERCENT}%
-                  </span>
-                  <span className="badge badge-ok badge-wrap gap-1 text-xs">
-                    <Mic className="size-3" aria-hidden /> Shadowing vẫn mở tự do mọi bài
-                  </span>
-                </div>
-                <p className="text-sm leading-relaxed text-foreground">
-                  Để tránh học lan man nhiều bài cùng lúc, mỗi người chỉ luyện <b>Chính tả tối đa {DICTATION_MAX_CONCURRENT} bài đồng thời</b>. Bạn vẫn xem và luyện nói <b>Shadowing</b> thoải mái ở bất kỳ video nào; riêng phần <b>Chính tả</b> cần hoàn thành tối thiểu <b>{DICTATION_MIN_PERCENT}%</b> ở{" "}
-                  <b>{needLessons === 1 ? `1 trong ${DICTATION_MAX_CONCURRENT} bài đang học` : `${needLessons} bài đang dở`}</b> dưới đây để mở bài tiếp theo:
-                </p>
-              </div>
-
-              <div className="grid gap-3 lg:grid-cols-3">
-                {activeBlockers.map((b, i) => {
-                  const remain = remainingToUnlock(b);
-                  const isClosest = closestBlocker?.lessonId === b.lessonId;
-                  return (
-                    <div
-                      key={b.lessonId}
-                      className={`surface flex flex-col gap-2.5 p-3.5 ${isClosest ? "border-accent/45" : ""}`}
-                    >
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="badge badge-muted px-1.5 py-0 text-[11px] font-mono tabular-nums">
-                          Bài {i + 1}/{activeBlockers.length}
-                        </span>
-                        {b.level && <LevelBadge level={b.level} className="px-1.5 py-0 text-[11px]" />}
-                        {isClosest && (
-                          <span className="badge badge-accent ml-auto px-1.5 py-0 text-[11px]">
-                            Nhanh nhất · còn {remain} câu
-                          </span>
-                        )}
-                      </div>
-                      <p className="line-clamp-2 text-sm leading-snug font-semibold text-foreground">{b.title}</p>
-                      <div className="flex items-center gap-2 text-xs text-muted tabular-nums">
-                        <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-card">
-                          <div className="progress-bar h-full" style={{ width: `${b.percent}%` }} />
-                          <span
-                            className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-foreground/45"
-                            style={{ left: `${DICTATION_MIN_PERCENT}%` }}
-                            aria-hidden
-                          />
-                        </div>
-                        <span className="shrink-0 font-mono font-semibold text-foreground">
-                          {b.percent}% / {DICTATION_MIN_PERCENT}%
-                        </span>
-                      </div>
-                      <p className="text-xs text-muted tabular-nums">
-                        Đã chép <b className="text-foreground">{b.done}/{b.total}</b> câu · cần thêm{" "}
-                        <b className="text-foreground">{remain} câu</b> để đạt {DICTATION_MIN_PERCENT}% ({b.need}/{b.total} câu).
-                      </p>
-                      <ButtonLink
-                        href={`${lessonPath(b.slug)}?mode=dictation`}
-                        variant={isClosest ? "primary" : "soft"}
-                        size="sm"
-                        className="mt-auto w-full justify-center"
-                      >
-                        Học tiếp bài này <ArrowRight className="size-3.5" aria-hidden />
-                      </ButtonLink>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ) : (
-            <div className="card flex flex-col gap-3 border-line p-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="badge badge-accent badge-wrap gap-1 text-xs">
-                  <Keyboard className="size-3 shrink-0" aria-hidden /> Đang luyện Chính tả {activeBlockers.length}/{DICTATION_MAX_CONCURRENT} bài cùng lúc
-                </span>
-                <span className="text-xs font-medium text-muted">
-                  Còn mở thêm được <b className="text-foreground">{DICTATION_MAX_CONCURRENT - activeBlockers.length} bài</b> Chính tả mới · Shadowing mở tự do mọi bài
-                </span>
-              </div>
-              <p className="text-xs leading-relaxed text-muted">
-                Quy tắc tập trung: mỗi người học đồng thời tối đa <b className="text-foreground">{DICTATION_MAX_CONCURRENT} bài Chính tả</b> để tránh lan man. Khi mở đủ {DICTATION_MAX_CONCURRENT} bài, bạn cần hoàn thành tối thiểu <b className="text-foreground">{DICTATION_MIN_PERCENT}%</b> ở ít nhất 1 bài mới mở được Chính tả bài tiếp theo.
-              </p>
-              <div className="grid gap-2.5 grid-cols-1 sm:grid-cols-2 *:min-w-0">
-                {activeBlockers.map((b, i) => {
-                  const remain = remainingToUnlock(b);
-                  return (
-                    <Link
-                      key={b.lessonId}
-                      href={`${lessonPath(b.slug)}?mode=dictation`}
-                      className="surface card-link flex items-center justify-between gap-3 p-3"
-                    >
-                      <div className="flex min-w-0 flex-1 flex-col gap-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-mono text-[11px] font-semibold text-accent-text tabular-nums">
-                            Suất {i + 1}/{DICTATION_MAX_CONCURRENT}
-                          </span>
-                          {b.level && <LevelBadge level={b.level} className="px-1.5 py-0 text-[11px]" />}
-                        </div>
-                        <p className="truncate text-sm font-semibold text-foreground">{b.title}</p>
-                        <p className="text-xs text-muted tabular-nums">
-                          {b.percent}%/{DICTATION_MIN_PERCENT}% ({b.done}/{b.total} câu · còn {remain} câu đạt {DICTATION_MIN_PERCENT}%)
-                        </p>
-                      </div>
-                      <ArrowRight className="size-4 shrink-0 text-accent-text" aria-hidden />
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
+        {/* Luật Chính tả đã giải thích ở "Tiếp tục học" (trang /tieng-duc ẩn hẳn) — ở đây chỉ 1 dòng nhắc khi đang khoá */}
+        {!hideDictationNotice && poolFull && closestBlocker && (
+          <div className="surface flex flex-wrap items-center gap-x-3 gap-y-1.5 p-3 text-xs text-muted" role="status">
+            <span className="inline-flex min-w-0 flex-1 basis-60 items-start gap-1.5">
+              <Lock className="mt-0.5 size-3.5 shrink-0 text-accent-text" aria-hidden />
+              <span>
+                Chính tả bài mới đang khoá — đạt ≥ {DICTATION_MIN_PERCENT}% ở{" "}
+                <b className="text-foreground">{needLessons === 1 ? "1 bài đang dở" : `${needLessons} bài đang dở`}</b> để mở. Shadowing vẫn mở mọi bài.
+              </span>
+            </span>
+            <Link
+              href={`${lessonPath(closestBlocker.slug)}?mode=dictation`}
+              className="inline-flex shrink-0 items-center gap-1 font-semibold text-accent-text hover:underline"
+            >
+              Học tiếp bài gần xong <ArrowRight className="size-3.5" aria-hidden />
+            </Link>
+          </div>
+        )}
 
         {/* Chủ đề đang lọc (bấm để bỏ) */}
         {activeTopic && (
