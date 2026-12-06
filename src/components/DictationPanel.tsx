@@ -439,6 +439,18 @@ export default function DictationPanel({
         style={typing ? { bottom: kbInset } : undefined}
       >
         {/* Cảm ứng, đang gõ: Enter trên bàn phím đã là "Kiểm tra" → nút chính thành "Nghe lại" cho dễ bấm */}
+        {/* Đã chấm: vẫn giữ nút nghe lại (icon) để so với câu vừa chép — hàng Phát/Nghe lại phía trên ẩn trên điện thoại */}
+        {result.done && (
+          <Button
+            size="lg"
+            className="size-12 shrink-0 p-0 pointer-fine:hidden"
+            onClick={onReplay}
+            title="Nghe lại câu"
+            aria-label="Nghe lại câu"
+          >
+            <RotateCcw className="size-5" />
+          </Button>
+        )}
         {!result.done && (
           <Button
             variant="primary"

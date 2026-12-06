@@ -1603,8 +1603,15 @@ export default function ShadowPlayer({
   );
   // Số gốc "#n" chỉ hiện khi khác vị trí trong lượt (lượt lọc câu ⭐ / chọn ngẫu nhiên), tránh "Câu 14/186 · #14"
   const queuePos = queue ? queue.indexOf(idx) : -1;
-  const sentenceLabel =
-    queuePos >= 0 ? `Câu ${queuePos + 1}/${queue!.length}${queuePos !== idx ? ` · #${idx + 1}` : ""}` : `Câu ${idx + 1}/${segments.length}`;
+  // Chính tả: lượt = mọi câu chưa chép → đánh số theo cả bài (câu chép được thứ n / tổng), cùng mẫu số với "cần 110/122 câu"
+  // thay vì "Câu 3/121 · #4" (vị trí trong lượt + số gốc)
+  const sentenceLabel = dictation
+    ? `Câu ${texts.slice(0, idx + 1).filter(hasWords).length}/${dictTotal}`
+    : queuePos >= 0
+      ? `Câu ${queuePos + 1}/${queue!.length}${queuePos !== idx ? ` · #${idx + 1}` : ""}`
+      : `Câu ${idx + 1}/${segments.length}`;
+  // Luật 3 bài / mốc 90% chỉ nói với tài khoản — khách học thử 15 câu/ngày, mốc 110 câu vô nghĩa
+  const showDictRule = !!enforceDictationLock && loggedIn;
   // Dòng mốc mở bài mới (dưới thanh "Cả bài %"): từng vế không xuống dòng giữa chừng.
   // Bài dở mở từ trước khi có giới hạn có thể vượt tối đa → ghi "đang dở n bài (tối đa 3)" thay vì "19/3"
   const overLimit = liveActiveCount > DICTATION_MAX_CONCURRENT;
@@ -1651,11 +1658,19 @@ export default function ShadowPlayer({
         {level && <LevelBadge level={level} />}
         {/* Màn ≥ md: tuỳ chọn hiển thị nằm ở header từng cột (Ẩn video → cột Video, Bản dịch / Ẩn chữ / Câu đánh dấu → cột Transcript).
             Điện thoại: Chính tả để nhóm tuỳ chọn xuống hàng dưới tiêu đề; Shadowing thì tuỳ chọn nằm trong ⚙ */}
-        {dictation && (
-          <div className="flex md:hidden max-sm:order-last max-sm:basis-full max-sm:*:w-full max-sm:[&_.tabs>*]:flex-1">{toggles}</div>
-        )}
-        {allowDictation && (
-          <Segmented options={practiceOptions} value={settings.practice} onChange={changePractice} label="Chế độ luyện" className="max-sm:w-full max-sm:*:flex-1" />
+        {/* Chính tả trên điện thoại: Ẩn video / Bản dịch thành 2 nút icon cạnh công tắc chế độ (không chiếm 1 hàng riêng) */}
+        {(allowDictation || dictation) && (
+          <div className="flex items-center gap-2 max-sm:w-full">
+            {allowDictation && (
+              <Segmented options={practiceOptions} value={settings.practice} onChange={changePractice} label="Chế độ luyện" className="max-sm:flex-1 max-sm:*:flex-1" />
+            )}
+            {dictation && (
+              <div role="group" aria-label="Tuỳ chọn hiển thị" className="tabs shrink-0 md:hidden">
+                {videoToggle(true)}
+                {translationToggle(true)}
+              </div>
+            )}
+          </div>
         )}
       </div>
 
@@ -1720,7 +1735,8 @@ export default function ShadowPlayer({
           </p>
         )}
         {/* Thanh điều khiển ngay dưới video: phát / nghe lại (Shadowing thêm ⚙ cho tốc độ, lặp, nghỉ…) */}
-        <div className="flex gap-2 sm:gap-3">
+        {/* Chính tả trên điện thoại cảm ứng: ô chép đã có "Nghe lại" ngay dưới → bỏ hàng này cho ô gõ lên cao */}
+        <div className={`flex gap-2 sm:gap-3 ${dictation ? "max-md:pointer-coarse:hidden" : ""}`}>
           {/* Điện thoại (Shadowing): nút phát nằm ở thanh dưới đáy */}
           <Button size="lg" variant={playVariant} className={`flex-1 ${dictation ? "" : "max-md:hidden"}`} title="Phát / dừng (Space)" onClick={togglePlay}>
             {playing ? <Pause className="size-5" /> : <Play className="size-5" />} {playing ? "Dừng" : "Phát"}
@@ -1831,14 +1847,14 @@ export default function ShadowPlayer({
       {/* Điện thoại (Shadowing): bỏ khung, ẩn header + câu hiện tại — câu đang học hiện ngay trong transcript (dạng thẻ) */}
       <div className={`card flex flex-col gap-3 self-start max-sm:p-3 sm:gap-4 xl:self-stretch ${dictationRequested ? "" : "max-md:contents"}`}>
         {/* Header cột: trái = câu đang học (‹ Câu x/y ›), phải = mức chính tả / công tắc Shadow + đánh dấu câu */}
-        <div className={`pane-head ${dictationRequested ? "" : "max-md:hidden"}`}>
+        <div className={`pane-head ${dictationRequested ? "max-sm:gap-x-1.5" : "max-md:hidden"}`}>
           {(dictation && current && dictPick.length > 0) || (!dictationRequested && current) ? (
             <div className="flex min-w-0 items-center gap-0.5">
-              <IconButton className={dictation ? "" : "max-md:hidden"} title="Câu trước (↑)" aria-label="Câu trước" onClick={prev} disabled={prevIdx === undefined}>
+              <IconButton className={dictation ? "max-sm:size-7" : "max-md:hidden"} title="Câu trước (↑)" aria-label="Câu trước" onClick={prev} disabled={prevIdx === undefined}>
                 <ChevronLeft className="size-5" />
               </IconButton>
               <span className="label whitespace-nowrap text-link max-sm:text-xs">{sentenceLabel}</span>
-              <IconButton className={dictation ? "" : "max-md:hidden"} title="Câu sau (↓)" aria-label="Câu sau" onClick={next} disabled={nextIdx === undefined}>
+              <IconButton className={dictation ? "max-sm:size-7" : "max-md:hidden"} title="Câu sau (↓)" aria-label="Câu sau" onClick={next} disabled={nextIdx === undefined}>
                 <ChevronRight className="size-5" />
               </IconButton>
               {!dictation && current && <span className="ml-1.5 text-xs text-muted tabular-nums">{formatTime(current.start)}</span>}
@@ -2068,7 +2084,7 @@ export default function ShadowPlayer({
               <div className="flex items-center gap-2 text-xs text-muted">
                 <div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-card-2">
                   <div className="progress-bar h-full" style={{ width: `${progress}%` }} />
-                  {enforceDictationLock && effectiveCompleted === 0 && progress < DICTATION_MIN_PERCENT && (
+                  {showDictRule && effectiveCompleted === 0 && progress < DICTATION_MIN_PERCENT && (
                     <span
                       className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-foreground/40"
                       style={{ left: `${DICTATION_MIN_PERCENT}%` }}
@@ -2078,7 +2094,7 @@ export default function ShadowPlayer({
                 </div>
                 <span className="shrink-0 font-semibold text-foreground tabular-nums">Cả bài {progress}%</span>
               </div>
-              {enforceDictationLock && effectiveCompleted === 0 && progress < DICTATION_MIN_PERCENT && dictNeedCount > 0 && (
+              {showDictRule && effectiveCompleted === 0 && progress < DICTATION_MIN_PERCENT && dictNeedCount > 0 && (
                 <p className="flex flex-wrap gap-x-2 text-[11px] text-muted tabular-nums">{dictMilestone}</p>
               )}
             </div>
@@ -2341,7 +2357,7 @@ export default function ShadowPlayer({
             <div className="flex items-center gap-2">
               <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-card-2">
                 <div className="progress-bar h-full" style={{ width: `${progress}%` }} />
-                {dictation && enforceDictationLock && effectiveCompleted === 0 && progress < DICTATION_MIN_PERCENT && (
+                {dictation && showDictRule && effectiveCompleted === 0 && progress < DICTATION_MIN_PERCENT && (
                   <span
                     className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-foreground/40"
                     style={{ left: `${DICTATION_MIN_PERCENT}%` }}
@@ -2351,7 +2367,7 @@ export default function ShadowPlayer({
               </div>
               <span className="text-sm font-bold whitespace-nowrap tabular-nums">{dictation ? `Cả bài ${progress}%` : `${progress}%`}</span>
             </div>
-            {dictation && enforceDictationLock && effectiveCompleted === 0 && progress < DICTATION_MIN_PERCENT && dictNeedCount > 0 && (
+            {dictation && showDictRule && effectiveCompleted === 0 && progress < DICTATION_MIN_PERCENT && dictNeedCount > 0 && (
               <p className="flex flex-wrap gap-x-2 text-xs text-muted tabular-nums">{dictMilestone}</p>
             )}
           </div>
