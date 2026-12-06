@@ -726,8 +726,18 @@ export default function ShadowPlayer({
   useEffect(() => {
     const list = listRef.current;
     const el = list?.querySelector<HTMLElement>(`[data-idx="${idx}"]`);
-    if (list && el)
-      list.scrollTo({
+    if (!list || !el) return;
+    // Điện thoại: danh sách không tự cuộn (cả trang cuộn) → chỉ cuộn trang khi câu nằm ngoài vùng nhìn thấy
+    // (giữa video dính trên cùng và thanh điều khiển dưới đáy)
+    if (list.scrollHeight <= list.clientHeight + 1) {
+      const top = document.querySelector("[data-sticky-video]")?.getBoundingClientRect().bottom ?? 0;
+      const bottom = window.innerHeight - 72;
+      const r = el.getBoundingClientRect();
+      if (r.top < top + 8 || r.bottom > bottom)
+        window.scrollTo({ top: window.scrollY + r.top - top - Math.max(12, (bottom - top - r.height) / 4), behavior: "smooth" });
+      return;
+    }
+    list.scrollTo({
         top: el.offsetTop - list.clientHeight / 2 + el.clientHeight / 2,
         behavior: "smooth",
       });
@@ -1694,6 +1704,7 @@ export default function ShadowPlayer({
             </div>
           </div>
           <div
+            data-sticky-video
             className={
               mediaHidden || typing
                 ? "h-0 overflow-hidden"
@@ -1717,6 +1728,20 @@ export default function ShadowPlayer({
           <Button size="lg" className="flex-1" title={dictation ? "Nghe lại câu (Shift+Space)" : "Nghe lại câu"} onClick={() => go(idx)}>
             <RotateCcw className="size-5" /> Nghe lại
           </Button>
+          {/* Điện thoại (Shadowing): công tắc Shadow nằm đây — cột câu hiện tại ẩn, transcript thay chỗ */}
+          {!dictationRequested && (
+            <Button
+              size="lg"
+              role="switch"
+              aria-checked={shadowOn}
+              variant={shadowOn ? "soft" : undefined}
+              className="shrink-0 md:hidden"
+              title={shadowOn ? "Chế độ Shadow đang bật: dừng sau mỗi câu, nghỉ để bạn nói lại — bấm để tắt" : "Bật chế độ Shadow: dừng sau mỗi câu, nghỉ để bạn nói lại"}
+              onClick={toggleShadow}
+            >
+              <CirclePause className="size-5" /> Shadow
+            </Button>
+          )}
           {/* ⚙ — điện thoại để cạnh nút Nghe lại; màn ≥ md nằm ở header cột Video */}
           {!dictation && (
             <Button
@@ -1803,9 +1828,10 @@ export default function ShadowPlayer({
       </div>
 
       {/* Cột 2: luyện tập câu hiện tại */}
-      <div className="card flex flex-col gap-3 self-start max-sm:p-3 sm:gap-4 xl:self-stretch">
+      {/* Điện thoại (Shadowing): bỏ khung, ẩn header + câu hiện tại — câu đang học hiện ngay trong transcript (dạng thẻ) */}
+      <div className={`card flex flex-col gap-3 self-start max-sm:p-3 sm:gap-4 xl:self-stretch ${dictationRequested ? "" : "max-md:contents"}`}>
         {/* Header cột: trái = câu đang học (‹ Câu x/y ›), phải = mức chính tả / công tắc Shadow + đánh dấu câu */}
-        <div className="pane-head">
+        <div className={`pane-head ${dictationRequested ? "" : "max-md:hidden"}`}>
           {(dictation && current && dictPick.length > 0) || (!dictationRequested && current) ? (
             <div className="flex min-w-0 items-center gap-0.5">
               <IconButton className={dictation ? "" : "max-md:hidden"} title="Câu trước (↑)" aria-label="Câu trước" onClick={prev} disabled={prevIdx === undefined}>
@@ -2121,7 +2147,7 @@ export default function ShadowPlayer({
         {!dictationRequested && (
           <>
             {/* Câu hiện tại: bấm vào từ để tra / lưu, bấm cụm từ (xanh) để xem cả cụm */}
-            <div className="flex min-h-40 flex-col gap-3 sm:min-h-48">
+            <div className="flex min-h-40 flex-col gap-3 max-md:hidden sm:min-h-48">
               {current && (
                 // Đang ẩn chữ: di chuột để xem; bấm (hoặc chạm trên điện thoại) để hiện hẳn câu này — chưa tra từ được khi còn mờ
                 <p
@@ -2288,7 +2314,7 @@ export default function ShadowPlayer({
             Màn rộng: khung ngoài không góp chiều cao (contain: size) → cao bằng 2 cột kia (tối thiểu 30rem), danh sách cuộn bên trong,
             thay vì kéo dài theo số câu / chiều cao màn hình */}
         <div className={`min-w-0 lg:col-span-2 xl:col-span-1 xl:flex xl:min-h-[30rem] xl:flex-col xl:[contain:size] ${dictation ? "max-md:hidden" : ""}`}>
-          <div className="card flex max-h-[75dvh] min-h-0 min-w-0 flex-col gap-2.5 max-md:max-h-none max-sm:p-3 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6.5rem)]">
+          <div className={`card flex max-h-[75dvh] min-h-0 min-w-0 flex-col gap-2.5 max-md:max-h-none max-sm:p-3 ${dictation ? "" : "max-md:border-0 max-md:bg-transparent max-md:p-0 max-md:shadow-none"} xl:sticky xl:top-20 xl:max-h-[calc(100vh-6.5rem)]`}>
           {/* Header cột: tên danh sách + số câu đã xong (Chính tả) / tuỳ chọn hiển thị (Bản dịch, Ẩn chữ, Câu đánh dấu) */}
           <div className="pane-head">
             <h2 className="label flex min-w-0 items-center gap-1.5 truncate text-foreground">
@@ -2354,12 +2380,12 @@ export default function ShadowPlayer({
                     e.preventDefault();
                     go(i);
                   }}
-                  className={`trow ${i === idx ? "trow-on" : ""}`}
+                  className={`trow ${dictation ? "" : "trow-m"} ${i === idx ? "trow-on" : ""}`}
                 >
                   <span className={`trow-dot ${i === idx ? "!border-accent !bg-accent !text-on-accent" : passed ? "trow-passed" : ""}`}>{i + 1}</span>
                   <div className="min-w-0 flex-1">
                     {/* Chính tả: câu chưa chép không hiện "****" — dấu sao lộ số từ, độ dài từ, dấu câu (mức Khó thành vô nghĩa) */}
-                    <p className={`text-[15px] leading-snug ${i === idx ? "font-bold" : ""} ${hidden ? (dictation ? "text-muted italic" : "font-mono tracking-wider text-muted") : ""}`}>
+                    <p className={`text-[15px] leading-snug ${dictation ? "" : "max-md:text-lg max-md:leading-normal"} ${i === idx ? "font-bold" : ""} ${hidden ? (dictation ? "text-muted italic" : "font-mono tracking-wider text-muted") : ""}`}>
                       {hidden ? (
                         dictation ? (
                           i === idx ? "Đang chép…" : "Chưa chép"
@@ -2367,12 +2393,52 @@ export default function ShadowPlayer({
                           mask(s.text)
                         )
                       ) : (
-                        <SentenceText text={s.text} phrases={phrases} saved={i === idx ? saved : undefined} onPhrase={(p) => pickPhrase(p, s.text)} />
+                        <SentenceText
+                          text={s.text}
+                          phrases={phrases}
+                          saved={i === idx ? saved : undefined}
+                          onWord={i === idx ? (w) => pickWord(w) : undefined}
+                          onPhrase={(p) => pickPhrase(p, s.text)}
+                        />
                       )}
                     </p>
                     {phrases.length > 0 && <div className="mt-1 flex flex-col gap-0.5">{phraseRows(phrases, s.text, true)}</div>}
                     {/* Bản dịch: ẩn chữ (Shadowing) vẫn cho xem nghĩa; Chính tả chưa chép thì không lộ */}
-                    {settings.showTranslation && tr[s.text] && !(dictation && hidden) && <span className="mt-1 block text-xs text-muted">{tr[s.text]}</span>}
+                    {(settings.showTranslation || (!dictation && trShown.has(i))) && tr[s.text] && !(dictation && hidden) && (
+                      <span className={`mt-1 block text-xs text-muted ${dictation ? "" : "max-md:text-sm"}`}>{tr[s.text]}</span>
+                    )}
+                    {/* Điện thoại (Shadowing): câu đang học có "Dịch câu này" + lượt nói, thay cho ô câu hiện tại đã ẩn */}
+                    {!dictation && i === idx && (
+                      <div className="mt-2 flex flex-col gap-2 md:hidden">
+                        {(!settings.showTranslation && !trShown.has(i)) || gap ? (
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                            {!settings.showTranslation && !trShown.has(i) && (
+                              <button
+                                className="inline-flex cursor-pointer items-center gap-1 text-xs font-bold text-link"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setTrShown((t) => new Set(t).add(i));
+                                  void translateFrom(i);
+                                }}
+                              >
+                                <Languages className="size-4" /> Dịch câu này
+                              </button>
+                            )}
+                            {gap && (
+                              <span className="badge badge-coral ml-auto">
+                                {isRecording ? <Mic className="size-3.5" /> : <MessageCircle className="size-3.5" />}
+                                {isRecording ? "Đang ghi âm…" : "Đến lượt bạn nói…"}
+                              </span>
+                            )}
+                          </div>
+                        ) : null}
+                        {gap && (
+                          <div className="progress h-1.5">
+                            <div key={gap.id} className="gap-bar h-full rounded-full bg-[var(--candy-dark)]" style={{ animationDuration: `${gap.ms}ms` }} />
+                          </div>
+                        )}
+                      </div>
+                    )}
                     {dictation && dictDone[i] && (
                       <span className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-ok-text">
                         <Check className="size-3.5" /> {dictDone[i].correct}/{dictDone[i].total}

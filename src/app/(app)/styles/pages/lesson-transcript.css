@@ -54,4 +54,20 @@
   .trow-on .trow-dot {
     @apply border-transparent bg-transparent;
   }
+
+  /* Điện thoại (Shadowing): mỗi câu là một thẻ riêng như app — ô câu hiện tại đã ẩn, transcript là nơi học chính */
+  @media (width < 48rem) {
+    .trow-m {
+      margin-bottom: 0.625rem;
+      padding: 0.875rem 0.875rem;
+      border-color: var(--line);
+      border-radius: var(--radius-lg);
+      background: var(--card);
+    }
+
+    .trow-m.trow-on {
+      border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+      background: color-mix(in srgb, var(--stage) 75%, var(--card));
+    }
+  }
 }

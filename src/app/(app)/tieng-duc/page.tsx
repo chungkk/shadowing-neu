@@ -1,13 +1,12 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowRight, BookOpen, ChevronDown, GraduationCap, Languages } from "lucide-react";
+import { ChevronDown, Languages } from "lucide-react";
 import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { lessonGridItems } from "@/lib/lesson-items";
 import { getDictationBlockersSnapshot } from "@/lib/progress";
 import { fillLessonChannels } from "@/lib/channels";
-import { activeLessonLevels, levelCatalogPath } from "@/lib/lesson-seo";
 import { JsonLd, breadcrumbLd, faqLd } from "@/lib/laixe/seo";
 import LessonGrid from "@/components/LessonGrid";
 import ContinueLearning from "@/components/ContinueLearning";
@@ -49,22 +48,9 @@ async function DeutschContent() {
   fillLessonChannels();
   const allLessons = lessonGridItems(user);
   const { blockers: dictationBlockers, at: renderedAt } = getDictationBlockersSnapshot(user?.id ?? null);
-  const levels = activeLessonLevels();
 
   return (
     <>
-      {levels.length > 0 && (
-        <nav aria-label="Chọn nhanh theo trình độ" className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-muted">Danh mục theo trình độ:</span>
-          {levels.map(({ info, count }) => (
-            <Link key={info.level} href={levelCatalogPath(info.level)} className="chip hit-44 text-xs">
-              Trình độ {info.level}
-              <span className="tabular-nums opacity-75">{count}</span>
-            </Link>
-          ))}
-        </nav>
-      )}
-
       {/* ── Continue Learning / Own Lessons ── */}
       {user && (
         <>
@@ -98,30 +84,6 @@ export default function DeutschPage() {
         title="Học tiếng Đức qua video"
         sub="Luyện nghe nói từng câu với phụ đề Đức–Việt, ghi âm Shadowing và chép chính tả từ A1 đến C2."
       />
-
-      {/* Lối vào nhanh 2 trụ bổ trợ: Ngữ pháp A1–B2 & Kho từ vựng */}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Link href="/ngu-phap" className="card card-link flex items-center gap-3.5 p-4">
-          <span className="icon-bubble tint-accent size-10 shrink-0">
-            <GraduationCap className="size-5" aria-hidden />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold text-foreground sm:text-base">Ngữ pháp tiếng Đức A1–B2</span>
-            <span className="block text-xs text-muted">9 chương · 58 bài giải thích tiếng Việt, tô màu 4 Cách &amp; bài tập nhanh</span>
-          </span>
-          <ArrowRight className="size-4 shrink-0 text-accent-text" aria-hidden />
-        </Link>
-        <Link href="/vocab" className="card card-link flex items-center gap-3.5 p-4">
-          <span className="icon-bubble tint-sec size-10 shrink-0">
-            <BookOpen className="size-5" aria-hidden />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold text-foreground sm:text-base">Kho từ vựng Goethe &amp; SRS</span>
-            <span className="block text-xs text-muted">6 bộ từ A1–B2 &amp; điều dưỡng, có der/die/das, phát âm và ôn ngắt quãng</span>
-          </span>
-          <ArrowRight className="size-4 shrink-0 text-sec-text" aria-hidden />
-        </Link>
-      </div>
 
       <Suspense fallback={<LessonGridSkeleton />}>
         <DeutschContent />
