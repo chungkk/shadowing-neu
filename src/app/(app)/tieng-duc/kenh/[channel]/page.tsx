@@ -163,7 +163,7 @@ async function ChannelView({ params }: PageProps<"/tieng-duc/kenh/[channel]">) {
         >
           {others.length > 0 && (
             // Điện thoại: 1 hàng cuộn ngang thay vì 4 hàng chip đẩy danh sách bài xuống
-            <nav aria-label="Kênh khác" className="flex items-center gap-2 pt-1 max-sm:scroll-row max-sm:-mx-3 max-sm:px-3 sm:flex-wrap">
+            <nav aria-label="Kênh khác" className="scroll-row flex items-center gap-2 pt-1 max-sm:-mx-3 max-sm:px-3 sm:flex-wrap">
               <span className="text-xs font-semibold whitespace-nowrap text-muted">Kênh khác:</span>
               {others.map((c) => (
                 <Link key={c.slug} href={channelPath(c.name)} className="chip hit-44 max-w-[14rem] text-xs">
