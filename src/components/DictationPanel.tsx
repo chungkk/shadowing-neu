@@ -232,10 +232,19 @@ export default function DictationPanel({
   const left = result.words.filter(isOpenWord).length;
   const scored = result.total - left; // số từ đã xong (đúng + đã xem)
   const shownScore = score ?? { correct: result.correct, total: result.total };
+  // Xong câu: lời nhắn, màu thanh và nút chính theo tỷ lệ đúng — điểm thấp thì khuyên làm lại thay vì chúc mừng
+  const ratio = shownScore.total ? shownScore.correct / shownScore.total : 0;
+  const tier = ratio >= 0.8 ? "good" : ratio >= 0.5 ? "ok" : "low";
+  const lowScore = result.done && tier === "low";
+  const tail = `${shownScore.correct}/${shownScore.total} từ${revealedCount ? ` · xem ${revealedCount} từ` : ""}`;
   const say = result.done
     ? shownScore.correct === shownScore.total
       ? `${PRAISE[text.length % PRAISE.length]} ${shownScore.correct}/${shownScore.total} từ`
-      : `Xong! Đúng ${shownScore.correct}/${shownScore.total} từ${revealedCount ? ` · xem ${revealedCount} từ` : ""}`
+      : tier === "good"
+        ? `Tốt lắm! Đúng ${tail}`
+        : tier === "ok"
+          ? `Khá rồi! Đúng ${tail}`
+          : `Câu khó — đúng ${tail}. Làm lại nhé?`
     : checked
       ? `Đúng ${result.correct}/${result.total} từ, cố lên!`
       : scored
@@ -275,7 +284,12 @@ export default function DictationPanel({
 
         {/* Tiến độ câu */}
         <div className="progress h-2" aria-hidden>
-          <div className="dict-progress h-full rounded-full" style={{ width: `${result.total ? (scored / result.total) * 100 : 0}%` }} />
+          {/* Đang gõ: phần đã xong; xong câu: tỷ lệ đúng, đổi màu theo mức */}
+          <div
+            className="dict-progress h-full rounded-full"
+            data-tier={result.done ? tier : undefined}
+            style={{ width: `${result.done ? ratio * 100 : result.total ? (scored / result.total) * 100 : 0}%` }}
+          />
         </div>
 
         {/* Ô từng từ: chưa gõ → gợi ý theo mức độ (đáp án ẩn), gõ tới đâu hiện trong ô tới đó; mắt phía trên ô để xem từ (tính là lỗi); xong → bấm để tra từ.
@@ -439,7 +453,20 @@ export default function DictationPanel({
             <RotateCcw className="size-4" /> Nghe lại
           </Button>
         )}
-        <Button variant="primary" size="lg" className={`flex-[2] ${result.done ? "" : "pointer-coarse:hidden"}`} onMouseDown={keepFocus} onClick={submit} disabled={result.done && !hasNext}>
+        {/* Điểm thấp (< 50%): "Làm lại" thành nút chính đứng trước, "Câu tiếp theo" lùi xuống nút phụ (Enter vẫn sang câu) */}
+        {lowScore && (
+          <Button variant="primary" size="lg" className="min-w-0 flex-[2]" onClick={retry}>
+            <RotateCcw className="size-4" /> Làm lại
+          </Button>
+        )}
+        <Button
+          variant={lowScore ? undefined : "primary"}
+          size="lg"
+          className={`${lowScore ? "min-w-0 flex-1" : "flex-[2]"} ${result.done ? "" : "pointer-coarse:hidden"}`}
+          onMouseDown={keepFocus}
+          onClick={submit}
+          disabled={result.done && !hasNext}
+        >
           {result.done ? (
             <>
               Câu tiếp theo <ChevronRight className="size-5" />
@@ -449,9 +476,11 @@ export default function DictationPanel({
           )}
         </Button>
         {result.done ? (
-          <Button size="lg" className="min-w-0 flex-1" onClick={retry}>
-            <RotateCcw className="size-4" /> Làm lại
-          </Button>
+          !lowScore && (
+            <Button size="lg" className="min-w-0 flex-1" onClick={retry}>
+              <RotateCcw className="size-4" /> Làm lại
+            </Button>
+          )
         ) : (
           <>
           {/* Cảm ứng: mắt trên từng ô quá nhỏ và sát ô gõ (dễ bấm nhầm bị trừ điểm) → nút riêng xem từ đang chọn */}

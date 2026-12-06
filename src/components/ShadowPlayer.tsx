@@ -1595,6 +1595,33 @@ export default function ShadowPlayer({
   const queuePos = queue ? queue.indexOf(idx) : -1;
   const sentenceLabel =
     queuePos >= 0 ? `Câu ${queuePos + 1}/${queue!.length}${queuePos !== idx ? ` · #${idx + 1}` : ""}` : `Câu ${idx + 1}/${segments.length}`;
+  // Dòng mốc mở bài mới (dưới thanh "Cả bài %"): từng vế không xuống dòng giữa chừng.
+  // Bài dở mở từ trước khi có giới hạn có thể vượt tối đa → ghi "đang dở n bài (tối đa 3)" thay vì "19/3"
+  const overLimit = liveActiveCount > DICTATION_MAX_CONCURRENT;
+  const dictMilestone = (
+    <>
+      <span className="whitespace-nowrap">
+        Mở bài mới: cần {dictNeedCount}/{dictTotal} câu ({DICTATION_MIN_PERCENT}%) · còn {Math.max(1, dictNeedCount - doneCount)}
+      </span>
+      {overLimit ? (
+        <span
+          className="whitespace-nowrap text-gold"
+          title={`Các bài mở trước khi có giới hạn vẫn giữ nguyên. Chép 1 bài đạt ≥ ${DICTATION_MIN_PERCENT}% để giảm số bài đang dở.`}
+        >
+          Đang dở {liveActiveCount} bài (tối đa {DICTATION_MAX_CONCURRENT})
+        </span>
+      ) : (
+        <span className="whitespace-nowrap">
+          Đang học {Math.max(1, liveActiveCount)}/{DICTATION_MAX_CONCURRENT} bài
+        </span>
+      )}
+    </>
+  );
+  const cycleRate = () => {
+    const r = RATES[(RATES.indexOf(settings.rate) + 1) % RATES.length] ?? 1;
+    update({ rate: r });
+    handleRef.current?.setRate(r);
+  };
   const settingsOpen = panel === "settings";
   const toggleSettings = () => setPanel(settingsOpen ? null : "settings");
 
@@ -1636,12 +1663,21 @@ export default function ShadowPlayer({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,0.9fr)]">
         {/* Cột 1: video + điều khiển */}
         {/* Điện thoại: bỏ khung (contents) để video dính trên cùng suốt khi cuộn xuống câu / transcript */}
-        <div className="card flex flex-col gap-3 self-start max-md:contents sm:gap-4">
+        <div className="card flex flex-col gap-3 self-start max-md:contents sm:gap-4 xl:self-stretch">
           <div className="pane-head max-md:hidden">
             <h2 className="label flex min-w-0 items-center gap-1.5 truncate text-foreground">
               <Film className="size-4 shrink-0 text-muted" aria-hidden /> Video
             </h2>
             <div role="group" aria-label="Tuỳ chọn video" className="tabs tabs-sm">
+              <button
+                type="button"
+                className={`tab tabular-nums ${settings.rate !== 1 ? "tab-on" : ""}`}
+                title={`Tốc độ phát ${settings.rate}× — bấm để đổi (${RATES.map((r) => `${r}×`).join(" · ")})`}
+                aria-label={`Tốc độ phát ${settings.rate}×, bấm để đổi`}
+                onClick={cycleRate}
+              >
+                {settings.rate}×
+              </button>
               {videoToggle(true)}
               {!dictation && (
                 <button
@@ -1767,7 +1803,7 @@ export default function ShadowPlayer({
       </div>
 
       {/* Cột 2: luyện tập câu hiện tại */}
-      <div className="card flex flex-col gap-3 self-start max-sm:p-3 sm:gap-4">
+      <div className="card flex flex-col gap-3 self-start max-sm:p-3 sm:gap-4 xl:self-stretch">
         {/* Header cột: trái = câu đang học (‹ Câu x/y ›), phải = mức chính tả / công tắc Shadow + đánh dấu câu */}
         <div className="pane-head">
           {(dictation && current && dictPick.length > 0) || (!dictationRequested && current) ? (
@@ -2017,9 +2053,7 @@ export default function ShadowPlayer({
                 <span className="shrink-0 font-semibold text-foreground tabular-nums">Cả bài {progress}%</span>
               </div>
               {enforceDictationLock && effectiveCompleted === 0 && progress < DICTATION_MIN_PERCENT && dictNeedCount > 0 && (
-                <p className="text-[11px] text-muted tabular-nums">
-                  Mốc mở bài mới: {DICTATION_MIN_PERCENT}% ({doneCount}/{dictNeedCount} câu · còn {Math.max(1, dictNeedCount - doneCount)} câu) · Suất đang học: {Math.max(1, liveActiveCount)}/{DICTATION_MAX_CONCURRENT} bài
-                </p>
+                <p className="flex flex-wrap gap-x-2 text-[11px] text-muted tabular-nums">{dictMilestone}</p>
               )}
             </div>
             <DictationPanel
@@ -2262,7 +2296,8 @@ export default function ShadowPlayer({
               {dictation ? "Lượt chính tả" : starredOnly ? "Câu đã đánh dấu" : "Transcript"}
             </h2>
             <div className="flex items-center gap-2">
-              {dictation && (
+              {/* Lượt = cả bài thì "Cả bài %" bên dưới đã đủ; chỉ hiện khi lượt là một phần bài */}
+              {dictation && queue && queue.length < dictTotal && (
                 <span className="text-xs whitespace-nowrap text-muted tabular-nums" title="Số câu đã chép trong lượt này">
                   Xong {queue ? queue.filter((k) => dictDone[k]).length : doneCount}/{queue ? queue.length : segments.length}
                 </span>
@@ -2291,12 +2326,13 @@ export default function ShadowPlayer({
               <span className="text-sm font-bold whitespace-nowrap tabular-nums">{dictation ? `Cả bài ${progress}%` : `${progress}%`}</span>
             </div>
             {dictation && enforceDictationLock && effectiveCompleted === 0 && progress < DICTATION_MIN_PERCENT && dictNeedCount > 0 && (
-              <p className="text-xs text-muted tabular-nums">
-                Mốc mở bài mới: {DICTATION_MIN_PERCENT}% ({doneCount}/{dictNeedCount} câu · còn {Math.max(1, dictNeedCount - doneCount)} câu) · Đang học {Math.max(1, liveActiveCount)}/{DICTATION_MAX_CONCURRENT} bài
-              </p>
+              <p className="flex flex-wrap gap-x-2 text-xs text-muted tabular-nums">{dictMilestone}</p>
             )}
           </div>
-          <div ref={listRef} className="relative -mx-1 flex flex-1 flex-col overflow-y-auto overscroll-contain px-1 py-1 max-md:overflow-visible">
+          <div
+            ref={listRef}
+            className="relative -mx-1 flex flex-1 flex-col overflow-y-auto overscroll-contain px-1 py-1 max-md:overflow-visible md:pb-8 md:[mask-image:linear-gradient(to_bottom,black_calc(100%-2.5rem),transparent)]"
+          >
             {segments.map((s, i) => {
               if (inQueue && !inQueue.has(i)) return null;
               // Chính tả: câu chưa làm thì che chữ; Shadowing: theo nút "Ẩn chữ" (bấm mắt để xem từng câu)

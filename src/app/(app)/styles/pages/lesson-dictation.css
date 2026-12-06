@@ -189,6 +189,15 @@
   transition: width 300ms var(--ease-out);
 }
 
+/* Xong câu: thanh = tỷ lệ đúng, màu theo mức (≥ 80% xanh · 50–80% vàng · < 50% đỏ) */
+.dict-progress[data-tier="ok"] {
+  background: var(--gold);
+}
+
+.dict-progress[data-tier="low"] {
+  background: var(--red);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dict-win,
   .dict-stick {
