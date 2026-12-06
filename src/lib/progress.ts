@@ -1,6 +1,6 @@
 import "server-only";
 import { lessonsFor } from "./access";
-import { getProgress, listOwnLessons, listProgress, type Level, type Progress } from "./db";
+import { getLesson, getProgress, listOwnLessons, listProgress, type Level, type Progress } from "./db";
 import {
   DICTATION_MIN_PERCENT,
   calcDictationPercent,
@@ -103,6 +103,30 @@ export function getDictationBlockers(userId: number): DictationBlocker[] {
     }
   }
   return out;
+}
+
+/**
+ * Server chặn Chính tả (không tin client): bài Chính tả công khai chưa bắt đầu chép, chưa từng hoàn thành,
+ * trong khi đã có đủ 3 bài khác đang dở dưới 90% → khoá, không nhận câu chép / bản nháp / Exp của bài này.
+ * Bài đã nằm trong 3 suất đang dở, hoặc đã bắt đầu mà không nằm trong danh sách (tức đã ≥ 90%) → vẫn mở.
+ */
+export function isDictationLockedFor(
+  userId: number,
+  source: string,
+  prev: Progress | null = getProgress(userId, source),
+  blockers: DictationBlocker[] = getDictationBlockers(userId),
+): boolean {
+  if (!isDictationPoolFull(blockers)) return false;
+  const [, kind, id] = source.split("/");
+  if (kind !== "lesson" || !/^\d+$/.test(id)) return false;
+  const lessonId = Number(id);
+  const lesson = getLesson(lessonId);
+  if (!lesson?.dictation || lesson.ownerId) return false;
+  if (blockers.some((b) => b.lessonId === lessonId)) return false;
+  if (prev && (prev.completed > 0 || hasStartedDictation(Object.keys(prev.dictDone).length, Object.keys(prev.dictDrafts).length))) {
+    return false;
+  }
+  return true;
 }
 
 /** Tương thích ngược cho client cũ / app mobile: chỉ trả bài chặn khi đã đầy ≥ 3 bài đang dở */

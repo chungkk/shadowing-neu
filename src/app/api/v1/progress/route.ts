@@ -3,7 +3,7 @@ import { getProgress, getRoundPoints, listProgress, resetProgress, saveProgress,
 import { normalizeDictLevel } from "@/lib/dictation";
 import { apiUser, body, fail, str } from "@/lib/api";
 import { isDictationPoolFull, pickClosestBlocker } from "@/lib/lesson-lock";
-import { getDictationBlockers, percent } from "@/lib/progress";
+import { getDictationBlockers, isDictationLockedFor, percent } from "@/lib/progress";
 
 const dictationLockFields = (userId: number) => {
   const dictationBlockers = getDictationBlockers(userId);
@@ -72,8 +72,11 @@ export async function PUT(req: Request) {
     }
   }
   const at = Math.min(idx, Math.max(0, total - 1));
-  const mode = b.mode === "dictation" ? "dictation" : "shadow";
   const prev = getProgress(user.id, source);
+  // Đủ 3 bài Chính tả đang dở < 90% mà bài này chưa bắt đầu → bỏ phần Chính tả, chỉ lưu tiến độ Shadowing
+  const dictLocked = isDictationLockedFor(user.id, source, prev);
+  if (dictLocked) for (const k of Object.keys(incoming)) delete incoming[k];
+  const mode = b.mode === "dictation" && !dictLocked ? "dictation" : "shadow";
   const seen = new Set((prev?.seen ?? []).filter((i) => i < total));
   if (Array.isArray(b.seen)) for (const v of b.seen.slice(0, 10000)) if (int(v) !== null && v < total) seen.add(v);
   if (mode === "shadow") seen.add(at); // Chính tả tính riêng bằng dictDone
@@ -82,7 +85,7 @@ export async function PUT(req: Request) {
     : (prev?.dictPick ?? []).filter((i) => i < total);
   const sameRound = !!prev && JSON.stringify(prev.dictPick) === JSON.stringify(dictPick);
   let dictDrafts: Record<string, DictDraft> = sameRound ? prev.dictDrafts : {};
-  if (b.dictDrafts && typeof b.dictDrafts === "object") {
+  if (b.dictDrafts && typeof b.dictDrafts === "object" && !dictLocked) {
     dictDrafts = {};
     for (const [k, v] of Object.entries(b.dictDrafts as Record<string, DictDraft>).slice(0, 2000)) {
       const i = Number(k);
@@ -106,6 +109,7 @@ export async function PUT(req: Request) {
   });
   return Response.json({
     progress: getProgress(user.id, source),
+    ...(dictLocked && { dictationLocked: true }),
     ...dictationLockFields(user.id),
   });
 }

@@ -4,6 +4,8 @@ import { checkSlots, dictationWordCount, normalizeDictLevel, slotsFromInput } fr
 import { apiUser, body, fail, str } from "@/lib/api";
 import { dictationSentenceFor, sourceEarnsPoints } from "@/lib/access";
 import { allow } from "@/lib/rate-limit";
+import { DICTATION_MAX_CONCURRENT, DICTATION_MIN_PERCENT } from "@/lib/lesson-lock";
+import { isDictationLockedFor } from "@/lib/progress";
 
 /**
  * Điểm chính tả của người đang đăng nhập: gõ đúng 1 từ → +1 điểm cơ bản, đúng liên tiếp thưởng combo (3–4: +2, 5–9: +3, 10+: +4/từ),
@@ -63,6 +65,10 @@ export async function POST(req: Request) {
   const source = str(b.source);
   if (!SOURCE_RE.test(source)) return fail("source không hợp lệ");
   if (typeof b.idx !== "number" || !Number.isInteger(b.idx) || b.idx < 0 || b.idx >= 10000) return fail("idx không hợp lệ");
+  // Chính tả bài này đang khoá (đủ 3 bài dở < 90%, bài này chưa bắt đầu) → không cộng / trừ Exp
+  if (isDictationLockedFor(user.id, source)) {
+    return fail(`Đang học dở đủ ${DICTATION_MAX_CONCURRENT} bài Chính tả — đạt ≥ ${DICTATION_MIN_PERCENT}% 1 bài để mở bài mới`, 403);
+  }
   if (b.hints !== undefined) {
     if (typeof b.hints !== "number" || !Number.isInteger(b.hints) || b.hints < 1 || b.hints > 200) return fail("hints không hợp lệ");
     if (!sourceEarnsPoints(source)) {
