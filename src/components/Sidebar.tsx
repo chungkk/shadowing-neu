@@ -3,7 +3,18 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, Compass, LogOut } from "lucide-react";
+import {
+  BellRing,
+  BookOpen,
+  ChevronDown,
+  Compass,
+  FileText,
+  HelpCircle,
+  ListChecks,
+  LogOut,
+  Megaphone,
+  Sparkles,
+} from "lucide-react";
 import {
   ChristmasAdminIcon as ShieldCheck,
   ChristmasCarIcon as Car,
@@ -41,12 +52,43 @@ const ITEMS: Item[] = [
   { href: "/leben-in-deutschland", label: "Leben in DE", short: "LiD", icon: Landmark },
   { href: "/thuyet-minh", label: "Thuyết minh", short: "Thuyết minh", icon: TvPlay },
 ];
+type SubmenuItem = Item & { desc: string };
+type SubmenuGroup = { label?: string; items: SubmenuItem[] };
+
 const GUIDE_ITEM: Item = { href: "/cam-nang", label: "Cẩm nang", icon: Compass };
-const DEUTSCH_SUBMENU: (Item & { desc: string })[] = [
+const DEUTSCH_SUBMENU: SubmenuItem[] = [
   { href: "/tieng-duc", label: "Học Shadowing & Dictation", desc: "Luyện nghe, nói theo & chép chính tả qua video", icon: Languages },
   { href: "/ngu-phap", label: "Ngữ pháp A1–B2", desc: "9 chương · 58 bài giải thích tiếng Việt", icon: GraduationCap },
   { href: "/vocab", label: "Ôn tập từ vựng", desc: "Bộ từ Goethe, sổ từ cá nhân & ôn SRS", icon: BookMarked },
 ];
+const DEUTSCH_SUBMENU_GROUPS: SubmenuGroup[] = [{ items: DEUTSCH_SUBMENU }];
+const GUIDE_SUBMENU_GROUPS: SubmenuGroup[] = [
+  {
+    label: "Tra cứu & lộ trình",
+    items: [
+      { href: "/cam-nang", label: "Hướng dẫn", desc: "Bài thủ tục tại Đức đối chiếu điều luật gốc", icon: BookOpen },
+      { href: "/cam-nang/moi-den", label: "Mới sang Đức", desc: "Checklist 14 thủ tục theo thứ tự năm đầu", icon: ListChecks },
+      { href: "/cam-nang/hoi-dap", label: "Hỏi đáp", desc: "Giải đáp tình huống cư trú, thuế & lao động", icon: HelpCircle },
+      { href: "/cam-nang/cap-nhat", label: "Cập nhật luật", desc: "Thay đổi quy định & mức mới 2025–2027", icon: Megaphone },
+    ],
+  },
+  {
+    label: "Công cụ giấy tờ",
+    items: [
+      { href: "/cam-nang/mau-thu", label: "Mẫu thư & tờ khai", desc: "Mẫu thư DIN 5008, CV & hướng dẫn điền đơn", icon: FileText },
+      { href: "/cam-nang/tro-ly", label: "Trợ lý AI", desc: "Quét ảnh, dịch thư cơ quan & soạn hồi đáp", icon: Sparkles },
+      { href: "/cam-nang/nhac-han", label: "Nhắc hạn", desc: "Theo dõi hạn thẻ cư trú, hộ chiếu & hợp đồng", icon: BellRing },
+    ],
+  },
+];
+const GUIDE_SUB_ROUTES = [
+  "/cam-nang/moi-den",
+  "/cam-nang/hoi-dap",
+  "/cam-nang/cap-nhat",
+  "/cam-nang/mau-thu",
+  "/cam-nang/tro-ly",
+  "/cam-nang/nhac-han",
+] as const;
 const REVIEW: Item = { href: "/vocab/notebook", label: "Ôn tập", icon: Layers };
 /** Thanh dưới (mobile) chỉ giữ 3 trụ chính; Ôn tập/Ngữ pháp/Cẩm nang/Thuyết minh vẫn mở được từ trang khác */
 const GUEST_BAR: Item[] = ITEMS.slice(0, 4);
@@ -130,7 +172,38 @@ export function DeutschOnly({ children }: { children: ReactNode }) {
   return <div className={current === "/tieng-duc" || current === REVIEW.href ? "contents" : "hidden"}>{children}</div>;
 }
 
-function DeutschHeaderItem({ active, due = 0 }: { active: boolean; due?: number }) {
+function activeDeutschSub(pathname: string): string | undefined {
+  if (pathname === "/ngu-phap" || pathname.startsWith("/ngu-phap/")) return "/ngu-phap";
+  if (pathname === "/vocab" || pathname.startsWith("/vocab/")) return "/vocab";
+  if (pathname === "/tieng-duc" || pathname.startsWith("/tieng-duc/")) return "/tieng-duc";
+  return undefined;
+}
+
+function activeGuideSub(pathname: string): string | undefined {
+  for (const href of GUIDE_SUB_ROUTES) {
+    if (pathname === href || pathname.startsWith(href + "/")) return href;
+  }
+  if (pathname === "/cam-nang" || pathname.startsWith("/cam-nang/")) return "/cam-nang";
+  return undefined;
+}
+
+function HeaderDropdownItem({
+  href,
+  label,
+  menuLabel,
+  active,
+  groups,
+  resolveActiveSub,
+  badges,
+}: {
+  href: string;
+  label: string;
+  menuLabel: string;
+  active: boolean;
+  groups: SubmenuGroup[];
+  resolveActiveSub: (pathname: string) => string | undefined;
+  badges?: Partial<Record<string, number>>;
+}) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -144,6 +217,8 @@ function DeutschHeaderItem({ active, due = 0 }: { active: boolean; due?: number 
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setOpen(false), 150);
   };
+
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   const [lastPath, setLastPath] = useState(pathname);
   if (lastPath !== pathname) {
@@ -163,14 +238,7 @@ function DeutschHeaderItem({ active, due = 0 }: { active: boolean; due?: number 
     };
   }, [open]);
 
-  const activeSub =
-    pathname === "/ngu-phap" || pathname.startsWith("/ngu-phap/")
-      ? "/ngu-phap"
-      : pathname === "/vocab" || pathname.startsWith("/vocab/")
-        ? "/vocab"
-        : pathname === "/tieng-duc" || pathname.startsWith("/tieng-duc/")
-          ? "/tieng-duc"
-          : undefined;
+  const activeSub = resolveActiveSub(pathname);
 
   return (
     <div
@@ -180,7 +248,7 @@ function DeutschHeaderItem({ active, due = 0 }: { active: boolean; due?: number 
       onPointerLeave={(e) => e.pointerType === "mouse" && hide()}
     >
       <Link
-        href="/tieng-duc"
+        href={href}
         aria-current={active ? "page" : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -195,7 +263,7 @@ function DeutschHeaderItem({ active, due = 0 }: { active: boolean; due?: number 
           active ? "font-semibold text-foreground after:bg-accent" : "font-medium text-muted after:bg-transparent hover:text-foreground"
         }`}
       >
-        <span>Tiếng Đức</span>
+        <span>{label}</span>
         <ChevronDown
           className={`size-3.5 opacity-75 transition-transform duration-150 motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
           aria-hidden
@@ -203,34 +271,45 @@ function DeutschHeaderItem({ active, due = 0 }: { active: boolean; due?: number 
       </Link>
 
       {open && (
-        <div className="absolute top-full left-0 z-50 -ml-3 w-76 pt-1.5">
-          <div role="menu" aria-label="Các mục học Tiếng Đức" className="popover origin-top-left flex flex-col gap-0.5">
-            {DEUTSCH_SUBMENU.map((sub) => {
-              const subActive = sub.href === activeSub;
-              return (
-                <Link
-                  key={sub.href}
-                  href={sub.href}
-                  role="menuitem"
-                  aria-current={subActive ? "page" : undefined}
-                  onClick={() => setOpen(false)}
-                  className="menu-item items-start py-2"
-                >
-                  <sub.icon className={`mt-0.5 size-4 shrink-0 ${subActive ? "" : "text-muted"}`} />
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="flex items-center gap-2 leading-tight">
-                      <span className="truncate">{sub.label}</span>
-                      {sub.href === "/vocab" && due > 0 && (
-                        <span className="flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red px-1 text-[11px] leading-none font-bold text-white tabular-nums">
-                          {due > 99 ? "99+" : due}
+        <div className="absolute top-full left-0 z-50 -ml-3 w-76 max-w-[calc(100vw-1.5rem)] pt-1.5">
+          <div role="menu" aria-label={menuLabel} className="popover origin-top-left flex max-h-[calc(100dvh-5rem)] flex-col gap-0.5 overflow-y-auto">
+            {groups.map((group, gi) => (
+              <div key={group.label ?? gi} className="contents">
+                {gi > 0 && <div className="menu-sep" />}
+                {group.label && (
+                  <p className="menu-label" aria-hidden>
+                    {group.label}
+                  </p>
+                )}
+                {group.items.map((sub) => {
+                  const subActive = sub.href === activeSub;
+                  const badge = badges?.[sub.href] ?? 0;
+                  return (
+                    <Link
+                      key={sub.href}
+                      href={sub.href}
+                      role="menuitem"
+                      aria-current={subActive ? "page" : undefined}
+                      onClick={() => setOpen(false)}
+                      className="menu-item items-start py-2"
+                    >
+                      <sub.icon className={`mt-0.5 size-4 shrink-0 ${subActive ? "" : "text-muted"}`} />
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="flex items-center gap-2 leading-tight">
+                          <span className="truncate">{sub.label}</span>
+                          {badge > 0 && (
+                            <span className="flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red px-1 text-[11px] leading-none font-bold text-white tabular-nums">
+                              {badge > 99 ? "99+" : badge}
+                            </span>
+                          )}
                         </span>
-                      )}
-                    </span>
-                    <span className="text-xs leading-snug font-normal text-muted">{sub.desc}</span>
-                  </span>
-                </Link>
-              );
-            })}
+                        <span className="text-xs leading-snug font-normal text-muted">{sub.desc}</span>
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
           </div>
         </div>
       )}
@@ -243,16 +322,26 @@ export function HeaderNavFrame({ current, interactive, due }: { current?: string
     <nav aria-label="Các phần chính" className="flex h-full items-stretch gap-6 max-md:hidden">
       {HEADER_ITEMS.map((it) => {
         const on = it.href === current;
-        if (it.href === "/tieng-duc") {
+        if (it.href === "/tieng-duc" || it.href === "/cam-nang") {
+          const isDeutsch = it.href === "/tieng-duc";
           return interactive ? (
-            <DeutschHeaderItem key={it.href} active={on} due={due} />
+            <HeaderDropdownItem
+              key={it.href}
+              href={it.href}
+              label={it.label}
+              menuLabel={isDeutsch ? "Các mục học Tiếng Đức" : "Các mục Cẩm nang tại Đức"}
+              active={on}
+              groups={isDeutsch ? DEUTSCH_SUBMENU_GROUPS : GUIDE_SUBMENU_GROUPS}
+              resolveActiveSub={isDeutsch ? activeDeutschSub : activeGuideSub}
+              badges={isDeutsch ? { "/vocab": due } : undefined}
+            />
           ) : (
             <Link
               key={it.href}
-              href="/tieng-duc"
+              href={it.href}
               className="relative -mx-3 flex items-center gap-1 px-3 text-sm font-medium text-muted transition-colors duration-150 after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t-full after:bg-transparent after:transition-colors hover:text-foreground"
             >
-              <span>Tiếng Đức</span>
+              <span>{it.label}</span>
               <ChevronDown className="size-3.5 opacity-75" aria-hidden />
             </Link>
           );
