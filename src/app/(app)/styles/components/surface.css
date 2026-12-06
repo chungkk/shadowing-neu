@@ -30,6 +30,12 @@
     padding: 0.75rem;
   }
 
+  /* Header của 1 cột / thẻ: tên cột bên trái, tiện ích (nút bật/tắt, chọn mức…) bên phải, gạch ngăn với nội dung */
+  .pane-head {
+    @apply flex min-h-9 flex-wrap items-center justify-between gap-x-3 gap-y-2 pb-3;
+    border-bottom: 1px solid var(--line);
+  }
+
   .surface {
     background-color: var(--card-2);
     border-radius: var(--radius);

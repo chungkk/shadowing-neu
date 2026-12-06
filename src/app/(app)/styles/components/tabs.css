@@ -64,6 +64,17 @@
     border-color: var(--sec);
   }
 
+  /* Tab gọn cho header cột (.pane-head): desktop thấp 28px; màn cảm ứng vẫn theo quy tắc 40px bên dưới */
+  .tabs-sm {
+    @apply gap-0.5 p-0.5;
+  }
+
+  @media (pointer: fine) {
+    .tabs-sm .tab {
+      @apply min-h-7 px-2.5 text-[13px];
+    }
+  }
+
   /* Màn cảm ứng: tab cao 40px (cộng lề hộp .tabs ≈ 50px vùng chạm), desktop giữ 32px gọn */
   @media (pointer: coarse) {
     .tab {

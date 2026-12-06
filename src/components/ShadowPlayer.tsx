@@ -11,6 +11,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  Film,
   Headphones,
   Keyboard,
   Languages,
@@ -157,11 +158,25 @@ function Toggle({
 }
 
 /** Nút bật/tắt gọn nằm trong 1 nhóm `.tabs` (thanh tuỳ chọn hiển thị ở đầu bài): bật → nền xanh nhạt */
-function ViewToggle({ on, onToggle, icon: Icon, label, title }: { on: boolean; onToggle: () => void; icon: typeof Star; label: string; title?: string }) {
+function ViewToggle({
+  on,
+  onToggle,
+  icon: Icon,
+  label,
+  title,
+  iconOnly,
+}: {
+  on: boolean;
+  onToggle: () => void;
+  icon: typeof Star;
+  label: string;
+  title?: string;
+  iconOnly?: boolean; // header cột: chỉ icon, tên nằm ở tooltip + aria-label
+}) {
   return (
-    <button role="switch" aria-checked={on} onClick={onToggle} title={title} className="tab tab-toggle">
+    <button role="switch" aria-checked={on} onClick={onToggle} title={title ?? label} aria-label={iconOnly ? label : undefined} className="tab tab-toggle">
       <Icon className="size-4" aria-hidden />
-      {label}
+      {!iconOnly && label}
     </button>
   );
 }
@@ -173,17 +188,19 @@ function Segmented<T extends string>({
   onChange,
   className = "",
   label,
+  small,
 }: {
   options: readonly (readonly [T, ReactNode, string?])[]; // [giá trị, nhãn, tooltip]
   value: T;
   onChange: (v: T) => void;
   className?: string;
   label?: string; // tên nhóm cho trình đọc màn hình
+  small?: boolean; // cỡ gọn cho header cột
 }) {
   return (
-    <div role="tablist" aria-label={label} className={`tabs ${className}`}>
+    <div role="tablist" aria-label={label} className={`tabs ${small ? "tabs-sm" : ""} ${className}`}>
       {options.map(([v, text, title]) => (
-        <button key={v} role="tab" aria-selected={value === v} title={title} onClick={() => onChange(v)} className="tab px-4">
+        <button key={v} role="tab" aria-selected={value === v} title={title} onClick={() => onChange(v)} className={`tab ${small ? "" : "px-4"}`}>
           {text}
         </button>
       ))}
@@ -1536,30 +1553,50 @@ export default function ShadowPlayer({
     update(shadowOn ? { gapFactor: 0 } : { mode: "segment", gapFactor: 1.2 });
 
   // Tuỳ chọn hiển thị gom vào 1 nhóm. Ẩn chữ / Câu đánh dấu chỉ có ở Shadowing (Chính tả không hiện thay vì để nút mờ)
+  // Từng nút dùng ở 2 chỗ: header mỗi cột (chỉ icon, màn ≥ md) và nhóm đầy đủ có chữ (điện thoại)
+  const videoToggle = (iconOnly?: boolean) => (
+    <ViewToggle
+      on={mediaHidden}
+      onToggle={() => update(dictation ? { dictHideMedia: !mediaHidden } : { hideMedia: !mediaHidden })}
+      icon={VideoOff}
+      label="Ẩn video"
+      title="Ẩn video — chỉ nghe tiếng"
+      iconOnly={iconOnly}
+    />
+  );
+  const hideTextToggle = (iconOnly?: boolean) =>
+    !dictation && (
+      <ViewToggle on={settings.hideText} onToggle={toggleHideText} icon={EyeOff} label="Ẩn chữ" title="Ẩn chữ — chỉ nghe rồi nói theo (H)" iconOnly={iconOnly} />
+    );
+  const translationToggle = (iconOnly?: boolean) => (
+    <ViewToggle
+      on={settings.showTranslation}
+      onToggle={() => update({ showTranslation: !settings.showTranslation })}
+      icon={Languages}
+      label="Bản dịch"
+      title="Hiện bản dịch tiếng Việt dưới mỗi câu"
+      iconOnly={iconOnly}
+    />
+  );
+  const starredToggle = (iconOnly?: boolean) =>
+    loggedIn &&
+    !dictation && (
+      <ViewToggle on={starredOnly} onToggle={toggleStarredOnly} icon={Star} label="Câu đánh dấu" title="Chỉ hiện câu đã đánh dấu ⭐" iconOnly={iconOnly} />
+    );
   const toggles = (
     <div role="group" aria-label="Tuỳ chọn hiển thị" className="tabs">
-      <ViewToggle
-        on={mediaHidden}
-        onToggle={() => update(dictation ? { dictHideMedia: !mediaHidden } : { hideMedia: !mediaHidden })}
-        icon={VideoOff}
-        label="Ẩn video"
-        title="Ẩn video — chỉ nghe tiếng"
-      />
-      {!dictation && (
-        <ViewToggle on={settings.hideText} onToggle={toggleHideText} icon={EyeOff} label="Ẩn chữ" title="Ẩn chữ — chỉ nghe rồi nói theo (H)" />
-      )}
-      <ViewToggle
-        on={settings.showTranslation}
-        onToggle={() => update({ showTranslation: !settings.showTranslation })}
-        icon={Languages}
-        label="Bản dịch"
-        title="Hiện bản dịch tiếng Việt dưới mỗi câu"
-      />
-      {loggedIn && !dictation && (
-        <ViewToggle on={starredOnly} onToggle={toggleStarredOnly} icon={Star} label="Câu đánh dấu" title="Chỉ hiện câu đã đánh dấu ⭐" />
-      )}
+      {videoToggle()}
+      {hideTextToggle()}
+      {translationToggle()}
+      {starredToggle()}
     </div>
   );
+  // Số gốc "#n" chỉ hiện khi khác vị trí trong lượt (lượt lọc câu ⭐ / chọn ngẫu nhiên), tránh "Câu 14/186 · #14"
+  const queuePos = queue ? queue.indexOf(idx) : -1;
+  const sentenceLabel =
+    queuePos >= 0 ? `Câu ${queuePos + 1}/${queue!.length}${queuePos !== idx ? ` · #${idx + 1}` : ""}` : `Câu ${idx + 1}/${segments.length}`;
+  const settingsOpen = panel === "settings";
+  const toggleSettings = () => setPanel(settingsOpen ? null : "settings");
 
   // Dòng đang học trong transcript đổi màu theo việc người học cần làm lúc này (tắc kè đổi màu) — `step` tính ở trên
 
@@ -1575,9 +1612,11 @@ export default function ShadowPlayer({
         </h1>
         <StudyTimer source={syncProgress ? sourceUrl : null} busy={playing || isRecording || gap !== null} />
         {level && <LevelBadge level={level} />}
-        {/* Tuỳ chọn hiển thị đứng trước, chọn chế độ ở ngoài cùng bên phải để nút chế độ không nhảy chỗ khi đổi chế độ.
-            Điện thoại: chế độ chiếm cả hàng, tuỳ chọn xuống hàng dưới; Shadowing thì tuỳ chọn nằm trong ⚙ */}
-        <div className={`flex max-sm:order-last max-sm:basis-full max-sm:*:w-full max-sm:[&_.tabs>*]:flex-1 ${dictation ? "" : "max-md:hidden"}`}>{toggles}</div>
+        {/* Màn ≥ md: tuỳ chọn hiển thị nằm ở header từng cột (Ẩn video → cột Video, Bản dịch / Ẩn chữ / Câu đánh dấu → cột Transcript).
+            Điện thoại: Chính tả để nhóm tuỳ chọn xuống hàng dưới tiêu đề; Shadowing thì tuỳ chọn nằm trong ⚙ */}
+        {dictation && (
+          <div className="flex md:hidden max-sm:order-last max-sm:basis-full max-sm:*:w-full max-sm:[&_.tabs>*]:flex-1">{toggles}</div>
+        )}
         {allowDictation && (
           <Segmented options={practiceOptions} value={settings.practice} onChange={changePractice} label="Chế độ luyện" className="max-sm:w-full max-sm:*:flex-1" />
         )}
@@ -1598,6 +1637,26 @@ export default function ShadowPlayer({
         {/* Cột 1: video + điều khiển */}
         {/* Điện thoại: bỏ khung (contents) để video dính trên cùng suốt khi cuộn xuống câu / transcript */}
         <div className="card flex flex-col gap-3 self-start max-md:contents sm:gap-4">
+          <div className="pane-head max-md:hidden">
+            <h2 className="label flex min-w-0 items-center gap-1.5 truncate text-foreground">
+              <Film className="size-4 shrink-0 text-muted" aria-hidden /> Video
+            </h2>
+            <div role="group" aria-label="Tuỳ chọn video" className="tabs tabs-sm">
+              {videoToggle(true)}
+              {!dictation && (
+                <button
+                  type="button"
+                  className={`tab ${settingsOpen ? "tab-on" : ""}`}
+                  title="Cài đặt (tốc độ, lặp câu, nghỉ để nói…)"
+                  aria-label="Cài đặt"
+                  aria-expanded={settingsOpen}
+                  onClick={toggleSettings}
+                >
+                  <Settings2 className="size-4" aria-hidden />
+                </button>
+              )}
+            </div>
+          </div>
           <div
             className={
               mediaHidden || typing
@@ -1622,15 +1681,16 @@ export default function ShadowPlayer({
           <Button size="lg" className="flex-1" title={dictation ? "Nghe lại câu (Shift+Space)" : "Nghe lại câu"} onClick={() => go(idx)}>
             <RotateCcw className="size-5" /> Nghe lại
           </Button>
+          {/* ⚙ — điện thoại để cạnh nút Nghe lại; màn ≥ md nằm ở header cột Video */}
           {!dictation && (
             <Button
               size="lg"
-              variant={panel === "settings" ? "soft" : undefined}
-              className="size-12 shrink-0 p-0"
+              variant={settingsOpen ? "soft" : undefined}
+              className="size-12 shrink-0 p-0 md:hidden"
               title="Cài đặt (tốc độ, lặp câu, nghỉ để nói…)"
               aria-label="Cài đặt"
-              aria-expanded={panel === "settings"}
-              onClick={() => setPanel(panel === "settings" ? null : "settings")}
+              aria-expanded={settingsOpen}
+              onClick={toggleSettings}
             >
               <Settings2 className="size-5" />
             </Button>
@@ -1708,11 +1768,30 @@ export default function ShadowPlayer({
 
       {/* Cột 2: luyện tập câu hiện tại */}
       <div className="card flex flex-col gap-3 self-start max-sm:p-3 sm:gap-4">
-        {!(dictationRequested && dictationLocked) && (
-          <div className="flex justify-center">
+        {/* Header cột: trái = câu đang học (‹ Câu x/y ›), phải = mức chính tả / công tắc Shadow + đánh dấu câu */}
+        <div className="pane-head">
+          {(dictation && current && dictPick.length > 0) || (!dictationRequested && current) ? (
+            <div className="flex min-w-0 items-center gap-0.5">
+              <IconButton className={dictation ? "" : "max-md:hidden"} title="Câu trước (↑)" aria-label="Câu trước" onClick={prev} disabled={prevIdx === undefined}>
+                <ChevronLeft className="size-5" />
+              </IconButton>
+              <span className="label whitespace-nowrap text-link max-sm:text-xs">{sentenceLabel}</span>
+              <IconButton className={dictation ? "" : "max-md:hidden"} title="Câu sau (↓)" aria-label="Câu sau" onClick={next} disabled={nextIdx === undefined}>
+                <ChevronRight className="size-5" />
+              </IconButton>
+              {!dictation && current && <span className="ml-1.5 text-xs text-muted tabular-nums">{formatTime(current.start)}</span>}
+            </div>
+          ) : (
+            <h2 className="label flex min-w-0 items-center gap-1.5 truncate text-foreground">
+              {dictationRequested && dictationLocked && <Lock className="size-4 shrink-0 text-muted" aria-hidden />}
+              {dictationRequested ? "Chính tả" : "Shadowing"}
+            </h2>
+          )}
+          <div className="flex items-center gap-2 sm:gap-3">
             {dictation ? (
-              <Segmented options={DICT_LEVELS} value={settings.dictLevel} onChange={(l) => update({ dictLevel: l })} />
+              <Segmented small options={DICT_LEVELS} value={settings.dictLevel} onChange={(l) => update({ dictLevel: l })} label="Mức chính tả" />
             ) : (
+              !dictationRequested && (
               // 1 công tắc cho cả vòng shadow; tinh chỉnh (lặp, thời gian nghỉ, phát liên tục) nằm trong ⚙
               <Toggle
                 on={shadowOn}
@@ -1725,9 +1804,12 @@ export default function ShadowPlayer({
                     : "Bật: dừng sau mỗi câu, nghỉ để bạn nói lại"
                 }
               />
+              )
             )}
+            {!dictationRequested && current && settings.hideText && revealButton(idx)}
+            {current && loggedIn && (dictation ? dictPick.length > 0 : !dictationRequested && !curHidden) && starButton(current.text, "size-[18px]")}
           </div>
-        )}
+        </div>
 
         {!dictationRequested && dictationLocked && !shadowLockBannerDismissed && activeBlockers.length > 0 && (
           <div className="surface flex items-start gap-2.5 border-accent/35 bg-accent-soft/25 p-3 text-xs leading-relaxed text-muted" role="status">
@@ -1940,28 +2022,6 @@ export default function ShadowPlayer({
                 </p>
               )}
             </div>
-            <div className="flex items-center justify-between gap-2 sm:gap-3">
-              <div className="flex items-center gap-0.5">
-                <IconButton title="Câu trước (↑)" aria-label="Câu trước" onClick={prev} disabled={prevIdx === undefined}>
-                  <ChevronLeft className="size-5" />
-                </IconButton>
-                <span className="label whitespace-nowrap text-link max-sm:text-xs">
-                  {queue?.includes(idx) ? `Câu ${queue.indexOf(idx) + 1}/${queue.length} · #${idx + 1}` : `Câu ${idx + 1}/${segments.length}`}
-                </span>
-                <IconButton title="Câu sau (↓)" aria-label="Câu sau" onClick={next} disabled={nextIdx === undefined}>
-                  <ChevronRight className="size-5" />
-                </IconButton>
-              </div>
-              <div className="flex items-center gap-2 sm:gap-3">
-                <span className="text-xs whitespace-nowrap text-muted">
-                  <span className="max-sm:hidden">Đã xong </span>
-                  <span className="sm:hidden">Xong </span>
-                  {queue ? queue.filter((k) => dictDone[k]).length : doneCount}/{queue ? queue.length : segments.length}
-                  <span className="max-sm:hidden"> câu</span>
-                </span>
-                {loggedIn && starButton(current.text, "size-[18px]")}
-              </div>
-            </div>
             <DictationPanel
               key={`${idx}-${settings.dictLevel}-${dictEpoch}`}
               text={current.text}
@@ -2028,14 +2088,6 @@ export default function ShadowPlayer({
           <>
             {/* Câu hiện tại: bấm vào từ để tra / lưu, bấm cụm từ (xanh) để xem cả cụm */}
             <div className="flex min-h-40 flex-col gap-3 sm:min-h-48">
-              <div className="flex items-center gap-3">
-                <span className="label flex-1 text-link">
-                  {queue?.includes(idx) ? `Câu ${queue.indexOf(idx) + 1}/${queue.length} · #${idx + 1}` : `Câu ${idx + 1}/${segments.length}`}
-                </span>
-                {current && <span className="text-xs text-muted">{formatTime(current.start)}</span>}
-                {current && settings.hideText && revealButton(idx)}
-                {current && loggedIn && !curHidden && starButton(current.text)}
-              </div>
               {current && (
                 // Đang ẩn chữ: di chuột để xem; bấm (hoặc chạm trên điện thoại) để hiện hẳn câu này — chưa tra từ được khi còn mờ
                 <p
@@ -2203,10 +2255,26 @@ export default function ShadowPlayer({
             thay vì kéo dài theo số câu / chiều cao màn hình */}
         <div className={`min-w-0 lg:col-span-2 xl:col-span-1 xl:flex xl:min-h-[30rem] xl:flex-col xl:[contain:size] ${dictation ? "max-md:hidden" : ""}`}>
           <div className="card flex max-h-[75dvh] min-h-0 min-w-0 flex-col gap-2.5 max-md:max-h-none max-sm:p-3 xl:sticky xl:top-20 xl:max-h-[calc(100vh-6.5rem)]">
-          <h2 className="label flex min-w-0 items-center gap-1.5 truncate text-foreground">
-            <SoundMark className="text-base" />
-            {dictation ? "Lượt chính tả" : starredOnly ? "Câu đã đánh dấu" : "Transcript"}
-          </h2>
+          {/* Header cột: tên danh sách + số câu đã xong (Chính tả) / tuỳ chọn hiển thị (Bản dịch, Ẩn chữ, Câu đánh dấu) */}
+          <div className="pane-head">
+            <h2 className="label flex min-w-0 items-center gap-1.5 truncate text-foreground">
+              <SoundMark className="text-base" />
+              {dictation ? "Lượt chính tả" : starredOnly ? "Câu đã đánh dấu" : "Transcript"}
+            </h2>
+            <div className="flex items-center gap-2">
+              {dictation && (
+                <span className="text-xs whitespace-nowrap text-muted tabular-nums" title="Số câu đã chép trong lượt này">
+                  Xong {queue ? queue.filter((k) => dictDone[k]).length : doneCount}/{queue ? queue.length : segments.length}
+                </span>
+              )}
+              {/* Điện thoại (Shadowing): các nút này nằm trong ⚙ */}
+              <div role="group" aria-label="Tuỳ chọn hiển thị" className="tabs tabs-sm max-md:hidden">
+                {translationToggle(true)}
+                {hideTextToggle(true)}
+                {starredToggle(true)}
+              </div>
+            </div>
+          </div>
           {/* Chính tả: % tính trên cả bài (không phải lượt) — ghi rõ để khỏi lẫn với "Đã xong x/y câu" của lượt */}
           <div className="flex flex-col gap-1" title={dictation ? "Số câu đã chép trong cả bài" : "Số câu đã nghe"}>
             <div className="flex items-center gap-2">
