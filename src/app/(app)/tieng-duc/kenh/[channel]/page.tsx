@@ -2,12 +2,13 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, ChevronLeft, ExternalLink, Languages } from "lucide-react";
+import { ArrowRight, ChevronLeft, ExternalLink, Languages, Play } from "lucide-react";
 import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { fillLessonChannels } from "@/lib/channels";
 import { lessonGridItems } from "@/lib/lesson-items";
 import { getDictationBlockersSnapshot } from "@/lib/progress";
+import { listProgress } from "@/lib/db";
 import { CHANNEL_MIN_INDEX, INDEX_VIDEO_LESSONS, lessonChannels } from "@/lib/lesson-seo";
 import { clip, pageMeta, shortVideoTitle } from "@/lib/page-meta";
 import { ORGANIZATION_ID, serializeJsonLd } from "@/lib/seo";
@@ -16,7 +17,7 @@ import { channelPath, channelSlug, lessonPath } from "@/lib/slug";
 import LessonGrid from "@/components/LessonGrid";
 import PageHeader from "@/components/PageHeader";
 import { LessonGridSkeleton } from "@/components/Skeleton";
-import { ButtonLink, buttonVariants } from "@/components/ui/Button";
+import { ButtonLink } from "@/components/ui/Button";
 
 const findChannel = (slug: string) => lessonChannels().find((c) => c.slug === slug) ?? null;
 
@@ -46,6 +47,14 @@ async function ChannelView({ params }: PageProps<"/tieng-duc/kenh/[channel]">) {
   const lessons = lessonGridItems(user, (l) => !!l.channel?.trim() && channelSlug(l.channel) === ch.slug);
   const { blockers: dictationBlockers, at: renderedAt } = getDictationBlockersSnapshot(user?.id ?? null);
   const first = lessons[0];
+  // Đang học dở 1 bài của kênh này → nút chính là "Học tiếp" bài mới học gần nhất (listProgress đã sắp theo lần học)
+  const byId = new Map(lessons.map((l) => [String(l.id), l]));
+  const resume = user
+    ? listProgress(user.id)
+        .map((p) => byId.get(p.source.match(/^\/lesson\/(\d+)$/)?.[1] ?? ""))
+        // Chưa xong: còn câu chưa nghe, hoặc Chính tả đã bắt đầu mà chưa chép hết
+        .find((l) => l && (l.percent > 0 || l.dictStarted) && (l.percent < 100 || (l.dictStarted && l.dictPercent < 100)))
+    : undefined;
   const others = lessonChannels().filter((c) => c.slug !== ch.slug).slice(0, 12);
   const avatar = lessons.find((l) => l.channelAvatar)?.channelAvatar ?? null;
   const range = levelRange(ch.levels);
@@ -88,52 +97,77 @@ async function ChannelView({ params }: PageProps<"/tieng-duc/kenh/[channel]">) {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
 
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 max-sm:gap-3">
+        {/* Điện thoại: chỉ giữ "‹ Tiếng Đức" để quay lại — tên kênh đã là tiêu đề ngay dưới */}
         <nav aria-label="Đường dẫn" className="flex items-center gap-1.5 text-sm text-muted">
           <Link href="/tieng-duc" className="inline-flex items-center gap-1 font-bold hover:text-foreground">
             <ChevronLeft className="size-4" /> Tiếng Đức
           </Link>
-          <span aria-hidden>/</span>
-          <span className="min-w-0 truncate font-semibold text-foreground">{ch.name}</span>
+          <span aria-hidden className="max-sm:hidden">/</span>
+          <span className="min-w-0 truncate font-semibold text-foreground max-sm:hidden">{ch.name}</span>
         </nav>
 
         <PageHeader
           sec="de"
-          icon={Languages}
-          mascot={!avatar}
-          title={`Học tiếng Đức với ${ch.name}`}
-          sub={`Các video của kênh YouTube ${ch.name} đã thành bài học: nghe từng câu, nói theo (shadowing), ghi âm so sánh và chép chính tả cùng bản dịch tiếng Việt.`}
-          meta={
-            <>
+          compact
+          icon={avatar ? undefined : Languages}
+          title={
+            <span className="flex items-center gap-3">
               {avatar && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={avatar} alt="" className="size-7 rounded-full border border-line bg-card-2 object-cover" />
+                <img src={avatar} alt="" className="size-10 shrink-0 rounded-full border border-line bg-card-2 object-cover" />
               )}
-              <span className="badge badge-accent tabular-nums">{lessons.length} bài video</span>
-              {range && <span className="badge badge-muted">{range}</span>}
-            </>
+              <span className="min-w-0">
+                <span className="block text-xs font-semibold tracking-normal text-muted">Học tiếng Đức với</span>
+                {ch.name}
+              </span>
+            </span>
           }
-          actions={
+          sub={
+            <span className="max-sm:line-clamp-2">
+              Các video của kênh YouTube {ch.name} đã thành bài học: nghe từng câu, nói theo (shadowing), ghi âm so sánh và chép chính tả cùng bản dịch tiếng Việt.
+            </span>
+          }
+          meta={
             <>
-              {first && (
-                <ButtonLink href={lessonPath(first.slug)} variant="primary" className="max-sm:w-full">
-                  Học bài đầu tiên <ArrowRight className="size-4" />
-                </ButtonLink>
-              )}
+              <span className="badge badge-accent tabular-nums">{lessons.length} bài</span>
+              {range && <span className="badge badge-muted">{range}</span>}
               {ch.url && (
-                <a href={ch.url} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "ghost", className: "text-muted max-sm:w-full" })}>
-                  <ExternalLink className="size-4" /> Kênh trên YouTube
+                <a
+                  href={ch.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hit-44 inline-flex items-center gap-1 font-semibold text-muted hover:text-foreground"
+                  title="Mở kênh trên YouTube"
+                >
+                  <ExternalLink className="size-3.5" aria-hidden /> YouTube
                 </a>
               )}
             </>
           }
+          actions={
+            (resume ?? first) && (
+              <ButtonLink href={lessonPath((resume ?? first)!.slug)} variant="primary" className="max-sm:w-full" title={resume ? resume.title : undefined}>
+                {resume ? (
+                  <>
+                    <Play className="size-4 fill-current" /> <span className="min-w-0 truncate">Học tiếp: {resume.title}</span>
+                  </>
+                ) : (
+                  <>
+                    Học bài đầu tiên <ArrowRight className="size-4" />
+                  </>
+                )}
+              </ButtonLink>
+            )
+          }
         >
           {others.length > 0 && (
-            <nav aria-label="Kênh khác" className="flex flex-wrap items-center gap-2 pt-1">
-              <span className="text-xs font-semibold text-muted">Kênh khác:</span>
+            // Điện thoại: 1 hàng cuộn ngang thay vì 4 hàng chip đẩy danh sách bài xuống
+            <nav aria-label="Kênh khác" className="flex items-center gap-2 pt-1 max-sm:scroll-row max-sm:-mx-3 max-sm:px-3 sm:flex-wrap">
+              <span className="text-xs font-semibold whitespace-nowrap text-muted">Kênh khác:</span>
               {others.map((c) => (
-                <Link key={c.slug} href={channelPath(c.name)} className="chip hit-44 text-xs">
-                  {c.name}
+                <Link key={c.slug} href={channelPath(c.name)} className="chip hit-44 max-w-[14rem] text-xs">
+                  <span className="truncate">{c.name}</span>
                   <span className="tabular-nums opacity-75">{c.count}</span>
                 </Link>
               ))}

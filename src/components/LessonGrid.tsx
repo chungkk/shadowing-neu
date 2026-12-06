@@ -637,8 +637,8 @@ export default function LessonGrid({
       {/* ── Video Library ── */}
       <section id="lessons" data-sec="de" className="flex scroll-mt-20 flex-col gap-4 sm:gap-5">
         <SectionHeader
-          title={channel ? `Bài học từ ${channel}` : "Thư viện video bài học"}
-          count={shown.length}
+          title={channel ? "Bài học" : "Thư viện video bài học"}
+          count={channel ? undefined : shown.length}
         />
 
         {/* Luật Chính tả đã giải thích ở "Tiếp tục học" (trang /tieng-duc ẩn hẳn) — ở đây chỉ 1 dòng nhắc khi đang khoá */}
