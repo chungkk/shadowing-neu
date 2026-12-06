@@ -40,6 +40,7 @@ import { emitPoints } from "@/lib/points";
 import { prefetchGerman } from "@/lib/speak";
 import { lessonPath } from "@/lib/slug";
 import {
+  DICTATION_IDLE_DAYS,
   DICTATION_MAX_CONCURRENT,
   DICTATION_MIN_PERCENT,
   calcDictationPercent,
@@ -1938,8 +1939,12 @@ export default function ShadowPlayer({
           <div className="rise-in flex flex-col items-center gap-4 py-2 text-center">
             <Mascot animated className="size-20" />
             <div className="flex flex-col items-center gap-1.5">
-              <span className="badge badge-accent gap-1.5">
-                <Lock className="size-3.5" aria-hidden /> Đã mở tối đa {activeBlockers.length}/{DICTATION_MAX_CONCURRENT} bài Chính tả cùng lúc · Mốc mở bài mới: {DICTATION_MIN_PERCENT}%
+              <span className="badge badge-accent badge-wrap gap-1.5">
+                <Lock className="size-3.5 shrink-0" aria-hidden />
+                {activeBlockers.length > DICTATION_MAX_CONCURRENT
+                  ? `Đang dở ${activeBlockers.length} bài Chính tả (tối đa ${DICTATION_MAX_CONCURRENT} cùng lúc)`
+                  : `Đã mở tối đa ${DICTATION_MAX_CONCURRENT}/${DICTATION_MAX_CONCURRENT} bài Chính tả cùng lúc`}{" "}
+                · Mốc mở bài mới: {DICTATION_MIN_PERCENT}%
               </span>
               <h2 className="font-display text-lg leading-snug font-bold text-foreground sm:text-xl">
                 Hoàn thành ≥ {DICTATION_MIN_PERCENT}% {needLessons === 1 ? `1 trong ${DICTATION_MAX_CONCURRENT} bài đang học` : `${needLessons} bài đang dở`} để mở Chính tả bài này
@@ -1948,7 +1953,8 @@ export default function ShadowPlayer({
                 Để tránh học lan man nhiều bài cùng lúc, mỗi người chỉ luyện <b className="text-foreground">Chính tả tối đa {DICTATION_MAX_CONCURRENT} bài đồng thời</b>. Bạn{" "}
                 <b className="text-foreground">vẫn xem và luyện Shadowing bài này tự do</b>; muốn mở Chính tả bài này, hãy chép đạt tối thiểu{" "}
                 <b className="text-foreground">{DICTATION_MIN_PERCENT}% số câu</b> ở ít nhất{" "}
-                <b className="text-foreground">{needLessons === 1 ? "1 bài" : `${needLessons} bài`}</b> dưới đây:
+                <b className="text-foreground">{needLessons === 1 ? "1 bài" : `${needLessons} bài`}</b> dưới đây. Bài dở để yên quá{" "}
+                {DICTATION_IDLE_DAYS} ngày sẽ tự nhả suất (vẫn giữ tiến độ).
               </p>
             </div>
 

@@ -15,6 +15,14 @@ export type LockInfo = { enabled: boolean; loggedIn: boolean; picksLeft: number;
 /** Số bài Chính tả tối đa được học dở đồng thời */
 export const DICTATION_MAX_CONCURRENT = 3;
 
+/**
+ * Bài Chính tả dở mà không đụng tới quá chừng này ngày = tạm gác, không chiếm suất (vẫn giữ tiến độ; học tiếp thì tính lại).
+ * Tránh bài dở tồn từ trước khi có giới hạn (vd. 19 bài) khoá Chính tả bài mới tới khi chép xong cả chục bài.
+ */
+export const DICTATION_IDLE_DAYS = 7;
+const DICTATION_IDLE_MS = DICTATION_IDLE_DAYS * 24 * 60 * 60 * 1000;
+export const isIdleDictation = (updatedAt: number | undefined, now = Date.now()) => !!updatedAt && now - updatedAt > DICTATION_IDLE_MS;
+
 /** Ngưỡng tối thiểu (%) phần Chính tả cần đạt ở 1 trong 3 bài đang dở trước khi mở Chính tả bài mới */
 export const DICTATION_MIN_PERCENT = 90;
 
@@ -144,7 +152,7 @@ export function computeGuestDictationBlockers(map: Record<string, GuestDictSessi
   const entries = Object.values(map).sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
   const out: DictationBlocker[] = [];
   for (const s of entries) {
-    if (!s || s.completed > 0 || s.total <= 0) continue;
+    if (!s || s.completed > 0 || s.total <= 0 || isIdleDictation(s.updatedAt)) continue;
     const doneCount = Math.min(s.total, Object.keys(s.done ?? {}).length);
     const draftCount = Object.keys(s.drafts ?? {}).length;
     if (!hasStartedDictation(doneCount, draftCount)) continue;

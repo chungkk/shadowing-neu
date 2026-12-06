@@ -71,7 +71,7 @@ export default function ContinueLearningCards({
     activeDictCount <= 0
       ? undefined
       : activeDictCount >= DICTATION_MAX_CONCURRENT
-        ? `Đang mở tối đa ${activeDictCount}/${DICTATION_MAX_CONCURRENT} bài Chính tả cùng lúc — đạt ≥ ${DICTATION_MIN_PERCENT}% ở ${needFinishLessons === 1 ? `1 trong ${DICTATION_MAX_CONCURRENT} bài` : `${needFinishLessons} bài`} để mở Chính tả bài mới (Shadowing vẫn mở tự do)`
+        ? `${activeDictCount > DICTATION_MAX_CONCURRENT ? `Đang dở ${activeDictCount} bài Chính tả (tối đa ${DICTATION_MAX_CONCURRENT})` : `Đang mở tối đa ${DICTATION_MAX_CONCURRENT}/${DICTATION_MAX_CONCURRENT} bài Chính tả cùng lúc`} — đạt ≥ ${DICTATION_MIN_PERCENT}% ở ${needFinishLessons === 1 ? `1 trong ${DICTATION_MAX_CONCURRENT} bài` : `${needFinishLessons} bài`} để mở Chính tả bài mới (Shadowing vẫn mở tự do)`
         : `Đang luyện Chính tả ${activeDictCount}/${DICTATION_MAX_CONCURRENT} bài cùng lúc · còn mở thêm được ${DICTATION_MAX_CONCURRENT - activeDictCount} bài mới`;
 
   return (

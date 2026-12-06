@@ -6,6 +6,7 @@ import {
   calcDictationPercent,
   hasStartedDictation,
   isDictationPoolFull,
+  isIdleDictation,
   minDictationSentences,
   pickClosestBlocker,
   type DictationBlocker,
@@ -78,11 +79,13 @@ export function getDictationBlockers(userId: number): DictationBlocker[] {
       .map((l) => [String(l.id), l]),
   );
   const out: DictationBlocker[] = [];
+  const now = Date.now();
   for (const p of listProgress(userId)) {
     const [, kind, id] = p.source.split("/");
     if (kind !== "lesson") continue;
     const lesson = lessons.get(id);
-    if (!lesson || p.completed > 0) continue;
+    // Bỏ không quá DICTATION_IDLE_DAYS ngày = tạm gác, không chiếm suất
+    if (!lesson || p.completed > 0 || isIdleDictation(p.updatedAt, now)) continue;
     const total = lesson.dictSentenceCount ?? lesson.sentenceCount ?? p.total;
     if (total <= 0) continue;
     const done = Math.min(total, Object.keys(p.dictDone).length);
