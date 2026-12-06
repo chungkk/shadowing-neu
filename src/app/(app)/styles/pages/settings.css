@@ -48,11 +48,6 @@
       border-color: transparent;
     }
   }
-  .settings-nav-danger[aria-current="true"],
-  .settings-nav-danger:hover {
-    color: var(--red-400) !important;
-  }
-
   .settings-card {
     @apply overflow-hidden;
     border: 1px solid var(--line);
@@ -87,36 +82,12 @@
   .settings-inline {
     @apply flex flex-wrap items-end gap-2;
   }
-  .settings-gem {
-    @apply flex shrink-0 items-center gap-3 px-4 py-3;
-    border-radius: var(--radius);
-    border: 1px solid color-mix(in srgb, var(--gem) 20%, var(--line));
-    color: var(--gem-dark);
-    background: var(--gem-soft);
+  .settings-row-danger .settings-row-head > .min-w-0 > p:first-child,
+  .settings-row-danger .settings-row-icon {
+    color: var(--red-400);
   }
-  [data-theme="dark"] .settings-gem {
-    color: var(--gem);
-  }
-
-  .settings-foot {
-    @apply flex flex-wrap items-center justify-end gap-2 px-4 py-3 sm:px-5;
-    border-top: 1px solid var(--line);
-    background: var(--card-2);
-  }
-  @media (max-width: 39.99rem) {
-    .settings-foot > .btn,
-    .settings-foot > div,
-    .settings-foot > div > form,
-    .settings-foot > div > form > .btn {
-      @apply w-full;
-    }
-  }
-  .settings-danger {
-    border-color: color-mix(in srgb, var(--red) 30%, var(--line));
-  }
-  .settings-danger .settings-foot {
-    border-top-color: color-mix(in srgb, var(--red) 20%, var(--line));
-    background: color-mix(in srgb, var(--red-soft) 55%, var(--card));
+  .settings-row-danger .settings-row-icon {
+    background: var(--red-soft);
   }
   .btn.settings-danger-btn {
     color: var(--red-400);

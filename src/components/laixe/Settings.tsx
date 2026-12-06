@@ -268,7 +268,7 @@ export function QuizPrefRows({ scope, userId }: { scope: PrefScope; userId: numb
   );
 }
 
-/** Xoá toàn bộ tiến độ (câu đã làm, đánh dấu, lịch sử thi) của 1 phần */
+/** Xoá toàn bộ tiến độ (câu đã làm, đánh dấu, lịch sử thi) của 1 phần — size="sm" (hàng trong Hồ sơ & cài đặt): nút viền đỏ, nhẹ hơn nút đỏ đặc */
 export function ResetProgress({ module = "fuehrerschein", userId, size }: { module?: "fuehrerschein" | "lid"; userId?: number; size?: "sm" }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -278,7 +278,8 @@ export function ResetProgress({ module = "fuehrerschein", userId, size }: { modu
     <div className="flex flex-col items-start gap-2">
       <Button
         type="button"
-        variant="red"
+        variant={size === "sm" ? undefined : "red"}
+        className={size === "sm" ? "settings-danger-btn" : undefined}
         size={size}
         disabled={busy}
         onClick={async () => {

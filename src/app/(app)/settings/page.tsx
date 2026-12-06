@@ -34,7 +34,6 @@ async function Settings() {
         hasPassword: user.hasPassword,
       }}
       fixedAdmin={user.email === envAdminEmail()}
-      points={stats.points}
       progress={<AccountStats stats={stats} />}
       driving={
         <>
@@ -55,7 +54,7 @@ async function Settings() {
 export default function SettingsPage() {
   return (
     <main className="page max-w-5xl">
-      <PageHeader sec="ink" compact icon={SettingsIcon} title="Hồ sơ & cài đặt" sub="Hồ sơ, tiến độ học, bảo mật tài khoản và dữ liệu của bạn." />
+      <PageHeader sec="ink" compact icon={SettingsIcon} title="Hồ sơ & cài đặt" sub="Hồ sơ, tiến độ học, cài đặt luyện thi và tài khoản của bạn." />
       <Suspense fallback={<SettingsSkeleton />}>
         <Settings />
       </Suspense>

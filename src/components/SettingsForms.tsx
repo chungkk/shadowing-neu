@@ -1,19 +1,18 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { Children, startTransition, useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import {
-  BarChart3,
   Camera,
   Car,
   ChevronRight,
   CircleAlert,
   CircleCheck,
+  Database,
   Download,
   KeyRound,
   Landmark,
   LogOut,
   Mail,
-  MonitorSmartphone,
   ShieldAlert,
   Trash2,
   UserRound,
@@ -23,7 +22,6 @@ import { logout } from "@/app/(app)/auth-actions";
 import { clientApi } from "@/lib/client-api";
 import Link from "next/link";
 import Avatar from "./Avatar";
-import { ExpIcon } from "./PointsBadge";
 import { Button } from "@/components/ui/Button";
 
 function Status({ state }: { state: FormResult }) {
@@ -47,14 +45,12 @@ function Group({
   id,
   title,
   desc,
-  danger,
   link,
   children,
 }: {
   id: string;
   title: string;
   desc?: string;
-  danger?: boolean;
   link?: { href: string; label: string }; // trang cài đặt riêng của phần này
   children: ReactNode;
 }) {
@@ -62,7 +58,7 @@ function Group({
     <section id={id} aria-labelledby={`${id}-h`} className="flex scroll-mt-24 flex-col gap-3">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
         <div className="min-w-0">
-          <h2 id={`${id}-h`} className={`section-title ${danger ? "text-red-400" : ""}`}>
+          <h2 id={`${id}-h`} className="section-title">
             {title}
           </h2>
           {desc && <p className="mt-0.5 text-sm text-muted">{desc}</p>}
@@ -73,7 +69,7 @@ function Group({
           </Link>
         )}
       </div>
-      <div className={`settings-card ${danger ? "settings-danger" : ""}`}>{children}</div>
+      <div className="settings-card">{children}</div>
     </section>
   );
 }
@@ -89,6 +85,7 @@ export function Row({
   value,
   action,
   wide,
+  danger,
   children,
 }: {
   icon: typeof UserRound;
@@ -97,10 +94,11 @@ export function Row({
   value?: ReactNode;
   action?: ReactNode;
   wide?: boolean; // nút chữ dài → điện thoại: xuống dòng dưới mô tả
+  danger?: boolean; // hàng xoá / không hoàn tác: tên + biểu tượng màu đỏ
   children?: ReactNode;
 }) {
   return (
-    <div className="settings-row">
+    <div className={`settings-row ${danger ? "settings-row-danger" : ""}`}>
       <div className="settings-row-head">
         <span className="settings-row-icon" aria-hidden>
           <Icon className="size-[18px]" />
@@ -112,7 +110,7 @@ export function Row({
         {value !== undefined && <div className="settings-row-value">{value}</div>}
         {action && <div className={`settings-row-action ${wide ? "settings-row-action-wide" : ""}`}>{action}</div>}
       </div>
-      {children && <div className="settings-row-body">{children}</div>}
+      {Children.toArray(children).length > 0 && <div className="settings-row-body">{children}</div>}
     </div>
   );
 }
@@ -137,7 +135,6 @@ async function squareJpeg(file: File): Promise<Blob> {
 }
 
 const joined = (createdAt: string) => createdAt.slice(0, 10).split("-").reverse().join("/");
-const fmt = (n: number) => n.toLocaleString("vi-VN");
 
 /** Tên hiển thị: sửa ngay trong hàng */
 function NameRow({ name }: { name: string }) {
@@ -319,7 +316,7 @@ function PasswordRow({ hasPassword, fixed }: { hasPassword: boolean; fixed: bool
           </Button>
         </form>
       )}
-      {!open && <Status state={state} />}
+      {!open && (state.ok || state.error) && <Status state={state} />}
     </Row>
   );
 }
@@ -343,7 +340,7 @@ function ExportRow() {
     <Row
       icon={Download}
       title="Bản sao dữ liệu"
-      desc="Tài khoản, sổ từ vựng, tiến độ và điểm (JSON) gửi qua email."
+      desc="Gửi toàn bộ tài khoản, sổ từ vựng, tiến độ và Exp (JSON) về email của bạn."
       wide
       action={
         <Button size="sm" onClick={send} disabled={sending}>
@@ -357,13 +354,11 @@ function ExportRow() {
 }
 
 const SECTIONS = [
-  { id: "ho-so", label: "Hồ sơ", icon: UserRound },
-  { id: "tien-do", label: "Tiến độ & thành tích", icon: BarChart3 },
+  { id: "ho-so", label: "Hồ sơ & tiến độ", icon: UserRound },
   { id: "lai-xe", label: "Lái xe", icon: Car },
   { id: "lid", label: "Leben in DE", icon: Landmark },
-  { id: "tai-khoan", label: "Tài khoản & bảo mật", icon: KeyRound },
-  { id: "thiet-bi", label: "Thiết bị & dữ liệu", icon: MonitorSmartphone },
-  { id: "xoa", label: "Xoá tài khoản", icon: ShieldAlert },
+  { id: "tai-khoan", label: "Tài khoản", icon: KeyRound },
+  { id: "du-lieu", label: "Dữ liệu", icon: Database },
 ] as const;
 
 /** Menu mục: máy tính — cột trái dính khi cuộn; điện thoại — hàng chip cuộn ngang. Mục đang xem được tô (theo vị trí cuộn) */
@@ -390,7 +385,7 @@ function SectionNav({ ids }: { ids: string[] }) {
             <a
               href={`#${id}`}
               aria-current={active === id ? "true" : undefined}
-              className={`settings-nav-link ${id === "xoa" ? "settings-nav-danger" : ""}`}
+              className="settings-nav-link"
               onClick={() => setActive(id)}
             >
               <Icon className="size-4 shrink-0" aria-hidden /> {label}
@@ -403,21 +398,20 @@ function SectionNav({ ids }: { ids: string[] }) {
 }
 
 /**
- * Trang cài đặt: menu mục (trái) + các nhóm: Hồ sơ (ảnh, tên, Exp) · Tiến độ & thành tích (`progress`) · Lái xe (`driving`) · LiD (`lid`) · Tài khoản & bảo mật (tên, email, mật khẩu)
- * · Thiết bị & dữ liệu (đăng xuất, xuất dữ liệu) · Xoá tài khoản
+ * Trang cài đặt: menu mục (trái) + 5 nhóm:
+ * Hồ sơ & tiến độ (1 thẻ: ảnh, tên, vai trò + `progress`) · Lái xe (`driving`) · LiD (`lid`)
+ * · Tài khoản (tên, email, mật khẩu, đăng xuất) · Dữ liệu (bản sao, xoá tài khoản)
  */
 export default function SettingsForms({
   user,
   fixedAdmin,
-  points,
   progress,
   driving,
   lid,
 }: {
   user: { id: number; name: string; email: string; admin: boolean; createdAt: string; avatarAt: number | null; hasPassword: boolean };
   fixedAdmin: boolean; // admin chính: email + mật khẩu lấy từ biến môi trường
-  points: number; // Exp hiện có
-  progress?: ReactNode; // khối Tiến độ & thành tích (trước đây là trang /stats riêng)
+  progress?: ReactNode; // khối Tiến độ & thành tích — nửa dưới thẻ Hồ sơ
   driving?: ReactNode; // các hàng cài đặt phần Lái xe (hạng bằng, đánh dấu, rung, tiến độ)
   lid?: ReactNode; // các hàng cài đặt phần Leben in Deutschland (bang, đánh dấu, rung, tiến độ)
 }) {
@@ -457,7 +451,7 @@ export default function SettingsForms({
   };
 
   const ids = SECTIONS.map((s) => s.id).filter((id) =>
-    id === "lai-xe" ? !!driving : id === "lid" ? !!lid : id === "tien-do" ? !!progress : id === "xoa" ? !fixedAdmin : true,
+    id === "lai-xe" ? !!driving : id === "lid" ? !!lid : true,
   );
 
   return (
@@ -465,8 +459,9 @@ export default function SettingsForms({
       <SectionNav ids={ids} />
 
       <div className="flex min-w-0 flex-col gap-8">
-        {/* Hồ sơ: ảnh đại diện (bấm để đổi) + tên, email, vai trò + Exp */}
-        <section id="ho-so" aria-label="Hồ sơ" className="card scroll-mt-24 flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:gap-6 sm:p-6">
+        {/* Hồ sơ & tiến độ: 1 thẻ — trên: ảnh đại diện (bấm để đổi) + tên, email, vai trò; dưới: Exp, chuỗi ngày, số liệu học */}
+        <section id="ho-so" aria-label="Hồ sơ & tiến độ" className="settings-card scroll-mt-24">
+          <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:gap-6 sm:p-6">
           <div className="flex flex-col items-center gap-2 max-sm:self-center">
             <button
               type="button"
@@ -513,23 +508,9 @@ export default function SettingsForms({
               </p>
             )}
           </div>
-          <a href="#tien-do" className="settings-gem card-link" title="Xem tiến độ & thành tích">
-            <ExpIcon className="size-7" />
-            <span className="flex flex-col leading-tight">
-              <span className="font-display text-2xl font-extrabold tabular-nums">{fmt(points)}</span>
-              <span className="text-xs font-semibold">Exp</span>
-            </span>
-            <span className="ml-auto flex items-center gap-0.5 pl-1.5 text-xs font-bold">
-              <BarChart3 className="size-3.5 sm:hidden" /> Thống kê <ChevronRight className="size-3.5" />
-            </span>
-          </a>
-        </section>
-
-        {progress && (
-          <div id="tien-do" className="scroll-mt-24">
-            {progress}
           </div>
-        )}
+          {progress}
+        </section>
 
         {driving && (
           <Group id="lai-xe" title="Lý thuyết lái xe" desc="Hạng bằng áp dụng cho web và app." link={{ href: "/lai-xe/cai-dat", label: "Trang cài đặt Lái xe" }}>
@@ -543,48 +524,42 @@ export default function SettingsForms({
           </Group>
         )}
 
-        <Group id="tai-khoan" title="Tài khoản & bảo mật">
+        <Group id="tai-khoan" title="Tài khoản" desc="Thông tin đăng nhập và các thiết bị đang dùng tài khoản.">
           <NameRow name={user.name} />
           <EmailRow email={user.email} hasPassword={hasPassword} fixed={fixedAdmin} />
           <PasswordRow hasPassword={hasPassword} fixed={fixedAdmin} />
-        </Group>
-
-        <Group id="thiet-bi" title="Thiết bị & dữ liệu" desc="Sổ từ vựng và tiến độ luôn được giữ trong tài khoản, kể cả khi đăng xuất.">
           <Row
             icon={LogOut}
-            title="Máy này"
-            desc="Đăng xuất khỏi trình duyệt đang dùng."
+            title="Đăng xuất"
+            desc="Sổ từ vựng và tiến độ vẫn được giữ trong tài khoản."
             wide
             action={
-              <form action={logout}>
-                <Button type="submit" size="sm">Đăng xuất</Button>
-              </form>
-            }
-          />
-          <Row
-            icon={MonitorSmartphone}
-            title="Thiết bị khác"
-            desc="Đăng xuất mọi điện thoại, máy tính khác đang đăng nhập."
-            wide
-            action={
-              <form action={othersAction}>
-                <Button type="submit" size="sm" disabled={loggingOut}>
-                  {loggingOut ? "Đang xử lý…" : "Đăng xuất tất cả"}
-                </Button>
-              </form>
+              <div className="flex flex-wrap gap-2">
+                <form action={logout}>
+                  <Button type="submit" size="sm">
+                    Máy này
+                  </Button>
+                </form>
+                <form action={othersAction}>
+                  <Button type="submit" size="sm" disabled={loggingOut} title="Đăng xuất mọi điện thoại, máy tính khác đang đăng nhập">
+                    {loggingOut ? "Đang xử lý…" : "Thiết bị khác"}
+                  </Button>
+                </form>
+              </div>
             }
           >
             {(others.ok || others.error) && <Status state={others} />}
           </Row>
-          <ExportRow />
         </Group>
 
-        {!fixedAdmin && (
-          <Group id="xoa" title="Vùng nguy hiểm" danger>
+        <Group id="du-lieu" title="Dữ liệu">
+          <ExportRow />
+          {!fixedAdmin && (
             <Row
               icon={ShieldAlert}
               title="Xoá tài khoản"
               desc="Xoá vĩnh viễn tài khoản, sổ từ vựng, tiến độ và Exp. Không thể hoàn tác."
+              danger
               wide
               action={
                 !confirmDelete && (
@@ -613,8 +588,8 @@ export default function SettingsForms({
                 </form>
               )}
             </Row>
-          </Group>
-        )}
+          )}
+        </Group>
       </div>
     </div>
   );

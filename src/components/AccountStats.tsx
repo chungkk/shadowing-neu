@@ -30,8 +30,8 @@ function Stat({ label, value, children }: { label: string; value: string; childr
 }
 
 /**
- * Tiến độ & thành tích trên trang Cài đặt — cùng khung với các nhóm cài đặt khác (tiêu đề ngoài, 1 thẻ phẳng chia hàng):
- * hàng trên = Exp (hôm nay) + chuỗi ngày ôn; dải dưới = sổ từ (thanh đã thuộc), cần ôn (link ôn ngay), bài đã học, câu đã chép.
+ * Tiến độ & thành tích — nửa dưới thẻ Hồ sơ trên trang Cài đặt (thẻ do SettingsForms bọc):
+ * hàng trên = Exp (hôm nay) + chuỗi ngày ôn; dải giữa = sổ từ (thanh đã thuộc), cần ôn (link ôn ngay), bài đã học, câu đã chép; chân = cách tính Exp.
  * Số không phụ thuộc múi giờ có sẵn từ server; "hôm nay" và chuỗi ngày tính theo giờ máy → tải thêm /stats.
  */
 export default function AccountStats({ stats }: { stats: AccountStatsData }) {
@@ -57,71 +57,63 @@ export default function AccountStats({ stats }: { stats: AccountStatsData }) {
   const masteredPct = stats.words ? Math.round((stats.mastered / stats.words) * 100) : 0;
 
   return (
-    <section aria-labelledby="tien-do-h" className="flex flex-col gap-3">
-      <div className="min-w-0">
-        <h2 id="tien-do-h" className="section-title">
-          Tiến độ &amp; thành tích
-        </h2>
-        <p className="mt-0.5 text-sm text-muted">Chép chính tả đúng +1 Exp mỗi từ, chuỗi đúng liên tiếp thưởng tới +4. Xem đáp án −2.</p>
-      </div>
-
-      <div className="settings-card">
-        {/* Hàng trên: Exp · chuỗi ngày */}
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-4 px-4 py-5 sm:px-5">
-          <div className="flex min-w-0 flex-1 items-center gap-3.5">
-            <span className="progress-exp-icon" aria-hidden>
-              <ExpIcon className="size-7" />
-            </span>
-            <div className="min-w-0">
-              <p className="flex items-baseline gap-x-2 whitespace-nowrap">
-                <span className="font-display text-[2.5rem] leading-none font-extrabold tracking-[-0.03em] tabular-nums">{fmt(points)}</span>
-                <span className="text-base font-bold text-muted">Exp</span>
-              </p>
-              <p className="mt-1.5 text-sm text-muted">
-                Hôm nay{" "}
-                {today === null ? (
-                  "–"
-                ) : (
-                  <span className={`font-bold tabular-nums ${today > 0 ? "text-accent-text" : today < 0 ? "text-red-400" : "text-foreground"}`}>
-                    {today > 0 ? `+${fmt(today)}` : today < 0 ? `−${fmt(-today)}` : "0"}
-                  </span>
-                )}
-              </p>
-            </div>
-          </div>
-
-          <div className={`progress-streak ${streak ? "is-on" : ""}`}>
-            <Flame className="size-5 shrink-0" aria-hidden />
-            <span className="flex flex-col">
-              <span className="text-lg leading-tight font-extrabold tabular-nums">{streak === null ? "–" : `${fmt(streak)} ngày`}</span>
-              <span className="text-xs font-medium">chuỗi ngày ôn</span>
-            </span>
+    <div aria-label="Tiến độ & thành tích">
+      {/* Hàng trên: Exp · chuỗi ngày */}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-4 border-t border-line px-4 py-5 sm:px-5">
+        <div className="flex min-w-0 flex-1 items-center gap-3.5">
+          <span className="progress-exp-icon" aria-hidden>
+            <ExpIcon className="size-7" />
+          </span>
+          <div className="min-w-0">
+            <p className="flex items-baseline gap-x-2 whitespace-nowrap">
+              <span className="font-display text-[2.5rem] leading-none font-extrabold tracking-[-0.03em] tabular-nums">{fmt(points)}</span>
+              <span className="text-base font-bold text-muted">Exp</span>
+            </p>
+            <p className="mt-1.5 text-sm text-muted">
+              Hôm nay{" "}
+              {today === null ? (
+                "–"
+              ) : (
+                <span className={`font-bold tabular-nums ${today > 0 ? "text-accent-text" : today < 0 ? "text-red-400" : "text-foreground"}`}>
+                  {today > 0 ? `+${fmt(today)}` : today < 0 ? `−${fmt(-today)}` : "0"}
+                </span>
+              )}
+            </p>
           </div>
         </div>
 
-        {/* Dải dưới: 4 số liệu, chia bằng đường kẻ (điện thoại 2×2) */}
-        <div className="progress-stats">
-          <Stat label="Sổ từ vựng" value={fmt(stats.words)}>
-            <span className="mt-1 flex items-center gap-2">
-              <span className="progress h-1.5 flex-1" role="progressbar" aria-valuenow={masteredPct} aria-valuemin={0} aria-valuemax={100} aria-label="Đã thuộc">
-                <span className="progress-bar block bg-accent" style={{ width: `${masteredPct}%` }} />
-              </span>
-              <span className="shrink-0 text-xs text-muted tabular-nums">thuộc {fmt(stats.mastered)}</span>
-            </span>
-          </Stat>
-          <Stat label="Cần ôn hôm nay" value={fmt(stats.due)}>
-            {stats.due > 0 ? (
-              <Link href="/vocab/notebook" className="mt-1 inline-flex w-fit items-center text-xs font-bold text-link hover:underline">
-                Ôn ngay <ChevronRight className="size-3.5" aria-hidden />
-              </Link>
-            ) : (
-              <span className="mt-1 text-xs text-muted">Đã ôn xong</span>
-            )}
-          </Stat>
-          <Stat label="Bài đã học" value={fmt(stats.lessons)} />
-          <Stat label="Câu đã chép" value={fmt(stats.sentences)} />
+        <div className={`progress-streak ${streak ? "is-on" : ""}`}>
+          <Flame className="size-5 shrink-0" aria-hidden />
+          <span className="flex flex-col">
+            <span className="text-lg leading-tight font-extrabold tabular-nums">{streak === null ? "–" : `${fmt(streak)} ngày`}</span>
+            <span className="text-xs font-medium">chuỗi ngày ôn</span>
+          </span>
         </div>
       </div>
-    </section>
+
+      {/* Dải dưới: 4 số liệu, chia bằng đường kẻ (điện thoại 2×2) */}
+      <div className="progress-stats">
+        <Stat label="Sổ từ vựng" value={fmt(stats.words)}>
+          <span className="mt-1 flex items-center gap-2">
+            <span className="progress h-1.5 flex-1" role="progressbar" aria-valuenow={masteredPct} aria-valuemin={0} aria-valuemax={100} aria-label="Đã thuộc">
+              <span className="progress-bar block bg-accent" style={{ width: `${masteredPct}%` }} />
+            </span>
+            <span className="shrink-0 text-xs text-muted tabular-nums">thuộc {fmt(stats.mastered)}</span>
+          </span>
+        </Stat>
+        <Stat label="Cần ôn hôm nay" value={fmt(stats.due)}>
+          {stats.due > 0 ? (
+            <Link href="/vocab/notebook" className="mt-1 inline-flex w-fit items-center text-xs font-bold text-link hover:underline">
+              Ôn ngay <ChevronRight className="size-3.5" aria-hidden />
+            </Link>
+          ) : (
+            <span className="mt-1 text-xs text-muted">Đã ôn xong</span>
+          )}
+        </Stat>
+        <Stat label="Bài đã học" value={fmt(stats.lessons)} />
+        <Stat label="Câu đã chép" value={fmt(stats.sentences)} />
+      </div>
+      <p className="border-t border-line bg-card-2 px-4 py-2.5 text-xs text-muted sm:px-5">Chép chính tả đúng +1 Exp mỗi từ, chuỗi đúng liên tiếp thưởng tới +4. Xem đáp án −2.</p>
+    </div>
   );
 }
