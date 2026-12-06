@@ -17,9 +17,11 @@ import {
 } from "lucide-react";
 import {
   ChristmasAdminIcon as ShieldCheck,
+  ChristmasBookIcon as FestiveBook,
   ChristmasCarIcon as Car,
   ChristmasChannelIcon as TvPlay,
   ChristmasDeutschIcon as Languages,
+  ChristmasFlagIcon as Flag,
   ChristmasGrammarIcon as GraduationCap,
   ChristmasHomeIcon as House,
   ChristmasLidIcon as Landmark,
@@ -62,6 +64,22 @@ const DEUTSCH_SUBMENU: SubmenuItem[] = [
   { href: "/vocab", label: "Ôn tập từ vựng", desc: "Bộ từ Goethe, sổ từ cá nhân & ôn SRS", icon: BookMarked },
 ];
 const DEUTSCH_SUBMENU_GROUPS: SubmenuGroup[] = [{ items: DEUTSCH_SUBMENU }];
+const LAIXE_SUBMENU_GROUPS: SubmenuGroup[] = [
+  {
+    items: [
+      { href: "/lai-xe/hoc", label: "Ôn tập", desc: "Học theo chương, chủ đề & câu sai có dịch tiếng Việt", icon: FestiveBook },
+      { href: "/lai-xe/thi-thu", label: "Thi thử", desc: "Mô phỏng 30 câu chấm điểm lỗi như thi thật", icon: Flag },
+    ],
+  },
+];
+const LID_SUBMENU_GROUPS: SubmenuGroup[] = [
+  {
+    items: [
+      { href: "/leben-in-deutschland/chu-de", label: "Ôn tập", desc: "300 câu chung & 10 câu riêng của bang có bản dịch", icon: FestiveBook },
+      { href: "/leben-in-deutschland/thi-thu", label: "Thi thử", desc: "Đề 33 câu trong 60 phút, đạt từ 17 câu đậu", icon: Flag },
+    ],
+  },
+];
 const GUIDE_SUBMENU_GROUPS: SubmenuGroup[] = [
   {
     label: "Tra cứu & lộ trình",
@@ -179,6 +197,34 @@ function activeDeutschSub(pathname: string): string | undefined {
   return undefined;
 }
 
+function activeLaixeSub(pathname: string): string | undefined {
+  if (pathname === "/lai-xe/thi-thu" || pathname.startsWith("/lai-xe/thi-thu/")) return "/lai-xe/thi-thu";
+  if (
+    pathname === "/lai-xe/hoc" ||
+    pathname.startsWith("/lai-xe/hoc/") ||
+    pathname === "/lai-xe/cau-sai" ||
+    pathname.startsWith("/lai-xe/cau-sai/") ||
+    pathname === "/lai-xe/danh-dau" ||
+    pathname.startsWith("/lai-xe/danh-dau/")
+  ) {
+    return "/lai-xe/hoc";
+  }
+  return undefined;
+}
+
+function activeLidSub(pathname: string): string | undefined {
+  if (pathname === "/leben-in-deutschland/thi-thu" || pathname.startsWith("/leben-in-deutschland/thi-thu/")) {
+    return "/leben-in-deutschland/thi-thu";
+  }
+  if (pathname.startsWith("/leben-in-deutschland/")) {
+    const seg = pathname.split("/")[2] ?? "";
+    if (seg && seg !== "cai-dat" && seg !== "thong-ke" && seg !== "thi-thu") {
+      return "/leben-in-deutschland/chu-de";
+    }
+  }
+  return undefined;
+}
+
 function activeGuideSub(pathname: string): string | undefined {
   for (const href of GUIDE_SUB_ROUTES) {
     if (pathname === href || pathname.startsWith(href + "/")) return href;
@@ -186,6 +232,35 @@ function activeGuideSub(pathname: string): string | undefined {
   if (pathname === "/cam-nang" || pathname.startsWith("/cam-nang/")) return "/cam-nang";
   return undefined;
 }
+
+type HeaderDropdownConfig = {
+  menuLabel: string;
+  groups: SubmenuGroup[];
+  resolveActiveSub: (pathname: string) => string | undefined;
+};
+
+const HEADER_DROPDOWNS: Record<string, HeaderDropdownConfig> = {
+  "/tieng-duc": {
+    menuLabel: "Các mục học Tiếng Đức",
+    groups: DEUTSCH_SUBMENU_GROUPS,
+    resolveActiveSub: activeDeutschSub,
+  },
+  "/lai-xe": {
+    menuLabel: "Các mục ôn thi Lái xe",
+    groups: LAIXE_SUBMENU_GROUPS,
+    resolveActiveSub: activeLaixeSub,
+  },
+  "/leben-in-deutschland": {
+    menuLabel: "Các mục ôn thi Leben in Deutschland",
+    groups: LID_SUBMENU_GROUPS,
+    resolveActiveSub: activeLidSub,
+  },
+  "/cam-nang": {
+    menuLabel: "Các mục Cẩm nang tại Đức",
+    groups: GUIDE_SUBMENU_GROUPS,
+    resolveActiveSub: activeGuideSub,
+  },
+};
 
 function HeaderDropdownItem({
   href,
@@ -259,7 +334,7 @@ function HeaderDropdownItem({
             show();
           }
         }}
-        className={`relative -mx-3 flex items-center gap-1 px-3 text-sm transition-colors duration-150 after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t-full after:transition-colors ${
+        className={`relative -mx-3 flex items-center gap-1 px-3 text-sm whitespace-nowrap transition-colors duration-150 after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t-full after:transition-colors ${
           active ? "font-semibold text-foreground after:bg-accent" : "font-medium text-muted after:bg-transparent hover:text-foreground"
         }`}
       >
@@ -322,24 +397,24 @@ export function HeaderNavFrame({ current, interactive, due }: { current?: string
     <nav aria-label="Các phần chính" className="flex h-full items-stretch gap-6 max-md:hidden">
       {HEADER_ITEMS.map((it) => {
         const on = it.href === current;
-        if (it.href === "/tieng-duc" || it.href === "/cam-nang") {
-          const isDeutsch = it.href === "/tieng-duc";
+        const dropdown = HEADER_DROPDOWNS[it.href];
+        if (dropdown) {
           return interactive ? (
             <HeaderDropdownItem
               key={it.href}
               href={it.href}
               label={it.label}
-              menuLabel={isDeutsch ? "Các mục học Tiếng Đức" : "Các mục Cẩm nang tại Đức"}
+              menuLabel={dropdown.menuLabel}
               active={on}
-              groups={isDeutsch ? DEUTSCH_SUBMENU_GROUPS : GUIDE_SUBMENU_GROUPS}
-              resolveActiveSub={isDeutsch ? activeDeutschSub : activeGuideSub}
-              badges={isDeutsch ? { "/vocab": due } : undefined}
+              groups={dropdown.groups}
+              resolveActiveSub={dropdown.resolveActiveSub}
+              badges={it.href === "/tieng-duc" ? { "/vocab": due } : undefined}
             />
           ) : (
             <Link
               key={it.href}
               href={it.href}
-              className="relative -mx-3 flex items-center gap-1 px-3 text-sm font-medium text-muted transition-colors duration-150 after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t-full after:bg-transparent after:transition-colors hover:text-foreground"
+              className="relative -mx-3 flex items-center gap-1 px-3 text-sm font-medium whitespace-nowrap text-muted transition-colors duration-150 after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t-full after:bg-transparent after:transition-colors hover:text-foreground"
             >
               <span>{it.label}</span>
               <ChevronDown className="size-3.5 opacity-75" aria-hidden />
