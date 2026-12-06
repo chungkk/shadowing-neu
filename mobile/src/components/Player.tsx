@@ -74,8 +74,6 @@ import { WordSheet } from "./WordSheet";
 import { Button, Label, LevelBadge, Segmented } from "./ui";
 
 const RATES = [0.5, 0.75, 0.85, 1, 1.25] as const;
-const REPEATS = [1, 2, 3, 5] as const;
-const GAP_FACTORS = [0, 1, 1.2, 1.5, 2] as const;
 const SETTINGS_KEY = "player-settings";
 const AUTO_SAVE_KEY = "vocab-auto-save";
 
@@ -84,8 +82,6 @@ type PlayerSettings = {
   hideText: boolean;
   autoStop: boolean;
   trOn: boolean;
-  repeat: number;
-  gapFactor: number;
   autoNext: boolean;
   hideMedia: boolean;
   dictLevel: DictationLevel;
@@ -96,8 +92,6 @@ const DEFAULT_SETTINGS: PlayerSettings = {
   hideText: false,
   autoStop: true,
   trOn: false,
-  repeat: 1,
-  gapFactor: 0,
   autoNext: false,
   hideMedia: false,
   dictLevel: "easy",
@@ -289,8 +283,6 @@ export default function Player({
   const [hideText, setHideText] = useState<boolean>(DEFAULT_SETTINGS.hideText);
   const [autoStop, setAutoStop] = useState<boolean>(DEFAULT_SETTINGS.autoStop);
   const [trOn, setTrOn] = useState<boolean>(DEFAULT_SETTINGS.trOn);
-  const [repeat, setRepeat] = useState<number>(DEFAULT_SETTINGS.repeat);
-  const [gapFactor, setGapFactor] = useState<number>(DEFAULT_SETTINGS.gapFactor);
   const [autoNext, setAutoNext] = useState<boolean>(DEFAULT_SETTINGS.autoNext);
   const [hideMedia, setHideMedia] = useState<boolean>(DEFAULT_SETTINGS.hideMedia);
   const [dictLevel, setDictLevel] = useState<DictationLevel>(DEFAULT_SETTINGS.dictLevel);
@@ -319,8 +311,6 @@ export default function Player({
         if (typeof s.hideText === "boolean") setHideText(s.hideText);
         if (typeof s.autoStop === "boolean") setAutoStop(s.autoStop);
         if (typeof s.trOn === "boolean") setTrOn(s.trOn);
-        if (typeof s.repeat === "number" && (REPEATS as readonly number[]).includes(s.repeat)) setRepeat(s.repeat);
-        if (typeof s.gapFactor === "number" && (GAP_FACTORS as readonly number[]).includes(s.gapFactor)) setGapFactor(s.gapFactor);
         if (typeof s.autoNext === "boolean") setAutoNext(s.autoNext);
         if (typeof s.hideMedia === "boolean") setHideMedia(s.hideMedia);
         if (s.dictLevel) setDictLevel(normalizeDictLevel(s.dictLevel));
@@ -331,9 +321,9 @@ export default function Player({
 
   useEffect(() => {
     if (!settingsLoaded) return;
-    const payload: PlayerSettings = { rate, hideText, autoStop, trOn, repeat, gapFactor, autoNext, hideMedia, dictLevel };
+    const payload: PlayerSettings = { rate, hideText, autoStop, trOn, autoNext, hideMedia, dictLevel };
     SecureStore.setItemAsync(SETTINGS_KEY, JSON.stringify(payload)).catch(() => {});
-  }, [settingsLoaded, rate, hideText, autoStop, trOn, repeat, gapFactor, autoNext, hideMedia, dictLevel]);
+  }, [settingsLoaded, rate, hideText, autoStop, trOn, autoNext, hideMedia, dictLevel]);
 
   const [practice, setPractice] = useState<"shadow" | "dictation">(() =>
     allowDictation && initialMode === "dictation" ? "dictation" : "shadow",
@@ -404,7 +394,6 @@ export default function Player({
   const phrPending = useRef<Set<string>>(new Set());
   const phrasesOf = (text: string) => phr[`${lang}|${text}`];
 
-  const [gapLeftMs, setGapLeftMs] = useState(0);
   const [lessonEnded, setLessonEnded] = useState(false);
   const [serverCompleted, setServerCompleted] = useState(false);
 
@@ -412,17 +401,6 @@ export default function Player({
   const listRef = useRef<FlatList<Segment>>(null);
   const stopAt = useRef<number | null>(null);
   const armAtRef = useRef(0);
-  const repeatLeftRef = useRef(1);
-  const gapTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const clearGap = useCallback(() => {
-    if (gapTimerRef.current) {
-      clearInterval(gapTimerRef.current);
-      gapTimerRef.current = null;
-    }
-    setGapLeftMs(0);
-  }, []);
-  useEffect(() => clearGap, [clearGap]);
 
   const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, directory: "cache" });
   const recState = useAudioRecorderState(recorder);
@@ -464,14 +442,13 @@ export default function Player({
   const dictationRequested = allowDictation && practice === "dictation";
   const dictation = dictationRequested && !dictationLocked;
   const starredOnly = !!user && starFilter && !dictation;
-  const shadowModeOn = autoStop && gapFactor > 0;
   const videoWidth = Math.round(width * (split ? 0.58 : tablet && dictation ? 0.6 : 1));
   const [kbOpen, setKbOpen] = useState(false);
   const playingRef = useRef(false);
-  const live = useRef({ dictation, autoStop, starredOnly, split, repeat, gapFactor, autoNext, rate, idx, kbOpen });
+  const live = useRef({ dictation, autoStop, starredOnly, split, autoNext, rate, idx, kbOpen });
   useEffect(() => {
     playingRef.current = playing;
-    live.current = { dictation, autoStop, starredOnly, split, repeat, gapFactor, autoNext, rate, idx, kbOpen };
+    live.current = { dictation, autoStop, starredOnly, split, autoNext, rate, idx, kbOpen };
   });
 
   const markSeen = useCallback((i: number) => {
@@ -514,12 +491,10 @@ export default function Player({
 
   const stopsAtEnd = autoStop || dictation;
   const playSegment = useCallback(
-    (i: number, stop = stopsAtEnd, keepRepeat = false) => {
+    (i: number, stop = stopsAtEnd) => {
       const s = segments[i];
       if (!s) return;
-      clearGap();
       if (i !== live.current.idx) checkLeaveDraft(live.current.idx);
-      if (!keepRepeat) repeatLeftRef.current = live.current.repeat;
       setLessonEnded(false);
       setIdx(i);
       markSeen(i);
@@ -530,16 +505,14 @@ export default function Player({
       playingRef.current = true;
       setPlaying(true);
     },
-    [segments, stopsAtEnd, markSeen, clearGap, checkLeaveDraft],
+    [segments, stopsAtEnd, markSeen, checkLeaveDraft],
   );
 
   const pause = useCallback(() => {
-    clearGap();
     playingRef.current = false;
     setPlaying(false);
-  }, [clearGap]);
+  }, []);
   const togglePlay = () => {
-    clearGap();
     if (playing) pause();
     else if (stopAt.current !== null || !stopsAtEnd) {
       markSeen(idx);
@@ -552,19 +525,7 @@ export default function Player({
   const toggleAutoStop = () => {
     const on = !autoStop;
     setAutoStop(on);
-    if (!on) repeatLeftRef.current = 1;
     stopAt.current = on && playing && current ? current.end : null;
-  };
-  const toggleShadowMode = () => {
-    if (shadowModeOn) {
-      setGapFactor(0);
-      setAutoNext(false);
-    } else {
-      setAutoStop(true);
-      if (playing && current) stopAt.current = current.end;
-      if (gapFactor === 0) setGapFactor(1.2);
-      setAutoNext(true);
-    }
   };
 
   const dictPanelY = useRef({ block: 0, panel: 0 });
@@ -612,37 +573,15 @@ export default function Player({
     stopAt.current = null;
     playingRef.current = false;
     setPlaying(false);
-    if ((live.current.autoStop || live.current.dictation) && repeatLeftRef.current > 1) {
-      repeatLeftRef.current -= 1;
-      playSegment(live.current.idx, true, true);
-      return;
-    }
     if (live.current.dictation) return;
-    const seg = segments[live.current.idx];
     const nIdx = nextIdxRef.current;
     if (nIdx === undefined && !live.current.starredOnly) setLessonEnded(true);
-    if (live.current.gapFactor > 0 && seg) {
-      const totalMs = Math.max(800, Math.round(((seg.end - seg.start) / Math.max(0.5, live.current.rate)) * live.current.gapFactor * 1000 + 300));
-      clearGap();
-      const endWall = Date.now() + totalMs;
-      setGapLeftMs(totalMs);
-      gapTimerRef.current = setInterval(() => {
-        const rem = endWall - Date.now();
-        if (rem <= 0) {
-          clearGap();
-          if (live.current.autoNext && nextIdxRef.current !== undefined) {
-            playSegment(nextIdxRef.current);
-          }
-        } else {
-          setGapLeftMs(rem);
-        }
-      }, 100);
-    } else if (live.current.autoNext && nIdx !== undefined) {
+    if (live.current.autoNext && nIdx !== undefined) {
       playSegment(nIdx);
     }
-  }, [segments, playSegment, clearGap]);
+  }, [playSegment]);
 
-  // Theo dõi thời gian & xử lý Shadowing repeat + speaking gap + autoNext
+  // Theo dõi thời gian & xử lý Shadowing autoNext
   useEffect(() => {
     if (!playing) return;
     let stopped = false;
@@ -1466,7 +1405,7 @@ export default function Player({
         <Chip icon="rectangle.dashed" on={hideMedia} label={t("player.hideMedia")} hint={t("player.hideMedia")} onPress={() => setHideMedia((v) => !v)} />
         <Chip
           icon="slider.horizontal.3"
-          on={!dictation && (hideText || repeat > 1 || gapFactor > 0 || autoNext)}
+          on={!dictation && (hideText || autoNext)}
           label={t("player.settings")}
           hint={t("player.settings")}
           onPress={() => setSettingsOpen(true)}
@@ -2104,16 +2043,6 @@ export default function Player({
         <View style={split ? { width: videoWidth, borderRightWidth: 1, borderRightColor: C.border } : { flex: 1 }}>
           {topBanner}
           {video}
-          {gapLeftMs > 0 && (
-            <View style={{ paddingHorizontal: 16, paddingVertical: 8, backgroundColor: alpha(C.coral, 0.14), borderBottomWidth: 1, borderBottomColor: C.border, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-              <Text style={{ color: C.coralText, fontSize: 13, fontWeight: "700" }}>
-                {t("player.speakingGap", { s: (gapLeftMs / 1000).toFixed(1) })}
-              </Text>
-              <Pressable onPress={clearGap}>
-                <Text style={{ color: C.muted, fontSize: 12, fontWeight: "700" }}>{t("close")}</Text>
-              </Pressable>
-            </View>
-          )}
           {resumeBanner}
           {shadowLockBanner}
           {!typing && !(dictationRequested && dictationLocked) && modeBar}
@@ -2188,7 +2117,6 @@ export default function Player({
 
               {!dictation && (
                 <SettingsSection title={t("player.secShadow")}>
-                  <SwitchRow label={t("player.shadowMode")} sub={t("player.shadowModeHint")} value={shadowModeOn} onChange={toggleShadowMode} />
                   <SwitchRow label={t("player.autoStop")} value={autoStop} onChange={toggleAutoStop} />
                   <SwitchRow
                     label={t("player.autoNext")}
@@ -2202,51 +2130,6 @@ export default function Player({
                       }
                     }}
                   />
-
-                <View style={{ gap: 8 }}>
-                  <Text style={{ color: C.muted, fontSize: 13, fontWeight: "700" }}>{t("player.repeatCount")}</Text>
-                  <View style={{ flexDirection: "row", gap: 8 }}>
-                    {REPEATS.map((r) => (
-                      <Pressable
-                        key={r}
-                        onPress={() => {
-                          setRepeat(r);
-                          if (r > 1) {
-                            setAutoStop(true);
-                            if (playing && current) stopAt.current = current.end;
-                          }
-                        }}
-                        style={{ flex: 1, paddingVertical: 10, borderRadius: R.md, alignItems: "center", backgroundColor: repeat === r ? C.accentSoft : C.card2, borderWidth: 1, borderColor: repeat === r ? C.accent : C.line }}
-                      >
-                        <Text style={{ color: repeat === r ? C.accentText : C.text, fontWeight: "700" }}>{r}×</Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                </View>
-
-                <View style={{ gap: 8 }}>
-                  <Text style={{ color: C.muted, fontSize: 13, fontWeight: "700" }}>{t("player.gapLabel")}</Text>
-                  <View style={{ flexDirection: "row", gap: 6 }}>
-                    {GAP_FACTORS.map((g) => (
-                      <Pressable
-                        key={g}
-                        onPress={() => {
-                          setGapFactor(g);
-                          if (g > 0) {
-                            setAutoStop(true);
-                            if (playing && current) stopAt.current = current.end;
-                          }
-                        }}
-                        style={{ flex: 1, paddingVertical: 10, borderRadius: R.md, alignItems: "center", backgroundColor: gapFactor === g ? C.accentSoft : C.card2, borderWidth: 1, borderColor: gapFactor === g ? C.accent : C.line }}
-                      >
-                        <Text style={{ color: gapFactor === g ? C.accentText : C.text, fontWeight: "700", fontSize: 12 }}>
-                          {g === 0 ? t("player.gapOff") : `${g}×`}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                </View>
-
                 </SettingsSection>
               )}
             </ScrollView>

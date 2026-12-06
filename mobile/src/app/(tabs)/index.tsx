@@ -750,155 +750,100 @@ export default function LessonsScreen() {
         </View>
       )}
 
-      {/* Trạng thái suất học Chính tả (tối đa 3 bài đồng thời / ≥ 90% để mở bài mới) */}
-      {activeBlockers.length > 0 &&
-        (poolFull ? (
-          <View
-            style={{
-              gap: 12,
-              padding: 14,
-              borderRadius: 16,
-              backgroundColor: C.accentSoft,
-              borderWidth: 1,
-              borderColor: alpha(C.accent, 0.4),
-            }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: alpha(C.accent, 0.16) }}>
-                <SymbolView name="lock.fill" size={11} tintColor={C.accentText} />
-                <Text style={{ color: C.accentText, fontSize: 11, fontWeight: "800" }}>
-                  {t("dict.lockBadgeFull", { count: activeBlockers.length, max: DICTATION_MAX_CONCURRENT, p: DICTATION_MIN_PERCENT })}
-                </Text>
-              </View>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: C.okSoft }}>
-                <SymbolView name="mic.fill" size={10} tintColor={C.okText} />
-                <Text style={{ color: C.okText, fontSize: 11, fontWeight: "800" }}>{t("dict.shadowFreeBadge")}</Text>
-              </View>
-            </View>
-            <Text style={{ color: C.text, fontSize: 13, lineHeight: 19 }}>
-              {t("dict.lockBody", { max: DICTATION_MAX_CONCURRENT, p: DICTATION_MIN_PERCENT, need: needLessons })}
-            </Text>
-            <View style={{ gap: 8 }}>
-              {activeBlockers.map((b, i) => {
-                const remain = remainingToUnlock(b);
-                const isClosest = closestBlocker?.lessonId === b.lessonId;
-                return (
-                  <Pressable
-                    key={b.lessonId}
-                    onPress={() => router.push(`/lesson/${b.lessonId}?mode=dictation`)}
-                    accessibilityRole="button"
-                    style={({ pressed }) => ({
-                      gap: 7,
-                      padding: 12,
-                      borderRadius: 14,
-                      backgroundColor: pressed ? C.card2 : C.card,
-                      borderWidth: 1,
-                      borderColor: isClosest ? alpha(C.accent, 0.5) : C.line,
-                    })}
-                  >
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                      <Text style={{ color: C.muted, fontSize: 11, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
-                        {t("dict.itemSlot", { i: i + 1, count: activeBlockers.length })}
-                      </Text>
-                      {!!b.level && <LevelBadge level={b.level} style={{ paddingHorizontal: 6, paddingVertical: 1 }} />}
-                      {isClosest && (
-                        <View style={{ marginLeft: "auto", paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: C.accentSoft }}>
-                          <Text style={{ color: C.accentText, fontSize: 11, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
-                            {t("dict.closestBadge", { n: remain })}
-                          </Text>
-                        </View>
-                      )}
-                    </View>
-                    <Text style={{ color: C.text, fontSize: 14, fontWeight: "700", lineHeight: 19 }} numberOfLines={2}>
-                      {b.title}
-                    </Text>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                      <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: C.card2, overflow: "hidden" }}>
-                        <View style={{ width: `${b.percent}%`, height: "100%", backgroundColor: C.accent }} />
-                        <View
-                          style={{
-                            position: "absolute",
-                            top: 0,
-                            bottom: 0,
-                            left: `${DICTATION_MIN_PERCENT}%`,
-                            width: 2,
-                            backgroundColor: alpha(C.text, 0.45),
-                          }}
-                        />
-                      </View>
-                      <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
-                        {b.percent}% / {DICTATION_MIN_PERCENT}%
-                      </Text>
-                    </View>
-                    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                      <Text style={{ flex: 1, color: C.muted, fontSize: 12, lineHeight: 17, fontVariant: ["tabular-nums"] }}>
-                        {t("dict.lockNeed", { done: b.done, total: b.total, n: remain, p: DICTATION_MIN_PERCENT, need: b.need })}
-                      </Text>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
-                        <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "800" }}>{t("dict.lockContinueItem")}</Text>
-                        <SymbolView name="chevron.right" size={11} tintColor={C.accentText} weight="semibold" />
-                      </View>
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-        ) : (
-          <View style={{ gap: 10, padding: 14, borderRadius: 16, backgroundColor: C.card, ...STICKER }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-              <SymbolView name="pencil" size={13} tintColor={C.accentText} />
-              <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "800" }}>
-                {t("dict.slotBadge", { count: activeBlockers.length, max: DICTATION_MAX_CONCURRENT })}
+      {/* Thông báo khi đã đầy 3/3 suất Chính tả (≥ 90% ở ít nhất 1 bài để mở bài mới) */}
+      {activeBlockers.length > 0 && poolFull && (
+        <View
+          style={{
+            gap: 12,
+            padding: 14,
+            borderRadius: 16,
+            backgroundColor: C.accentSoft,
+            borderWidth: 1,
+            borderColor: alpha(C.accent, 0.4),
+          }}
+        >
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: alpha(C.accent, 0.16) }}>
+              <SymbolView name="lock.fill" size={11} tintColor={C.accentText} />
+              <Text style={{ color: C.accentText, fontSize: 11, fontWeight: "800" }}>
+                {t("dict.lockBadgeFull", { count: activeBlockers.length, max: DICTATION_MAX_CONCURRENT, p: DICTATION_MIN_PERCENT })}
               </Text>
             </View>
-            <Text style={{ color: C.muted, fontSize: 12, lineHeight: 18 }}>
-              {t("dict.slotOpenHint", {
-                left: DICTATION_MAX_CONCURRENT - activeBlockers.length,
-                max: DICTATION_MAX_CONCURRENT,
-                p: DICTATION_MIN_PERCENT,
-              })}
-            </Text>
-            <View style={{ gap: 6 }}>
-              {activeBlockers.map((b, i) => {
-                const remain = remainingToUnlock(b);
-                return (
-                  <Pressable
-                    key={b.lessonId}
-                    onPress={() => router.push(`/lesson/${b.lessonId}?mode=dictation`)}
-                    accessibilityRole="button"
-                    style={({ pressed }) => ({
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 10,
-                      padding: 10,
-                      borderRadius: 12,
-                      backgroundColor: pressed ? C.card2 : C.background,
-                      borderWidth: 1,
-                      borderColor: C.line,
-                    })}
-                  >
-                    <View style={{ flex: 1, gap: 3 }}>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                        <Text style={{ color: C.accentText, fontSize: 11, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
-                          {t("dict.itemSlot", { i: i + 1, count: DICTATION_MAX_CONCURRENT })}
-                        </Text>
-                        {!!b.level && <LevelBadge level={b.level} style={{ paddingHorizontal: 6, paddingVertical: 1 }} />}
-                      </View>
-                      <Text style={{ color: C.text, fontSize: 14, fontWeight: "700" }} numberOfLines={1}>
-                        {b.title}
-                      </Text>
-                      <Text style={{ color: C.muted, fontSize: 12, fontVariant: ["tabular-nums"] }}>
-                        {b.percent}%/{DICTATION_MIN_PERCENT}% · {t("dict.lockNeed", { done: b.done, total: b.total, n: remain, p: DICTATION_MIN_PERCENT, need: b.need })}
-                      </Text>
-                    </View>
-                    <SymbolView name="chevron.right" size={13} tintColor={C.accentText} weight="semibold" />
-                  </Pressable>
-                );
-              })}
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: C.okSoft }}>
+              <SymbolView name="mic.fill" size={10} tintColor={C.okText} />
+              <Text style={{ color: C.okText, fontSize: 11, fontWeight: "800" }}>{t("dict.shadowFreeBadge")}</Text>
             </View>
           </View>
-        ))}
+          <Text style={{ color: C.text, fontSize: 13, lineHeight: 19 }}>
+            {t("dict.lockBody", { max: DICTATION_MAX_CONCURRENT, p: DICTATION_MIN_PERCENT, need: needLessons })}
+          </Text>
+          <View style={{ gap: 8 }}>
+            {activeBlockers.map((b, i) => {
+              const remain = remainingToUnlock(b);
+              const isClosest = closestBlocker?.lessonId === b.lessonId;
+              return (
+                <Pressable
+                  key={b.lessonId}
+                  onPress={() => router.push(`/lesson/${b.lessonId}?mode=dictation`)}
+                  accessibilityRole="button"
+                  style={({ pressed }) => ({
+                    gap: 7,
+                    padding: 12,
+                    borderRadius: 14,
+                    backgroundColor: pressed ? C.card2 : C.card,
+                    borderWidth: 1,
+                    borderColor: isClosest ? alpha(C.accent, 0.5) : C.line,
+                  })}
+                >
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                    <Text style={{ color: C.muted, fontSize: 11, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
+                      {t("dict.itemSlot", { i: i + 1, count: activeBlockers.length })}
+                    </Text>
+                    {!!b.level && <LevelBadge level={b.level} style={{ paddingHorizontal: 6, paddingVertical: 1 }} />}
+                    {isClosest && (
+                      <View style={{ marginLeft: "auto", paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999, backgroundColor: C.accentSoft }}>
+                        <Text style={{ color: C.accentText, fontSize: 11, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
+                          {t("dict.closestBadge", { n: remain })}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text style={{ color: C.text, fontSize: 14, fontWeight: "700", lineHeight: 19 }} numberOfLines={2}>
+                    {b.title}
+                  </Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: C.card2, overflow: "hidden" }}>
+                      <View style={{ width: `${b.percent}%`, height: "100%", backgroundColor: C.accent }} />
+                      <View
+                        style={{
+                          position: "absolute",
+                          top: 0,
+                          bottom: 0,
+                          left: `${DICTATION_MIN_PERCENT}%`,
+                          width: 2,
+                          backgroundColor: alpha(C.text, 0.45),
+                        }}
+                      />
+                    </View>
+                    <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
+                      {b.percent}% / {DICTATION_MIN_PERCENT}%
+                    </Text>
+                  </View>
+                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                    <Text style={{ flex: 1, color: C.muted, fontSize: 12, lineHeight: 17, fontVariant: ["tabular-nums"] }}>
+                      {t("dict.lockNeed", { done: b.done, total: b.total, n: remain, p: DICTATION_MIN_PERCENT, need: b.need })}
+                    </Text>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+                      <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "800" }}>{t("dict.lockContinueItem")}</Text>
+                      <SymbolView name="chevron.right" size={11} tintColor={C.accentText} weight="semibold" />
+                    </View>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      )}
 
       {/* Tiếp tục học */}
       {continuing.length > 0 && (
