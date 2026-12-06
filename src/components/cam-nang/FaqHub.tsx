@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ChevronDown, ExternalLink, Search, Sparkles } from "lucide-react";
+import { ArrowRight, ChevronDown, ExternalLink, Search } from "lucide-react";
 import type { FaqHubGroup, MergedFaqItem } from "@/lib/cam-nang-faq";
 
 export type { FaqHubGroup, MergedFaqItem };
@@ -27,11 +27,10 @@ const UI = {
     placeholder: "Tìm câu hỏi: gia hạn thẻ, mất hộ chiếu, Kindergeld, Deutschlandticket…",
     count: (n: number, filtered: boolean) => `${n} câu hỏi${filtered ? " khớp" : ""}`,
     readGuide: "Đọc bài:",
-    askAi: "Hỏi AI thêm",
     sources: "Nguồn đối chiếu",
     checked: "Kiểm tra:",
     empty: "Không tìm thấy câu hỏi phù hợp. Thử từ khoá khác hoặc",
-    askLink: "hỏi Trợ lý AI",
+    guidesLink: "xem các bài hướng dẫn",
     tierLaw: "Luật",
     tierOfficial: "Chính thức",
     tierTrusted: "Uy tín",
@@ -41,11 +40,10 @@ const UI = {
     placeholder: "Search questions: Anmeldung, residence permit, Kindergeld, tax…",
     count: (n: number, filtered: boolean) => `${n} questions${filtered ? " matched" : ""}`,
     readGuide: "Full guide:",
-    askAi: "Ask AI",
     sources: "Sources",
     checked: "Checked:",
     empty: "No matching questions found. Try another keyword or",
-    askLink: "ask the AI assistant",
+    guidesLink: "browse all guides",
     tierLaw: "Law",
     tierOfficial: "Official",
     tierTrusted: "Trusted",
@@ -55,11 +53,10 @@ const UI = {
     placeholder: "Fragen suchen: Anmeldung, Aufenthaltstitel, Kindergeld, Steuer…",
     count: (n: number, filtered: boolean) => `${n} Fragen${filtered ? " gefunden" : ""}`,
     readGuide: "Anleitung:",
-    askAi: "KI fragen",
     sources: "Quellen",
     checked: "Geprüft:",
     empty: "Keine passenden Fragen gefunden. Versuchen Sie andere Begriffe oder",
-    askLink: "fragen Sie die KI",
+    guidesLink: "alle Anleitungen ansehen",
     tierLaw: "Gesetz",
     tierOfficial: "Offiziell",
     tierTrusted: "Vertrauenswürdig",
@@ -279,14 +276,6 @@ export default function FaqHub({ groups }: { groups: FaqHubGroup[] }) {
                       >
                         {ui.readGuide} {it.articleTitle} <ArrowRight className="size-3.5" aria-hidden />
                       </Link>
-                      <Link
-                        href={`/cam-nang/tro-ly?tab=hoi-dap&q=${encodeURIComponent(qText)}`}
-                        rel="nofollow"
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-accent-text hover:underline"
-                      >
-                        <Sparkles className="size-3.5" aria-hidden />
-                        {ui.askAi}
-                      </Link>
                     </div>
                   </div>
                 </details>
@@ -299,8 +288,8 @@ export default function FaqHub({ groups }: { groups: FaqHubGroup[] }) {
       {total === 0 && (
         <p className="card p-5 text-sm text-muted">
           {ui.empty}{" "}
-          <Link href="/cam-nang/tro-ly?tab=hoi-dap" rel="nofollow" className="font-semibold text-link hover:underline">
-            {ui.askLink}
+          <Link href="/cam-nang" className="font-semibold text-link hover:underline">
+            {ui.guidesLink}
           </Link>
           .
         </p>

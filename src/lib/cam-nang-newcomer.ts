@@ -53,10 +53,8 @@ export const NEWCOMER_UI: Record<
     legalBasis: string;
     readGuide: string;
     openTemplate: string;
-    askAi: string;
     remindersHeading: string;
     sourcesHeading: string;
-    askAiCta: string;
     disclaimer: string;
     tierLaw: string;
     tierOfficial: string;
@@ -76,10 +74,8 @@ export const NEWCOMER_UI: Record<
     legalBasis: "Cơ sở pháp lý:",
     readGuide: "Xem hướng dẫn",
     openTemplate: "Mẫu đơn / tờ khai",
-    askAi: "Hỏi AI",
     remindersHeading: "Cần nhớ",
     sourcesHeading: `Nguồn đối chiếu · Stand ${NEWCOMER_LAST_CHECKED}`,
-    askAiCta: "Hỏi AI về trường hợp của bạn",
     disclaimer: "Thông tin chung, không phải tư vấn pháp lý cho trường hợp riêng. Quy định cụ thể có thể khác nhau giữa các thành phố.",
     tierLaw: "Luật",
     tierOfficial: "Chính thức",
@@ -98,10 +94,8 @@ export const NEWCOMER_UI: Record<
     legalBasis: "Legal basis:",
     readGuide: "Read the guide",
     openTemplate: "Form / letter template",
-    askAi: "Ask AI",
     remindersHeading: "Keep in mind",
     sourcesHeading: `Sources · Stand ${NEWCOMER_LAST_CHECKED}`,
-    askAiCta: "Ask AI about your situation",
     disclaimer: "General information, not legal advice for your individual case. Exact rules can differ between cities.",
     tierLaw: "Law",
     tierOfficial: "Official",
@@ -120,10 +114,8 @@ export const NEWCOMER_UI: Record<
     legalBasis: "Rechtsgrundlage:",
     readGuide: "Zur Anleitung",
     openTemplate: "Formular / Musterbrief",
-    askAi: "KI fragen",
     remindersHeading: "Wichtig zu wissen",
     sourcesHeading: `Quellen · Stand ${NEWCOMER_LAST_CHECKED}`,
-    askAiCta: "KI zu Ihrer Situation fragen",
     disclaimer: "Allgemeine Informationen, keine Rechtsberatung im Einzelfall. Die Regeln können je nach Stadt abweichen.",
     tierLaw: "Gesetz",
     tierOfficial: "Offiziell",
@@ -577,16 +569,16 @@ export const NEWCOMER_REMINDERS: NewcomerReminder[] = [
   {
     id: "mailbox-deadlines",
     text: {
-      vi: "Mở hộp thư thường xuyên. Thư của Ausländerbehörde, Finanzamt hay Krankenkasse thường có hạn chót (Frist): quét thư để không lỡ hạn.",
-      en: "Check your mailbox often. Letters from the Ausländerbehörde, Finanzamt or Krankenkasse often have a deadline (Frist): scan them so you do not miss it.",
-      de: "Schauen Sie oft in den Briefkasten. Briefe von Ausländerbehörde, Finanzamt oder Krankenkasse haben oft eine Frist: Scannen Sie sie, damit Sie keine verpassen.",
+      vi: "Mở hộp thư thường xuyên. Thư của Ausländerbehörde, Finanzamt hay Krankenkasse thường có hạn chót (Frist): ghi lại hạn ngay để không bị trễ.",
+      en: "Check your mailbox often. Letters from the Ausländerbehörde, Finanzamt or Krankenkasse often have a deadline (Frist): note it down so you do not miss it.",
+      de: "Schauen Sie oft in den Briefkasten. Briefe von Ausländerbehörde, Finanzamt oder Krankenkasse haben oft eine Frist: Notieren Sie diese, damit Sie keine verpassen.",
     },
     laws: [],
-    href: "/cam-nang/tro-ly",
+    href: "/cam-nang/fristen-uebersicht",
     actionLabel: {
-      vi: "Quét thư với Trợ lý AI",
-      en: "Scan a letter with AI",
-      de: "Brief mit KI scannen",
+      vi: "Xem bảng tổng hợp các thời hạn quan trọng",
+      en: "View all key deadlines in Germany",
+      de: "Übersicht wichtiger Fristen ansehen",
     },
   },
   {

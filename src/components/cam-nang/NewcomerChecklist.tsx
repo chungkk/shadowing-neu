@@ -11,7 +11,6 @@ import {
   FileText,
   RotateCcw,
   Scale,
-  Sparkles,
 } from "lucide-react";
 import {
   NEWCOMER_PHASES,
@@ -274,15 +273,6 @@ export default function NewcomerChecklist() {
                               <span>{task.templateLabel[lang]}</span>
                             </Link>
                           )}
-
-                          <Link
-                            href={`/cam-nang/tro-ly?tab=hoi-dap&q=${encodeURIComponent(task.aiQuestion[lang])}`}
-                            rel="nofollow"
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-accent/25 bg-accent-soft/60 px-3 py-1.5 text-xs font-semibold text-accent-text hover:bg-accent-soft"
-                          >
-                            <Sparkles className="size-3.5 shrink-0" aria-hidden />
-                            <span>{ui.askAi}</span>
-                          </Link>
                         </div>
                       </div>
                     </div>
@@ -342,16 +332,8 @@ export default function NewcomerChecklist() {
           ))}
         </ul>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+        <div className="border-t border-line pt-4">
           <p className="text-xs leading-relaxed text-muted">{ui.disclaimer}</p>
-          <Link
-            href="/cam-nang/tro-ly?tab=hoi-dap"
-            rel="nofollow"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-accent px-3.5 py-2 text-xs font-bold text-white hover:opacity-95"
-          >
-            <Sparkles className="size-3.5" aria-hidden />
-            {ui.askAiCta}
-          </Link>
         </div>
       </section>
 

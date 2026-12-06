@@ -64,7 +64,7 @@ export default function CamNangNewcomerPage() {
         sec="de"
         icon={ListChecks}
         title="Việc cần làm khi mới đến Đức"
-        sub="Xếp theo thứ tự nên làm từ 2 tuần đầu tới hết năm đầu tiên. Đánh dấu từng việc khi xong — mỗi mục đều có điều luật gốc, bài hướng dẫn chi tiết và nút hỏi Trợ lý AI."
+        sub="Xếp theo thứ tự nên làm từ 2 tuần đầu tới hết năm đầu tiên. Đánh dấu từng việc khi xong — mỗi mục đều có điều luật gốc và bài hướng dẫn chi tiết."
         meta={
           <>
             <span className="badge border border-line bg-sidebar font-semibold text-foreground tabular-nums">

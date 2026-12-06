@@ -85,8 +85,6 @@ export const MAU_THU_UI: Record<
     tierLaw: string;
     tierOfficial: string;
     tierTrusted: string;
-    quickScan: string;
-    quickWrite: string;
     quickTemplates: string;
   }
 > = {
@@ -140,8 +138,6 @@ export const MAU_THU_UI: Record<
     tierLaw: "LUẬT",
     tierOfficial: "CHÍNH THỨC",
     tierTrusted: "UY TÍN",
-    quickScan: "Quét thư AI",
-    quickWrite: "Viết với AI",
     quickTemplates: "Mẫu thư & tờ khai",
   },
   en: {
@@ -194,8 +190,6 @@ export const MAU_THU_UI: Record<
     tierLaw: "LAW",
     tierOfficial: "OFFICIAL",
     tierTrusted: "TRUSTED",
-    quickScan: "Scan letter (AI)",
-    quickWrite: "Write with AI",
     quickTemplates: "Templates & forms",
   },
   de: {
@@ -248,8 +242,6 @@ export const MAU_THU_UI: Record<
     tierLaw: "GESETZ",
     tierOfficial: "OFFIZIELL",
     tierTrusted: "SERIÖS",
-    quickScan: "Brief scannen (KI)",
-    quickWrite: "Mit KI schreiben",
     quickTemplates: "Vorlagen & Formulare",
   },
 };

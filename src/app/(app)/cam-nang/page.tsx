@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Car, Compass, FileText, GraduationCap, Landmark, Languages, ListChecks, Scale, Sparkles } from "lucide-react";
+import { ArrowRight, Car, Compass, FileText, GraduationCap, Landmark, Languages, ListChecks, Scale } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import CamNangSubnav from "@/components/cam-nang/CamNangSubnav";
 import GuideCatalog from "@/components/cam-nang/GuideCatalog";
@@ -90,8 +90,8 @@ export default function CamNangIndexPage() {
         <CamNangSubnav active="guides" guideCount={articles.length} templateCount={MAU_THU_COUNT} />
       </PageHeader>
 
-      {/* 3 lối vào nhanh: Lộ trình mới đến · Quét/viết thư AI · Mẫu thư DIN 5008 */}
-      <section aria-label="Công cụ & lộ trình nhanh" className="grid gap-3 sm:grid-cols-3">
+      {/* 2 lối vào nhanh: Lộ trình mới đến · Mẫu thư DIN 5008 */}
+      <section aria-label="Công cụ & lộ trình nhanh" className="grid gap-3 sm:grid-cols-2">
         <Link href="/cam-nang/moi-den" className="group card card-link flex flex-col gap-2.5 p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="icon-bubble tint-ok size-10 shrink-0">
@@ -102,19 +102,6 @@ export default function CamNangIndexPage() {
           <span className="text-sm font-bold text-foreground group-hover:text-accent-text">Mới sang Đức</span>
           <span className="text-xs leading-relaxed text-muted">
             Checklist 14 bước theo thứ tự từ 2 tuần đầu đến hết năm đầu tiên.
-          </span>
-        </Link>
-
-        <Link href="/cam-nang/tro-ly" className="group card card-link flex flex-col gap-2.5 p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="icon-bubble tint-accent size-10 shrink-0">
-              <Sparkles className="size-5" aria-hidden />
-            </span>
-            <ArrowRight className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent-text motion-reduce:transition-none" aria-hidden />
-          </div>
-          <span className="text-sm font-bold text-foreground group-hover:text-accent-text">Trợ lý giấy tờ AI</span>
-          <span className="text-xs leading-relaxed text-muted">
-            Chụp ảnh hoặc dán thư cơ quan Đức để dịch, bắt hạn chót &amp; soạn thư.
           </span>
         </Link>
 

@@ -46,7 +46,7 @@ function grammarRoute(request: NextRequest): NextResponse | null {
 }
 
 /** Trang công cụ cố định dưới /cam-nang (không phải bài viết) */
-const CAM_NANG_TOOL_PAGES = new Set(["moi-den", "mau-thu", "hoi-dap", "cap-nhat", "nhac-han", "tro-ly"]);
+const CAM_NANG_TOOL_PAGES = new Set(["moi-den", "mau-thu", "hoi-dap", "cap-nhat"]);
 
 /** /cam-nang/<slug lạ>, /cam-nang/chu-de/<nhóm lạ> hoặc /cam-nang/mau-thu/<slug lạ> → 404 thật */
 function camNangRoute(request: NextRequest): NextResponse | null {
@@ -55,8 +55,8 @@ function camNangRoute(request: NextRequest): NextResponse | null {
   if (parts.length === 1 && (CAM_NANG_TOOL_PAGES.has(parts[0]) || listCamNangSlugs().has(parts[0]) || parts[0].startsWith("opengraph-image"))) return null;
   if (parts.length === 2 && parts[0] === "chu-de" && isCamNangCategory(parts[1])) return null;
   if (parts.length === 2 && parts[0] === "mau-thu" && isLetterTemplateSlug(parts[1])) return null;
-  // Danh bạ đã bỏ (12/2026): mọi đường dẫn cũ /cam-nang/danh-ba/** → 301 về Cẩm nang để link & index cũ không gãy
-  if (parts[0] === "danh-ba") return NextResponse.redirect(new URL("/cam-nang", request.url), 301);
+  // Danh bạ, Trợ lý AI & Nhắc hạn đã bỏ (12/2026): đường dẫn cũ → 301 về Cẩm nang để link & index cũ không gãy
+  if (parts[0] === "danh-ba" || parts[0] === "tro-ly" || parts[0] === "nhac-han") return NextResponse.redirect(new URL("/cam-nang", request.url), 301);
   return notFound(request);
 }
 

@@ -4,7 +4,6 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  BellRing,
   BookOpen,
   ChevronDown,
   Compass,
@@ -13,7 +12,6 @@ import {
   ListChecks,
   LogOut,
   Megaphone,
-  Sparkles,
 } from "lucide-react";
 import {
   ChristmasAdminIcon as ShieldCheck,
@@ -82,20 +80,12 @@ const LID_SUBMENU_GROUPS: SubmenuGroup[] = [
 ];
 const GUIDE_SUBMENU_GROUPS: SubmenuGroup[] = [
   {
-    label: "Tra cứu & lộ trình",
     items: [
       { href: "/cam-nang", label: "Hướng dẫn", desc: "Bài thủ tục tại Đức đối chiếu điều luật gốc", icon: BookOpen },
       { href: "/cam-nang/moi-den", label: "Mới sang Đức", desc: "Checklist 14 thủ tục theo thứ tự năm đầu", icon: ListChecks },
       { href: "/cam-nang/hoi-dap", label: "Hỏi đáp", desc: "Giải đáp tình huống cư trú, thuế & lao động", icon: HelpCircle },
       { href: "/cam-nang/cap-nhat", label: "Cập nhật luật", desc: "Thay đổi quy định & mức mới 2025–2027", icon: Megaphone },
-    ],
-  },
-  {
-    label: "Công cụ giấy tờ",
-    items: [
       { href: "/cam-nang/mau-thu", label: "Mẫu thư & tờ khai", desc: "Mẫu thư DIN 5008, CV & hướng dẫn điền đơn", icon: FileText },
-      { href: "/cam-nang/tro-ly", label: "Trợ lý AI", desc: "Quét ảnh, dịch thư cơ quan & soạn hồi đáp", icon: Sparkles },
-      { href: "/cam-nang/nhac-han", label: "Nhắc hạn", desc: "Theo dõi hạn thẻ cư trú, hộ chiếu & hợp đồng", icon: BellRing },
     ],
   },
 ];
@@ -104,8 +94,6 @@ const GUIDE_SUB_ROUTES = [
   "/cam-nang/hoi-dap",
   "/cam-nang/cap-nhat",
   "/cam-nang/mau-thu",
-  "/cam-nang/tro-ly",
-  "/cam-nang/nhac-han",
 ] as const;
 const REVIEW: Item = { href: "/vocab/notebook", label: "Ôn tập", icon: Layers };
 /** Thanh dưới (mobile) chỉ giữ 3 trụ chính; Ôn tập/Ngữ pháp/Cẩm nang/Thuyết minh vẫn mở được từ trang khác */

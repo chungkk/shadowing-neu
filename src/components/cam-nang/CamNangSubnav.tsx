@@ -1,12 +1,10 @@
 import Link from "next/link";
 import {
-  BellRing,
   BookOpen,
   FileText,
   HelpCircle,
   ListChecks,
   Megaphone,
-  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 import { listCamNangSummaries } from "@/lib/cam-nang";
@@ -17,9 +15,7 @@ export type CamNangSection =
   | "newcomer"
   | "faq"
   | "updates"
-  | "templates"
-  | "assistant"
-  | "reminders";
+  | "templates";
 
 type TabDef = { id: CamNangSection; href: string; label: string; Icon: LucideIcon };
 
@@ -34,8 +30,6 @@ const KNOWLEDGE_TABS: TabDef[] = [
 /** Cụm 2 — Công cụ xử lý giấy tờ & Dịch vụ kết nối */
 const TOOL_TABS: TabDef[] = [
   { id: "templates", href: "/cam-nang/mau-thu", label: "Mẫu thư & tờ khai", Icon: FileText },
-  { id: "assistant", href: "/cam-nang/tro-ly", label: "Trợ lý AI", Icon: Sparkles },
-  { id: "reminders", href: "/cam-nang/nhac-han", label: "Nhắc hạn", Icon: BellRing },
 ];
 
 export default function CamNangSubnav({

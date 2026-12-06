@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, ClipboardList, FileSearch, FileText, Mail, PenLine, PenTool, Search, X } from "lucide-react";
+import { ArrowRight, ClipboardList, FileText, Mail, PenTool, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import type { LetterTemplateMeta, MauThuCategory, MauThuCategoryId, MauThuFormat } from "@/lib/mau-thu";
 import { MAU_THU_UI, setMauThuLang, useMauThuLang, type MauThuUiLang } from "@/lib/mau-thu/ui-lang";
@@ -93,21 +93,13 @@ export default function LetterCatalog({
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Thanh chuyển nhanh 3 công cụ Thư từ (Quét thư · Mẫu thư · Viết với AI) + nút ngôn ngữ VI/EN/DE */}
+      {/* Số lượng mẫu thư & tờ khai + nút ngôn ngữ VI/EN/DE */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <Link href="/cam-nang/tro-ly?tab=quet-thu" className="chip hit-44 text-xs">
-            <FileSearch className="size-3.5 text-accent-text" aria-hidden />
-            {ui.quickScan}
-          </Link>
           <span className="chip hit-44 text-xs" aria-current="page" data-active="true">
             <FileText className="size-3.5 text-accent-text" aria-hidden />
             {ui.quickTemplates} ({templates.length})
           </span>
-          <Link href="/cam-nang/tro-ly?tab=viet-thu" className="chip hit-44 text-xs">
-            <PenLine className="size-3.5 text-accent-text" aria-hidden />
-            {ui.quickWrite}
-          </Link>
         </div>
 
         <div role="group" aria-label={ui.langLabel} className="inline-flex items-center gap-1 rounded-lg border border-line bg-sidebar p-1">
