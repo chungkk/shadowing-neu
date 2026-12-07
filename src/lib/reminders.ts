@@ -3,7 +3,7 @@ import { deckLearnedAt, dueCount, hasLearned, quizProgress, streakInfo } from ".
 import { deckLearned, getDeck, listDecks } from "./decks";
 import { classFor, isClassId, learnTree, type ClassId } from "./laixe";
 import { generalIds, getSet, getState, listSets, stateFor, stateIds, type State } from "./lid";
-import { percent, unfinished } from "./progress";
+import { lessonDictTotal, percent, unfinished } from "./progress";
 import { summarize, type QuizStat } from "./quiz/types";
 
 /**
@@ -127,9 +127,10 @@ function deutsch(userId: number, tz: number, now: number, de: boolean): Reminder
       quiet: true,
     });
 
-  for (const { p, href, title } of unfinished(userId, LESSONS)) {
+  for (const { p, href, title, lesson } of unfinished(userId, LESSONS)) {
     if (now - p.updatedAt >= STALE) break; // mới nhất trước → các bài sau còn cũ hơn
     const dict = Object.keys(p.dictDone).length;
+    const dictTotal = lessonDictTotal(lesson) ?? p.total;
     out.push({
       id: `de:lesson:${p.source}`,
       section: "de",
@@ -138,13 +139,13 @@ function deutsch(userId: number, tz: number, now: number, de: boolean): Reminder
       title,
       detail: de
         ? p.mode === "dictation" && dict
-          ? `Diktat läuft · ${dict}/${p.total} Sätze`
+          ? `Diktat läuft · ${Math.min(dict, dictTotal)}/${dictTotal} Sätze`
           : `Bei Satz ${p.idx + 1}/${p.total}`
         : p.mode === "dictation" && dict
-          ? `Đang chép chính tả · ${dict}/${p.total} câu`
+          ? `Đang chép chính tả · ${Math.min(dict, dictTotal)}/${dictTotal} câu`
           : `Đang ở câu ${p.idx + 1}/${p.total}`,
       href,
-      percent: percent(p),
+      percent: percent(p, lessonDictTotal(lesson)),
       at: p.updatedAt,
     });
   }

@@ -180,7 +180,8 @@ const HEADER_ITEMS = [ITEMS[1], ITEMS[2], ITEMS[3], GUIDE_ITEM, ITEMS[4]];
 
 export function HeaderNav({ due = 0 }: { due?: number }) {
   const current = useCurrent([...ITEMS, GUIDE_ITEM, REVIEW, ...USER_ITEMS]);
-  return <HeaderNavFrame current={current} interactive due={due} />;
+  // Sổ từ / Ôn tập là trang con của tab Tiếng Đức (nằm trong menu xổ của nó) → sáng tab Tiếng Đức
+  return <HeaderNavFrame current={current === REVIEW.href ? "/tieng-duc" : current} interactive due={due} />;
 }
 
 export function DeutschOnly({ children }: { children: ReactNode }) {

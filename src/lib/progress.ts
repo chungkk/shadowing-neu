@@ -11,7 +11,9 @@ import {
   pickClosestBlocker,
   type DictationBlocker,
 } from "./lesson-lock";
+import { hasWords } from "./dictation";
 import { lessonPath } from "./slug";
+import { mergeIntoSentences } from "./subtitles";
 
 /** Bài học dở quá 30 ngày không tương tác sẽ ẩn khỏi "Tiếp tục học" (đồng bộ với chuông nhắc nhở) */
 export const STALE_PROGRESS_MS = 30 * 86_400_000;
@@ -24,10 +26,19 @@ export const doneCount = (p: Progress) =>
  * % đã học: số câu đã nghe hoặc đã làm chính tả, lấy cái nhiều hơn (giống app).
  * Làm tròn xuống (199/200 câu chưa là "xong"); đã học ít nhất 1 câu thì tối thiểu 1%
  */
-export const percent = (p: Progress) => {
+export const percent = (p: Progress, dictTotal?: number) => {
   const done = doneCount(p);
-  return done ? Math.max(1, Math.floor((done * 100) / p.total)) : 0;
+  const base = done ? Math.max(1, Math.floor((done * 100) / p.total)) : 0;
+  // p.total = mọi câu của video (kể cả câu chỉ có ♪ / [Musik]) — phần Chính tả phải chia cho số câu chép được,
+  // không thì chép hết 95/95 câu vẫn chỉ 95% và bài kẹt mãi ở "Tiếp tục học"
+  if (!dictTotal || dictTotal <= 0) return base;
+  const dict = Math.min(dictTotal, Object.keys(p.dictDone).length);
+  return Math.max(base, dict ? Math.max(1, Math.floor((dict * 100) / dictTotal)) : 0);
 };
+
+/** Số câu chép được Chính tả của bài (bỏ câu chỉ có ký hiệu); undefined khi bài không bật Chính tả */
+export const lessonDictTotal = (lesson: { dictation?: boolean; dictSentenceCount?: number } | undefined) =>
+  lesson?.dictation ? lesson.dictSentenceCount : undefined;
 
 /**
  * Chế độ đang học thực tế: chỉ coi là Chính tả khi đã chép xong hoặc đang gõ dở ít nhất 1 câu
@@ -42,18 +53,22 @@ export const activeMode = (p: Progress): Progress["mode"] =>
 export function unfinished(userId: number, limit = 4) {
   const now = Date.now();
   const lessons = new Map([...lessonsFor(userId), ...listOwnLessons(userId)].map((l) => [String(l.id), l]));
+  const lessonOf = (p: Progress) => {
+    const [, kind, id] = p.source.split("/");
+    return kind === "lesson" ? lessons.get(id) : undefined;
+  };
   return listProgress(userId)
     // Trang /watch (video tự dán) đã bỏ → không hiện tiến độ cũ của nó; bỏ các bài đã reset về 0% hoặc bỏ dở quá 30 ngày
     .filter(
       (p) =>
         !p.source.startsWith("/watch/") &&
         (doneCount(p) > 0 || Object.keys(p.dictDrafts).length > 0) &&
-        percent(p) < 100 &&
+        percent(p, lessonDictTotal(lessonOf(p))) < 100 &&
         (!p.updatedAt || now - p.updatedAt < STALE_PROGRESS_MS),
     )
     .map((p) => {
       const [, kind, id] = p.source.split("/");
-      const lesson = kind === "lesson" ? lessons.get(id) : undefined;
+      const lesson = lessonOf(p);
       // Bài đã bị xoá / chuyển về nháp → bỏ qua
       return {
         p,
@@ -85,7 +100,7 @@ export function getDictationBlockers(userId: number): DictationBlocker[] {
     if (kind !== "lesson") continue;
     const lesson = lessons.get(id);
     // Bỏ không quá DICTATION_IDLE_DAYS ngày = tạm gác, không chiếm suất
-    if (!lesson || p.completed > 0 || isIdleDictation(p.updatedAt, now)) continue;
+    if (!lesson || p.completed > 0 || isIdleDictation(p.dictAt, now)) continue;
     const total = lesson.dictSentenceCount ?? lesson.sentenceCount ?? p.total;
     if (total <= 0) continue;
     const done = Math.min(total, Object.keys(p.dictDone).length);
@@ -126,8 +141,14 @@ export function isDictationLockedFor(
   const lesson = getLesson(lessonId);
   if (!lesson?.dictation || lesson.ownerId) return false;
   if (blockers.some((b) => b.lessonId === lessonId)) return false;
-  if (prev && (prev.completed > 0 || hasStartedDictation(Object.keys(prev.dictDone).length, Object.keys(prev.dictDrafts).length))) {
-    return false;
+  if (prev && prev.completed > 0) return false;
+  if (prev && hasStartedDictation(Object.keys(prev.dictDone).length, Object.keys(prev.dictDrafts).length)) {
+    // Đã bắt đầu mà không nằm trong 3 suất: hoặc đã ≥ 90% (mở), hoặc đang tạm gác quá 7 ngày —
+    // học tiếp bài tạm gác = chiếm thêm suất → khoá như client (isDictationUnlocked)
+    if (!isIdleDictation(prev.dictAt)) return false;
+    const total = mergeIntoSentences(lesson.segments).filter((x) => hasWords(x.text)).length;
+    const done = Math.min(total, Object.keys(prev.dictDone).length);
+    return total > 0 && calcDictationPercent(done, total) < DICTATION_MIN_PERCENT;
   }
   return true;
 }

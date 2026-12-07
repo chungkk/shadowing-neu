@@ -7,6 +7,6 @@ export function GET() {
     eyebrow: "Tiếng Đức · Lái xe · Leben in Deutschland",
     title: "Học tiếng Đức cho người Việt",
     subtitle: "Video thật, lý thuyết lái xe và Leben in Deutschland có bản dịch tiếng Việt. Miễn phí.",
-    accent: "#e5484d",
+    accent: "#15803d",
   });
 }

@@ -310,7 +310,8 @@ export async function sendEmailChangeCode(user: User, input: { email: string; pa
   const wait = resendWait(key);
   if (wait > 0) return `Chờ ${wait} giây rồi gửi lại mã`;
   if (!(await mailQuota(key))) return TOO_MANY;
-  return issueCode(key, checked.email, "change", user.lang, user.name);
+  // Không chèn tên: địa chỉ mới chưa xác minh, tên do người dùng tự đặt → tránh dùng mail hệ thống gửi chữ tuỳ ý tới người lạ
+  return issueCode(key, checked.email, "change", user.lang);
 }
 
 /** Nhập đúng mã → đổi email và báo cho địa chỉ cũ. Trả về lỗi hoặc null */

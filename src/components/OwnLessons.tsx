@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { listOwnLessons, listProgress } from "@/lib/db";
-import { percent } from "@/lib/progress";
+import { lessonDictTotal, percent } from "@/lib/progress";
 import { lessonPath } from "@/lib/slug";
 import { SectionHeader } from "./LessonGrid";
 
@@ -15,7 +15,7 @@ export default function OwnLessons({ userId }: { userId: number }) {
       <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
         {lessons.map((l) => {
           const p = progress.get(`/lesson/${l.id}`);
-          const n = p ? percent(p) : 0;
+          const n = p ? percent(p, lessonDictTotal(l)) : 0;
           return (
             <Link key={l.id} href={lessonPath(l.slug)} className="group card card-link flex flex-col overflow-hidden p-0">
               <div className="relative aspect-video overflow-hidden bg-card-2">

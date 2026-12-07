@@ -45,7 +45,10 @@ export async function updatePassword(_: FormResult, formData: FormData): Promise
   const next = String(formData.get("next") ?? "");
   if (next !== String(formData.get("confirm") ?? "")) return { error: "Mật khẩu nhập lại không khớp" };
   const error = await changePassword(user, current, next);
-  return error ? { error } : { ok: "Đã đổi mật khẩu. Các thiết bị khác đã bị đăng xuất." };
+  if (error) return { error };
+  // Tài khoản Google / Apple vừa đặt mật khẩu lần đầu → hasPassword trên /settings phải đổi ngay (form đổi email / xoá tài khoản cần ô mật khẩu hiện tại)
+  refresh();
+  return { ok: "Đã đổi mật khẩu. Các thiết bị khác đã bị đăng xuất." };
 }
 
 /** Đăng xuất mọi thiết bị khác (máy đang dùng vẫn đăng nhập) */

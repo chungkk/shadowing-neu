@@ -3,7 +3,7 @@ import { lessonsFor } from "./access";
 import type { User } from "./auth";
 import { listChannels, listProgress, type LessonSummary } from "./db";
 import { calcDictationPercent, hasStartedDictation } from "./lesson-lock";
-import { percent } from "./progress";
+import { lessonDictTotal, percent } from "./progress";
 
 const NEW_MS = 3 * 86_400_000;
 
@@ -30,7 +30,7 @@ export function lessonGridItems(user: User | null, filter?: (l: LessonSummary) =
         dictSentences,
         duration: l.duration ?? 0,
         dictation: l.dictation,
-        percent: p ? percent(p) : 0,
+        percent: p ? percent(p, lessonDictTotal(l)) : 0,
         dictPercent: p ? calcDictationPercent(dictDoneCount, dictSentences) : 0,
         dictStarted: p ? hasStartedDictation(dictDoneCount, Object.keys(p.dictDrafts).length) : false,
         completed: p?.completed ?? 0,

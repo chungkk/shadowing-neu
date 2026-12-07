@@ -1,8 +1,9 @@
-import { activeMode, doneCount, getDictationBlockers, percent, unfinished } from "@/lib/progress";
+import { activeMode, doneCount, getDictationBlockers, lessonDictTotal, percent, unfinished } from "@/lib/progress";
 import {
   DICTATION_MIN_PERCENT,
   calcDictationPercent,
   hasStartedDictation,
+  isIdleDictation,
   minDictationSentences,
 } from "@/lib/lesson-lock";
 import ContinueLearningCards, { type ContinueItem } from "./ContinueLearningCards";
@@ -24,6 +25,7 @@ function loadContinueItems(userId: number): { items: ContinueItem[]; activeDictC
       !lesson.ownerId &&
       p.completed === 0 &&
       dictStarted &&
+      !isIdleDictation(p.dictAt, renderedAt) && // tạm gác > 7 ngày: đã nhả suất (như server) → không khoá, vẫn cho bỏ khỏi danh sách
       dictTotal > 0 &&
       dictPct < DICTATION_MIN_PERCENT;
     const dictNeedMore = dictBlocking ? Math.max(1, minDictationSentences(dictTotal) - dictDoneCount) : 0;
@@ -38,7 +40,7 @@ function loadContinueItems(userId: number): { items: ContinueItem[]; activeDictC
       completedRounds: p.completed,
       done: isDict ? dictDoneCount : doneCount(p),
       total: isDict ? dictTotal : p.total,
-      percent: isDict ? dictPct : percent(p),
+      percent: isDict ? dictPct : percent(p, lessonDictTotal(lesson)),
       sentence: Math.min(p.total, Math.max(1, p.idx + 1)),
       updatedAt: p.updatedAt,
       dictBlocking,

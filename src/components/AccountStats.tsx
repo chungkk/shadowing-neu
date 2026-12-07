@@ -42,16 +42,18 @@ export default function AccountStats({ stats }: { stats: AccountStatsData }) {
   const [points, setPoints] = useState(stats.points);
   const [today, setToday] = useState<number | null>(null);
   const [streak, setStreak] = useState<number | null>(null);
+  const [studiedToday, setStudiedToday] = useState(false);
   const [activity, setActivity] = useState<Activity | null>(null);
 
   useEffect(() => {
     let alive = true;
-    clientApi<{ points: { total: number; today: number }; streak: number; activity: Activity }>(`/stats?tz=${new Date().getTimezoneOffset()}`)
+    clientApi<{ points: { total: number; today: number }; streak: number; studiedToday: boolean; activity: Activity }>(`/stats?tz=${new Date().getTimezoneOffset()}`)
       .then((r) => {
         if (!alive) return;
         setPoints(r.points.total);
         setToday(r.points.today);
         setStreak(r.streak);
+        setStudiedToday(!!r.studiedToday);
         setActivity(r.activity);
       })
       .catch(() => {});
@@ -88,11 +90,12 @@ export default function AccountStats({ stats }: { stats: AccountStatsData }) {
           </div>
         </div>
 
-        <div className={`progress-streak ${streak ? "is-on" : ""}`}>
+        {/* Như 🔥 trên header: chỉ sáng khi hôm nay đã học — chưa học thì mờ, nhắc giữ chuỗi */}
+        <div className={`progress-streak ${streak && studiedToday ? "is-on" : ""}`}>
           <Flame className="size-5 shrink-0" aria-hidden />
           <span className="flex flex-col">
             <span className="text-lg leading-tight font-extrabold tabular-nums">{streak === null ? "–" : `${fmt(streak)} ngày`}</span>
-            <span className="text-xs font-medium">chuỗi ngày học</span>
+            <span className="text-xs font-medium">{streak && !studiedToday ? "học hôm nay để giữ chuỗi" : "chuỗi ngày học"}</span>
           </span>
         </div>
       </div>

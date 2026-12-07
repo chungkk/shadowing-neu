@@ -364,7 +364,7 @@ export default function DictationPanel({
               } else if (e.key === "Backspace" && !slots[activeSlot] && activeSlot > 0) {
                 // Ô trống → lùi về ô chưa xong gần nhất phía trước; bỏ qua ô đã gõ đúng / đã xem / hiện sẵn (xoá quá tay không làm hỏng từ đúng)
                 e.preventDefault();
-                for (let k = activeSlot - 1; k >= 1; k--) {
+                for (let k = activeSlot - 1; k >= 0; k--) {
                   if (isOpenWord(result.words[k])) {
                     setActive(k);
                     break;

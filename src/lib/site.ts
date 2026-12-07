@@ -5,7 +5,7 @@ export const SITE_URL = process.env.SITE_URL || "https://hallovn.de";
 export const ADSENSE_CLIENT = "ca-pub-5590145594898560";
 
 /** Ứng dụng HalloVN chính thức trên Apple App Store */
-export const APP_STORE_URL = "https://apps.apple.com/us/app/hallovn-vi%E1%BB%87t-%C4%91%E1%BB%A9c/id6840437226";
+export const APP_STORE_URL = "https://apps.apple.com/de/app/hallovn-vi%E1%BB%87t-%C4%91%E1%BB%A9c/id6840437226";
 
 /** Tiện ích mở rộng HalloVN chính thức trên Chrome Web Store */
 export const CHROME_EXTENSION_URL =

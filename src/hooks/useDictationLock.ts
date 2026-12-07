@@ -2,7 +2,6 @@
 
 import { useMemo, useSyncExternalStore } from "react";
 import {
-  computeGuestDictationBlockers,
   GUEST_DICT_KEY,
   parseGuestDictMap,
   parseUserDictSync,
@@ -32,7 +31,8 @@ export function useGuestDictMap(enabled: boolean): Record<string, GuestDictSessi
 /**
  * Danh sách bài Chính tả đang học dở (< 90%) hiện tại (tối đa 3 bài đồng thời):
  * - Đã đăng nhập: kết hợp `serverBlockers` (SSR) với đồng bộ tức thì trên client (`hallovn-dict-lock:v2:u:<id>`), bản mới hơn thắng.
- * - Khách: tính trực tiếp từ `hallovn-guest-dict` trong localStorage (SSR trả mảng rỗng cố định).
+ * - Khách: luôn rỗng — không áp luật 3 bài / 90%: khách chỉ học thử 15 câu/ngày nên không bao giờ chép tới mốc 90%
+ *   (tiến độ khách vẫn lưu ở `hallovn-guest-dict` để học tiếp).
  */
 export function useActiveDictationBlockers({
   userId,
@@ -43,10 +43,9 @@ export function useActiveDictationBlockers({
   serverBlockers: DictationBlocker[];
   serverAt: number;
 }): DictationBlocker[] {
-  const key = userId !== null ? userDictSyncKey(userId) : GUEST_DICT_KEY;
   const raw = useSyncExternalStore(
     subscribeDictationLock,
-    () => readStorageRaw(key),
+    () => (userId !== null ? readStorageRaw(userDictSyncKey(userId)) : null),
     () => null,
   );
 
@@ -56,7 +55,6 @@ export function useActiveDictationBlockers({
       if (synced && synced.updatedAt > serverAt) return synced.blockers;
       return serverBlockers;
     }
-    if (!raw) return EMPTY_BLOCKERS;
-    return computeGuestDictationBlockers(parseGuestDictMap(raw));
+    return EMPTY_BLOCKERS;
   }, [userId, raw, serverBlockers, serverAt]);
 }

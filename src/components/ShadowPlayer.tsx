@@ -49,6 +49,7 @@ import {
   calcDictationPercent,
   hasStartedDictation,
   isDictationUnlocked,
+  isIdleDictation,
   lessonsNeededToUnlock,
   minDictationSentences,
   pickClosestBlocker,
@@ -124,6 +125,7 @@ type Progress = {
   dictRoundSpent?: Record<number, number>;
   dictDrafts?: Record<string, DictDraft>;
   completed?: number;
+  dictAt?: number;
 };
 type VocabItem = { id: number; word: string; meaning: string; context: string };
 
@@ -415,6 +417,9 @@ export default function ShadowPlayer({
   });
   const activeBlockersRef = useRef(activeBlockers);
   const doneCount = Object.keys(dictDone).length;
+  // Bài Chính tả tạm gác (> 7 ngày) mở lại mà chưa chép thêm gì → chưa chiếm lại suất (giống server, tính theo dict_at)
+  const [idleSnap, setIdleSnap] = useState<{ done: number; drafts: string } | null>(null);
+  const dictPaused = !!idleSnap && idleSnap.done === doneCount && idleSnap.drafts === JSON.stringify(dictDrafts);
   const dictStartedNow = hasStartedDictation(doneCount, Object.keys(dictDrafts).length);
   const localDictPercent = calcDictationPercent(doneCount, dictTotal);
   const effectiveCompleted = Math.max(initialCompleted, localCompleted);
@@ -431,6 +436,7 @@ export default function ShadowPlayer({
     !!enforceDictationLock &&
     effectiveCompleted === 0 &&
     dictStartedNow &&
+    !dictPaused &&
     localDictPercent < DICTATION_MIN_PERCENT;
   const liveActiveCount = otherBlockers.length + (isCurrentSlotActive ? 1 : 0);
   const closestBlocker = useMemo(() => pickClosestBlocker(activeBlockers), [activeBlockers]);
@@ -1094,6 +1100,7 @@ export default function ShadowPlayer({
           setDictDrafts(drafts);
           setDictEpoch((e) => e + 1);
         }
+        setIdleSnap(isIdleDictation(p.dictAt) ? { done: Object.keys(done).length, drafts: JSON.stringify(Object.keys(drafts).length ? drafts : {}) } : null);
         // Gộp (không ghi đè): có thể đã phát vài câu trong lúc chờ tải
         setSeen((s) => new Set([...s, ...(p.seen ?? []).filter((k) => k < segments.length)]));
         if (i > 0 || Object.keys(done).length) setResumed(i);
@@ -1292,7 +1299,7 @@ export default function ShadowPlayer({
     prevDictMilestoneRef.current = { started: dictStartedNow, pct: localDictPercent };
 
     if (enforceDictationLock && userId !== null && lessonId !== undefined && lessonSlug) {
-      if (effectiveCompleted === 0 && dictStartedNow && localDictPercent < DICTATION_MIN_PERCENT && dictTotal > 0) {
+      if (effectiveCompleted === 0 && dictStartedNow && !dictPaused && localDictPercent < DICTATION_MIN_PERCENT && dictTotal > 0) {
         writeUserDictationBlockers(
           userId,
           upsertDictationBlocker(activeBlockersRef.current, {
@@ -1342,6 +1349,7 @@ export default function ShadowPlayer({
     dictDrafts,
     flushProgress,
     dictStartedNow,
+    dictPaused,
     localDictPercent,
     enforceDictationLock,
     userId,

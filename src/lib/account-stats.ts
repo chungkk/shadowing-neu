@@ -1,5 +1,5 @@
 import "server-only";
-import { getStats, listProgress } from "./db";
+import { dictSentenceTotal, getStats, listProgress } from "./db";
 import type { AccountStatsData } from "@/components/AccountStats";
 
 /** Số liệu của khối Thành tích (trang /stats và /settings dùng chung) */
@@ -13,6 +13,6 @@ export function accountStats(userId: number): AccountStatsData {
     mastered: s.mastery.mastered,
     due: s.dueToday,
     lessons: progress.length,
-    sentences: progress.reduce((n, p) => n + Object.keys(p.dictDone).length, 0),
+    sentences: dictSentenceTotal(userId, progress),
   };
 }

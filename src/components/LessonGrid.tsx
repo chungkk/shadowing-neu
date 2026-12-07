@@ -193,7 +193,7 @@ function LessonCard({
   const guestDictPct = guestSession ? calcDictationPercent(guestDone, guestSession.total) : 0;
   const effectiveDictPercent = Math.max(l.dictPercent ?? 0, guestDictPct);
   const effectiveCompleted = Math.max(l.completed, guestSession?.completed ?? 0);
-  const effectivePercent = Math.max(l.percent, guestDictPct);
+  const effectivePercent = Math.max(l.percent, effectiveDictPercent);
   const isBlockerCard = !!slotInfo;
   const dictLocked =
     l.dictation &&

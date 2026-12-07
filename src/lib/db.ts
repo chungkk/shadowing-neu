@@ -416,6 +416,9 @@ function open() {
   if (!progressCols.some((c) => c.name === "dict_drafts")) db.exec("ALTER TABLE progress ADD COLUMN dict_drafts TEXT NOT NULL DEFAULT '{}'"); // {"3": {"input": "…", "revealed": [1]}}
   // Số lần đã học xong cả bài — "Học lại từ đầu" chỉ xoá tiến độ lượt đang học, vẫn giữ là đã hoàn thành
   if (!progressCols.some((c) => c.name === "completed")) db.exec("ALTER TABLE progress ADD COLUMN completed INTEGER NOT NULL DEFAULT 0");
+  // Lần cuối thực sự chép Chính tả (câu xong / bản nháp đổi) — luật tạm gác 7 ngày tính theo mốc này, không theo updated_at
+  // (mở lại bài cũ để nghe Shadowing không làm bài Chính tả tạm gác chiếm lại suất) · 0 = chưa có → dùng updated_at
+  if (!progressCols.some((c) => c.name === "dict_at")) db.exec("ALTER TABLE progress ADD COLUMN dict_at INTEGER NOT NULL DEFAULT 0");
   // Lịch ôn từ vựng (lặp lại ngắt quãng): mức nhớ, hạn ôn tiếp, số lần quên
   const vocabCols = db.prepare("PRAGMA table_info(vocab)").all() as { name: string }[];
   if (!vocabCols.some((c) => c.name === "srs_stage")) {
@@ -1787,6 +1790,7 @@ export type Progress = {
   dictRoundAt: number; // lúc bắt đầu lượt đang làm (ms, 0 = chưa biết)
   dictDrafts: Record<string, DictDraft>; // Chính tả: chữ đã gõ dở / từ đã xem của từng câu trong lượt
   completed: number; // số lần đã học xong cả bài (giữ lại khi "Học lại từ đầu")
+  dictAt: number; // lần cuối chép Chính tả (ms) — luật tạm gác 7 ngày; 0 = chưa biết → dùng updatedAt
   updatedAt: number;
 };
 export type DictDraft = { input: string; revealed: number[] };
@@ -1804,6 +1808,7 @@ type ProgressRow = {
   dict_round_at: number;
   dict_drafts: string;
   completed: number;
+  dict_at: number;
   updated_at: number;
 };
 
@@ -1820,6 +1825,7 @@ const toProgress = (r: ProgressRow): Progress => ({
   dictRoundAt: r.dict_round_at ?? 0,
   dictDrafts: JSON.parse(r.dict_drafts ?? "{}"),
   completed: r.completed ?? 0,
+  dictAt: r.dict_at || r.updated_at,
   updatedAt: r.updated_at,
 });
 
@@ -1836,17 +1842,29 @@ export function listProgress(userId: number): Progress[] {
 const MAX_PROGRESS = 300;
 
 /** Lưu tiến độ — cột completed không đổi ở đây (chỉ resetProgress tăng) */
-export function saveProgress(userId: number, p: Omit<Progress, "updatedAt" | "completed">) {
+export function saveProgress(userId: number, p: Omit<Progress, "updatedAt" | "completed" | "dictAt">) {
+  const now = Date.now();
+  const dictDone = JSON.stringify(p.dictDone);
+  const dictDrafts = JSON.stringify(p.dictDrafts);
+  // dict_at chỉ đổi khi phần Chính tả thực sự đổi; không đổi thì giữ mốc cũ (hàng cũ chưa có mốc → lấy updated_at cũ)
   conn()
     .prepare(
-      `INSERT INTO progress (user_id, source, title, idx, total, mode, dict_level, dict_done, seen, dict_pick, dict_round_at, dict_drafts, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO progress (user_id, source, title, idx, total, mode, dict_level, dict_done, seen, dict_pick, dict_round_at, dict_drafts, dict_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(user_id, source) DO UPDATE SET title = excluded.title, idx = excluded.idx, total = excluded.total,
          mode = excluded.mode, dict_level = excluded.dict_level, dict_done = excluded.dict_done, seen = excluded.seen,
          dict_pick = excluded.dict_pick, dict_round_at = excluded.dict_round_at,
-         dict_drafts = excluded.dict_drafts, updated_at = excluded.updated_at`,
+         dict_drafts = excluded.dict_drafts,
+         dict_at = CASE
+           WHEN excluded.dict_done != progress.dict_done OR excluded.dict_drafts != progress.dict_drafts THEN ?
+           WHEN progress.dict_at > 0 THEN progress.dict_at
+           ELSE progress.updated_at END,
+         updated_at = excluded.updated_at`,
     )
-    .run(userId, p.source, p.title, p.idx, p.total, p.mode, p.dictLevel, JSON.stringify(p.dictDone), JSON.stringify(p.seen), JSON.stringify(p.dictPick), p.dictRoundAt, JSON.stringify(p.dictDrafts), Date.now());
+    .run(
+      userId, p.source, p.title, p.idx, p.total, p.mode, p.dictLevel, dictDone, JSON.stringify(p.seen), JSON.stringify(p.dictPick),
+      p.dictRoundAt, dictDrafts, dictDone !== "{}" || dictDrafts !== "{}" ? now : 0, now, now,
+    );
   // Chỉ giữ MAX_PROGRESS bài học gần nhất / người (không giới hạn thì DB phình mãi)
   conn()
     .prepare(
@@ -1854,6 +1872,20 @@ export function saveProgress(userId: number, p: Omit<Progress, "updatedAt" | "co
          (SELECT source FROM progress WHERE user_id = ? ORDER BY updated_at DESC LIMIT ?)`,
     )
     .run(userId, userId, MAX_PROGRESS);
+}
+
+/**
+ * Tổng số câu đã chép chính tả — không tụt khi "Học lại từ đầu" / bị cắt bởi MAX_PROGRESS:
+ * hợp của dict_points (giữ vĩnh viễn, câu được Exp) với tiến độ hiện tại (cả câu không được Exp, vd. đã xem hết từ / bài riêng).
+ */
+export function dictSentenceTotal(userId: number, progress: Progress[] = listProgress(userId)): number {
+  const keys = new Set(
+    (conn().prepare("SELECT source, idx FROM dict_points WHERE user_id = ?").all(userId) as { source: string; idx: number }[]).map(
+      (r) => `${r.source}#${r.idx}`,
+    ),
+  );
+  for (const p of progress) for (const k of Object.keys(p.dictDone)) keys.add(`${p.source}#${k}`);
+  return keys.size;
 }
 
 export function deleteProgress(userId: number, source: string) {
