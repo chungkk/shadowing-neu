@@ -133,7 +133,12 @@ export default function DictationPanel({
   const composing = useRef(false); // đang ghép chữ (bộ gõ, dấu ä…): chưa chấm, chưa nhảy ô
   // Lúc ô vừa tự nhảy sang từ kế (gõ đúng) — phím cách gõ theo thói quen ngay sau đó không được dừng / phát video
   const advancedAt = useRef(0);
-  const habitSpace = () => !slots[activeSlot] && Date.now() - advancedAt.current < 1500;
+  // Chỉ nuốt đúng 1 phím cách trong 0,8 giây đầu — lần bấm sau đó là cố ý, phát / dừng ngay
+  const habitSpace = () => {
+    const habit = !slots[activeSlot] && Date.now() - advancedAt.current < 800;
+    if (habit) advancedAt.current = 0;
+    return habit;
+  };
   const revealedCount = result.words.filter((w) => w.state === "revealed").length; // số từ đã bấm xem
   const hintCost = onHint ? "từ đó không được Exp" : "tính là lỗi";
 
