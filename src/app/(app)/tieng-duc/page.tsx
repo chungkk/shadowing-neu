@@ -1,12 +1,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowRight, ChevronDown, Languages } from "lucide-react";
+import { ChevronDown, Languages } from "lucide-react";
 import { connection } from "next/server";
-import { ChristmasReviewIcon as Layers } from "@/components/FestiveIcons";
-import { ButtonLink } from "@/components/ui/Button";
 import { getCurrentUser } from "@/lib/auth";
-import { dueCount } from "@/lib/db";
 import { lessonGridItems } from "@/lib/lesson-items";
 import { getDictationBlockersSnapshot } from "@/lib/progress";
 import { fillLessonChannels } from "@/lib/channels";
@@ -51,34 +48,12 @@ async function DeutschContent() {
   fillLessonChannels();
   const allLessons = lessonGridItems(user);
   const { blockers: dictationBlockers, at: renderedAt } = getDictationBlockersSnapshot(user?.id ?? null);
-  const due = user ? dueCount(user.id) : 0;
 
   return (
     <>
       {/* ── Continue Learning / Own Lessons ── */}
       {user && (
         <>
-          {due > 0 && (
-            <section
-              aria-label="Từ đến hạn ôn"
-              className="card flex flex-wrap items-center justify-between gap-3 border-accent/40 bg-accent-soft/55 p-3.5 sm:px-4"
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-accent-text" aria-hidden>
-                  <Layers className="size-5" />
-                </span>
-                <div className="min-w-0">
-                  <p className="font-display text-sm leading-snug font-extrabold text-foreground sm:text-base">
-                    Ôn {due.toLocaleString("vi-VN")} từ đến hạn
-                  </p>
-                  <p className="text-xs text-muted">Ôn đúng hạn để nhớ lâu và giữ chuỗi ngày học</p>
-                </div>
-              </div>
-              <ButtonLink href="/vocab/notebook?review=due" variant="primary" size="sm" className="shrink-0 max-sm:w-full">
-                Ôn ngay <ArrowRight className="size-4" />
-              </ButtonLink>
-            </section>
-          )}
           <ContinueLearning userId={user.id} />
           <OwnLessons userId={user.id} />
         </>

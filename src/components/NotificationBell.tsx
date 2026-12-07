@@ -17,6 +17,7 @@ import {
   ChristmasBookIcon as BookOpen,
   ChristmasCarIcon as Car,
   ChristmasLidIcon as Landmark,
+  ChristmasReviewIcon as Layers,
 } from "./FestiveIcons";
 import { clientApi } from "@/lib/client-api";
 import { noticesFor, type Notice, type NoticeLink } from "@/lib/notifications";
@@ -75,8 +76,14 @@ function relativeTime(at: number, now: number): string {
 /** Chuông thông báo ở thanh đầu trang: hộp thư (lời chào khi tạo tài khoản + thông báo chung), có chưa đọc / đã đọc */
 export default function NotificationBell({
   user,
+  due = 0,
+  day,
 }: {
   user: { id: number; name: string; createdAt: number };
+  /** Số từ đến hạn ôn — > 0 thì thêm nhắc "Ôn N từ đến hạn" lên đầu (thay khối nhắc trên /tieng-duc) */
+  due?: number;
+  /** Ngày hiện tại YYYY-MM-DD (server) — id nhắc ôn đổi theo ngày: đọc rồi thì hết chấm đỏ tới hôm sau */
+  day?: string;
 }) {
   const pathname = usePathname();
   const panelId = useId();
@@ -90,10 +97,21 @@ export default function NotificationBell({
   const btnRef = useRef<HTMLButtonElement>(null);
 
   const { name, createdAt } = user;
-  const notices = useMemo(
-    () => noticesFor({ name, createdAt }),
-    [name, createdAt],
-  );
+  const reviewId = due > 0 && day ? `review:${day}` : null;
+  const notices = useMemo(() => {
+    const list = noticesFor({ name, createdAt });
+    if (!reviewId) return list;
+    const review: Notice = {
+      id: reviewId,
+      at: 0, // nhắc của hôm nay — hiện "Hôm nay" thay vì "x giờ trước"
+      title: `Ôn ${due.toLocaleString("vi-VN")} từ đến hạn`,
+      body: "Ôn đúng hạn để nhớ lâu và giữ chuỗi ngày học.",
+      href: "/vocab/notebook?review=due",
+      links: [{ href: "/vocab/notebook?review=due", label: "Ôn ngay", sec: "de" }],
+      kind: "review",
+    };
+    return [review, ...list];
+  }, [name, createdAt, reviewId, due]);
   const userId = user.id;
   const save = useCallback((patch: { seen?: string[] | "all"; read?: string[] | "all" }) => {
     clientApi<NoticeState>("/notices", { method: "POST", body: patch })
@@ -182,9 +200,15 @@ export default function NotificationBell({
     const body = (
       <>
         <span className="relative shrink-0">
-          <span className="flex size-10 items-center justify-center rounded-full bg-card-2">
-            <Mascot className="size-8" />
-          </span>
+          {n.kind === "review" ? (
+            <span className="flex size-10 items-center justify-center rounded-full bg-accent-soft text-accent-text">
+              <Layers className="size-5" />
+            </span>
+          ) : (
+            <span className="flex size-10 items-center justify-center rounded-full bg-card-2">
+              <Mascot className="size-8" />
+            </span>
+          )}
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex items-start gap-2">
@@ -224,7 +248,7 @@ export default function NotificationBell({
             </span>
           )}
           <span className="mt-0.5 text-[11px] text-muted">
-            {relativeTime(n.at, now)}
+            {n.kind === "review" ? "Hôm nay" : relativeTime(n.at, now)}
           </span>
         </span>
       </>

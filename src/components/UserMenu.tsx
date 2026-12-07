@@ -44,7 +44,11 @@ export default async function UserMenu() {
         <StreakBadge userId={user.id} initial={streakInfo(user.id, 0).streak} />
         <PointsBadge initial={getPoints(user.id).total} />
       </DeutschOnly>
-      <NotificationBell user={{ id: user.id, name: user.name, createdAt: sqliteTime(user.createdAt) }} />
+      <NotificationBell
+        user={{ id: user.id, name: user.name, createdAt: sqliteTime(user.createdAt) }}
+        due={due}
+        day={new Date().toISOString().slice(0, 10)}
+      />
       <UserDropdown user={{ id: user.id, name: user.name, role: user.role, avatarAt: user.avatarAt }} due={due} />
     </div>
   );

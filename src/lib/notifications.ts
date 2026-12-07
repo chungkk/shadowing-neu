@@ -14,7 +14,7 @@ export type Notice = {
   /** Các nút nhỏ dưới nội dung */
   links?: NoticeLink[];
   /** Ảnh đại diện: linh vật HalloVN (mặc định) */
-  kind?: "welcome" | "news";
+  kind?: "welcome" | "news" | "review"; // review: nhắc "Ôn N từ đến hạn" (chuông web tự thêm theo ngày)
 };
 
 /** Thông báo chung cho mọi người (mới nhất trước hay sau đều được, sẽ tự xếp) */

@@ -21,7 +21,8 @@ export async function POST(req: Request) {
   if (user instanceof Response) return user;
   const b = await body<{ seen: unknown; read: unknown }>(req, 16 * 1024);
   const valid = new Set(noticesFor({ name: user.name, createdAt: sqliteTime(user.createdAt) }).map((n) => n.id));
-  const ids = (v: unknown) =>
-    v === "all" ? [...valid] : Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string" && valid.has(x)))] : [];
+  // + nhắc "Ôn N từ đến hạn" của chuông web: mỗi ngày 1 id (review:YYYY-MM-DD) → đọc rồi thì hết chấm đỏ tới hôm sau
+  const ok = (x: unknown): x is string => typeof x === "string" && (valid.has(x) || /^review:\d{4}-\d{2}-\d{2}$/.test(x));
+  const ids = (v: unknown) => (v === "all" ? [...valid] : Array.isArray(v) ? [...new Set(v.filter(ok))] : []);
   return Response.json(markNotices(user.id, ids(b.seen), ids(b.read)));
 }
