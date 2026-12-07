@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Mascot } from "@/components/Mascot";
+import { StreakToast } from "@/components/Points";
 import { ReminderSync } from "@/components/ReminderSync";
 import { DISPLAY, Text } from "@/components/Text";
 import { ThemeRoot } from "@/components/ThemeRoot";
@@ -93,6 +94,7 @@ export default function RootLayout() {
       <AuthProvider>
         <ThemeRoot>
           <AppStack />
+          <StreakToast />
         </ThemeRoot>
         <ReminderSync />
       </AuthProvider>

@@ -4,6 +4,7 @@ import { mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { comboGain, dictationWordCount, hasWords, POINTS_CORRECT } from "./dictation";
+import { SHADOW_MIN_DURATION_MS } from "./milestones";
 import { isReservedSlug, slugify } from "./slug";
 import { isDue, MASTERY_GAP_DAYS, masteryOf, nextSchedule, type Grade, type Mastery } from "./srs";
 import { mergeIntoSentences, type Segment } from "./subtitles";
@@ -148,6 +149,17 @@ function open() {
       at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS dict_point_events_user_source ON dict_point_events (user_id, source, at);
+    -- Ghi âm Shadowing đạt ngưỡng tối thiểu (≥ 1,5 giây): mỗi lần ghi 1 dòng (không ghi đè lịch sử ngày cũ khi học lại).
+    -- Đủ ≥ 3 câu khác nhau trong cùng ngày địa phương → tính là ngày có học tiếng Đức.
+    CREATE TABLE IF NOT EXISTS shadow_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      source TEXT NOT NULL, -- "/lesson/3" | "/watch/<videoId>"
+      idx INTEGER NOT NULL,
+      duration_ms INTEGER NOT NULL,
+      at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS shadow_events_user_at ON shadow_events (user_id, at);
     -- Lịch sử ôn: mỗi lần ôn 1 dòng (không ghi đè) → đo độ chính xác nhớ lại, còn nhớ sau 7/30 ngày, hiệu quả từng dạng bài
     CREATE TABLE IF NOT EXISTS review_events (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1123,6 +1135,7 @@ export function deleteUser(id: number) {
     conn().prepare("DELETE FROM dict_points WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM dict_hints WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM dict_point_events WHERE user_id = ?").run(id);
+    conn().prepare("DELETE FROM shadow_events WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM review_events WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM lesson_unlocks WHERE user_id = ?").run(id);
     for (const r of conn().prepare("SELECT id FROM lessons WHERE owner_id = ?").all(id) as { id: number }[]) deleteLesson(r.id); // bài riêng của người này
@@ -1163,6 +1176,7 @@ export function exportUserData(id: number): Record<string, unknown> | null {
     crazyReps: rows("SELECT source, idx, reps, passed, updated_at FROM crazy_reps WHERE user_id = ?"),
     dictationPoints: rows("SELECT source, idx, pts, at FROM dict_points WHERE user_id = ? ORDER BY at"),
     dictationHints: rows("SELECT source, idx, n, pts, at FROM dict_hints WHERE user_id = ? ORDER BY at"),
+    shadowHistory: rows("SELECT source, idx, duration_ms, at FROM shadow_events WHERE user_id = ? ORDER BY at"),
     lessonUnlocks: rows("SELECT lesson_id, kind, cost, at FROM lesson_unlocks WHERE user_id = ?"),
     feedback: rows("SELECT kind, message, created_at FROM feedback WHERE user_id = ? ORDER BY id"),
   };
@@ -2113,8 +2127,8 @@ export type Stats = {
   activity: Activity; // lịch ngày đã học + số liệu cho cột mốc
 };
 
-/** Hoạt động của 1 ngày: Exp chép chính tả kiếm được + số lượt ôn / học từ */
-export type DayActivity = { day: string; exp: number; reviews: number };
+/** Hoạt động của 1 ngày: Exp chép chính tả kiếm được + số lượt ôn / học từ + số câu nói theo Shadowing */
+export type DayActivity = { day: string; exp: number; reviews: number; spoken?: number };
 export type Activity = {
   calendar: DayActivity[]; // các ngày có học trong 53 tuần gần nhất (cũ → mới) — client tự dựng lưới, ngày trống không gửi
   activeDays: number; // tổng số ngày đã học
@@ -2125,24 +2139,59 @@ export type Activity = {
 const rate = (rows: { grade: string }[]): Rate => ({ n: rows.length, ok: rows.filter((r) => r.grade === "good" || r.grade === "easy").length });
 
 /**
- * Mọi ngày có học (giờ máy người học) → hoạt động ngày đó. Ngày có học = ôn từ, học bộ từ hoặc chép chính tả được điểm.
+ * Mọi ngày có học (giờ máy người học) → hoạt động ngày đó.
+ * Ngày có học = ôn từ, học bộ từ, chép chính tả được điểm, hoặc nói theo Shadowing ≥ 3 câu khác nhau (mỗi bản ghi ≥ 1,5 giây).
  * dict_point_events ghi từng lần được Exp; dict_points chỉ giữ lần cuối của mỗi câu nhưng có cả câu được điểm trước khi có bảng events.
  */
 function studyDays(userId: number, tzOffset: number): Map<string, DayActivity> {
   const rows = conn()
     .prepare(
-      `SELECT date((at - ? * 60000) / 1000, 'unixepoch') AS day, SUM(exp) AS exp, SUM(rev) AS reviews FROM (
-         SELECT at, 0 AS exp, 1 AS rev FROM review_events WHERE user_id = ?
-         UNION ALL SELECT at, 0, 1 FROM deck_learned WHERE user_id = ?
-         UNION ALL SELECT at, 0, 0 FROM dict_points WHERE user_id = ?
-         UNION ALL SELECT at, pts, 0 FROM dict_point_events WHERE user_id = ?
+      `SELECT date((at - ? * 60000) / 1000, 'unixepoch') AS day, SUM(exp) AS exp, SUM(rev) AS reviews, SUM(spk) AS spoken FROM (
+         SELECT at, 0 AS exp, 1 AS rev, 0 AS spk FROM review_events WHERE user_id = ?
+         UNION ALL SELECT at, 0, 1, 0 FROM deck_learned WHERE user_id = ?
+         UNION ALL SELECT at, 0, 0, 0 FROM dict_points WHERE user_id = ?
+         UNION ALL SELECT at, pts, 0, 0 FROM dict_point_events WHERE user_id = ?
+         UNION ALL SELECT MIN(at) AS at, 0, 0, COUNT(DISTINCT source || ':' || idx) FROM shadow_events
+           WHERE user_id = ? AND duration_ms >= ?
+           GROUP BY date((at - ? * 60000) / 1000, 'unixepoch')
+           HAVING COUNT(DISTINCT source || ':' || idx) >= 3
        ) GROUP BY day ORDER BY day`,
     )
-    .all(tzOffset, userId, userId, userId, userId) as DayActivity[];
+    .all(tzOffset, userId, userId, userId, userId, userId, SHADOW_MIN_DURATION_MS, tzOffset) as DayActivity[];
   return new Map(rows.map((r) => [r.day, r]));
 }
 
 const dayKey = (ms: number, tzOffset: number) => new Date(ms - tzOffset * 60_000).toISOString().slice(0, 10);
+
+/** Ghi nhận 1 câu đã ghi âm Shadowing (≥ 1,5 giây) và trả về chuỗi ngày học hiện tại + số câu đã nói theo hôm nay */
+export function recordShadowSentence(
+  userId: number,
+  source: string,
+  idx: number,
+  durationMs: number,
+  tzOffset = 0,
+  now = Date.now(),
+): { dayStreak: number; studiedToday: boolean; todaySpoken: number } {
+  const db = conn();
+  if (durationMs >= SHADOW_MIN_DURATION_MS) {
+    db.prepare("INSERT INTO shadow_events (user_id, source, idx, duration_ms, at) VALUES (?, ?, ?, ?, ?)").run(
+      userId,
+      source,
+      idx,
+      Math.min(durationMs, 600_000),
+      now,
+    );
+  }
+  const today = dayKey(now, tzOffset);
+  const { n: todaySpoken } = db
+    .prepare(
+      `SELECT COUNT(DISTINCT source || ':' || idx) AS n FROM shadow_events
+       WHERE user_id = ? AND duration_ms >= ? AND date((at - ? * 60000) / 1000, 'unixepoch') = ?`,
+    )
+    .get(userId, SHADOW_MIN_DURATION_MS, tzOffset, today) as { n: number };
+  const { streak: dayStreak, studiedToday } = streakInfo(userId, tzOffset, now);
+  return { dayStreak, studiedToday, todaySpoken };
+}
 
 /** Chuỗi hiện tại (tính tới hôm nay, hoặc hôm qua nếu hôm nay chưa học) + hôm nay đã học chưa */
 function currentStreak(days: Map<string, unknown>, tzOffset: number, now: number): { streak: number; studiedToday: boolean } {
@@ -2435,6 +2484,7 @@ const LAST_ACTIVE_SQL = `(SELECT MAX(t) FROM (
   SELECT MAX(updated_at) AS t FROM progress WHERE user_id = u.id
   UNION ALL SELECT MAX(at) FROM review_events WHERE user_id = u.id
   UNION ALL SELECT MAX(at) FROM dict_points WHERE user_id = u.id
+  UNION ALL SELECT MAX(at) FROM shadow_events WHERE user_id = u.id
   UNION ALL SELECT MAX(at) FROM deck_learned WHERE user_id = u.id
   UNION ALL SELECT MAX(at) FROM quiz_answers WHERE user_id = u.id
   UNION ALL SELECT MAX(at) FROM quiz_exams WHERE user_id = u.id

@@ -30,6 +30,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import YoutubePlayer, { PLAYER_STATES, type YoutubeIframeRef } from "react-native-youtube-iframe";
 import { comboGain, dictationWordCount, hasWords, hasWrongSlot, normalizeDictLevel, pickDictation, slotsFromInput, type DictationLevel } from "@shared/dictation";
+import { SHADOW_MIN_DURATION_MS } from "@shared/milestones";
 import {
   DICTATION_MAX_CONCURRENT,
   DICTATION_MIN_PERCENT,
@@ -51,7 +52,8 @@ import { askLogin, micDenied, showError } from "@/lib/dialogs";
 import { haptic } from "@/lib/haptics";
 import { useI18n } from "@/lib/i18n";
 import { CONTENT_MAX, useLayout } from "@/lib/layout";
-import { addPoints, setPointsTotal, usePoints } from "@/lib/points";
+import { addPoints, reportDayStreak, setPointsTotal, syncDayStreak, usePoints } from "@/lib/points";
+import { promptDailyReminderOnce } from "@/lib/reminders";
 import {
   getKnownLessonDictProgress,
   noteProgress,
@@ -626,10 +628,12 @@ export default function Player({
 
   // ---- Ghi âm (Shadowing) ----
   const recIdx = useRef(0);
+  const recStartedAt = useRef(0);
   const toggleRecord = async () => {
     try {
       if (recState.isRecording) {
         await recorder.stop();
+        const durationMs = Date.now() - recStartedAt.current;
         await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, interruptionMode: "mixWithOthers" });
         const i = recIdx.current;
         if (recorder.uri) {
@@ -641,6 +645,14 @@ export default function Player({
           }
           recordingsRef.current = { ...recordingsRef.current, [i]: recorder.uri };
           setRecordings((r) => ({ ...r, [i]: recorder.uri! }));
+          if (user && durationMs >= SHADOW_MIN_DURATION_MS) {
+            api<{ dayStreak: number; studiedToday: boolean }>("/progress/shadow", {
+              method: "POST",
+              body: { source: sourceUrl, idx: i, durationMs, tz: new Date().getTimezoneOffset() },
+            })
+              .then((r) => reportDayStreak(user.id, r.dayStreak, r.studiedToday))
+              .catch(() => {});
+          }
         }
         return;
       }
@@ -650,6 +662,7 @@ export default function Player({
       recIdx.current = idx;
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();
+      recStartedAt.current = Date.now();
       recorder.record();
     } catch {
       setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, interruptionMode: "mixWithOthers" }).catch(() => {});
@@ -919,6 +932,7 @@ export default function Player({
         if (!alive || !r.idx) return;
         pointsLoaded.current = true;
         if (pendingPointsOps.current === 0) setPointsTotal(user.id, r.total);
+        if (r.dayStreak !== undefined) syncDayStreak(user.id, r.dayStreak, !!r.studiedToday);
         const openMap = r.openWords ?? r.open;
         awardedWords.current = { ...openMap, ...awardedWords.current };
         setOpenPointIdx(
@@ -995,6 +1009,7 @@ export default function Player({
             const diff = r.gain - gain;
             setEarned((e) => ({ ...e, [i]: Math.max((e[i] ?? 0) + diff, 0) }));
           }
+          if (r.dayStreak !== undefined) reportDayStreak(user.id, r.dayStreak, !!r.studiedToday);
           if (pendingPointsOps.current === 1) {
             setPointsTotal(user.id, r.total);
             if (typeof r.streak === "number") {
@@ -1405,6 +1420,7 @@ export default function Player({
     </View>
   );
 
+  const dictNeedCount = minDictationSentences(dictTotal);
   const roundScore = dictPick.reduce((a, k) => ({ c: a.c + (dictDone[k]?.correct ?? 0), n: a.n + (dictDone[k]?.total ?? 0) }), { c: 0, n: 0 });
   const roundPoints = dictPick.reduce((p, k) => p + (earned[k] ?? 0), 0);
   const left = dictTotal - doneCount;
@@ -1421,6 +1437,20 @@ export default function Player({
           <Text style={{ color: C.gem, fontSize: 15, fontWeight: "800" }}>{t("dict.roundPoints", { n: roundPoints > 0 ? `+${roundPoints}` : `−${-roundPoints}` })}</Text>
         </View>
       )}
+      {enforceDictationLock && effectiveCompleted === 0 && dictTotal > 0 && (
+        <Text
+          style={{
+            color: localDictPercent < DICTATION_MIN_PERCENT ? C.accentText : C.okText,
+            fontSize: 14,
+            fontWeight: "700",
+            fontVariant: ["tabular-nums"],
+          }}
+        >
+          {localDictPercent < DICTATION_MIN_PERCENT
+            ? t("dict.unlockProgress", { pct: localDictPercent, n: Math.max(1, dictNeedCount - doneCount), min: DICTATION_MIN_PERCENT })
+            : t("dict.unlockedAt", { pct: localDictPercent, min: DICTATION_MIN_PERCENT })}
+        </Text>
+      )}
       <Text style={{ color: C.muted, fontSize: 14 }}>{left > 0 ? t("dict.lessonLeft", { d: doneCount, n: dictTotal }) : t("dict.lessonAll", { n: dictTotal })}</Text>
       <Button title={left > 0 ? t("dict.newRound") : t("player.restart")} variant="primary" onPress={left > 0 ? newRound : restart} />
     </View>
@@ -1428,6 +1458,12 @@ export default function Player({
 
   const spokenCount = Object.keys(recordings).length;
   const shadowDoneEnough = spokenCount >= Math.ceil(segments.length / 2);
+  const completedSession = dictation ? roundDone && dictPick.length > 0 : !starredOnly && lessonEnded && segments.length > 0 && shadowDoneEnough;
+  useEffect(() => {
+    if (!completedSession || !user) return;
+    const timer = setTimeout(() => void promptDailyReminderOnce(true), 650);
+    return () => clearTimeout(timer);
+  }, [completedSession, user]);
   const completionCard = !dictation && !starredOnly && lessonEnded && segments.length > 0 && (
     <View style={{ marginTop: 10, gap: 10, padding: 16, borderRadius: 16, backgroundColor: shadowDoneEnough ? C.okSoft : C.goldSoft, borderWidth: 1, borderColor: alpha(shadowDoneEnough ? C.ok : C.gold, 0.4) }}>
       <Text style={{ color: C.text, fontSize: 17, fontWeight: "800" }}>
@@ -1452,8 +1488,6 @@ export default function Player({
       </View>
     </View>
   );
-
-  const dictNeedCount = minDictationSentences(dictTotal);
 
   const lockedDictCard = dictationRequested && dictationLocked && activeBlockers.length > 0 && closestBlocker && (
     <View

@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { streakInfo } from "@/lib/db";
 import { addDeckEntries, deckCounts, deckMarks, deckTopics, getDeck, markWord } from "@/lib/decks";
 import { apiUser, body, fail } from "@/lib/api";
 
@@ -49,12 +50,15 @@ export async function POST(req: NextRequest, ctx: RouteContext<"/api/v1/vocab/de
   if (user instanceof Response) return user;
   const deck = getDeck((await ctx.params).slug);
   if (!deck) return fail(NOT_FOUND, 404);
-  const b = await body<{ keys: unknown[]; words: unknown[]; learn: boolean; tested: boolean }>(req);
+  const b = await body<{ keys: unknown[]; words: unknown[]; learn: boolean; tested: boolean; tz?: number }>(req);
   const strings = (list: unknown[]) => new Set(list.filter((x): x is string => typeof x === "string"));
   const keys = Array.isArray(b.keys) ? strings(b.keys) : null;
   const names = Array.isArray(b.words) ? strings(b.words) : null;
   const words = keys ? deck.words.filter((w) => keys.has(w.key)) : names ? deck.words.filter((w) => names.has(w.word)) : deck.words;
   if (!words.length) return fail("Chưa chọn từ nào");
   const tested = b.learn === true && b.tested === true && words.length === 1;
-  return Response.json({ added: addDeckEntries(user.id, deck, words, b.learn === true, tested) });
+  const added = addDeckEntries(user.id, deck, words, b.learn === true, tested);
+  const tz = Number.isFinite(Number(b.tz)) && Math.abs(Number(b.tz)) <= 840 ? Number(b.tz) : 0;
+  const s = streakInfo(user.id, tz);
+  return Response.json({ added, dayStreak: s.streak, studiedToday: s.studiedToday });
 }

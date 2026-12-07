@@ -710,6 +710,19 @@ const vi = {
   "study.doneGuestHint": "Đăng nhập để lưu từ vào sổ và giữ tiến độ học lâu dài.",
   "stats.guestTitle": "Đăng nhập để xem thống kê học tập chi tiết",
   "stats.goLid": "Leben in DE",
+  "stats.daySpoken": "{n} câu nói theo",
+  "streak.kept": "Đã giữ chuỗi {n} ngày",
+  "streak.badgeOn": "Đã giữ chuỗi {n} ngày học hôm nay",
+  "streak.badgeOff": "Chuỗi {n} ngày — hôm nay chưa học",
+  "dict.unlockProgress": "Bài này {pct}% → còn {n} câu tới {min}%",
+  "dict.unlockedAt": "Bài này {pct}% — đã đạt mốc {min}%",
+  "lessons.dueTitle": "Ôn {n} từ đến hạn",
+  "lessons.dueSub": "Ôn đúng hạn để nhớ lâu và giữ chuỗi ngày",
+  "lessons.dueAction": "Ôn ngay",
+  "lessons.continueTopBadge": "Tiếp theo",
+  "remind.promptTitle": "Bật nhắc học mỗi ngày?",
+  "remind.promptBody": "Nhắc nhẹ lúc 19:00 khi bạn còn từ đến hạn hoặc bài đang dở để giữ chuỗi ngày. Bạn có thể đổi giờ bất cứ lúc nào trong Cài đặt.",
+  "remind.promptEnable": "Bật nhắc 19:00",
 };
 
 type Key = keyof typeof vi;
@@ -1416,6 +1429,22 @@ const de: Dict = {
   "study.doneGuestHint": "Melde dich an, um Wörter zu speichern und deinen Fortschritt zu behalten.",
   "stats.guestTitle": "Anmelden, um deine Lernstatistik zu sehen",
   "stats.goLid": "Leben in DE",
+  "stats.daySpoken": "{n} Sätze nachgesprochen",
+  "stats.daySpoken_one": "{n} Satz nachgesprochen",
+  "streak.kept": "{n}-Tage-Serie gehalten",
+  "streak.badgeOn": "{n}-Tage-Serie heute gehalten",
+  "streak.badgeOff": "{n}-Tage-Serie — heute noch nicht gelernt",
+  "dict.unlockProgress": "Diese Lektion {pct} % → noch {n} Sätze bis {min} %",
+  "dict.unlockProgress_one": "Diese Lektion {pct} % → noch {n} Satz bis {min} %",
+  "dict.unlockedAt": "Diese Lektion {pct} % — {min}-%-Ziel erreicht",
+  "lessons.dueTitle": "{n} fällige Wörter wiederholen",
+  "lessons.dueTitle_one": "{n} fälliges Wort wiederholen",
+  "lessons.dueSub": "Rechtzeitig wiederholen, um es im Gedächtnis zu behalten",
+  "lessons.dueAction": "Jetzt üben",
+  "lessons.continueTopBadge": "Als Nächstes",
+  "remind.promptTitle": "Tägliche Lernerinnerung einschalten?",
+  "remind.promptBody": "Kurze Erinnerung um 19:00 Uhr bei fälligen Wörtern oder offenen Lektionen. Uhrzeit jederzeit in den Einstellungen änderbar.",
+  "remind.promptEnable": "Um 19:00 erinnern",
 };
 
 const DICTS: Record<Lang, Dict> = { vi, de };

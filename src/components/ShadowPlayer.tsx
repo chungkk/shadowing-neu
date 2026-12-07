@@ -65,6 +65,7 @@ import { useActiveDictationBlockers } from "@/hooks/useDictationLock";
 import { useRecorder } from "@/hooks/useRecorder";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { CUES_KEY } from "@/lib/cues";
+import { SHADOW_MIN_DURATION_MS } from "@/lib/milestones";
 import { useBackHref } from "@/hooks/useBackHref";
 import YouTubePlayer, { type YouTubePlayState } from "./YouTubePlayer";
 import LevelBadge from "./LevelBadge";
@@ -386,7 +387,15 @@ export default function ShadowPlayer({
   const [phr, setPhr] = useState<Record<string, Phrase[]>>({}); // câu → cụm từ trong câu
   const [phrError, setPhrError] = useState("");
   const phrPending = useRef<Set<string>>(new Set());
-  const recorder = useRecorder();
+  const recorder = useRecorder((recKey, durationMs) => {
+    if (!loggedIn || !sourceUrl || durationMs < SHADOW_MIN_DURATION_MS) return;
+    clientApi<{ dayStreak: number; studiedToday: boolean }>("/progress/shadow", {
+      method: "POST",
+      body: { source: sourceUrl, idx: recKey, durationMs, tz: new Date().getTimezoneOffset() },
+    })
+      .then((r) => emitPoints({ dayStreak: r.dayStreak, studiedToday: r.studiedToday }))
+      .catch(() => {});
+  });
 
   const handleRef = useRef<PlayerHandle | null>(null);
   const playingRef = useRef(false);
@@ -1165,7 +1174,7 @@ export default function ShadowPlayer({
     const sendStreak = streakSynced.current || streakBrokenLocally.current ? nextStreak : undefined;
     setEarned((e) => ({ ...e, [i]: (e[i] ?? 0) + gain }));
     enqueuePoints(() =>
-      clientApi<{ total: number; streak?: number; gain?: number }>("/points", {
+      clientApi<{ total: number; streak?: number; gain?: number; dayStreak?: number; studiedToday?: boolean }>("/points", {
         method: "POST",
         body: {
           source: sourceUrl,
@@ -1182,6 +1191,9 @@ export default function ShadowPlayer({
           if (typeof r.gain === "number" && r.gain !== gain) {
             const diff = r.gain - gain;
             setEarned((e) => ({ ...e, [i]: Math.max((e[i] ?? 0) + diff, 0) }));
+          }
+          if (r.studiedToday !== undefined) {
+            emitPoints({ dayStreak: r.dayStreak, studiedToday: r.studiedToday });
           }
           if (pendingPointsOps.current === 1) {
             emitPoints({ total: r.total });
@@ -2174,6 +2186,13 @@ export default function ShadowPlayer({
             {roundDone && roundPoints !== 0 && (
               <p className="badge badge-gem gap-2 self-start py-1 pr-3 pl-1.5 text-sm">
                 <ExpIcon className="size-5" /> {roundPoints > 0 ? `+${roundPoints}` : `−${-roundPoints}`} Exp lượt này
+              </p>
+            )}
+            {enforceDictationLock && effectiveCompleted === 0 && dictTotal > 0 && (
+              <p className={`text-sm font-semibold tabular-nums ${localDictPercent < DICTATION_MIN_PERCENT ? "text-accent-text" : "text-ok-text"}`}>
+                {localDictPercent < DICTATION_MIN_PERCENT
+                  ? `Bài này ${localDictPercent}% → còn ${Math.max(1, dictNeedCount - doneCount)} câu tới ${DICTATION_MIN_PERCENT}%`
+                  : `Bài này ${localDictPercent}% — đã đạt mốc ${DICTATION_MIN_PERCENT}%`}
               </p>
             )}
             <p className="text-sm text-muted">

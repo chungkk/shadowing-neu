@@ -89,7 +89,7 @@ export default function ContinueLearningCards({
             <article
               key={item.source}
               className={`group card card-link relative flex min-w-0 overflow-hidden p-0 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-accent ${
-                isLatest ? "border-accent/45" : ""
+                isLatest ? "border-accent/60 bg-accent-soft/20 ring-1 ring-accent/20" : ""
               }`}
             >
               <Link
@@ -118,6 +118,11 @@ export default function ContinueLearningCards({
                     {item.title}
                   </h3>
                   <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted">
+                    {isLatest && (
+                      <span className="rounded-md bg-accent-soft px-1.5 py-0.5 text-[11px] leading-none font-bold text-accent-text">
+                        Tiếp theo
+                      </span>
+                    )}
                     <span className="inline-flex items-center gap-1 font-semibold text-foreground/85">
                       {item.mode === "dictation" ? (
                         <Keyboard className="size-3 text-link" aria-hidden />

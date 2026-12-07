@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { Image } from "expo-image";
-import { useFocusEffect } from "expo-router";
-import { AccessibilityInfo, Animated, Easing, View } from "react-native";
+import { router, useFocusEffect } from "expo-router";
+import { SymbolView } from "expo-symbols";
+import { AccessibilityInfo, Animated, Easing, Pressable, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FONT, Text } from "./Text";
 import { api, type Points } from "@/lib/api";
 import { C, alpha, themed } from "@/lib/theme";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
-import { setPointsTotal, usePoints } from "@/lib/points";
+import { dismissStreakToast, setPointsTotal, syncDayStreak, useDayStreak, usePoints, useStreakToast } from "@/lib/points";
 
 /** Điểm chính tả (bản di động của PointsBadge trên web): gõ đúng 1 từ → +1 ngay, mỗi từ của câu chỉ tính 1 lần; mỗi từ bấm xem → −2 */
 
@@ -143,7 +145,9 @@ export function PointsBadge({ onBand = false }: { onBand?: boolean }) {
       let alive = true;
       api<Points>(`/points?tz=${new Date().getTimezoneOffset()}`).then(
         (r) => {
-          if (alive) setPointsTotal(id, r.total);
+          if (!alive) return;
+          setPointsTotal(id, r.total);
+          if (r.dayStreak !== undefined) syncDayStreak(id, r.dayStreak, !!r.studiedToday);
         },
         () => {},
       );
@@ -154,4 +158,123 @@ export function PointsBadge({ onBand = false }: { onBand?: boolean }) {
   );
   if (total === null) return null;
   return <PointsPill total={total} earned={0} onBand={onBand} />;
+}
+
+/** Huy hiệu ngọn lửa chuỗi ngày trên BrandBar: mờ khi hôm nay chưa học, sáng cam ấm khi đã giữ chuỗi */
+export function StreakBadge({ onBand = false }: { onBand?: boolean }) {
+  const { user } = useAuth();
+  const { t, lang } = useI18n();
+  const reduce = useReduceMotion();
+  const { streak, studiedToday, bump } = useDayStreak(user?.id);
+  const [anim] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    if (!bump || reduce) return;
+    anim.setValue(0);
+    Animated.timing(anim, { toValue: 1, duration: 520, easing: Easing.out(Easing.back(3)), useNativeDriver: true }).start();
+  }, [bump, reduce, anim]);
+
+  if (streak === null) return null;
+  const scale = reduce ? 1 : anim.interpolate({ inputRange: [0, 0.35, 1], outputRange: [1, 1.35, 1] });
+  const label = studiedToday ? t("streak.badgeOn", { n: streak }) : t("streak.badgeOff", { n: streak });
+  const iconColor = studiedToday ? (onBand ? "#fbbf24" : C.amber) : onBand ? "rgba(255,255,255,0.62)" : C.muted;
+  const textColor = studiedToday ? (onBand ? "#fde68a" : C.amber) : onBand ? "rgba(255,255,255,0.7)" : C.muted;
+
+  return (
+    <Pressable
+      onPress={() => router.push("/stats")}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={6}
+      style={({ pressed }) => ({
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 4,
+        paddingHorizontal: onBand ? 9 : 8,
+        paddingVertical: onBand ? 0 : 4,
+        height: onBand ? 38 : undefined,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: studiedToday
+          ? onBand
+            ? "rgba(251,191,36,0.45)"
+            : alpha(C.gold, 0.38)
+          : onBand
+            ? "rgba(255,255,255,0.16)"
+            : C.line,
+        backgroundColor: studiedToday
+          ? onBand
+            ? "rgba(251,191,36,0.16)"
+            : C.goldSoft
+          : onBand
+            ? "rgba(255,255,255,0.06)"
+            : C.card2,
+        opacity: pressed ? 0.8 : studiedToday ? 1 : 0.72,
+      })}
+    >
+      <Animated.View style={{ transform: [{ scale }] }}>
+        <SymbolView name={studiedToday ? "flame.fill" : "flame"} size={16} tintColor={iconColor} />
+      </Animated.View>
+      <Text style={{ color: textColor, fontWeight: "700", fontSize: 14, fontVariant: ["tabular-nums"] }}>
+        {streak.toLocaleString(lang === "de" ? "de-DE" : "vi-VN")}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** Thanh nổi báo "Đã giữ chuỗi N ngày" đúng 1 lần trong ngày khi vừa chuyển từ chưa học → đã học */
+export function StreakToast() {
+  const toast = useStreakToast();
+  const { t } = useI18n();
+  const { bottom } = useSafeAreaInsets();
+  const reduce = useReduceMotion();
+  const [anim] = useState(() => new Animated.Value(0));
+
+  useEffect(() => {
+    if (!toast) return;
+    anim.setValue(reduce ? 1 : 0);
+    if (!reduce) {
+      Animated.spring(anim, { toValue: 1, friction: 7, tension: 140, useNativeDriver: true }).start();
+    }
+    const timer = setTimeout(() => dismissStreakToast(toast.id), 3600);
+    return () => clearTimeout(timer);
+  }, [toast, reduce, anim]);
+
+  if (!toast) return null;
+  return (
+    <View
+      pointerEvents="box-none"
+      style={{
+        position: "absolute",
+        left: 16,
+        right: 16,
+        bottom: Math.max(bottom, 12) + 64,
+        alignItems: "center",
+        zIndex: 999,
+      }}
+    >
+      <Animated.View
+        accessibilityLiveRegion="polite"
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+          paddingHorizontal: 16,
+          paddingVertical: 11,
+          borderRadius: 999,
+          backgroundColor: C.text,
+          shadowColor: "#000",
+          shadowOpacity: 0.25,
+          shadowRadius: 12,
+          shadowOffset: { width: 0, height: 6 },
+          elevation: 6,
+          opacity: anim,
+          transform: reduce ? [] : [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }],
+        }}
+      >
+        <SymbolView name="flame.fill" size={18} tintColor="#fb923c" />
+        <Text style={{ color: C.background, fontSize: 14, fontWeight: "800" }}>{t("streak.kept", { n: toast.streak })}</Text>
+      </Animated.View>
+    </View>
+  );
 }

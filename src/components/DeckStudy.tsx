@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { ArrowRight, Check, ChevronLeft, Eye, Lightbulb, List, LogIn, PartyPopper, RotateCcw, Volume2, X } from "lucide-react";
 import { addDeck } from "@/app/(app)/account-actions";
+import { emitPoints } from "@/lib/points";
 import { blankExample, checkGuess, fullWord, hintOf, quizOptions, STUDY_MODES, type StudyMode } from "@/lib/deck-study";
 import type { DeckTopic, DeckWord } from "@/lib/decks";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
@@ -478,8 +479,9 @@ export default function DeckStudy({
     if (!loggedIn) return; // khách: tiến độ chỉ trong lượt này
     startTransition(async () => {
       // Thẻ lật = tự khai "đã thuộc" → chỉ vào sổ; dạng có kiểm tra → tính là lần ôn đầu (mức 1)
-      const r = await addDeck(slug, [w.key], true, study !== "flash");
+      const r = await addDeck(slug, [w.key], true, study !== "flash", new Date().getTimezoneOffset());
       if ("error" in r) setError(r.error);
+      else if (r.studiedToday !== undefined) emitPoints({ dayStreak: r.dayStreak, studiedToday: r.studiedToday });
     });
   };
   const pick = (id: string) => {

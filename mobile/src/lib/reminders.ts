@@ -1,7 +1,7 @@
 import * as Notifications from "expo-notifications";
 import { AndroidImportance, IosAuthorizationStatus } from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
-import { Platform } from "react-native";
+import { Alert, Linking, Platform } from "react-native";
 import { api } from "./api";
 import { currentLang, t } from "./i18n";
 import { getPrefs } from "./quiz/store";
@@ -35,6 +35,7 @@ export const DEFAULT_DAILY: DailyPrefs = { on: false, hour: 19, minute: 0 };
 export const DAILY_HOURS = [8, 12, 19, 21]; // các giờ chọn nhanh trong Cài đặt
 
 const PREFS_KEY = "daily-reminder";
+const PROMPTED_KEY = "daily-reminder-prompted";
 const NOTIF_ID = "daily-reminder"; // identifier cố định → đặt lại là thay thế, không bị nhân bản
 const CHANNEL = "reminders";
 
@@ -50,13 +51,60 @@ export async function loadDailyPrefs(): Promise<DailyPrefs> {
   }
 }
 
-export const saveDailyPrefs = (p: DailyPrefs) => SecureStore.setItemAsync(PREFS_KEY, JSON.stringify(p)).catch(() => {});
+export const saveDailyPrefs = async (p: DailyPrefs) => {
+  await SecureStore.setItemAsync(PREFS_KEY, JSON.stringify(p)).catch(() => {});
+  if (p.on) await SecureStore.setItemAsync(PROMPTED_KEY, "1").catch(() => {});
+};
 
 /** Xoá toàn bộ cài đặt & lịch nhắc cục bộ trên máy (dùng khi xoá tài khoản) */
 export async function clearDailyReminder() {
   await SecureStore.deleteItemAsync(PREFS_KEY).catch(() => {});
+  await SecureStore.deleteItemAsync(PROMPTED_KEY).catch(() => {});
   await Notifications.cancelScheduledNotificationAsync(NOTIF_ID).catch(() => {});
   await Notifications.dismissAllNotificationsAsync().catch(() => {});
+}
+
+let prompting = false;
+
+/**
+ * Sau bài học / buổi ôn đầu tiên hoàn thành: nếu nhắc học đang tắt và chưa từng hỏi trên máy này,
+ * gợi ý bật nhắc học hằng ngày đúng 1 lần duy nhất.
+ */
+export async function promptDailyReminderOnce(loggedIn: boolean): Promise<void> {
+  if (!loggedIn || prompting) return;
+  prompting = true;
+  try {
+    const asked = await SecureStore.getItemAsync(PROMPTED_KEY).catch(() => null);
+    if (asked === "1") return;
+    const prefs = await loadDailyPrefs();
+    if (prefs.on) {
+      await SecureStore.setItemAsync(PROMPTED_KEY, "1").catch(() => {});
+      return;
+    }
+    await SecureStore.setItemAsync(PROMPTED_KEY, "1").catch(() => {});
+    Alert.alert(t("remind.promptTitle"), t("remind.promptBody"), [
+      { text: t("later"), style: "cancel" },
+      {
+        text: t("remind.promptEnable"),
+        onPress: () => {
+          void (async () => {
+            const ok = await ensurePermission();
+            if (!ok) {
+              Alert.alert(t("remind.deniedTitle"), t("remind.deniedBody"), [
+                { text: t("cancel"), style: "cancel" },
+                { text: t("dialog.openSettings"), onPress: () => Linking.openSettings().catch(() => {}) },
+              ]);
+              return;
+            }
+            await saveDailyPrefs({ ...prefs, on: true });
+            void syncDailyReminder(true);
+          })();
+        },
+      },
+    ]);
+  } finally {
+    prompting = false;
+  }
 }
 
 /** Xin quyền thông báo (chỉ khi người dùng tự bật trong Cài đặt) → true nếu được phép */

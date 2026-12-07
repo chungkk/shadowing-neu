@@ -11,6 +11,7 @@ import { MODES, ModeBar, StudySession, type Mode } from "@/components/DeckStudy"
 import { Button, ErrorText, LevelBadge, styles } from "@/components/ui";
 import { api, deckCover, type Deck, type DeckTopic, type DeckWord } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { reportDayStreak } from "@/lib/points";
 import { notice, showError } from "@/lib/dialogs";
 import { C, themed } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
@@ -341,9 +342,14 @@ export default function DeckScreen() {
   const learn = (w: DeckWord) => {
     markSaved([w.key], true);
     if (user)
-      api(`/vocab/decks/${encodeURIComponent(slug)}`, { method: "POST", body: { keys: [w.key], learn: true, tested: mode !== "flash" } }).catch((e) =>
-        showError(e, t("study.learnFailed")),
-      );
+      api<{ added: number; dayStreak?: number; studiedToday?: boolean }>(`/vocab/decks/${encodeURIComponent(slug)}`, {
+        method: "POST",
+        body: { keys: [w.key], learn: true, tested: mode !== "flash", tz: new Date().getTimezoneOffset() },
+      })
+        .then((r) => {
+          if (r.dayStreak !== undefined) reportDayStreak(user.id, r.dayStreak, !!r.studiedToday);
+        })
+        .catch((e) => showError(e, t("study.learnFailed")));
   };
 
   const words = useMemo(() => deck?.words ?? [], [deck]);

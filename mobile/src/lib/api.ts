@@ -88,13 +88,13 @@ export type Stats = {
 };
 /** Lịch ngày đã học + số liệu cột mốc (giống Activity trong src/lib/db.ts) */
 export type Activity = {
-  calendar: { day: string; exp: number; reviews: number }[]; // ngày có học trong 53 tuần gần nhất, cũ → mới
+  calendar: { day: string; exp: number; reviews: number; spoken?: number }[]; // ngày có học trong 53 tuần gần nhất, cũ → mới
   activeDays: number;
   bestStreak: number;
   typedWords: number;
 };
 /** Điểm chính tả (GET/POST /points): gõ đúng 1 từ → +1 ngay, mỗi từ của câu chỉ tính 1 lần; từ bấm xem không được Exp · today theo giờ máy (Exp cũ có thể âm) */
-export type Points = { total: number; today: number };
+export type Points = { total: number; today: number; dayStreak?: number; studiedToday?: boolean };
 
 
 /** Nghĩa 1 từ theo ngữ cảnh câu, kiểu nói hằng ngày (POST /word) */

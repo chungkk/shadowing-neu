@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { AuthBusyError, changePassword, destroySession, envAdminEmail, getCurrentUser, logoutEverywhere, requireUser, verifyPassword } from "@/lib/auth";
 import { addWord, aiWordMeaning, confirmEmailChange, editProfile, removeAccount, sendEmailChangeCode } from "@/lib/account";
 import { AVATAR_MAX_BYTES, imageType, removeAvatar, saveAvatar } from "@/lib/avatar";
-import { deleteVocab, getUserWithHash, reviewVocab, updateVocabMeaning } from "@/lib/db";
+import { deleteVocab, getUserWithHash, reviewVocab, streakInfo, updateVocabMeaning } from "@/lib/db";
 import { addDeckEntries, getDeck } from "@/lib/decks";
 import { translateSentences, translationEnabled } from "@/lib/translate";
 import { translateWord } from "@/lib/word";
@@ -156,12 +156,14 @@ export async function addOwnWord(input: { word: string; meaning: string; context
   return { ok: "Đã thêm" };
 }
 
-/** Chấm 1 lần ôn từ (lặp lại ngắt quãng) → mức nhớ + hạn ôn mới */
-export async function gradeWord(id: number, correct: boolean, kind?: string) {
+const tzOf = (v?: number) => (typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 840 ? v : 0);
+
+/** Chấm 1 lần ôn từ (lặp lại ngắt quãng) → mức nhớ + hạn ôn mới + chuỗi ngày */
+export async function gradeWord(id: number, correct: boolean, kind?: string, tz?: number) {
   // Không redirect giữa buổi ôn (redirect trong action gọi từ client dễ bị nuốt) → trả lỗi để client báo "chưa lưu"
   const user = await getCurrentUser();
   if (!user) return { error: "Phiên đăng nhập đã hết hạn" };
-  return reviewVocab(user.id, id, {
+  const res = reviewVocab(user.id, id, {
     grade: correct ? "good" : "again",
     mode: "duolingo",
     exercise: exerciseName(kind), // thẻ lật "Đã nhớ" (flash) không được tính là đã chứng minh nhớ lâu
@@ -169,6 +171,9 @@ export async function gradeWord(id: number, correct: boolean, kind?: string) {
     speaking: null,
     autoClear: null,
   });
+  if (!res) return { error: "Không tìm thấy từ" };
+  const s = streakInfo(user.id, tzOf(tz));
+  return { ...res, dayStreak: s.streak, studiedToday: s.studiedToday };
 }
 
 export async function removeWord(id: number) {
@@ -178,7 +183,13 @@ export async function removeWord(id: number) {
 }
 
 /** Thêm các mục của 1 bộ từ (không truyền keys = cả bộ) vào sổ để ôn; learn = học xong ở màn học. Chưa đăng nhập → { error: "login" } */
-export async function addDeck(slug: string, keys?: string[], learn = false, tested = false): Promise<{ added: number } | { error: string }> {
+export async function addDeck(
+  slug: string,
+  keys?: string[],
+  learn = false,
+  tested = false,
+  tz?: number,
+): Promise<{ added: number; dayStreak?: number; studiedToday?: boolean } | { error: string }> {
   const user = await getCurrentUser();
   if (!user) return { error: "login" };
   const deck = getDeck(slug);
@@ -187,5 +198,8 @@ export async function addDeck(slug: string, keys?: string[], learn = false, test
   const list = pick ? deck.words.filter((w) => pick.has(w.key)) : deck.words;
   if (!list.length) return { error: "Chưa chọn từ nào" };
   // Không refresh(): màn học gọi sau mỗi câu trả lời đúng, giao diện tự đánh dấu "đã có trong sổ"
-  return { added: addDeckEntries(user.id, deck, list, learn, learn && tested && list.length === 1) };
+  const added = addDeckEntries(user.id, deck, list, learn, learn && tested && list.length === 1);
+  if (!learn) return { added };
+  const s = streakInfo(user.id, tzOf(tz));
+  return { added, dayStreak: s.streak, studiedToday: s.studiedToday };
 }

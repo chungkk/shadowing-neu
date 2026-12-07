@@ -6,7 +6,7 @@ import { ChristmasFlameIcon as Flame } from "./FestiveIcons";
 import { activityLevel, calendarGrid, milestones, type MilestoneKey } from "@/lib/milestones";
 import type { ComponentType } from "react";
 
-export type DayActivity = { day: string; exp: number; reviews: number };
+export type DayActivity = { day: string; exp: number; reviews: number; spoken?: number };
 
 const fmt = (n: number) => n.toLocaleString("vi-VN");
 const WEEKS = 26; // ~6 tháng: ô tự co theo bề ngang (grid 26 cột) nên điện thoại vẫn vừa, không phải cuộn
@@ -47,9 +47,11 @@ export function StudyCalendar({ calendar, today }: { calendar: DayActivity[]; to
             const day = week[k];
             if (!day) return <span key={w} />;
             const a = byDay.get(day);
-            const level = a ? activityLevel(a.exp, a.reviews) : 0;
+            const level = a ? Math.max(1, activityLevel(a.exp, a.reviews, a.spoken ?? 0)) : 0;
             const detail = a
-              ? [a.exp > 0 && `+${fmt(a.exp)} Exp`, a.reviews > 0 && `${fmt(a.reviews)} lượt ôn từ`].filter(Boolean).join(" · ") || "Có học"
+              ? [a.exp > 0 && `+${fmt(a.exp)} Exp`, a.reviews > 0 && `${fmt(a.reviews)} lượt ôn từ`, (a.spoken ?? 0) > 0 && `${fmt(a.spoken!)} câu nói theo`]
+                  .filter(Boolean)
+                  .join(" · ") || "Có học"
               : "Không học";
             return <span key={w} className="progress-cal-cell" data-l={level} data-today={day === today || undefined} title={`${dayLabel(day, k)}: ${detail}`} />;
           })}

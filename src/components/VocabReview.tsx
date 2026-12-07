@@ -5,6 +5,7 @@ import { Check, Clock, Delete, Dumbbell, Flame, Lightbulb, PartyPopper, RotateCc
 import { gradeWord } from "@/app/(app)/account-actions";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { clientApi } from "@/lib/client-api";
+import { emitPoints } from "@/lib/points";
 import { speakGerman, stopSpeaking } from "@/lib/speak";
 import {
   buildQueue,
@@ -272,13 +273,14 @@ export default function VocabReview({
       setGraded((g) => [...g, entry]);
       if (!practice) {
         // Lỗi mạng → thử lại 1 lần; theo dõi promise đang chạy để không đóng buổi ôn trước khi DB lưu xong
-        const grade = () => gradeWord(v.id, ok, kind);
+        const grade = () => gradeWord(v.id, ok, kind, new Date().getTimezoneOffset());
         const task = grade()
           .catch(() => new Promise((r) => setTimeout(r, 2000)).then(grade))
           .then((res) => {
             if (res && "stage" in res) {
               savedAnyRef.current = true;
               setGraded((g) => g.map((x) => (x === entry ? { ...x, stage: res.stage, mastery: res.mastery } : x)));
+              if (res.studiedToday !== undefined) emitPoints({ dayStreak: res.dayStreak, studiedToday: res.studiedToday });
             } else if (res && "error" in res) {
               setUnsaved((n) => n + 1);
             }

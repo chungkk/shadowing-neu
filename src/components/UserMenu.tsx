@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { getCurrentUser } from "@/lib/auth";
-import { dueCount, getPoints } from "@/lib/db";
-import PointsBadge from "./PointsBadge";
+import { dueCount, getPoints, streakInfo } from "@/lib/db";
+import PointsBadge, { StreakBadge } from "./PointsBadge";
 import NotificationBell from "./NotificationBell";
 import { sqliteTime } from "@/lib/notifications";
 import { LoginLink } from "./auth/LoginDialog";
@@ -41,6 +41,7 @@ export default async function UserMenu() {
   return (
     <div className="flex items-center gap-1.5 sm:gap-2.5">
       <DeutschOnly>
+        <StreakBadge userId={user.id} initial={streakInfo(user.id, 0).streak} />
         <PointsBadge initial={getPoints(user.id).total} />
       </DeutschOnly>
       <NotificationBell user={{ id: user.id, name: user.name, createdAt: sqliteTime(user.createdAt) }} />

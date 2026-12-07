@@ -38,6 +38,8 @@ import { CONTENT_MAX, FORM_MAX, useLayout } from "@/lib/layout";
 import { speakGerman, stopSpeaking } from "@/lib/speak";
 import { useLookup } from "@/lib/useLookup";
 import { groupBySaved } from "@/lib/vocabGroups";
+import { reportDayStreak } from "@/lib/points";
+import { promptDailyReminderOnce } from "@/lib/reminders";
 import { C, STICKER, alpha, themed } from "@/lib/theme";
 
 /** Mục sổ từ kèm lịch ôn (server cũ không gửi → từ mới) */
@@ -233,6 +235,7 @@ const PROMPT_SENTENCE: Partial<Record<Kind, Parameters<TFn>[0]>> = {
  */
 function Session({ items, pool, onClose }: { items: Word[]; pool: Word[]; onClose: (changed: boolean) => void }) {
   const { t } = useI18n();
+  const { user } = useAuth();
   const okSound = useAudioPlayer(require("@/assets/sounds/correct.wav"));
   const badSound = useAudioPlayer(require("@/assets/sounds/wrong.wav"));
   const [sound, setSound] = useState(() => SecureStore.getItem(SOUND_KEY) !== "0");
@@ -349,13 +352,16 @@ function Session({ items, pool, onClose }: { items: Word[]; pool: Word[]; onClos
         setChanged(true);
         // Ghi kèm dạng bài: thẻ lật "Tôi biết" là tự khai báo → không tính làm bằng chứng thành thạo
         const submitReview = () =>
-          api<{ stage: number; dueAt: number; mastery?: Mastery }>(`/vocab/${v.id}/review`, {
+          api<{ stage: number; dueAt: number; mastery?: Mastery; dayStreak?: number; studiedToday?: boolean }>(`/vocab/${v.id}/review`, {
             method: "POST",
-            body: { correct: ok, mode: "duolingo", exercise: s.kind },
+            body: { correct: ok, mode: "duolingo", exercise: s.kind, tz: new Date().getTimezoneOffset() },
           });
         const req = submitReview()
           .catch(() => new Promise<Awaited<ReturnType<typeof submitReview>>>((res, rej) => setTimeout(() => submitReview().then(res, rej), 2000)))
-          .then((res) => setGraded((g) => g.map((x) => (x === entry ? { ...x, stage: res.stage, mastery: res.mastery } : x))))
+          .then((res) => {
+            setGraded((g) => g.map((x) => (x === entry ? { ...x, stage: res.stage, mastery: res.mastery } : x)));
+            if (user && res.dayStreak !== undefined) reportDayStreak(user.id, res.dayStreak, !!res.studiedToday);
+          })
           .catch(() => setUnsaved((u) => u + 1));
         pending.current.push(req);
       }
@@ -410,11 +416,13 @@ function Session({ items, pool, onClose }: { items: Word[]; pool: Word[]; onClos
       // eslint-disable-next-line react-hooks/purity -- chỉ chạy khi bấm nút, không phải lúc render
       setFinishedAt(Date.now());
       // Chuỗi ngày ôn liên tiếp: server tính từ lịch sử ôn (gồm cả luyện nói) → đợi các lần chấm gửi xong
-      if (!practice && graded.length)
+      if (!practice && graded.length) {
         Promise.allSettled(pending.current)
           .then(() => api<Stats>(`/stats?tz=${new Date().getTimezoneOffset()}`))
           .then((st) => setStreak(st.streak))
           .catch(() => {});
+        if (user) setTimeout(() => void promptDailyReminderOnce(true), 650);
+      }
     }
     setPos(n);
     reset();

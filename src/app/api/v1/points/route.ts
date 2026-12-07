@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { awardDictWords, chargeDictHints, getDictStreak, getHintedWords, getOpenPoints, getOpenWords, getPointIdx, getPoints, resetDictStreak } from "@/lib/db";
+import { awardDictWords, chargeDictHints, getDictStreak, getHintedWords, getOpenPoints, getOpenWords, getPointIdx, getPoints, resetDictStreak, streakInfo } from "@/lib/db";
 import { checkSlots, dictationWordCount, normalizeDictLevel, slotsFromInput } from "@/lib/dictation";
 import { apiUser, body, fail, str } from "@/lib/api";
 import { dictationSentenceFor, sourceEarnsPoints } from "@/lib/access";
@@ -16,20 +16,27 @@ import { isDictationLockedFor } from "@/lib/progress";
 const SOURCE_RE = /^\/lesson\/[\w-]{1,64}$/;
 
 const tzOf = (v: unknown) => (Number.isFinite(Number(v)) && Math.abs(Number(v)) <= 840 ? Number(v) : 0);
+const withDayStreak = (userId: number, tz: number) => {
+  const s = streakInfo(userId, tz);
+  return { dayStreak: s.streak, studiedToday: s.studiedToday };
+};
 
-/** GET ?tz=… → { total, today, streak } · thêm ?source=… → kèm { idx, open, openWords } */
+/** GET ?tz=… → { total, today, streak, dayStreak, studiedToday } · thêm ?source=… → kèm { idx, open, openWords } */
 export async function GET(req: NextRequest) {
   const user = await apiUser();
   if (user instanceof Response) return user;
   const q = req.nextUrl.searchParams;
-  const points = getPoints(user.id, tzOf(q.get("tz")));
+  const tz = tzOf(q.get("tz"));
+  const points = getPoints(user.id, tz);
   const streak = getDictStreak(user.id);
+  const ds = withDayStreak(user.id, tz);
   const source = q.get("source");
-  if (source === null) return Response.json({ ...points, streak });
+  if (source === null) return Response.json({ ...points, streak, ...ds });
   if (!SOURCE_RE.test(source)) return fail("source không hợp lệ");
   return Response.json({
     ...points,
     streak,
+    ...ds,
     idx: getPointIdx(user.id, source),
     open: getOpenPoints(user.id, source),
     openWords: getOpenWords(user.id, source),
@@ -58,9 +65,10 @@ export async function POST(req: Request) {
     resetStreak?: boolean;
     tz?: number;
   }>(req);
+  const tz = tzOf(b.tz);
   if (b.resetStreak) {
     resetDictStreak(user.id);
-    return Response.json({ ...getPoints(user.id, tzOf(b.tz)), streak: 0 });
+    return Response.json({ ...getPoints(user.id, tz), streak: 0, ...withDayStreak(user.id, tz) });
   }
   const source = str(b.source);
   if (!SOURCE_RE.test(source)) return fail("source không hợp lệ");
@@ -73,9 +81,9 @@ export async function POST(req: Request) {
     if (typeof b.hints !== "number" || !Number.isInteger(b.hints) || b.hints < 1 || b.hints > 200) return fail("hints không hợp lệ");
     if (!sourceEarnsPoints(source)) {
       resetDictStreak(user.id);
-      return Response.json({ ...getPoints(user.id, tzOf(b.tz)), streak: 0 });
+      return Response.json({ ...getPoints(user.id, tz), streak: 0, ...withDayStreak(user.id, tz) });
     }
-    return Response.json(chargeDictHints(user.id, source, b.idx, b.hints, tzOf(b.tz)));
+    return Response.json({ ...chargeDictHints(user.id, source, b.idx, b.hints, tz), ...withDayStreak(user.id, tz) });
   }
   const [, kind, id] = source.split("/");
   const sentence = kind === "lesson" && /^\d+$/.test(id) ? dictationSentenceFor(user, Number(id), b.idx) : null;
@@ -90,5 +98,6 @@ export async function POST(req: Request) {
       : null;
   if (!check?.correct) return fail("Câu chép chưa đúng");
   const maxWords = dictationWordCount(sentence, "easy");
-  return Response.json(awardDictWords(user.id, source, b.idx, check.correct, check.total, b.streak, tzOf(b.tz), maxWords));
+  const awarded = awardDictWords(user.id, source, b.idx, check.correct, check.total, b.streak, tz, maxWords);
+  return Response.json({ ...awarded, ...withDayStreak(user.id, tz) });
 }

@@ -106,10 +106,10 @@ function deutsch(userId: number, tz: number, now: number, de: boolean): Reminder
       section: "de",
       kind: "streak",
       title: de ? `${streak}-Tage-Deutsch-Serie halten` : `Giữ chuỗi ${streak} ngày học tiếng Đức`,
-      // Ngày có học = ôn từ, học bộ từ hoặc chép chính tả được điểm (câu mới) — xem streakInfo; làm Lái xe / LiD không tính
+      // Ngày có học = ôn từ, học bộ từ, chép chính tả được điểm (câu mới) hoặc nói theo Shadowing ≥ 3 câu — xem streakInfo; làm Lái xe / LiD không tính
       detail: de
-        ? "Heute noch nicht gelernt — wiederhole ein paar Wörter, lerne eine Wortsammlung oder schreibe ein Diktat"
-        : "Hôm nay chưa học — ôn vài từ, học một bộ từ hoặc chép chính tả một câu mới",
+        ? "Heute noch nicht gelernt — wiederhole ein paar Wörter, lerne eine Wortsammlung, schreibe ein Diktat oder sprich 3 Sätze nach"
+        : "Hôm nay chưa học — ôn vài từ, học bộ từ, chép chính tả hoặc nói theo 3 câu",
       href: due ? "/vocab/notebook?review=1" : "/tieng-duc",
       at: 0,
       daily: true,

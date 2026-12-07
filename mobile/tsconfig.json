@@ -19,6 +19,7 @@
     "../src/lib/proper-nouns.ts",
     "../src/lib/youtube-id.ts",
     "../src/lib/lesson-lock.ts",
+    "../src/lib/milestones.ts",
     "../src/lib/phrase-match.ts",
     "../src/lib/review.ts",
     "../src/lib/srs.ts",

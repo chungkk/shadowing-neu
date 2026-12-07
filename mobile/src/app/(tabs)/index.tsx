@@ -37,6 +37,7 @@ import {
   type ProgressSummary,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { setDueCount, useDueCount } from "@/lib/due";
 import { haptic } from "@/lib/haptics";
 import { useI18n, type TFn } from "@/lib/i18n";
 import { useLayout } from "@/lib/layout";
@@ -111,6 +112,7 @@ function ContinueRow({
   dictTotal,
   videoId,
   slotInfo,
+  first,
   onPress,
   last,
 }: {
@@ -120,6 +122,7 @@ function ContinueRow({
   dictTotal?: number;
   videoId: string;
   slotInfo?: BlockerSlot;
+  first?: boolean;
   onPress: () => void;
   last: boolean;
 }) {
@@ -140,7 +143,7 @@ function ContinueRow({
         alignItems: "center",
         gap: 12,
         padding: 12,
-        backgroundColor: pressed ? C.card2 : "transparent",
+        backgroundColor: pressed ? C.card2 : first ? alpha(C.accent, 0.08) : "transparent",
         borderBottomWidth: last ? 0 : 1,
         borderBottomColor: C.line,
       })}
@@ -150,10 +153,15 @@ function ContinueRow({
         <ProgressBar p={p} />
       </View>
       <View style={{ flex: 1, gap: 4 }}>
-        <Text style={{ color: C.text, fontWeight: "600", fontSize: 15, lineHeight: 20 }} numberOfLines={2}>
+        <Text style={{ color: C.text, fontWeight: first ? "700" : "600", fontSize: 15, lineHeight: 20 }} numberOfLines={2}>
           {title}
         </Text>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+          {first && (
+            <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: C.accentSoft }}>
+              <Text style={{ color: C.accentText, fontSize: 11, fontWeight: "800" }}>{t("lessons.continueTopBadge")}</Text>
+            </View>
+          )}
           <Text style={{ color: C.muted, fontSize: 13 }}>{at}</Text>
           {!!n && <Text style={{ color: C.accentText, fontSize: 13, fontWeight: "700" }}>{n}%</Text>}
         </View>
@@ -573,6 +581,7 @@ export default function LessonsScreen() {
   const points = usePoints(user?.id);
   const [server, setServer] = useState<{ user: number | null; list: ProgressSummary[] }>({ user: null, list: [] });
   const local = useLocalProgress();
+  const due = useDueCount();
   const hookBlockers = useDictationBlockers(me);
   const guestMap = useMobileGuestDictMap(me === null);
 
@@ -606,6 +615,14 @@ export default function LessonsScreen() {
               () => [] as LessonSummary[],
             )
           : ([] as LessonSummary[]),
+        me !== null
+          ? api<{ notebook: { due: number } | null }>("/vocab/decks").then(
+              (r) => {
+                if (seq === loadSeq.current) setDueCount(r.notebook?.due ?? 0);
+              },
+              () => {},
+            )
+          : null,
       ]);
       if (seq !== loadSeq.current) return;
       setLessons(l.lessons);
@@ -750,6 +767,58 @@ export default function LessonsScreen() {
         </View>
       )}
 
+      {/* Dải ưu tiên: ôn từ đến hạn */}
+      {me !== null && due > 0 && (
+        <Pressable
+          onPress={() => router.push("/review")}
+          accessibilityRole="button"
+          accessibilityLabel={`${t("lessons.dueTitle", { n: due })}, ${t("lessons.dueAction")}`}
+          style={({ pressed }) => ({
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 12,
+            padding: 13,
+            borderRadius: 16,
+            backgroundColor: pressed ? alpha(C.accent, 0.2) : C.accentSoft,
+            borderWidth: 1,
+            borderColor: alpha(C.accent, 0.42),
+          })}
+        >
+          <View
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 11,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: alpha(C.accent, 0.16),
+            }}
+          >
+            <SymbolView name="square.stack.3d.up.fill" size={18} tintColor={C.accentText} />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ color: C.text, fontSize: 15, fontWeight: "800" }}>{t("lessons.dueTitle", { n: due })}</Text>
+            <Text style={{ color: C.muted, fontSize: 12, lineHeight: 16 }} numberOfLines={2}>
+              {t("lessons.dueSub")}
+            </Text>
+          </View>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 4,
+              paddingHorizontal: 11,
+              paddingVertical: 7,
+              borderRadius: 10,
+              backgroundColor: C.buttonBg,
+            }}
+          >
+            <Text style={{ color: C.onAccent, fontSize: 13, fontWeight: "800" }}>{t("lessons.dueAction")}</Text>
+            <SymbolView name="chevron.right" size={11} tintColor={C.onAccent} weight="bold" />
+          </View>
+        </Pressable>
+      )}
+
       {/* Thông báo khi đã đầy 3/3 suất Chính tả (≥ 90% ở ít nhất 1 bài để mở bài mới) */}
       {activeBlockers.length > 0 && poolFull && (
         <View
@@ -859,6 +928,7 @@ export default function LessonsScreen() {
                 dictTotal={lesson?.dictSentenceCount ?? lesson?.sentenceCount ?? p.total}
                 videoId={videoId}
                 slotInfo={lesson ? blockerMap.get(lesson.id) : undefined}
+                first={i === 0}
                 last={i === arr.length - 1 && continuing.length <= CONTINUE_SHOWN}
                 onPress={() =>
                   router.push(p.mode === "dictation" && lesson?.dictation ? `/lesson/${id}?mode=dictation` : `/lesson/${id}`)

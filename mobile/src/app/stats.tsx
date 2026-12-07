@@ -122,7 +122,15 @@ function StudyCalendar({ a }: { a: Activity }) {
   const detail = (day: string) => {
     const x = byDay.get(day);
     if (!x) return t("stats.dayNone");
-    return [x.exp > 0 && t("stats.dayExp", { n: x.exp }), x.reviews > 0 && t("stats.dayReviews", { n: x.reviews })].filter(Boolean).join(" · ") || "✓";
+    return (
+      [
+        x.exp > 0 && t("stats.dayExp", { n: x.exp }),
+        x.reviews > 0 && t("stats.dayReviews", { n: x.reviews }),
+        (x.spoken ?? 0) > 0 && t("stats.daySpoken", { n: x.spoken! }),
+      ]
+        .filter(Boolean)
+        .join(" · ") || "✓"
+    );
   };
   return (
     <View style={{ gap: 8 }}>
@@ -143,7 +151,9 @@ function StudyCalendar({ a }: { a: Activity }) {
                   style={{
                     aspectRatio: 1,
                     borderRadius: 3,
-                    backgroundColor: LEVEL_FILL(byDay.has(day) ? activityLevel(byDay.get(day)!.exp, byDay.get(day)!.reviews) : 0),
+                    backgroundColor: LEVEL_FILL(
+                      byDay.has(day) ? (Math.max(1, activityLevel(byDay.get(day)!.exp, byDay.get(day)!.reviews, byDay.get(day)!.spoken ?? 0)) as 1 | 2 | 3 | 4) : 0,
+                    ),
                     borderWidth: day === sel ? 1.5 : 0,
                     borderColor: C.text,
                   }}
