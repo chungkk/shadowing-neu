@@ -38,10 +38,12 @@ async function Settings() {
       <Group icon={MapPin} title="Bang" text="Câu hỏi riêng của bang dùng khi học và khi thi thử.">
         <StatePicker states={STATES} current={state.code} chosen={chosen} />
       </Group>
-      <Group icon={BookOpen} title="Học tập">
-        {/* Đánh dấu câu lưu trên tài khoản → chỉ có khi đã đăng nhập */}
-        {user && <AutoMarkToggle />}
-      </Group>
+      {/* Đánh dấu câu lưu trên tài khoản → chỉ có khi đã đăng nhập (khách: không hiện khung trống) */}
+      {user && (
+        <Group icon={BookOpen} title="Học tập">
+          <AutoMarkToggle />
+        </Group>
+      )}
       {user && (
         <Group icon={Database} title="Dữ liệu" text="Xoá câu đã làm, câu đánh dấu và lịch sử thi của phần Leben in Deutschland.">
           <ResetProgress module="lid" userId={user.id} />

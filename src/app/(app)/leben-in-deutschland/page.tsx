@@ -5,6 +5,8 @@ import { withFileOgImage } from "@/lib/company/productSeo";
 import { ChevronDown } from "lucide-react";
 import {
   ChristmasBookIcon as BookOpen,
+  ChristmasChartIcon as BarChart,
+  ChristmasSettingsIcon as SettingsIcon,
   ChristmasFlagIcon as Flag,
   ChristmasLidIcon as Landmark,
   ChristmasStarIcon as Star,
@@ -15,8 +17,10 @@ import { quizBookmarks, quizStats } from "@/lib/db";
 import { EXAM, EXAM_TOTAL, STATES, generalCount, generalIds, prefs, stateIds } from "@/lib/lid";
 import { JsonLd, breadcrumbLd, faqLd, quizPageMeta } from "@/lib/laixe/seo";
 import { summarize } from "@/lib/quiz/types";
-import { ActionCard, BigCard, QuizProgress } from "@/components/quiz/QuizParts";
+import { ActionCard, BigCard, QuizProgress, ResumeCard } from "@/components/quiz/QuizParts";
+import { resumeQuiz } from "@/lib/reminders";
 import PageHeader from "@/components/PageHeader";
+import { ButtonLink } from "@/components/ui/Button";
 import { StatePicker } from "@/components/lid/StatePicker";
 import { Wappen } from "@/components/lid/LidParts";
 import { ListSkeleton } from "@/components/Skeleton";
@@ -59,6 +63,7 @@ async function Home() {
   const st = stateIds(state.code);
   const mine = [...gen, ...st];
   const inScope = new Set(mine);
+  const resume = user ? resumeQuiz(user.id, "lid", state) : null;
   const all = summarize(mine, stats);
   const stStat = summarize(st, stats);
   const marked = user ? quizBookmarks(user.id, "lid").filter((id) => inScope.has(id)).length : 0;
@@ -72,10 +77,23 @@ async function Home() {
         title="Leben in Deutschland"
         sub={`Ôn thi nhập tịch (BAMF 2025) · ${EXAM_TOTAL} câu (${EXAM.minutes} phút) · đậu từ ${EXAM.pass} câu`}
         meta={
-          <span className="badge badge-coral gap-1.5">
+          <Link href="/leben-in-deutschland/cai-dat" className="badge badge-coral gap-1.5 hover:brightness-95" title="Đổi bang">
             <Wappen code={state.code} className="h-4 w-3.5" />
             {state.name}
-          </span>
+            <ChevronDown className="size-3" aria-hidden />
+          </Link>
+        }
+        actions={
+          <>
+            {user && (
+              <ButtonLink href="/leben-in-deutschland/thong-ke" variant="ghost" size="sm">
+                <BarChart className="size-4" aria-hidden /> Thống kê
+              </ButtonLink>
+            )}
+            <ButtonLink href="/leben-in-deutschland/cai-dat" variant="ghost" size="sm">
+              <SettingsIcon className="size-4" aria-hidden /> Cài đặt
+            </ButtonLink>
+          </>
         }
       >
         <QuizProgress {...all} />
@@ -93,6 +111,8 @@ async function Home() {
           </span>
         </p>
       )}
+
+      {resume && <ResumeCard href={resume.href} title={resume.title} detail={resume.detail} percent={resume.percent} />}
 
       {/* 2 lối vào chính */}
       <div className="grid gap-4 sm:grid-cols-2">

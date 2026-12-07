@@ -33,6 +33,7 @@ import {
   ZoomIn,
 } from "lucide-react";
 import { clientApi } from "@/lib/client-api";
+import { sendAnswer, watchOutbox } from "@/lib/quiz/outbox";
 import { FAIL_TEXT, grade, isRight, type DrivingQ, type ExamAnswer, type ExamResult, type Lang } from "@/lib/laixe/rules";
 import { stemVi } from "@/lib/laixe/stems-vi";
 import { NUM_PRE_VI, NUM_UNIT_VI } from "@/lib/laixe/units";
@@ -71,7 +72,8 @@ type Props = {
   subtitle?: string;
   backHref: string;
   questions: DrivingQ[];
-  loggedIn: boolean;
+  /** Đã đăng nhập: id tài khoản (hàng đợi gửi lại tiến độ + vị trí học dở riêng từng người) */
+  userId?: number;
   lang: Lang;
   stats?: Record<string, QuizStat>;
   bookmarks?: string[];
@@ -84,6 +86,10 @@ type Props = {
   resumeKey?: string;
 };
 
+// Mặc định ổn định: so sánh với props trước đó (đồng bộ lại state) không được thấy giá trị mới mỗi lần render
+const NO_STATS: Record<string, QuizStat> = {};
+const NO_MARKS: string[] = [];
+
 const MAX_VIEWS = 5;
 type VideoState = { count: number; answering: boolean; replay?: boolean };
 
@@ -94,15 +100,16 @@ export default function DrivingRunner({
   subtitle,
   backHref,
   questions,
-  loggedIn,
-  stats = {},
-  bookmarks = [],
+  userId,
+  stats = NO_STATS,
+  bookmarks = NO_MARKS,
   exam,
   review,
   modeLinks,
   resumeKey,
 }: Props) {
   const cfg = MODULES[module];
+  const loggedIn = userId !== undefined;
   /** Lái xe: khung xanh lá giống phần mềm thi thật */
   const fs = module === "fuehrerschein";
   const pathname = usePathname();
@@ -116,6 +123,14 @@ export default function DrivingRunner({
   const [saveError, setSaveError] = useState("");
   const [local, setLocal] = useState(stats);
   const [marked, setMarked] = useState(() => new Set(bookmarks));
+  // Server gửi số liệu mới (tải lại trang, đổi hạng, xoá tiến độ…) → cập nhật state đang giữ (như LidRunner)
+  const [prev, setPrev] = useState({ stats, bookmarks });
+  if (prev.stats !== stats || prev.bookmarks !== bookmarks) {
+    setPrev({ stats, bookmarks });
+    setLocal(stats);
+    setMarked(new Set(bookmarks));
+  }
+  const markQueue = useRef<Promise<unknown>>(Promise.resolve());
   const [videos, setVideos] = useState<Record<string, VideoState>>({});
   const [showExplain, setShowExplain] = useState(false);
   const [picker, setPicker] = useState(false);
@@ -203,11 +218,17 @@ export default function DrivingRunner({
   );
 
   // Mở lại đúng câu đang học dở (không nhảy vào câu đang bị GuestWall chặn)
-  const posKey = resumeKey ? (resumeKey.startsWith("laixe:pos:") ? `pos:${resumeKey}` : `pos:${resumeKey}`) : null;
+  // Mỗi tài khoản một khoá riêng (2 người dùng chung trình duyệt không lẫn chỗ học)
+  const posKey = resumeKey ? `pos:${loggedIn ? `u${userId}:` : ""}${resumeKey}` : null;
   useEffect(() => {
     if (!posKey) return;
     try {
-      const id = localStorage.getItem(posKey);
+      let id = localStorage.getItem(posKey);
+      // Bản cũ lưu chung "pos:<resumeKey>" cho mọi tài khoản → chuyển sang khoá của người đang đăng nhập (1 lần)
+      if (!id && loggedIn && resumeKey) {
+        id = localStorage.getItem(`pos:${resumeKey}`);
+        if (id) localStorage.removeItem(`pos:${resumeKey}`);
+      }
       const i = id ? questions.findIndex((x) => x.id === id) : -1;
       if (i > 0) {
         if (canOpen(questions[i].id)) {
@@ -219,7 +240,7 @@ export default function DrivingRunner({
       }
     } catch {}
     setReady(true);
-  }, [posKey, questions, canOpen]);
+  }, [posKey, questions, canOpen, loggedIn, resumeKey]);
 
   useEffect(() => {
     if (!posKey || !ready || !questions[idx] || blocked || !canOpen(questions[idx].id)) return;
@@ -248,8 +269,14 @@ export default function DrivingRunner({
       else n.delete(id);
       return n;
     });
-    return clientApi("/quiz/bookmarks", { method: "POST", body: { module, qid: id, on } });
+    // Gửi lần lượt theo thứ tự bấm (bấm nhanh 2 lần không bị server nhận ngược thứ tự)
+    const p = markQueue.current.then(() => clientApi("/quiz/bookmarks", { method: "POST", body: { module, qid: id, on } }));
+    markQueue.current = p.catch(() => {});
+    return p;
   };
+
+  // Gửi lại câu trả lời còn chờ (rớt mạng lần trước) + khi có mạng trở lại
+  useEffect(() => (userId !== undefined ? watchOutbox(userId) : undefined), [userId]);
 
   const onBookmarksPage = pathname.endsWith("/danh-dau");
 
@@ -259,8 +286,9 @@ export default function DrivingRunner({
     setChecked((c) => ({ ...c, [q.id]: true }));
     setLocal((s) => ({ ...s, [q.id]: { correct: (s[q.id]?.correct ?? 0) + +ok, wrong: (s[q.id]?.wrong ?? 0) + +!ok, lastOk: ok } }));
     if (!ok) setShake((n) => n + 1);
-    if (!loggedIn) return;
-    clientApi("/quiz", { method: "POST", body: { module, answers: [{ qid: q.id, ok }] }, keepalive: true }).catch(() => {});
+    if (userId === undefined) return;
+    // Gửi đáp án đã chọn (server tự chấm); rớt mạng → xếp hàng trong localStorage, gửi lại sau
+    sendAnswer(userId, module, { qid: q.id, picked: answer });
     if (autoMark && !(onBookmarksPage && ok) && marked.has(q.id) === ok) setMark(q.id, !ok).catch(() => {});
   };
 

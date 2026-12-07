@@ -2,6 +2,9 @@
 
 export type QuizStat = { correct: number; wrong: number; lastOk: boolean };
 
+/** "Câu hay nhầm": đã làm sai ít nhất chừng này lần (dù lần gần nhất có đúng) */
+export const OFTEN_WRONG = 2;
+
 /** Thống kê 1 nhóm câu: đã làm / đang đúng / đang sai */
 export function summarize(ids: string[], stats: Record<string, QuizStat>) {
   let done = 0;

@@ -22,7 +22,10 @@ export const LAIXE_CHAPTERS: readonly string[] = [
 ];
 
 /** Mọi giá trị hợp lệ của /lai-xe/hoc/[scope] (theo hạng nào đó; hạng đang học không có phạm vi này thì trang tự báo trống) */
-export const LAIXE_SCOPES: readonly string[] = ["grund", "zusatz", ...LAIXE_THEMES, ...LAIXE_CHAPTERS];
+/** Phạm vi đặc biệt: cả bộ câu của hạng theo thứ tự · chỉ các câu 5 điểm (sai 2 câu là trượt) */
+export const LAIXE_SPECIAL_SCOPES = ["tat-ca", "5-diem"] as const;
+
+export const LAIXE_SCOPES: readonly string[] = ["grund", "zusatz", ...LAIXE_SPECIAL_SCOPES, ...LAIXE_THEMES, ...LAIXE_CHAPTERS];
 
 /** Web chỉ mở vài đề mẫu đầu; số còn lại học trên app (API /api/v1 cho app vẫn trả đủ). */
 export const WEB_BOGEN_LIMIT = 3;

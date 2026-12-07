@@ -72,7 +72,8 @@ async function Stats() {
   const grund = summarize(generalIds(), stats);
   const zusatz = summarize(stateIds(state.code), stats);
   const all = summarize([...generalIds(), ...stateIds(state.code)], stats);
-  const marked = quizBookmarks(user.id, "lid").length;
+  const inScope = new Set([...generalIds(), ...stateIds(state.code)]);
+  const marked = quizBookmarks(user.id, "lid").filter((id) => inScope.has(id)).length; // 300 câu chung + câu của bang đang chọn, như trang chủ
   const exams = listQuizExams(user.id, "lid");
   const passed = exams.filter((e) => e.passed).length;
   const avgCorrect = exams.length ? exams.reduce((s, e) => s + e.correct, 0) / exams.length : 0;

@@ -72,7 +72,8 @@ async function Stats() {
   const all = summarize(ids, stats);
   const grund = summarize(ids.filter(isGrund), stats);
   const zusatz = summarize(ids.filter((id) => !isGrund(id)), stats);
-  const marked = quizBookmarks(user.id, "fuehrerschein").length;
+  const inClass = new Set(ids);
+  const marked = quizBookmarks(user.id, "fuehrerschein").filter((id) => inClass.has(id)).length; // theo hạng đang học, như trang chủ
   const exams = listQuizExams(user.id, "fuehrerschein");
   const passed = exams.filter((e) => e.passed).length;
   const avg = exams.length ? exams.reduce((s, e) => s + e.errorPoints, 0) / exams.length : 0;
@@ -118,7 +119,7 @@ async function Stats() {
       <section className="card flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="section-title">Cài đặt</h2>
-          <p className="text-sm text-muted">Hạng đang học: {cls} · đánh dấu câu, rung và xoá tiến độ.</p>
+          <p className="text-sm text-muted">Hạng đang học: {cls} · tự đánh dấu câu sai và xoá tiến độ.</p>
         </div>
         <ButtonLink href="/lai-xe/cai-dat">Mở cài đặt Lái xe</ButtonLink>
       </section>

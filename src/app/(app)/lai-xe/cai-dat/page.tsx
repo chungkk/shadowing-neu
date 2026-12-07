@@ -50,10 +50,12 @@ async function Settings() {
       >
         <ClassSelect groups={classGroups()} current={cls} />
       </Group>
-      <Group icon={BookOpen} title="Học tập">
-        {/* Đánh dấu câu lưu trên tài khoản → chỉ có khi đã đăng nhập */}
-        {user && <AutoMarkToggle scope="lx" />}
-      </Group>
+      {/* Đánh dấu câu lưu trên tài khoản → chỉ có khi đã đăng nhập (khách: không hiện khung trống) */}
+      {user && (
+        <Group icon={BookOpen} title="Học tập">
+          <AutoMarkToggle scope="lx" />
+        </Group>
+      )}
       {user && (
         <Group icon={Database} title="Dữ liệu" text="Xoá câu đã làm, câu đánh dấu và lịch sử thi của phần Lái xe.">
           <ResetProgress module="fuehrerschein" userId={user.id} />

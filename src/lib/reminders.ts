@@ -214,6 +214,17 @@ function lid(userId: number, now: number, state: State, de: boolean): Reminder[]
 }
 
 /**
+ * Thẻ "Học tiếp" ở trang chủ Lái xe / LiD: chương (bộ câu) đang học dở gần nhất — cùng luật với chuông thông báo
+ * (theo câu trả lời trên server nên thấy được ở mọi thiết bị). Mở chương thì DrivingRunner / LidRunner tự nhảy tới câu đang học.
+ */
+export function resumeQuiz(userId: number, section: "laixe", cls: ClassId, now?: number): Reminder | null;
+export function resumeQuiz(userId: number, section: "lid", state: State, now?: number): Reminder | null;
+export function resumeQuiz(userId: number, section: "laixe" | "lid", scope: ClassId | State, now = Date.now()): Reminder | null {
+  const list = section === "laixe" ? laixe(userId, now, scope as ClassId, false) : lid(userId, now, scope as State, false);
+  return list.find((r) => r.kind === "chapter") ?? null;
+}
+
+/**
  * Mọi nhắc nhở của 1 người: việc gấp (chuỗi ngày, đến hạn ôn) trước, rồi theo lần học gần nhất.
  * cls / state: hạng bằng / bang client đang chọn (app mobile lưu trên máy) — không hợp lệ / không gửi → lấy theo tài khoản (web)
  */

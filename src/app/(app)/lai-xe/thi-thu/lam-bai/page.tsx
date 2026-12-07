@@ -32,7 +32,7 @@ async function Exam() {
       subtitle={`${info.exam.questions} câu · ${info.exam.minutes} phút · ≤ ${info.exam.maxErrorPoints} điểm lỗi`}
       backHref="/lai-xe/thi-thu"
       questions={await forClient(ids, lang)}
-      loggedIn
+      userId={user.id}
       lang={lang}
       bookmarks={quizBookmarks(user.id, "fuehrerschein")}
       exam={{ kind: "random", ref: cls, cls, minutes: info.exam.minutes, maxErrorPoints: info.exam.maxErrorPoints }}

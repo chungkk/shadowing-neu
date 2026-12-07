@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ComponentType, ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Lock } from "lucide-react";
+import { ArrowLeft, ArrowRight, Lock, Play } from "lucide-react";
 import PageHeader, { type Sec } from "@/components/PageHeader";
 import { ButtonLink } from "@/components/ui/Button";
 
@@ -93,6 +93,33 @@ export function ActionCard({
   return (
     <Link href={href} className={cls}>
       {body}
+    </Link>
+  );
+}
+
+/** Thẻ "Học tiếp chỗ đang dở" ở đầu trang chủ Lái xe / LiD (chương / bộ câu đang làm dở gần nhất) */
+export function ResumeCard({ href, title, detail, percent }: { href: string; title: string; detail: string; percent?: number }) {
+  return (
+    <Link href={href} className="group tile card-link flex items-center gap-3 p-3.5">
+      <span className="icon-bubble tint-sec size-10">
+        <Play className="size-[18px]" aria-hidden />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="text-xs font-medium text-muted">Học tiếp chỗ đang dở</span>
+        <span className="truncate text-sm font-semibold text-foreground">{title}</span>
+        <span className="flex items-center gap-2 text-xs text-muted">
+          {percent !== undefined && (
+            <span className="progress flex w-20 shrink-0" aria-hidden>
+              <span className="quiz-bar-ok h-full" style={{ width: `${percent}%` }} />
+            </span>
+          )}
+          <span className="min-w-0 truncate">{detail}</span>
+        </span>
+      </span>
+      <ArrowRight
+        className="size-4 shrink-0 text-muted transition-transform duration-200 ease-[var(--ease-out)] group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none"
+        aria-hidden
+      />
     </Link>
   );
 }

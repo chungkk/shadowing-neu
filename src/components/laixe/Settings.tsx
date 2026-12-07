@@ -298,8 +298,10 @@ export function ResetProgress({ module = "fuehrerschein", userId, size }: { modu
             await clientApi("/quiz", { method: "DELETE", body: { module, all: true } });
             // Vị trí học dở của phần này cũng là tiến độ → xoá theo
             try {
-              const prefix = module === "lid" ? (userId !== undefined ? `pos:u${userId}:lid:` : "pos:lid:") : "pos:laixe:";
-              for (const k of Object.keys(localStorage)) if (k.startsWith(prefix)) localStorage.removeItem(k);
+              // Khoá theo tài khoản "pos:u<id>:<phần>:…" + khoá chung bản cũ "pos:<phần>:…"
+              const part = module === "lid" ? "lid:" : "laixe:";
+              const prefixes = [`pos:${part}`, ...(userId !== undefined ? [`pos:u${userId}:${part}`] : [])];
+              for (const k of Object.keys(localStorage)) if (prefixes.some((p) => k.startsWith(p))) localStorage.removeItem(k);
             } catch {}
             router.refresh();
           } catch (e) {

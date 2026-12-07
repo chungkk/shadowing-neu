@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ArrowRight, ChevronDown } from "lucide-react";
+import { ArrowRight, ChevronDown, ListOrdered, Repeat, TriangleAlert } from "lucide-react";
 import {
   ChristmasBookIcon as BookOpen,
   ChristmasStarIcon as Star,
@@ -9,9 +9,9 @@ import {
 } from "@/components/FestiveIcons";
 import { getCurrentUser } from "@/lib/auth";
 import { quizBookmarks, quizStats } from "@/lib/db";
-import { DEFAULT_CLASS, classQuestionIds, learnTree, prefs } from "@/lib/laixe";
+import { DEFAULT_CLASS, classQuestionIds, learnTree, prefs, scopeQuestions } from "@/lib/laixe";
 import { JsonLd, breadcrumbLd, fmtNum, quizPageMeta } from "@/lib/laixe/seo";
-import { summarize } from "@/lib/quiz/types";
+import { OFTEN_WRONG, summarize } from "@/lib/quiz/types";
 import { ActionCard, ProgressBar } from "@/components/quiz/QuizParts";
 import PageHeader from "@/components/PageHeader";
 import { ListSkeleton } from "@/components/Skeleton";
@@ -34,6 +34,8 @@ async function Topics() {
   const all = summarize(ids, stats);
   const marked = user ? quizBookmarks(user.id, "fuehrerschein").filter((id) => inClass.has(id)).length : 0;
   const tree = learnTree(cls);
+  const five = summarize(scopeQuestions("5-diem", cls)?.ids ?? [], stats);
+  const often = ids.filter((id) => (stats[id]?.wrong ?? 0) >= OFTEN_WRONG).length;
 
   return (
     <>
@@ -55,6 +57,33 @@ async function Topics() {
           text={!user ? "Đăng nhập để lưu câu sai" : all.wrong ? `${all.wrong} câu đang sai` : "Chưa có câu sai nào"}
         />
         <ActionCard href="/lai-xe/hoc/grund?mode=lesen" icon={BookOpen} title="Đọc lướt đáp án" text="Câu hỏi có sẵn đáp án đúng" />
+        <ActionCard
+          href="/lai-xe/hoc/tat-ca"
+          icon={ListOrdered}
+          title="Luyện tất cả"
+          text={user && all.done ? `${fmtNum(all.done)}/${fmtNum(all.total)} câu · nhớ câu đang học` : `${fmtNum(all.total)} câu theo thứ tự, nhớ câu đang học`}
+        />
+        <ActionCard
+          href="/lai-xe/hoc/5-diem"
+          icon={TriangleAlert}
+          title="Câu 5 điểm"
+          disabled={!five.total}
+          text={
+            !five.total
+              ? `Hạng ${cls} không có câu 5 điểm`
+              : user && five.done
+                ? `${five.done}/${five.total} câu đã làm${five.wrong ? ` · ${five.wrong} câu sai` : ""}`
+                : `${five.total} câu · sai 2 câu là trượt`
+          }
+        />
+        <ActionCard
+          href="/lai-xe/cau-sai?tu=hay-nham"
+          icon={Repeat}
+          title="Câu hay nhầm"
+          locked={!user}
+          disabled={!!user && !often}
+          text={!user ? "Đăng nhập để gom câu hay nhầm" : often ? `${often} câu sai từ ${OFTEN_WRONG} lần` : `Chưa có câu nào sai từ ${OFTEN_WRONG} lần`}
+        />
       </div>
 
       {/* Học theo chủ đề: phần cơ bản / phần riêng → chủ đề (hàng thu gọn) → chương. Không lồng thẻ: mỗi phần là một danh sách kẻ dòng */}

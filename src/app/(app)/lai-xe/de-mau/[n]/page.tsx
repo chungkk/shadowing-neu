@@ -48,7 +48,7 @@ async function Sheet({ params, searchParams }: P) {
       subtitle={mode === "exam" ? `Hạng B · 30 câu · ${exam.minutes} phút · ≤ ${exam.maxErrorPoints} điểm lỗi` : "Hạng B · 30 câu"}
       backHref="/lai-xe/de-mau"
       questions={await forClient(ids, lang)}
-      loggedIn={!!user}
+      userId={user?.id}
       lang={lang}
       stats={user ? quizStats(user.id, "fuehrerschein") : {}}
       bookmarks={user ? quizBookmarks(user.id, "fuehrerschein") : []}

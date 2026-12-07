@@ -130,9 +130,14 @@ export function learnTree(cls: ClassId): PartNode[] {
   return tree;
 }
 
-/** Phạm vi học: "grund" / "zusatz" / chủ đề "1.1" / chương "1.1.01" (chỉ các câu thuộc hạng đang học) */
+/** Phạm vi học: "tat-ca" / "5-diem" / "grund" / "zusatz" / chủ đề "1.1" / chương "1.1.01" (chỉ các câu thuộc hạng đang học) */
 export function scopeQuestions(scope: string, cls: ClassId): { title: string; subtitle: string; ids: string[] } | null {
   const tree = learnTree(cls);
+  // Cả bộ câu của hạng, theo thứ tự cây chương (như "Luyện tất cả" của app)
+  if (scope === "tat-ca") return { title: "Luyện tất cả", subtitle: "Cả bộ câu theo thứ tự", ids: tree.flatMap((p) => p.ids) };
+  // Câu 5 điểm: sai 2 câu là trượt dù tổng điểm lỗi chưa quá mức
+  if (scope === "5-diem")
+    return { title: "Câu 5 điểm", subtitle: "Sai 2 câu 5 điểm là trượt", ids: tree.flatMap((p) => p.ids).filter((id) => BY_ID.get(id)?.points === 5) };
   for (const p of tree) {
     if (p.key === scope) return { title: p.title, subtitle: p.subtitle, ids: p.ids };
     for (const t of p.themes) {

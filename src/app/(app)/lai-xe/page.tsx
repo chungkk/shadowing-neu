@@ -5,6 +5,8 @@ import { withFileOgImage } from "@/lib/company/productSeo";
 import { ChevronDown } from "lucide-react";
 import {
   ChristmasBookIcon as BookOpen,
+  ChristmasChartIcon as BarChart,
+  ChristmasSettingsIcon as SettingsIcon,
   ChristmasCarIcon as Car,
   ChristmasFileStackIcon as FileStack,
   ChristmasFlagIcon as Flag,
@@ -16,8 +18,10 @@ import { quizBookmarks, quizStats } from "@/lib/db";
 import { BOGEN_COUNT, CLASS_ORDER, DEFAULT_CLASS, WEB_BOGEN_LIMIT, classInfo, classQuestionIds, prefs, totalQuestions } from "@/lib/laixe";
 import { JsonLd, breadcrumbLd, faqLd, fmtNum, quizPageMeta } from "@/lib/laixe/seo";
 import { summarize } from "@/lib/quiz/types";
-import { ActionCard, BigCard, QuizProgress } from "@/components/quiz/QuizParts";
+import { ActionCard, BigCard, QuizProgress, ResumeCard } from "@/components/quiz/QuizParts";
+import { resumeQuiz } from "@/lib/reminders";
 import PageHeader from "@/components/PageHeader";
+import { ButtonLink } from "@/components/ui/Button";
 import { ListSkeleton } from "@/components/Skeleton";
 
 const TOTAL = totalQuestions();
@@ -61,7 +65,10 @@ async function Home() {
   const info = classInfo(cls);
   const ids = classQuestionIds(cls);
   const all = summarize(ids, stats);
-  const marked = user ? quizBookmarks(user.id, "fuehrerschein").length : 0;
+  const inClass = new Set(ids);
+  const resume = user ? resumeQuiz(user.id, "laixe", cls) : null;
+  // Câu đánh dấu: chỉ đếm câu thuộc hạng đang học — khớp trang Học, Thống kê, Câu đánh dấu
+  const marked = user ? quizBookmarks(user.id, "fuehrerschein").filter((id) => inClass.has(id)).length : 0;
 
   return (
     <>
@@ -71,7 +78,24 @@ async function Home() {
         mascot
         title="Lý thuyết lái xe Đức"
         sub={`Ôn thi Führerschein hạng ${cls} (${info.vi}) · ${info.exam.questions} câu · ${info.exam.minutes} phút · tối đa ${info.exam.maxErrorPoints} điểm lỗi`}
-        meta={<span className="badge badge-gold font-mono tabular-nums">Hạng {cls}</span>}
+        meta={
+          <Link href="/lai-xe/hang" className="badge badge-gold gap-1 font-mono tabular-nums hover:brightness-95" title="Đổi hạng bằng">
+            Hạng {cls}
+            <ChevronDown className="size-3" aria-hidden />
+          </Link>
+        }
+        actions={
+          <>
+            {user && (
+              <ButtonLink href="/lai-xe/thong-ke" variant="ghost" size="sm">
+                <BarChart className="size-4" aria-hidden /> Thống kê
+              </ButtonLink>
+            )}
+            <ButtonLink href="/lai-xe/cai-dat" variant="ghost" size="sm">
+              <SettingsIcon className="size-4" aria-hidden /> Cài đặt
+            </ButtonLink>
+          </>
+        }
       >
         <QuizProgress {...all} />
       </PageHeader>
@@ -86,6 +110,8 @@ async function Home() {
           </span>
         </p>
       )}
+
+      {resume && <ResumeCard href={resume.href} title={resume.title} detail={resume.detail} percent={resume.percent} />}
 
       {/* 2 lối vào chính */}
       <div className="grid gap-4 sm:grid-cols-2">

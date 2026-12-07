@@ -16,7 +16,7 @@ function seoScope(scope: string) {
     const s = scopeQuestions(scope, cls);
     if (s) {
       // Chủ đề / chương của Grundstoff và Zusatzstoff có thể trùng tên tiếng Việt → thêm mã để title không trùng
-      const name = scope === "grund" || scope === "zusatz" ? s.title : `${s.title} ${scope}`;
+      const name = /^\d/.test(scope) ? `${s.title} ${scope}` : s.title;
       return { ...s, cls, name };
     }
   }
@@ -75,7 +75,7 @@ async function Learn({ params, searchParams }: P) {
       subtitle={`${s.subtitle} · hạng ${cls}`}
       backHref="/lai-xe/hoc"
       questions={await forClient(s.ids, lang)}
-      loggedIn={!!user}
+      userId={user?.id}
       lang={lang}
       stats={user ? quizStats(user.id, "fuehrerschein") : {}}
       bookmarks={user ? quizBookmarks(user.id, "fuehrerschein") : []}

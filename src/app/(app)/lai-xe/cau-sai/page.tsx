@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getQuizExam, listQuizExams, quizBookmarks, quizStats } from "@/lib/db";
 import { classQuestionIds, forClient, gradable, prefs } from "@/lib/laixe";
 import { isRight } from "@/lib/laixe/rules";
+import { OFTEN_WRONG } from "@/lib/quiz/types";
 import DrivingRunner from "@/components/laixe/DrivingRunner";
 import { ListSkeleton } from "@/components/Skeleton";
 
@@ -16,7 +17,9 @@ async function Wrong({ searchParams }: P) {
   const user = await getCurrentUser();
   if (!user) redirect("/login?next=/lai-xe/cau-sai");
   const { cls, lang } = await prefs();
-  const lastExam = (await searchParams).tu === "bai-thi";
+  const { tu: rawTu } = await searchParams;
+  const tu = typeof rawTu === "string" ? rawTu : "";
+  const lastExam = tu === "bai-thi";
   let ids: string[];
   let title = "Ôn câu sai";
   let subtitle = `Các câu lần gần nhất làm sai · hạng ${cls}`;
@@ -28,18 +31,27 @@ async function Wrong({ searchParams }: P) {
     ids = exam ? gradable(exam.answers.map((a) => a.qid)).filter((q) => !isRight(q, picked[q.id])).map((q) => q.id) : [];
     title = "Câu sai của bài thi gần nhất";
     subtitle = exam ? `${exam.kind === "bogen" ? `Đề mẫu ${exam.ref}` : `Thi thử hạng ${exam.cls}`} · ${ids.length} câu` : "Chưa có bài thi nào";
+  } else if (tu === "hay-nham") {
+    // Câu hay nhầm: đã sai ≥ 2 lần, kể cả khi lần gần nhất làm đúng (Ôn câu sai chỉ xét lần gần nhất) — sai nhiều nhất trước
+    const stats = quizStats(user.id, "fuehrerschein");
+    ids = classQuestionIds(cls)
+      .filter((id) => (stats[id]?.wrong ?? 0) >= OFTEN_WRONG)
+      .sort((a, b) => stats[b].wrong - stats[a].wrong);
+    title = "Câu hay nhầm";
+    subtitle = `Các câu đã làm sai từ ${OFTEN_WRONG} lần · hạng ${cls}`;
   } else {
     const stats = quizStats(user.id, "fuehrerschein");
     ids = classQuestionIds(cls).filter((id) => stats[id] && !stats[id].lastOk);
   }
   return (
     <DrivingRunner
+      key={tu}
       mode="ueben"
       title={title}
       subtitle={subtitle}
       backHref="/lai-xe"
       questions={await forClient(ids, lang)}
-      loggedIn
+      userId={user.id}
       lang={lang}
       stats={quizStats(user.id, "fuehrerschein")}
       bookmarks={quizBookmarks(user.id, "fuehrerschein")}
