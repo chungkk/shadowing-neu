@@ -25,6 +25,7 @@ import {
   type Kind,
   type ReviewWord,
   type Step,
+  bareWord,
 } from "@/lib/review";
 import { stageInfo, type Mastery } from "@/lib/srs";
 import type { VocabItem } from "@/lib/db";
@@ -242,7 +243,7 @@ export default function VocabReview({
   const typing = kind === "type" || kind === "cloze-type" || kind === "listen-type";
   const choosing = kind === "choose-meaning" || kind === "choose-word" || kind === "listen-choose" || kind === "cloze-bank";
   const ordering = kind === "order" || kind === "listen-order";
-  const right = kind === "choose-meaning" ? v?.meaning.trim() : v?.word.trim();
+  const right = kind === "choose-meaning" ? v?.meaning.trim() : v && bareWord(v.word); // khớp nút đáp án (bỏ dấu câu 2 đầu)
   const builtWord = built.map((i) => step?.tiles?.[i]).join("");
   const sentence = !!v && isSentence(v);
   // Câu dài → chữ nhỏ hơn từ lẻ

@@ -148,14 +148,25 @@ const canOrder = (v: ReviewWord) =>
 const category = (v: ReviewWord) => (isSentence(v) ? "sentence" : isPhrase(v) ? "phrase" : "word");
 
 /** 3 phương án nhiễu khác nhau, ưu tiên cùng loại (từ / cụm từ) với đáp án; câu thì chỉ lấy câu khác */
+/**
+ * Từ hiện trên nút đáp án: bỏ dấu câu dính ở 2 đầu (từ lưu từ phụ đề hay kèm "geflohen." / "ungewiss,")
+ * — dấu câu lộ ngay đâu là đáp án nhiễu. Cụm / câu có khoảng trắng giữ nguyên ("Wie bitte?").
+ */
+export function bareWord(word: string): string {
+  const t = word.trim();
+  if (/\s/.test(t) || /\p{L}\.\p{L}/u.test(t)) return t; // cụm / câu, chữ viết tắt (z.B., d.h.) giữ nguyên
+  return t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "") || t;
+}
+
 function distractors(item: ReviewWord, pool: ReviewWord[], field: "word" | "meaning"): string[] {
-  const right = item[field].trim().toLowerCase();
+  const clean = (s: string) => (field === "word" ? bareWord(s) : s.trim());
+  const right = clean(item[field]).toLowerCase();
   const kind = category(item);
   const seen = new Set([right]);
   const same: string[] = [];
   const other: string[] = [];
   for (const v of shuffle(pool)) {
-    const val = v[field].trim();
+    const val = clean(v[field]);
     if (!val || seen.has(val.toLowerCase())) continue;
     seen.add(val.toLowerCase());
     const k = category(v);
@@ -254,7 +265,7 @@ export function resolveStep(step: Step, pool: ReviewWord[], tts: boolean): Step 
   const s: Step = { ...step, kind };
   if (kind === "choose-meaning") s.options = shuffle([v.meaning.trim(), ...distractors(v, pool, "meaning")]);
   if (kind === "choose-word" || kind === "listen-choose" || kind === "cloze-bank")
-    s.options = shuffle([v.word.trim(), ...distractors(v, pool, "word")]);
+    s.options = shuffle([bareWord(v.word), ...distractors(v, pool, "word")]);
   if (kind === "match") s.options = shuffle(step.pairs!.map((p) => p.meaning.trim()));
   if (kind === "order" || kind === "listen-order") {
     const list = tokens(v);
