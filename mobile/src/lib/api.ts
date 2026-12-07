@@ -62,6 +62,7 @@ export type Progress = {
   dictRoundSpent?: Record<number, number>; // số từ đã xem của từng câu trong lượt đang làm (server cũ không gửi)
   dictDrafts?: Record<string, { input: string; revealed: number[] }>;
   completed?: number;
+  dictAt?: number; // lần cuối chép Chính tả (ms) — luật tạm gác 7 ngày (server cũ không gửi)
   updatedAt: number;
 };
 /** Mục trong danh sách tiến độ (GET /progress không có source) */

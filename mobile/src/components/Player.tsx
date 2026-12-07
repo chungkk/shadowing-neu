@@ -37,6 +37,7 @@ import {
   calcDictationPercent,
   hasStartedDictation,
   isDictationUnlocked,
+  isIdleDictation,
   lessonsNeededToUnlock,
   minDictationSentences,
   pickClosestBlocker,
@@ -410,6 +411,9 @@ export default function Player({
   const current = segments[idx];
   const activeBlockers = useDictationBlockers(user?.id ?? null);
   const doneCount = Object.keys(dictDone).length;
+  // Bài Chính tả tạm gác (> 7 ngày) mở lại mà chưa chép thêm gì → chưa chiếm lại suất (giống server, tính theo dictAt)
+  const [idleSnap, setIdleSnap] = useState<{ done: number; drafts: string } | null>(null);
+  const dictPaused = !!idleSnap && idleSnap.done === doneCount && idleSnap.drafts === JSON.stringify(dictDrafts);
   const dictStartedNow = hasStartedDictation(doneCount, Object.keys(dictDrafts).length);
   const localDictPercent = calcDictationPercent(doneCount, dictTotal);
   const known = useMemo(
@@ -426,6 +430,7 @@ export default function Player({
     !!enforceDictationLock &&
     effectiveCompleted === 0 &&
     dictStartedNow &&
+    !dictPaused &&
     localDictPercent < DICTATION_MIN_PERCENT;
   const liveActiveCount = otherBlockers.length + (isCurrentSlotActive ? 1 : 0);
   const closestBlocker = useMemo(() => pickClosestBlocker(activeBlockers), [activeBlockers]);
@@ -904,6 +909,11 @@ export default function Player({
           setDictEpoch((e) => e + 1);
         }
         setEarned(p.dictRoundPts ?? {});
+        if (isIdleDictation(p.dictAt ?? p.updatedAt)) {
+          const drafts: Record<number, DictDraft> = {};
+          for (const [k, v] of Object.entries(p.dictDrafts ?? {})) if (Number.isInteger(Number(k)) && Number(k) < segments.length) drafts[Number(k)] = v;
+          setIdleSnap({ done: Object.keys(done).length, drafts: JSON.stringify(drafts) });
+        } else setIdleSnap(null);
         setSeen((s) => new Set([...s, ...(p.seen ?? []).filter((k) => k < segments.length)]));
         if (i > 0 || Object.keys(done).length) setResumed(i);
       })
@@ -1095,7 +1105,7 @@ export default function Player({
     prevDictMilestoneRef.current = { started: dictStartedNow, pct: localDictPercent };
 
     if (enforceDictationLock && lessonId !== undefined) {
-      if (effectiveCompleted === 0 && dictStartedNow && localDictPercent < DICTATION_MIN_PERCENT && dictTotal > 0) {
+      if (effectiveCompleted === 0 && dictStartedNow && !dictPaused && localDictPercent < DICTATION_MIN_PERCENT && dictTotal > 0) {
         upsertLocalUserDictationBlocker(user.id, {
           lessonId,
           slug: lessonSlug ?? String(lessonId),
@@ -1142,6 +1152,7 @@ export default function Player({
     lessonEnded,
     roundDone,
     dictStartedNow,
+    dictPaused,
     localDictPercent,
     enforceDictationLock,
     lessonId,

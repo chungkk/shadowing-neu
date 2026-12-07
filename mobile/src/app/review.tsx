@@ -25,6 +25,7 @@ import {
   typingMask,
   type Kind,
   type Step,
+  bareWord,
 } from "@shared/review";
 import { isDue } from "@shared/srs";
 import { WordSheet } from "@/components/WordSheet";
@@ -297,7 +298,7 @@ function Session({ items, pool, onClose }: { items: Word[]; pool: Word[]; onClos
   const typing = kind === "type" || kind === "cloze-type" || kind === "listen-type";
   const choosing = kind === "choose-meaning" || kind === "choose-word" || kind === "listen-choose" || kind === "cloze-bank";
   const ordering = kind === "order" || kind === "listen-order";
-  const right = kind === "choose-meaning" ? v?.meaning.trim() : v?.word.trim();
+  const right = kind === "choose-meaning" ? v?.meaning.trim() : v && bareWord(v.word); // khớp nút đáp án (shared resolveStep bỏ dấu câu 2 đầu)
   const builtWord = built.map((i) => step?.tiles?.[i]).join("");
   const sentence = !!v && isSentence(v);
   // Câu dài → chữ nhỏ hơn từ lẻ

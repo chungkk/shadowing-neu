@@ -60,11 +60,20 @@ const SHELF_MAX = 10;
 const EMPTY_BLOCKERS: DictationBlocker[] = [];
 type BlockerSlot = { blocker: DictationBlocker; slot: number };
 
-const percent = (p?: ProgressSummary) => {
+/**
+ * % đã học (giống web lib/progress percent): câu đã nghe hoặc đã chép, lấy cái nhiều hơn.
+ * dictTotal = số câu chép được của bài (bỏ câu chỉ có ♪ / [Musik]) — p.total đếm cả các câu đó, chép hết 95/95 vẫn chỉ 95%.
+ */
+const percent = (p?: ProgressSummary, dictTotal?: number) => {
   if (!p?.total) return 0;
   const done = Math.min(p.total, Math.max(p.seenCount ?? p.idx + 1, p.dictCount));
-  return done ? Math.max(1, Math.floor((done * 100) / p.total)) : 0;
+  const base = done ? Math.max(1, Math.floor((done * 100) / p.total)) : 0;
+  if (!dictTotal || dictTotal <= 0) return base;
+  const dict = Math.min(dictTotal, p.dictCount);
+  return Math.max(base, dict ? Math.max(1, Math.floor((dict * 100) / dictTotal)) : 0);
 };
+/** Số câu chép được Chính tả của bài; undefined khi bài không bật Chính tả */
+const dictTotalOf = (l?: LessonSummary) => (l?.dictation ? l.dictSentenceCount : undefined);
 
 const sentences = (l: LessonSummary) => l.sentenceCount ?? l.segmentCount;
 
@@ -73,24 +82,24 @@ const lessonLabel = (l: LessonSummary, p: ProgressSummary | undefined, t: TFn) =
     l.title,
     l.level,
     t("sentences", { n: sentences(l) }),
-    percent(p) >= 100 ? t("lessons.finished") : percent(p) > 0 ? `${percent(p)}%` : "",
+    percent(p, dictTotalOf(l)) >= 100 ? t("lessons.finished") : percent(p, dictTotalOf(l)) > 0 ? `${percent(p, dictTotalOf(l))}%` : "",
     l.published ? "" : t("lessons.draft"),
   ]
     .filter(Boolean)
     .join(", ");
 
-function ProgressBar({ p }: { p?: ProgressSummary }) {
+function ProgressBar({ p, dt }: { p?: ProgressSummary; dt?: number }) {
   if (!p) return null;
   return (
     <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 4, backgroundColor: "rgba(0,0,0,0.55)" }}>
-      <View style={{ width: `${percent(p)}%`, height: "100%", backgroundColor: C.accent }} />
+      <View style={{ width: `${percent(p, dt)}%`, height: "100%", backgroundColor: C.accent }} />
     </View>
   );
 }
 
-function ProgressText({ p }: { p?: ProgressSummary }) {
+function ProgressText({ p, dt }: { p?: ProgressSummary; dt?: number }) {
   const { t } = useI18n();
-  const n = percent(p);
+  const n = percent(p, dt);
   if (!n && !p?.completed) return null;
   if (n >= 100) {
     return <Text style={{ color: C.okText, fontSize: 12, fontWeight: "800" }}>✓ {t("lessons.finished")}</Text>;
@@ -129,7 +138,7 @@ function ContinueRow({
   const { t } = useI18n();
   const isDict = p.mode === "dictation" && dictation;
   const effectiveDictTotal = dictTotal ?? p.total;
-  const n = isDict ? calcDictationPercent(Math.min(effectiveDictTotal, p.dictCount), effectiveDictTotal) : percent(p);
+  const n = isDict ? calcDictationPercent(Math.min(effectiveDictTotal, p.dictCount), effectiveDictTotal) : percent(p, dictation ? dictTotal : undefined);
   const at = isDict
     ? t("lessons.progressDict", { d: Math.min(effectiveDictTotal, p.dictCount), n: effectiveDictTotal })
     : t("lessons.progressAt", { i: p.idx + 1, n: p.total });
@@ -150,7 +159,7 @@ function ContinueRow({
     >
       <View style={{ borderRadius: 8, overflow: "hidden" }}>
         <Image source={thumb(videoId)} alt="" style={{ width: 96, aspectRatio: 16 / 9, backgroundColor: C.card2 }} contentFit="cover" transition={150} />
-        <ProgressBar p={p} />
+        <ProgressBar p={p} dt={dictation ? dictTotal : undefined} />
       </View>
       <View style={{ flex: 1, gap: 4 }}>
         <Text style={{ color: C.text, fontWeight: first ? "700" : "600", fontSize: 15, lineHeight: 20 }} numberOfLines={2}>
@@ -311,7 +320,7 @@ function LessonRow({
             <Text style={{ color: "#fff", fontSize: 10, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{dur}</Text>
           </View>
         )}
-        <ProgressBar p={p} />
+        <ProgressBar p={p} dt={dictTotalOf(l)} />
         <AccessBadge l={l} size={18} inset={4} />
       </View>
       <View style={{ flex: 1, gap: 5 }}>
@@ -324,7 +333,7 @@ function LessonRow({
           <DictationTag l={l} p={p} blockers={blockers} slotInfo={slotInfo} guestSession={guestSession} />
           {isNew(l) && !p && <NewBadge />}
           {!l.published && <Text style={{ color: C.amber, fontSize: 12, fontWeight: "800" }}>{t("lessons.draft")}</Text>}
-          <ProgressText p={p} />
+          <ProgressText p={p} dt={dictTotalOf(l)} />
         </View>
       </View>
     </Pressable>
@@ -458,7 +467,7 @@ function LessonCard({
             <Text style={{ color: "#fff", fontSize: 11, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{dur}</Text>
           </View>
         )}
-        <ProgressBar p={p} />
+        <ProgressBar p={p} dt={dictTotalOf(l)} />
         <AccessBadge l={l} size={30} />
         {!l.published && l.ownerId == null && (
           <View style={{ position: "absolute", bottom: 8, left: 8, backgroundColor: C.gold, borderRadius: 6, paddingHorizontal: 6 }}>
@@ -475,7 +484,7 @@ function LessonCard({
           <Text style={{ color: C.muted, fontSize: 12 }}>{t("sentences", { n: sentences(l) })}</Text>
           <DictationTag l={l} p={p} blockers={blockers} slotInfo={slotInfo} guestSession={guestSession} />
           {isNew(l) && !p && <NewBadge />}
-          <ProgressText p={p} />
+          <ProgressText p={p} dt={dictTotalOf(l)} />
         </View>
       </View>
     </Pressable>
@@ -654,12 +663,13 @@ export default function LessonsScreen() {
   const continuing = useMemo(
     () =>
       progress
-        .filter((p) => percent(p) < 100 && !p.source.startsWith("/watch/"))
+        .filter((p) => !p.source.startsWith("/watch/"))
         .map((p) => {
           const [, kind, id] = p.source.split("/");
           const lesson = kind === "lesson" ? lessonById.get(id) : undefined;
           return { p, id, lesson, videoId: lesson?.videoId };
         })
+        .filter((x) => percent(x.p, dictTotalOf(x.lesson)) < 100)
         .filter((x): x is typeof x & { videoId: string } => !!x.videoId && (!level || x.lesson?.level === level))
         .slice(0, CONTINUE_MAX),
     [progress, lessonById, level],

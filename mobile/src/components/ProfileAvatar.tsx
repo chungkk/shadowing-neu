@@ -16,7 +16,7 @@ const initials = (name: string) =>
     .trim()
     .split(/\s+/)
     .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? "")
+    .map((w) => Array.from(w)[0]?.toUpperCase() ?? "") // theo code point: tên bắt đầu bằng emoji không bị cắt đôi thành "�"
     .join("") || "?";
 
 const AVATAR_SIZE = 400; // cạnh ảnh đại diện gửi lên server (px) — đủ nét cho màn Retina, chỉ ~50 KB

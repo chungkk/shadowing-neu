@@ -3,6 +3,7 @@ import {
   calcDictationPercent,
   computeGuestDictationBlockers,
   hasStartedDictation,
+  isIdleDictation,
   minDictationSentences,
   removeDictationBlocker,
   upsertDictationBlocker,
@@ -162,6 +163,8 @@ export function computeBlockersFromProgress(lessons: LessonSummary[], progress: 
     if (kind !== "lesson") continue;
     const lesson = byId.get(id);
     if (!lesson || (p.completed ?? 0) > 0) continue;
+    // Bỏ không chép quá 7 ngày = tạm gác, không chiếm suất (như server getDictationBlockers; dictAt = lần cuối chép, server cũ chưa gửi → updatedAt)
+    if (isIdleDictation(p.dictAt ?? p.updatedAt)) continue;
     const total = lesson.dictSentenceCount ?? lesson.sentenceCount ?? p.total;
     if (total <= 0) continue;
     const done = Math.min(total, p.dictCount);
