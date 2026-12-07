@@ -15,6 +15,7 @@ import {
   CAM_NANG_CATEGORIES,
   camNangArticleOrder,
 } from "../src/lib/cam-nang-types.ts";
+import { buildSearchHaystack, foldText, tokenizeSearchQuery } from "../src/lib/cam-nang-fold.ts";
 import { MAU_THU_TEMPLATE_ORDER, mauThuTemplateOrder } from "../src/lib/mau-thu/order.ts";
 
 const ROOT = process.cwd();
@@ -199,4 +200,34 @@ test("MAU_THU_TEMPLATE_ORDER covers all 38 templates in workflow order without d
   assert.ok(mauThuTemplateOrder("xin-giay-xac-nhan-chu-nha") < mauThuTemplateOrder("cham-dut-hop-dong-thue-nha"));
   assert.ok(mauThuTemplateOrder("de-nghi-mo-tai-khoan-basiskonto") < mauThuTemplateOrder("phan-doi-thu-doi-no-inkasso"));
   assert.ok(mauThuTemplateOrder("to-khai-anmeldung") < mauThuTemplateOrder("to-khai-krankenkasse"));
+});
+
+test("facts.short (optional) stays concise <= 28 chars on most article cards", () => {
+  const articles = loadReviewedArticles();
+  assert.equal(articles.size, 38);
+  let withShort = 0;
+  for (const [id, meta] of articles) {
+    assert.ok(meta.facts && typeof meta.facts === "object", `Missing facts in ${id}`);
+    if (meta.facts.short === undefined) continue;
+    assert.equal(typeof meta.facts.short, "string", `facts.short must be a string in ${id}`);
+    const s = meta.facts.short.trim();
+    assert.ok(s.length >= 4 && s.length <= 28, `facts.short out of range (${s.length}) in ${id}: "${s}"`);
+    withShort++;
+  }
+  assert.ok(withShort >= 30, `only ${withShort} articles have facts.short`);
+});
+
+test("cam-nang-fold matches multi-word non-adjacent queries and all umlaut variants", () => {
+  assert.equal(foldText("Führerschein § 16b Đổi"), "fuehrerschein § 16b doi");
+
+  const hay = buildSearchHaystack("Đổi bằng lái xe Việt Nam sang Đức (Führerschein umschreiben) — § 31 FeV");
+  for (const q of ["führerschein", "fuehrerschein", "fuhrerschein", "đổi bằng lái đức", "doi bang fev"]) {
+    const tokens = tokenizeSearchQuery(q);
+    assert.ok(tokens.length > 0);
+    assert.ok(tokens.every((t) => hay.includes(t)), `Expected query "${q}" to match haystack`);
+  }
+
+  const hayVisa = buildSearchHaystack("Gia hạn thẻ cư trú tại Đức (Aufenthaltstitel) · visa, Fiktionsbescheinigung");
+  const visaTokens = tokenizeSearchQuery("gia hạn visa");
+  assert.ok(visaTokens.every((t) => hayVisa.includes(t)), 'Expected "gia hạn visa" to match non-adjacent tokens');
 });

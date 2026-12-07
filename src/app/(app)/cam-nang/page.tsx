@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Car, Compass, FileText, GraduationCap, Landmark, Languages, ListChecks, Scale } from "lucide-react";
+import { ArrowRight, Car, Compass, GraduationCap, Landmark, Languages, Scale } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
+import CamNangBreadcrumb from "@/components/cam-nang/CamNangBreadcrumb";
 import CamNangSubnav from "@/components/cam-nang/CamNangSubnav";
 import GuideCatalog from "@/components/cam-nang/GuideCatalog";
 import {
@@ -64,61 +65,18 @@ export default function CamNangIndexPage() {
     <main className="page gap-7 md:gap-9" data-sec="de">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
 
-      <PageHeader
-        sec="de"
-        icon={Compass}
-        mascot
-        title="Cẩm nang cuộc sống & thủ tục tại Đức"
-        sub="Hướng dẫn rõ ràng bằng tiếng Việt về cư trú, học nghề, đi làm, thuế, bảo hiểm và đổi bằng lái — mọi mốc thời hạn, quyền lợi đều dẫn điều luật gốc từ gesetze-im-internet.de và cơ quan nhà nước Đức."
-        meta={
-          <>
-            <span className="badge border border-line bg-sidebar font-semibold text-foreground tabular-nums">
-              {CAM_NANG_CATEGORIES.length} lĩnh vực
-            </span>
-            <span className="badge border border-line bg-sidebar font-semibold text-foreground tabular-nums">
-              {articles.length} bài hướng dẫn
-            </span>
-            <span className="badge border border-line bg-sidebar font-semibold text-foreground tabular-nums">
-              {MAU_THU_COUNT} mẫu thư &amp; tờ khai
-            </span>
-            <span className="badge border border-ok/25 bg-ok-soft font-semibold text-ok-text">
-              Trích dẫn luật gốc
-            </span>
-          </>
-        }
-      >
-        <CamNangSubnav active="guides" guideCount={articles.length} templateCount={MAU_THU_COUNT} />
-      </PageHeader>
-
-      {/* 2 lối vào nhanh: Lộ trình mới đến · Mẫu thư DIN 5008 */}
-      <section aria-label="Công cụ & lộ trình nhanh" className="grid gap-3 sm:grid-cols-2">
-        <Link href="/cam-nang/moi-den" className="group card card-link flex flex-col gap-2.5 p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="icon-bubble tint-ok size-10 shrink-0">
-              <ListChecks className="size-5" aria-hidden />
-            </span>
-            <ArrowRight className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent-text motion-reduce:transition-none" aria-hidden />
-          </div>
-          <span className="text-sm font-bold text-foreground group-hover:text-accent-text">Mới sang Đức</span>
-          <span className="text-xs leading-relaxed text-muted">
-            Checklist 14 bước theo thứ tự từ 2 tuần đầu đến hết năm đầu tiên.
-          </span>
-        </Link>
-
-        <Link href="/cam-nang/mau-thu" className="group card card-link flex flex-col gap-2.5 p-4">
-          <div className="flex items-center justify-between gap-2">
-            <span className="icon-bubble tint-accent size-10 shrink-0">
-              <FileText className="size-5" aria-hidden />
-            </span>
-            <ArrowRight className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent-text motion-reduce:transition-none" aria-hidden />
-          </div>
-          <span className="text-sm font-bold text-foreground group-hover:text-accent-text">Mẫu thư &amp; tờ khai</span>
-          <span className="text-xs leading-relaxed text-muted">
-            {MAU_THU_COUNT} mẫu thư chuẩn DIN 5008, CV xin việc &amp; hướng dẫn điền đơn.
-          </span>
-        </Link>
-
-      </section>
+      <div className="flex flex-col gap-3">
+        <CamNangBreadcrumb items={[{ label: "Cẩm nang tại Đức" }]} />
+        <PageHeader
+          sec="de"
+          icon={Compass}
+          mascot
+          title="Cẩm nang cuộc sống & thủ tục tại Đức"
+          sub={`${CAM_NANG_CATEGORIES.length} lĩnh vực · ${articles.length} bài hướng dẫn · ${MAU_THU_COUNT} mẫu thư DIN 5008 — đối chiếu điều luật gốc từ gesetze-im-internet.de.`}
+        >
+          <CamNangSubnav active="guides" guideCount={articles.length} templateCount={MAU_THU_COUNT} />
+        </PageHeader>
+      </div>
 
       <GuideCatalog categories={CAM_NANG_CATEGORIES} articles={articles} />
 

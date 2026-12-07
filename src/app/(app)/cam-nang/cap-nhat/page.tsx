@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, ExternalLink, Megaphone } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
+import CamNangBreadcrumb from "@/components/cam-nang/CamNangBreadcrumb";
 import CamNangSubnav from "@/components/cam-nang/CamNangSubnav";
 import UpcomingBadge from "@/components/cam-nang/UpcomingBadge";
 import { CAM_NANG_OG_IMAGE, getCamNangArticle, listCamNangSummaries } from "@/lib/cam-nang";
@@ -62,26 +63,29 @@ export default function CamNangUpdatesPage() {
   return (
     <main className="page gap-7" data-sec="de">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
-      <PageHeader
-        sec="de"
-        icon={Megaphone}
-        title="Cập nhật luật & mức mới"
-        sub="Những thay đổi quy định có ảnh hưởng trực tiếp tới người Việt ở Đức, xếp theo năm và ngày có hiệu lực. Mỗi mục dẫn tới bài hướng dẫn đã cập nhật."
-        meta={
-          <>
-            <span className="badge border border-line bg-sidebar font-semibold text-foreground tabular-nums">
-              {updates.length} mốc thay đổi
-            </span>
-            {minYear && maxYear && (
-              <span className="badge border border-line bg-sidebar font-mono font-semibold text-muted tabular-nums">
-                {minYear}–{maxYear}
+      <div className="flex flex-col gap-3">
+        <CamNangBreadcrumb items={[{ label: "Cẩm nang tại Đức", href: "/cam-nang" }, { label: "Cập nhật luật" }]} />
+        <PageHeader
+          sec="de"
+          icon={Megaphone}
+          title="Cập nhật luật & mức mới"
+          sub="Những thay đổi quy định có ảnh hưởng trực tiếp tới người Việt ở Đức, xếp theo năm và ngày có hiệu lực. Mỗi mục dẫn tới bài hướng dẫn đã cập nhật."
+          meta={
+            <>
+              <span className="badge border border-line bg-sidebar font-semibold text-foreground tabular-nums">
+                {updates.length} mốc thay đổi
               </span>
-            )}
-          </>
-        }
-      >
-        <CamNangSubnav active="updates" guideCount={listCamNangSummaries().length} templateCount={MAU_THU_COUNT} />
-      </PageHeader>
+              {minYear && maxYear && (
+                <span className="badge border border-line bg-sidebar font-mono font-semibold text-muted tabular-nums">
+                  {minYear}–{maxYear}
+                </span>
+              )}
+            </>
+          }
+        >
+          <CamNangSubnav active="updates" guideCount={listCamNangSummaries().length} templateCount={MAU_THU_COUNT} />
+        </PageHeader>
+      </div>
 
       <div className="flex flex-col gap-7">
         {yearGroups.map(([year, items]) => (

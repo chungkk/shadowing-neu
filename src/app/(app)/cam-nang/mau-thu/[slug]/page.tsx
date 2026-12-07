@@ -7,7 +7,6 @@ import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
-  ChevronRight,
   ClipboardList,
   ExternalLink,
   FileText,
@@ -17,6 +16,7 @@ import {
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import { ListSkeleton } from "@/components/Skeleton";
+import CamNangBreadcrumb from "@/components/cam-nang/CamNangBreadcrumb";
 import CvBuilderWorkspace from "@/components/cam-nang/CvBuilderWorkspace";
 import FormGuideView from "@/components/cam-nang/FormGuideView";
 import GuideVocabBox from "@/components/cam-nang/GuideVocabBox";
@@ -142,21 +142,14 @@ async function MauThuDetailContent({ params }: PageProps) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
 
       {/* Breadcrumb */}
-      <nav aria-label="Đường dẫn" className="mau-thu-no-print flex flex-wrap items-center gap-1.5 text-xs text-muted">
-        <Link href="/cam-nang" className="font-medium hover:text-foreground hover:underline">
-          Cẩm nang tại Đức
-        </Link>
-        <ChevronRight className="size-3.5 shrink-0 opacity-60" aria-hidden />
-        <Link href="/cam-nang/mau-thu" className="font-medium hover:text-foreground hover:underline">
-          Mẫu thư &amp; tờ khai
-        </Link>
-        {category && (
-          <>
-            <ChevronRight className="size-3.5 shrink-0 opacity-60" aria-hidden />
-            <span className="font-semibold text-foreground">{category.title}</span>
-          </>
-        )}
-      </nav>
+      <CamNangBreadcrumb
+        className="mau-thu-no-print"
+        items={[
+          { label: "Cẩm nang tại Đức", href: "/cam-nang" },
+          { label: "Mẫu thư & tờ khai", href: "/cam-nang/mau-thu" },
+          { label: tpl.title },
+        ]}
+      />
 
       <PageHeader
         sec="de"

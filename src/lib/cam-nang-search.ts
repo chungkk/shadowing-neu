@@ -1,19 +1,9 @@
 import "server-only";
 import { getCamNangArticle, listCamNangSummaries, type CamNangArticle } from "./cam-nang";
 import { listCuratedFaqs, type CuratedFaqItem } from "./cam-nang-faq";
+import { foldText } from "./cam-nang-fold";
 
-/** Chữ thường, bỏ dấu tiếng Việt, đổi umlaut → để khớp "gia han" với "gia hạn", "Bürgeramt" với "buergeramt" */
-export function foldText(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/ä/g, "ae")
-    .replace(/ö/g, "oe")
-    .replace(/ü/g, "ue")
-    .replace(/ß/g, "ss")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d");
-}
+export { foldText };
 
 const STOP = new Set(
   "und der die das ich sie ihr ihre ihren ihnen sehr geehrte geehrter mit fuer von den dem des ein eine einen ist sind wir nicht auf bitte zu im in an bei als oder wie toi ban la cua co va cho mot nhung khi thi duoc khong gi nao nay do o tai ve".split(" "),

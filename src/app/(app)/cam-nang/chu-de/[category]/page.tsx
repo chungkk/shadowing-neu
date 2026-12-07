@@ -2,10 +2,12 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, ChevronLeft, Clock, Compass, Scale } from "lucide-react";
+import { Compass } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import { ListSkeleton } from "@/components/Skeleton";
+import CamNangBreadcrumb from "@/components/cam-nang/CamNangBreadcrumb";
 import CamNangSubnav from "@/components/cam-nang/CamNangSubnav";
+import GuideCard from "@/components/cam-nang/GuideCard";
 import {
   CAM_NANG_CATEGORIES,
   CAM_NANG_OG_IMAGE,
@@ -85,45 +87,40 @@ async function CategoryView({ params }: PageProps) {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
 
-      <nav aria-label="Đường dẫn" className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
-        <Link href="/cam-nang" className="inline-flex items-center gap-1 font-semibold hover:text-foreground hover:underline">
-          <ChevronLeft className="size-3.5" aria-hidden /> Cẩm nang tại Đức
-        </Link>
-        <span aria-hidden>/</span>
-        <span className="font-semibold text-foreground">{cat.title}</span>
-      </nav>
-
-      <PageHeader
-        sec="de"
-        icon={Compass}
-        mascot
-        title={cat.title}
-        sub={cat.description}
-        meta={
-          <>
-            <span lang="de" className="badge border border-line bg-sidebar font-medium text-muted">
-              {cat.germanTitle}
-            </span>
-            <span className="badge border border-ok/25 bg-ok-soft font-semibold text-ok-text tabular-nums">
-              {articles.length} bài cẩm nang
-            </span>
-          </>
-        }
-      >
-        <CamNangSubnav active="guides" />
-        <nav aria-label="Chuyển lĩnh vực cẩm nang" className="flex flex-wrap gap-2">
-          {CAM_NANG_CATEGORIES.map((other) => (
-            <Link
-              key={other.id}
-              href={camNangCategoryPath(other.id)}
-              aria-current={other.id === cat.id ? "page" : undefined}
-              className={`chip hit-44 text-xs ${other.id === cat.id ? "border-accent bg-accent-soft font-bold text-accent-text" : ""}`}
-            >
-              {other.order}. {other.title}
-            </Link>
-          ))}
-        </nav>
-      </PageHeader>
+      <div className="flex flex-col gap-3">
+        <CamNangBreadcrumb items={[{ label: "Cẩm nang tại Đức", href: "/cam-nang" }, { label: cat.title }]} />
+        <PageHeader
+          sec="de"
+          icon={Compass}
+          mascot
+          title={cat.title}
+          sub={cat.description}
+          meta={
+            <>
+              <span lang="de" className="badge border border-line bg-sidebar font-medium text-muted">
+                {cat.germanTitle}
+              </span>
+              <span className="badge border border-ok/25 bg-ok-soft font-semibold text-ok-text tabular-nums">
+                {articles.length} bài cẩm nang
+              </span>
+            </>
+          }
+        >
+          <CamNangSubnav active="guides" />
+          <nav aria-label="Chuyển lĩnh vực cẩm nang" className="flex flex-wrap gap-2">
+            {CAM_NANG_CATEGORIES.map((other) => (
+              <Link
+                key={other.id}
+                href={camNangCategoryPath(other.id)}
+                aria-current={other.id === cat.id ? "page" : undefined}
+                className={`chip hit-44 text-xs ${other.id === cat.id ? "border-accent bg-accent-soft font-bold text-accent-text" : ""}`}
+              >
+                {other.order}. {other.title}
+              </Link>
+            ))}
+          </nav>
+        </PageHeader>
+      </div>
 
       {/* Tổng quan khung pháp lý của lĩnh vực */}
       <section className="card p-5 sm:p-6">
@@ -134,50 +131,7 @@ async function CategoryView({ params }: PageProps) {
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {articles.map((a) => (
           <li key={a.id} className="flex">
-            <Link href={`/cam-nang/${a.id}`} className="group card card-link flex w-full flex-col gap-3 p-4 sm:p-5">
-              <div className="flex items-start justify-between gap-2">
-                <h2 className="text-base leading-snug font-bold text-foreground transition-colors group-hover:text-accent-text">
-                  {a.title}
-                </h2>
-                <ArrowRight
-                  className="mt-1 size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent-text motion-reduce:transition-none"
-                  aria-hidden
-                />
-              </div>
-
-              <p className="line-clamp-3 text-xs leading-relaxed text-muted sm:text-[13px]">{a.summary}</p>
-
-              <div className="mt-auto flex flex-col gap-2.5 border-t border-line pt-3">
-                {a.laws.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {a.laws.slice(0, 3).map((law) => (
-                      <span
-                        key={law}
-                        lang="de"
-                        className="rounded border border-line bg-sidebar px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted"
-                      >
-                        {law}
-                      </span>
-                    ))}
-                    {a.laws.length > 3 && (
-                      <span className="rounded border border-line bg-sidebar px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted">
-                        +{a.laws.length - 3}
-                      </span>
-                    )}
-                  </div>
-                )}
-                <div className="flex items-center justify-between gap-2 text-xs text-muted">
-                  <span className="inline-flex items-center gap-1">
-                    <Scale className="size-3.5" aria-hidden />
-                    {a.laws.length > 0 ? `${a.laws.length} điều luật` : "Nguồn chính thức"}
-                  </span>
-                  <span className="inline-flex items-center gap-1 tabular-nums">
-                    <Clock className="size-3.5" aria-hidden />
-                    ~{a.readingMinutes} phút đọc
-                  </span>
-                </div>
-              </div>
-            </Link>
+            <GuideCard article={a} Heading="h2" />
           </li>
         ))}
       </ul>

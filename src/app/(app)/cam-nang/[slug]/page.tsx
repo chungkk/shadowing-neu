@@ -8,7 +8,6 @@ import {
   BookOpen,
   Car,
   ChevronDown,
-  ChevronRight,
   Clock,
   Compass,
   ExternalLink,
@@ -21,6 +20,7 @@ import {
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import { ListSkeleton } from "@/components/Skeleton";
+import CamNangBreadcrumb from "@/components/cam-nang/CamNangBreadcrumb";
 import GuideChecklist from "@/components/cam-nang/GuideChecklist";
 import GuideFacts from "@/components/cam-nang/GuideFacts";
 import GuideMarkdown from "@/components/cam-nang/GuideMarkdown";
@@ -108,6 +108,30 @@ async function CamNangContent({ params }: PageProps) {
   const [y, m] = article.updated.split("-");
   const checkedLabel = y && m ? `${m}/${y}` : article.updated;
 
+  const tocItems: { href: string; marker: string; markerClass: string; label: string }[] = [
+    ...(article.steps.length > 0
+      ? [{ href: "#cac-buoc", marker: "✓", markerClass: "text-ok-text", label: `Các bước cần làm (${article.steps.length})` }]
+      : []),
+    ...article.headings.map((h, idx) => ({
+      href: `#${h.id}`,
+      marker: `${idx + 1}.`,
+      markerClass: "text-accent-text",
+      label: h.text,
+    })),
+    ...(relatedTemplates.length > 0
+      ? [{ href: "#mau-thu-ap-dung", marker: "✉", markerClass: "text-accent-text", label: `Mẫu thư áp dụng (${relatedTemplates.length})` }]
+      : []),
+    ...(article.vocab.length > 0
+      ? [{ href: "#tu-vung-hanh-chinh", marker: "Aa", markerClass: "text-link", label: `Từ vựng hành chính (${article.vocab.length})` }]
+      : []),
+    ...(article.faq.length > 0
+      ? [{ href: "#cau-hoi-thuong-gap", marker: "?", markerClass: "text-accent-text", label: `Câu hỏi thường gặp (${article.faq.length})` }]
+      : []),
+    ...(article.lawExcerpts.length > 0 || officialLinks.length > 0
+      ? [{ href: "#dieu-luat-goc", marker: "§", markerClass: "text-ok-text", label: "Điều luật gốc & nguồn" }]
+      : []),
+  ];
+
   const breadcrumbItems = [
     { "@type": "ListItem", position: 1, name: "Trang chủ", item: SITE_URL },
     { "@type": "ListItem", position: 2, name: "Cẩm nang tại Đức", item: `${SITE_URL}/cam-nang` },
@@ -176,62 +200,85 @@ async function CamNangContent({ params }: PageProps) {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
 
-      {/* Đường dẫn phân cấp */}
-      <nav aria-label="Đường dẫn" className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
-        <Link href="/cam-nang" className="font-medium hover:text-foreground hover:underline">
-          Cẩm nang tại Đức
-        </Link>
-        {category && (
-          <>
-            <ChevronRight className="size-3.5 shrink-0 opacity-60" aria-hidden />
-            <Link href={camNangCategoryPath(category.id)} className="hover:text-foreground hover:underline">
-              {category.title}
-            </Link>
-          </>
-        )}
-      </nav>
-
-      <PageHeader
-        sec="de"
-        compact
-        icon={Compass}
-        title={article.title}
-        sub={article.summary}
-        meta={
-          <>
-            {category && (
-              <span className="badge border border-line bg-sidebar font-semibold text-foreground">{category.title}</span>
-            )}
-            <span className="badge border border-line bg-sidebar font-mono text-muted tabular-nums">
-              <Clock className="size-3" aria-hidden /> ~{article.readingMinutes} phút
-            </span>
-            <span className="badge border border-line bg-sidebar font-mono text-muted tabular-nums">
-              Kiểm tra lần cuối: {checkedLabel}
-            </span>
-          </>
-        }
-      >
-        {article.laws.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-1">
-            <span className="text-xs font-semibold text-muted">Căn cứ chính:</span>
-            {article.laws.map((law) => (
-              <a
-                key={law}
-                href="#dieu-luat-goc"
-                lang="de"
-                className="rounded border border-line bg-sidebar px-2 py-0.5 font-mono text-xs font-semibold text-foreground transition-colors hover:border-accent hover:text-accent-text"
-              >
-                {law}
-              </a>
-            ))}
-          </div>
-        )}
-      </PageHeader>
+      <div className="flex flex-col gap-3">
+        <CamNangBreadcrumb
+          items={[
+            { label: "Cẩm nang tại Đức", href: "/cam-nang" },
+            ...(category ? [{ label: category.title, href: camNangCategoryPath(category.id) }] : []),
+            { label: article.title },
+          ]}
+        />
+        <PageHeader
+          sec="de"
+          compact
+          icon={Compass}
+          title={article.title}
+          sub={article.summary}
+          meta={
+            <>
+              {category && (
+                <span className="badge border border-line bg-sidebar font-semibold text-foreground">{category.title}</span>
+              )}
+              <span className="badge border border-line bg-sidebar font-mono text-muted tabular-nums">
+                <Clock className="size-3" aria-hidden /> ~{article.readingMinutes} phút
+              </span>
+              <span className="badge border border-line bg-sidebar font-mono text-muted tabular-nums">
+                Kiểm tra lần cuối: {checkedLabel}
+              </span>
+            </>
+          }
+        >
+          {article.laws.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              <span className="text-xs font-semibold text-muted">Căn cứ chính:</span>
+              {article.laws.map((law) => (
+                <a
+                  key={law}
+                  href="#dieu-luat-goc"
+                  lang="de"
+                  className="rounded border border-line bg-sidebar px-2 py-0.5 font-mono text-xs font-semibold text-foreground transition-colors hover:border-accent hover:text-accent-text"
+                >
+                  {law}
+                </a>
+              ))}
+            </div>
+          )}
+        </PageHeader>
+      </div>
 
       {/* Bố cục 2 cột: nội dung chính + mục lục dính bên phải */}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_17.5rem] lg:gap-8">
         <article className="flex min-w-0 flex-col gap-6">
           <GuideFacts facts={article.facts} />
+          {tocItems.length > 0 && (
+            <details className="card group px-4 py-2.5 lg:hidden">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-bold text-foreground [&::-webkit-details-marker]:hidden">
+                <span className="inline-flex items-center gap-2">
+                  <span>Mục lục bài viết</span>
+                  <span className="badge badge-muted font-mono text-[11px] tabular-nums">{tocItems.length} mục</span>
+                </span>
+                <ChevronDown
+                  className="size-4 shrink-0 text-muted transition-transform group-open:rotate-180 motion-reduce:transition-none"
+                  aria-hidden
+                />
+              </summary>
+              <nav aria-label="Mục lục bài viết trên di động" className="mt-2 border-t border-line pt-2">
+                <ul className="flex flex-col gap-0.5 text-xs">
+                  {tocItems.map((item) => (
+                    <li key={item.href}>
+                      <a
+                        href={item.href}
+                        className="flex items-start gap-2 rounded-lg px-2 py-2 text-muted transition-colors hover:bg-card-2 hover:text-foreground"
+                      >
+                        <span className={`font-mono font-bold ${item.markerClass}`}>{item.marker}</span>
+                        <span className="leading-snug">{item.label}</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            </details>
+          )}
           <GuideChecklist articleId={article.id} steps={article.steps} />
           <GuideMarkdown content={article.body} />
 
@@ -484,72 +531,17 @@ async function CamNangContent({ params }: PageProps) {
           <nav aria-label="Mục lục trong bài" className="card flex flex-col gap-2 p-4">
             <div className="text-xs font-bold tracking-wide text-muted uppercase">Trong bài này</div>
             <ul className="flex flex-col gap-1 text-xs">
-              {article.steps.length > 0 && (
-                <li>
+              {tocItems.map((item) => (
+                <li key={item.href}>
                   <a
-                    href="#cac-buoc"
+                    href={item.href}
                     className="flex items-start gap-2 rounded-lg px-2 py-1.5 text-muted transition-colors hover:bg-card-2 hover:text-foreground"
                   >
-                    <span className="font-mono font-bold text-ok-text">✓</span>
-                    <span>Các bước cần làm ({article.steps.length})</span>
-                  </a>
-                </li>
-              )}
-              {article.headings.map((h, idx) => (
-                <li key={h.id}>
-                  <a
-                    href={`#${h.id}`}
-                    className="flex items-start gap-2 rounded-lg px-2 py-1.5 text-muted transition-colors hover:bg-card-2 hover:text-foreground"
-                  >
-                    <span className="font-mono font-bold text-accent-text">{idx + 1}.</span>
-                    <span className="leading-snug">{h.text}</span>
+                    <span className={`font-mono font-bold ${item.markerClass}`}>{item.marker}</span>
+                    <span className="leading-snug">{item.label}</span>
                   </a>
                 </li>
               ))}
-              {relatedTemplates.length > 0 && (
-                <li>
-                  <a
-                    href="#mau-thu-ap-dung"
-                    className="flex items-start gap-2 rounded-lg px-2 py-1.5 text-muted transition-colors hover:bg-card-2 hover:text-foreground"
-                  >
-                    <span className="font-mono font-bold text-accent-text">✉</span>
-                    <span>Mẫu thư áp dụng ({relatedTemplates.length})</span>
-                  </a>
-                </li>
-              )}
-              {article.vocab.length > 0 && (
-                <li>
-                  <a
-                    href="#tu-vung-hanh-chinh"
-                    className="flex items-start gap-2 rounded-lg px-2 py-1.5 text-muted transition-colors hover:bg-card-2 hover:text-foreground"
-                  >
-                    <span className="font-mono font-bold text-link">Aa</span>
-                    <span>Từ vựng hành chính ({article.vocab.length})</span>
-                  </a>
-                </li>
-              )}
-              {article.faq.length > 0 && (
-                <li>
-                  <a
-                    href="#cau-hoi-thuong-gap"
-                    className="flex items-start gap-2 rounded-lg px-2 py-1.5 text-muted transition-colors hover:bg-card-2 hover:text-foreground"
-                  >
-                    <span className="font-mono font-bold text-accent-text">?</span>
-                    <span>Câu hỏi thường gặp ({article.faq.length})</span>
-                  </a>
-                </li>
-              )}
-              {(article.lawExcerpts.length > 0 || officialLinks.length > 0) && (
-                <li>
-                  <a
-                    href="#dieu-luat-goc"
-                    className="flex items-start gap-2 rounded-lg px-2 py-1.5 text-muted transition-colors hover:bg-card-2 hover:text-foreground"
-                  >
-                    <span className="font-mono font-bold text-ok-text">§</span>
-                    <span>Điều luật gốc &amp; nguồn</span>
-                  </a>
-                </li>
-              )}
             </ul>
           </nav>
 

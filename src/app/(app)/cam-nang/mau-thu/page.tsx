@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, FileText, Scale, ShieldCheck } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
+import CamNangBreadcrumb from "@/components/cam-nang/CamNangBreadcrumb";
 import CamNangSubnav from "@/components/cam-nang/CamNangSubnav";
 import LetterCatalog from "@/components/cam-nang/LetterCatalog";
 import { CAM_NANG_OG_IMAGE, listCamNangSummaries } from "@/lib/cam-nang";
@@ -61,28 +62,31 @@ export default function MauThuIndexPage() {
     <main className="page gap-7 md:gap-9" data-sec="de">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
 
-      <PageHeader
-        sec="de"
-        icon={FileText}
-        mascot
-        title="Mẫu thư tiếng Đức & Hướng dẫn tờ khai"
-        sub="Điền thông tin bằng giao diện tiếng Việt, nhận ngay thư tiếng Đức chuẩn hành chính DIN 5008 hoặc email để sao chép và in/lưu PDF miễn phí — kèm hướng dẫn từng ô cho các tờ khai phổ biến."
-        meta={
-          <>
-            <span className="badge border border-line bg-sidebar font-semibold text-foreground tabular-nums">
-              {interactiveCount} mẫu thư &amp; email
-            </span>
-            <span className="badge border border-line bg-sidebar font-semibold text-foreground tabular-nums">
-              {formGuideCount} hướng dẫn tờ khai
-            </span>
-            <span className="badge border border-ok/25 bg-ok-soft font-semibold text-ok-text">
-              Miễn phí 100%
-            </span>
-          </>
-        }
-      >
-        <CamNangSubnav active="templates" guideCount={guideCount} templateCount={MAU_THU_COUNT} />
-      </PageHeader>
+      <div className="flex flex-col gap-3">
+        <CamNangBreadcrumb items={[{ label: "Cẩm nang tại Đức", href: "/cam-nang" }, { label: "Mẫu thư & tờ khai" }]} />
+        <PageHeader
+          sec="de"
+          icon={FileText}
+          mascot
+          title="Mẫu thư tiếng Đức & Hướng dẫn tờ khai"
+          sub="Điền thông tin bằng giao diện tiếng Việt, nhận ngay thư tiếng Đức chuẩn hành chính DIN 5008 hoặc email để sao chép và in/lưu PDF miễn phí — kèm hướng dẫn từng ô cho các tờ khai phổ biến."
+          meta={
+            <>
+              <span className="badge border border-line bg-sidebar font-semibold text-foreground tabular-nums">
+                {interactiveCount} mẫu thư &amp; email
+              </span>
+              <span className="badge border border-line bg-sidebar font-semibold text-foreground tabular-nums">
+                {formGuideCount} hướng dẫn tờ khai
+              </span>
+              <span className="badge border border-ok/25 bg-ok-soft font-semibold text-ok-text">
+                Miễn phí 100%
+              </span>
+            </>
+          }
+        >
+          <CamNangSubnav active="templates" guideCount={guideCount} templateCount={MAU_THU_COUNT} />
+        </PageHeader>
+      </div>
 
       <LetterCatalog categories={MAU_THU_CATEGORIES} templates={templates} />
 

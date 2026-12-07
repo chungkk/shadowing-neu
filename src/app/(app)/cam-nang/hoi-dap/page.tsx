@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { HelpCircle } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
+import CamNangBreadcrumb from "@/components/cam-nang/CamNangBreadcrumb";
 import CamNangSubnav from "@/components/cam-nang/CamNangSubnav";
 import FaqHub from "@/components/cam-nang/FaqHub";
 import { CAM_NANG_OG_IMAGE, listCamNangSummaries } from "@/lib/cam-nang";
@@ -56,24 +57,27 @@ export default function CamNangFaqPage() {
   return (
     <main className="page gap-7" data-sec="de">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
-      <PageHeader
-        sec="de"
-        icon={HelpCircle}
-        title="Hỏi đáp thủ tục tại Đức"
-        sub="Câu hỏi người Việt hay gặp nhất khi sống, học và làm việc tại Đức — trả lời rõ ràng kèm điều luật, nguồn chính thức và liên kết bài hướng dẫn đầy đủ."
-        meta={
-          <>
-            <span className="badge border border-line bg-sidebar font-semibold text-foreground tabular-nums">
-              {total} câu hỏi
-            </span>
-            <span className="badge border border-ok/25 bg-ok-soft font-semibold text-ok-text tabular-nums">
-              {curatedCount} câu đối chiếu luật · VI / EN / DE
-            </span>
-          </>
-        }
-      >
-        <CamNangSubnav active="faq" guideCount={summaries.length} templateCount={MAU_THU_COUNT} />
-      </PageHeader>
+      <div className="flex flex-col gap-3">
+        <CamNangBreadcrumb items={[{ label: "Cẩm nang tại Đức", href: "/cam-nang" }, { label: "Hỏi đáp" }]} />
+        <PageHeader
+          sec="de"
+          icon={HelpCircle}
+          title="Hỏi đáp thủ tục tại Đức"
+          sub="Câu hỏi người Việt hay gặp nhất khi sống, học và làm việc tại Đức — trả lời rõ ràng kèm điều luật, nguồn chính thức và liên kết bài hướng dẫn đầy đủ."
+          meta={
+            <>
+              <span className="badge border border-line bg-sidebar font-semibold text-foreground tabular-nums">
+                {total} câu hỏi
+              </span>
+              <span className="badge border border-ok/25 bg-ok-soft font-semibold text-ok-text tabular-nums">
+                {curatedCount} câu đối chiếu luật · VI / EN / DE
+              </span>
+            </>
+          }
+        >
+          <CamNangSubnav active="faq" guideCount={summaries.length} templateCount={MAU_THU_COUNT} />
+        </PageHeader>
+      </div>
 
       <FaqHub groups={groups} />
     </main>

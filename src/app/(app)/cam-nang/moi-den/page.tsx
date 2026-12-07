@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ListChecks } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
+import CamNangBreadcrumb from "@/components/cam-nang/CamNangBreadcrumb";
 import CamNangSubnav from "@/components/cam-nang/CamNangSubnav";
 import NewcomerChecklist from "@/components/cam-nang/NewcomerChecklist";
 import { CAM_NANG_OG_IMAGE, listCamNangSummaries } from "@/lib/cam-nang";
@@ -60,27 +61,30 @@ export default function CamNangNewcomerPage() {
     <main className="page gap-7" data-sec="de">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
 
-      <PageHeader
-        sec="de"
-        icon={ListChecks}
-        title="Việc cần làm khi mới đến Đức"
-        sub="Xếp theo thứ tự nên làm từ 2 tuần đầu tới hết năm đầu tiên. Đánh dấu từng việc khi xong — mỗi mục đều có điều luật gốc và bài hướng dẫn chi tiết."
-        meta={
-          <>
-            <span className="badge border border-line bg-sidebar font-semibold text-foreground tabular-nums">
-              {NEWCOMER_TOTAL_TASKS} đầu việc
-            </span>
-            <span className="badge border border-line bg-sidebar font-semibold text-foreground">
-              4 giai đoạn
-            </span>
-            <span className="badge border border-ok/25 bg-ok-soft font-semibold text-ok-text">
-              Stand {NEWCOMER_LAST_CHECKED} · VI / EN / DE
-            </span>
-          </>
-        }
-      >
-        <CamNangSubnav active="newcomer" guideCount={summaries.length} templateCount={MAU_THU_COUNT} />
-      </PageHeader>
+      <div className="flex flex-col gap-3">
+        <CamNangBreadcrumb items={[{ label: "Cẩm nang tại Đức", href: "/cam-nang" }, { label: "Mới sang Đức" }]} />
+        <PageHeader
+          sec="de"
+          icon={ListChecks}
+          title="Việc cần làm khi mới đến Đức"
+          sub="Xếp theo thứ tự nên làm từ 2 tuần đầu tới hết năm đầu tiên. Đánh dấu từng việc khi xong — mỗi mục đều có điều luật gốc và bài hướng dẫn chi tiết."
+          meta={
+            <>
+              <span className="badge border border-line bg-sidebar font-semibold text-foreground tabular-nums">
+                {NEWCOMER_TOTAL_TASKS} đầu việc
+              </span>
+              <span className="badge border border-line bg-sidebar font-semibold text-foreground">
+                4 giai đoạn
+              </span>
+              <span className="badge border border-ok/25 bg-ok-soft font-semibold text-ok-text">
+                Stand {NEWCOMER_LAST_CHECKED} · VI / EN / DE
+              </span>
+            </>
+          }
+        >
+          <CamNangSubnav active="newcomer" guideCount={summaries.length} templateCount={MAU_THU_COUNT} />
+        </PageHeader>
+      </div>
 
       <NewcomerChecklist />
     </main>

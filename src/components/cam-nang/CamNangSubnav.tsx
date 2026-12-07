@@ -61,7 +61,10 @@ export default function CamNangSubnav({
   );
 
   return (
-    <nav aria-label="Phân mục Cẩm nang" className="-mx-1 overflow-x-auto px-1 pb-1">
+    <nav
+      aria-label="Phân mục Cẩm nang"
+      className="relative -mx-1 flex overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-md:[mask-image:linear-gradient(to_right,#000_calc(100%-2.25rem),transparent)] max-md:[-webkit-mask-image:linear-gradient(to_right,#000_calc(100%-2.25rem),transparent)] max-md:after:w-7 max-md:after:shrink-0 max-md:after:content-['']"
+    >
       <div className="tabs w-max">
         {KNOWLEDGE_TABS.map(renderTab)}
         <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-line-strong/70" />

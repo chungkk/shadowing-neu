@@ -240,7 +240,12 @@ function parseArticleFile(filePath: string): CamNangArticle | null {
   const str = (x: unknown) => (typeof x === "string" ? x.trim() : "");
   const rawFacts = meta.facts && typeof meta.facts === "object" ? (meta.facts as Record<string, unknown>) : null;
   const facts: CamNangFacts | null = rawFacts
-    ? { deadline: str(rawFacts.deadline) || "—", duration: str(rawFacts.duration) || "—", cost: str(rawFacts.cost) || "—" }
+    ? {
+        deadline: str(rawFacts.deadline) || "—",
+        duration: str(rawFacts.duration) || "—",
+        cost: str(rawFacts.cost) || "—",
+        ...(str(rawFacts.short) ? { short: str(rawFacts.short) } : {}),
+      }
     : null;
 
   const steps: CamNangStep[] = Array.isArray(meta.steps)
@@ -325,6 +330,7 @@ function toSummary(a: CamNangArticle): CamNangSummary {
     updated: a.updated,
     keywords: a.keywords,
     laws: a.laws,
+    factShort: a.facts?.short,
     readingMinutes: a.readingMinutes,
     wordCount: a.wordCount,
   };

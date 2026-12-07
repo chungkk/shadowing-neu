@@ -1,20 +1,24 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Clock, Scale, Search, X } from "lucide-react";
+import { ArrowRight, Search, X } from "lucide-react";
+import GuideCard from "@/components/cam-nang/GuideCard";
+import { Button } from "@/components/ui/Button";
+import { buildSearchHaystack, tokenizeSearchQuery } from "@/lib/cam-nang-fold";
 import type { CamNangCategory, CamNangCategoryId, CamNangSummary } from "@/lib/cam-nang-types";
 
-function normalizeVi(str: string): string {
-  return str
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d")
-    .replace(/ä/g, "a")
-    .replace(/ö/g, "o")
-    .replace(/ü/g, "u")
-    .replace(/ß/g, "ss");
+function syncFilterUrl(nextQuery: string, nextCat: CamNangCategoryId | "ALL") {
+  if (typeof window === "undefined") return;
+  const params = new URLSearchParams(window.location.search);
+  const trimmed = nextQuery.trim();
+  if (trimmed) params.set("q", trimmed);
+  else params.delete("q");
+  if (nextCat !== "ALL") params.set("nhom", nextCat);
+  else params.delete("nhom");
+  const qs = params.toString();
+  const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
+  window.history.replaceState(window.history.state, "", nextUrl);
 }
 
 export default function GuideCatalog({
@@ -27,20 +31,45 @@ export default function GuideCatalog({
   const [query, setQuery] = useState("");
   const [selectedCat, setSelectedCat] = useState<CamNangCategoryId | "ALL">("ALL");
 
+  // Đọc bộ lọc từ URL sau hydration (không dùng useSearchParams để giữ nguyên 38 link bài trong HTML tĩnh)
+  useEffect(() => {
+    const syncFromUrl = () => {
+      const params = new URLSearchParams(window.location.search);
+      const q = params.get("q") ?? "";
+      const nhom = params.get("nhom") ?? "";
+      setQuery(q);
+      setSelectedCat(categories.some((c) => c.id === nhom) ? (nhom as CamNangCategoryId) : "ALL");
+    };
+    syncFromUrl();
+    window.addEventListener("popstate", syncFromUrl);
+    return () => window.removeEventListener("popstate", syncFromUrl);
+  }, [categories]);
+
   const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
 
+  const haystackById = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const a of articles) {
+      const cat = catMap.get(a.category);
+      m.set(
+        a.id,
+        buildSearchHaystack(
+          `${a.title} ${a.summary} ${a.factShort ?? ""} ${a.keywords.join(" ")} ${a.laws.join(" ")} ${cat?.title ?? ""} ${cat?.germanTitle ?? ""}`,
+        ),
+      );
+    }
+    return m;
+  }, [articles, catMap]);
+
   const filtered = useMemo(() => {
-    const q = normalizeVi(query.trim());
+    const tokens = tokenizeSearchQuery(query);
     return articles.filter((a) => {
       if (selectedCat !== "ALL" && a.category !== selectedCat) return false;
-      if (!q) return true;
-      const cat = catMap.get(a.category);
-      const hay = normalizeVi(
-        `${a.title} ${a.summary} ${a.keywords.join(" ")} ${a.laws.join(" ")} ${cat?.title ?? ""} ${cat?.germanTitle ?? ""}`,
-      );
-      return hay.includes(q);
+      if (tokens.length === 0) return true;
+      const hay = haystackById.get(a.id) ?? "";
+      return tokens.every((tok) => hay.includes(tok));
     });
-  }, [articles, query, selectedCat, catMap]);
+  }, [articles, query, selectedCat, haystackById]);
 
   const grouped = useMemo(() => {
     const map = new Map<CamNangCategoryId, CamNangSummary[]>();
@@ -63,6 +92,22 @@ export default function GuideCatalog({
     return m;
   }, [articles]);
 
+  const handleQueryChange = (next: string) => {
+    setQuery(next);
+    syncFilterUrl(next, selectedCat);
+  };
+
+  const handleCategoryChange = (next: CamNangCategoryId | "ALL") => {
+    setSelectedCat(next);
+    syncFilterUrl(query, next);
+  };
+
+  const handleReset = () => {
+    setQuery("");
+    setSelectedCat("ALL");
+    syncFilterUrl("", "ALL");
+  };
+
   return (
     <div className="flex flex-col gap-6">
       {/* Thanh tìm kiếm & bộ lọc 5 nhóm lĩnh vực */}
@@ -72,7 +117,7 @@ export default function GuideCatalog({
           <input
             type="search"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => handleQueryChange(e.target.value)}
             placeholder="Tìm theo thủ tục, từ khóa Đức hoặc điều luật (vd: Anmeldung, § 16b, đổi bằng lái, thuế…)"
             aria-label="Tìm bài cẩm nang"
             className="input w-full pl-10 pr-10 text-sm"
@@ -80,7 +125,7 @@ export default function GuideCatalog({
           {query && (
             <button
               type="button"
-              onClick={() => setQuery("")}
+              onClick={() => handleQueryChange("")}
               aria-label="Xoá từ khoá tìm kiếm"
               className="absolute top-1/2 right-2.5 inline-flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted hover:text-foreground"
             >
@@ -89,12 +134,15 @@ export default function GuideCatalog({
           )}
         </div>
 
-        <nav aria-label="Lọc theo lĩnh vực" className="flex flex-wrap gap-2">
+        <nav
+          aria-label="Lọc theo lĩnh vực"
+          className="-mx-1 flex flex-nowrap gap-2 overflow-x-auto px-1 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-md:[mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)] max-md:[-webkit-mask-image:linear-gradient(to_right,#000_calc(100%-2rem),transparent)] max-md:after:w-6 max-md:after:shrink-0 max-md:after:content-[''] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:py-0"
+        >
           <button
             type="button"
-            onClick={() => setSelectedCat("ALL")}
+            onClick={() => handleCategoryChange("ALL")}
             aria-pressed={selectedCat === "ALL"}
-            className={`chip hit-44 cursor-pointer text-xs ${selectedCat === "ALL" ? "border-accent bg-accent-soft font-bold text-accent-text" : ""}`}
+            className={`chip hit-44 shrink-0 cursor-pointer text-xs ${selectedCat === "ALL" ? "border-accent bg-accent-soft font-bold text-accent-text" : ""}`}
           >
             Tất cả <span className="tabular-nums opacity-75">{articles.length}</span>
           </button>
@@ -106,9 +154,9 @@ export default function GuideCatalog({
               <button
                 key={cat.id}
                 type="button"
-                onClick={() => setSelectedCat(cat.id)}
+                onClick={() => handleCategoryChange(cat.id)}
                 aria-pressed={active}
-                className={`chip hit-44 cursor-pointer text-xs ${active ? "border-accent bg-accent-soft font-bold text-accent-text" : ""}`}
+                className={`chip hit-44 shrink-0 cursor-pointer text-xs ${active ? "border-accent bg-accent-soft font-bold text-accent-text" : ""}`}
               >
                 {cat.title} <span className="tabular-nums opacity-75">{cnt}</span>
               </button>
@@ -122,16 +170,9 @@ export default function GuideCatalog({
         <div className="card empty py-10">
           <p className="text-base font-semibold text-foreground">Không tìm thấy bài cẩm nang phù hợp.</p>
           <p className="text-sm text-muted">Hãy thử từ khoá ngắn hơn như “cư trú”, “thuế”, “bằng lái” hoặc xoá bộ lọc.</p>
-          <button
-            type="button"
-            onClick={() => {
-              setQuery("");
-              setSelectedCat("ALL");
-            }}
-            className="btn mt-2"
-          >
+          <Button onClick={handleReset} className="mt-2">
             Xem tất cả {articles.length} bài cẩm nang
-          </button>
+          </Button>
         </div>
       ) : (
         <div className="flex flex-col gap-8">
@@ -163,50 +204,7 @@ export default function GuideCatalog({
               <ul className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
                 {items.map((a) => (
                   <li key={a.id} className="flex">
-                    <Link
-                      href={`/cam-nang/${a.id}`}
-                      className="group card card-link flex w-full flex-col gap-3 p-4 sm:p-5"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="text-base leading-snug font-bold text-foreground transition-colors group-hover:text-accent-text">
-                          {a.title}
-                        </h3>
-                        <ArrowRight className="mt-1 size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent-text motion-reduce:transition-none" aria-hidden />
-                      </div>
-
-                      <p className="line-clamp-3 text-xs leading-relaxed text-muted sm:text-[13px]">{a.summary}</p>
-
-                      <div className="mt-auto flex flex-col gap-2.5 border-t border-line pt-3">
-                        {a.laws.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {a.laws.slice(0, 3).map((law) => (
-                              <span
-                                key={law}
-                                lang="de"
-                                className="rounded border border-line bg-sidebar px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted"
-                              >
-                                {law}
-                              </span>
-                            ))}
-                            {a.laws.length > 3 && (
-                              <span className="rounded border border-line bg-sidebar px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted">
-                                +{a.laws.length - 3}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                        <div className="flex items-center justify-between gap-2 text-xs text-muted">
-                          <span className="inline-flex items-center gap-1">
-                            <Scale className="size-3.5" aria-hidden />
-                            {a.laws.length > 0 ? `${a.laws.length} điều luật` : "Nguồn chính thức"}
-                          </span>
-                          <span className="inline-flex items-center gap-1 tabular-nums">
-                            <Clock className="size-3.5" aria-hidden />
-                            ~{a.readingMinutes} phút đọc
-                          </span>
-                        </div>
-                      </div>
-                    </Link>
+                    <GuideCard article={a} Heading="h3" />
                   </li>
                 ))}
               </ul>

@@ -141,11 +141,12 @@ export type CamNangFaqItem = {
   a: string;
 };
 
-/** Ô tóm tắt đầu bài: hạn · thời gian · chi phí ("—" = không áp dụng) */
+/** Ô tóm tắt đầu bài: hạn · thời gian · chi phí ("—" = không áp dụng), kèm nhãn ngắn cho thẻ danh mục */
 export type CamNangFacts = {
   deadline: string;
   duration: string;
   cost: string;
+  short?: string;
 };
 
 /** Một bước làm thủ tục (checklist đánh dấu được), kèm căn cứ pháp lý nếu có */
@@ -184,6 +185,7 @@ export type CamNangSummary = {
   updated: string;
   keywords: string[];
   laws: string[];
+  factShort?: string;
   readingMinutes: number;
   wordCount: number;
 };
