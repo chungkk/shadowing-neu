@@ -14,6 +14,13 @@ html[data-focus] .app-shell {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
+/* …nhưng thanh điều khiển Shadowing (điện thoại) vẫn dính đáy → giữ chỗ cho nó, không che câu cuối */
+@media (max-width: 47.999rem) {
+  html[data-focus] .app-shell:has([data-lesson-bar]) {
+    padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+  }
+}
+
 /* Không còn thanh trên → video dính sát mép trên (điện thoại) */
 html[data-focus] [data-sticky-video] {
   top: 0;

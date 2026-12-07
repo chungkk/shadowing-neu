@@ -98,6 +98,14 @@ body:has(.quiz-session) .app-shell {
   padding-bottom: 0;
 }
 
+/* Màn học từ 768px: thanh dưới đã ẩn và thanh điều khiển Shadowing (chỉ điện thoại) cũng ẩn → không chừa đáy
+   (thanh dưới các trang khác hiện tới 1023px, xem Sidebar: lg:hidden) */
+@media (min-width: 48rem) {
+  body:has(.lesson) .app-shell {
+    padding-bottom: 0;
+  }
+}
+
 body:has(.lesson) .site-footer {
   margin-top: 2rem;
 }

@@ -37,42 +37,48 @@
   }
 }
 
+/* "+N" bay ra ngay dưới huy hiệu Exp (không sang trái: bên trái là 🔥 chuỗi ngày — đè lên số ngày) */
 .pt-plus {
   position: absolute;
-  right: 100%;
-  top: 50%;
-  margin-right: 6px;
+  top: 100%;
+  left: 50%;
+  margin-top: 4px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: var(--band-deep); /* nền đặc màu dải header: đọc rõ cả khi tràn xuống nền trang (sáng / tối) */
+  border: 1px solid rgb(255 255 255 / 0.18);
+  box-shadow: var(--shadow-md);
   white-space: nowrap;
   pointer-events: none;
-  font-size: 1rem;
+  font-size: 0.9rem;
   font-weight: 800;
   line-height: 1;
-  color: var(--gem);
+  color: var(--band-accent);
   animation: pt-plus 1000ms var(--ease-out) forwards;
 }
 
 @keyframes pt-plus {
   0% {
-    transform: translate(8px, -50%) scale(0.6);
+    transform: translate(-50%, -6px) scale(0.6);
     opacity: 0;
   }
 
   20% {
-    transform: translate(0, -50%) scale(1.12);
+    transform: translate(-50%, 0) scale(1.12);
     opacity: 1;
   }
 
   35% {
-    transform: translate(0, -50%) scale(1);
+    transform: translate(-50%, 0) scale(1);
   }
 
   70% {
-    transform: translate(0, -50%) scale(1);
+    transform: translate(-50%, 0) scale(1);
     opacity: 1;
   }
 
   100% {
-    transform: translate(-6px, -50%) scale(0.95);
+    transform: translate(-50%, 6px) scale(0.95);
     opacity: 0;
   }
 }
@@ -147,6 +153,6 @@
 
   .pt-plus {
     animation: pt-fade 1100ms ease-out forwards;
-    transform: translateY(-50%);
+    transform: translateX(-50%);
   }
 }

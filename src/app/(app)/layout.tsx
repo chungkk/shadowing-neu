@@ -103,8 +103,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={<SidebarSkeleton />}>
           <SidebarWithUser />
         </Suspense>
-        <div className="app-shell flex min-w-0 flex-1 flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
-          <header className="site-header on-band sticky top-0 z-30">
+        <div className="app-shell flex min-w-0 flex-1 flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
+          <header className="site-header on-band sticky top-0 z-40">
             <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-3 px-4 md:gap-8 md:px-6">
               <Link href="/" aria-label="HalloVN — trang chủ" className="group flex shrink-0 items-center gap-1.5 rounded-lg">
                 <Mascot className="size-7 shrink-0 transition-transform duration-200 group-hover:-rotate-6 motion-reduce:transition-none" />

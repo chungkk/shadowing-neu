@@ -108,6 +108,8 @@ const REVIEW: Item = { href: "/vocab/notebook", label: "Ôn tập", icon: Layers
 /** Thanh dưới (mobile) chỉ giữ 3 trụ chính; Ôn tập/Ngữ pháp/Cẩm nang/Thuyết minh vẫn mở được từ trang khác */
 const GUEST_BAR: Item[] = ITEMS.slice(0, 4);
 const USER_BAR: Item[] = ITEMS.slice(1, 4);
+/** Máy tính bảng (768–1023px) cũng dùng thanh dưới (header chưa đủ chỗ cho menu chữ) — đủ rộng nên thêm 2 mục header có */
+const TABLET_BAR: Item[] = [GUIDE_ITEM, ITEMS[4]];
 const USER_ITEMS: Item[] = [
   { href: "/settings", label: "Hồ sơ & cài đặt", icon: Settings },
 ];
@@ -137,7 +139,7 @@ function useCurrent(items: Item[]) {
 }
 
 export default function Sidebar({ user }: { user: NavUser | null; due?: number }) {
-  const items = [...(user ? USER_BAR : GUEST_BAR), ...(user?.role === "admin" ? ADMIN_ITEMS : [])];
+  const items = [...(user ? USER_BAR : GUEST_BAR), ...TABLET_BAR, ...(user?.role === "admin" ? ADMIN_ITEMS : [])];
   const current = useCurrent([...ITEMS, ...items, ...USER_ITEMS]);
 
   return (
@@ -151,10 +153,10 @@ export default function Sidebar({ user }: { user: NavUser | null; due?: number }
             data-sec={secOf(it.href)}
             aria-label={it.short && it.short !== it.label ? `${it.short} – ${it.label}` : it.label}
             aria-current={active ? "page" : undefined}
-            className={`relative flex min-w-14 flex-1 flex-col items-center justify-center gap-1 px-1 transition-colors ${active ? "text-foreground" : "text-muted active:text-foreground"
+            className={`relative flex min-w-14 flex-1 flex-col items-center justify-center gap-1 px-1 transition-colors ${TABLET_BAR.includes(it) ? "max-md:hidden" : ""} ${active ? "text-foreground" : "text-muted active:text-foreground"
               }`}
           >
-            {active && <span className="absolute top-0 h-[3px] w-7 rounded-b-full bg-[var(--band)]" aria-hidden />}
+            {active && <span className="absolute top-0 h-[3px] w-7 rounded-b-full bg-[var(--band)] dark:bg-accent" aria-hidden />}
             <it.icon className="size-5" />
             <span className={`text-xs leading-none tracking-[-0.01em] whitespace-nowrap ${active ? "font-semibold" : "font-medium"}`}>{it.short ?? it.label}</span>
           </Link>
@@ -166,7 +168,7 @@ export default function Sidebar({ user }: { user: NavUser | null; due?: number }
 
 function SidebarFrame({ children }: { children?: ReactNode }) {
   return (
-    <nav className="bottom-nav fixed inset-x-0 bottom-0 z-40 flex h-[calc(4rem+env(safe-area-inset-bottom))] items-stretch justify-around gap-0.5 overflow-x-auto border-t border-line bg-background/95 px-1.5 pb-[env(safe-area-inset-bottom)] backdrop-blur-md *:shrink-0 md:hidden">
+    <nav className="bottom-nav fixed inset-x-0 bottom-0 z-40 flex h-[calc(4rem+env(safe-area-inset-bottom))] items-stretch justify-around gap-0.5 overflow-x-auto border-t border-line bg-background/95 px-1.5 pb-[env(safe-area-inset-bottom)] backdrop-blur-md *:shrink-0 lg:hidden">
       {children}
     </nav>
   );
@@ -282,6 +284,8 @@ function HeaderDropdownItem({
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const link = useRef<HTMLAnchorElement>(null);
+  const pointer = useRef(""); // loại con trỏ của lần nhấn gần nhất: "mouse" | "touch" | "pen" | "" (bàn phím)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const show = () => {
@@ -304,7 +308,11 @@ function HeaderDropdownItem({
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      link.current?.focus(); // trả focus về tab đã mở menu
+    };
     document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
     return () => {
@@ -323,11 +331,25 @@ function HeaderDropdownItem({
       onPointerLeave={(e) => e.pointerType === "mouse" && hide()}
     >
       <Link
+        ref={link}
         href={href}
         aria-current={active ? "page" : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => setOpen(false)}
+        onPointerDown={(e) => {
+          pointer.current = e.pointerType;
+        }}
+        onClick={(e) => {
+          // Màn cảm ứng (iPad ngang, laptop cảm ứng) không có hover: chạm lần 1 mở menu, chạm lần 2 mới vào trang
+          const type = pointer.current;
+          pointer.current = ""; // Enter bàn phím sau đó không bị coi là chạm
+          if (type && type !== "mouse" && !open) {
+            e.preventDefault();
+            show();
+            return;
+          }
+          setOpen(false);
+        }}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") {
             e.preventDefault();
@@ -394,7 +416,7 @@ function HeaderDropdownItem({
 
 export function HeaderNavFrame({ current, interactive, due }: { current?: string; interactive?: boolean; due?: number }) {
   return (
-    <nav aria-label="Các phần chính" className="flex h-full items-stretch gap-6 max-md:hidden">
+    <nav aria-label="Các phần chính" className="flex h-full items-stretch gap-6 max-lg:hidden">
       {HEADER_ITEMS.map((it) => {
         const on = it.href === current;
         const dropdown = HEADER_DROPDOWNS[it.href];
@@ -426,7 +448,7 @@ export function HeaderNavFrame({ current, interactive, due }: { current?: string
             key={it.href}
             href={it.href}
             aria-current={on ? "page" : undefined}
-            className={`relative -mx-3 flex items-center px-3 text-sm transition-colors duration-150 after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t-full after:transition-colors ${on
+            className={`relative -mx-3 flex items-center px-3 text-sm whitespace-nowrap transition-colors duration-150 after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t-full after:transition-colors ${on
               ? "font-semibold text-foreground after:bg-accent"
               : "font-medium text-muted after:bg-transparent hover:text-foreground"
               }`}
