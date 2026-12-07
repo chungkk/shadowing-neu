@@ -6,6 +6,8 @@ import { ChevronRight } from "lucide-react";
 import { ChristmasFlameIcon as Flame } from "./FestiveIcons";
 import { clientApi } from "@/lib/client-api";
 import { ExpIcon } from "./PointsBadge";
+import { CalendarLegend, Milestones, StudyCalendar, type DayActivity } from "./StudyCalendar";
+import { todayKey } from "@/lib/milestones";
 
 export type AccountStatsData = {
   points: number; // tổng Exp (điểm chính tả)
@@ -15,6 +17,8 @@ export type AccountStatsData = {
   lessons: number; // số bài / video đã học
   sentences: number; // số câu đã chép chính tả
 };
+
+type Activity = { calendar: DayActivity[]; activeDays: number; bestStreak: number; typedWords: number };
 
 const fmt = (n: number) => n.toLocaleString("vi-VN");
 
@@ -38,15 +42,17 @@ export default function AccountStats({ stats }: { stats: AccountStatsData }) {
   const [points, setPoints] = useState(stats.points);
   const [today, setToday] = useState<number | null>(null);
   const [streak, setStreak] = useState<number | null>(null);
+  const [activity, setActivity] = useState<Activity | null>(null);
 
   useEffect(() => {
     let alive = true;
-    clientApi<{ points: { total: number; today: number }; streak: number }>(`/stats?tz=${new Date().getTimezoneOffset()}`)
+    clientApi<{ points: { total: number; today: number }; streak: number; activity: Activity }>(`/stats?tz=${new Date().getTimezoneOffset()}`)
       .then((r) => {
         if (!alive) return;
         setPoints(r.points.total);
         setToday(r.points.today);
         setStreak(r.streak);
+        setActivity(r.activity);
       })
       .catch(() => {});
     return () => {
@@ -60,7 +66,7 @@ export default function AccountStats({ stats }: { stats: AccountStatsData }) {
     <div aria-label="Tiến độ & thành tích">
       {/* Hàng trên: Exp · chuỗi ngày */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-4 border-t border-line px-4 py-5 sm:px-5">
-        <div className="flex min-w-0 flex-1 items-center gap-3.5">
+        <div className="flex min-w-fit flex-1 items-center gap-3.5">
           <span className="progress-exp-icon" aria-hidden>
             <ExpIcon className="size-7" />
           </span>
@@ -86,7 +92,7 @@ export default function AccountStats({ stats }: { stats: AccountStatsData }) {
           <Flame className="size-5 shrink-0" aria-hidden />
           <span className="flex flex-col">
             <span className="text-lg leading-tight font-extrabold tabular-nums">{streak === null ? "–" : `${fmt(streak)} ngày`}</span>
-            <span className="text-xs font-medium">chuỗi ngày ôn</span>
+            <span className="text-xs font-medium">chuỗi ngày học</span>
           </span>
         </div>
       </div>
@@ -113,7 +119,31 @@ export default function AccountStats({ stats }: { stats: AccountStatsData }) {
         <Stat label="Bài đã học" value={fmt(stats.lessons)} />
         <Stat label="Câu đã chép" value={fmt(stats.sentences)} />
       </div>
-      <p className="border-t border-line bg-card-2 px-4 py-2.5 text-xs text-muted sm:px-5">Chép chính tả đúng +1 Exp mỗi từ, chuỗi đúng liên tiếp thưởng tới +4. Xem đáp án −2.</p>
+
+      {/* Lịch ngày đã học (26 tuần) + cột mốc — số liệu theo giờ máy nên chờ /stats */}
+      <section className="flex flex-col gap-3 border-t border-line px-4 py-5 sm:px-5" aria-labelledby="progress-cal-title">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h3 id="progress-cal-title" className="text-sm font-bold">
+            Lịch học
+          </h3>
+          <span className="text-xs text-muted tabular-nums">
+            {activity ? `${fmt(activity.activeDays)} ngày đã học · chuỗi dài nhất ${fmt(activity.bestStreak)} ngày` : "–"}
+          </span>
+        </div>
+        {activity ? <StudyCalendar calendar={activity.calendar} today={todayKey()} /> : <div className="skeleton h-28 w-full" aria-hidden />}
+        <div className="flex justify-end">
+          <CalendarLegend />
+        </div>
+      </section>
+      <section className="flex flex-col gap-3 border-t border-line px-4 py-5 sm:px-5" aria-labelledby="progress-ms-title">
+        <h3 id="progress-ms-title" className="text-sm font-bold">
+          Cột mốc
+        </h3>
+        <Milestones
+          values={{ sentences: stats.sentences, words: activity?.typedWords ?? 0, mastered: stats.mastered, streak: activity?.bestStreak ?? 0 }}
+        />
+      </section>
+      <p className="border-t border-line bg-card-2 px-4 py-2.5 text-xs text-muted sm:px-5">Chép chính tả đúng +1 Exp mỗi từ, chuỗi đúng liên tiếp thưởng tới +4. Từ bấm xem đáp án không được Exp.</p>
     </div>
   );
 }

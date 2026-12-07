@@ -25,6 +25,15 @@
     background-color: var(--gem-soft);
     color: var(--gem);
   }
+  @keyframes milestone-fade {
+    0%,
+    80% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
   @keyframes combo-pop {
     0% {
       transform: scale(0.88);
@@ -36,9 +45,45 @@
       transform: scale(1);
     }
   }
+  /* Vượt mốc combo 5 / 10 / 20: chữ lớn nổi giữa khung chính tả rồi tự tắt (DictationPanel gỡ sau 1,8 giây) */
+  .dict-milestone {
+    @apply pointer-events-none absolute top-1 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full px-4 py-2 font-display text-lg leading-none font-extrabold whitespace-nowrap shadow-[var(--shadow-md)] select-none;
+    border: 1px solid color-mix(in srgb, var(--coral) 60%, var(--line));
+    background-color: var(--coral-soft);
+    color: var(--coral-text);
+    animation: milestone-in 1.8s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  }
+  .dict-milestone[data-n="10"],
+  .dict-milestone[data-n="20"] {
+    border-color: color-mix(in srgb, var(--gem) 60%, var(--line));
+    background-color: var(--gem-soft);
+    color: var(--gem);
+  }
+  @keyframes milestone-in {
+    0% {
+      opacity: 0;
+      scale: 0.6;
+    }
+    15% {
+      opacity: 1;
+      scale: 1.08;
+    }
+    25% {
+      scale: 1;
+    }
+    80% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     .dict-combo {
       animation: none;
+    }
+    .dict-milestone {
+      animation: milestone-fade 1.8s linear both;
     }
   }
 

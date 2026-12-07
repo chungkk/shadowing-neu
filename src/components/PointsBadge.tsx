@@ -85,8 +85,8 @@ export default function PointsBadge({ initial }: { initial: number }) {
 
   return (
     <Link
-      href="/leaderboard"
-      title="Exp chính tả — đúng 1 từ +1 (chuỗi đúng liên tiếp thưởng tới +4/từ), bấm xem từ −2 · Xem bảng xếp hạng"
+      href="/settings"
+      title="Exp chính tả — đúng 1 từ +1 (chuỗi đúng liên tiếp thưởng tới +4/từ), từ bấm xem không được Exp · Xem thành tích"
       className="hit-44 relative inline-flex h-8 items-center gap-1.5 rounded-lg border border-gem/20 bg-gem-soft pr-2.5 pl-1.5 text-sm font-bold text-gem tabular-nums transition-colors select-none hover:border-gem/40"
     >
       <span className="relative inline-flex">

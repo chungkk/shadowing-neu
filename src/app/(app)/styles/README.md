@@ -33,6 +33,7 @@ styles/
     ├── home.css               Trang chủ                 .wave-bar
     ├── lesson-transcript.css  Bài học › transcript      .lesson .trow-*
     ├── lesson-dictation.css   Bài học › chính tả        .dict-*
+    ├── lesson-focus.css       Bài học › tập trung       html[data-focus]
     ├── lesson-word-popup.css  Bài học › tra từ          .word-*
     ├── quiz.css               Câu hỏi Lái xe / LiD      .quiz-*
     ├── laixe-sim.css          Lái xe › thi kiểu thật    .laixe-sim .sim-*

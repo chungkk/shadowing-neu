@@ -1,16 +1,17 @@
 import { router, Stack } from "expo-router";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/Text";
 import { ExpIcon } from "@/components/Points";
 import { Button, ErrorText, styles } from "@/components/ui";
-import { api, type Rate, type Stats } from "@/lib/api";
+import { api, type Activity, type Rate, type Stats } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import { CONTENT_MAX } from "@/lib/layout";
 import { masteryMeta } from "@/lib/mastery";
-import { C, STICKER, themed, isDark } from "@/lib/theme";
+import { C, STICKER, alpha, themed, isDark } from "@/lib/theme";
 import type { Mastery } from "@shared/srs";
+import { activityLevel, calendarGrid, milestones, todayKey, type MilestoneKey } from "@shared/milestones";
 
 const CHART_H = 96;
 /** Mức thành thạo có thứ tự → sắc độ 1 màu xanh (tối → sáng = thạo hơn); "Mới lưu" xám trung tính */
@@ -99,6 +100,114 @@ function DaysChart({ days }: { days: Stats["days"] }) {
         <Text style={{ color: C.muted, fontSize: 11 }}>{label(days[0].day)}</Text>
         <Text style={{ color: C.muted, fontSize: 11 }}>{t("stats.today")}</Text>
       </View>
+    </View>
+  );
+}
+
+const WEEKS = 17; // ~4 tháng — vừa bề ngang điện thoại (ô co theo cột, không phải cuộn)
+/** Mức 0–4 → màu ô: nền thẻ phụ → xanh đậm dần (như .progress-cal-cell của web) */
+const LEVEL_FILL = (l: number) => (l === 0 ? C.card2 : alpha(C.accent, [0, 0.25, 0.5, 0.75, 1][l]));
+
+/** Lịch các ngày đã học kiểu GitHub: mỗi cột 1 tuần (Thứ Hai → Chủ Nhật); chạm ô để xem ngày đó học gì */
+function StudyCalendar({ a }: { a: Activity }) {
+  const { t, lang } = useI18n();
+  const today = todayKey();
+  const byDay = useMemo(() => new Map(a.calendar.map((d) => [d.day, d])), [a.calendar]);
+  const grid = useMemo(() => calendarGrid(today, WEEKS), [today]);
+  const [sel, setSel] = useState(today);
+  const label = (day: string) => {
+    const [y, m, d] = day.split("-").map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString(lang, { weekday: "short", day: "numeric", month: "numeric" });
+  };
+  const detail = (day: string) => {
+    const x = byDay.get(day);
+    if (!x) return t("stats.dayNone");
+    return [x.exp > 0 && t("stats.dayExp", { n: x.exp }), x.reviews > 0 && t("stats.dayReviews", { n: x.reviews })].filter(Boolean).join(" · ") || "✓";
+  };
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={{ color: C.text, fontSize: 15 }}>
+        <Text style={{ fontWeight: "800" }}>{detail(sel)}</Text>
+        <Text style={{ color: C.muted }}> · {label(sel)}</Text>
+      </Text>
+      <View style={{ flexDirection: "row", gap: 3 }}>
+        {grid.map((week, w) => (
+          <View key={w} style={{ flex: 1, gap: 3 }}>
+            {week.map((day, k) =>
+              day ? (
+                <Pressable
+                  key={k}
+                  onPress={() => setSel(day)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${label(day)}: ${detail(day)}`}
+                  style={{
+                    aspectRatio: 1,
+                    borderRadius: 3,
+                    backgroundColor: LEVEL_FILL(byDay.has(day) ? activityLevel(byDay.get(day)!.exp, byDay.get(day)!.reviews) : 0),
+                    borderWidth: day === sel ? 1.5 : 0,
+                    borderColor: C.text,
+                  }}
+                />
+              ) : (
+                <View key={k} style={{ aspectRatio: 1 }} />
+              ),
+            )}
+          </View>
+        ))}
+      </View>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <Text style={{ flex: 1, color: C.muted, fontSize: 12 }}>{t("stats.calendarSummary", { d: a.activeDays, b: a.bestStreak })}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Text style={{ color: C.muted, fontSize: 11 }}>{t("stats.less")}</Text>
+          {[0, 1, 2, 3, 4].map((l) => (
+            <View key={l} style={{ width: 10, height: 10, borderRadius: 2, backgroundColor: LEVEL_FILL(l) }} />
+          ))}
+          <Text style={{ color: C.muted, fontSize: 11 }}>{t("stats.more")}</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const MS_ICON: Record<MilestoneKey, string> = { sentences: "✍️", words: "⌨️", mastered: "📗", streak: "🔥" };
+
+/** Cột mốc: mốc cao nhất đã đạt + thanh tiến độ tới mốc kế tiếp (cùng dãy mốc với web — src/lib/milestones.ts) */
+function Milestones({ values }: { values: Record<MilestoneKey, number> }) {
+  const { t } = useI18n();
+  const n = (x: number) => x.toLocaleString("vi-VN");
+  return (
+    <View style={{ gap: 14 }}>
+      {milestones(values).map((m) => (
+        <View key={m.key} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <View
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 18,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: m.reached ? C.goldSoft : C.card2,
+              opacity: m.reached ? 1 : 0.6,
+            }}
+          >
+            <Text style={{ fontSize: 16 }}>{MS_ICON[m.key]}</Text>
+          </View>
+          <View style={{ flex: 1, gap: 6 }}>
+            <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
+              <Text style={{ flex: 1, color: C.text, fontSize: 14, fontWeight: "700" }} numberOfLines={1}>
+                {m.reached ? `${n(m.reached)} ${t(`ms.unit.${m.key}`)}` : t(`ms.${m.key}`)}
+                {m.reached > 0 && <Text style={{ color: C.muted, fontWeight: "400" }}> · {t(`ms.${m.key}`)}</Text>}
+              </Text>
+              <Text style={{ color: C.muted, fontSize: 12, fontVariant: ["tabular-nums"] }}>
+                {m.next === null ? t("stats.msAll") : `${n(m.value)}/${n(m.next)}`}
+              </Text>
+            </View>
+            <View style={{ height: 6, borderRadius: 3, backgroundColor: C.card2, overflow: "hidden" }} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: m.percent }}>
+              <View style={{ width: `${m.percent}%`, height: "100%", borderRadius: 3, backgroundColor: C.accent }} />
+            </View>
+          </View>
+        </View>
+      ))}
     </View>
   );
 }
@@ -210,6 +319,19 @@ export default function StatsScreen() {
                 value={s.points.total.toLocaleString("vi-VN")}
                 label={`${t("stats.points")}${s.points.today ? ` · ${t("stats.pointsToday", { n: s.points.today > 0 ? `+${s.points.today}` : `−${-s.points.today}` })}` : ""}`}
               />
+            )}
+
+            {s.activity && (
+              <>
+                <Card title={t("stats.calendarTitle")}>
+                  <StudyCalendar a={s.activity} />
+                </Card>
+                <Card title={t("stats.milestonesTitle")}>
+                  <Milestones
+                    values={{ sentences: s.sentences ?? 0, words: s.activity.typedWords, mastered: s.mastery.mastered, streak: s.activity.bestStreak }}
+                  />
+                </Card>
+              </>
             )}
 
             <Card title={t("stats.recallTitle")}>

@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ChevronRight, Eye, Flame, RotateCcw } from "lucide-react";
-import { checkSlots, comboPoints, dictationWordCount, givenWordIndices, hintFor, isOpenWord, nextOpenSlot, POINTS_HINT, slotForTyped, slotsFromInput, splitWords, type DictationLevel, type WordState } from "@/lib/dictation";
+import { checkSlots, comboMilestone, comboPoints, dictationWordCount, givenWordIndices, hintFor, isOpenWord, nextOpenSlot, slotForTyped, slotsFromInput, splitWords, type DictationLevel, type WordState } from "@/lib/dictation";
 import { emitPoints } from "@/lib/points";
+import { cue } from "@/lib/cues";
 import { useIsTouchPhone, useKeyboardInset } from "@/hooks/useKeyboardInset";
 import Mascot from "./Mascot";
 import { ExpIcon } from "./PointsBadge";
@@ -68,7 +69,7 @@ export default function DictationPanel({
   draft?: DictDraft;
   saved?: { correct: number; total: number };
   onDraft: (d: DictDraft | null) => void;
-  onHint?: (n: number) => void; // vừa bấm xem n từ → trừ điểm
+  onHint?: (n: number) => void; // vừa bấm xem n từ → các từ đó không được Exp
   onWord?: (word: string) => void; // câu đã xong: bấm vào từ → bảng tra từ
   translation?: string; // bản dịch câu (chỉ hiện khi đã xong)
   onTyping?: (on: boolean) => void; // điện thoại: đang gõ (bàn phím mở) → player thu video lại
@@ -96,6 +97,18 @@ export default function DictationPanel({
   const [brokeCombo, setBrokeCombo] = useState(false); // vừa làm đứt chuỗi ≥ 2 ở câu này
   const [won, setWon] = useState(false); // vừa làm xong câu ngay lúc này (mở lại câu đã xong thì không ăn mừng lại)
   const [stuck, setStuck] = useState(-1); // ô vừa gõ đúng → hiệu ứng dán sticker
+  // Chuỗi vừa vượt mốc 5 / 10 / 20 → chữ lớn "Combo n!" trong chốc lát + âm thanh. Mở câu với chuỗi sẵn có thì không báo lại
+  const [milestone, setMilestone] = useState<{ n: number; key: number } | null>(null);
+  const prevStreak = useRef(streak);
+  useEffect(() => {
+    const m = comboMilestone(prevStreak.current, streak);
+    prevStreak.current = streak;
+    if (!m) return;
+    cue("combo");
+    setMilestone({ n: m, key: Date.now() });
+    const t = setTimeout(() => setMilestone(null), 1800);
+    return () => clearTimeout(t);
+  }, [streak]);
   const mascotRef = useRef<HTMLSpanElement>(null);
   const react = (frames: Keyframe[], duration: number) => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -119,7 +132,7 @@ export default function DictationPanel({
   const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault(); // bấm nút không làm đóng bàn phím
   const composing = useRef(false); // đang ghép chữ (bộ gõ, dấu ä…): chưa chấm, chưa nhảy ô
   const revealedCount = result.words.filter((w) => w.state === "revealed").length; // số từ đã bấm xem
-  const hintCost = onHint ? `−${POINTS_HINT} Exp` : "tính là lỗi";
+  const hintCost = onHint ? "từ đó không được Exp" : "tính là lỗi";
 
   const breakStreak = () => {
     if (streak >= 2) setBrokeCombo(true);
@@ -139,6 +152,7 @@ export default function DictationPanel({
       setScore({ correct: r.correct, total: r.total });
       setSlots(baseSlots);
       setWon(true);
+      cue("done");
       react(JUMP, 620);
       onDone(r.correct, r.total);
     }
@@ -189,7 +203,10 @@ export default function DictationPanel({
     const r = change(next, revealed);
     if (r.words[at].state === "correct") {
       setStuck(at);
-      if (!r.done) react(HOP, 340);
+      if (!r.done) {
+        cue("correct");
+        react(HOP, 340);
+      }
     }
     setActive(r.words[at].state === "correct" ? nextOpenSlot(r.words, at) : at);
   };
@@ -197,11 +214,12 @@ export default function DictationPanel({
     setChecked(true);
     if (result.done) return finish();
     breakStreak();
+    cue("wrong");
     react(NOPE, 460);
     setActive(nextOpenSlot(result.words, result.words.length - 1));
   };
   const submit = () => (result.done ? onNext() : check());
-  /** Bấm xem các từ ks (bỏ qua từ đã gõ đúng / đã xem) → hiện từ, đứt chuỗi, trừ điểm */
+  /** Bấm xem các từ ks (bỏ qua từ đã gõ đúng / đã xem) → hiện từ, đứt chuỗi, từ đó không được Exp */
   const reveal = (ks: number[]) => {
     const fresh = ks.filter((k) => isOpenWord(result.words[k]));
     if (!fresh.length) return;
@@ -252,7 +270,14 @@ export default function DictationPanel({
         : "Gõ những gì bạn nghe";
 
   return (
-    <div data-dict={result.done ? "done" : checked ? "check" : "type"} className="flex flex-col gap-3">
+    <div data-dict={result.done ? "done" : checked ? "check" : "type"} className="relative flex flex-col gap-3">
+      {milestone && (
+        <p key={milestone.key} className="dict-milestone" data-n={milestone.n} role="status">
+          <Flame className="size-5 shrink-0" aria-hidden />
+          Combo {milestone.n}!
+          {onHint && <span className="text-sm font-semibold opacity-85">Mỗi từ đúng tiếp +{comboPoints(milestone.n)} Exp</span>}
+        </p>
+      )}
       <div className="flex flex-col gap-3">
         <div className="flex min-h-11 items-center gap-2">
           {/* Linh vật lật lại để nhìn và "nói" về phía bong bóng thoại */}
@@ -495,13 +520,12 @@ export default function DictationPanel({
           )
         ) : (
           <>
-          {/* Cảm ứng: mắt trên từng ô quá nhỏ và sát ô gõ (dễ bấm nhầm bị trừ điểm) → nút riêng xem từ đang chọn */}
+          {/* Cảm ứng: mắt trên từng ô quá nhỏ và sát ô gõ (dễ bấm nhầm mất Exp của từ) → nút riêng xem từ đang chọn */}
           <Button size="lg" className="min-w-0 flex-1 whitespace-nowrap max-sm:gap-1.5 max-sm:px-2.5 pointer-fine:hidden" onMouseDown={keepFocus} onClick={() => reveal([activeSlot])} title={`Xem từ đang chọn (${hintCost})`}>
             <Eye className="size-4" /> Xem từ
           </Button>
           <Button size="lg" className="flex-1 whitespace-nowrap pointer-coarse:hidden" onMouseDown={keepFocus} onClick={revealAll} title={`Hiện cả câu (mỗi từ chưa gõ đúng: ${hintCost})`}>
             <Eye className="size-4" /> Hiện tất cả
-            {onHint && <span className="text-xs font-normal opacity-80">(−{POINTS_HINT} <ExpIcon className="inline-block size-3.5 align-[-2px]" />/từ)</span>}
           </Button>
           <Button
             size="lg"

@@ -40,4 +40,59 @@
       border-top: 0;
     }
   }
+
+  /* Lịch ngày đã học (StudyCalendar): cột nhãn thứ + 26 cột tuần, ô vuông co theo bề ngang */
+  .progress-cal {
+    display: grid;
+    grid-template-columns: auto repeat(26, minmax(0, 1fr));
+    gap: 3px;
+    font-size: 10px;
+    line-height: 1;
+  }
+  .progress-cal-month {
+    @apply overflow-visible whitespace-nowrap text-muted;
+    height: 12px;
+  }
+  .progress-cal-dow {
+    @apply pr-1 text-muted;
+    align-self: center;
+  }
+  .progress-cal-cell {
+    @apply block aspect-square rounded-[3px];
+    background: var(--card-2);
+    border: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+  }
+  .progress-cal-cell[data-l="1"] {
+    background: color-mix(in srgb, var(--accent) 25%, var(--card-2));
+  }
+  .progress-cal-cell[data-l="2"] {
+    background: color-mix(in srgb, var(--accent) 50%, var(--card-2));
+  }
+  .progress-cal-cell[data-l="3"] {
+    background: color-mix(in srgb, var(--accent) 75%, var(--card-2));
+  }
+  .progress-cal-cell[data-l="4"] {
+    background: var(--accent);
+  }
+  .progress-cal-cell[data-today] {
+    outline: 1.5px solid var(--foreground);
+    outline-offset: 1px;
+  }
+
+  /* Cột mốc (Milestones): icon tròn — xám khi chưa đạt mốc nào, vàng khi đã đạt */
+  .progress-ms {
+    @apply grid gap-x-6 gap-y-4 sm:grid-cols-2;
+  }
+  .progress-ms-item {
+    @apply flex items-center gap-3;
+  }
+  .progress-ms-icon {
+    @apply inline-flex size-9 shrink-0 items-center justify-center rounded-full;
+    color: var(--muted);
+    background: var(--card-2);
+  }
+  .progress-ms-item[data-reached] .progress-ms-icon {
+    color: var(--amber);
+    background: var(--gold-soft);
+  }
 }

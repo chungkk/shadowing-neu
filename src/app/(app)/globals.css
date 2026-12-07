@@ -5,6 +5,7 @@
 
 /* 1 · Màn / trang — mỗi màn 1 file, chỉ dùng class tiền tố riêng của màn đó */
 @import "./styles/pages/lesson-dictation.css";
+@import "./styles/pages/lesson-focus.css";
 @import "./styles/pages/lesson-word-popup.css";
 @import "./styles/pages/quiz.css";
 @import "./styles/pages/laixe-sim.css";

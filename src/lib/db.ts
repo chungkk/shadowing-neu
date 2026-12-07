@@ -3,7 +3,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { comboGain, dictationWordCount, hasWords, POINTS_CORRECT, POINTS_HINT } from "./dictation";
+import { comboGain, dictationWordCount, hasWords, POINTS_CORRECT } from "./dictation";
 import { isReservedSlug, slugify } from "./slug";
 import { isDue, MASTERY_GAP_DAYS, masteryOf, nextSchedule, type Grade, type Mastery } from "./srs";
 import { mergeIntoSentences, type Segment } from "./subtitles";
@@ -126,7 +126,7 @@ function open() {
       open INTEGER NOT NULL DEFAULT 0, -- 1 = câu còn từ chưa được điểm, gõ đúng thêm vẫn cộng (câu theo luật cũ đã khép)
       PRIMARY KEY (user_id, source, idx)
     );
-    -- Điểm chính tả bị trừ: mỗi lần bấm xem từ (n từ) → −n × POINTS_HINT. Không giới hạn số lần, giữ vĩnh viễn như dict_points
+    -- Các lần bấm xem từ: từ đã xem không được Exp nữa (trừ khỏi trần điểm của câu). Lần xem trước 2026-12-07 từng bị trừ −n × pts, giữ nguyên lịch sử đó
     CREATE TABLE IF NOT EXISTS dict_hints (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL,
@@ -134,7 +134,7 @@ function open() {
       idx INTEGER NOT NULL,
       n INTEGER NOT NULL, -- số từ xem ("Hiện tất cả" xem nhiều từ 1 lần)
       at INTEGER NOT NULL, -- ms
-      pts INTEGER NOT NULL DEFAULT 1 -- điểm trừ mỗi từ lúc xem (lần xem theo luật cũ giữ −1)
+      pts INTEGER NOT NULL DEFAULT 1 -- điểm trừ mỗi từ lúc xem: 0 từ 2026-12-07 (luật cũ: 2, cũ hơn: 1)
     );
     CREATE INDEX IF NOT EXISTS dict_hints_user ON dict_hints (user_id, at);
     CREATE INDEX IF NOT EXISTS dict_hints_user_source_idx ON dict_hints (user_id, source, idx);
@@ -2080,12 +2080,12 @@ export function awardDictWords(
   }
 }
 
-/** Xem n từ của câu idx → −n × POINTS_HINT và đứt chuỗi đúng liên tiếp về 0 */
+/** Xem n từ của câu idx → các từ đó không được Exp nữa (không trừ điểm) và đứt chuỗi đúng liên tiếp về 0 */
 export function chargeDictHints(userId: number, source: string, idx: number, n: number, tzOffset = 0): Points & { streak: number } {
   const db = conn();
   db.exec("BEGIN IMMEDIATE");
   try {
-    db.prepare("INSERT INTO dict_hints (user_id, source, idx, n, at, pts) VALUES (?, ?, ?, ?, ?, ?)").run(userId, source, idx, n, Date.now(), POINTS_HINT);
+    db.prepare("INSERT INTO dict_hints (user_id, source, idx, n, at, pts) VALUES (?, ?, ?, ?, ?, 0)").run(userId, source, idx, n, Date.now());
     db.prepare("UPDATE users SET dict_streak = 0 WHERE id = ? AND dict_streak != 0").run(userId);
     db.exec("COMMIT");
   } catch (e) {
@@ -2110,33 +2110,77 @@ export type Stats = {
   speaking: { reps: number; sentences: number; totalSentences: number }; // lượt nói (Luyện câu ⭐) · số câu đã luyện / có
   forgotten: { id: number; word: string; meaning: string; lapses: number }[]; // hay quên nhất
   points: Points; // điểm chính tả
+  activity: Activity; // lịch ngày đã học + số liệu cho cột mốc
+};
+
+/** Hoạt động của 1 ngày: Exp chép chính tả kiếm được + số lượt ôn / học từ */
+export type DayActivity = { day: string; exp: number; reviews: number };
+export type Activity = {
+  calendar: DayActivity[]; // các ngày có học trong 53 tuần gần nhất (cũ → mới) — client tự dựng lưới, ngày trống không gửi
+  activeDays: number; // tổng số ngày đã học
+  bestStreak: number; // chuỗi ngày học dài nhất từ trước tới nay
+  typedWords: number; // tổng số từ đã gõ đúng khi chép chính tả (mỗi từ của câu tính 1 lần, giữ vĩnh viễn)
 };
 
 const rate = (rows: { grade: string }[]): Rate => ({ n: rows.length, ok: rows.filter((r) => r.grade === "good" || r.grade === "easy").length });
 
 /**
- * Chuỗi ngày học (tính tới hôm nay, hoặc hôm qua nếu hôm nay chưa học) + hôm nay đã học chưa.
- * Ngày có học = ôn từ, học bộ từ hoặc chép chính tả được điểm — cùng nguồn với "+N Exp" ở TodayStrip.
- * Lấy mọi ngày có học (không giới hạn 90 ngày) để chuỗi dài không bị cắt. Nhẹ hơn getStats — dùng cho chuông nhắc nhở.
+ * Mọi ngày có học (giờ máy người học) → hoạt động ngày đó. Ngày có học = ôn từ, học bộ từ hoặc chép chính tả được điểm.
+ * dict_point_events ghi từng lần được Exp; dict_points chỉ giữ lần cuối của mỗi câu nhưng có cả câu được điểm trước khi có bảng events.
+ */
+function studyDays(userId: number, tzOffset: number): Map<string, DayActivity> {
+  const rows = conn()
+    .prepare(
+      `SELECT date((at - ? * 60000) / 1000, 'unixepoch') AS day, SUM(exp) AS exp, SUM(rev) AS reviews FROM (
+         SELECT at, 0 AS exp, 1 AS rev FROM review_events WHERE user_id = ?
+         UNION ALL SELECT at, 0, 1 FROM deck_learned WHERE user_id = ?
+         UNION ALL SELECT at, 0, 0 FROM dict_points WHERE user_id = ?
+         UNION ALL SELECT at, pts, 0 FROM dict_point_events WHERE user_id = ?
+       ) GROUP BY day ORDER BY day`,
+    )
+    .all(tzOffset, userId, userId, userId, userId) as DayActivity[];
+  return new Map(rows.map((r) => [r.day, r]));
+}
+
+const dayKey = (ms: number, tzOffset: number) => new Date(ms - tzOffset * 60_000).toISOString().slice(0, 10);
+
+/** Chuỗi hiện tại (tính tới hôm nay, hoặc hôm qua nếu hôm nay chưa học) + hôm nay đã học chưa */
+function currentStreak(days: Map<string, unknown>, tzOffset: number, now: number): { streak: number; studiedToday: boolean } {
+  const studiedToday = days.has(dayKey(now, tzOffset));
+  let streak = 0;
+  for (let i = studiedToday ? 0 : 1; days.has(dayKey(now - i * DAY, tzOffset)); i++) streak++;
+  return { streak, studiedToday };
+}
+
+/**
+ * Chuỗi ngày học + hôm nay đã học chưa. Lấy mọi ngày có học (không giới hạn 90 ngày) để chuỗi dài không bị cắt.
+ * Nhẹ hơn getStats — dùng cho chuông nhắc nhở.
  */
 export function streakInfo(userId: number, tzOffset: number, now = Date.now()): { streak: number; studiedToday: boolean } {
-  const dayOf = (ms: number) => new Date(ms - tzOffset * 60_000).toISOString().slice(0, 10);
-  const studied = new Set(
-    (
-      conn()
-        .prepare(
-          `SELECT DISTINCT date((at - ? * 60000) / 1000, 'unixepoch') AS day FROM (
-             SELECT at FROM review_events WHERE user_id = ?
-             UNION ALL SELECT at FROM deck_learned WHERE user_id = ?
-             UNION ALL SELECT at FROM dict_points WHERE user_id = ?
-           )`,
-        )
-        .all(tzOffset, userId, userId, userId) as { day: string }[]
-    ).map((r) => r.day),
-  );
-  let streak = 0;
-  for (let i = studied.has(dayOf(now)) ? 0 : 1; studied.has(dayOf(now - i * DAY)); i++) streak++;
-  return { streak, studiedToday: studied.has(dayOf(now)) };
+  return currentStreak(studyDays(userId, tzOffset), tzOffset, now);
+}
+
+/** Lịch ngày đã học (53 tuần) + chuỗi dài nhất + số từ đã gõ đúng */
+function activityOf(userId: number, days: Map<string, DayActivity>, tzOffset: number, now: number): Activity {
+  const from = dayKey(now - 53 * 7 * DAY, tzOffset);
+  let bestStreak = 0;
+  let run = 0;
+  let prev = "";
+  for (const day of days.keys()) {
+    // Ngày trước đó đúng 1 ngày → nối chuỗi (so chuỗi ngày UTC: các khoá đã là ngày địa phương dạng YYYY-MM-DD)
+    run = prev && Date.parse(day) - Date.parse(prev) === DAY ? run + 1 : 1;
+    bestStreak = Math.max(bestStreak, run);
+    prev = day;
+  }
+  const typed = conn()
+    .prepare("SELECT COALESCE(SUM(CASE WHEN words > 0 THEN words ELSE pts END), 0) AS n FROM dict_points WHERE user_id = ?")
+    .get(userId) as { n: number };
+  return {
+    calendar: [...days.values()].filter((d) => d.day >= from),
+    activeDays: days.size,
+    bestStreak,
+    typedWords: typed.n,
+  };
 }
 
 /** tzOffset: phút, như Date.getTimezoneOffset() của máy người học (VN = -420) — để chia ngày đúng giờ địa phương */
@@ -2158,7 +2202,8 @@ export function getStats(userId: number, tzOffset: number, now = Date.now()): St
   // Chuỗi ngày: hôm nay chưa ôn thì vẫn giữ chuỗi tới hôm qua.
   // Lấy mọi ngày có học (không chỉ 90 ngày như trên) để chuỗi dài hơn 90 ngày không bị cắt.
   // Ngày có học = ôn từ, học bộ từ hoặc chép chính tả được điểm — cùng nguồn với "+N Exp" ở TodayStrip
-  const { streak, studiedToday } = streakInfo(userId, tzOffset, now);
+  const studied = studyDays(userId, tzOffset);
+  const { streak, studiedToday } = currentStreak(studied, tzOffset, now);
 
   const words = listVocab(userId);
   const mastery: Record<Mastery, number> = { saved: 0, learning: 0, active: 0, mastered: 0 };
@@ -2183,6 +2228,7 @@ export function getStats(userId: number, tzOffset: number, now = Date.now()): St
       .slice(0, 5)
       .map((v) => ({ id: v.id, word: v.word, meaning: v.meaning, lapses: v.lapses })),
     points: getPoints(userId, tzOffset, now),
+    activity: activityOf(userId, studied, tzOffset, now),
   };
 }
 

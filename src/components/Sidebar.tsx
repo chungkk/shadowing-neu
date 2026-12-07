@@ -25,7 +25,6 @@ import {
   ChristmasLidIcon as Landmark,
   ChristmasReviewIcon as Layers,
   ChristmasSettingsIcon as Settings,
-  ChristmasTrophyIcon as Trophy,
   ChristmasVocabIcon as BookMarked,
 } from "./FestiveIcons";
 import type { ComponentType, ReactNode } from "react";
@@ -56,12 +55,22 @@ type SubmenuItem = Item & { desc: string };
 type SubmenuGroup = { label?: string; items: SubmenuItem[] };
 
 const GUIDE_ITEM: Item = { href: "/cam-nang", label: "Cẩm nang", icon: Compass };
-const DEUTSCH_SUBMENU: SubmenuItem[] = [
-  { href: "/tieng-duc", label: "Học Shadowing & Dictation", desc: "Luyện nghe, nói theo & chép chính tả qua video", icon: Languages },
-  { href: "/ngu-phap", label: "Ngữ pháp A1–B2", desc: "9 chương · 58 bài giải thích tiếng Việt", icon: GraduationCap },
-  { href: "/vocab", label: "Ôn tập từ vựng", desc: "Bộ từ Goethe, sổ từ cá nhân & ôn SRS", icon: BookMarked },
+/** Tiếng Đức chỉ có 2 lối vào chính (Học · Ôn tập); Ngữ pháp & kho từ là phần tra cứu phụ */
+const DEUTSCH_SUBMENU_GROUPS: SubmenuGroup[] = [
+  {
+    items: [
+      { href: "/tieng-duc", label: "Học", desc: "Nghe, nói theo & chép chính tả qua video", icon: Languages },
+      { href: "/vocab/notebook", label: "Ôn tập", desc: "Ôn từ đã lưu đúng lúc sắp quên", icon: Layers },
+    ],
+  },
+  {
+    label: "Tra cứu",
+    items: [
+      { href: "/ngu-phap", label: "Ngữ pháp A1–B2", desc: "58 bài giải thích tiếng Việt", icon: GraduationCap },
+      { href: "/vocab", label: "Kho từ vựng", desc: "Bộ từ Goethe A1–C1 & chuyên đề", icon: BookMarked },
+    ],
+  },
 ];
-const DEUTSCH_SUBMENU_GROUPS: SubmenuGroup[] = [{ items: DEUTSCH_SUBMENU }];
 const LAIXE_SUBMENU_GROUPS: SubmenuGroup[] = [
   {
     items: [
@@ -102,10 +111,11 @@ const USER_BAR: Item[] = ITEMS.slice(1, 4);
 const USER_ITEMS: Item[] = [
   { href: "/settings", label: "Hồ sơ & cài đặt", icon: Settings },
 ];
+/** Bảng xếp hạng (/leaderboard) tạm bỏ khỏi menu khi chưa có nhiều học viên — trang vẫn còn */
 const LEARN_QUICK: Item[] = [
+  REVIEW,
   { href: "/ngu-phap", label: "Ngữ pháp A1–B2", icon: GraduationCap },
-  { href: "/vocab", label: "Từ vựng & ôn tập", icon: BookMarked },
-  { href: "/leaderboard", label: "Bảng xếp hạng", icon: Trophy },
+  { href: "/vocab", label: "Kho từ vựng", icon: BookMarked },
 ];
 const GUIDE_QUICK: Item[] = [
   { href: "/cam-nang", label: "Cẩm nang tại Đức", icon: Compass },
@@ -180,6 +190,7 @@ export function DeutschOnly({ children }: { children: ReactNode }) {
 
 function activeDeutschSub(pathname: string): string | undefined {
   if (pathname === "/ngu-phap" || pathname.startsWith("/ngu-phap/")) return "/ngu-phap";
+  if (pathname === "/vocab/notebook" || pathname.startsWith("/vocab/notebook/")) return "/vocab/notebook";
   if (pathname === "/vocab" || pathname.startsWith("/vocab/")) return "/vocab";
   if (pathname === "/tieng-duc" || pathname.startsWith("/tieng-duc/")) return "/tieng-duc";
   return undefined;
@@ -396,7 +407,7 @@ export function HeaderNavFrame({ current, interactive, due }: { current?: string
               active={on}
               groups={dropdown.groups}
               resolveActiveSub={dropdown.resolveActiveSub}
-              badges={it.href === "/tieng-duc" ? { "/vocab": due } : undefined}
+              badges={it.href === "/tieng-duc" ? { [REVIEW.href]: due } : undefined}
             />
           ) : (
             <Link
@@ -490,7 +501,7 @@ export function UserDropdown({ user, due = 0 }: { user: NavUser; due?: number })
     >
       <it.icon className={`size-4 shrink-0 ${it.href === current ? "" : "text-muted"}`} />
       <span className="flex-1">{it.label}</span>
-      {it.href === "/vocab" && due > 0 && (
+      {it.href === REVIEW.href && due > 0 && (
         <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red px-1.5 text-xs leading-none font-bold text-white tabular-nums">
           {due > 99 ? "99+" : due}
         </span>

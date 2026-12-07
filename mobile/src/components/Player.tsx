@@ -29,7 +29,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import YoutubePlayer, { PLAYER_STATES, type YoutubeIframeRef } from "react-native-youtube-iframe";
-import { comboGain, dictationWordCount, hasWords, hasWrongSlot, normalizeDictLevel, pickDictation, POINTS_HINT, slotsFromInput, type DictationLevel } from "@shared/dictation";
+import { comboGain, dictationWordCount, hasWords, hasWrongSlot, normalizeDictLevel, pickDictation, slotsFromInput, type DictationLevel } from "@shared/dictation";
 import {
   DICTATION_MAX_CONCURRENT,
   DICTATION_MIN_PERCENT,
@@ -367,7 +367,6 @@ export default function Player({
   const pendingPointsOps = useRef(0);
   const [dictStreak, setDictStreak] = useState(0);
   const [earned, setEarned] = useState<Record<number, number>>({});
-  const [spent, setSpent] = useState<Record<number, number>>({});
   const [recordings, setRecordings] = useState<Record<number, string>>({});
   const recordingsRef = useRef<Record<number, string>>({});
   const [ytErrState, setYtErrState] = useState<{ videoId: string; msg: string } | null>(null);
@@ -816,7 +815,6 @@ export default function Player({
     setDictPick(round);
     setDictDrafts({});
     setEarned({});
-    setSpent({});
     if (round.length) select(round[0]);
   };
   const toNearestStarred = () => {
@@ -893,7 +891,6 @@ export default function Player({
           setDictEpoch((e) => e + 1);
         }
         setEarned(p.dictRoundPts ?? {});
-        setSpent(p.dictRoundSpent ?? {});
         setSeen((s) => new Set([...s, ...(p.seen ?? []).filter((k) => k < segments.length)]));
         if (i > 0 || Object.keys(done).length) setResumed(i);
       })
@@ -1027,10 +1024,7 @@ export default function Player({
     streakRef.current = 0;
     setDictStreak(0);
     if (!user || !earnPoints) return;
-    hintedWords.current[i] = (hintedWords.current[i] ?? 0) + n;
-    const cost = n * POINTS_HINT;
-    setSpent((s) => ({ ...s, [i]: (s[i] ?? 0) + n }));
-    addPoints(user.id, -cost);
+    hintedWords.current[i] = (hintedWords.current[i] ?? 0) + n; // các từ đã xem không được Exp nữa (không trừ điểm)
     enqueuePoints(() =>
       api<Points>("/points", { method: "POST", body: { source: sourceUrl, idx: i, hints: n, tz: new Date().getTimezoneOffset() } })
         .then((r) => {
@@ -1038,8 +1032,6 @@ export default function Player({
         })
         .catch(() => {
           hintedWords.current[i] = Math.max(0, (hintedWords.current[i] ?? n) - n);
-          setSpent((s) => ({ ...s, [i]: Math.max((s[i] ?? 0) - n, 0) }));
-          addPoints(user.id, cost);
         }),
     );
   };
@@ -1245,7 +1237,6 @@ export default function Player({
     setDictPick(round);
     setDictDrafts({});
     setEarned({});
-    setSpent({});
     setLessonEnded(false);
     setDictEpoch((e) => e + 1);
     setResumed(null);
@@ -1415,7 +1406,7 @@ export default function Player({
   );
 
   const roundScore = dictPick.reduce((a, k) => ({ c: a.c + (dictDone[k]?.correct ?? 0), n: a.n + (dictDone[k]?.total ?? 0) }), { c: 0, n: 0 });
-  const roundPoints = dictPick.reduce((p, k) => p + (earned[k] ?? 0) - (spent[k] ?? 0) * POINTS_HINT, 0);
+  const roundPoints = dictPick.reduce((p, k) => p + (earned[k] ?? 0), 0);
   const left = dictTotal - doneCount;
   const roundCard = dictation && (roundDone || !dictPick.length) && (
     <View style={{ gap: 10, padding: 14, borderRadius: 16, backgroundColor: alpha(C.accent, 0.12), borderWidth: 1, borderColor: alpha(C.accent, 0.35) }}>

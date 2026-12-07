@@ -3,7 +3,7 @@ import { Animated, Easing, Pressable, View } from "react-native";
 import { Image } from "expo-image";
 import { Text, TextInput } from "./Text";
 import { SymbolView } from "expo-symbols";
-import { checkSlots, comboPoints, dictationWordCount, givenWordIndices, hintFor, isOpenWord, nextOpenSlot, POINTS_HINT, slotForTyped, slotsFromInput, splitWords, type DictationLevel, type WordState } from "@shared/dictation";
+import { checkSlots, comboMilestone, comboPoints, dictationWordCount, givenWordIndices, hintFor, isOpenWord, nextOpenSlot, slotForTyped, slotsFromInput, splitWords, type DictationLevel, type WordState } from "@shared/dictation";
 import { AnimatedMascot } from "./Mascot";
 import { ExpIcon, useReduceMotion } from "./Points";
 import { Button } from "./ui";
@@ -82,7 +82,7 @@ export function DictationPanel({
   draft?: DictDraft; // bản nháp lần trước (trong phiên học này)
   saved?: { correct: number; total: number }; // kết quả đã lưu của câu này
   onDraft: (d: DictDraft | null) => void;
-  onHint?: (n: number) => void; // vừa chạm xem n từ → trừ điểm (chỉ khi có tài khoản)
+  onHint?: (n: number) => void; // vừa chạm xem n từ → các từ đó không được Exp (chỉ khi có tài khoản)
   onWord: (word: string) => void; // câu đã xong: chạm vào từ → bảng tra từ
   translation?: string; // bản dịch câu (chỉ hiện khi đã xong)
   autoFocus?: boolean;
@@ -111,6 +111,23 @@ export function DictationPanel({
   const [score, setScore] = useState(savedForLevel);
   const [gained, setGained] = useState(0); // điểm vừa được ở câu này
   const [stuck, setStuck] = useState(-1); // ô vừa gõ đúng → hiệu ứng dán sticker
+  // Chuỗi vừa vượt mốc 5 / 10 / 20 → khung "Combo n!" nổi lên trong chốc lát + rung. Mở câu với chuỗi sẵn có thì không báo lại
+  const [milestone, setMilestone] = useState(0);
+  const [pop] = useState(() => new Animated.Value(0));
+  const prevStreak = useRef(streak);
+  useEffect(() => {
+    const m = comboMilestone(prevStreak.current, streak);
+    prevStreak.current = streak;
+    if (!m) return;
+    haptic.success();
+    setMilestone(m);
+    pop.setValue(0);
+    Animated.sequence([
+      Animated.spring(pop, { toValue: 1, friction: 5, tension: 140, useNativeDriver: true }),
+      Animated.delay(1100),
+      Animated.timing(pop, { toValue: 0, duration: 260, useNativeDriver: true }),
+    ]).start(({ finished }) => finished && setMilestone(0));
+  }, [streak, pop]);
   // Linh vật học cùng: gõ đúng 1 từ thì nhảy, kiểm tra còn sai thì lắc đầu, vừa xong câu thì bật cao
   const reduce = useReduceMotion();
   const [lift] = useState(() => new Animated.Value(0));
@@ -153,6 +170,7 @@ export function DictationPanel({
       setChecked(true);
       setScore({ correct: r.correct, total: r.total });
       setSlots(baseSlots);
+      haptic.success();
       hop(18);
       onDone(r.correct, r.total);
     }
@@ -197,7 +215,10 @@ export function DictationPanel({
     const r = change(next, revealed);
     if (r.words[at].state === "correct") {
       setStuck(at);
-      if (!r.done) hop(8);
+      if (!r.done) {
+        haptic.select();
+        hop(8);
+      }
       setActive(nextOpenSlot(r.words, at));
       justDone.current = raw;
     } else setActive(at);
@@ -217,7 +238,7 @@ export function DictationPanel({
     focusInput();
     onRetry?.();
   };
-  /** Chạm xem các từ ks (bỏ qua từ đã gõ đúng / đã xem) → hiện từ, trừ điểm */
+  /** Chạm xem các từ ks (bỏ qua từ đã gõ đúng / đã xem) → hiện từ, từ đó không được Exp */
   const reveal = (ks: number[]) => {
     const fresh = ks.filter((k) => isOpenWord(result.words[k]));
     if (!fresh.length) return;
@@ -230,6 +251,7 @@ export function DictationPanel({
     setChecked(true);
     if (result.done) return;
     onBreakStreak?.();
+    haptic.error();
     nope();
     setActive(nextOpenSlot(result.words, result.words.length - 1));
   };
@@ -250,8 +272,35 @@ export function DictationPanel({
         ? t("dict.sayLeft", { n: left })
         : t("dict.sayIdle");
 
+  const milestoneColor = milestone >= 10 ? C.gem : C.coralText;
   return (
     <View style={{ gap: 12 }}>
+      {milestone > 0 && (
+        <Animated.View
+          pointerEvents="none"
+          accessibilityLiveRegion="polite"
+          style={{
+            position: "absolute",
+            top: 6,
+            alignSelf: "center",
+            zIndex: 20,
+            opacity: pop,
+            transform: [{ scale: reduce ? 1 : pop.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }],
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 8,
+            borderRadius: 999,
+            paddingHorizontal: 16,
+            paddingVertical: 9,
+            borderWidth: 1,
+            borderColor: alpha(milestoneColor, 0.5),
+            backgroundColor: C.card, // nền đặc: khung nổi đè lên linh vật / bong bóng thoại phía dưới
+          }}
+        >
+          <Text style={{ fontSize: 18, fontWeight: "900", color: milestoneColor }}>🔥 {t("dict.combo", { n: milestone })}</Text>
+          {onHint && <Text style={{ fontSize: 12, fontWeight: "700", color: milestoneColor }}>{t("dict.comboNext", { n: comboPoints(milestone) })}</Text>}
+        </Animated.View>
+      )}
       <View style={{ ...STICKER, backgroundColor: C.card, borderRadius: 18, padding: 14, gap: 10 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           {/* Linh vật lật lại để nhìn và "nói" về phía bong bóng thoại */}
@@ -482,7 +531,7 @@ export function DictationPanel({
             ? t("dict.tapWord")
             : t("dict.fixHint")
           : onHint
-            ? t("dict.tapHintCost", { n: POINTS_HINT })
+            ? t("dict.tapHintCost")
             : t("dict.tapHint")}
       </Text>
 

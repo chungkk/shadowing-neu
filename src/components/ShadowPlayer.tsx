@@ -17,7 +17,9 @@ import {
   Languages,
   Layers,
   Lock,
+  Maximize2,
   MessageCircle,
+  Minimize2,
   Mic,
   Pause,
   Play,
@@ -28,10 +30,11 @@ import {
   TriangleAlert,
   VideoOff,
   Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import { formatTime, mergeIntoSentences, type Segment } from "@/lib/subtitles";
-import { comboGain, dictationWordCount, hasWords, hasWrongSlot, normalizeDictLevel, pickDictation, POINTS_HINT, slotsFromInput, type DictationLevel } from "@/lib/dictation";
+import { comboGain, dictationWordCount, hasWords, hasWrongSlot, normalizeDictLevel, pickDictation, slotsFromInput, type DictationLevel } from "@/lib/dictation";
 import { tokenize, type Phrase } from "@/lib/phrase-match";
 import type { PlayerHandle } from "@/lib/player";
 import { clientApi } from "@/lib/client-api";
@@ -61,6 +64,7 @@ import {
 import { useActiveDictationBlockers } from "@/hooks/useDictationLock";
 import { useRecorder } from "@/hooks/useRecorder";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
+import { CUES_KEY } from "@/lib/cues";
 import { useBackHref } from "@/hooks/useBackHref";
 import YouTubePlayer, { type YouTubePlayState } from "./YouTubePlayer";
 import LevelBadge from "./LevelBadge";
@@ -339,6 +343,14 @@ export default function ShadowPlayer({
   const [typing, setTyping] = useState(false);
   const [picked, setPicked] = useState<{ word: string; context: string; marks?: string[] } | null>(null); // bảng tra từ đang mở
   const [autoSave, setAutoSave] = useLocalStorage<boolean>("vocab-auto-save", true); // tự động đưa từ bấm tra vào sổ ôn
+  // Chế độ tập trung: ẩn thanh trên / thanh dưới / chân trang của cả web (html[data-focus], styles/pages/lesson-focus.css);
+  // Chính tả còn ẩn cột "Lượt chính tả", đồng hồ, nhãn trình độ — chỉ còn video, ô gõ và thanh tiến độ. Nhớ cho các bài sau
+  const [focus, setFocus] = useLocalStorage<boolean>("lesson-focus", false);
+  const [sound, setSound] = useLocalStorage<boolean>(CUES_KEY, true); // âm thanh + rung khi chép chính tả (lib/cues.ts)
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-focus", focus);
+    return () => document.documentElement.removeAttribute("data-focus");
+  }, [focus]);
   const [saved, setSaved] = useState<Map<string, number>>(new Map()); // từ đã lưu (chữ thường) → id trong sổ từ vựng
   const [stars, setStars] = useState<Map<string, number>>(new Map()); // câu ⭐ (chữ thường) → id
   const [starFilter, setStarFilter] = useState(false); // Shadowing: chỉ hiện các câu ⭐
@@ -366,7 +378,6 @@ export default function ShadowPlayer({
   const [dictStreak, setDictStreak] = useState(0);
   const draftsRef = useRef<Record<number, DictDraft>>({});
   const [earned, setEarned] = useState<Record<number, number>>({}); // điểm được của từng câu trong lượt này
-  const [spent, setSpent] = useState<Record<number, number>>({}); // số từ đã bấm xem của từng câu trong lần mở bài này (điểm bị trừ)
   const [tr, setTr] = useState<Record<string, string>>({}); // câu gốc → bản dịch tiếng Việt
   const [trShown, setTrShown] = useState<Set<number>>(new Set()); // câu bấm "Dịch câu này" khi chưa bật bản dịch
   const [trError, setTrError] = useState("");
@@ -983,7 +994,6 @@ export default function ShadowPlayer({
     setDictPick(round);
     setDictDrafts({});
     setEarned({});
-    setSpent({});
     if (round.length) select(round[0]);
   };
   const changePractice = (p: Settings["practice"]) => {
@@ -1069,7 +1079,6 @@ export default function ShadowPlayer({
         if (Object.keys(patch).length) update(patch);
         setDictDone(done);
         setEarned(p.dictRoundPts ?? {});
-        setSpent(p.dictRoundSpent ?? {});
         // Chữ đã gõ dở của lượt này (F5 / vào lại không phải gõ lại) → dựng lại ô chính tả đang mở
         const drafts = Object.fromEntries(Object.entries(p.dictDrafts ?? {}).filter(([k]) => Number(k) < segments.length && round.includes(Number(k))));
         if (Object.keys(drafts).length) {
@@ -1199,25 +1208,20 @@ export default function ShadowPlayer({
   };
   /** Làm xong câu chính tả → lưu kết quả */
   const dictFinished = (i: number, correct: number, total: number) => setDictDone((d) => ({ ...d, [i]: { correct, total } }));
-  /** Bấm xem n từ của câu i → đứt chuỗi + trừ điểm ngay, gửi server tuần tự */
+  /** Bấm xem n từ của câu i → đứt chuỗi, các từ đó không được Exp nữa (không trừ điểm); gửi server tuần tự */
   const dictHint = (i: number, n: number) => {
     streakBrokenLocally.current = true;
     streakRef.current = 0;
     setDictStreak(0);
     hintedWords.current[i] = (hintedWords.current[i] ?? 0) + n;
-    const cost = n * POINTS_HINT;
-    setSpent((s) => ({ ...s, [i]: (s[i] ?? 0) + n }));
-    emitPoints({ delta: -cost });
     enqueuePoints(() =>
       clientApi<{ total: number }>("/points", { method: "POST", body: { source: sourceUrl, idx: i, hints: n, tz: new Date().getTimezoneOffset() } })
         .then((r) => {
           if (pendingPointsOps.current === 1) emitPoints({ total: r.total });
         })
         .catch(() => {
-          // Chưa lưu được → trả lại điểm tạm trừ
+          // Chưa lưu được → bỏ ghi nhận từ đã xem
           hintedWords.current[i] = Math.max(0, (hintedWords.current[i] ?? n) - n);
-          setSpent((s) => ({ ...s, [i]: Math.max((s[i] ?? 0) - n, 0) }));
-          emitPoints({ delta: cost });
         }),
     );
   };
@@ -1420,7 +1424,6 @@ export default function ShadowPlayer({
     setDictPick(round);
     setDictDrafts({});
     setEarned({});
-    setSpent({});
     setDictEpoch((e) => e + 1);
     setResumed(null);
   };
@@ -1473,7 +1476,7 @@ export default function ShadowPlayer({
   // Xong lượt chính tả (hoặc đã chép hết bài) → điểm của lượt + chọn lượt mới
   const roundDone = dictation && dictPick.length > 0 && dictPick.every((k) => dictDone[k]);
   const roundScore = dictPick.reduce((a, k) => ({ c: a.c + (dictDone[k]?.correct ?? 0), n: a.n + (dictDone[k]?.total ?? 0) }), { c: 0, n: 0 });
-  const roundPoints = dictPick.reduce((p, k) => p + (earned[k] ?? 0) - (spent[k] ?? 0) * POINTS_HINT, 0);
+  const roundPoints = dictPick.reduce((p, k) => p + (earned[k] ?? 0), 0);
   const left = dictTotal - doneCount;
 
   const starButton = (text: string, size = "size-5") => {
@@ -1655,8 +1658,31 @@ export default function ShadowPlayer({
         <h1 className="min-w-[min(100%,12rem)] flex-1 font-display text-lg leading-snug font-bold tracking-[-0.02em] text-foreground max-sm:line-clamp-2 sm:truncate sm:text-xl" title={title}>
           {title}
         </h1>
-        <StudyTimer source={syncProgress ? sourceUrl : null} busy={playing || isRecording || gap !== null} />
-        {level && <LevelBadge level={level} />}
+        {/* Tập trung + Chính tả: ẩn bằng CSS chứ không gỡ — đồng hồ vẫn phải tiếp tục tính giờ học */}
+        <div className={focus && dictation ? "hidden" : "contents"}>
+          <StudyTimer source={syncProgress ? sourceUrl : null} busy={playing || isRecording || gap !== null} />
+          {level && <LevelBadge level={level} />}
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          {dictation && (
+            <IconButton
+              title={sound ? "Tắt âm thanh & rung khi gõ" : "Bật âm thanh & rung khi gõ"}
+              aria-label="Âm thanh & rung khi gõ"
+              aria-pressed={sound}
+              onClick={() => setSound(!sound)}
+            >
+              {sound ? <Volume2 className="size-5" /> : <VolumeX className="size-5 text-muted" />}
+            </IconButton>
+          )}
+          <IconButton
+            title={focus ? "Thoát chế độ tập trung" : "Chế độ tập trung — ẩn menu, chỉ còn phần học"}
+            aria-label="Chế độ tập trung"
+            aria-pressed={focus}
+            onClick={() => setFocus(!focus)}
+          >
+            {focus ? <Minimize2 className="size-5" /> : <Maximize2 className="size-5" />}
+          </IconButton>
+        </div>
         {/* Màn ≥ md: tuỳ chọn hiển thị nằm ở header từng cột (Ẩn video → cột Video, Bản dịch / Ẩn chữ / Câu đánh dấu → cột Transcript).
             Điện thoại: Chính tả để nhóm tuỳ chọn xuống hàng dưới tiêu đề; Shadowing thì tuỳ chọn nằm trong ⚙ */}
         {/* Chính tả trên điện thoại: Ẩn video / Bản dịch thành 2 nút icon cạnh công tắc chế độ (không chiếm 1 hàng riêng) */}
@@ -1686,7 +1712,7 @@ export default function ShadowPlayer({
       )}
       <GuestWall area="shadow" quota={quota} backHref={backHref} />
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,0.9fr)]">
+      <div className={`grid grid-cols-1 gap-4 lg:grid-cols-2 ${focus && dictation ? "" : "xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,0.9fr)]"}`}>
         {/* Cột 1: video + điều khiển */}
         {/* Điện thoại: bỏ khung (contents) để video dính trên cùng suốt khi cuộn xuống câu / transcript */}
         <div className="card flex flex-col gap-3 self-start max-md:contents sm:gap-4 xl:self-stretch">
@@ -2086,7 +2112,8 @@ export default function ShadowPlayer({
 
         {dictation && current && dictPick.length > 0 && (
           <>
-            <div className="flex flex-col gap-1 md:hidden" title="Số câu đã chép trong cả bài">
+            {/* Màn rộng: tiến độ nằm ở cột "Lượt chính tả" — chế độ tập trung ẩn cột đó nên hiện thanh này ở mọi cỡ màn */}
+            <div className={`flex flex-col gap-1 ${focus ? "" : "md:hidden"}`} title="Số câu đã chép trong cả bài">
               <div className="flex items-center gap-2 text-xs text-muted">
                 <div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-card-2">
                   <div className="progress-bar h-full" style={{ width: `${progress}%` }} />
@@ -2335,7 +2362,7 @@ export default function ShadowPlayer({
         {/* Cột 3: transcript sạch, dính gọn dưới header sticky.
             Màn rộng: khung ngoài không góp chiều cao (contain: size) → cao bằng 2 cột kia (tối thiểu 30rem), danh sách cuộn bên trong,
             thay vì kéo dài theo số câu / chiều cao màn hình */}
-        <div className={`min-w-0 lg:col-span-2 xl:col-span-1 xl:flex xl:min-h-[30rem] xl:flex-col xl:[contain:size] ${dictation ? "max-md:hidden" : ""}`}>
+        <div className={focus && dictation ? "hidden" : `min-w-0 lg:col-span-2 xl:col-span-1 xl:flex xl:min-h-[30rem] xl:flex-col xl:[contain:size] ${dictation ? "max-md:hidden" : ""}`}>
           <div className={`card flex max-h-[75dvh] min-h-0 min-w-0 flex-col gap-2.5 max-md:max-h-none max-sm:p-3 ${dictation ? "" : "max-md:border-0 max-md:bg-transparent max-md:p-0 max-md:shadow-none"} xl:sticky xl:top-20 xl:max-h-[calc(100vh-6.5rem)]`}>
           {/* Header cột: tên danh sách + số câu đã xong (Chính tả) / tuỳ chọn hiển thị (Bản dịch, Ẩn chữ, Câu đánh dấu) */}
           <div className="pane-head">

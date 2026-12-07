@@ -1,0 +1,20 @@
+/* MÀN · Bài học › Chế độ tập trung (nút ⤢ trong ShadowPlayer → html[data-focus]): ẩn khung chung của web, chỉ còn phần học.
+   Không bọc @layer: phải thắng các tiện ích Tailwind (vd. max-md:top-14 của video dính trên điện thoại). */
+
+html[data-focus] .site-header,
+html[data-focus] .site-footer,
+html[data-focus] .bottom-nav,
+html[data-focus] [data-share-open],
+html[data-focus] [data-share-collapsed] {
+  display: none;
+}
+
+/* Thanh dưới đã ẩn → bỏ khoảng chừa cho nó */
+html[data-focus] .app-shell {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Không còn thanh trên → video dính sát mép trên (điện thoại) */
+html[data-focus] [data-sticky-video] {
+  top: 0;
+}

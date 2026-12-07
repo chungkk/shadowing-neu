@@ -42,7 +42,7 @@ async function AccessContent() {
 
       <SectionCard
         title="Chế độ truy cập bài học"
-        description="Shadowing mở tự do mọi bài đã đăng; Chính tả cho phép học đồng thời tối đa 3 bài cùng lúc và cần hoàn thành tối thiểu 90% ở 1 trong 3 bài đang dở trước khi mở bài tiếp theo. Exp: đúng 1 từ +1, chuỗi đúng liên tiếp thưởng tới +4/từ (3–4: +2, 5–9: +3, 10+: +4), sai hoặc bấm xem từ (−2) sẽ reset chuỗi."
+        description="Shadowing mở tự do mọi bài đã đăng; Chính tả cho phép học đồng thời tối đa 3 bài cùng lúc và cần hoàn thành tối thiểu 90% ở 1 trong 3 bài đang dở trước khi mở bài tiếp theo. Exp: đúng 1 từ +1, chuỗi đúng liên tiếp thưởng tới +4/từ (3–4: +2, 5–9: +3, 10+: +4), sai hoặc bấm xem từ sẽ reset chuỗi, từ đã xem không được Exp."
       >
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="badge badge-ok gap-1.5">

@@ -14,10 +14,9 @@ export function normalizeDictLevel(v: unknown, fallback: DictationLevel = "easy"
 
 /**
  * Điểm chính tả: gõ đúng 1 từ → +1 cơ bản, đúng liên tiếp được thưởng chuỗi (3–4: +2/từ, 5–9: +3/từ, 10+: +4/từ),
- * sai / bỏ dở từ sai / bấm xem gợi ý → chuỗi về 0; mỗi từ bấm xem → −2. Mỗi từ của câu chỉ được tính điểm 1 lần.
+ * sai / bỏ dở từ sai / bấm xem gợi ý → chuỗi về 0; từ đã bấm xem không được Exp (không bị trừ). Mỗi từ của câu chỉ được tính điểm 1 lần.
  */
 export const POINTS_CORRECT = 1;
-export const POINTS_HINT = 2;
 
 /** Điểm Exp cho từ đúng thứ `streak` liên tiếp (streak ≥ 1): 1–2 → +1, 3–4 → +2, 5–9 → +3, 10+ → +4 */
 export function comboPoints(streak: number): number {
@@ -25,6 +24,14 @@ export function comboPoints(streak: number): number {
   if (streak >= 5) return 3;
   if (streak >= 3) return 2;
   return POINTS_CORRECT;
+}
+
+/** Mốc combo được báo to (âm thanh + chữ lớn): 5 và 10 là lúc điểm mỗi từ tăng, 20 là mốc khen thêm */
+export const COMBO_MILESTONES = [5, 10, 20] as const;
+
+/** Mốc combo vừa vượt khi chuỗi tăng từ `prev` lên `next` (nhiều mốc một lúc → lấy mốc cao nhất); không vượt mốc nào → 0 */
+export function comboMilestone(prev: number, next: number): number {
+  return COMBO_MILESTONES.filter((m) => prev < m && next >= m).pop() ?? 0;
 }
 
 /** Tổng điểm khi nối tiếp `count` từ đúng mới kể từ chuỗi `baseStreak` hiện tại */
