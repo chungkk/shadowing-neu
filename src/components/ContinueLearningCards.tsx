@@ -42,7 +42,7 @@ function relativeTime(at: number, now: number): string | null {
   return `${days} ngày trước`;
 }
 
-/** Danh sách thẻ "Tiếp tục học" có vuốt ngang trên mobile và nút ẩn từng bài */
+/** Danh sách "Tiếp tục học": thẻ ngang nhỏ (ảnh trái · chữ phải), điện thoại 1 cột / màn rộng 2 cột, có nút bỏ từng bài */
 export default function ContinueLearningCards({
   items,
   activeDictCount = 0,
@@ -77,13 +77,8 @@ export default function ContinueLearningCards({
   return (
     <section className="flex flex-col gap-4" aria-label="Tiếp tục học" data-sec="de">
       <SectionHeader title="Tiếp tục học" sub={dictSub} />
-      <div
-        className={`gap-3.5 sm:grid sm:grid-cols-2 xl:grid-cols-4 ${
-          visible.length > 1
-            ? "max-sm:-mx-4 max-sm:flex max-sm:snap-x max-sm:snap-mandatory max-sm:scroll-px-4 max-sm:overflow-x-auto max-sm:overscroll-x-contain max-sm:px-4 max-sm:pb-1 max-sm:[scrollbar-width:none] max-sm:[&::-webkit-scrollbar]:hidden"
-            : "flex flex-col"
-        }`}
-      >
+      {/* Thẻ ngang nhỏ (ảnh trái · chữ phải) — khác hẳn thẻ ảnh lớn của Thư viện bên dưới */}
+      <div className="grid gap-2.5 md:grid-cols-2">
         {visible.map((item, i) => {
           const isLatest = i === 0;
           const ago = relativeTime(item.updatedAt, renderedAt);
@@ -93,90 +88,73 @@ export default function ContinueLearningCards({
           return (
             <article
               key={item.source}
-              className={`group card card-link relative flex flex-col overflow-hidden p-0 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-accent ${
-                visible.length > 1 ? "max-sm:w-[78vw] max-sm:max-w-[280px] max-sm:shrink-0 max-sm:snap-start" : ""
+              className={`group card card-link relative flex min-w-0 overflow-hidden p-0 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-offset-2 has-[a:focus-visible]:outline-accent ${
+                isLatest ? "border-accent/45" : ""
               }`}
             >
               <Link
                 href={item.href}
-                className="flex flex-1 flex-col focus-visible:outline-none after:absolute after:inset-0 after:z-0"
+                className="flex min-w-0 flex-1 items-stretch gap-3 p-2.5 pr-10 focus-visible:outline-none after:absolute after:inset-0 after:z-0"
               >
-                <div className="relative aspect-video overflow-hidden bg-sidebar">
+                <div className="relative aspect-video w-28 shrink-0 self-center overflow-hidden rounded-lg bg-sidebar sm:w-32">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={`https://i.ytimg.com/vi/${item.videoId}/hqdefault.jpg`}
+                    src={`https://i.ytimg.com/vi/${item.videoId}/mqdefault.jpg`}
                     alt=""
-                    className="size-full object-cover transition duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
+                    className="size-full object-cover transition duration-300 group-hover:scale-[1.04] motion-reduce:transition-none"
                   />
-                  <span className="badge absolute top-2 left-2 border border-line bg-card/95 text-xs text-foreground shadow-xs backdrop-blur-xs">
-                    {item.mode === "dictation" ? (
-                      <Keyboard className="size-3 text-link" aria-hidden />
-                    ) : (
-                      <Mic className="size-3 text-accent-text" aria-hidden />
-                    )}
-                    {modeLabel}
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/25 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden>
+                    <span className="flex size-8 items-center justify-center rounded-full bg-black/60 text-white">
+                      <Play className="size-3.5 translate-x-px fill-current" />
+                    </span>
                   </span>
-                  <div className="absolute inset-x-0 bottom-0 h-1.5 bg-black/40">
-                    <div
-                      className="progress-bar rounded-none"
-                      style={{ width: `${Math.max(item.percent, 4)}%` }}
-                    />
+                  <div className="absolute inset-x-0 bottom-0 h-1 bg-black/45">
+                    <div className="progress-bar rounded-none" style={{ width: `${Math.max(item.percent, 4)}%` }} />
                   </div>
                 </div>
 
-                <div className="flex flex-1 flex-col gap-2 p-3.5">
-                  <div className="flex items-center justify-between gap-2 text-xs text-muted">
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      {item.level && <LevelBadge level={item.level} className="px-1.5 py-0 text-[11px]" />}
-                      {ago && <span className="truncate">{ago}</span>}
-                    </span>
-                    <span className="shrink-0 font-mono font-semibold text-accent-text tabular-nums">
-                      {item.percent > 0 ? `${item.percent}%` : "Đang dở"}
-                    </span>
-                  </div>
-
-                  <h3 className="line-clamp-2 min-h-[2.6em] text-sm leading-snug font-semibold text-foreground transition-colors group-hover:text-accent-text">
+                <div className="flex min-w-0 flex-1 flex-col justify-center gap-1">
+                  <h3 className="line-clamp-2 text-sm leading-snug font-semibold text-foreground transition-colors group-hover:text-accent-text">
                     {item.title}
                   </h3>
-
+                  <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted">
+                    <span className="inline-flex items-center gap-1 font-semibold text-foreground/85">
+                      {item.mode === "dictation" ? (
+                        <Keyboard className="size-3 text-link" aria-hidden />
+                      ) : (
+                        <Mic className="size-3 text-accent-text" aria-hidden />
+                      )}
+                      {modeLabel}
+                    </span>
+                    {item.level && <LevelBadge level={item.level} className="px-1 py-0 text-[10px]" />}
+                    <span className="font-mono tabular-nums">
+                      {item.done}/{item.total} câu
+                    </span>
+                    {ago && <span className="truncate">· {ago}</span>}
+                  </p>
                   {item.dictBlocking && (
-                    <p className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent-text tabular-nums">
+                    <p
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent-text tabular-nums"
+                      title={`Bài đang chiếm 1 suất Chính tả (tối đa ${DICTATION_MAX_CONCURRENT}) — đạt ${DICTATION_MIN_PERCENT}% để nhả suất`}
+                    >
                       <Lock className="size-3 shrink-0" aria-hidden />
-                      Suất Chính tả ({Math.min(activeDictCount, DICTATION_MAX_CONCURRENT)}/{DICTATION_MAX_CONCURRENT}) · Cần ≥ {DICTATION_MIN_PERCENT}% (còn {item.dictNeedMore} câu)
+                      Còn {item.dictNeedMore} câu tới {DICTATION_MIN_PERCENT}%
                     </p>
                   )}
-
-                  <span
-                    className={`mt-auto inline-flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${
-                      isLatest
-                        ? "border-accent/35 bg-accent-soft text-accent-text group-hover:border-accent/55"
-                        : "border-line bg-sidebar text-foreground group-hover:border-accent/40 group-hover:bg-accent-soft group-hover:text-accent-text"
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-1.5 font-semibold">
-                      <Play className="size-3 fill-current" aria-hidden /> Tiếp câu {item.sentence}
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1 font-mono tabular-nums ${
-                        isLatest ? "text-accent-text/85" : "text-muted group-hover:text-accent-text"
-                      }`}
-                    >
-                      {item.done}/{item.total} câu
-                      <ArrowRight
-                        className="size-3.5 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
-                        aria-hidden
-                      />
-                    </span>
-                  </span>
                 </div>
               </Link>
 
+              {/* Phải: mũi tên "học tiếp"; nút bỏ (×) thay chỗ khi rê chuột — bài đang giữ suất Chính tả thì không bỏ được */}
+              <ArrowRight
+                className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted transition group-hover:translate-x-0.5 group-hover:text-accent-text motion-reduce:transition-none"
+                aria-hidden
+              />
               {!item.dictBlocking && (
                 <IconButton
                   aria-label={`Bỏ "${item.title}" khỏi Tiếp tục học`}
                   title="Bỏ khỏi Tiếp tục học"
                   onClick={() => dismiss(item.source)}
-                  className="hit-44 absolute top-2 right-2 z-10 size-7 rounded-lg border border-white/15 bg-black/65 text-white/90 backdrop-blur-xs hover:bg-black/85 focus-visible:opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
+                  className="hit-44 absolute top-1.5 right-1.5 z-10 size-6 rounded-md text-muted hover:bg-card-2 hover:text-foreground focus-visible:opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100"
                 >
                   <X className="size-3.5" aria-hidden />
                 </IconButton>
