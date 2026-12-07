@@ -112,7 +112,7 @@ export default function AccountStats({ stats }: { stats: AccountStatsData }) {
         </Stat>
         <Stat label="Cần ôn hôm nay" value={fmt(stats.due)}>
           {stats.due > 0 ? (
-            <Link href="/vocab/notebook" className="mt-1 inline-flex w-fit items-center text-xs font-bold text-link hover:underline">
+            <Link href="/vocab/notebook?review=due" className="mt-1 inline-flex w-fit items-center text-xs font-bold text-link hover:underline">
               Ôn ngay <ChevronRight className="size-3.5" aria-hidden />
             </Link>
           ) : (

@@ -6,14 +6,12 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  BookOpen,
   Check,
   CheckCircle2,
   CircleCheck,
   Info,
   Lightbulb,
   ListChecks,
-  PlayCircle,
   RotateCcw,
   Square,
   Volume2,
@@ -599,52 +597,6 @@ export default function GrammarLessonView({
             )}
           </section>
         )}
-
-        {/* Dải gợi ý thực hành nghe nói & từ vựng cùng trình độ */}
-        <section
-          aria-label="Luyện tập thêm cùng trình độ"
-          className="grid gap-3 sm:grid-cols-2"
-        >
-          <Link
-            href={
-              lesson.level.match(/A1|A2|B1|B2|C1|C2/)
-                ? `/tieng-duc?level=${lesson.level.match(/A1|A2|B1|B2|C1|C2/)![0]}`
-                : "/tieng-duc"
-            }
-            className="card card-link flex items-center gap-3 p-3.5 sm:p-4"
-          >
-            <span className="icon-bubble tint-sec size-9 shrink-0">
-              <PlayCircle className="size-4" aria-hidden />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-bold text-foreground">
-                Luyện video trình độ {lesson.level}
-              </span>
-              <span className="block truncate text-xs text-muted">
-                Áp dụng ngữ pháp vào hội thoại thật qua Shadowing &amp; Chính tả
-              </span>
-            </span>
-            <ArrowRight className="size-4 shrink-0 text-muted" aria-hidden />
-          </Link>
-
-          <Link
-            href="/vocab"
-            className="card card-link flex items-center gap-3 p-3.5 sm:p-4"
-          >
-            <span className="icon-bubble tint-ok size-9 shrink-0">
-              <BookOpen className="size-4" aria-hidden />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-bold text-foreground">
-                Bộ từ vựng {lesson.level}
-              </span>
-              <span className="block truncate text-xs text-muted">
-                Học từ chuẩn kèm giống der/die/das, câu ví dụ &amp; ôn SRS
-              </span>
-            </span>
-            <ArrowRight className="size-4 shrink-0 text-muted" aria-hidden />
-          </Link>
-        </section>
 
         {/* Thanh đánh dấu hoàn thành & Chuyển bài trước/sau */}
         <footer className="flex flex-col gap-4 border-t border-line pt-6">

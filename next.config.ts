@@ -46,7 +46,7 @@ const nextConfig: NextConfig = {
   ],
   redirects: async () => [
     // Trang Tiến độ & thành tích đã gộp vào Hồ sơ & cài đặt
-    { source: "/stats", destination: "/settings#tien-do", permanent: true },
+    { source: "/stats", destination: "/settings#ho-so", permanent: true }, // khối Thành tích nằm trong mục "Hồ sơ & tiến độ"
     // Khu Trò chơi đã bỏ: link cũ (đã được index) → Từ vựng
     { source: "/games", destination: "/vocab", permanent: true },
     { source: "/games/:path*", destination: "/vocab", permanent: true },

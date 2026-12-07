@@ -154,6 +154,7 @@ export function DrivingSettings({ groups, current }: { groups: { title: string; 
           "Chọn hạng bằng bạn đang học. Bản dịch câu hỏi là tiếng Việt."
         )
       }
+      wide // điện thoại: nút chọn hạng xuống dòng riêng, không ép cột mô tả còn ~65px (giống hàng Bang)
       action={<ClassSelect groups={groups} current={current} compact />}
     />
   );

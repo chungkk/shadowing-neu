@@ -159,7 +159,8 @@ async function issueCode(
 }
 
 /** Kiểm tra mã người dùng nhập (nguyên tử trong SQLite BEGIN IMMEDIATE). Trả về lỗi hoặc null */
-function verifyCode(key: string, code: string, consume = false): string | null {
+function verifyCode(key: string, raw: string, consume = false): string | null {
+  const code = raw.replace(/\D/g, ""); // dán "123 456" / "123-456" vẫn nhận
   const candidate = /^\d{6}$/.test(code) ? hashCode(key, code) : randomBytes(32);
   const status = verifyAndStepEmailCode(key, candidate, MAX_TRIES, consume);
   if (status === "expired") return "Mã xác nhận đã hết hạn. Hãy gửi mã mới.";

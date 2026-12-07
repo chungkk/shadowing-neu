@@ -131,6 +131,9 @@ export default function DictationPanel({
   useEffect(() => () => typingRef.current?.(false), []);
   const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault(); // bấm nút không làm đóng bàn phím
   const composing = useRef(false); // đang ghép chữ (bộ gõ, dấu ä…): chưa chấm, chưa nhảy ô
+  // Lúc ô vừa tự nhảy sang từ kế (gõ đúng) — phím cách gõ theo thói quen ngay sau đó không được dừng / phát video
+  const advancedAt = useRef(0);
+  const habitSpace = () => !slots[activeSlot] && Date.now() - advancedAt.current < 1500;
   const revealedCount = result.words.filter((w) => w.state === "revealed").length; // số từ đã bấm xem
   const hintCost = onHint ? "từ đó không được Exp" : "tính là lỗi";
 
@@ -187,7 +190,7 @@ export default function DictationPanel({
   const type = (raw: string) => {
     if (result.done || !refWords.length) return;
     // Bàn phím ảo không báo phím Space qua keydown → nhận ra ở đây
-    if (raw === `${slots[activeSlot]} `) return onTogglePlay();
+    if (raw === `${slots[activeSlot]} `) return habitSpace() ? undefined : onTogglePlay();
     const value = raw.replace(/\s/g, "").replace(/^[^\p{L}\p{N}]+/u, ""); // dấu câu gõ theo thói quen ngay sau khi nhảy ô thì bỏ
     const next = [...slots];
     if (composing.current) {
@@ -204,6 +207,7 @@ export default function DictationPanel({
     if (r.words[at].state === "correct") {
       setStuck(at);
       if (!r.done) {
+        advancedAt.current = Date.now();
         cue("correct");
         react(HOP, 340);
       }
@@ -323,6 +327,7 @@ export default function DictationPanel({
           <input
             ref={inputRef}
             aria-label="Gõ từ đang chọn"
+            lang="de"
             value={slots[activeSlot] ?? ""}
             readOnly={result.done}
             onFocus={() => setFocused(true)}
@@ -349,7 +354,7 @@ export default function DictationPanel({
               } else if (e.code === "Space" && !e.ctrlKey && !e.metaKey && !e.altKey) {
                 e.preventDefault();
                 if (e.shiftKey) onReplay(); // Shift+Space = nghe lại
-                else onTogglePlay();
+                else if (!habitSpace()) onTogglePlay();
               } else if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && !e.ctrlKey && !e.metaKey && !e.altKey) {
                 e.preventDefault();
                 onSeek(e.key === "ArrowRight" ? 1 : -1);

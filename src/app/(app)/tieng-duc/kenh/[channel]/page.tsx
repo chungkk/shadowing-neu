@@ -7,8 +7,7 @@ import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { fillLessonChannels } from "@/lib/channels";
 import { lessonGridItems } from "@/lib/lesson-items";
-import { getDictationBlockersSnapshot } from "@/lib/progress";
-import { listProgress } from "@/lib/db";
+import { activeMode, getDictationBlockersSnapshot, unfinished } from "@/lib/progress";
 import { CHANNEL_MIN_INDEX, INDEX_VIDEO_LESSONS, lessonChannels } from "@/lib/lesson-seo";
 import { clip, pageMeta, shortVideoTitle } from "@/lib/page-meta";
 import { ORGANIZATION_ID, serializeJsonLd } from "@/lib/seo";
@@ -47,14 +46,12 @@ async function ChannelView({ params }: PageProps<"/tieng-duc/kenh/[channel]">) {
   const lessons = lessonGridItems(user, (l) => !!l.channel?.trim() && channelSlug(l.channel) === ch.slug);
   const { blockers: dictationBlockers, at: renderedAt } = getDictationBlockersSnapshot(user?.id ?? null);
   const first = lessons[0];
-  // Đang học dở 1 bài của kênh này → nút chính là "Học tiếp" bài mới học gần nhất (listProgress đã sắp theo lần học)
+  // Đang học dở 1 bài của kênh này → nút chính là "Học tiếp" bài mới học gần nhất — cùng nguồn với khối "Tiếp tục học"
+  // (unfinished: bỏ bài xong / bỏ dở quá 30 ngày) và mở đúng chế độ đang học (Chính tả → ?mode=dictation)
   const byId = new Map(lessons.map((l) => [String(l.id), l]));
-  const resume = user
-    ? listProgress(user.id)
-        .map((p) => byId.get(p.source.match(/^\/lesson\/(\d+)$/)?.[1] ?? ""))
-        // Chưa xong: còn câu chưa nghe, hoặc Chính tả đã bắt đầu mà chưa chép hết
-        .find((l) => l && (l.percent > 0 || l.dictStarted) && (l.percent < 100 || (l.dictStarted && l.dictPercent < 100)))
-    : undefined;
+  const resumeItem = user ? unfinished(user.id, 50).find((x) => x.lesson && byId.has(String(x.lesson.id))) : undefined;
+  const resume = resumeItem?.lesson ? byId.get(String(resumeItem.lesson.id)) : undefined;
+  const resumeHref = resume && resumeItem ? `${lessonPath(resume.slug)}${activeMode(resumeItem.p) === "dictation" ? "?mode=dictation" : ""}` : null;
   const others = lessonChannels().filter((c) => c.slug !== ch.slug).slice(0, 12);
   const avatar = lessons.find((l) => l.channelAvatar)?.channelAvatar ?? null;
   const range = levelRange(ch.levels);
@@ -147,7 +144,7 @@ async function ChannelView({ params }: PageProps<"/tieng-duc/kenh/[channel]">) {
           }
           actions={
             (resume ?? first) && (
-              <ButtonLink href={lessonPath((resume ?? first)!.slug)} variant="primary" className="max-sm:w-full" title={resume ? resume.title : undefined}>
+              <ButtonLink href={resumeHref ?? lessonPath(first!.slug)} variant="primary" className="max-sm:w-full" title={resume ? resume.title : undefined}>
                 {resume ? (
                   <>
                     <Play className="size-4 fill-current" /> <span className="min-w-0 truncate">Học tiếp: {resume.title}</span>

@@ -600,6 +600,7 @@ export default function VocabReview({
             </p>
             <input
               ref={inputRef}
+              lang="de"
               className={`input h-14 text-center text-xl font-bold ${feedback ? (feedback.ok ? "border-ok text-ok-text" : "border-red text-red-400 line-through") : ""}`}
               placeholder="Gõ bằng tiếng Đức…"
               value={typed}

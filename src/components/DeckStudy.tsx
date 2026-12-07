@@ -300,6 +300,7 @@ function StudyCard({ w, mode, pool, icon, onDone }: { w: Word; mode: StudyMode; 
           </div>
           <input
             ref={guessRef}
+            lang="de"
             className="input h-12 text-center text-lg md:text-lg"
             placeholder={mode === "listen" ? "Gõ từ bạn nghe được…" : "Gõ từ tiếng Đức…"}
             value={input}

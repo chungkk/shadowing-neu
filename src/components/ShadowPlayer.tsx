@@ -1730,7 +1730,7 @@ export default function ShadowPlayer({
           }
         />
       )}
-      <GuestWall area="shadow" quota={quota} backHref={backHref} />
+      <GuestWall area="shadow" quota={quota} backHref={backHref} onBack={quota.dismiss} />
 
       <div className={`grid grid-cols-1 gap-4 lg:grid-cols-2 ${focus && dictation ? "" : "xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,0.9fr)]"}`}>
         {/* Cột 1: video + điều khiển */}

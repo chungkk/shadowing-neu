@@ -169,8 +169,17 @@ function NameRow({ name }: { name: string }) {
 }
 
 /** Đổi email bước 2: nhập mã. Đổi xong trang tải lại → `current` là email mới → về bước 1 */
-function EmailCodeForm({ sentTo, onBack }: { sentTo: string; onBack: () => void }) {
+function EmailCodeForm({ sentTo, onBack, onResend }: { sentTo: string; onBack: () => void; onResend: () => Promise<string | null> }) {
   const [state, action, confirming] = useActionState(submitEmailChange, {});
+  const [code, setCode] = useState("");
+  const [resend, setResend] = useState<{ at: number; error?: string; ok?: boolean }>(() => ({ at: Date.now() }));
+  const [now, setNow] = useState(() => Date.now());
+  const wait = Math.max(0, 30 - Math.floor((now - resend.at) / 1000)); // chờ 30 giây giữa 2 lần gửi
+  useEffect(() => {
+    if (!wait) return;
+    const id = setTimeout(() => setNow(Date.now()), 1000);
+    return () => clearTimeout(id);
+  }, [wait, now]);
   return (
     <form action={action} className="flex flex-col gap-3">
       <p className="text-sm text-muted">Đã gửi mã 6 số tới <b className="text-foreground">{sentTo}</b>. Kiểm tra cả thư mục Spam.</p>
@@ -178,7 +187,17 @@ function EmailCodeForm({ sentTo, onBack }: { sentTo: string; onBack: () => void 
       <div className="settings-inline">
         <label className="field min-w-0 flex-1 text-sm sm:max-w-56">
           Mã xác nhận
-          <input name="code" className="input text-foreground tracking-[0.3em] tabular-nums" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required autoFocus />
+          {/* Dán "123 456" / "123-456" → chỉ giữ 6 chữ số */}
+          <input
+            name="code"
+            value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            className="input text-foreground tracking-[0.3em] tabular-nums"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            required
+            autoFocus
+          />
         </label>
         <Button type="button" onClick={onBack}>
           Quay lại
@@ -188,6 +207,23 @@ function EmailCodeForm({ sentTo, onBack }: { sentTo: string; onBack: () => void 
         </Button>
       </div>
       <Status state={state} />
+      <p className="text-xs text-muted">
+        Không nhận được mã?{" "}
+        <button
+          type="button"
+          className="font-bold text-link hover:underline disabled:font-medium disabled:text-muted disabled:no-underline"
+          disabled={wait > 0}
+          onClick={async () => {
+            const error = await onResend();
+            setResend({ at: Date.now(), error: error ?? undefined, ok: !error });
+            setNow(Date.now());
+          }}
+        >
+          {wait > 0 ? `Gửi lại mã sau ${wait} giây` : "Gửi lại mã"}
+        </button>
+        {resend.ok && " · Đã gửi mã mới."}
+      </p>
+      {resend.error && <Status state={{ error: resend.error }} />}
     </form>
   );
 }
@@ -208,7 +244,7 @@ function EmailRow({ email: current, hasPassword, fixed }: { email: string; hasPa
     setSending(false);
     if (err) return setError(err);
     setSentTo(email.trim().toLowerCase());
-    setPassword("");
+    // Giữ mật khẩu trong trạng thái của form tới khi đóng: "Gửi lại mã" cần kiểm tra lại mật khẩu
   };
 
   const changed = !!sentTo && sentTo === current; // đổi xong: `current` đã là email mới
@@ -217,6 +253,7 @@ function EmailRow({ email: current, hasPassword, fixed }: { email: string; hasPa
     setOpen(false);
     setSentTo("");
     setError("");
+    setPassword("");
   };
 
   return (
@@ -227,7 +264,7 @@ function EmailRow({ email: current, hasPassword, fixed }: { email: string; hasPa
       value={<span className="truncate">{current}</span>}
       action={!fixed && <EditToggle open={open && !changed} onToggle={() => (open && !changed ? close() : (setOpen(true), setSentTo("")))} />}
     >
-      {open && waiting && <EmailCodeForm sentTo={sentTo} onBack={() => setSentTo("")} />}
+      {open && waiting && <EmailCodeForm sentTo={sentTo} onBack={() => setSentTo("")} onResend={() => requestEmailChange({ email: sentTo, password })} />}
       {open && !sentTo && (
         <form
           className="flex flex-col gap-3"
@@ -374,7 +411,15 @@ function SectionNav({ ids }: { ids: string[] }) {
       { rootMargin: "-20% 0px -65% 0px" },
     );
     els.forEach((e) => io.observe(e));
-    return () => io.disconnect();
+    // Mục cuối ngắn ("Dữ liệu") không bao giờ lọt vào vùng giữa màn → cuộn chạm đáy trang thì tô mục cuối
+    const onScroll = () => {
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4) setActive(ids[ids.length - 1]);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      io.disconnect();
+      window.removeEventListener("scroll", onScroll);
+    };
   }, [ids]);
   const items = SECTIONS.filter((s) => ids.includes(s.id));
   return (

@@ -140,8 +140,8 @@ export function GuestWall({
           <li className="flex items-start gap-2.5">
             <Star className="mt-0.5 size-4 shrink-0 text-accent-text" /> Đánh dấu câu khó, ôn lại câu sai
           </li>
-          {/* Leben in Deutschland / Lái xe chưa tặng Exp — không hứa điều chưa có */}
-          {area !== "lid" && area !== "fuehrerschein" && (
+          {/* Exp chỉ có khi chép chính tả bài học (dict_points) — Lái xe / LiD / Kho từ không tặng, không hứa điều chưa có */}
+          {area === "shadow" && (
             <li className="flex items-start gap-2.5">
               <ExpIcon className="mt-0.5 size-4 shrink-0" /> Nhận Exp khi học, leo bảng xếp hạng
             </li>
@@ -152,7 +152,7 @@ export function GuestWall({
         </LoginLink>
         {!exam && onBack && (
           <Button type="button" onClick={onBack} block className="-mt-1">
-            <RotateCcw className="size-4" /> Xem lại câu đã mở
+            <RotateCcw className="size-4" /> Xem lại {unit} đã mở
           </Button>
         )}
         <ButtonLink href={backHref} variant="ghost" className="-mt-2 text-muted">
