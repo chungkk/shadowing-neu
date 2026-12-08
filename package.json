@@ -11,6 +11,7 @@
     "test:ai": "node --test --conditions=react-server tools/ai-providers.test.mjs",
     "test:security": "node --test --conditions=react-server tools/security-concurrency.test.mjs",
     "test:streak": "node --test --conditions=react-server tools/shadow-streak.test.mjs",
+    "test:podcast": "node --test tools/podcast.test.mjs",
     "test:catalog": "node --test tools/laixe-catalog/catalog.test.mjs tools/laixe-catalog/translate-vi.test.mjs",
     "catalog:publish": "node tools/laixe-catalog/publish.mjs",
     "import:content": "node scripts/import-portal-content.mjs",

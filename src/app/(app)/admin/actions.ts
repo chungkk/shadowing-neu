@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { adminSetPassword, envAdminEmail, requireAdmin } from "@/lib/auth";
-import { createLesson, deleteFeedback, deleteLesson, getLesson, getUserById, LEVELS, deleteSavedTranscripts, getCached, savedTranscriptKeys, setCached, setFeedbackStatus, setLessonPublished, setUserRole, updateLesson, bumpSessionVersion, emailTaken, resetQuiz, setUserEmailVerified, setVerifiedEmail, updateUserName, QUIZ_MODULES, type FeedbackStatus, type Level, type QuizModule, type Role } from "@/lib/db";
+import { createLesson, type PodcastSource, deleteFeedback, deleteLesson, getLesson, getUserById, LEVELS, deleteSavedTranscripts, getCached, savedTranscriptKeys, setCached, setFeedbackStatus, setLessonPublished, setUserRole, updateLesson, bumpSessionVersion, emailTaken, resetQuiz, setUserEmailVerified, setVerifiedEmail, updateUserName, QUIZ_MODULES, type FeedbackStatus, type Level, type QuizModule, type Role } from "@/lib/db";
 import { extractVideoId, getYouTubeTranscript, type Transcript } from "@/lib/youtube";
 import { keepWordTimings, parseSubtitleFile, toSrt, type Segment } from "@/lib/subtitles";
 import { prewarmPhrases } from "@/lib/phrases";
@@ -13,8 +13,150 @@ import { slugify } from "@/lib/slug";
 import { saveChannel, deleteChannel, getChannel, setChannelAutoPost } from "@/lib/db";
 import { runAutoPost } from "@/lib/auto-post";
 import { channelIdVideosUrl, channelVideosUrl, clearChannelCache, ytdlpChannel, YtdlpMissingError } from "@/lib/ytdlp";
+import { fetchFeed, findEpisode, getPodcastTranscript, lookupPodcast, podcastVideoId, type PodcastEpisode, type PodcastFeed } from "@/lib/podcast";
 
 export type FormState = { error?: string };
+
+// ---- Podcast ----
+
+/** Tập podcast admin đã chọn: gửi kèm form (ô ẩn "podcast", JSON) để lấy phụ đề / lưu bài */
+export type PodcastRef = {
+  audioUrl: string;
+  feedUrl: string | null; // null = dán thẳng link file audio
+  guid: string | null;
+  title: string;
+  coverUrl: string | null;
+  sourceUrl: string | null;
+  channel: string | null;
+  channelUrl: string | null;
+  feedLanguage: string;
+};
+
+export type PodcastEpisodeOption = {
+  guid: string;
+  title: string;
+  duration: number | null;
+  pubDate: number | null;
+  hasTranscript: boolean;
+  ref: PodcastRef;
+};
+
+export type PodcastLookupResult =
+  | { error: string }
+  | { feedTitle: string | null; feedUrl: string | null; episodes: PodcastEpisodeOption[]; selectedGuid: string | null };
+
+const httpOrNull = (v: unknown, max = 2000): string | null => {
+  if (typeof v !== "string" || !v || v.length > max) return null;
+  try {
+    const u = new URL(v);
+    return u.protocol === "http:" || u.protocol === "https:" ? u.toString() : null;
+  } catch {
+    return null;
+  }
+};
+const textOrNull = (v: unknown, max = 300) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
+
+function episodeRef(ep: PodcastEpisode, feed: PodcastFeed | null): PodcastRef {
+  return {
+    audioUrl: ep.audioUrl,
+    feedUrl: feed?.feedUrl ?? null,
+    guid: feed ? ep.guid : null,
+    title: ep.title,
+    coverUrl: ep.image || feed?.image || null,
+    sourceUrl: ep.link || feed?.link || null,
+    channel: feed?.title || null,
+    channelUrl: feed?.link || null,
+    feedLanguage: feed?.language ?? "",
+  };
+}
+
+/** Kiểm tra lại PodcastRef từ form (admin, nhưng vẫn không tin dữ liệu client: chỉ link http(s), cắt độ dài) */
+function parsePodcastRef(raw: unknown): PodcastRef | null {
+  let v: Record<string, unknown>;
+  try {
+    v = typeof raw === "string" ? JSON.parse(raw) : (raw as Record<string, unknown>);
+  } catch {
+    return null;
+  }
+  if (!v || typeof v !== "object") return null;
+  const audioUrl = httpOrNull(v.audioUrl);
+  if (!audioUrl) return null;
+  const feedUrl = httpOrNull(v.feedUrl);
+  return {
+    audioUrl,
+    feedUrl,
+    guid: feedUrl ? textOrNull(v.guid, 1000) : null,
+    title: textOrNull(v.title, 300) ?? "",
+    coverUrl: httpOrNull(v.coverUrl),
+    sourceUrl: httpOrNull(v.sourceUrl),
+    channel: textOrNull(v.channel, 200),
+    channelUrl: httpOrNull(v.channelUrl),
+    feedLanguage: textOrNull(v.feedLanguage, 20)?.toLowerCase() ?? "",
+  };
+}
+
+/** Tập đầy đủ (kèm transcript trong RSS) theo ref; RSS lỗi / tập không còn → dùng link audio đã có */
+async function resolveEpisode(ref: PodcastRef): Promise<PodcastEpisode> {
+  if (ref.feedUrl && ref.guid) {
+    const ep = await findEpisode(ref.feedUrl, ref.guid).catch(() => null);
+    if (ep) return ep;
+  }
+  return { guid: ref.guid ?? "", title: ref.title, audioUrl: ref.audioUrl, audioType: "", duration: null, pubDate: null, link: "", image: "", transcripts: [] };
+}
+
+/** Admin dán link RSS / Apple Podcasts / file audio → danh sách tập để chọn */
+export async function lookupPodcastEpisodes(url: string): Promise<PodcastLookupResult> {
+  await requireAdmin();
+  try {
+    const r = await lookupPodcast(url);
+    if (r.kind === "audio") {
+      const ref = episodeRef(r.episode, null);
+      return { feedTitle: null, feedUrl: null, selectedGuid: "", episodes: [{ guid: "", title: r.episode.title, duration: null, pubDate: null, hasTranscript: false, ref }] };
+    }
+    const { feed } = r;
+    return {
+      feedTitle: feed.title || null,
+      feedUrl: feed.feedUrl,
+      selectedGuid: r.selectedGuid,
+      episodes: feed.episodes.map((ep) => ({
+        guid: ep.guid,
+        title: ep.title,
+        duration: ep.duration,
+        pubDate: ep.pubDate,
+        hasTranscript: ep.transcripts.length > 0,
+        ref: episodeRef(ep, feed),
+      })),
+    };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}
+
+/** Lấy phụ đề tiếng Đức của 1 tập podcast (transcript trong RSS hoặc Whisper) */
+export async function fetchPodcastSubtitles(rawRef: PodcastRef, lang?: string): Promise<FetchResult> {
+  await requireAdmin();
+  const ref = parsePodcastRef(rawRef);
+  if (!ref) return { error: "Tập podcast không hợp lệ — tải lại danh sách tập." };
+  try {
+    const ep = await resolveEpisode(ref);
+    // Lấy lại ref từ RSS (link audio / ảnh mới nhất), giữ ảnh bìa admin đã sửa
+    const feed = ref.feedUrl ? await fetchFeed(ref.feedUrl).catch(() => null) : null;
+    const fresh = feed && ep.guid ? { ...episodeRef(ep, feed), coverUrl: ref.coverUrl ?? episodeRef(ep, feed).coverUrl } : ref;
+    const d = await getPodcastTranscript(ep, { lang: lang || undefined, feedLanguage: fresh.feedLanguage });
+    return {
+      title: d.title,
+      videoId: d.videoId,
+      lang: d.track.languageCode,
+      auto: d.track.auto,
+      tracks: d.tracks,
+      srt: toSrt(d.segments),
+      segments: d.segments,
+      podcast: fresh,
+    };
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}
 
 export type FetchResult =
   | { error: string }
@@ -26,6 +168,7 @@ export type FetchResult =
       tracks: { languageCode: string; name: string; auto: boolean }[];
       srt: string;
       segments: Segment[];
+      podcast?: PodcastRef; // có = bài podcast
     };
 
 /** Admin dán link → lấy phụ đề YouTube về dạng SRT để xem / chỉnh sửa trước khi lưu */
@@ -64,8 +207,11 @@ export async function saveLesson(_: FormState, formData: FormData): Promise<Form
   const srt = String(formData.get("srt") ?? "");
   const track = String(formData.get("track") ?? "").trim();
 
-  const videoId = extractVideoId(url);
-  if (!videoId) return { error: "Link YouTube không hợp lệ" };
+  const podcastRaw = String(formData.get("podcast") ?? "");
+  const podcastRef = podcastRaw ? parsePodcastRef(podcastRaw) : null;
+  if (podcastRaw && !podcastRef) return { error: "Tập podcast không hợp lệ — tải lại danh sách tập." };
+  const videoId = podcastRef ? podcastVideoId({ guid: podcastRef.guid, audioUrl: podcastRef.audioUrl }) : extractVideoId(url);
+  if (!videoId) return { error: "Link YouTube không hợp lệ — dán link YouTube, hoặc link podcast rồi bấm “Tải podcast” để chọn tập." };
   if (!LEVELS.includes(level)) return { error: "Cấp độ không hợp lệ" };
 
   // Dòng không sửa → giữ bản gốc có thời gian từng từ (ưu tiên track admin vừa chọn, bài đang sửa, rồi mọi bản đã cache của video — gồm cả Whisper v2 & Original + Whisper)
@@ -83,7 +229,9 @@ export async function saveLesson(_: FormState, formData: FormData): Promise<Form
   // Chưa bấm "Lấy phụ đề" → tự lấy luôn khi lưu
   if (!srt.trim()) {
     try {
-      const d = await getYouTubeTranscript(videoId, undefined, { whisper: true });
+      const d = podcastRef
+        ? await getPodcastTranscript(await resolveEpisode(podcastRef), { feedLanguage: podcastRef.feedLanguage })
+        : await getYouTubeTranscript(videoId, undefined, { whisper: true });
       segments = d.segments;
       title ||= d.title;
     } catch (e) {
@@ -93,7 +241,16 @@ export async function saveLesson(_: FormState, formData: FormData): Promise<Form
   if (!segments.length) return { error: "Phụ đề trống hoặc sai định dạng SRT" };
   if (!title) return { error: "Nhập tiêu đề bài học" };
 
-  const lesson = { title, slug, videoId, description, level, published, dictation, segments };
+  const podcast: PodcastSource | null = podcastRef && {
+    audioUrl: podcastRef.audioUrl,
+    coverUrl: podcastRef.coverUrl,
+    sourceUrl: podcastRef.sourceUrl,
+    feedUrl: podcastRef.feedUrl,
+    episodeGuid: podcastRef.guid,
+    channel: podcastRef.channel,
+    channelUrl: podcastRef.channelUrl,
+  };
+  const lesson = { title, slug, videoId, description, level, published, dictation, segments, podcast };
   if (id) updateLesson(id, lesson);
   else createLesson(lesson);
   prewarmPhrases(segments);

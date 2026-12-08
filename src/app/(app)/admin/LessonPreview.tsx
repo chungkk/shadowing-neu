@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw, X } from "lucide-rea
 import type { PlayerHandle } from "@/lib/player";
 import type { Segment } from "@/lib/subtitles";
 import YouTubePlayer from "@/components/YouTubePlayer";
+import PodcastAudioPlayer from "@/components/PodcastAudioPlayer";
 import { Button } from "@/components/ui/Button";
 
 const RATES = [0.75, 1, 1.25] as const;
@@ -186,10 +187,12 @@ export function useLessonPreview(videoId: string | null, sentences: Segment[]) {
 
 export function LessonPreviewPanel({
   videoId,
+  audio,
   sentences,
   preview,
 }: {
   videoId: string;
+  audio?: { audioUrl: string; coverUrl: string | null; title: string; channel: string | null }; // bài podcast
   sentences: Segment[];
   preview: ReturnType<typeof useLessonPreview>;
 }) {
@@ -199,7 +202,13 @@ export function LessonPreviewPanel({
   return (
     <div className="flex flex-col gap-2.5 rounded-xl border border-line bg-background/60 p-3">
       <div className="mx-auto w-full max-w-xl">
-        <YouTubePlayer key={videoId} videoId={videoId} onReady={preview.onReady} />
+        {audio ? (
+          <div className="overflow-hidden rounded-lg border border-line">
+            <PodcastAudioPlayer key={audio.audioUrl} {...audio} onReady={preview.onReady} />
+          </div>
+        ) : (
+          <YouTubePlayer key={videoId} videoId={videoId} onReady={preview.onReady} />
+        )}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2">

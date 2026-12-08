@@ -31,6 +31,7 @@ import DeleteButton from "../DeleteButton";
 import AdminPageHeader from "../_components/AdminPageHeader";
 import KpiCard from "../_components/KpiCard";
 import { ButtonLink, iconButtonClass } from "@/components/ui/Button";
+import { lessonThumb } from "@/lib/media";
 
 const fmt = (n: number) => n.toLocaleString("vi-VN");
 const fmtDur = (sec?: number) => {
@@ -59,7 +60,7 @@ function LessonRow({ l, showChannel = false }: { l: Summary; showChannel?: boole
     <li className="flex flex-wrap items-center gap-3 px-3.5 py-2.5 transition-colors hover:bg-card-2/50 sm:px-4">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={`https://i.ytimg.com/vi/${l.videoId}/default.jpg`}
+        src={lessonThumb(l)}
         alt=""
         loading="lazy"
         className="h-11 w-[4.5rem] shrink-0 rounded-md bg-card-2 object-cover"
@@ -193,7 +194,7 @@ function OwnLessonsList({ items }: { items: AdminOwnLessonRow[] }) {
         {items.map((l) => (
           <li key={l.id} className="flex flex-wrap items-center gap-3 px-4 py-3 transition-colors hover:bg-card-2/50">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`https://i.ytimg.com/vi/${l.videoId}/default.jpg`} alt="" loading="lazy" className="h-11 w-[4.5rem] shrink-0 rounded-md bg-card-2 object-cover" />
+            <img src={lessonThumb(l)} alt="" loading="lazy" className="h-11 w-[4.5rem] shrink-0 rounded-md bg-card-2 object-cover" />
             <div className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="truncate text-sm font-semibold text-foreground">{l.title}</span>
               <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">

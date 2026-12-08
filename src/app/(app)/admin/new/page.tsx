@@ -25,7 +25,7 @@ export default function NewLessonPage(props: PageProps<"/admin/new">) {
           { label: "Bài học mới" },
         ]}
         title="Bài học mới"
-        description="Dán link YouTube để lấy phụ đề tự động, rà soát câu chữ và chọn trình độ trước khi đăng."
+        description="Dán link YouTube hoặc podcast (RSS / Apple Podcasts / file .mp3) để lấy phụ đề tự động, rà soát câu chữ và chọn trình độ trước khi đăng."
         actions={
           <ButtonLink href="/admin/lessons" size="sm">
             <ArrowLeft className="size-4" aria-hidden /> Danh sách bài học

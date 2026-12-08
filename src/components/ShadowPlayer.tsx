@@ -69,6 +69,8 @@ import { CUES_KEY } from "@/lib/cues";
 import { SHADOW_MIN_DURATION_MS } from "@/lib/milestones";
 import { useBackHref } from "@/hooks/useBackHref";
 import YouTubePlayer, { type YouTubePlayState } from "./YouTubePlayer";
+import PodcastAudioPlayer from "./PodcastAudioPlayer";
+import { lessonThumb } from "@/lib/media";
 import LevelBadge from "./LevelBadge";
 import DictationPanel, { type DictDraft } from "./DictationPanel";
 import Mascot from "./Mascot";
@@ -286,6 +288,7 @@ export default function ShadowPlayer({
   title,
   level,
   videoId,
+  podcast = null,
   segments: rawSegments,
   backHref: defaultBack = "/tieng-duc", // danh sách bài học (trang chủ "/" chỉ là trang giới thiệu)
   loggedIn = false,
@@ -314,6 +317,7 @@ export default function ShadowPlayer({
   initialDictPercent?: number;
   initialCompleted?: number;
   videoId: string;
+  podcast?: { audioUrl: string; coverUrl: string | null; channel: string | null; sourceHref: string | null } | null; // bài podcast → phát audio thay video YouTube
   segments: Segment[];
   backHref?: string;
   children?: ReactNode; // thông tin thêm hiển thị dưới video
@@ -1738,7 +1742,15 @@ export default function ShadowPlayer({
         <div className="card flex flex-col gap-3 self-start max-md:contents sm:gap-4 xl:self-stretch">
           <div className="pane-head max-md:hidden">
             <h2 className="label flex min-w-0 items-center gap-1.5 truncate text-foreground">
-              <Film className="size-4 shrink-0 text-muted" aria-hidden /> Video
+              {podcast ? (
+                <>
+                  <Headphones className="size-4 shrink-0 text-muted" aria-hidden /> Audio
+                </>
+              ) : (
+                <>
+                  <Film className="size-4 shrink-0 text-muted" aria-hidden /> Video
+                </>
+              )}
             </h2>
             <div role="group" aria-label="Tuỳ chọn video" className="tabs tabs-sm">
               <button
@@ -1773,12 +1785,26 @@ export default function ShadowPlayer({
                 : "overflow-hidden rounded-ui border border-line bg-background max-md:sticky max-md:top-14 max-md:z-20 max-sm:-mx-3 max-md:rounded-none max-md:border-x-0 sm:max-md:-mx-4"
             }
           >
-          {/* Chính tả: tắt phụ đề YouTube (phụ đề = đáp án) */}
-          <YouTubePlayer videoId={videoId} onReady={onReady} onStateChange={onPlayerState} captions={!dictation} />
+          {podcast ? (
+            <PodcastAudioPlayer
+              key={podcast.audioUrl}
+              audioUrl={podcast.audioUrl}
+              title={title}
+              channel={podcast.channel}
+              coverUrl={podcast.coverUrl}
+              sourceHref={podcast.sourceHref}
+              lessonId={lessonId}
+              onReady={onReady}
+              onStateChange={onPlayerState}
+            />
+          ) : (
+            /* Chính tả: tắt phụ đề YouTube (phụ đề = đáp án) */
+            <YouTubePlayer videoId={videoId} onReady={onReady} onStateChange={onPlayerState} captions={!dictation} />
+          )}
         </div>
         {mediaHidden && (
           <p className="surface flex items-center justify-center gap-2 text-center text-sm font-semibold text-muted">
-            <VideoOff className="size-4 shrink-0" aria-hidden /> Video đang ẩn — chỉ nghe tiếng.
+            <VideoOff className="size-4 shrink-0" aria-hidden /> {podcast ? "Trình phát đang ẩn" : "Video đang ẩn"} — chỉ nghe tiếng.
           </p>
         )}
         {/* Thanh điều khiển ngay dưới video: phát / nghe lại (Shadowing thêm ⚙ cho tốc độ, lặp, nghỉ…) */}
@@ -2017,7 +2043,7 @@ export default function ShadowPlayer({
                       <div className="relative aspect-video w-20 shrink-0 overflow-hidden rounded-lg border border-line bg-sidebar">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
-                          src={`https://i.ytimg.com/vi/${b.videoId}/mqdefault.jpg`}
+                          src={lessonThumb(b)}
                           alt=""
                           className="size-full object-cover"
                         />

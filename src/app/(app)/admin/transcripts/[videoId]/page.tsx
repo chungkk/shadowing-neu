@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { getCached, savedTranscriptKeys } from "@/lib/db";
 import { toSrt } from "@/lib/subtitles";
+import { isPodcastId, lessonSourceHref } from "@/lib/media";
 import type { Transcript } from "@/lib/youtube";
 import TranscriptForm from "../TranscriptForm";
 import AdminPageHeader from "../../_components/AdminPageHeader";
@@ -13,7 +14,7 @@ import { ButtonLink } from "@/components/ui/Button";
 
 async function Edit({ params, searchParams }: PageProps<"/admin/transcripts/[videoId]">) {
   await requireAdmin();
-  const { videoId } = await params;
+  const videoId = decodeURIComponent((await params).videoId); // bài podcast: "pod:…"
   const { key: wanted } = await searchParams;
 
   const entries: { key: string; t: Transcript }[] = [];
@@ -38,9 +39,11 @@ async function Edit({ params, searchParams }: PageProps<"/admin/transcripts/[vid
         description={current.t.title}
         actions={
           <>
-            <ButtonLink href={`https://www.youtube.com/watch?v=${videoId}`} target="_blank" rel="noopener" variant="ghost" size="sm">
-              <Play className="size-4" aria-hidden /> Xem video
-            </ButtonLink>
+            {!isPodcastId(videoId) && (
+              <ButtonLink href={lessonSourceHref({ videoId })} target="_blank" rel="noopener" variant="ghost" size="sm">
+                <Play className="size-4" aria-hidden /> Xem video
+              </ButtonLink>
+            )}
             <ButtonLink href="/admin/transcripts" size="sm">
               <ArrowLeft className="size-4" aria-hidden /> Kho phụ đề
             </ButtonLink>

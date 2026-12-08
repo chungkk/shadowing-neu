@@ -39,7 +39,20 @@ async function Edit({ params }: PageProps<"/admin/[id]">) {
       <LessonForm
         initial={{
           id: lesson.id,
-          url: `https://www.youtube.com/watch?v=${lesson.videoId}`,
+          url: lesson.audioUrl ? lesson.feedUrl || lesson.audioUrl : `https://www.youtube.com/watch?v=${lesson.videoId}`,
+          podcast: lesson.audioUrl
+            ? {
+                audioUrl: lesson.audioUrl,
+                feedUrl: lesson.feedUrl,
+                guid: lesson.episodeGuid,
+                title: lesson.title,
+                coverUrl: lesson.coverUrl,
+                sourceUrl: lesson.sourceUrl,
+                channel: lesson.channel,
+                channelUrl: lesson.channelUrl,
+                feedLanguage: "",
+              }
+            : null,
           title: lesson.title,
           slug: lesson.slug,
           description: lesson.description,

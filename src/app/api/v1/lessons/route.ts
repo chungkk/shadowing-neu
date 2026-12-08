@@ -5,11 +5,13 @@ import { apiAdmin, body, fail, str } from "@/lib/api";
 import { createLessonFromVideo } from "@/lib/lesson-from-video";
 import { lessonsFor, lockInfo } from "@/lib/access";
 import { fillLessonChannels } from "@/lib/channels";
+import { isPodcastId } from "@/lib/media";
 
 /**
  * GET → danh sách bài đã đăng + bài ẩn người này đã trả để mở (admin thấy cả bản nháp), không kèm phụ đề.
  * Không phải admin → luôn published: true để app không gắn nhãn "Nháp" lên bài ẩn đã mua.
  * Mọi bài đều mở: access luôn "open", lock.enabled luôn false — giữ 2 trường này cho app mobile bản cũ
+ * Bỏ bài podcast: app mobile chưa có trình phát audio (chỉ app gọi API này; web đọc DB trực tiếp)
  */
 export async function GET() {
   const user = await getCurrentUser();
@@ -17,7 +19,7 @@ export async function GET() {
   const avatars = new Map(listChannels().flatMap((c) => (c.handle && c.avatar ? [[c.handle.toLowerCase(), c.avatar] as const] : [])));
   const lessons = user?.role === "admin" ? listLessons({ includeDrafts: true }) : lessonsFor(user?.id ?? null).map((l) => ({ ...l, published: true }));
   return Response.json({
-    lessons: lessons.map((l) => ({
+    lessons: lessons.filter((l) => !isPodcastId(l.videoId)).map((l) => ({
       ...l,
       channelAvatar: avatars.get(l.channelUrl?.match(/\/(@[^/?#]+)/)?.[1]?.toLowerCase() ?? "") ?? null,
       access: "open",

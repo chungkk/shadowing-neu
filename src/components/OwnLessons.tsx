@@ -3,6 +3,7 @@ import { listOwnLessons, listProgress } from "@/lib/db";
 import { lessonDictTotal, percent } from "@/lib/progress";
 import { lessonPath } from "@/lib/slug";
 import { SectionHeader } from "./LessonGrid";
+import { lessonThumb } from "@/lib/media";
 
 /** Bài học riêng người dùng đã tự tạo từ video YouTube (miễn phí) */
 export default function OwnLessons({ userId }: { userId: number }) {
@@ -20,7 +21,7 @@ export default function OwnLessons({ userId }: { userId: number }) {
             <Link key={l.id} href={lessonPath(l.slug)} className="group card card-link flex flex-col overflow-hidden p-0">
               <div className="relative aspect-video overflow-hidden bg-card-2">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`https://i.ytimg.com/vi/${l.videoId}/mqdefault.jpg`} alt="" className="size-full object-cover transition duration-300 group-hover:scale-[1.03] motion-reduce:transition-none" />
+                <img src={lessonThumb(l)} alt="" className="size-full object-cover transition duration-300 group-hover:scale-[1.03] motion-reduce:transition-none" />
                 {n > 0 && (
                   <div className="absolute inset-x-0 bottom-0 h-1 bg-black/40">
                     <div className="progress-bar rounded-none" style={{ width: `${n}%` }} />

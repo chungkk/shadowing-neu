@@ -1,4 +1,5 @@
 import "server-only";
+import { isPodcastId } from "./media";
 import { after } from "next/server";
 import { setVideoChannel, videosMissingChannel } from "./db";
 
@@ -14,6 +15,7 @@ const g = globalThis as unknown as { __chFailed?: Map<string, number>; __chRunni
 const failed = (g.__chFailed ??= new Map());
 
 async function fetchChannel(videoId: string): Promise<{ title: string; url: string } | null> {
+  if (isPodcastId(videoId)) return null; // bài podcast: kênh lấy từ RSS
   const url = `https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}`;
   const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
   // 401 / 404: video riêng tư / bị xoá → không bao giờ có kênh, ghi rỗng để thôi hỏi lại (thư viện xếp vào "Kênh khác")

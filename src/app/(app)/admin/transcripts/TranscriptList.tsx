@@ -6,6 +6,7 @@ import { Captions, Search } from "lucide-react";
 import { removeTranscripts } from "../actions";
 import DeleteButton from "../DeleteButton";
 import { ButtonLink } from "@/components/ui/Button";
+import { isPodcastId, lessonSourceHref, lessonThumb } from "@/lib/media";
 
 export type SavedVideo = {
   videoId: string;
@@ -67,7 +68,7 @@ export default function TranscriptList({ videos }: { videos: SavedVideo[] }) {
           {shown.map((v) => (
             <li key={v.videoId} className="flex flex-wrap items-center gap-3 p-3.5 transition-colors hover:bg-card-2/50 sm:px-4">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`https://i.ytimg.com/vi/${v.videoId}/default.jpg`} alt="" className="h-12 w-20 shrink-0 rounded-lg bg-card-2 object-cover" />
+              <img src={lessonThumb(v)} alt="" className="h-12 w-20 shrink-0 rounded-lg bg-card-2 object-cover" />
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="min-w-0 truncate text-sm font-semibold text-foreground">{v.title}</span>
@@ -88,9 +89,11 @@ export default function TranscriptList({ videos }: { videos: SavedVideo[] }) {
                 </div>
               </div>
               <div className="flex items-center gap-1.5 max-sm:basis-full max-sm:justify-end">
-                <ButtonLink href={`https://www.youtube.com/watch?v=${v.videoId}`} target="_blank" rel="noopener" variant="ghost" size="sm">
-                  Xem
-                </ButtonLink>
+                {!isPodcastId(v.videoId) && (
+                  <ButtonLink href={lessonSourceHref(v)} target="_blank" rel="noopener" variant="ghost" size="sm">
+                    Xem
+                  </ButtonLink>
+                )}
                 <ButtonLink href={`/admin/transcripts/${v.videoId}`} size="sm">
                   Sửa
                 </ButtonLink>

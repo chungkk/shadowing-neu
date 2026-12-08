@@ -14,6 +14,7 @@ import { PlayerSkeleton } from "@/components/Skeleton";
 import { channelPath, lessonPath } from "@/lib/slug";
 import { SITE_URL } from "@/lib/site";
 import { clip, pageMeta, shortVideoTitle, youtubeThumb } from "@/lib/page-meta";
+import { isPodcastId, lessonSourceHref, lessonThumb } from "@/lib/media";
 import { ORGANIZATION_ID, serializeJsonLd } from "@/lib/seo";
 import {
   deckForLevel,
@@ -42,12 +43,37 @@ function isoDuration(sec: number): string | undefined {
   return `PT${m ? `${m}M` : ""}${s || !m ? `${s}S` : ""}`;
 }
 
-/** Dữ liệu có cấu trúc: LearningResource + VideoObject + BreadcrumbList */
+/** Dữ liệu có cấu trúc: LearningResource + VideoObject (bài podcast: AudioObject) + BreadcrumbList */
 function LessonJsonLd({ lesson }: { lesson: Lesson }) {
   const url = `${SITE_URL}${lessonPath(lesson.slug)}`;
   const description = lessonDescription(lesson);
   const lv = parseCefrLevel(lesson.level);
   const timeRequired = isoDuration(lessonDuration(lesson));
+  // Ngày bài được đăng lên HalloVN (DB lưu "YYYY-MM-DD HH:MM:SS" theo UTC)
+  const uploadDate = `${lesson.createdAt.replace(" ", "T")}Z`;
+  const media = lesson.audioUrl
+    ? {
+        audio: {
+          "@type": "AudioObject",
+          name: lesson.title,
+          description,
+          contentUrl: lesson.audioUrl,
+          ...(lesson.coverUrl ? { thumbnailUrl: lesson.coverUrl } : {}),
+          ...(timeRequired ? { duration: timeRequired } : {}),
+          uploadDate,
+        },
+      }
+    : {
+        video: {
+          "@type": "VideoObject",
+          name: lesson.title,
+          description,
+          thumbnailUrl: youtubeThumb(lesson.videoId).url,
+          embedUrl: `https://www.youtube.com/embed/${lesson.videoId}`,
+          ...(timeRequired ? { duration: timeRequired } : {}),
+          uploadDate,
+        },
+      };
   const data = {
     "@context": "https://schema.org",
     "@graph": [
@@ -58,21 +84,12 @@ function LessonJsonLd({ lesson }: { lesson: Lesson }) {
         url,
         inLanguage: ["de", "vi"],
         educationalLevel: lesson.level,
-        learningResourceType: "Video lesson",
+        learningResourceType: lesson.audioUrl ? "Podcast lesson" : "Video lesson",
         teaches: `Nghe hiểu, từ vựng, Shadowing${lesson.dictation ? " và Dictation" : ""} tiếng Đức ${lesson.level}`,
         ...(timeRequired ? { timeRequired } : {}),
         isAccessibleForFree: true,
         provider: { "@id": ORGANIZATION_ID },
-        video: {
-          "@type": "VideoObject",
-          name: lesson.title,
-          description,
-          thumbnailUrl: youtubeThumb(lesson.videoId).url,
-          embedUrl: `https://www.youtube.com/embed/${lesson.videoId}`,
-          ...(timeRequired ? { duration: timeRequired } : {}),
-          // Ngày bài được đăng lên HalloVN (DB lưu "YYYY-MM-DD HH:MM:SS" theo UTC)
-          uploadDate: `${lesson.createdAt.replace(" ", "T")}Z`,
-        },
+        ...media,
       },
       {
         "@type": "BreadcrumbList",
@@ -170,7 +187,7 @@ function LessonStudyGuide({ lesson }: { lesson: Lesson }) {
             <p className="whitespace-pre-line text-sm leading-relaxed text-muted">{lesson.description}</p>
           ) : (
             <p className="text-sm leading-relaxed text-muted">
-              Video luyện nghe nói tiếng Đức trình độ <b>{lesson.level}</b> gồm {sentences.length} câu hội thoại thực tế
+              {lesson.audioUrl ? "Podcast" : "Video"} luyện nghe nói tiếng Đức trình độ <b>{lesson.level}</b> gồm {sentences.length} câu hội thoại thực tế
               {lesson.channel ? ` từ kênh ${lesson.channel}` : ""}: nghe từng câu, nói theo (shadowing){lesson.dictation ? ", chép chính tả" : ""} và bấm vào từ bất kỳ trong phụ đề để xem nghĩa tiếng Việt.
             </p>
           )}
@@ -265,7 +282,7 @@ function LessonStudyGuide({ lesson }: { lesson: Lesson }) {
                 <div className="relative aspect-video overflow-hidden bg-card-2">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={`https://i.ytimg.com/vi/${r.videoId}/mqdefault.jpg`}
+                    src={lessonThumb(r)}
                     alt=""
                     loading="lazy"
                     className="size-full object-cover transition duration-300 group-hover:scale-[1.03]"
@@ -318,6 +335,11 @@ async function LessonView({ params }: PageProps<"/tieng-duc/[slug]">) {
         title={lesson.title}
         level={own ? undefined : lesson.level}
         videoId={lesson.videoId}
+        podcast={
+          lesson.audioUrl
+            ? { audioUrl: lesson.audioUrl, coverUrl: lesson.coverUrl, channel: lesson.channel, sourceHref: lessonSourceHref(lesson) || null }
+            : null
+        }
         segments={lesson.segments}
         loggedIn={!!user}
         // Khoá tiến độ / nguồn từ vựng vẫn theo id (dữ liệu cũ + app dùng) — không đổi theo slug
@@ -359,7 +381,8 @@ export async function generateMetadata({ params }: PageProps<"/tieng-duc/[slug]"
     title: ((t) => (t.length <= 28 ? `${t} – Luyện nghe nói tiếng Đức ${lesson.level}` : `${t} – Tiếng Đức ${lesson.level}`))(shortVideoTitle(lesson.title, 48)),
     description: lessonDescription(lesson),
     path: lessonPath(lesson.slug),
-    image: youtubeThumb(lesson.videoId, lesson.title),
+    // Bài podcast: ảnh bìa (không có thì ảnh mặc định của site); ảnh bìa podcast thường vuông nên không ghi kích thước
+    image: isPodcastId(lesson.videoId) ? (lesson.coverUrl ? { url: lesson.coverUrl, alt: lesson.title } : undefined) : youtubeThumb(lesson.videoId, lesson.title),
     type: "article",
   });
   if (!lesson.published) return { ...meta, robots: { index: false, follow: false } };

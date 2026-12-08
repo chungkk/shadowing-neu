@@ -25,6 +25,12 @@ export type Lesson = {
   channel: string | null; // tên kênh YouTube của video (lấy dần qua oEmbed — lib/channels.ts) · null = chưa biết
   channelUrl: string | null; // https://www.youtube.com/@ten-kenh
   ownerId: number | null; // bài học riêng người dùng tự tạo từ video YouTube — null = bài của site
+  // Bài podcast (videoId = "pod:…", xem lib/media.ts); bài YouTube để null
+  audioUrl: string | null; // link file audio gốc (.mp3 / .m4a) — phát thẳng từ máy chủ podcast
+  coverUrl: string | null; // ảnh bìa tập / kênh
+  sourceUrl: string | null; // trang gốc của tập
+  feedUrl: string | null; // RSS của kênh — để lấy lại link audio khi link cũ hết hạn
+  episodeGuid: string | null; // guid của tập trong RSS
   createdAt: string;
 };
 
@@ -384,6 +390,9 @@ function open() {
     db.exec("ALTER TABLE lessons ADD COLUMN channel_title TEXT");
     db.exec("ALTER TABLE lessons ADD COLUMN channel_url TEXT");
   }
+  // Bài podcast: link audio gốc, ảnh bìa, trang tập, RSS + guid (lấy lại link audio khi hết hạn). Bài YouTube để NULL
+  for (const col of ["audio_url", "cover_url", "source_url", "feed_url", "episode_guid"])
+    if (!lessonCols.some((c) => c.name === col)) db.exec(`ALTER TABLE lessons ADD COLUMN ${col} TEXT`);
   // Tiến độ: các câu đã thực sự nghe (% tính theo số này, không theo câu đang mở).
   // Tiến độ cũ chỉ có câu đang học → coi mọi câu tới đó là đã nghe, để % đang hiện không bị tụt
   const progressCols = db.prepare("PRAGMA table_info(progress)").all() as { name: string }[];
@@ -527,6 +536,11 @@ type Row = {
   owner_id: number | null;
   channel_title: string | null;
   channel_url: string | null;
+  audio_url: string | null;
+  cover_url: string | null;
+  source_url: string | null;
+  feed_url: string | null;
+  episode_guid: string | null;
   created_at: string;
 };
 
@@ -542,6 +556,11 @@ const toSummary = (r: Row): LessonSummary => ({
   channel: r.channel_title ?? null,
   channelUrl: r.channel_url ?? null,
   ownerId: r.owner_id ?? null,
+  audioUrl: r.audio_url ?? null,
+  coverUrl: r.cover_url ?? null,
+  sourceUrl: r.source_url ?? null,
+  feedUrl: r.feed_url ?? null,
+  episodeGuid: r.episode_guid ?? null,
   createdAt: r.created_at,
   segmentCount: r.segment_count ?? 0,
 });
@@ -560,7 +579,7 @@ export function listLessons({ includeDrafts = false } = {}): LessonSummary[] {
   if (cached) return cached.map((r) => ({ ...r }));
   const rows = conn()
     .prepare(
-      `SELECT id, title, slug, video_id, description, level, published, dictation, owner_id, channel_title, channel_url, created_at,
+      `SELECT id, title, slug, video_id, description, level, published, dictation, owner_id, channel_title, channel_url, audio_url, cover_url, source_url, feed_url, episode_guid, created_at,
               json_array_length(segments) AS segment_count
        FROM lessons WHERE owner_id IS NULL ${includeDrafts ? "" : "AND published = 1"}
        ORDER BY created_at DESC, id DESC`,
@@ -608,15 +627,34 @@ export function getLessonBySlug(slug: string): Lesson | null {
 }
 
 /** slug: admin tự đặt (chuẩn hoá lại + tránh trùng); bỏ trống → tạo bài mới thì lấy từ tiêu đề, sửa bài thì giữ slug cũ */
-export type LessonInput = Omit<Lesson, "id" | "createdAt" | "slug" | "ownerId" | "channel" | "channelUrl"> & { slug?: string };
+export type PodcastSource = {
+  audioUrl: string;
+  coverUrl: string | null;
+  sourceUrl: string | null;
+  feedUrl: string | null;
+  episodeGuid: string | null;
+  channel: string | null; // tên podcast (kênh) — có sẵn từ RSS, không cần tra oEmbed
+  channelUrl: string | null;
+};
+export type LessonInput = Omit<
+  Lesson,
+  "id" | "createdAt" | "slug" | "ownerId" | "channel" | "channelUrl" | "audioUrl" | "coverUrl" | "sourceUrl" | "feedUrl" | "episodeGuid"
+> & { slug?: string; podcast?: PodcastSource | null };
+
+const podcastCols = (p: PodcastSource | null | undefined) =>
+  p ? [p.audioUrl, p.coverUrl, p.sourceUrl, p.feedUrl, p.episodeGuid] : [null, null, null, null, null];
 
 export function createLesson(l: LessonInput): number {
   const db = conn();
   const res = db
     .prepare(
-      "INSERT INTO lessons (title, slug, video_id, description, level, segments, published, dictation) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      `INSERT INTO lessons (title, slug, video_id, description, level, segments, published, dictation,
+         audio_url, cover_url, source_url, feed_url, episode_guid, channel_title, channel_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(l.title, uniqueSlug(db, l.slug || l.title, null), l.videoId, l.description, l.level, JSON.stringify(l.segments), l.published ? 1 : 0, l.dictation ? 1 : 0);
+    .run(
+      l.title, uniqueSlug(db, l.slug || l.title, null), l.videoId, l.description, l.level, JSON.stringify(l.segments), l.published ? 1 : 0, l.dictation ? 1 : 0,
+      ...podcastCols(l.podcast), l.podcast?.channel ?? null, l.podcast?.channelUrl ?? null,
+    );
   invalidateLessonsCache();
   return Number(res.lastInsertRowid);
 }
@@ -629,6 +667,11 @@ export function updateLesson(id: number, l: LessonInput) {
        title = ?, video_id = ?, description = ?, level = ?, segments = ?, published = ?, dictation = ? WHERE id = ?`,
   ).run(l.videoId, l.videoId, l.title, l.videoId, l.description, l.level, JSON.stringify(l.segments), l.published ? 1 : 0, l.dictation ? 1 : 0, id);
   if (l.slug) db.prepare("UPDATE lessons SET slug = ? WHERE id = ?").run(uniqueSlug(db, l.slug, id), id);
+  // podcast: undefined = giữ nguyên (API sửa bài không đụng tới nguồn) · null = bài YouTube · có giá trị = ghi nguồn podcast + kênh từ RSS
+  if (l.podcast !== undefined) {
+    db.prepare("UPDATE lessons SET audio_url = ?, cover_url = ?, source_url = ?, feed_url = ?, episode_guid = ? WHERE id = ?").run(...podcastCols(l.podcast), id);
+    if (l.podcast) db.prepare("UPDATE lessons SET channel_title = ?, channel_url = ? WHERE id = ?").run(l.podcast.channel, l.podcast.channelUrl, id);
+  }
   statsCache.delete(id);
   invalidateLessonsCache();
 }
@@ -643,11 +686,19 @@ export function deleteLesson(id: number) {
   conn().prepare("DELETE FROM lesson_unlocks WHERE lesson_id = ?").run(id); // ai đã trả điểm mở bài này được hoàn lại
 }
 
-/** Video của các bài (của site) chưa biết kênh YouTube */
+/** Video của các bài (của site) chưa biết kênh YouTube — bỏ bài podcast (kênh lấy từ RSS, không tra oEmbed được) */
 export function videosMissingChannel(limit: number): string[] {
   return (
-    conn().prepare("SELECT DISTINCT video_id FROM lessons WHERE channel_title IS NULL AND owner_id IS NULL LIMIT ?").all(limit) as { video_id: string }[]
+    conn()
+      .prepare("SELECT DISTINCT video_id FROM lessons WHERE channel_title IS NULL AND owner_id IS NULL AND video_id NOT LIKE 'pod:%' LIMIT ?")
+      .all(limit) as { video_id: string }[]
   ).map((r) => r.video_id);
+}
+
+/** Link audio mới của bài podcast (link cũ trong RSS đã đổi / hết hạn) */
+export function setLessonAudioUrl(id: number, audioUrl: string) {
+  conn().prepare("UPDATE lessons SET audio_url = ? WHERE id = ?").run(audioUrl, id);
+  invalidateLessonsCache();
 }
 
 /** Ghi kênh YouTube cho mọi bài dùng video này */
@@ -662,7 +713,7 @@ export function setVideoChannel(videoId: string, title: string, url: string) {
 export function listOwnLessons(userId: number): LessonSummary[] {
   const rows = conn()
     .prepare(
-      `SELECT id, title, slug, video_id, description, level, published, dictation, owner_id, channel_title, channel_url, created_at,
+      `SELECT id, title, slug, video_id, description, level, published, dictation, owner_id, channel_title, channel_url, audio_url, cover_url, source_url, feed_url, episode_guid, created_at,
               json_array_length(segments) AS segment_count
        FROM lessons WHERE owner_id = ? ORDER BY created_at DESC, id DESC`,
     )
@@ -2824,7 +2875,7 @@ export function adminListOwnLessons(limit = 100): AdminOwnLessonRow[] {
   const rows = conn()
     .prepare(
       `SELECT l.id, l.title, l.slug, l.video_id, l.description, l.level, l.published, l.dictation, l.owner_id,
-              l.channel_title, l.channel_url, l.created_at, json_array_length(l.segments) AS segment_count,
+              l.channel_title, l.channel_url, l.audio_url, l.cover_url, l.source_url, l.feed_url, l.episode_guid, l.created_at, json_array_length(l.segments) AS segment_count,
               u.name AS owner_name, u.email AS owner_email
        FROM lessons l LEFT JOIN users u ON u.id = l.owner_id
        WHERE l.owner_id IS NOT NULL

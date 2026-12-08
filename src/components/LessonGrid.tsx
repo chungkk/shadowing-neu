@@ -10,6 +10,7 @@ import {
   CircleCheck,
   Clock,
   ExternalLink,
+  Headphones,
   Keyboard,
   Lock,
   X,
@@ -41,6 +42,7 @@ import { useActiveDictationBlockers, useGuestDictMap } from "@/hooks/useDictatio
 import LevelBadge from "./LevelBadge";
 import Mascot from "./Mascot";
 import { Button, IconButton, buttonVariants } from "@/components/ui/Button";
+import { channelLinkLabel, isPodcastId, lessonThumb } from "@/lib/media";
 
 const levelCatalogPath = (lv: string) => `/tieng-duc/trinh-do/${lv.toLowerCase()}`;
 
@@ -49,6 +51,7 @@ type Item = {
   title: string;
   slug: string;
   videoId: string;
+  coverUrl?: string | null; // ảnh bìa bài podcast
   level: string;
   description: string;
   sentences: number;
@@ -212,7 +215,7 @@ function LessonCard({
       <div className="relative aspect-video overflow-hidden bg-sidebar">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={`https://i.ytimg.com/vi/${l.videoId}/hqdefault.jpg`}
+          src={lessonThumb(l, "hq")}
           alt=""
           loading="lazy"
           className="size-full object-cover transition duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
@@ -225,6 +228,11 @@ function LessonCard({
           </div>
         )}
         <LevelBadge level={l.level} className="absolute top-2 right-2 bg-card/95 backdrop-blur-xs shadow-xs" />
+        {isPodcastId(l.videoId) && (
+          <span className="pill absolute bottom-2 left-2 border border-white/15 bg-black/80 px-2 py-0.5 text-xs font-semibold text-white">
+            <Headphones className="size-3 text-white/80" aria-hidden /> Podcast
+          </span>
+        )}
         {l.duration > 0 && (
           <span className="pill absolute right-2 bottom-2 border border-white/15 bg-black/80 px-2 py-0.5 font-mono text-xs text-white tabular-nums">
             <Clock className="size-2.5 text-white/75" aria-hidden /> {formatDuration(l.duration)}
@@ -391,8 +399,8 @@ function ChannelSection({
         </ChannelTitle>
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {g.url && (
-            <a href={g.url} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "ghost", size: "sm", className: "text-muted max-sm:px-2" })} title={`Kênh ${g.name} trên YouTube`}>
-              <ExternalLink className="size-3.5" /> <span className="max-sm:sr-only">YouTube</span>
+            <a href={g.url} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "ghost", size: "sm", className: "text-muted max-sm:px-2" })} title={`Kênh ${g.name} trên ${channelLinkLabel(g.url)}`}>
+              <ExternalLink className="size-3.5" /> <span className="max-sm:sr-only">{channelLinkLabel(g.url)}</span>
             </a>
           )}
           {canScroll && (

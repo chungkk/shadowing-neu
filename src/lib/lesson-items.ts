@@ -24,6 +24,7 @@ export function lessonGridItems(user: User | null, filter?: (l: LessonSummary) =
         title: l.title,
         slug: l.slug,
         videoId: l.videoId,
+        coverUrl: l.coverUrl, // ảnh bìa bài podcast
         level: l.level,
         description: l.description,
         sentences: l.sentenceCount ?? l.segmentCount,

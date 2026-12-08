@@ -826,6 +826,16 @@ export function describeActiveWhisperProviders(env: EnvLike = process.env): stri
 }
 
 /** Danh sách nhà cung cấp Whisper cho 1 lượt tạo phụ đề: ưu tiên xoay vòng 2 model Groq → Cloudflare dự phòng. */
+/**
+ * Kích thước file audio lớn nhất gửi được cho MỌI nhà cung cấp Whisper đang cấu hình (kể cả dự phòng) —
+ * để file đã nén / cắt vẫn chuyển dự phòng được (vd Groq 24MB → Cloudflare 12MB) mà không phải nén lại.
+ * Không đổi lượt xoay vòng của nextWhisperProviders().
+ */
+export function whisperSafeMaxBytes(defaultMax: number, env: EnvLike = process.env): number {
+  const limits = buildWhisperCandidates(env, 0).map((p) => p.maxBytes ?? defaultMax);
+  return Math.min(defaultMax, ...limits);
+}
+
 export function nextWhisperProviders(env: EnvLike = process.env, now = Date.now()): WhisperProvider[] {
   const seq = rrWhisper++;
   const candidates = buildWhisperCandidates(env, seq);

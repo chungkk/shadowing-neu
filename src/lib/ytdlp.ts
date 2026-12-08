@@ -317,7 +317,7 @@ async function audio(videoId: string, maxBytes: number): Promise<{ blob: Blob; f
     300_000,
   );
   // --max-filesize: file quá lớn thì yt-dlp bỏ qua, không báo lỗi
-  if (!file) throw new YtdlpUserError("Video quá dài để tạo phụ đề bằng Whisper (tối đa khoảng 1 giờ).");
+  if (!file) throw new YtdlpUserError("Video quá dài để tạo phụ đề bằng Whisper.");
   const webm = file.name.endsWith(".webm");
   return {
     blob: new Blob([new Uint8Array(file.data)], { type: webm ? "audio/webm" : "audio/mp4" }),

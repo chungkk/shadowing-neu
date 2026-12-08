@@ -39,7 +39,8 @@ ARG BGUTIL_VERSION
 WORKDIR /app
 
 # yt-dlp + plugin bgutil. App tự nâng yt-dlp lúc chạy (src/lib/ytdlp.ts) → venv phải thuộc user node.
-RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv ca-certificates \
+# ffmpeg: nén / cắt audio dài (podcast, video YouTube > giới hạn file của Whisper) — src/lib/audio-prep.ts
+RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv ca-certificates ffmpeg \
     && rm -rf /var/lib/apt/lists/* \
     && python3 -m venv /opt/yt-dlp \
     && /opt/yt-dlp/bin/pip install --no-cache-dir -U "yt-dlp[default]" "bgutil-ytdlp-pot-provider==${BGUTIL_VERSION}" \

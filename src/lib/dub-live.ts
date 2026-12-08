@@ -15,6 +15,7 @@ import {
 import { whisperEnabled } from "./whisper";
 import { fetchAnyYouTubeSubtitles, transcribeAnyYouTubeAudio, VideoTooLongError } from "./youtube";
 import { AgeLimitedError } from "./ytdlp";
+import { isPodcastId } from "./media";
 
 export type LiveDubCue = DubCue & {
   /** Câu gốc trước khi dịch (nếu video không phải tiếng Việt) */
@@ -322,6 +323,7 @@ export async function prepareLiveDub(
   } = {},
 ): Promise<LiveDubResult & { cached: boolean }> {
   await connection();
+  if (isPodcastId(videoId)) throw new Error("Thuyết minh chỉ dành cho video YouTube."); // bài podcast ("pod:…")
   const force = Boolean(opts.forceRetranslate);
   const repairNow = Boolean(opts.repairNow);
   if (!force) {

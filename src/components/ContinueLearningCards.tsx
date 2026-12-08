@@ -9,6 +9,7 @@ import { SectionHeader } from "./LessonGrid";
 import LevelBadge from "./LevelBadge";
 import { IconButton } from "@/components/ui/Button";
 import { clientApi } from "@/lib/client-api";
+import { lessonThumb } from "@/lib/media";
 import { DICTATION_MAX_CONCURRENT, DICTATION_MIN_PERCENT } from "@/lib/lesson-lock";
 
 export type ContinueItem = {
@@ -16,6 +17,7 @@ export type ContinueItem = {
   href: string;
   title: string;
   videoId: string;
+  coverUrl?: string | null; // ảnh bìa bài podcast
   level: string | null;
   mode: "shadow" | "dictation";
   completedRounds: number;
@@ -99,7 +101,7 @@ export default function ContinueLearningCards({
                 <div className="relative aspect-video w-28 shrink-0 self-center overflow-hidden rounded-lg bg-sidebar sm:w-32">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src={`https://i.ytimg.com/vi/${item.videoId}/mqdefault.jpg`}
+                    src={lessonThumb(item)}
                     alt=""
                     className="size-full object-cover transition duration-300 group-hover:scale-[1.04] motion-reduce:transition-none"
                   />

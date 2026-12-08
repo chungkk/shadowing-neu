@@ -1,3 +1,4 @@
+import { isPodcastId } from "@/lib/media";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
@@ -37,7 +38,7 @@ async function DubPageContent() {
   const seen = new Set<string>();
   const suggestions: DubSuggestion[] = [];
   for (const lesson of listLessons()) {
-    if (seen.has(lesson.videoId)) continue;
+    if (seen.has(lesson.videoId) || isPodcastId(lesson.videoId)) continue; // thuyết minh chỉ cho video YouTube
     seen.add(lesson.videoId);
     suggestions.push({
       videoId: lesson.videoId,

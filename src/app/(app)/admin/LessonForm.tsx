@@ -2,11 +2,12 @@
 
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Pause, Play, TriangleAlert } from "lucide-react";
+import { Headphones, Pause, Play, TriangleAlert } from "lucide-react";
 import { slugify } from "@/lib/slug";
 import { formatTime, keepWordTimings, mergeIntoSentences, parseSubtitleFile, type Segment } from "@/lib/subtitles";
 import { extractVideoId } from "@/lib/youtube-id";
-import { fetchSubtitles, saveLesson, type FetchResult } from "./actions";
+import { fetchPodcastSubtitles, fetchSubtitles, lookupPodcastEpisodes, saveLesson, type FetchResult, type PodcastEpisodeOption, type PodcastRef } from "./actions";
+import { PODCAST_FALLBACK_THUMB } from "@/lib/media";
 import { LessonPreviewPanel, useLessonPreview } from "./LessonPreview";
 import { Button, ButtonLink } from "@/components/ui/Button";
 
@@ -23,7 +24,11 @@ export type LessonFormValues = {
   dictation: boolean;
   srt: string;
   segments?: Segment[];
+  podcast?: PodcastRef | null; // bài podcast đang sửa
 };
+
+const fmtDuration = (sec: number | null) => (sec ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}` : "");
+const fmtDate = (ms: number | null) => (ms ? new Date(ms).toLocaleDateString("vi-VN") : "");
 
 type Props = { initial?: LessonFormValues; presetUrl?: string; backTo?: string };
 
@@ -61,7 +66,13 @@ function LessonFormInner({ initial, presetUrl, backTo }: Props) {
       withWords: lines.filter((s) => s.words?.length).length,
     };
   }, [srt, baseSegments]);
-  const videoId = useMemo(() => extractVideoId(url), [url]);
+  const ytId = useMemo(() => extractVideoId(url), [url]);
+  // Podcast: link không phải YouTube → "Tải podcast" để chọn tập (RSS / Apple Podcasts / file audio)
+  const [podcast, setPodcast] = useState<PodcastRef | null>(initial?.podcast ?? null);
+  const [episodes, setEpisodes] = useState<{ feedTitle: string | null; list: PodcastEpisodeOption[] } | null>(null);
+  const isPodcastUrl = !ytId && !!url.trim();
+  // Khoá nghe thử: id YouTube, hoặc link audio của tập (chỉ cần duy nhất)
+  const videoId = ytId ?? (isPodcastUrl && podcast ? `pod:${podcast.audioUrl}` : null);
   const sentences = useMemo(() => counts?.sentences ?? [], [counts]);
   const preview = useLessonPreview(videoId, sentences);
   const sentenceListRef = useRef<HTMLOListElement>(null);
@@ -78,16 +89,37 @@ function LessonFormInner({ initial, presetUrl, backTo }: Props) {
   const [info, setInfo] = useState<Extract<FetchResult, { srt: string }> | null>(null);
   const [fetchError, setFetchError] = useState("");
 
-  const load = (lang?: string) =>
+  const load = (lang?: string, ref: PodcastRef | null = podcast) =>
     startFetch(async () => {
       setFetchError("");
-      const res = await fetchSubtitles(url, lang);
+      const res = isPodcastUrl && ref ? await fetchPodcastSubtitles(ref, lang) : await fetchSubtitles(url, lang);
       if ("error" in res) return setFetchError(res.error);
+      if (res.podcast) setPodcast(res.podcast);
       setInfo(res);
       setSrt(res.srt);
       setBaseSegments(res.segments);
       if (!title || title === info?.title) setTitle(res.title);
     });
+
+  const lookup = () =>
+    startFetch(async () => {
+      setFetchError("");
+      const res = await lookupPodcastEpisodes(url);
+      if ("error" in res) return setFetchError(res.error);
+      setEpisodes({ feedTitle: res.feedTitle, list: res.episodes });
+      // Chọn sẵn tập trong link Apple Podcasts (…?i=…), không có thì tập mới nhất
+      const pick = res.episodes.find((e) => res.selectedGuid && e.guid === res.selectedGuid) ?? res.episodes[0];
+      setPodcast(pick?.ref ?? null);
+      setInfo(null);
+    });
+
+  const pickEpisode = (guid: string) => {
+    const ep = episodes?.list.find((e) => e.guid === guid);
+    if (!ep) return;
+    setPodcast(ep.ref);
+    setInfo(null);
+    if (!title || title === podcast?.title || title === info?.title) setTitle("");
+  };
 
   const autoLoaded = useRef(false);
   useEffect(() => {
@@ -102,25 +134,76 @@ function LessonFormInner({ initial, presetUrl, backTo }: Props) {
       {initial?.id && <input type="hidden" name="id" value={initial.id} />}
       {backTo && <input type="hidden" name="back" value={backTo} />}
       {info?.lang && <input type="hidden" name="track" value={info.lang} />}
+      {isPodcastUrl && podcast && <input type="hidden" name="podcast" value={JSON.stringify(podcast)} />}
 
       <div className="card flex flex-col gap-3">
         <label className="field text-sm">
-          Link YouTube
+          Link YouTube hoặc Podcast
           <div className="flex gap-2 max-sm:flex-col">
             <input
               name="url"
               className="input min-w-0 flex-1 text-foreground"
-              placeholder="https://www.youtube.com/watch?v=…"
+              placeholder="https://www.youtube.com/watch?v=… · link RSS / Apple Podcasts / file .mp3"
               inputMode="url"
               value={url}
-              onChange={(e) => setUrl(e.target.value)}
+              onChange={(e) => {
+                setUrl(e.target.value);
+                // Đổi link → tập đã chọn không còn đúng
+                setPodcast(null);
+                setEpisodes(null);
+              }}
               required
             />
-            <Button type="button" className="shrink-0" disabled={!url || fetching} onClick={() => load()}>
-              {fetching ? "Đang lấy…" : "Lấy phụ đề"}
-            </Button>
+            {isPodcastUrl && !podcast ? (
+              <Button type="button" className="shrink-0" disabled={fetching} onClick={lookup}>
+                <Headphones className="size-4" aria-hidden /> {fetching ? "Đang tải…" : "Tải podcast"}
+              </Button>
+            ) : (
+              <Button type="button" className="shrink-0" disabled={!url || fetching} onClick={() => load()}>
+                {fetching ? "Đang lấy…" : "Lấy phụ đề"}
+              </Button>
+            )}
           </div>
         </label>
+        {isPodcastUrl && podcast && (
+          <div className="surface flex flex-col gap-3 text-sm">
+            {episodes && episodes.list.length > 1 && (
+              <label className="field">
+                Tập podcast{episodes.feedTitle ? ` — ${episodes.feedTitle}` : ""} ({episodes.list.length} tập)
+                <select className="input text-foreground" value={podcast.guid ?? ""} onChange={(e) => pickEpisode(e.target.value)} disabled={fetching}>
+                  {episodes.list.map((ep) => (
+                    <option key={ep.guid} value={ep.guid}>
+                      {[ep.title, fmtDate(ep.pubDate), fmtDuration(ep.duration), ep.hasTranscript ? "có transcript" : ""].filter(Boolean).join(" · ")}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <div className="flex items-start gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={podcast.coverUrl || PODCAST_FALLBACK_THUMB} alt="" className="size-16 shrink-0 rounded-lg border border-line object-cover" />
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted">
+                  <Headphones className="size-3.5" aria-hidden /> {podcast.channel || "Podcast"}
+                </span>
+                <span className="font-semibold text-foreground">{podcast.title}</span>
+                <span className="field-hint">
+                  {podcast.feedUrl ? "Phụ đề: transcript tiếng Đức trong RSS nếu có, không có thì tạo bằng Whisper." : "Link file audio — phụ đề tạo bằng Whisper."}
+                </span>
+              </div>
+            </div>
+            <label className="field">
+              Ảnh bìa (link ảnh — để trống dùng ảnh mặc định)
+              <input
+                className="input text-foreground"
+                inputMode="url"
+                value={podcast.coverUrl ?? ""}
+                onChange={(e) => setPodcast({ ...podcast, coverUrl: e.target.value.trim() || null })}
+                placeholder="https://…/cover.jpg"
+              />
+            </label>
+          </div>
+        )}
         {fetchError && (
           <p role="alert" className="alert alert-err">
             {fetchError}
@@ -157,7 +240,7 @@ function LessonFormInner({ initial, presetUrl, backTo }: Props) {
             className="input text-foreground"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Để trống sẽ lấy tiêu đề video"
+            placeholder={isPodcastUrl ? "Để trống sẽ lấy tên tập podcast" : "Để trống sẽ lấy tiêu đề video"}
           />
         </label>
         <label className="field text-sm">
@@ -293,7 +376,12 @@ function LessonFormInner({ initial, presetUrl, backTo }: Props) {
               )}
             </div>
             <div className="order-1 xl:sticky xl:top-20 xl:order-2">
-              <LessonPreviewPanel videoId={videoId} sentences={sentences} preview={preview} />
+              <LessonPreviewPanel
+                videoId={videoId}
+                audio={isPodcastUrl && podcast ? { audioUrl: podcast.audioUrl, coverUrl: podcast.coverUrl, title: podcast.title, channel: podcast.channel } : undefined}
+                sentences={sentences}
+                preview={preview}
+              />
             </div>
           </div>
         ) : bySentence && counts ? (

@@ -35,6 +35,7 @@ function loadContinueItems(userId: number): { items: ContinueItem[]; activeDictC
       href: isDict ? `${href}?mode=dictation` : href,
       title,
       videoId,
+      coverUrl: lesson?.coverUrl ?? null,
       level,
       mode,
       completedRounds: p.completed,

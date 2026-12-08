@@ -1,3 +1,4 @@
+import { channelLinkLabel } from "@/lib/media";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -135,9 +136,9 @@ async function ChannelView({ params }: PageProps<"/tieng-duc/kenh/[channel]">) {
                   target="_blank"
                   rel="noopener noreferrer"
                   className="hit-44 inline-flex items-center gap-1 font-semibold text-muted hover:text-foreground"
-                  title="Mở kênh trên YouTube"
+                  title={`Mở kênh trên ${channelLinkLabel(ch.url)}`}
                 >
-                  <ExternalLink className="size-3.5" aria-hidden /> YouTube
+                  <ExternalLink className="size-3.5" aria-hidden /> {channelLinkLabel(ch.url)}
                 </a>
               )}
             </>

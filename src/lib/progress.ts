@@ -13,6 +13,7 @@ import {
 } from "./lesson-lock";
 import { hasWords } from "./dictation";
 import { lessonPath } from "./slug";
+import { isPodcastId } from "./media";
 import { mergeIntoSentences } from "./subtitles";
 
 /** Bài học dở quá 30 ngày không tương tác sẽ ẩn khỏi "Tiếp tục học" (đồng bộ với chuông nhắc nhở) */
@@ -90,7 +91,8 @@ export function unfinished(userId: number, limit = 4) {
 export function getDictationBlockers(userId: number): DictationBlocker[] {
   const lessons = new Map(
     lessonsFor(userId)
-      .filter((l) => l.dictation && !l.ownerId)
+      // Bài podcast không tính vào khoá (app mobile chưa phát được audio podcast → không bắt người học quay lại bài đó)
+      .filter((l) => l.dictation && !l.ownerId && !isPodcastId(l.videoId))
       .map((l) => [String(l.id), l]),
   );
   const out: DictationBlocker[] = [];

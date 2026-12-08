@@ -2,7 +2,9 @@ import "server-only";
 import { connection } from "next/server";
 import { parseYouTubeXml, type Segment } from "./subtitles";
 import { getCached, setCached } from "./db";
-import { transcribeAudio, whisperEnabled, whisperVersion, WHISPER_MAX_BYTES, type WhisperVersion } from "./whisper";
+import { whisperEnabled, whisperVersion, type WhisperVersion } from "./whisper";
+import { maxSourceBytes, transcribeLongAudio } from "./audio-prep";
+import { isPodcastId } from "./media";
 import { addPunctuation, lacksPunctuation, punctuationEnabled } from "./punctuate";
 import { MIN_MATCH, transferPunctuation } from "./punct-transfer";
 import { YtdlpMissingError, ytdlpAudio, ytdlpCaptions, ytdlpVideo } from "./ytdlp";
@@ -267,7 +269,8 @@ async function downloadAudio(videoId: string, player: PlayerResponse): Promise<{
   if (!f) throw new Error("Không tìm thấy luồng audio của video.");
 
   const size = Number(f.contentLength);
-  if (size > WHISPER_MAX_BYTES) throw new Error("Video quá dài để tạo phụ đề bằng Whisper (tối đa khoảng 1 giờ).");
+  // Có ffmpeg → nhận audio lớn (nén / cắt đoạn trong lib/audio-prep.ts); không có → giới hạn của Whisper như cũ
+  if (size > (await maxSourceBytes())) throw new Error("Video quá dài để tạo phụ đề bằng Whisper.");
   if (!vf && size > 2 * 1024 * 1024) {
     // Client ANDROID chỉ cho tải ~1–2MB đầu → báo luôn, khỏi tải dở
     throw new Error(
@@ -356,7 +359,7 @@ async function fromInnertube(videoId: string): Promise<Source> {
     audio: () =>
       orYtdlp(
         () => downloadAudio(videoId, player),
-        () => ytdlpAudio(videoId, WHISPER_MAX_BYTES),
+        async () => ytdlpAudio(videoId, await maxSourceBytes()),
       ),
   };
 }
@@ -373,7 +376,7 @@ async function fromYtdlp(videoId: string): Promise<Source> {
       const track: Track = { languageCode, name, auto };
       return { track, load: () => ytdlpCaptions(videoId, track) };
     }),
-    audio: () => ytdlpAudio(videoId, WHISPER_MAX_BYTES),
+    audio: async () => ytdlpAudio(videoId, await maxSourceBytes()),
   };
 }
 
@@ -401,6 +404,7 @@ export async function getYouTubeTranscript(
 ): Promise<Transcript> {
   // luôn chạy lúc request (đọc cache có hạn dùng Date.now()). background: gọi từ việc chạy nền (tự đăng bài) — không có request
   if (!background) await connection();
+  if (isPodcastId(videoId)) throw new Error("Bài podcast — phụ đề lấy qua lib/podcast.ts, không phải YouTube.");
   // "ytp:" — bản có thêm dấu câu cho phụ đề tự động (đổi tiền tố để không dùng lại cache cũ chưa có dấu câu)
   const cacheKey = `ytp:${videoId}:${lang || "default"}`;
   const cached = germanOnly(getCached<Transcript>(cacheKey));
@@ -477,8 +481,8 @@ async function fetchTranscript(
       throw new Error(`Mỗi ngày chỉ tạo được ${WHISPER_PER_DAY} phụ đề bằng Whisper. Mai thử lại nhé.`);
     }
     const { blob, filename } = await audio();
-    // v2 lỗi thì transcribeAudio tự chạy v1 → lưu theo phiên bản thật đã dùng
-    const r = await transcribeAudio(blob, filename, 0, { version: want });
+    // v2 lỗi thì transcribeAudio tự chạy v1 → lưu theo phiên bản thật đã dùng. Audio lớn → nén / cắt đoạn (lib/audio-prep.ts)
+    const r = await transcribeLongAudio(blob, filename, { version: want });
     const { version } = r;
     let { segments } = r;
     // v2: Whisper đôi khi viết liền một mạch, ít dấu chấm → không cắt được câu. Thêm dấu câu bằng LLM
@@ -657,7 +661,7 @@ export async function transcribeAnyYouTubeAudio(
   );
   if (maxSeconds && duration && duration > maxSeconds) throw new VideoTooLongError(duration, maxSeconds);
   const { blob, filename } = await audio();
-  const r = await transcribeAudio(blob, filename, 0, { version: whisperVersion(), language: null });
+  const r = await transcribeLongAudio(blob, filename, { version: whisperVersion(), language: null });
   let { segments } = r;
   if (!skipPunctuate && punctuationEnabled() && lacksPunctuation(segments)) {
     segments = await addPunctuation(segments, "auto");
