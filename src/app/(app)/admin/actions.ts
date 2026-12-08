@@ -1,6 +1,7 @@
 "use server";
 
 import { channelListPath } from "@/lib/channel-back";
+import { fillChannelNow } from "@/lib/channels";
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { adminSetPassword, envAdminEmail, requireAdmin } from "@/lib/auth";
@@ -253,7 +254,10 @@ export async function saveLesson(_: FormState, formData: FormData): Promise<Form
   };
   const lesson = { title, slug, videoId, description, level, published, dictation, segments, podcast };
   if (id) updateLesson(id, lesson);
-  else createLesson(lesson);
+  else {
+    createLesson(lesson);
+    if (!podcast) await fillChannelNow(videoId); // kênh YouTube ngay lúc tạo (bài podcast đã có kênh từ RSS)
+  }
   prewarmPhrases(segments);
   redirect(channelBack(formData.get("back")) ?? "/admin/lessons");
 }

@@ -45,6 +45,15 @@ async function fill() {
   }
 }
 
+/**
+ * Lấy kênh của 1 video ngay lúc vừa tạo bài (nút "Thêm bài", tự đăng, form admin) — không thì bài mới nằm ở "Kênh khác"
+ * tới khi lượt điền nền (8 video mỗi lần mở trang danh sách) tới lượt nó. Lỗi mạng → bỏ qua, lượt điền nền làm sau.
+ */
+export async function fillChannelNow(videoId: string): Promise<void> {
+  const c = await fetchChannel(videoId).catch(() => null);
+  if (c) setVideoChannel(videoId, c.title, c.url);
+}
+
 /** Gọi lúc dựng danh sách bài: còn bài chưa biết kênh → lấy nền sau khi trả trang */
 export function fillLessonChannels() {
   if (!videosMissingChannel(1).length) return;

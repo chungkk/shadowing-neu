@@ -2,6 +2,7 @@ import "server-only";
 import { createLesson, type Level } from "./db";
 import { getSavedTranscript, getYouTubeTranscript } from "./youtube";
 import { prewarmPhrases } from "./phrases";
+import { fillChannelNow } from "./channels";
 
 /**
  * Tạo bài học từ 1 video YouTube — dùng chung cho nút "Thêm bài" (POST /api/v1/lessons) và bộ tự động đăng bài (lib/auto-post.ts).
@@ -33,5 +34,6 @@ export async function createLessonFromVideo(v: {
     segments,
   });
   prewarmPhrases(segments); // phân tích sẵn cụm từ → mở bài là có tô sáng ngay
+  await fillChannelNow(v.videoId); // có kênh ngay → thư viện xếp đúng nhóm kênh, không rơi vào "Kênh khác"
   return id;
 }
