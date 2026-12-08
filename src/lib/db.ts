@@ -573,17 +573,22 @@ const toSummary = (r: Row): LessonSummary => ({
   segmentCount: r.segment_count ?? 0,
 });
 
-// Cache danh sách bài của site trong RAM (invalidate ngay khi thêm / sửa / xoá / đổi trạng thái / cập nhật kênh)
-let publishedLessonsCache: LessonSummary[] | null = null;
-let allLessonsCache: LessonSummary[] | null = null;
+type LessonStats = { sentenceCount: number; dictSentenceCount: number; wordCount: number; duration: number };
+/**
+ * Cache danh sách bài của site trong RAM (invalidate ngay khi thêm / sửa / xoá / đổi trạng thái / cập nhật kênh).
+ * Để trên globalThis như kết nối DB: Next nạp module này thành nhiều bản (mỗi route / API một bản) — cache riêng từng bản
+ * thì API "Thêm bài" chỉ xoá cache của nó, trang /tieng-duc vẫn trả danh sách cũ tới lúc khởi động lại server.
+ */
+const lessonCaches = ((globalThis as unknown as { __lessonCaches?: { published: LessonSummary[] | null; all: LessonSummary[] | null; stats: Map<number, LessonStats> } })
+  .__lessonCaches ??= { published: null, all: null, stats: new Map() });
 
 function invalidateLessonsCache() {
-  publishedLessonsCache = null;
-  allLessonsCache = null;
+  lessonCaches.published = null;
+  lessonCaches.all = null;
 }
 
 export function listLessons({ includeDrafts = false } = {}): LessonSummary[] {
-  const cached = includeDrafts ? allLessonsCache : publishedLessonsCache;
+  const cached = includeDrafts ? lessonCaches.all : lessonCaches.published;
   if (cached) return cached.map((r) => ({ ...r }));
   const rows = conn()
     .prepare(
@@ -594,8 +599,8 @@ export function listLessons({ includeDrafts = false } = {}): LessonSummary[] {
     )
     .all() as Row[];
   const list = rows.map((r) => ({ ...toSummary(r), ...lessonStats(r.id) }));
-  if (includeDrafts) allLessonsCache = list;
-  else publishedLessonsCache = list;
+  if (includeDrafts) lessonCaches.all = list;
+  else lessonCaches.published = list;
   return list.map((r) => ({ ...r }));
 }
 
@@ -603,7 +608,7 @@ export function listLessons({ includeDrafts = false } = {}): LessonSummary[] {
  * Số câu của bài sau khi gộp dòng phụ đề thành câu (đúng số màn học hiện "Câu 3/52"), số từ để chép và thời lượng.
  * Tính 1 lần mỗi bài rồi giữ trong bộ nhớ; deploy lại (có thể đổi cách gộp) thì tự tính lại.
  */
-const statsCache = new Map<number, { sentenceCount: number; dictSentenceCount: number; wordCount: number; duration: number }>();
+const statsCache = lessonCaches.stats;
 function lessonStats(id: number) {
   let stats = statsCache.get(id);
   if (!stats) {

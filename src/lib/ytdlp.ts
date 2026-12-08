@@ -354,7 +354,8 @@ export function channelVideosUrl(input: string): string | null {
 
 // Danh sách video của kênh dùng lại 15 phút (mở lại trang kênh không phải gọi YouTube)
 const CHANNEL_TTL = 15 * 60_000;
-const channelCache = new Map<string, { data: ChannelListing; exp: number }>();
+// Trên globalThis: Next nạp module thành nhiều bản (trang / server action) — nút "Làm mới" phải xoá đúng cache trang đang đọc
+const channelCache = ((globalThis as unknown as { __ytChannelCache?: Map<string, { data: ChannelListing; exp: number }> }).__ytChannelCache ??= new Map());
 
 /** Bỏ danh sách đã lưu của kênh ở mọi mức `limit` (nút "Làm mới") */
 export function clearChannelCache(url: string) {
