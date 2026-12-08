@@ -699,6 +699,36 @@ export function deleteLesson(id: number) {
   conn().prepare("DELETE FROM lesson_unlocks WHERE lesson_id = ?").run(id); // ai đã trả điểm mở bài này được hoàn lại
 }
 
+/** Xoá hàng loạt nhiều bài học trong 1 transaction nguyên tử (kèm tiến độ, chính tả, thời gian học và lượt mở khoá) */
+export function deleteLessons(ids: number[]): number {
+  const clean = [...new Set(ids.filter((n) => Number.isInteger(n) && n > 0))];
+  if (!clean.length) return 0;
+  const db = conn();
+  const delLesson = db.prepare("DELETE FROM lessons WHERE id = ?");
+  const delProgress = db.prepare("DELETE FROM progress WHERE source = ?");
+  const delReps = db.prepare("DELETE FROM crazy_reps WHERE source = ?");
+  const delTime = db.prepare("DELETE FROM study_time WHERE source = ?");
+  const delUnlock = db.prepare("DELETE FROM lesson_unlocks WHERE lesson_id = ?");
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    for (const id of clean) {
+      const src = `/lesson/${id}`;
+      delLesson.run(id);
+      delProgress.run(src);
+      delReps.run(src);
+      delTime.run(src);
+      delUnlock.run(id);
+      statsCache.delete(id);
+    }
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+  invalidateLessonsCache();
+  return clean.length;
+}
+
 /** Video của các bài (của site) chưa biết kênh YouTube — bỏ bài podcast (kênh lấy từ RSS, không tra oEmbed được) */
 export function videosMissingChannel(limit: number): string[] {
   return (
@@ -1866,6 +1896,39 @@ export function lessonUnlockStats(): { pick: number; buy: number; legacy: number
 export function setLessonPublished(id: number, published: boolean) {
   conn().prepare("UPDATE lessons SET published = ? WHERE id = ?").run(published ? 1 : 0, id);
   invalidateLessonsCache();
+}
+
+/** Cập nhật nhanh trạng thái đăng / Dictation / trình độ cho 1 hoặc nhiều bài học trong 1 transaction */
+export function bulkPatchLessons(ids: number[], patch: { published?: boolean; dictation?: boolean; level?: Level }): number {
+  const clean = [...new Set(ids.filter((n) => Number.isInteger(n) && n > 0))];
+  if (!clean.length) return 0;
+  const sets: string[] = [];
+  const vals: (number | string)[] = [];
+  if (patch.published !== undefined) {
+    sets.push("published = ?");
+    vals.push(patch.published ? 1 : 0);
+  }
+  if (patch.dictation !== undefined) {
+    sets.push("dictation = ?");
+    vals.push(patch.dictation ? 1 : 0);
+  }
+  if (patch.level !== undefined && LEVELS.includes(patch.level)) {
+    sets.push("level = ?");
+    vals.push(patch.level);
+  }
+  if (!sets.length) return 0;
+  const db = conn();
+  const stmt = db.prepare(`UPDATE lessons SET ${sets.join(", ")} WHERE id = ?`);
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    for (const id of clean) stmt.run(...vals, id);
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+  invalidateLessonsCache();
+  return clean.length;
 }
 
 // ---- Bản dịch câu ----

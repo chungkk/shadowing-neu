@@ -5,7 +5,7 @@ import { fillChannelNow } from "@/lib/channels";
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { adminSetPassword, envAdminEmail, requireAdmin } from "@/lib/auth";
-import { createLesson, type PodcastSource, deleteFeedback, deleteLesson, getLesson, getUserById, LEVELS, listLessons, deleteSavedTranscripts, getCached, savedTranscriptKeys, setCached, setFeedbackStatus, setLessonPublished, setUserRole, updateLesson, bumpSessionVersion, emailTaken, resetQuiz, setUserEmailVerified, setVerifiedEmail, updateUserName, QUIZ_MODULES, type FeedbackStatus, type Level, type QuizModule, type Role } from "@/lib/db";
+import { bulkPatchLessons, createLesson, type PodcastSource, deleteFeedback, deleteLesson, deleteLessons, getLesson, getUserById, LEVELS, listLessons, deleteSavedTranscripts, getCached, savedTranscriptKeys, setCached, setFeedbackStatus, setLessonPublished, setUserRole, updateLesson, bumpSessionVersion, emailTaken, resetQuiz, setUserEmailVerified, setVerifiedEmail, updateUserName, QUIZ_MODULES, type FeedbackStatus, type Level, type QuizModule, type Role } from "@/lib/db";
 import { extractVideoId, getYouTubeTranscript, type Transcript } from "@/lib/youtube";
 import { keepWordTimings, parseSubtitleFile, toSrt, type Segment } from "@/lib/subtitles";
 import { prewarmPhrases } from "@/lib/phrases";
@@ -354,6 +354,24 @@ export async function removeFeedback(id: number) {
 export async function toggleLessonPublished(id: number, published: boolean) {
   await requireAdmin();
   setLessonPublished(id, published);
+  refresh();
+}
+
+export async function bulkDeleteLessons(ids: number[]) {
+  await requireAdmin();
+  if (!Array.isArray(ids) || !ids.length) return;
+  deleteLessons(ids.slice(0, 500));
+  refresh();
+}
+
+export async function bulkUpdateLessons(
+  ids: number[],
+  patch: { published?: boolean; dictation?: boolean; level?: Level },
+) {
+  await requireAdmin();
+  if (!Array.isArray(ids) || !ids.length) return;
+  if (patch.level !== undefined && !LEVELS.includes(patch.level)) return;
+  bulkPatchLessons(ids.slice(0, 500), patch);
   refresh();
 }
 
