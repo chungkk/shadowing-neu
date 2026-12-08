@@ -195,6 +195,10 @@ export function rateLimitWaitMs(retryAfterHeader: string | null | undefined, err
   return ((Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0)) * 60 + Number(m[3] ?? 0)) * 1000;
 }
 
+/** Key không dùng được (tổ chức bị khoá / key sai) — khác lỗi tạm thời: thử key khác, không đáng chờ */
+export const isKeyDisabled = (status: number, errorBody?: string) =>
+  status === 401 || (status === 400 && !!errorBody && /organization has been restricted|invalid api key/i.test(errorBody));
+
 /** Hạn mức ngày của Cloudflare (10.000 Neurons) đặt lại lúc 00:00 UTC */
 export const isCloudflareDailyExhausted = (errorBody?: string) => !!errorBody && /10,?000\s*neurons|daily free allocation|\b(3036|4006)\b/i.test(errorBody);
 const nextUtcMidnight = (now: number) => {
@@ -242,6 +246,9 @@ export function markProviderFailure(
       return;
     }
     cooldownUntil.set(modelCooldownId(p), now + 25_000);
+  } else if (isKeyDisabled(status, errorBody)) {
+    // Groq: tổ chức của key bị khoá ("Organization has been restricted", HTTP 400) → bỏ qua key đó 6 giờ
+    cooldownUntil.set(keyCooldownId(p), now + 6 * 60 * 60_000);
   } else if (status === 503 || status === 529) {
     // 503/529 là quá tải ở cấp model của nhà cung cấp (không phụ thuộc key) → tạm bỏ qua model này 60s trên mọi key
     cooldownUntil.set(vendorModelCooldownId(p), now + 60_000);

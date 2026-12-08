@@ -1,5 +1,5 @@
 import "server-only";
-import { hasAnyWhisperProvider, isCloudflareDailyExhausted, markProviderFailure, nextWhisperProviders, rateLimitWaitMs, type WhisperProvider } from "./ai-providers";
+import { hasAnyWhisperProvider, isCloudflareDailyExhausted, isKeyDisabled, markProviderFailure, nextWhisperProviders, rateLimitWaitMs, type WhisperProvider } from "./ai-providers";
 import type { Segment, Word } from "./subtitles";
 
 /**
@@ -118,7 +118,7 @@ export async function transcribeAudio(
         lastErr = e instanceof Error ? e : new Error(String(e));
         if (e instanceof WhisperRateLimitError) {
           if (e.waitMs !== null) shortestWait = Math.min(shortestWait, e.waitMs);
-        } else onlyRateLimits = false;
+        } else if (!(e instanceof WhisperKeyError)) onlyRateLimits = false; // key bị khoá / sai: bỏ qua, không cản việc chờ hạn mức
         if (idx < providers.length - 1) {
           console.error(`[whisper] ${p.name} lỗi, chuyển sang dự phòng:`, lastErr.message);
         }
@@ -150,9 +150,13 @@ class WhisperRateLimitError extends Error {
   }
 }
 
+/** Key không dùng được (tổ chức bị khoá, key sai) — các key khác vẫn có thể chỉ đang hết hạn mức tạm thời */
+class WhisperKeyError extends Error {}
+
 /** Lỗi HTTP của Whisper: 429 → WhisperRateLimitError (để vòng ngoài biết chờ rồi thử lại), khác → Error */
 function whisperHttpError(p: WhisperProvider, status: number, retryAfter: string | null, detail: string): Error {
   const message = `Lỗi API nhận dạng giọng nói (${p.name} ${status}): ${detail}`;
+  if (isKeyDisabled(status, detail)) return new WhisperKeyError(message);
   if (status !== 429) return new Error(message);
   return new WhisperRateLimitError(message, isCloudflareDailyExhausted(detail) ? null : rateLimitWaitMs(retryAfter, detail));
 }
