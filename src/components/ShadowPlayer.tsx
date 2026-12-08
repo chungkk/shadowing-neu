@@ -7,7 +7,6 @@ import {
   CircleCheck,
   ChevronLeft,
   ChevronRight,
-  CirclePause,
   ExternalLink,
   Eye,
   EyeOff,
@@ -130,42 +129,6 @@ type Progress = {
   dictAt?: number;
 };
 type VocabItem = { id: number; word: string; meaning: string; context: string };
-
-/** Nút bật/tắt: nhãn cố định + công tắc gạt (điện thoại: bỏ công tắc cho gọn, bật thì viền xanh) */
-function Toggle({
-  on,
-  onToggle,
-  icon: Icon,
-  label,
-  title,
-}: {
-  on: boolean;
-  onToggle: () => void;
-  icon: typeof Star;
-  label: ReactNode;
-  title?: string;
-}) {
-  return (
-    <button
-      role="switch"
-      aria-checked={on}
-      className={`chip ${on ? "chip-on" : ""}`}
-      onClick={onToggle}
-      title={title}
-    >
-      <Icon className={`size-4 ${on ? "text-current" : "text-muted"}`} />
-      {label}
-      <span
-        aria-hidden
-        className={`relative ml-0.5 h-5 w-9 shrink-0 rounded-full transition-colors duration-200 motion-reduce:transition-none max-sm:hidden ${on ? "bg-accent" : "bg-line-strong/40"}`}
-      >
-        <span
-          className={`absolute top-0.5 left-0.5 size-4 rounded-full bg-card transition-transform duration-200 ease-spring motion-reduce:transition-none ${on ? "translate-x-4" : ""}`}
-        />
-      </span>
-    </button>
-  );
-}
 
 /** Nút bật/tắt gọn nằm trong 1 nhóm `.tabs` (thanh tuỳ chọn hiển thị ở đầu bài): bật → nền xanh nhạt */
 function ViewToggle({
@@ -1578,8 +1541,6 @@ export default function ShadowPlayer({
   // Mỗi bước chỉ 1 nút tô màu: nghe → "Phát" xanh · nói → "Ghi âm" hồng · so sánh → "Câu tiếp theo" xanh
   const recordVariant = isRecording ? "recording" : hasRec ? undefined : step === "speak" ? "record" : "soft";
   const playVariant = !dictation && step === "listen" ? "primary" : "soft";
-  // Chế độ Shadow = dừng sau mỗi câu + nghỉ để nói (không tự ghi âm — ghi âm chỉ khi bấm nút)
-  const shadowOn = settings.mode === "segment" && settings.gapFactor > 0;
   // Đang ở câu cuối (của cả bài, không lọc ⭐) và đã nghe câu đó → hiện thẻ "Xong bài"
   const atEnd = !dictation && !starredOnly && segments.length > 0 && idx === segments.length - 1 && seen.has(idx) && !playing && !gap;
   // "Xong bài" khi đã nói theo ≥ một nửa số câu — shadowing là nói, không chỉ nghe
@@ -1587,8 +1548,6 @@ export default function ShadowPlayer({
   const spokenNeed = Math.ceil(segments.length / 2);
   const lessonDone = atEnd && spokenCount >= spokenNeed;
   const lessonAlmost = atEnd && !lessonDone;
-  const toggleShadow = () =>
-    update(shadowOn ? { gapFactor: 0 } : { mode: "segment", gapFactor: 1.2 });
 
   // Tuỳ chọn hiển thị gom vào 1 nhóm. Ẩn chữ / Câu đánh dấu chỉ có ở Shadowing (Chính tả không hiện thay vì để nút mờ)
   // Từng nút dùng ở 2 chỗ: header mỗi cột (chỉ icon, màn ≥ md) và nhóm đầy đủ có chữ (điện thoại)
@@ -1817,20 +1776,6 @@ export default function ShadowPlayer({
           <Button size="lg" className="flex-1" title={dictation ? "Nghe lại câu (Shift+Space)" : "Nghe lại câu"} onClick={() => go(idx)}>
             <RotateCcw className="size-5" /> Nghe lại
           </Button>
-          {/* Điện thoại (Shadowing): công tắc Shadow nằm đây — cột câu hiện tại ẩn, transcript thay chỗ */}
-          {!dictationRequested && (
-            <Button
-              size="lg"
-              role="switch"
-              aria-checked={shadowOn}
-              variant={shadowOn ? "soft" : undefined}
-              className="shrink-0 md:hidden"
-              title={shadowOn ? "Chế độ Shadow đang bật: dừng sau mỗi câu, nghỉ để bạn nói lại — bấm để tắt" : "Bật chế độ Shadow: dừng sau mỗi câu, nghỉ để bạn nói lại"}
-              onClick={toggleShadow}
-            >
-              <CirclePause className="size-5" /> Shadow
-            </Button>
-          )}
           {/* ⚙ — điện thoại để cạnh nút Nghe lại; màn ≥ md nằm ở header cột Video */}
           {!dictation && (
             <Button
@@ -1939,24 +1884,8 @@ export default function ShadowPlayer({
             </h2>
           )}
           <div className="flex items-center gap-2 sm:gap-3">
-            {dictation ? (
-              <Segmented small options={DICT_LEVELS} value={settings.dictLevel} onChange={(l) => update({ dictLevel: l })} label="Mức chính tả" />
-            ) : (
-              !dictationRequested && (
-              // 1 công tắc cho cả vòng shadow; tinh chỉnh (lặp, thời gian nghỉ, phát liên tục) nằm trong ⚙
-              <Toggle
-                on={shadowOn}
-                onToggle={toggleShadow}
-                icon={CirclePause}
-                label="Chế độ Shadow"
-                title={
-                  shadowOn
-                    ? "Đang bật: dừng sau mỗi câu, nghỉ để bạn nói lại — bấm để tắt"
-                    : "Bật: dừng sau mỗi câu, nghỉ để bạn nói lại"
-                }
-              />
-              )
-            )}
+            {/* Nghỉ để nói / lặp câu / phát liên tục: chỉnh trong ⚙ (bỏ công tắc "Chế độ Shadow") */}
+            {dictation && <Segmented small options={DICT_LEVELS} value={settings.dictLevel} onChange={(l) => update({ dictLevel: l })} label="Mức chính tả" />}
             {!dictationRequested && current && settings.hideText && revealButton(idx)}
             {current && loggedIn && (dictation ? dictPick.length > 0 : !dictationRequested && !curHidden) && starButton(current.text, "size-[18px]")}
           </div>
