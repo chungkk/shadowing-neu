@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
+import { channelBack } from "@/lib/channel-back";
 import { getLesson } from "@/lib/db";
 import { lessonPath } from "@/lib/slug";
 import { toSrt } from "@/lib/subtitles";
@@ -10,17 +11,18 @@ import AdminPageHeader from "../_components/AdminPageHeader";
 import { FormSkeleton } from "@/components/Skeleton";
 import { ButtonLink } from "@/components/ui/Button";
 
-async function Edit({ params }: PageProps<"/admin/[id]">) {
+async function Edit({ params, searchParams }: PageProps<"/admin/[id]">) {
   await requireAdmin();
   const lesson = getLesson(Number((await params).id));
   if (!lesson) notFound();
+  const backHref = channelBack((await searchParams).back);
 
   return (
     <>
       <AdminPageHeader
         crumbs={[
           { label: "Nội dung học tập" },
-          { label: "Bài học Tiếng Đức", href: "/admin/lessons" },
+          { label: "Bài học Tiếng Đức", href: backHref ?? "/admin/lessons" },
           { label: `#${lesson.id}` },
         ]}
         title="Sửa bài học"
@@ -30,13 +32,14 @@ async function Edit({ params }: PageProps<"/admin/[id]">) {
             <ButtonLink href={lessonPath(lesson.slug)} variant="ghost" size="sm">
               <ExternalLink className="size-4" aria-hidden /> Xem bài học
             </ButtonLink>
-            <ButtonLink href="/admin/lessons" size="sm">
+            <ButtonLink href={backHref ?? "/admin/lessons"} size="sm">
               <ArrowLeft className="size-4" aria-hidden /> Danh sách
             </ButtonLink>
           </>
         }
       />
       <LessonForm
+        backTo={backHref}
         initial={{
           id: lesson.id,
           url: lesson.audioUrl ? lesson.feedUrl || lesson.audioUrl : `https://www.youtube.com/watch?v=${lesson.videoId}`,

@@ -639,7 +639,7 @@ export function getLessonBySlug(slug: string): Lesson | null {
   return r ? getLesson(r.id) : null;
 }
 
-/** slug: admin tự đặt (chuẩn hoá lại + tránh trùng); bỏ trống → tạo bài mới thì lấy từ tiêu đề, sửa bài thì giữ slug cũ */
+/** slug: admin tự đặt (chuẩn hoá lại + tránh trùng); undefined → giữ slug cũ (API PATCH), "" → tự tạo từ tiêu đề */
 export type PodcastSource = {
   audioUrl: string;
   coverUrl: string | null;
@@ -679,7 +679,7 @@ export function updateLesson(id: number, l: LessonInput) {
     `UPDATE lessons SET channel_title = CASE WHEN video_id = ? THEN channel_title END, channel_url = CASE WHEN video_id = ? THEN channel_url END,
        title = ?, video_id = ?, description = ?, level = ?, segments = ?, published = ?, dictation = ? WHERE id = ?`,
   ).run(l.videoId, l.videoId, l.title, l.videoId, l.description, l.level, JSON.stringify(l.segments), l.published ? 1 : 0, l.dictation ? 1 : 0, id);
-  if (l.slug) db.prepare("UPDATE lessons SET slug = ? WHERE id = ?").run(uniqueSlug(db, l.slug, id), id);
+  if (l.slug !== undefined) db.prepare("UPDATE lessons SET slug = ? WHERE id = ?").run(uniqueSlug(db, l.slug || l.title, id), id);
   // podcast: undefined = giữ nguyên (API sửa bài không đụng tới nguồn) · null = bài YouTube · có giá trị = ghi nguồn podcast + kênh từ RSS
   if (l.podcast !== undefined) {
     db.prepare("UPDATE lessons SET audio_url = ?, cover_url = ?, source_url = ?, feed_url = ?, episode_guid = ? WHERE id = ?").run(...podcastCols(l.podcast), id);
@@ -839,6 +839,43 @@ const toChannel = (r: ChannelRow): YtChannel => ({
 
 export function listChannels(): YtChannel[] {
   return (conn().prepare("SELECT * FROM yt_channels ORDER BY title COLLATE NOCASE").all() as ChannelRow[]).map(toChannel);
+}
+
+/** Tra ảnh đại diện kênh đã lưu (YouTube & Podcast) cho bài học: khớp feedUrl → @handle → channelId (UC…) → siteUrl → tên kênh */
+export function channelAvatarLookup(channels: YtChannel[] = listChannels()) {
+  const byFeed = new Map<string, string>();
+  const byHandle = new Map<string, string>();
+  const byId = new Map<string, string>();
+  const bySite = new Map<string, string>();
+  const byTitle = new Map<string, string>();
+  const normUrl = (u: string) => u.trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "").toLowerCase();
+  for (const c of channels) {
+    if (!c.avatar) continue;
+    if (c.feedUrl) byFeed.set(normUrl(c.feedUrl), c.avatar);
+    if (c.handle) byHandle.set(c.handle.trim().toLowerCase(), c.avatar);
+    if (c.channelId) byId.set(c.channelId.trim().toLowerCase(), c.avatar);
+    if (c.siteUrl) bySite.set(normUrl(c.siteUrl), c.avatar);
+    if (c.title) byTitle.set(c.title.trim().toLowerCase(), c.avatar);
+  }
+  return (l: { feedUrl?: string | null; channelUrl?: string | null; channel?: string | null }): string | null => {
+    if (l.feedUrl) {
+      const hit = byFeed.get(normUrl(l.feedUrl));
+      if (hit) return hit;
+    }
+    if (l.channelUrl) {
+      const handle = l.channelUrl.match(/\/(@[^/?#]+)/)?.[1]?.toLowerCase();
+      if (handle && byHandle.has(handle)) return byHandle.get(handle)!;
+      const uc = l.channelUrl.match(/\/channel\/(UC[\w-]+)/i)?.[1]?.toLowerCase();
+      if (uc && byId.has(uc)) return byId.get(uc)!;
+      const site = bySite.get(normUrl(l.channelUrl));
+      if (site) return site;
+    }
+    if (l.channel) {
+      const t = byTitle.get(l.channel.trim().toLowerCase());
+      if (t) return t;
+    }
+    return null;
+  };
 }
 
 export function getChannel(id: number): YtChannel | null {
@@ -2899,28 +2936,6 @@ export function adminActivityDays(days = 30, now = Date.now()): AdminActivityDay
     const lid = lidMap.get(day) ?? 0;
     return { day, deutsch, laixe, lid, total: deutsch + laixe + lid };
   });
-}
-
-export type AdminOwnLessonRow = LessonSummary & { ownerName: string; ownerEmail: string };
-
-/** Danh sách bài riêng do học viên tự tạo (owner_id IS NOT NULL) */
-export function adminListOwnLessons(limit = 100): AdminOwnLessonRow[] {
-  const rows = conn()
-    .prepare(
-      `SELECT l.id, l.title, l.slug, l.video_id, l.description, l.level, l.published, l.dictation, l.owner_id,
-              l.channel_title, l.channel_url, l.audio_url, l.cover_url, l.source_url, l.feed_url, l.episode_guid, l.created_at, json_array_length(l.segments) AS segment_count,
-              u.name AS owner_name, u.email AS owner_email
-       FROM lessons l LEFT JOIN users u ON u.id = l.owner_id
-       WHERE l.owner_id IS NOT NULL
-       ORDER BY l.created_at DESC, l.id DESC LIMIT ?`,
-    )
-    .all(limit) as (Row & { owner_name: string | null; owner_email: string | null })[];
-  return rows.map((r) => ({
-    ...toSummary(r),
-    ...lessonStats(r.id),
-    ownerName: r.owner_name ?? `User #${r.owner_id}`,
-    ownerEmail: r.owner_email ?? "",
-  }));
 }
 
 export type AdminQuizModuleStats = {

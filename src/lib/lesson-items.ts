@@ -1,7 +1,7 @@
 import "server-only";
 import { lessonsFor } from "./access";
 import type { User } from "./auth";
-import { listChannels, listProgress, type LessonSummary } from "./db";
+import { channelAvatarLookup, listProgress, type LessonSummary } from "./db";
 import { calcDictationPercent, hasStartedDictation } from "./lesson-lock";
 import { lessonDictTotal, percent } from "./progress";
 
@@ -12,7 +12,7 @@ export function lessonGridItems(user: User | null, filter?: (l: LessonSummary) =
   const now = Date.now();
   const admin = user?.role === "admin";
   const progress = new Map(user ? listProgress(user.id).map((p) => [p.source, p]) : []);
-  const avatars = new Map(listChannels().flatMap((c) => (c.handle && c.avatar ? [[c.handle.toLowerCase(), c.avatar] as const] : [])));
+  const findAvatar = channelAvatarLookup();
   const lessons = lessonsFor(admin ? null : (user?.id ?? null));
   return (filter ? lessons.filter(filter) : lessons)
     .map((l) => {
@@ -38,7 +38,7 @@ export function lessonGridItems(user: User | null, filter?: (l: LessonSummary) =
         isNew: now - +new Date(l.createdAt.replace(" ", "T") + "Z") < NEW_MS,
         channel: l.channel,
         channelUrl: l.channelUrl || null,
-        channelAvatar: avatars.get(l.channelUrl?.match(/\/(@[^/?#]+)/)?.[1]?.toLowerCase() ?? "") ?? null,
+        channelAvatar: findAvatar(l),
       };
     });
 }

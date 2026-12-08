@@ -1,5 +1,5 @@
 import { getCurrentUser } from "@/lib/auth";
-import { getChannel, LEVELS, listChannels, listLessons, type Level } from "@/lib/db";
+import { channelAvatarLookup, getChannel, LEVELS, listLessons, type Level } from "@/lib/db";
 import { extractVideoId } from "@/lib/youtube";
 import { apiAdmin, body, fail, str } from "@/lib/api";
 import { createLessonFromVideo } from "@/lib/lesson-from-video";
@@ -19,12 +19,12 @@ export async function GET(req: Request) {
   const withPodcast = new URL(req.url).searchParams.get("podcast") === "1";
   const user = await getCurrentUser();
   fillLessonChannels();
-  const avatars = new Map(listChannels().flatMap((c) => (c.handle && c.avatar ? [[c.handle.toLowerCase(), c.avatar] as const] : [])));
+  const findAvatar = channelAvatarLookup();
   const lessons = user?.role === "admin" ? listLessons({ includeDrafts: true }) : lessonsFor(user?.id ?? null).map((l) => ({ ...l, published: true }));
   return Response.json({
     lessons: lessons.filter((l) => withPodcast || !isPodcastId(l.videoId)).map((l) => ({
       ...l,
-      channelAvatar: avatars.get(l.channelUrl?.match(/\/(@[^/?#]+)/)?.[1]?.toLowerCase() ?? "") ?? null,
+      channelAvatar: findAvatar(l),
       access: "open",
     })),
     lock: lockInfo(user),

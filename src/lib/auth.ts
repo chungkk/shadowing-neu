@@ -292,8 +292,8 @@ export async function requireUser(next = "/"): Promise<User> {
 }
 
 /** Dùng ở đầu mọi trang / server action của admin */
-export async function requireAdmin(): Promise<User> {
-  const user = await requireUser("/admin");
+export async function requireAdmin(next = "/admin"): Promise<User> {
+  const user = await requireUser(next);
   if (user.role !== "admin") redirect("/");
   return user;
 }

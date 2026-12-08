@@ -56,7 +56,7 @@ async function AccessContent() {
         <KpiCard tone="gem" label="Tổng Exp cơ bản thư viện" value={earnable} sub={`Từ ${fmt(dictLessons)} bài bật Dictation`} icon={<Coins className="size-4" aria-hidden />} />
         <KpiCard tone="de" label="Học viên có hạng" value={board.players} sub="Có điểm chính tả > 0" icon={<Users className="size-4" aria-hidden />} href="/leaderboard" />
         <KpiCard tone="ink" label="Dẫn đầu hiện tại" value={board.top[0]?.total ?? 0} sub={board.top[0] ? board.top[0].name : "Chưa có ai"} icon={<Trophy className="size-4" aria-hidden />} href="/leaderboard" />
-        <KpiCard tone="laixe" label="Bài riêng tự tạo" value={stats.own} sub="Không tính điểm xếp hạng" icon={<Sparkles className="size-4" aria-hidden />} href="/admin/lessons?tab=own" />
+        <KpiCard tone="laixe" label="Bài riêng tự tạo" value={stats.own} sub="Không tính điểm xếp hạng" icon={<Sparkles className="size-4" aria-hidden />} />
       </div>
 
       <SectionCard

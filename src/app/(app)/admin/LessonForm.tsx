@@ -277,7 +277,7 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
           </div>
           <span className="field-hint">
             {initial?.id
-              ? "Đổi đường dẫn thì link cũ (đã chia sẻ / Google đã lưu) sẽ không mở được — chỉ đổi khi thật cần."
+              ? "Để trống sẽ tạo lại từ tiêu đề. Đổi đường dẫn thì link cũ (đã chia sẻ / Google đã lưu) sẽ không mở được — chỉ đổi khi thật cần."
               : "Để trống sẽ tự tạo từ tiêu đề (bỏ dấu, nối bằng dấu gạch)."}
           </span>
         </label>

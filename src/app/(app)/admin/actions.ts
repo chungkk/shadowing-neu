@@ -5,7 +5,7 @@ import { fillChannelNow } from "@/lib/channels";
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { adminSetPassword, envAdminEmail, requireAdmin } from "@/lib/auth";
-import { createLesson, type PodcastSource, deleteFeedback, deleteLesson, getLesson, getUserById, LEVELS, deleteSavedTranscripts, getCached, savedTranscriptKeys, setCached, setFeedbackStatus, setLessonPublished, setUserRole, updateLesson, bumpSessionVersion, emailTaken, resetQuiz, setUserEmailVerified, setVerifiedEmail, updateUserName, QUIZ_MODULES, type FeedbackStatus, type Level, type QuizModule, type Role } from "@/lib/db";
+import { createLesson, type PodcastSource, deleteFeedback, deleteLesson, getLesson, getUserById, LEVELS, listLessons, deleteSavedTranscripts, getCached, savedTranscriptKeys, setCached, setFeedbackStatus, setLessonPublished, setUserRole, updateLesson, bumpSessionVersion, emailTaken, resetQuiz, setUserEmailVerified, setVerifiedEmail, updateUserName, QUIZ_MODULES, type FeedbackStatus, type Level, type QuizModule, type Role } from "@/lib/db";
 import { extractVideoId, getYouTubeTranscript, type Transcript } from "@/lib/youtube";
 import { keepWordTimings, parseSubtitleFile, toSrt, type Segment } from "@/lib/subtitles";
 import { prewarmPhrases } from "@/lib/phrases";
@@ -215,6 +215,8 @@ export async function saveLesson(_: FormState, formData: FormData): Promise<Form
   const videoId = podcastRef ? podcastVideoId({ guid: podcastRef.guid, audioUrl: podcastRef.audioUrl }) : extractVideoId(url);
   if (!videoId) return { error: "Link YouTube không hợp lệ — dán link YouTube, hoặc link podcast rồi bấm “Tải podcast” để chọn tập." };
   if (!LEVELS.includes(level)) return { error: "Cấp độ không hợp lệ" };
+  const dup = listLessons({ includeDrafts: true }).find((l) => l.videoId === videoId && l.id !== id);
+  if (dup) return { error: `${podcastRef ? "Tập podcast" : "Video"} này đã có bài “${dup.title}” (#${dup.id}).` };
 
   // Dòng không sửa → giữ bản gốc có thời gian từng từ (ưu tiên track admin vừa chọn, bài đang sửa, rồi mọi bản đã cache của video — gồm cả Whisper v2 & Original + Whisper)
   const cached = savedTranscriptKeys(videoId)
