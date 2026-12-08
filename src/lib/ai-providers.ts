@@ -282,19 +282,24 @@ export function demoteCoolingDown(list: LlmProvider[], now = Date.now()): LlmPro
 
 // ---- Bộ đếm luân phiên đều giữa các nhà cung cấp miễn phí (tách riêng theo nhóm tác vụ) ----
 
-let rrTranslate = 0;
-let rrChatJson = 0;
-let rrDub = 0;
-let rrPunctuate = 0;
-let rrWhisper = 0;
+// Trên globalThis như cooldown: mỗi route / API một bản module thì bộ đếm riêng nào cũng bắt đầu từ 0 → key / nhà cung cấp đầu
+// danh sách bị dùng nhiều hơn hẳn. Dùng chung 1 bộ đếm → xoay vòng đều trên cả app.
+type RrCounters = { translate: number; chatJson: number; dub: number; punctuate: number; whisper: number };
+const rr = ((globalThis as unknown as { __aiRoundRobin?: RrCounters }).__aiRoundRobin ??= {
+  translate: 0,
+  chatJson: 0,
+  dub: 0,
+  punctuate: 0,
+  whisper: 0,
+});
 
 export function resetProviderStateForTests(): void {
   cooldownUntil.clear();
-  rrTranslate = 0;
-  rrChatJson = 0;
-  rrDub = 0;
-  rrPunctuate = 0;
-  rrWhisper = 0;
+  rr.translate = 0;
+  rr.chatJson = 0;
+  rr.dub = 0;
+  rr.punctuate = 0;
+  rr.whisper = 0;
 }
 
 function rotateItems<T>(items: T[], step: number): T[] {
@@ -452,7 +457,7 @@ export function describeActiveTranslateProviders(env: EnvLike = process.env): st
  * - OpenAI (nếu có) ở cuối cùng.
  */
 export function nextTranslateProviders(env: EnvLike = process.env, now = Date.now()): LlmProvider[] {
-  const seq = rrTranslate++;
+  const seq = rr.translate++;
   const preferVendor = env.TRANSLATE_PREFER?.toLowerCase();
   const groq = groqTranslateConfig(env);
   const gemini = geminiConfig(env);
@@ -519,7 +524,7 @@ export function nextChatJsonProviders(
   env: EnvLike = process.env,
   now = Date.now(),
 ): LlmProvider[] {
-  const seq = rrChatJson++;
+  const seq = rr.chatJson++;
   const preferVendor = env.TRANSLATE_PREFER?.toLowerCase();
   const groq = groqTranslateConfig(env);
   const gemini = geminiConfig(env);
@@ -589,7 +594,7 @@ export function nextChatJsonProviders(
  * → tầng dự phòng miễn phí (Gemini Flash-Lite ↔ Cloudflare Gemma 4) → OpenAI.
  */
 export function nextDubProviders(env: EnvLike = process.env, now = Date.now()): LlmProvider[] {
-  const seq = rrDub++;
+  const seq = rr.dub++;
   const dubPrefer = (env.DUB_TRANSLATE_PREFER ?? env.TRANSLATE_PREFER)?.toLowerCase();
   const groq = groqTranslateConfig(env);
   const gemini = geminiConfig(env);
@@ -662,7 +667,7 @@ export function hasAnyPunctuateProvider(env: EnvLike = process.env): boolean {
 /** Danh sách nhà cung cấp cho 1 khúc thêm dấu câu (`punctuate.ts`): luân phiên đều Groq ↔ Gemini ↔ Cloudflare. */
 export function nextPunctuateProviders(env: EnvLike = process.env, now = Date.now()): LlmProvider[] {
   if (env.PUNCTUATE_MODEL === "off") return [];
-  const seq = rrPunctuate++;
+  const seq = rr.punctuate++;
   const preferVendor = (env.PUNCTUATE_PREFER ?? env.TRANSLATE_PREFER)?.toLowerCase();
   const groq = groqPunctuateConfig(env);
   const gemini = env.GEMINI_PUNCTUATE_MODEL === "off" ? null : geminiConfig(env);
@@ -863,7 +868,7 @@ export function whisperSafeMaxBytes(defaultMax: number, env: EnvLike = process.e
 }
 
 export function nextWhisperProviders(env: EnvLike = process.env, now = Date.now()): WhisperProvider[] {
-  const seq = rrWhisper++;
+  const seq = rr.whisper++;
   const candidates = buildWhisperCandidates(env, seq);
   const healthy: WhisperProvider[] = [];
   const cooling: WhisperProvider[] = [];
