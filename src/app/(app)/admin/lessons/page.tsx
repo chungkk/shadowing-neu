@@ -13,8 +13,8 @@ import LessonsManager, {
   type Filter,
   type InitialLessonsQuery,
   type MediaFilter,
+  type PageSize,
   type SortMode,
-  type ViewMode,
 } from "./LessonsManager";
 
 const fmt = (n: number) => n.toLocaleString("vi-VN");
@@ -23,6 +23,7 @@ const NO_CHANNEL = "Chưa rõ kênh";
 const VALID_FILTERS = new Set<Filter>(["all", "published", "draft", "no_dict"]);
 const VALID_MEDIA = new Set<MediaFilter>(["all", "video", "podcast"]);
 const VALID_SORTS = new Set<SortMode>(["newest", "oldest", "title", "level", "sentences", "duration"]);
+const VALID_PER = new Set<PageSize>([20, 50, 100]);
 
 async function LessonsContent({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;
@@ -30,16 +31,22 @@ async function LessonsContent({ searchParams }: { searchParams: Promise<Record<s
   const f: Filter = typeof sp.f === "string" && VALID_FILTERS.has(sp.f as Filter) ? (sp.f as Filter) : "all";
   const lv = typeof sp.lv === "string" && (LEVELS as readonly string[]).includes(sp.lv) ? (sp.lv as Level) : null;
   const media: MediaFilter = typeof sp.media === "string" && VALID_MEDIA.has(sp.media as MediaFilter) ? (sp.media as MediaFilter) : "all";
-  const view: ViewMode = sp.view === "table" ? "table" : "channel";
+  const ch = typeof sp.ch === "string" && sp.ch.trim() ? sp.ch.trim() : null;
   const sort: SortMode = typeof sp.sort === "string" && VALID_SORTS.has(sp.sort as SortMode) ? (sp.sort as SortMode) : "newest";
+  const rawPage = typeof sp.page === "string" ? Number.parseInt(sp.page, 10) : 1;
+  const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
+  const rawPer = typeof sp.per === "string" ? Number.parseInt(sp.per, 10) : 20;
+  const per: PageSize = VALID_PER.has(rawPer as PageSize) ? (rawPer as PageSize) : 20;
 
   const p = new URLSearchParams();
   if (q) p.set("q", q);
   if (f !== "all") p.set("f", f);
   if (lv) p.set("lv", lv);
   if (media !== "all") p.set("media", media);
-  if (view !== "channel") p.set("view", view);
+  if (ch) p.set("ch", ch);
   if (sort !== "newest") p.set("sort", sort);
+  if (page > 1) p.set("page", String(page));
+  if (per !== 20) p.set("per", String(per));
   const initialHref = p.toString() ? `/admin/lessons?${p.toString()}` : "/admin/lessons";
 
   await requireAdmin(initialHref);
@@ -81,7 +88,7 @@ async function LessonsContent({ searchParams }: { searchParams: Promise<Record<s
     createdAt: l.createdAt,
   }));
 
-  const initialQuery: InitialLessonsQuery = { q, f, lv, media, view, sort };
+  const initialQuery: InitialLessonsQuery = { q, f, lv, media, ch, sort, page, per };
 
   return (
     <>
