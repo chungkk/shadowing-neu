@@ -1,5 +1,6 @@
 "use server";
 
+import { channelListPath } from "@/lib/channel-back";
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { adminSetPassword, envAdminEmail, requireAdmin } from "@/lib/auth";
@@ -409,7 +410,7 @@ export async function addChannel(_: FormState, formData: FormData): Promise<Form
     } catch (e) {
       return { error: `Không đọc được podcast: ${(e as Error).message}` };
     }
-    redirect(`/admin/channels/${podId}`);
+    redirect(`/admin/podcasts/${podId}`);
   }
   let id: number;
   try {
@@ -472,7 +473,8 @@ export async function checkAutoPostNow(id: number) {
 
 export async function removeChannel(id: number, back = false) {
   await requireAdmin();
+  const kind = getChannel(id)?.kind;
   deleteChannel(id);
-  if (back) redirect("/admin/channels");
+  if (back) redirect(channelListPath(kind));
   refresh();
 }

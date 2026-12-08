@@ -10,6 +10,7 @@ import {
   ChristmasCarIcon as Car,
   ChristmasCatalogIcon as BookOpenCheck,
   ChristmasChannelIcon as Tv,
+  ChristmasHeadphonesIcon as Headphones,
   ChristmasChatIcon as MessageSquare,
   ChristmasLockIcon as Lock,
   ChristmasUsersIcon as Users,
@@ -260,7 +261,8 @@ async function Overview() {
           <div className="grid grid-cols-1 gap-2">
             {[
               { href: "/admin/new", label: "Tạo bài học YouTube mới", sub: "Dán link & lấy phụ đề tự động", icon: Plus },
-              { href: "/admin/channels", label: "Duyệt video từ Kênh", sub: `${fmt(stats.lessons.channels)} kênh đã lưu`, icon: Tv },
+              { href: "/admin/channels", label: "Duyệt video từ Kênh YouTube", sub: "Video mới nhất · thêm bài 1 chạm", icon: Tv },
+              { href: "/admin/podcasts", label: "Thêm bài từ Podcast", sub: "Apple Podcasts / RSS · Whisper tạo phụ đề", icon: Headphones },
               { href: "/admin/access", label: "Exp & Xếp hạng", sub: "Mọi bài đều mở · tích điểm xếp hạng", icon: Lock },
               { href: "/admin/catalog", label: "Kho nội dung chuẩn", sub: "Lái xe · LiD · Từ vựng", icon: BookOpenCheck },
             ].map((q) => (

@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, CircleCheck, ExternalLink, FileText, Headphones, RefreshCw, Tv } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { getChannel, LEVELS, lessonsByVideoIds, recentAutoPosts, saveChannel, type AutoPostStatus, type YtChannel } from "@/lib/db";
@@ -16,6 +16,7 @@ import DeleteButton from "../../DeleteButton";
 import AdminPageHeader from "../../_components/AdminPageHeader";
 import { LessonGridSkeleton } from "@/components/Skeleton";
 import { ButtonLink, buttonVariants } from "@/components/ui/Button";
+import { channelListPath, channelPath } from "@/lib/channel-back";
 
 const PAGE = 30;
 const MAX = 300;
@@ -133,7 +134,7 @@ async function Episodes({ channel, limit, filter }: { channel: YtChannel; limit:
   const all = [...feed.episodes].sort((a, b) => (b.pubDate ?? 0) - (a.pubDate ?? 0));
   const episodes = all.slice(0, limit).map((e) => ({ ...e, id: podcastVideoId(e) }));
   const lessons = lessonsByVideoIds(episodes.map((e) => e.id));
-  const base = `/admin/channels/${channel.id}`;
+  const base = channelPath(channel);
   const doneCount = episodes.filter((e) => lessons.has(e.id)).length;
   const shown = episodes.filter((e) => (filter === "all" ? true : filter === "done" ? lessons.has(e.id) : !lessons.has(e.id)));
   const filterHref = (f: VideoFilter) => {
@@ -266,7 +267,7 @@ async function Videos({ params, searchParams }: PageProps<"/admin/channels/[id]"
   if (listing.title !== channel.title || listing.avatar !== channel.avatar || listing.handle !== channel.handle) saveChannel(listing);
 
   const lessons = lessonsByVideoIds(listing.videos.map((v) => v.id));
-  const base = `/admin/channels/${channel.id}`;
+  const base = channelPath(channel);
   const doneCount = listing.videos.filter((v) => lessons.has(v.id)).length;
   const todoCount = listing.videos.length - doneCount;
 
@@ -364,23 +365,28 @@ async function Videos({ params, searchParams }: PageProps<"/admin/channels/[id]"
   );
 }
 
-async function Header({ params }: PageProps<"/admin/channels/[id]">) {
+type Section = "channels" | "podcasts";
+
+async function Header({ params, section }: PageProps<"/admin/channels/[id]"> & { section: Section }) {
   await requireAdmin();
   const channel = getChannel(Number((await params).id));
   if (!channel) notFound();
+  const podcast = channel.kind === "podcast";
+  // Podcast mở bằng link cũ /admin/channels/<id> (hoặc kênh YouTube dưới /admin/podcasts) → về đúng mục menu
+  if (podcast !== (section === "podcasts")) redirect(channelPath(channel));
   return (
     <AdminPageHeader
       crumbs={[
         { label: "Nội dung học tập" },
-        { label: "Kênh & Podcast", href: "/admin/channels" },
+        { label: podcast ? "Podcast" : "Kênh YouTube", href: channelListPath(channel.kind) },
         { label: channel.title },
       ]}
       title={channel.title}
       description={channel.kind === "podcast" ? `Podcast · RSS: ${channel.feedUrl}` : channel.handle || `Channel ID: ${channel.channelId}`}
       actions={
         <>
-          <ButtonLink href="/admin/channels" variant="ghost" size="sm">
-            <ArrowLeft className="size-3.5" aria-hidden /> Các kênh
+          <ButtonLink href={channelListPath(channel.kind)} variant="ghost" size="sm">
+            <ArrowLeft className="size-3.5" aria-hidden /> {podcast ? "Các podcast" : "Các kênh"}
           </ButtonLink>
           <a
             href={channel.kind === "podcast" ? channel.siteUrl || channel.feedUrl : `https://www.youtube.com/channel/${channel.channelId}`}
@@ -401,11 +407,11 @@ async function Header({ params }: PageProps<"/admin/channels/[id]">) {
   );
 }
 
-export default function ChannelPage(props: PageProps<"/admin/channels/[id]">) {
+export default function ChannelPage({ section = "channels", ...props }: PageProps<"/admin/channels/[id]"> & { section?: Section }) {
   return (
     <>
       <Suspense fallback={null}>
-        <Header {...props} />
+        <Header {...props} section={section} />
       </Suspense>
       <Suspense fallback={null}>
         <AutoPost {...props} />

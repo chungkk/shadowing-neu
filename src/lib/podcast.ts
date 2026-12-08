@@ -123,14 +123,22 @@ async function appleFeed(podcastId: string): Promise<string> {
 }
 
 /** guid của 1 tập Apple Podcasts (link có ?i=…) — để chọn sẵn đúng tập trong danh sách. Lỗi → null */
-async function appleEpisodeGuid(episodeId: string): Promise<string | null> {
-  try {
-    const { data } = await safeFetch(`https://itunes.apple.com/lookup?id=${episodeId}&entity=podcastEpisode`, { maxBytes: 1024 * 1024 });
-    const r = JSON.parse(decoder.decode(data)) as { results?: { trackId?: number; episodeGuid?: string }[] };
-    return r.results?.find((x) => String(x.trackId) === episodeId)?.episodeGuid ?? null;
-  } catch {
-    return null;
+async function appleEpisodeGuid(podcastId: string, episodeId: string): Promise<string | null> {
+  // Tra thẳng mã tập hay trả rỗng (nhất là tập mới) → tra danh sách tập của kênh trước, không thấy mới tra mã tập
+  for (const url of [
+    `https://itunes.apple.com/lookup?id=${podcastId}&entity=podcastEpisode&limit=200`,
+    `https://itunes.apple.com/lookup?id=${episodeId}&entity=podcastEpisode`,
+  ]) {
+    try {
+      const { data } = await safeFetch(url, { maxBytes: 4 * 1024 * 1024 });
+      const r = JSON.parse(decoder.decode(data)) as { results?: { trackId?: number; episodeGuid?: string }[] };
+      const guid = r.results?.find((x) => String(x.trackId) === episodeId)?.episodeGuid;
+      if (guid) return guid;
+    } catch {
+      /* thử cách sau */
+    }
   }
+  return null;
 }
 
 /** Đọc RSS (cache 10 phút để chọn tập / lấy phụ đề không phải tải lại) */
@@ -160,7 +168,7 @@ export async function lookupPodcast(input: string): Promise<PodcastLookup> {
   const c = classifyPodcastInput(input);
   if (!c) throw new PodcastError("Link không hợp lệ.");
   if (c.kind === "apple") {
-    const [feedUrl, guid] = await Promise.all([appleFeed(c.podcastId), c.episodeId ? appleEpisodeGuid(c.episodeId) : null]);
+    const [feedUrl, guid] = await Promise.all([appleFeed(c.podcastId), c.episodeId ? appleEpisodeGuid(c.podcastId, c.episodeId) : null]);
     return { kind: "feed", feed: await fetchFeed(feedUrl), selectedGuid: guid };
   }
   const audioEpisode = (url: string, type = ""): PodcastLookup => {

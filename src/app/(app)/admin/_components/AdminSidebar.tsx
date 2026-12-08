@@ -11,6 +11,7 @@ import {
   ChristmasChannelIcon as Tv,
   ChristmasChatIcon as MessageSquare,
   ChristmasDashboardIcon as LayoutDashboard,
+  ChristmasHeadphonesIcon as Headphones,
   ChristmasSystemIcon as Server,
   ChristmasTrophyIcon as Trophy,
   ChristmasUsersIcon as Users,
@@ -65,8 +66,13 @@ const GROUPS: NavGroup[] = [
       },
       {
         href: "/admin/channels",
-        label: "Kênh & Podcast",
+        label: "Kênh YouTube",
         icon: Tv,
+      },
+      {
+        href: "/admin/podcasts",
+        label: "Podcast",
+        icon: Headphones,
       },
       {
         href: "/admin/transcripts",
