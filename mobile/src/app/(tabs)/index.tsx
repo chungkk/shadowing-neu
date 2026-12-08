@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
-import { SymbolView } from "expo-symbols";
+import { SymbolView, type SFSymbol } from "expo-symbols";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FlatList,
@@ -530,11 +530,24 @@ function EmptyState({ title, text, action }: { title: string; text?: string; act
   );
 }
 
-function Chip({ label, count, active, onPress }: { label: string; count?: number; active: boolean; onPress: () => void }) {
+function Chip({
+  label,
+  icon,
+  count,
+  active,
+  onPress,
+}: {
+  label: string;
+  icon?: SFSymbol;
+  count?: number;
+  active: boolean;
+  onPress: () => void;
+}) {
   const dark = isDark();
   const activeBg = dark ? C.accentSoft : C.text;
   const activeBorder = dark ? alpha(C.accent, 0.55) : C.text;
   const activeFg = dark ? C.accentText : C.background;
+  const fg = active ? activeFg : C.text;
   return (
     <Pressable
       onPress={() => {
@@ -556,7 +569,8 @@ function Chip({ label, count, active, onPress }: { label: string; count?: number
         backgroundColor: active ? activeBg : pressed ? C.card2 : C.card,
       })}
     >
-      <Text style={{ color: active ? activeFg : C.text, fontWeight: active ? "700" : "600", fontSize: 14 }}>{label}</Text>
+      {icon && <SymbolView name={icon} size={13} tintColor={fg} />}
+      <Text style={{ color: fg, fontWeight: active ? "700" : "600", fontSize: 14 }}>{label}</Text>
       {count !== undefined && (
         <Text style={{ color: active ? alpha(activeFg, 0.75) : C.muted, fontWeight: "600", fontSize: 13, fontVariant: ["tabular-nums"] }}>
           {count}
@@ -609,6 +623,7 @@ export default function LessonsScreen() {
   const hookBlockers = useDictationBlockers(me);
   const guestMap = useMobileGuestDictMap(me === null);
 
+  const [media, setMedia] = useState<"all" | "video" | "podcast">("all");
   const [level, setLevel] = useState<string | null>(null);
   const [dictOnly, setDictOnly] = useState(false);
   const [groupBy, setGroupBy] = useState<"level" | "channel">("level");
@@ -713,13 +728,23 @@ export default function LessonsScreen() {
   const poolFull = isDictationPoolFull(activeBlockers);
   const closestBlocker = useMemo(() => pickClosestBlocker(activeBlockers), [activeBlockers]);
   const needLessons = lessonsNeededToUnlock(activeBlockers);
-  const baseMatching = useMemo(() => (dictOnly ? all.filter((l) => l.dictation) : all), [all, dictOnly]);
+  const podcastCount = useMemo(() => all.filter((l) => isPodcastId(l.videoId)).length, [all]);
+  const showMediaFilter = podcastCount > 0 && podcastCount < all.length;
+  const mediaActive = showMediaFilter ? media : "all";
+  const byMedia = useMemo(
+    () => (mediaActive === "all" ? all : all.filter((l) => isPodcastId(l.videoId) === (mediaActive === "podcast"))),
+    [all, mediaActive],
+  );
+  const baseMatching = useMemo(() => (dictOnly ? byMedia.filter((l) => l.dictation) : byMedia), [byMedia, dictOnly]);
 
   const levels = useMemo(
-    () => LEVELS.map((g) => ({ level: g.level, count: baseMatching.filter((l) => l.level === g.level).length })).filter((g) => g.count > 0),
-    [baseMatching],
+    () =>
+      LEVELS.map((g) => ({ level: g.level, count: baseMatching.filter((l) => l.level === g.level).length })).filter(
+        (g) => g.count > 0 || g.level === level,
+      ),
+    [baseMatching, level],
   );
-  const hasAnyDictation = useMemo(() => all.some((l) => l.dictation), [all]);
+  const hasAnyDictation = useMemo(() => byMedia.some((l) => l.dictation), [byMedia]);
 
   const shown = useMemo(
     () =>
@@ -984,23 +1009,58 @@ export default function LessonsScreen() {
       )}
 
       {/* Bộ lọc thư viện */}
-      {(levels.length > 0 || hasAnyDictation || dictOnly) && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginHorizontal: -PAD }}>
-          <View style={{ width: PAD - 8 }} />
-          <Chip label={t("lessons.all")} count={baseMatching.length} active={!level} onPress={() => setLevel(null)} />
-          {levels.map((g) => (
-            <Chip key={g.level} label={g.level} count={g.count} active={level === g.level} onPress={() => setLevel(level === g.level ? null : g.level)} />
-          ))}
-          {hasAnyDictation && <Chip label={t("lessons.hasDictation")} active={dictOnly} onPress={() => setDictOnly((v) => !v)} />}
-          {!level && (
-            <Chip
-              label={groupBy === "level" ? t("lessons.groupChannel") : t("lessons.groupLevel")}
-              active={groupBy === "channel"}
-              onPress={() => setGroupBy((g) => (g === "level" ? "channel" : "level"))}
-            />
+      {(showMediaFilter || levels.length > 0 || hasAnyDictation || dictOnly) && (
+        <View style={{ gap: 8 }}>
+          {showMediaFilter && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              accessibilityLabel={t("lessons.mediaType")}
+              contentContainerStyle={{ gap: 8 }}
+              style={{ marginHorizontal: -PAD }}
+            >
+              <View style={{ width: PAD - 8 }} />
+              <Chip label={t("lessons.all")} count={all.length} active={mediaActive === "all"} onPress={() => setMedia("all")} />
+              <Chip
+                label={t("lessons.video")}
+                count={all.length - podcastCount}
+                active={mediaActive === "video"}
+                onPress={() => setMedia(mediaActive === "video" ? "all" : "video")}
+              />
+              <Chip
+                label={t("lessons.podcast")}
+                icon="headphones"
+                count={podcastCount}
+                active={mediaActive === "podcast"}
+                onPress={() => setMedia(mediaActive === "podcast" ? "all" : "podcast")}
+              />
+              <View style={{ width: PAD - 8 }} />
+            </ScrollView>
           )}
-          <View style={{ width: PAD - 8 }} />
-        </ScrollView>
+          {(levels.length > 0 || hasAnyDictation || dictOnly) && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginHorizontal: -PAD }}>
+              <View style={{ width: PAD - 8 }} />
+              <Chip
+                label={showMediaFilter ? t("lessons.allLevels") : t("lessons.all")}
+                count={baseMatching.length}
+                active={!level}
+                onPress={() => setLevel(null)}
+              />
+              {levels.map((g) => (
+                <Chip key={g.level} label={g.level} count={g.count} active={level === g.level} onPress={() => setLevel(level === g.level ? null : g.level)} />
+              ))}
+              {(hasAnyDictation || dictOnly) && <Chip label={t("lessons.hasDictation")} active={dictOnly} onPress={() => setDictOnly((v) => !v)} />}
+              {!level && (
+                <Chip
+                  label={groupBy === "level" ? t("lessons.groupChannel") : t("lessons.groupLevel")}
+                  active={groupBy === "channel"}
+                  onPress={() => setGroupBy((g) => (g === "level" ? "channel" : "level"))}
+                />
+              )}
+              <View style={{ width: PAD - 8 }} />
+            </ScrollView>
+          )}
+        </View>
       )}
 
       {lessons && level && shown.length > 0 && <SectionTitle title={level} count={shown.length} />}
@@ -1074,15 +1134,16 @@ export default function LessonsScreen() {
             ) : (
               <View>{Array.from({ length: 6 }, (_, i) => <SkeletonRow key={i} />)}</View>
             )
-          ) : level || dictOnly ? (
+          ) : level || dictOnly || mediaActive !== "all" ? (
             <EmptyState
               title={t("lessons.noResults")}
-              text={t("lessons.noResultsHint")}
+              text={level ? t("lessons.noResultsHint") : t("lessons.noFilterResultsHint")}
               action={{
                 label: t("lessons.clearFilter"),
                 onPress: () => {
                   setLevel(null);
                   setDictOnly(false);
+                  setMedia("all");
                 },
               }}
             />
