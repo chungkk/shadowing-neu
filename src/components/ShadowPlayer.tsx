@@ -17,7 +17,6 @@ import {
   Layers,
   Lock,
   Maximize2,
-  MessageCircle,
   Minimize2,
   Mic,
   Pause,
@@ -84,7 +83,6 @@ type Settings = {
   mode: "segment" | "free"; // dừng sau mỗi câu | phát liên tục
   rate: number;
   repeat: number; // số lần phát mỗi câu
-  gapFactor: number; // thời gian nghỉ để nói lại = gapFactor × độ dài câu
   autoNext: boolean;
   hideText: boolean;
   hideMedia: boolean; // thu gọn khung video (vẫn phát tiếng)
@@ -98,7 +96,6 @@ const DEFAULTS: Settings = {
   mode: "segment",
   rate: 1,
   repeat: 1,
-  gapFactor: 1.2,
   autoNext: false,
   hideText: false,
   hideMedia: false,
@@ -307,7 +304,6 @@ export default function ShadowPlayer({
   const dictTotal = useMemo(() => texts.filter(hasWords).length, [texts]); // số câu chép được (bỏ câu chỉ có ký hiệu)
   const [idx, setIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [gap, setGap] = useState<{ ms: number; id: number } | null>(null);
   const [panel, setPanel] = useState<"settings" | null>(null);
   // Điện thoại đang gõ chính tả (bàn phím mở) → thu video về 0 (vẫn phát tiếng) để nhường chỗ cho ô gõ
   const [typing, setTyping] = useState(false);
@@ -374,7 +370,6 @@ export default function ShadowPlayer({
   const armAtRef = useRef<{ start: number; since: number } | null>(null);
   const seekTargetRef = useRef<{ time: number; at: number } | null>(null);
   const repeatCountRef = useRef(0);
-  const gapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
   const activeBlockers = useActiveDictationBlockers({
@@ -480,19 +475,12 @@ export default function ShadowPlayer({
     if (!live.current.dictation) setSeen((s) => (s.has(i) ? s : new Set(s).add(i)));
   }, []);
 
-  const clearGap = useCallback(() => {
-    if (gapTimerRef.current) clearTimeout(gapTimerRef.current);
-    gapTimerRef.current = null;
-    setGap(null);
-  }, []);
-
   const playSegment = useCallback(
     (i: number) => {
       const h = handleRef.current;
       const { segments, settings } = live.current;
       const s = segments[i];
       if (!h || !s) return;
-      clearGap();
       live.current.recorder.stopPlay();
       if (!guestOpen(`${videoId}:${i}`)) {
         h.pause();
@@ -514,7 +502,7 @@ export default function ShadowPlayer({
       setPlaying(true);
       h.play();
     },
-    [clearGap, markSeen, guestOpen, videoId],
+    [markSeen, guestOpen, videoId],
   );
 
   /** Người dùng chủ động chọn câu → reset bộ đếm lặp */
@@ -532,10 +520,9 @@ export default function ShadowPlayer({
     stopAtRef.current = null;
     armAtRef.current = null;
     seekTargetRef.current = null;
-    clearGap();
     playingRef.current = false;
     setPlaying(false);
-  }, [clearGap]);
+  }, []);
 
   /** Tua đoạn audio của câu hiện tại tiến / lùi `delta` giây (kẹp trong [s.start, s.end]) */
   const seekBy = useCallback(
@@ -563,7 +550,6 @@ export default function ShadowPlayer({
         return;
       }
 
-      clearGap();
       live.current.recorder.stopPlay();
       if (!guestOpen(`${videoId}:${idx}`)) {
         pause();
@@ -580,13 +566,12 @@ export default function ShadowPlayer({
       setPlaying(true);
       h.play();
     },
-    [clearGap, guestOpen, markSeen, pause, videoId],
+    [guestOpen, markSeen, pause, videoId],
   );
 
-  // Khi một câu phát xong: lặp lại / nghỉ để nói / sang câu tiếp
+  // Khi một câu phát xong: lặp lại / sang câu tiếp
   const onSegmentEnd = useCallback(() => {
-    const { settings, segments, idx, nextIdx } = live.current;
-    const s = segments[idx];
+    const { settings, idx, nextIdx } = live.current;
     // Chính tả: chỉ lặp lại câu theo cài đặt, không nghỉ / tự sang câu (người học đang gõ)
     if (live.current.dictation) {
       if (repeatCountRef.current + 1 < settings.repeat) {
@@ -595,8 +580,6 @@ export default function ShadowPlayer({
       }
       return;
     }
-    const gapMs = settings.gapFactor > 0 ? ((s.end - s.start) / settings.rate) * settings.gapFactor * 1000 + 300 : 0;
-
     let target: number | null = null;
     if (repeatCountRef.current + 1 < settings.repeat) {
       repeatCountRef.current++;
@@ -606,18 +589,7 @@ export default function ShadowPlayer({
       target = nextIdx;
     }
 
-    if (!gapMs) {
-      if (target !== null) playSegment(target);
-      return;
-    }
-    // Nghỉ để người học nói lại — không tự bật micro, muốn ghi âm thì tự bấm nút
-    const id = Date.now();
-    setGap({ ms: gapMs, id });
-    gapTimerRef.current = setTimeout(() => {
-      setGap(null);
-      // Đang tự bấm ghi âm → chờ người học bấm dừng, không phát đè vào bản ghi
-      if (target !== null && live.current.recorder.recordingKey === null) playSegment(target);
-    }, gapMs);
+    if (target !== null) playSegment(target);
   }, [playSegment]);
 
   // Theo dõi thời gian phát
@@ -659,8 +631,6 @@ export default function ShadowPlayer({
     }, 40);
     return () => clearInterval(timer);
   }, [onSegmentEnd, markSeen, guestOpen, videoId]);
-
-  useEffect(() => clearGap, [clearGap]);
 
   /** Dịch câu i và ~20 câu kế tiếp (chỉ những câu chưa có / chưa đang dịch); server có kho bản dịch dùng chung */
   const translateFrom = useCallback(
@@ -823,7 +793,6 @@ export default function ShadowPlayer({
       const { segments, settings, idx, recorder } = live.current;
       if (!h || !segments.length) return;
       recorder.stopPlay();
-      clearGap();
       const t = h.getTime();
       let i = segments.findIndex((s, k) => t >= s.start - 0.5 && t < (segments[k + 1]?.start ?? Infinity));
       if (i === -1) i = idx;
@@ -844,7 +813,7 @@ export default function ShadowPlayer({
       playingRef.current = true;
       setPlaying(true);
     },
-    [clearGap, guestOpen, markSeen, onSegmentEnd, videoId],
+    [guestOpen, markSeen, onSegmentEnd, videoId],
   );
 
   const current = segments[idx];
@@ -1522,7 +1491,7 @@ export default function ShadowPlayer({
       recorder.stop();
       return;
     }
-    // Dừng video YouTube trước khi thu (giữ nguyên thanh gap nếu đang trong quãng nghỉ nói)
+    // Dừng video YouTube trước khi thu
     handleRef.current?.pause();
     stopAtRef.current = null;
     armAtRef.current = null;
@@ -1537,12 +1506,12 @@ export default function ShadowPlayer({
     recorder.play(i);
   };
   const recordLabel = isRecording ? "Dừng ghi" : hasRec ? "Ghi lại" : "Ghi âm";
-  const step = dictation ? "dict" : isRecording || gap ? "speak" : playing ? "listen" : recorder.recordings[idx] ? "compare" : seen.has(idx) ? "speak" : "listen";
+  const step = dictation ? "dict" : isRecording ? "speak" : playing ? "listen" : recorder.recordings[idx] ? "compare" : seen.has(idx) ? "speak" : "listen";
   // Mỗi bước chỉ 1 nút tô màu: nghe → "Phát" xanh · nói → "Ghi âm" hồng · so sánh → "Câu tiếp theo" xanh
   const recordVariant = isRecording ? "recording" : hasRec ? undefined : step === "speak" ? "record" : "soft";
   const playVariant = !dictation && step === "listen" ? "primary" : "soft";
   // Đang ở câu cuối (của cả bài, không lọc ⭐) và đã nghe câu đó → hiện thẻ "Xong bài"
-  const atEnd = !dictation && !starredOnly && segments.length > 0 && idx === segments.length - 1 && seen.has(idx) && !playing && !gap;
+  const atEnd = !dictation && !starredOnly && segments.length > 0 && idx === segments.length - 1 && seen.has(idx) && !playing;
   // "Xong bài" khi đã nói theo ≥ một nửa số câu — shadowing là nói, không chỉ nghe
   const spokenCount = Object.keys(recorder.recordings).length;
   const spokenNeed = Math.ceil(segments.length / 2);
@@ -1643,7 +1612,7 @@ export default function ShadowPlayer({
         </h1>
         {/* Tập trung + Chính tả: ẩn bằng CSS chứ không gỡ — đồng hồ vẫn phải tiếp tục tính giờ học */}
         <div className={focus && dictation ? "hidden" : "contents"}>
-          <StudyTimer source={syncProgress ? sourceUrl : null} busy={playing || isRecording || gap !== null} />
+          <StudyTimer source={syncProgress ? sourceUrl : null} busy={playing || isRecording} />
           {level && <LevelBadge level={level} />}
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -1822,16 +1791,6 @@ export default function ShadowPlayer({
                     {r} lần
                   </option>
                 ))}
-              </select>
-            </label>
-            <label className="field">
-              Nghỉ để nói
-              <select value={settings.gapFactor} onChange={(e) => update({ gapFactor: Number(e.target.value) })}>
-                <option value={0}>Không</option>
-                <option value={1}>1× độ dài câu</option>
-                <option value={1.2}>1.2×</option>
-                <option value={1.5}>1.5×</option>
-                <option value={2}>2×</option>
               </select>
             </label>
             <label className="check">
@@ -2232,21 +2191,6 @@ export default function ShadowPlayer({
                     Mở Google Dịch <ExternalLink className="size-3.5" />
                   </a>
                 )}
-                {gap && (
-                  <span className="badge badge-coral ml-auto">
-                    {isRecording ? <Mic className="size-3.5" /> : <MessageCircle className="size-3.5" />}
-                    {isRecording ? "Đến lượt bạn — đang ghi âm…" : "Đến lượt bạn nói…"}
-                  </span>
-                )}
-              </div>
-              <div className="progress h-1.5">
-                {gap && (
-                  <div
-                    key={gap.id}
-                    className="gap-bar h-full rounded-full bg-[var(--candy-dark)]"
-                    style={{ animationDuration: `${gap.ms}ms` }}
-                  />
-                )}
               </div>
             </div>
 
@@ -2441,9 +2385,9 @@ export default function ShadowPlayer({
                     {/* Điện thoại (Shadowing): câu đang học có "Dịch câu này" + lượt nói, thay cho ô câu hiện tại đã ẩn */}
                     {!dictation && i === idx && (
                       <div className="mt-2 flex flex-col gap-2 md:hidden">
-                        {(!settings.showTranslation && !trShown.has(i)) || gap ? (
+                        {!settings.showTranslation && !trShown.has(i) ? (
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                            {!settings.showTranslation && !trShown.has(i) && (
+                            {(
                               <button
                                 className="inline-flex cursor-pointer items-center gap-1 text-xs font-bold text-link"
                                 onClick={(e) => {
@@ -2455,19 +2399,8 @@ export default function ShadowPlayer({
                                 <Languages className="size-4" /> Dịch câu này
                               </button>
                             )}
-                            {gap && (
-                              <span className="badge badge-coral ml-auto">
-                                {isRecording ? <Mic className="size-3.5" /> : <MessageCircle className="size-3.5" />}
-                                {isRecording ? "Đang ghi âm…" : "Đến lượt bạn nói…"}
-                              </span>
-                            )}
                           </div>
                         ) : null}
-                        {gap && (
-                          <div className="progress h-1.5">
-                            <div key={gap.id} className="gap-bar h-full rounded-full bg-[var(--candy-dark)]" style={{ animationDuration: `${gap.ms}ms` }} />
-                          </div>
-                        )}
                       </div>
                     )}
                     {dictation && dictDone[i] && (
