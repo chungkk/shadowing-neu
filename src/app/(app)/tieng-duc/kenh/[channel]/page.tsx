@@ -1,9 +1,8 @@
-import { channelLinkLabel } from "@/lib/media";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, ChevronLeft, ExternalLink, Languages, Play } from "lucide-react";
+import { ArrowRight, ChevronLeft, Languages, Play } from "lucide-react";
 import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { fillLessonChannels } from "@/lib/channels";
@@ -130,17 +129,6 @@ async function ChannelView({ params }: PageProps<"/tieng-duc/kenh/[channel]">) {
             <>
               <span className="badge badge-accent tabular-nums">{lessons.length} bài</span>
               {range && <span className="badge badge-muted">{range}</span>}
-              {ch.url && (
-                <a
-                  href={ch.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hit-44 inline-flex items-center gap-1 font-semibold text-muted hover:text-foreground"
-                  title={`Mở kênh trên ${channelLinkLabel(ch.url)}`}
-                >
-                  <ExternalLink className="size-3.5" aria-hidden /> {channelLinkLabel(ch.url)}
-                </a>
-              )}
             </>
           }
           actions={

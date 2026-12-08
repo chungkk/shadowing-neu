@@ -9,7 +9,6 @@ import {
   ChevronRight,
   CircleCheck,
   Clock,
-  ExternalLink,
   Headphones,
   Keyboard,
   Lock,
@@ -41,8 +40,8 @@ import {
 import { useActiveDictationBlockers, useGuestDictMap } from "@/hooks/useDictationLock";
 import LevelBadge from "./LevelBadge";
 import Mascot from "./Mascot";
-import { Button, IconButton, buttonVariants } from "@/components/ui/Button";
-import { channelLinkLabel, isPodcastId, lessonThumb } from "@/lib/media";
+import { Button, IconButton } from "@/components/ui/Button";
+import { isPodcastId, lessonThumb } from "@/lib/media";
 
 const levelCatalogPath = (lv: string) => `/tieng-duc/trinh-do/${lv.toLowerCase()}`;
 
@@ -397,14 +396,8 @@ function ChannelSection({
             />
           )}
         </ChannelTitle>
-        <div className="ml-auto flex shrink-0 items-center gap-1">
-          {g.url && (
-            <a href={g.url} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "ghost", size: "sm", className: "text-muted max-sm:px-2" })} title={`Kênh ${g.name} trên ${channelLinkLabel(g.url)}`}>
-              <ExternalLink className="size-3.5" /> <span className="max-sm:sr-only">{channelLinkLabel(g.url)}</span>
-            </a>
-          )}
-          {canScroll && (
-            <div className="hidden items-center gap-1 sm:flex">
+        {canScroll && (
+          <div className="ml-auto hidden shrink-0 items-center gap-1 sm:flex">
               <IconButton
                 type="button"
                 onClick={() => scrollByDir(-1)}
@@ -422,10 +415,9 @@ function ChannelSection({
                 className="size-8 rounded-lg border border-line bg-card disabled:opacity-35"
               >
                 <ChevronRight className="size-4" />
-              </IconButton>
-            </div>
-          )}
-        </div>
+            </IconButton>
+          </div>
+        )}
       </div>
       {/* 1 hàng vuốt ngang trên cả điện thoại và máy tính, thẻ tiếp theo ló ra ở mép phải */}
       <div
