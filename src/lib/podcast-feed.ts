@@ -143,6 +143,11 @@ export function podcastVideoId(ep: { guid?: string | null; audioUrl: string }): 
   return PODCAST_PREFIX + createHash("sha256").update(key).digest("hex").slice(0, 12);
 }
 
+/** Mã kênh podcast trong bảng yt_channels: "pod:" + 12 ký tự hex của sha256(link RSS) */
+export function podcastChannelId(feedUrl: string): string {
+  return PODCAST_PREFIX + createHash("sha256").update(feedUrl.trim()).digest("hex").slice(0, 12);
+}
+
 const AUDIO_EXT = /\.(mp3|m4a|aac|mp4|ogg|oga|opus|wav|flac|webm)$/i;
 
 export type PodcastInput = { kind: "apple"; podcastId: string; episodeId: string | null } | { kind: "audio"; url: string } | { kind: "url"; url: string };

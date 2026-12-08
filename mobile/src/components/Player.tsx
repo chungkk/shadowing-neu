@@ -71,6 +71,7 @@ import { prefetchGerman } from "@/lib/speak";
 import { C, R, alpha, isDark } from "@/lib/theme";
 import { DictationPanel, type DictDraft } from "./DictationPanel";
 import { Mascot } from "./Mascot";
+import { PODCAST_PLAYER_HEIGHT, PodcastPlayer, type MediaHandle } from "./PodcastPlayer";
 import { ExpIcon, PointsPill } from "./Points";
 import { Text } from "./Text";
 import { WordSheet } from "./WordSheet";
@@ -220,6 +221,7 @@ export default function Player({
   lessonLevel,
   title,
   videoId,
+  podcast = null,
   segments: rawSegments,
   sourceUrl,
   headerRight,
@@ -234,6 +236,7 @@ export default function Player({
   lessonLevel?: string;
   title: string;
   videoId: string;
+  podcast?: { audioUrl: string; coverUrl: string | null; channel: string | null } | null; // bài podcast → phát audio thay YouTube
   segments: Segment[];
   sourceUrl: string;
   headerRight?: ReactNode;
@@ -399,7 +402,7 @@ export default function Player({
   const [lessonEnded, setLessonEnded] = useState(false);
   const [serverCompleted, setServerCompleted] = useState(false);
 
-  const ytRef = useRef<YoutubeIframeRef | null>(null);
+  const ytRef = useRef<YoutubeIframeRef | MediaHandle | null>(null);
   const listRef = useRef<FlatList<Segment>>(null);
   const stopAt = useRef<number | null>(null);
   const armAtRef = useRef(0);
@@ -1843,11 +1846,38 @@ export default function Player({
     setYtErrState({ videoId, msg });
   };
 
-  const videoHeight = hideMedia ? 0 : (videoWidth * 9) / 16;
-  const video = (
+  const videoHeight = hideMedia ? 0 : podcast ? PODCAST_PLAYER_HEIGHT : (videoWidth * 9) / 16;
+  const video = podcast ? (
+    <View style={{ alignSelf: "center", width: videoWidth, height: videoHeight, overflow: "hidden" }}>
+      <PodcastPlayer
+        ref={ytRef as React.Ref<MediaHandle>}
+        audioUrl={podcast.audioUrl}
+        coverUrl={podcast.coverUrl}
+        channel={podcast.channel}
+        title={title}
+        width={videoWidth}
+        play={playing}
+        playbackRate={rate}
+        lessonId={lessonId}
+        onReady={() => {
+          ytReadyRef.current = true;
+        }}
+        onError={(msg) => {
+          playingRef.current = false;
+          setPlaying(false);
+          showError(msg || t("player.ytGeneric", { code: "audio" }));
+        }}
+        onChangeState={(s) => {
+          if (s === "playing") setPlaying(true);
+          else if (s === "paused") setPlaying(false);
+          else onSegmentEnd();
+        }}
+      />
+    </View>
+  ) : (
     <View style={{ alignSelf: "center", width: videoWidth, height: videoHeight, overflow: "hidden", backgroundColor: "#000" }}>
       <YoutubePlayer
-        ref={ytRef}
+        ref={ytRef as React.Ref<YoutubeIframeRef>}
         height={(videoWidth * 9) / 16}
         width={videoWidth}
         videoId={videoId}

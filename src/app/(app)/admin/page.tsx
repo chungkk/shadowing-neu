@@ -105,7 +105,7 @@ async function Overview() {
         actions={
           <>
             <ButtonLink href="/admin/channels" size="sm">
-              <Tv className="size-4" aria-hidden /> Kênh YouTube
+              <Tv className="size-4" aria-hidden /> Kênh & Podcast
             </ButtonLink>
             <ButtonLink href="/admin/new" variant="primary" size="sm">
               <Plus className="size-4" aria-hidden /> Bài học mới

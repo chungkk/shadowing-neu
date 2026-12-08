@@ -82,6 +82,15 @@ const body: Record<Locale, LegalSection[]> = {
             ],
         },
         {
+            id: 'podcast',
+            title: 'Podcast-Lektionen',
+            blocks: [
+                'Podcast-Lektionen spielen die Audiodatei direkt vom Server des jeweiligen Podcast-Anbieters (bzw. dessen Hosting- oder Statistikdienst) ab; auch das Titelbild wird von dort geladen. Ihr Browser baut dabei eine Verbindung zu diesem Server auf, der u. a. Ihre IP-Adresse, die abgerufene Datei und Angaben zu Ihrem Browser erhält. Welcher Anbieter das ist, sehen Sie über den Link „Nguồn“ im Player.',
+                'Den RSS-Feed, das Transkript und – falls kein Transkript vorhanden ist – die Audiodatei zur Spracherkennung ruft unser Server ab, nicht Ihr Gerät.',
+                'Rechtsgrundlage ist unser berechtigtes Interesse, Lerninhalte mit Podcasts anzubieten (Art. 6 Abs. 1 lit. f DSGVO).',
+            ],
+        },
+        {
             id: 'extension',
             title: 'Browser-Erweiterung (Chrome Extension)',
             blocks: [
@@ -256,6 +265,15 @@ const body: Record<Locale, LegalSection[]> = {
             ],
         },
         {
+            id: 'podcast',
+            title: 'Podcast lessons',
+            blocks: [
+                'Podcast lessons play the audio file directly from the server of the respective podcast provider (or its hosting or analytics service); the cover image is loaded from there too. Your browser connects to that server, which receives, among other things, your IP address, the requested file and information about your browser. You can see which provider it is via the “Nguồn” (source) link in the player.',
+                'The RSS feed, the transcript and – if there is no transcript – the audio file for speech recognition are fetched by our server, not by your device.',
+                'The legal basis is our legitimate interest in offering learning content with podcasts (Art. 6(1)(f) GDPR).',
+            ],
+        },
+        {
             id: 'extension',
             title: 'Browser extension (Chrome Extension)',
             blocks: [
@@ -427,6 +445,15 @@ const body: Record<Locale, LegalSection[]> = {
                 'Bài học video được phát bằng trình phát YouTube nhúng (Google Ireland Limited), trên trang web và trong ứng dụng. Khi bạn mở trang có video, thiết bị của bạn kết nối tới YouTube. Google nhận, trong số các dữ liệu khác, địa chỉ IP và trang bạn xem, và có thể dùng cookie hoặc công nghệ tương tự. Ảnh xem trước của video được tải trực tiếp từ máy chủ của Google (i.ytimg.com).',
                 'Máy chủ của chúng tôi lấy phụ đề từ YouTube, nếu video không có phụ đề thì lấy âm thanh, và lưu đệm phụ đề. Ứng dụng có thể gửi lên máy chủ phụ đề mà nó đã tải từ YouTube trên máy bạn; phụ đề này được lưu kèm mã người dùng của bạn như một đóng góp và dùng chung cho mọi người học.',
                 `Cơ sở pháp lý là lợi ích hợp pháp của chúng tôi trong việc cung cấp bài học bằng video (Điều 6 khoản 1 điểm f GDPR). Xem thêm: [chính sách bảo mật của Google](${GOOGLE_PRIVACY}).`,
+            ],
+        },
+        {
+            id: 'podcast',
+            title: 'Bài học podcast',
+            blocks: [
+                'Bài học podcast phát file âm thanh trực tiếp từ máy chủ của nhà cung cấp podcast đó (hoặc dịch vụ lưu trữ / thống kê của họ); ảnh bìa cũng tải từ đó. Trình duyệt của bạn kết nối tới máy chủ này, và máy chủ nhận, trong số các dữ liệu khác, địa chỉ IP, file được tải và thông tin về trình duyệt của bạn. Bạn xem được nhà cung cấp là ai qua link „Nguồn“ trong trình phát.',
+                'RSS, bản transcript và — nếu không có transcript — file âm thanh để nhận dạng giọng nói do máy chủ của chúng tôi tải, không phải thiết bị của bạn.',
+                'Cơ sở pháp lý là lợi ích hợp pháp của chúng tôi trong việc cung cấp bài học bằng podcast (Điều 6 khoản 1 điểm f GDPR).',
             ],
         },
         {

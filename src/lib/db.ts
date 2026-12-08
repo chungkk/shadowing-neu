@@ -352,6 +352,14 @@ function open() {
       ALTER TABLE yt_channels ADD COLUMN auto_error TEXT NOT NULL DEFAULT '';
     `);
   }
+  // Kênh podcast (RSS) dùng chung bảng: kind = 'podcast', channel_id = "pod:<băm link RSS>" (không trùng mã UC… của YouTube)
+  if (!chCols.some((c) => c.name === "kind")) {
+    db.exec(`
+      ALTER TABLE yt_channels ADD COLUMN kind TEXT NOT NULL DEFAULT 'youtube';
+      ALTER TABLE yt_channels ADD COLUMN feed_url TEXT NOT NULL DEFAULT '';
+      ALTER TABLE yt_channels ADD COLUMN site_url TEXT NOT NULL DEFAULT '';
+    `);
+  }
   // Phụ đề YouTube trước đây chỉ lưu 7 ngày → giờ lưu vĩnh viễn
   db.exec("UPDATE transcript_cache SET expires_at = NULL WHERE key LIKE 'ytp:%' AND expires_at IS NOT NULL");
   // Cột thời điểm lưu (cho trang admin "Phụ đề đã lưu")
@@ -763,9 +771,13 @@ export type AutoPostConfig = {
   minSec: number; // 0 = không giới hạn
   maxSec: number; // 0 = không giới hạn
 };
+export type ChannelKind = "youtube" | "podcast";
 export type YtChannel = {
   id: number;
-  channelId: string;
+  kind: ChannelKind;
+  channelId: string; // UC… (YouTube) · "pod:…" (podcast)
+  feedUrl: string; // RSS (podcast)
+  siteUrl: string; // trang web của podcast
   title: string;
   handle: string;
   avatar: string;
@@ -792,10 +804,16 @@ type ChannelRow = {
   auto_baseline_at: number | null;
   auto_checked_at: number | null;
   auto_error: string;
+  kind: string;
+  feed_url: string;
+  site_url: string;
 };
 const toChannel = (r: ChannelRow): YtChannel => ({
   id: r.id,
+  kind: r.kind === "podcast" ? "podcast" : "youtube",
   channelId: r.channel_id,
+  feedUrl: r.feed_url ?? "",
+  siteUrl: r.site_url ?? "",
   title: r.title,
   handle: r.handle,
   avatar: r.avatar,
@@ -823,13 +841,23 @@ export function getChannel(id: number): YtChannel | null {
   return r ? toChannel(r) : null;
 }
 
-/** Thêm kênh; đã có (cùng mã UC…) thì cập nhật tên / ảnh. Trả về id */
-export function saveChannel(c: { channelId: string; title: string; handle: string; avatar: string }): number {
+/** Thêm kênh; đã có (cùng mã UC… / pod:…) thì cập nhật tên / ảnh. Trả về id */
+export function saveChannel(c: {
+  channelId: string;
+  title: string;
+  handle: string;
+  avatar: string;
+  kind?: ChannelKind;
+  feedUrl?: string;
+  siteUrl?: string;
+}): number {
   const db = conn();
   db.prepare(
-    `INSERT INTO yt_channels (channel_id, title, handle, avatar, created_at) VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT(channel_id) DO UPDATE SET title = excluded.title, handle = excluded.handle, avatar = excluded.avatar`,
-  ).run(c.channelId, c.title, c.handle, c.avatar, Date.now());
+    `INSERT INTO yt_channels (channel_id, title, handle, avatar, created_at, kind, feed_url, site_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(channel_id) DO UPDATE SET title = excluded.title, handle = excluded.handle, avatar = excluded.avatar,
+       feed_url = CASE WHEN excluded.feed_url != '' THEN excluded.feed_url ELSE feed_url END,
+       site_url = CASE WHEN excluded.feed_url != '' THEN excluded.site_url ELSE site_url END`,
+  ).run(c.channelId, c.title, c.handle, c.avatar, Date.now(), c.kind ?? "youtube", c.feedUrl ?? "", c.siteUrl ?? "");
   return (db.prepare("SELECT id FROM yt_channels WHERE channel_id = ?").get(c.channelId) as { id: number }).id;
 }
 

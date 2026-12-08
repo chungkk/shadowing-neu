@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { Bot, ExternalLink, Tv } from "lucide-react";
+import { Bot, ExternalLink, Headphones, Tv } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { listChannels, listLessons } from "@/lib/db";
 import { removeChannel } from "../actions";
@@ -28,10 +28,10 @@ async function Channels() {
   return (
     <>
       <AdminPageHeader
-        crumbs={[{ label: "Nội dung học tập" }, { label: "Kênh YouTube" }]}
-        title="Kênh YouTube"
+        crumbs={[{ label: "Nội dung học tập" }, { label: "Kênh YouTube & Podcast" }]}
+        title="Kênh YouTube & Podcast"
         count={channels.length}
-        description="Lưu sẵn các kênh tiếng Đức hay để duyệt video mới và tạo bài học Shadowing chỉ bằng 1 chạm — hoặc bật Tự động đăng trong trang kênh để video mới tự thành bài."
+        description="Lưu sẵn các kênh YouTube / podcast tiếng Đức hay để duyệt video, tập mới và tạo bài học Shadowing chỉ bằng 1 chạm — hoặc bật Tự động đăng trong trang kênh để video / tập mới tự thành bài."
       />
       <AddChannelForm />
       {channels.length ? (
@@ -46,7 +46,11 @@ async function Channels() {
                 <Link href={`/admin/channels/${c.id}`} className="flex min-w-0 items-center gap-3">
                   {c.avatar ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={c.avatar} alt="" className="size-12 shrink-0 rounded-full border border-line bg-card-2 object-cover" />
+                    <img
+                      src={c.avatar}
+                      alt=""
+                      className={`size-12 shrink-0 border border-line bg-card-2 object-cover ${c.kind === "podcast" ? "rounded-lg" : "rounded-full"}`}
+                    />
                   ) : (
                     <span className="icon-bubble tint-muted size-12 shrink-0">
                       <Tv className="size-5" aria-hidden />
@@ -54,7 +58,13 @@ async function Channels() {
                   )}
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="truncate font-bold text-foreground">{c.title}</span>
-                    {c.handle && <span className="truncate text-xs text-muted">{c.handle}</span>}
+                    {c.kind === "podcast" ? (
+                      <span className="inline-flex items-center gap-1 text-xs text-muted">
+                        <Headphones className="size-3" aria-hidden /> Podcast
+                      </span>
+                    ) : (
+                      c.handle && <span className="truncate text-xs text-muted">{c.handle}</span>
+                    )}
                     <span className="font-mono text-xs text-sec-text tabular-nums">{n} bài học trên HalloVN</span>
                     {c.auto.enabled && (
                       <span className="badge badge-ok mt-0.5 w-fit gap-1 text-xs">
@@ -66,15 +76,15 @@ async function Channels() {
                 </Link>
                 <div className="mt-auto flex items-center gap-1.5 border-t border-line pt-3">
                   <ButtonLink href={`/admin/channels/${c.id}`} size="sm" className="flex-1">
-                    Duyệt video
+                    {c.kind === "podcast" ? "Duyệt tập" : "Duyệt video"}
                   </ButtonLink>
                   <a
-                    href={`https://www.youtube.com/channel/${c.channelId}`}
+                    href={c.kind === "podcast" ? c.siteUrl || c.feedUrl : `https://www.youtube.com/channel/${c.channelId}`}
                     target="_blank"
                     rel="noreferrer"
                     className={iconButtonClass("size-8 rounded-lg border border-line text-muted hover:bg-card-2 hover:text-foreground")}
-                    title="Mở kênh trên YouTube"
-                    aria-label={`${c.title} trên YouTube`}
+                    title={c.kind === "podcast" ? "Mở trang của podcast" : "Mở kênh trên YouTube"}
+                    aria-label={`${c.title} — trang gốc`}
                   >
                     <ExternalLink className="size-3.5" aria-hidden />
                   </a>
@@ -92,7 +102,7 @@ async function Channels() {
           <span className="icon-bubble tint-muted">
             <Tv className="size-5" aria-hidden />
           </span>
-          <p>Chưa lưu kênh nào. Dán link kênh YouTube ở trên để thêm.</p>
+          <p>Chưa lưu kênh nào. Dán link kênh YouTube hoặc link RSS / Apple Podcasts ở trên để thêm.</p>
         </div>
       )}
     </>

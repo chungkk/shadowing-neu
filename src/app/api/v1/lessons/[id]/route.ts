@@ -8,12 +8,13 @@ import { isPodcastId } from "@/lib/media";
 
 /**
  * GET → 1 bài kèm phụ đề (segments thô; app tự gộp câu như web).
- * Bài podcast → 404: app mobile chưa phát được audio podcast.
+ * Bài podcast → 404 nếu app không gửi ?podcast=1 (app bản cũ chỉ phát được YouTube).
  */
-export async function GET(_req: NextRequest, ctx: RouteContext<"/api/v1/lessons/[id]">) {
+export async function GET(req: NextRequest, ctx: RouteContext<"/api/v1/lessons/[id]">) {
   const user = await getCurrentUser();
   const lesson = getLesson(Number((await ctx.params).id));
-  if (!lesson || !canViewLesson(user, lesson) || isPodcastId(lesson.videoId)) return fail("Không tìm thấy bài học", 404);
+  const withPodcast = req.nextUrl.searchParams.get("podcast") === "1";
+  if (!lesson || !canViewLesson(user, lesson) || (!withPodcast && isPodcastId(lesson.videoId))) return fail("Không tìm thấy bài học", 404);
   prewarmPhrases(lesson.segments); // bài tạo trước khi có tính năng này: phân tích nốt (câu đã có trong kho thì bỏ qua)
   return Response.json({ lesson });
 }

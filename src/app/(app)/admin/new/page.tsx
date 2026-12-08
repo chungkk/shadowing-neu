@@ -2,16 +2,24 @@ import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { channelBack } from "@/lib/channel-back";
+import { getChannel } from "@/lib/db";
 import LessonForm from "../LessonForm";
 import AdminPageHeader from "../_components/AdminPageHeader";
 import { FormSkeleton } from "@/components/Skeleton";
 import { ButtonLink } from "@/components/ui/Button";
 
-/** ?v=<videoId>&back=<trang kênh> (bấm "Soạn kỹ" ở trang kênh) → điền sẵn link, tự lấy phụ đề, lưu xong về lại trang kênh */
+/**
+ * ?v=<videoId>&back=<trang kênh> (bấm "Soạn kỹ" ở trang kênh) → điền sẵn link, tự lấy phụ đề, lưu xong về lại trang kênh.
+ * ?pc=<id kênh podcast>&guid=<guid tập> → điền sẵn RSS của kênh, chọn đúng tập rồi tự lấy phụ đề.
+ */
 async function New({ searchParams }: PageProps<"/admin/new">) {
   await requireAdmin();
-  const { v, back } = await searchParams;
+  const { v, pc, guid, back } = await searchParams;
   const videoId = typeof v === "string" && /^[\w-]{11}$/.test(v) ? v : null;
+  const podcast = typeof pc === "string" && typeof guid === "string" ? getChannel(Number(pc)) : null;
+  if (podcast?.kind === "podcast" && podcast.feedUrl) {
+    return <LessonForm presetUrl={podcast.feedUrl} presetGuid={guid as string} backTo={channelBack(back)} />;
+  }
   return <LessonForm presetUrl={videoId ? `https://www.youtube.com/watch?v=${videoId}` : undefined} backTo={channelBack(back)} />;
 }
 

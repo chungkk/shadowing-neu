@@ -65,7 +65,7 @@ const GROUPS: NavGroup[] = [
       },
       {
         href: "/admin/channels",
-        label: "Kênh YouTube",
+        label: "Kênh & Podcast",
         icon: Tv,
       },
       {

@@ -13,7 +13,7 @@ import { slugify } from "@/lib/slug";
 import { saveChannel, deleteChannel, getChannel, setChannelAutoPost } from "@/lib/db";
 import { runAutoPost } from "@/lib/auto-post";
 import { channelIdVideosUrl, channelVideosUrl, clearChannelCache, ytdlpChannel, YtdlpMissingError } from "@/lib/ytdlp";
-import { fetchFeed, findEpisode, getPodcastTranscript, lookupPodcast, podcastVideoId, type PodcastEpisode, type PodcastFeed } from "@/lib/podcast";
+import { fetchFeed, findEpisode, getPodcastTranscript, lookupPodcast, podcastChannelId, podcastVideoId, type PodcastEpisode, type PodcastFeed } from "@/lib/podcast";
 
 export type FormState = { error?: string };
 
@@ -382,11 +382,35 @@ export async function removeTranscripts(videoId: string) {
   refresh();
 }
 
-/** Admin dán link / @handle kênh YouTube → lưu kênh (tên, ảnh lấy từ YouTube) rồi mở trang video của kênh */
+/** Admin dán link / @handle kênh YouTube, hoặc link RSS / Apple Podcasts → lưu kênh rồi mở trang video / tập của kênh */
 export async function addChannel(_: FormState, formData: FormData): Promise<FormState> {
   await requireAdmin();
-  const url = channelVideosUrl(String(formData.get("channel") ?? ""));
-  if (!url) return { error: "Link kênh không hợp lệ — dán link kênh (youtube.com/@ten-kenh) hoặc @ten-kenh." };
+  const input = String(formData.get("channel") ?? "").trim();
+  const url = channelVideosUrl(input);
+  if (!url) {
+    // Không phải kênh YouTube → thử như podcast
+    if (/youtu\.?be/i.test(input) || !input.includes(".")) {
+      return { error: "Link kênh không hợp lệ — dán link kênh YouTube (youtube.com/@ten-kenh), @ten-kenh, hoặc link RSS / Apple Podcasts." };
+    }
+    let podId: number;
+    try {
+      const r = await lookupPodcast(input);
+      if (r.kind !== "feed") return { error: "Đây là link 1 file audio — dán link RSS hoặc Apple Podcasts của cả podcast." };
+      const { feed } = r;
+      podId = saveChannel({
+        channelId: podcastChannelId(feed.feedUrl),
+        title: feed.title.slice(0, 120) || feed.feedUrl,
+        handle: "",
+        avatar: feed.image,
+        kind: "podcast",
+        feedUrl: feed.feedUrl,
+        siteUrl: feed.link,
+      });
+    } catch (e) {
+      return { error: `Không đọc được podcast: ${(e as Error).message}` };
+    }
+    redirect(`/admin/channels/${podId}`);
+  }
   let id: number;
   try {
     const c = await ytdlpChannel(url, 30);
@@ -403,7 +427,8 @@ export async function addChannel(_: FormState, formData: FormData): Promise<Form
 export async function refreshChannelVideos(id: number) {
   await requireAdmin();
   const channel = getChannel(id);
-  if (channel) clearChannelCache(channelIdVideosUrl(channel.channelId));
+  if (channel?.kind === "podcast") await fetchFeed(channel.feedUrl, { fresh: true }).catch(() => {});
+  else if (channel) clearChannelCache(channelIdVideosUrl(channel.channelId));
   refresh();
 }
 

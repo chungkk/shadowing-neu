@@ -31,6 +31,7 @@ import { Button, LevelBadge, styles } from "@/components/ui";
 import {
   api,
   getLessonsVersion,
+  isPodcastId,
   thumb,
   type LessonSummary,
   type LockInfo,
@@ -120,6 +121,7 @@ function ContinueRow({
   dictation,
   dictTotal,
   videoId,
+  coverUrl,
   slotInfo,
   first,
   onPress,
@@ -130,6 +132,7 @@ function ContinueRow({
   dictation: boolean;
   dictTotal?: number;
   videoId: string;
+  coverUrl?: string | null;
   slotInfo?: BlockerSlot;
   first?: boolean;
   onPress: () => void;
@@ -158,7 +161,7 @@ function ContinueRow({
       })}
     >
       <View style={{ borderRadius: 8, overflow: "hidden" }}>
-        <Image source={thumb(videoId)} alt="" style={{ width: 96, aspectRatio: 16 / 9, backgroundColor: C.card2 }} contentFit="cover" transition={150} />
+        <Image source={thumb(videoId, "mq", coverUrl)} alt="" style={{ width: 96, aspectRatio: 16 / 9, backgroundColor: C.card2 }} contentFit="cover" transition={150} />
         <ProgressBar p={p} dt={dictation ? dictTotal : undefined} />
       </View>
       <View style={{ flex: 1, gap: 4 }}>
@@ -314,10 +317,16 @@ function LessonRow({
       style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 8, borderRadius: 16, backgroundColor: pressed ? C.card2 : "transparent" })}
     >
       <View style={{ borderRadius: 10, overflow: "hidden" }}>
-        <Image source={thumb(l.videoId)} alt="" style={{ width: 128, aspectRatio: 16 / 9, backgroundColor: C.card2 }} contentFit="cover" transition={150} />
+        <Image source={thumb(l.videoId, "mq", l.coverUrl)} alt="" style={{ width: 128, aspectRatio: 16 / 9, backgroundColor: C.card2 }} contentFit="cover" transition={150} />
         {!!dur && (
           <View style={{ position: "absolute", right: 4, bottom: p ? 6 : 4, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, backgroundColor: "rgba(0,0,0,0.75)" }}>
             <Text style={{ color: "#fff", fontSize: 10, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{dur}</Text>
+          </View>
+        )}
+        {isPodcastId(l.videoId) && (
+          <View style={{ position: "absolute", left: 4, top: 4, flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 5, backgroundColor: "rgba(0,0,0,0.75)" }}>
+            <SymbolView name="headphones" size={10} tintColor="#fff" />
+            <Text style={{ color: "#fff", fontSize: 10, fontWeight: "700" }}>Podcast</Text>
           </View>
         )}
         <ProgressBar p={p} dt={dictTotalOf(l)} />
@@ -456,7 +465,7 @@ function LessonCard({
     >
       <View style={{ borderTopLeftRadius: 15, borderTopRightRadius: 15, overflow: "hidden" }}>
         <Image
-          source={thumb(l.videoId, "hq")}
+          source={thumb(l.videoId, "hq", l.coverUrl)}
           alt=""
           style={{ width: "100%", aspectRatio: 16 / 9, backgroundColor: C.card2 }}
           contentFit="cover"
@@ -465,6 +474,12 @@ function LessonCard({
         {!!dur && (
           <View style={{ position: "absolute", right: 6, bottom: p ? 8 : 6, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5, backgroundColor: "rgba(0,0,0,0.75)" }}>
             <Text style={{ color: "#fff", fontSize: 11, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{dur}</Text>
+          </View>
+        )}
+        {isPodcastId(l.videoId) && (
+          <View style={{ position: "absolute", left: 6, top: 6, flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 5, backgroundColor: "rgba(0,0,0,0.75)" }}>
+            <SymbolView name="headphones" size={11} tintColor="#fff" />
+            <Text style={{ color: "#fff", fontSize: 11, fontWeight: "700" }}>Podcast</Text>
           </View>
         )}
         <ProgressBar p={p} dt={dictTotalOf(l)} />
@@ -611,7 +626,7 @@ export default function LessonsScreen() {
     try {
       setError("");
       const [l, pRes, own] = await Promise.all([
-        api<{ lessons: LessonSummary[]; lock?: LockInfo }>("/lessons"),
+        api<{ lessons: LessonSummary[]; lock?: LockInfo }>("/lessons?podcast=1"),
         me !== null
           ? api<{ progress: ProgressSummary[]; dictationBlockers?: DictationBlocker[] }>("/progress").then(
               (r) => r,
@@ -937,6 +952,7 @@ export default function LessonsScreen() {
                 dictation={!!lesson?.dictation}
                 dictTotal={lesson?.dictSentenceCount ?? lesson?.sentenceCount ?? p.total}
                 videoId={videoId}
+                coverUrl={lesson?.coverUrl}
                 slotInfo={lesson ? blockerMap.get(lesson.id) : undefined}
                 first={i === 0}
                 last={i === arr.length - 1 && continuing.length <= CONTINUE_SHOWN}

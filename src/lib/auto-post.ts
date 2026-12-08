@@ -12,6 +12,8 @@ import {
 } from "./db";
 import { channelIdVideosUrl, clearChannelCache, ytdlpChannel } from "./ytdlp";
 import { createLessonFromVideo } from "./lesson-from-video";
+import { createLessonFromEpisode } from "./lesson-from-podcast";
+import { fetchFeed, podcastVideoId } from "./podcast";
 
 /**
  * Tự động đăng bài: kênh bật "Tự động đăng" trong trang admin kênh → video MỚI của kênh được tạo thành bài học
@@ -21,6 +23,8 @@ import { createLessonFromVideo } from "./lesson-from-video";
  * - Video mới chưa có phụ đề tiếng Đức (YouTube thường tạo phụ đề tự động sau vài giờ) → 'pending', thử lại các lần sau;
  *   quá GIVE_UP_MS vẫn không lấy được → 'failed'. Kênh bật Whisper thì tạo phụ đề bằng Whisper ngay.
  * - Video đã có bài (admin tự thêm trước) → ghi 'posted' kèm bài đó, không tạo trùng.
+ * - Kênh podcast (RSS): như trên, mỗi tập mới = 1 bài; phụ đề lấy từ <podcast:transcript> tiếng Đức, chưa có → 'pending'
+ *   (kênh bật Whisper thì tạo bằng Whisper ngay). Tập không ghi thời lượng trong RSS → không lọc theo độ dài.
  * - Chạy định kỳ từ instrumentation.ts (gọi route /api/v1/admin/auto-post) và khi admin bấm "Kiểm tra ngay".
  */
 
@@ -32,7 +36,73 @@ const g = globalThis as unknown as { __autoPostRunning?: Promise<AutoPostSummary
 
 export type AutoPostSummary = { channels: number; posted: number; errors: number };
 
+/** Kênh podcast: đọc lại RSS, tập mới nhất trước */
+async function checkPodcastChannel(ch: YtChannel, budget: { left: number }): Promise<{ posted: number; error: string }> {
+  const feed = await fetchFeed(ch.feedUrl, { fresh: true });
+  if (feed.title && (feed.title !== ch.title || feed.image !== ch.avatar)) {
+    saveChannel({ channelId: ch.channelId, title: feed.title, handle: "", avatar: feed.image, kind: "podcast", feedUrl: ch.feedUrl, siteUrl: feed.link });
+  }
+  const now = Date.now();
+  const episodes = [...feed.episodes].sort((a, b) => (b.pubDate ?? 0) - (a.pubDate ?? 0)).slice(0, LOOK_BACK);
+  const ids = episodes.map((e) => podcastVideoId(e));
+
+  if (ch.autoBaselineAt == null) {
+    const known = autoPostVideos(ids);
+    episodes.forEach((e, i) => {
+      if (!known.has(ids[i])) upsertAutoPost({ videoId: ids[i], channelId: ch.id, title: e.title, status: "baseline", lessonId: null, reason: "", attempts: 0 });
+    });
+    setChannelAutoState(ch.id, { baselineAt: now, checkedAt: now, error: "" });
+    return { posted: 0, error: "" };
+  }
+
+  const known = autoPostVideos(ids);
+  const lessons = lessonsByVideoIds(ids);
+  let posted = 0;
+  let lastError = "";
+  for (let i = episodes.length - 1; i >= 0; i--) {
+    const ep = episodes[i];
+    const id = ids[i];
+    const prev = known.get(id);
+    if (prev && prev.status !== "pending") continue;
+    const base = { videoId: id, channelId: ch.id, title: ep.title, firstSeen: prev?.firstSeen ?? now };
+    const existing = lessons.get(id);
+    if (existing) {
+      upsertAutoPost({ ...base, status: "posted", lessonId: existing.id, reason: "Đã có bài từ trước", attempts: prev?.attempts ?? 0 });
+      continue;
+    }
+    const { minSec, maxSec } = ch.auto;
+    if (ep.duration != null && ((minSec && ep.duration < minSec) || (maxSec && ep.duration > maxSec))) {
+      upsertAutoPost({ ...base, status: "skipped", lessonId: null, reason: `Dài ${Math.round(ep.duration / 60)} phút — ngoài giới hạn độ dài đã đặt`, attempts: 0 });
+      continue;
+    }
+    if (budget.left <= 0) break;
+    budget.left--;
+    const attempts = (prev?.attempts ?? 0) + 1;
+    try {
+      const lessonId = await createLessonFromEpisode({
+        feed,
+        episode: ep,
+        level: ch.auto.level,
+        published: ch.auto.published,
+        dictation: ch.auto.dictation,
+        whisper: ch.auto.whisper,
+      });
+      upsertAutoPost({ ...base, status: "posted", lessonId, reason: "", attempts });
+      posted++;
+    } catch (e) {
+      let reason = (e as Error).message || "Lỗi không rõ";
+      if (!ch.auto.whisper && /chưa có transcript/i.test(reason)) reason = "Chưa có transcript tiếng Đức — sẽ thử lại sau";
+      const giveUp = now - base.firstSeen > GIVE_UP_MS;
+      upsertAutoPost({ ...base, status: giveUp ? "failed" : "pending", lessonId: null, reason, attempts });
+      if (giveUp) lastError = `${ep.title}: ${reason}`;
+    }
+  }
+  setChannelAutoState(ch.id, { checkedAt: Date.now(), error: lastError });
+  return { posted, error: lastError };
+}
+
 async function checkChannel(ch: YtChannel, budget: { left: number }): Promise<{ posted: number; error: string }> {
+  if (ch.kind === "podcast") return checkPodcastChannel(ch, budget);
   const url = channelIdVideosUrl(ch.channelId);
   clearChannelCache(url); // luôn lấy danh sách mới nhất
   const listing = await ytdlpChannel(url, LOOK_BACK);
@@ -116,7 +186,8 @@ async function run(channelIds?: number[]): Promise<AutoPostSummary> {
       if (r.error) sum.errors++;
     } catch (e) {
       sum.errors++;
-      setChannelAutoState(ch.id, { checkedAt: Date.now(), error: `Không lấy được danh sách video: ${(e as Error).message}` });
+      const what = ch.kind === "podcast" ? "RSS của podcast" : "danh sách video";
+      setChannelAutoState(ch.id, { checkedAt: Date.now(), error: `Không lấy được ${what}: ${(e as Error).message}` });
     }
   }
   if (sum.channels) console.log(`[auto-post] ${sum.channels} kênh · ${sum.posted} bài mới · ${sum.errors} lỗi`);

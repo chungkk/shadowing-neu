@@ -33,6 +33,10 @@ export type LessonSummary = {
   channel?: string;
   channelUrl?: string | null;
   channelAvatar?: string | null;
+  // Bài podcast (videoId = "pod:…"): phát audio thay video YouTube — server chỉ gửi bài podcast khi app gọi kèm ?podcast=1
+  audioUrl?: string | null;
+  coverUrl?: string | null;
+  sourceUrl?: string | null;
   createdAt: string;
   segmentCount: number; // số dòng phụ đề thô
   sentenceCount?: number; // số câu sau khi gộp, như màn học đếm (server cũ không gửi → dùng segmentCount)
@@ -259,4 +263,7 @@ export const authHeaders = (): Record<string, string> | undefined => (token ? { 
 export const avatarSource = (url: string) => ({ uri: API_URL + url, headers: authHeaders() });
 
 /** Ảnh bìa YouTube: mq 320×180 (ảnh nhỏ) · hq 480×360 (thẻ lớn trên iPad; có viền đen trên dưới, contentFit "cover" cắt đúng phần viền) */
-export const thumb = (videoId: string, size: "mq" | "hq" = "mq") => `https://i.ytimg.com/vi/${videoId}/${size}default.jpg`;
+export const isPodcastId = (videoId: string | null | undefined) => !!videoId && videoId.startsWith("pod:");
+/** Ảnh bài học: ảnh bìa podcast → ảnh mặc định (podcast không có ảnh) → ảnh YouTube */
+export const thumb = (videoId: string, size: "mq" | "hq" = "mq", coverUrl?: string | null) =>
+  coverUrl || (isPodcastId(videoId) ? `${API_URL}/mascot.svg` : `https://i.ytimg.com/vi/${videoId}/${size}default.jpg`);

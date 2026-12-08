@@ -478,6 +478,8 @@ export default function LessonGrid({
 }) {
   const searchParams = useSearchParams();
   const [topicId, setTopicId] = useState<string | null>(null);
+  // Video / Podcast: chỉ hiện khi thư viện có cả 2 loại
+  const [media, setMedia] = useState<"all" | "video" | "podcast">("all");
   const activeBlockers = useActiveDictationBlockers({
     userId,
     serverBlockers: dictationBlockers,
@@ -521,12 +523,16 @@ export default function LessonGrid({
   /** Link trang kênh, giữ trình độ đang lọc */
   const channelHref = (g: Group) => (g.name === OTHER ? null : `${channelPath(g.key)}${level ? `?level=${level}` : ""}`);
 
-  const filteredBase = activeTopic ? lessons.filter((l) => matchesTopic(l, activeTopic)) : lessons;
+  const podcastCount = lessons.filter((l) => isPodcastId(l.videoId)).length;
+  const showMediaFilter = podcastCount > 0 && podcastCount < lessons.length;
+  const mediaActive = showMediaFilter ? media : "all";
+  const byMedia = mediaActive === "all" ? lessons : lessons.filter((l) => isPodcastId(l.videoId) === (mediaActive === "podcast"));
+  const filteredBase = activeTopic ? byMedia.filter((l) => matchesTopic(l, activeTopic)) : byMedia;
   const shown = level ? filteredBase.filter((l) => l.level === level) : filteredBase;
   const groups = byChannel(shown);
   const flat = flatProp || !!channel || (allGroups.length === 1 && allGroups[0].name === OTHER) || !!activeTopic;
 
-  const hasActiveFilters = !!level || !!activeTopic;
+  const hasActiveFilters = !!level || !!activeTopic || mediaActive !== "all";
 
   const toggleTopic = (id: string) => {
     setTopicId((prev) => (prev === id ? null : id));
@@ -645,7 +651,7 @@ export default function LessonGrid({
       {/* ── Video Library ── */}
       <section id="lessons" data-sec="de" className="flex scroll-mt-20 flex-col gap-4 sm:gap-5">
         <SectionHeader
-          title={channel ? "Bài học" : "Thư viện video bài học"}
+          title={channel ? "Bài học" : podcastCount ? "Thư viện bài học" : "Thư viện video bài học"}
           count={channel ? undefined : shown.length}
         />
 
@@ -665,6 +671,24 @@ export default function LessonGrid({
             >
               Học tiếp bài gần xong <ArrowRight className="size-3.5" aria-hidden />
             </Link>
+          </div>
+        )}
+
+        {showMediaFilter && (
+          <div role="group" aria-label="Loại bài học" className="flex flex-wrap gap-1.5">
+            {(
+              [
+                { id: "all", label: "Tất cả", count: lessons.length },
+                { id: "video", label: "Video", count: lessons.length - podcastCount },
+                { id: "podcast", label: "Podcast", count: podcastCount },
+              ] as const
+            ).map((m) => (
+              <button key={m.id} type="button" className="chip text-xs" aria-pressed={mediaActive === m.id} onClick={() => setMedia(m.id)}>
+                {m.id === "podcast" && <Headphones className="size-3.5" aria-hidden />}
+                {m.label}
+                <span className="font-mono tabular-nums opacity-70">{m.count}</span>
+              </button>
+            ))}
           </div>
         )}
 
@@ -699,6 +723,7 @@ export default function LessonGrid({
                 onClick={() => {
                   setLevel(null);
                   setTopicId(null);
+                  setMedia("all");
                 }}
               >
                 Xem tất cả bài học

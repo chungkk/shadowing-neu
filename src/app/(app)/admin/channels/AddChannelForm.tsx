@@ -5,7 +5,7 @@ import { Plus } from "lucide-react";
 import { addChannel } from "../actions";
 import { Button } from "@/components/ui/Button";
 
-/** Dán link / @handle kênh → lưu kênh rồi chuyển sang trang video của kênh */
+/** Dán link / @handle kênh YouTube hoặc link RSS / Apple Podcasts → lưu kênh rồi chuyển sang trang video / tập của kênh */
 export default function AddChannelForm() {
   const [state, action, pending] = useActionState(addChannel, {});
   return (
@@ -16,7 +16,7 @@ export default function AddChannelForm() {
           <input
             name="channel"
             className="input min-w-0 flex-1 text-foreground"
-            placeholder="https://www.youtube.com/@EasyGerman hoặc @EasyGerman"
+            placeholder="@EasyGerman · youtube.com/@… · link RSS / Apple Podcasts"
             inputMode="url"
             required
           />

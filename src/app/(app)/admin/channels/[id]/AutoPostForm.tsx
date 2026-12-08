@@ -11,8 +11,10 @@ export default function AutoPostForm({
   config,
   levels,
   action,
+  podcast = false,
 }: {
   config: AutoPostConfig;
+  podcast?: boolean; // kênh podcast (RSS) → chữ "tập", phụ đề từ transcript trong RSS
   levels: readonly string[];
   action: (state: AutoPostState, formData: FormData) => Promise<AutoPostState>;
 }) {
@@ -26,7 +28,7 @@ export default function AutoPostForm({
       <label className="check text-sm font-bold text-foreground">
         <input type="checkbox" name="enabled" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
         <Bot className="size-4 text-muted" aria-hidden />
-        Tự động đăng video mới của kênh thành bài học
+        Tự động đăng {podcast ? "tập" : "video"} mới của kênh thành bài học
       </label>
 
       <fieldset className={`flex flex-col gap-3 transition-opacity ${enabled ? "" : "opacity-55"}`}>
@@ -59,7 +61,9 @@ export default function AutoPostForm({
           </label>
           <label className="check text-sm text-foreground">
             <input type="checkbox" name="whisper" defaultChecked={config.whisper} />
-            Video chưa có phụ đề tiếng Đức → tạo ngay bằng Whisper (tốn phí). Bỏ chọn = chờ YouTube có phụ đề rồi mới đăng
+            {podcast
+              ? "Tập chưa có transcript tiếng Đức trong RSS → tạo ngay bằng Whisper (tốn phí). Bỏ chọn = chờ RSS có transcript rồi mới đăng"
+              : "Video chưa có phụ đề tiếng Đức → tạo ngay bằng Whisper (tốn phí). Bỏ chọn = chờ YouTube có phụ đề rồi mới đăng"}
           </label>
         </div>
       </fieldset>

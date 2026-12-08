@@ -1,9 +1,11 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CircleCheck, ExternalLink, RefreshCw, Tv } from "lucide-react";
+import { ArrowLeft, CircleCheck, ExternalLink, FileText, Headphones, RefreshCw, Tv } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
-import { getChannel, LEVELS, lessonsByVideoIds, recentAutoPosts, saveChannel, type AutoPostStatus } from "@/lib/db";
+import { getChannel, LEVELS, lessonsByVideoIds, recentAutoPosts, saveChannel, type AutoPostStatus, type YtChannel } from "@/lib/db";
+import { fetchFeed, podcastVideoId } from "@/lib/podcast";
+import { isPodcastId, PODCAST_FALLBACK_THUMB } from "@/lib/media";
 import { channelIdVideosUrl, ytdlpChannel } from "@/lib/ytdlp";
 import { checkAutoPostNow, refreshChannelVideos, removeChannel, saveAutoPost } from "../../actions";
 import AutoPostForm from "./AutoPostForm";
@@ -49,7 +51,11 @@ async function AutoPost({ params }: PageProps<"/admin/channels/[id]">) {
   return (
     <SectionCard
       title="Tự động đăng bài"
-      description="Hệ thống kiểm tra kênh mỗi 30 phút. Video đã có trên kênh lúc bật được giữ nguyên — chỉ video đăng SAU đó mới tự thành bài học."
+      description={
+        channel.kind === "podcast"
+          ? "Hệ thống đọc RSS mỗi 30 phút. Tập đã có lúc bật được giữ nguyên — chỉ tập phát hành SAU đó mới tự thành bài học (phụ đề: transcript tiếng Đức trong RSS, hoặc Whisper nếu bật)."
+          : "Hệ thống kiểm tra kênh mỗi 30 phút. Video đã có trên kênh lúc bật được giữ nguyên — chỉ video đăng SAU đó mới tự thành bài học."
+      }
       aside={
         auto.enabled ? (
           <form action={checkAutoPostNow.bind(null, channel.id)}>
@@ -61,7 +67,7 @@ async function AutoPost({ params }: PageProps<"/admin/channels/[id]">) {
       }
     >
       <div className="flex flex-col gap-4">
-        <AutoPostForm key={`${auto.enabled}`} config={auto} levels={LEVELS} action={saveAutoPost.bind(null, channel.id)} />
+        <AutoPostForm key={`${auto.enabled}`} config={auto} levels={LEVELS} podcast={channel.kind === "podcast"} action={saveAutoPost.bind(null, channel.id)} />
         {auto.enabled && (
           <div className="flex flex-col gap-2 border-t border-line pt-3 text-sm">
             <p className="text-xs text-muted">
@@ -78,9 +84,15 @@ async function AutoPost({ params }: PageProps<"/admin/channels/[id]">) {
                 {log.map((v) => (
                   <li key={v.videoId} className="flex items-center gap-2 py-1.5">
                     <span className={`badge ${STATUS[v.status].cls} shrink-0`}>{STATUS[v.status].label}</span>
-                    <a href={`https://www.youtube.com/watch?v=${v.videoId}`} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate hover:underline" title={v.title}>
-                      {v.title}
-                    </a>
+                    {isPodcastId(v.videoId) ? (
+                      <span className="min-w-0 flex-1 truncate" title={v.title}>
+                        {v.title}
+                      </span>
+                    ) : (
+                      <a href={`https://www.youtube.com/watch?v=${v.videoId}`} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate hover:underline" title={v.title}>
+                        {v.title}
+                      </a>
+                    )}
                     {v.reason && <span className="hidden max-w-[40%] truncate text-xs text-muted md:inline" title={v.reason}>{v.reason}</span>}
                     {v.lessonId && (
                       <Link href={`/admin/${v.lessonId}`} className="shrink-0 text-xs font-semibold text-link hover:underline">
@@ -92,12 +104,142 @@ async function AutoPost({ params }: PageProps<"/admin/channels/[id]">) {
                 ))}
               </ul>
             ) : (
-              <p className="text-xs text-muted">Chưa có video mới nào kể từ khi bật.</p>
+              <p className="text-xs text-muted">Chưa có {channel.kind === "podcast" ? "tập" : "video"} mới nào kể từ khi bật.</p>
             )}
           </div>
         )}
       </div>
     </SectionCard>
+  );
+}
+
+const fmtDate = (ms: number | null) => (ms ? new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeZone: "Europe/Berlin" }).format(ms) : "");
+
+/** Kênh podcast: các tập trong RSS (mới nhất trước) — giống lưới video của kênh YouTube */
+async function Episodes({ channel, limit, filter }: { channel: YtChannel; limit: number; filter: VideoFilter }) {
+  let feed;
+  try {
+    feed = await fetchFeed(channel.feedUrl);
+  } catch (e) {
+    return (
+      <p role="alert" className="alert alert-err">
+        Không đọc được RSS của podcast: {(e as Error).message}
+      </p>
+    );
+  }
+  if (feed.title && (feed.title !== channel.title || feed.image !== channel.avatar)) {
+    saveChannel({ channelId: channel.channelId, title: feed.title, handle: "", avatar: feed.image, kind: "podcast", feedUrl: channel.feedUrl, siteUrl: feed.link });
+  }
+  const all = [...feed.episodes].sort((a, b) => (b.pubDate ?? 0) - (a.pubDate ?? 0));
+  const episodes = all.slice(0, limit).map((e) => ({ ...e, id: podcastVideoId(e) }));
+  const lessons = lessonsByVideoIds(episodes.map((e) => e.id));
+  const base = `/admin/channels/${channel.id}`;
+  const doneCount = episodes.filter((e) => lessons.has(e.id)).length;
+  const shown = episodes.filter((e) => (filter === "all" ? true : filter === "done" ? lessons.has(e.id) : !lessons.has(e.id)));
+  const filterHref = (f: VideoFilter) => {
+    const p = new URLSearchParams();
+    if (limit > PAGE) p.set("n", String(limit));
+    if (f !== "all") p.set("f", f);
+    const q = p.toString();
+    return q ? `${base}?${q}` : base;
+  };
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <nav aria-label="Lọc tập" className="flex flex-wrap gap-1.5">
+          {(
+            [
+              { id: "all", label: "Tất cả", count: episodes.length },
+              { id: "todo", label: "Chưa làm bài", count: episodes.length - doneCount },
+              { id: "done", label: "Đã có bài", count: doneCount },
+            ] as const
+          ).map((it) => (
+            <Link key={it.id} href={filterHref(it.id)} aria-current={filter === it.id ? "page" : undefined} className="chip text-xs">
+              {it.label}
+              <span className="font-mono tabular-nums opacity-70">{it.count}</span>
+            </Link>
+          ))}
+        </nav>
+        <p className="font-mono text-xs text-muted tabular-nums">
+          {episodes.length}/{all.length} tập mới nhất · <span className="text-ok-text">{doneCount} đã có bài</span>
+        </p>
+      </div>
+
+      {shown.length ? (
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {shown.map((ep) => {
+            const lesson = lessons.get(ep.id);
+            return (
+              <li key={ep.id} className="card flex flex-col gap-2 p-2.5">
+                <div className="flex gap-2.5">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={ep.image || feed.image || PODCAST_FALLBACK_THUMB}
+                    alt=""
+                    loading="lazy"
+                    className={`size-20 shrink-0 rounded-lg border border-line bg-card-2 object-cover ${lesson ? "opacity-60" : ""}`}
+                  />
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <p className="line-clamp-2 text-sm font-semibold" title={ep.title}>
+                      {ep.link ? (
+                        <a href={ep.link} target="_blank" rel="noreferrer" className="hover:underline">
+                          {ep.title}
+                        </a>
+                      ) : (
+                        ep.title
+                      )}
+                    </p>
+                    <p className="flex flex-wrap items-center gap-1.5 font-mono text-xs text-muted tabular-nums">
+                      {fmtDate(ep.pubDate)}
+                      {ep.duration != null && <span>· {fmtDuration(ep.duration)}</span>}
+                    </p>
+                    {ep.transcripts.length > 0 && (
+                      <span className="badge badge-muted w-fit gap-1 text-xs">
+                        <FileText className="size-3" aria-hidden /> Có transcript
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="mt-auto flex items-center gap-1.5">
+                  {lesson ? (
+                    <>
+                      <span className="badge badge-ok gap-1">
+                        <CircleCheck className="size-3.5" aria-hidden />
+                        {lesson.published ? "Đã có bài" : "Đã có bài (nháp)"}
+                      </span>
+                      <ButtonLink href={`/admin/${lesson.id}`} size="sm" className="ml-auto">
+                        Sửa bài
+                      </ButtonLink>
+                    </>
+                  ) : (
+                    <QuickAdd
+                      podcast={{ channelId: channel.id, guid: ep.guid }}
+                      title={ep.title}
+                      levels={LEVELS}
+                      editHref={`/admin/new?pc=${channel.id}&guid=${encodeURIComponent(ep.guid)}&back=${encodeURIComponent(filterHref(filter))}`}
+                    />
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <div className="card empty">
+          <span className="icon-bubble tint-muted">
+            <Headphones className="size-5" aria-hidden />
+          </span>
+          <p>{episodes.length ? "Không có tập nào trong mục lọc này." : "Podcast chưa có tập nào."}</p>
+        </div>
+      )}
+
+      {all.length > limit && limit < MAX && (
+        <ButtonLink href={`${base}?n=${limit + PAGE}${filter !== "all" ? `&f=${filter}` : ""}`} scroll={false} className="self-center">
+          Xem thêm tập
+        </ButtonLink>
+      )}
+    </>
   );
 }
 
@@ -108,6 +250,7 @@ async function Videos({ params, searchParams }: PageProps<"/admin/channels/[id]"
   const sp = await searchParams;
   const limit = Math.min(MAX, Math.max(PAGE, Number(sp.n) || PAGE));
   const filter: VideoFilter = sp.f === "todo" || sp.f === "done" ? sp.f : "all";
+  if (channel.kind === "podcast") return <Episodes channel={channel} limit={limit} filter={filter} />;
 
   let listing;
   try {
@@ -229,18 +372,23 @@ async function Header({ params }: PageProps<"/admin/channels/[id]">) {
     <AdminPageHeader
       crumbs={[
         { label: "Nội dung học tập" },
-        { label: "Kênh YouTube", href: "/admin/channels" },
+        { label: "Kênh & Podcast", href: "/admin/channels" },
         { label: channel.title },
       ]}
       title={channel.title}
-      description={channel.handle || `Channel ID: ${channel.channelId}`}
+      description={channel.kind === "podcast" ? `Podcast · RSS: ${channel.feedUrl}` : channel.handle || `Channel ID: ${channel.channelId}`}
       actions={
         <>
           <ButtonLink href="/admin/channels" variant="ghost" size="sm">
             <ArrowLeft className="size-3.5" aria-hidden /> Các kênh
           </ButtonLink>
-          <a href={`https://www.youtube.com/channel/${channel.channelId}`} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "ghost", size: "sm" })}>
-            <ExternalLink className="size-3.5" aria-hidden /> YouTube
+          <a
+            href={channel.kind === "podcast" ? channel.siteUrl || channel.feedUrl : `https://www.youtube.com/channel/${channel.channelId}`}
+            target="_blank"
+            rel="noreferrer"
+            className={buttonVariants({ variant: "ghost", size: "sm" })}
+          >
+            <ExternalLink className="size-3.5" aria-hidden /> {channel.kind === "podcast" ? "Trang web" : "YouTube"}
           </a>
           <RefreshButton action={refreshChannelVideos.bind(null, channel.id)} />
           <DeleteButton

@@ -12,7 +12,19 @@ import { Button, ButtonLink } from "@/components/ui/Button";
  * Gọi API (không dùng server action: action chạy lần lượt từng cái) nên thêm được nhiều video cùng lúc.
  * Cấp độ mặc định = cấp độ của bài vừa thêm gần nhất. Bài được đăng luôn, bật Dictation — giống mặc định của form.
  */
-export default function QuickAdd({ videoId, title, levels, editHref }: { videoId: string; title: string; levels: readonly string[]; editHref: string }) {
+export default function QuickAdd({
+  videoId,
+  podcast,
+  title,
+  levels,
+  editHref,
+}: {
+  videoId?: string;
+  podcast?: { channelId: number; guid: string }; // tập podcast của kênh podcast đã lưu
+  title: string;
+  levels: readonly string[];
+  editHref: string;
+}) {
   const router = useRouter();
   const [lastLevel, setLastLevel] = useLocalStorage("admin-quick-add-level", levels[0]);
   const [picked, setPicked] = useState<string | null>(null);
@@ -26,7 +38,7 @@ export default function QuickAdd({ videoId, title, levels, editHref }: { videoId
     setAdding(true);
     setError("");
     try {
-      await clientApi("/lessons", { method: "POST", body: { videoId, title, level } });
+      await clientApi("/lessons", { method: "POST", body: podcast ? { ...podcast, title, level } : { videoId, title, level } });
       router.refresh(); // thẻ chuyển sang "Đã có bài"; nút giữ trạng thái đang thêm tới lúc đó
     } catch (e) {
       setError((e as Error).message);

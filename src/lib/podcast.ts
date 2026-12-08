@@ -16,7 +16,7 @@ import {
   type PodcastTranscriptRef,
 } from "./podcast-feed";
 
-export { podcastVideoId, type PodcastEpisode, type PodcastFeed } from "./podcast-feed";
+export { podcastChannelId, podcastVideoId, type PodcastEpisode, type PodcastFeed } from "./podcast-feed";
 
 /**
  * Bài học từ podcast (chỉ admin dùng): đọc RSS / link Apple Podcasts / link file audio, lấy phụ đề tiếng Đức
@@ -292,7 +292,9 @@ export async function getPodcastTranscript(
         if (!canWhisper) throw e;
       }
     }
-    if (!canWhisper) throw new PodcastError("Tập này không có transcript tiếng Đức, và Whisper chưa được bật.");
+    if (!canWhisper) {
+      throw new PodcastError(whisper ? "Tập này không có transcript tiếng Đức, và Whisper chưa được bật." : "Tập này chưa có transcript tiếng Đức.");
+    }
     const { data, contentType, url } = await safeFetch(ep.audioUrl, { maxBytes: await maxSourceBytes(), timeoutMs: 10 * 60_000 });
     const filename = audioFilename(url, contentType || ep.audioType);
     const blob = new Blob([data.buffer as ArrayBuffer], { type: contentType.split(";")[0] || "audio/mpeg" });

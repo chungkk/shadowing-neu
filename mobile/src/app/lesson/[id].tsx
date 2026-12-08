@@ -58,7 +58,7 @@ function LockedView({ lesson, lock, onUnlocked }: Locked & { onUnlocked: () => P
       contentContainerStyle={{ width: "100%", maxWidth: FORM_MAX, alignSelf: "center", padding: 20, gap: 14 }}
     >
       <View style={{ borderRadius: 16, overflow: "hidden" }}>
-        <Image source={thumb(lesson.videoId, "hq")} alt="" style={{ width: "100%", aspectRatio: 16 / 9, opacity: 0.4 }} contentFit="cover" />
+        <Image source={thumb(lesson.videoId, "hq", lesson.coverUrl)} alt="" style={{ width: "100%", aspectRatio: 16 / 9, opacity: 0.4 }} contentFit="cover" />
         <View style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center" }}>
           <SymbolView name="lock.fill" size={40} tintColor="#fff" />
         </View>
@@ -125,7 +125,7 @@ export default function LessonScreen() {
   const reqSeqRef = useRef(0);
   const load = useCallback(() => {
     const seq = ++reqSeqRef.current;
-    return api<{ lesson: Lesson }>(`/lessons/${id}`).then(
+    return api<{ lesson: Lesson }>(`/lessons/${id}?podcast=1`).then(
       (r) => {
         if (seq !== reqSeqRef.current) return;
         setLocked(null);
@@ -214,6 +214,7 @@ export default function LessonScreen() {
         lessonLevel={lesson.level}
         title={lesson.title}
         videoId={lesson.videoId}
+        podcast={lesson.audioUrl ? { audioUrl: lesson.audioUrl, coverUrl: lesson.coverUrl ?? null, channel: lesson.channel ?? null } : null}
         segments={lesson.segments}
         sourceUrl={`/lesson/${lesson.id}`}
         allowDictation={lesson.dictation}

@@ -1,25 +1,28 @@
 import { getCurrentUser } from "@/lib/auth";
-import { LEVELS, listChannels, listLessons, type Level } from "@/lib/db";
+import { getChannel, LEVELS, listChannels, listLessons, type Level } from "@/lib/db";
 import { extractVideoId } from "@/lib/youtube";
 import { apiAdmin, body, fail, str } from "@/lib/api";
 import { createLessonFromVideo } from "@/lib/lesson-from-video";
 import { lessonsFor, lockInfo } from "@/lib/access";
 import { fillLessonChannels } from "@/lib/channels";
 import { isPodcastId } from "@/lib/media";
+import { fetchFeed, podcastVideoId } from "@/lib/podcast";
+import { createLessonFromEpisode } from "@/lib/lesson-from-podcast";
 
 /**
  * GET → danh sách bài đã đăng + bài ẩn người này đã trả để mở (admin thấy cả bản nháp), không kèm phụ đề.
  * Không phải admin → luôn published: true để app không gắn nhãn "Nháp" lên bài ẩn đã mua.
  * Mọi bài đều mở: access luôn "open", lock.enabled luôn false — giữ 2 trường này cho app mobile bản cũ
- * Bỏ bài podcast: app mobile chưa có trình phát audio (chỉ app gọi API này; web đọc DB trực tiếp)
+ * Bài podcast chỉ trả cho app có trình phát audio (gửi ?podcast=1) — app bản cũ chỉ phát được YouTube
  */
-export async function GET() {
+export async function GET(req: Request) {
+  const withPodcast = new URL(req.url).searchParams.get("podcast") === "1";
   const user = await getCurrentUser();
   fillLessonChannels();
   const avatars = new Map(listChannels().flatMap((c) => (c.handle && c.avatar ? [[c.handle.toLowerCase(), c.avatar] as const] : [])));
   const lessons = user?.role === "admin" ? listLessons({ includeDrafts: true }) : lessonsFor(user?.id ?? null).map((l) => ({ ...l, published: true }));
   return Response.json({
-    lessons: lessons.filter((l) => !isPodcastId(l.videoId)).map((l) => ({
+    lessons: lessons.filter((l) => withPodcast || !isPodcastId(l.videoId)).map((l) => ({
       ...l,
       channelAvatar: avatars.get(l.channelUrl?.match(/\/(@[^/?#]+)/)?.[1]?.toLowerCase() ?? "") ?? null,
       access: "open",
@@ -37,28 +40,55 @@ export async function POST(req: Request) {
   const admin = await apiAdmin();
   if (admin instanceof Response) return admin;
 
-  const b = await body<{ videoId: string; title: string; level: string; description: string; published: boolean; dictation: boolean }>(req);
-  const videoId = extractVideoId(str(b.videoId));
+  const b = await body<{
+    videoId: string;
+    channelId: number; // + guid: tập podcast của kênh podcast đã lưu (trang admin kênh)
+    guid: string;
+    title: string;
+    level: string;
+    description: string;
+    published: boolean;
+    dictation: boolean;
+  }>(req);
   const title = str(b.title).trim().slice(0, 200);
   const level = str(b.level) as Level;
-  if (!videoId) return fail("Link YouTube không hợp lệ");
   if (!title) return fail("Nhập tiêu đề bài học");
   if (!LEVELS.includes(level)) return fail("Cấp độ không hợp lệ");
+  const opts = {
+    title,
+    level,
+    description: str(b.description).trim().slice(0, 2000),
+    published: b.published !== false,
+    dictation: b.dictation !== false, // mặc định bật, chỉ tắt khi gửi false
+    whisper: true,
+  };
+
+  // Tập podcast: chỉ nhận kênh đã lưu (link RSS lấy từ DB, không nhận link từ người gọi)
+  if (typeof b.channelId === "number") {
+    const channel = getChannel(b.channelId);
+    if (!channel || channel.kind !== "podcast" || !channel.feedUrl) return fail("Không tìm thấy kênh podcast", 404);
+    const guid = str(b.guid);
+    try {
+      const feed = await fetchFeed(channel.feedUrl);
+      const episode = feed.episodes.find((e) => e.guid === guid);
+      if (!episode) return fail("Không tìm thấy tập này trong RSS", 404);
+      const dup = listLessons({ includeDrafts: true }).find((l) => l.videoId === podcastVideoId(episode));
+      if (dup) return Response.json({ error: `Tập này đã có bài “${dup.title}”`, id: dup.id }, { status: 409 });
+      return Response.json({ id: await createLessonFromEpisode({ feed, episode, ...opts }) }, { status: 201 });
+    } catch (e) {
+      return fail((e as Error).message, 502);
+    }
+  }
+
+  const videoId = extractVideoId(str(b.videoId));
+  if (!videoId) return fail("Link YouTube không hợp lệ");
 
   const existing = listLessons({ includeDrafts: true }).find((l) => l.videoId === videoId);
   if (existing) return Response.json({ error: `Video này đã có bài “${existing.title}”`, id: existing.id }, { status: 409 });
 
   let id: number;
   try {
-    id = await createLessonFromVideo({
-      videoId,
-      title,
-      level,
-      description: str(b.description).trim().slice(0, 2000),
-      published: b.published !== false,
-      dictation: b.dictation !== false, // mặc định bật, chỉ tắt khi gửi false
-      whisper: true,
-    });
+    id = await createLessonFromVideo({ videoId, ...opts });
   } catch (e) {
     return fail((e as Error).message, 502);
   }

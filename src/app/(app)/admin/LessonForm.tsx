@@ -30,7 +30,7 @@ export type LessonFormValues = {
 const fmtDuration = (sec: number | null) => (sec ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}` : "");
 const fmtDate = (ms: number | null) => (ms ? new Date(ms).toLocaleDateString("vi-VN") : "");
 
-type Props = { initial?: LessonFormValues; presetUrl?: string; backTo?: string };
+type Props = { initial?: LessonFormValues; presetUrl?: string; presetGuid?: string; backTo?: string };
 
 /**
  * presetUrl: bài mới từ trang kênh YouTube — điền sẵn link và tự lấy phụ đề khi mở.
@@ -39,10 +39,10 @@ type Props = { initial?: LessonFormValues; presetUrl?: string; backTo?: string }
  */
 export default function LessonForm(props: Props) {
   const { bfcacheId } = useRouter();
-  return <LessonFormInner key={`${bfcacheId}:${props.initial?.id ?? ""}:${props.presetUrl ?? ""}`} {...props} />;
+  return <LessonFormInner key={`${bfcacheId}:${props.initial?.id ?? ""}:${props.presetUrl ?? ""}:${props.presetGuid ?? ""}`} {...props} />;
 }
 
-function LessonFormInner({ initial, presetUrl, backTo }: Props) {
+function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
   const [state, formAction, saving] = useActionState(saveLesson, {});
   const [fetching, startFetch] = useTransition();
   const [url, setUrl] = useState(initial?.url ?? presetUrl ?? "");
@@ -101,16 +101,26 @@ function LessonFormInner({ initial, presetUrl, backTo }: Props) {
       if (!title || title === info?.title) setTitle(res.title);
     });
 
-  const lookup = () =>
+  /** Tải danh sách tập. wantGuid (từ trang kênh podcast) → chọn đúng tập đó rồi lấy phụ đề luôn */
+  const lookup = (wantGuid?: string) =>
     startFetch(async () => {
       setFetchError("");
       const res = await lookupPodcastEpisodes(url);
       if ("error" in res) return setFetchError(res.error);
       setEpisodes({ feedTitle: res.feedTitle, list: res.episodes });
-      // Chọn sẵn tập trong link Apple Podcasts (…?i=…), không có thì tập mới nhất
-      const pick = res.episodes.find((e) => res.selectedGuid && e.guid === res.selectedGuid) ?? res.episodes[0];
+      // Chọn sẵn tập trong link Apple Podcasts (…?i=…) / từ trang kênh, không có thì tập mới nhất
+      const want = wantGuid ?? res.selectedGuid;
+      const pick = res.episodes.find((e) => want && e.guid === want) ?? res.episodes[0];
       setPodcast(pick?.ref ?? null);
       setInfo(null);
+      if (!wantGuid || !pick) return;
+      const sub = await fetchPodcastSubtitles(pick.ref);
+      if ("error" in sub) return setFetchError(sub.error);
+      if (sub.podcast) setPodcast(sub.podcast);
+      setInfo(sub);
+      setSrt(sub.srt);
+      setBaseSegments(sub.segments);
+      setTitle((t) => t || sub.title);
     });
 
   const pickEpisode = (guid: string) => {
@@ -125,7 +135,8 @@ function LessonFormInner({ initial, presetUrl, backTo }: Props) {
   useEffect(() => {
     if (!presetUrl || autoLoaded.current) return;
     autoLoaded.current = true;
-    load();
+    if (presetGuid) lookup(presetGuid);
+    else load();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy 1 lần khi mở form
   }, [presetUrl]);
 
@@ -155,7 +166,7 @@ function LessonFormInner({ initial, presetUrl, backTo }: Props) {
               required
             />
             {isPodcastUrl && !podcast ? (
-              <Button type="button" className="shrink-0" disabled={fetching} onClick={lookup}>
+              <Button type="button" className="shrink-0" disabled={fetching} onClick={() => lookup()}>
                 <Headphones className="size-4" aria-hidden /> {fetching ? "Đang tải…" : "Tải podcast"}
               </Button>
             ) : (
