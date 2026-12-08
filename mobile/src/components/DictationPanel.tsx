@@ -170,8 +170,10 @@ export function DictationPanel({
       setChecked(true);
       setScore({ correct: r.correct, total: r.total });
       setSlots(baseSlots);
-      haptic.success();
-      hop(18);
+      if (r.total > 0) {
+        haptic.success();
+        hop(18);
+      }
       onDone(r.correct, r.total);
     }
   };
@@ -263,9 +265,11 @@ export function DictationPanel({
   const praise = t("review.praise").split("|");
   const nums = { c: shownScore.correct, n: shownScore.total };
   const say = result.done
-    ? shownScore.correct === shownScore.total
-      ? t("dict.sayPerfect", { ...nums, praise: praise[text.length % praise.length] })
-      : t("dict.sayDone", { ...nums, r: revealedCount ? t("dict.revealed", { k: revealedCount }) : "" })
+    ? shownScore.total === 0
+      ? t("dict.tapWord")
+      : shownScore.correct === shownScore.total
+        ? t("dict.sayPerfect", { ...nums, praise: praise[text.length % praise.length] })
+        : t("dict.sayDone", { ...nums, r: revealedCount ? t("dict.revealed", { k: revealedCount }) : "" })
     : checked
       ? t("dict.sayPartial", { c: result.correct, n: result.total })
       : solved
@@ -545,7 +549,7 @@ export function DictationPanel({
           style={tablet ? { flex: 2 } : undefined}
         />
         {result.done ? (
-          <Button title={t("dict.retry")} variant="plain" onPress={retry} style={tablet ? { flex: 1 } : undefined} />
+          result.total > 0 && <Button title={t("dict.retry")} variant="plain" onPress={retry} style={tablet ? { flex: 1 } : undefined} />
         ) : (
           <Button
             title={t("dict.showAll")}

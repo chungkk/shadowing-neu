@@ -159,9 +159,11 @@ export default function DictationPanel({
       setChecked(true);
       setScore({ correct: r.correct, total: r.total });
       setSlots(baseSlots);
-      setWon(true);
-      cue("done");
-      react(JUMP, 620);
+      if (r.total > 0) {
+        setWon(true);
+        cue("done");
+        react(JUMP, 620);
+      }
       onDone(r.correct, r.total);
     }
   };
@@ -260,18 +262,20 @@ export default function DictationPanel({
   const scored = result.total - left; // số từ đã xong (đúng + đã xem)
   const shownScore = score ?? { correct: result.correct, total: result.total };
   // Xong câu: lời nhắn, màu thanh và nút chính theo tỷ lệ đúng — điểm thấp thì khuyên làm lại thay vì chúc mừng
-  const ratio = shownScore.total ? shownScore.correct / shownScore.total : 0;
+  const ratio = shownScore.total ? shownScore.correct / shownScore.total : 1;
   const tier = ratio >= 0.8 ? "good" : ratio >= 0.5 ? "ok" : "low";
   const lowScore = result.done && tier === "low";
   const tail = `${shownScore.correct}/${shownScore.total} từ${revealedCount ? ` · xem ${revealedCount} từ` : ""}`;
   const say = result.done
-    ? shownScore.correct === shownScore.total
-      ? `${PRAISE[text.length % PRAISE.length]} ${shownScore.correct}/${shownScore.total} từ`
-      : tier === "good"
-        ? `Tốt lắm! Đúng ${tail}`
-        : tier === "ok"
-          ? `Khá rồi! Đúng ${tail}`
-          : `Câu khó — đúng ${tail}. Làm lại nhé?`
+    ? shownScore.total === 0
+      ? "Đã hiện sẵn tên riêng — bấm tiếp nhé!"
+      : shownScore.correct === shownScore.total
+        ? `${PRAISE[text.length % PRAISE.length]} ${shownScore.correct}/${shownScore.total} từ`
+        : tier === "good"
+          ? `Tốt lắm! Đúng ${tail}`
+          : tier === "ok"
+            ? `Khá rồi! Đúng ${tail}`
+            : `Câu khó — đúng ${tail}. Làm lại nhé?`
     : checked
       ? `Đúng ${result.correct}/${result.total} từ, cố lên!`
       : scored
@@ -523,7 +527,7 @@ export default function DictationPanel({
           )}
         </Button>
         {result.done ? (
-          !lowScore && (
+          !lowScore && result.total > 0 && (
             <Button size="lg" className="min-w-0 flex-1" onClick={retry}>
               <RotateCcw className="size-4" /> Làm lại
             </Button>

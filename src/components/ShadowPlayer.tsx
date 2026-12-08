@@ -217,9 +217,9 @@ function Segmented<T extends string>({
 }
 
 const DICT_LEVELS = [
-  ["cloze", "Điền từ", "Ẩn các từ mang nghĩa, hiện sẵn từ dễ (ich, du, der, und…), không gợi ý"],
-  ["easy", "Dễ", "Ẩn cả câu, gợi ý chữ cái đầu"],
-  ["hard", "Khó", "Ẩn cả câu, không gợi ý"],
+  ["cloze", "Điền từ", "Ẩn các từ mang nghĩa, hiện sẵn từ dễ (ich, du, der, und…) và tên riêng, không gợi ý"],
+  ["easy", "Dễ", "Hiện từ đầu câu và tên riêng, gợi ý chữ cái đầu"],
+  ["hard", "Khó", "Hiện từ đầu câu và tên riêng, không gợi ý"],
 ] as const;
 
 /** "Kamera," → "Kamera" (bỏ dấu câu quanh từ) */

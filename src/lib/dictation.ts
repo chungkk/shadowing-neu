@@ -3,7 +3,7 @@
  * dùng chung cho web và app di động.
  */
 
-import { isProperNoun } from "./proper-nouns";
+import { properNounIndices } from "./proper-nouns";
 
 export type DictationLevel = "cloze" | "easy" | "hard";
 
@@ -47,7 +47,7 @@ export type WordState =
   | "wrong" // gõ từ khác
   | "missing" // chưa gõ / bỏ sót
   | "revealed" // người học bấm xem (tính là lỗi)
-  | "given"; // từ hiện sẵn (từ đầu câu, hoặc từ chức năng như ich, der, und… ở chế độ Điền từ): không phải chép, không tính điểm, không tính lỗi
+  | "given"; // từ hiện sẵn (từ đầu câu, tên riêng, hoặc từ chức năng như ich, der, und… ở chế độ Điền từ): không phải chép, không tính điểm, không tính lỗi
 
 export type CheckedWord = { text: string; state: WordState; typed?: string };
 
@@ -88,11 +88,12 @@ export function splitWords(text: string): string[] {
 
 /**
  * Các vị trí từ hiện sẵn (không phải chép, không tính điểm):
- * - Câu ≤ 1 từ: không hiện sẵn từ nào (vẫn phải chép).
- * - Dễ / Khó: chỉ hiện từ đầu câu (index 0).
- * - Điền từ ("cloze"): hiện từ đầu câu + các từ chức năng dễ đoán (đại từ, mạo từ, giới từ, liên từ, trợ động từ,
- *   tiểu từ, con số, tên người / địa danh…) và ẩn các từ mang nghĩa (danh từ, động từ, tính từ, trạng từ…). Câu toàn từ mang nghĩa vẫn giữ
- *   lại vài từ ngắn nhất (ẩn tối đa ~80%); câu toàn từ chức năng thì ẩn từ dài nhất.
+ * - Tên riêng (người, địa danh, tổ chức, thương hiệu): luôn hiện sẵn ở mọi mức độ (Điền từ / Dễ / Khó).
+ * - Câu 1 từ: chỉ hiện sẵn nếu chính từ đó là tên riêng; từ thường vẫn phải chép.
+ * - Dễ / Khó: hiện từ đầu câu (index 0) + mọi tên riêng.
+ * - Điền từ ("cloze"): hiện từ đầu câu + tên riêng + các từ chức năng dễ đoán (đại từ, mạo từ, giới từ, liên từ,
+ *   trợ động từ, tiểu từ, con số…) và ẩn các từ mang nghĩa (danh từ, động từ, tính từ, trạng từ…). Câu toàn từ mang nghĩa
+ *   vẫn giữ lại vài từ ngắn nhất (ẩn tối đa ~80%); câu toàn từ chức năng thì ẩn 1 từ chức năng dài nhất (không ẩn lại tên riêng).
  *   Tất định theo nội dung câu để web / app / server chấm điểm khớp nhau 100%.
  */
 const FUNCTION_WORDS = new Set(
@@ -122,31 +123,41 @@ const FUNCTION_WORDS = new Set(
     .map(normalizeWord),
 );
 
-/** Từ hiện sẵn ở chế độ Điền từ: từ chức năng, con số, tên riêng (người, địa danh, tổ chức) */
+/** Từ chức năng / con số hiện sẵn ở chế độ Điền từ (tên riêng đã được hiện ở mọi mức độ) */
 const isFunctionWord = (w: string) => {
   const k = normalizeWord(w);
-  return FUNCTION_WORDS.has(k) || /^\d+$/.test(k) || isProperNoun(w);
+  return FUNCTION_WORDS.has(k) || /^\d+$/.test(k);
 };
 
 export function givenWordIndices(reference: string, level: DictationLevel = "easy"): Set<number> {
   const words = splitWords(reference);
   const n = words.length;
-  if (n <= 1) return new Set();
-  const given = new Set<number>([0]);
+  if (n === 0) return new Set();
+  const proper = properNounIndices(words);
+  if (n === 1) return proper;
+  const given = new Set<number>([0, ...proper]);
   if (level !== "cloze") return given;
 
+  const fnSlots: number[] = [];
   const content: number[] = [];
   for (let k = 1; k < n; k++) {
-    if (isFunctionWord(words[k])) given.add(k);
-    else content.push(k);
+    if (proper.has(k)) continue;
+    if (isFunctionWord(words[k])) {
+      given.add(k);
+      fnSlots.push(k);
+    } else {
+      content.push(k);
+    }
   }
 
   const len = (k: number) => normalizeWord(words[k]).length;
   if (!content.length) {
-    // Toàn từ chức năng: vẫn ẩn 1 từ (dài nhất, gần cuối câu nếu bằng nhau)
-    let best = 1;
-    for (let k = 2; k < n; k++) if (len(k) >= len(best)) best = k;
-    given.delete(best);
+    // Toàn từ chức năng (+ tên riêng): vẫn ẩn 1 từ chức năng dài nhất, không bao giờ ẩn lại tên riêng
+    if (fnSlots.length) {
+      let best = fnSlots[0];
+      for (const k of fnSlots) if (len(k) >= len(best)) best = k;
+      given.delete(best);
+    }
     return given;
   }
 
