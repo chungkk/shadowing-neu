@@ -1,5 +1,5 @@
 import "server-only";
-import { hasAnyWhisperProvider, markProviderFailure, nextWhisperProviders, type WhisperProvider } from "./ai-providers";
+import { hasAnyWhisperProvider, isCloudflareDailyExhausted, markProviderFailure, nextWhisperProviders, rateLimitWaitMs, type WhisperProvider } from "./ai-providers";
 import type { Segment, Word } from "./subtitles";
 
 /**
@@ -85,38 +85,76 @@ export async function transcribeAudio(
   let base64Cache: string | null = null;
   let lastErr: Error = new Error("Không nhận dạng được giọng nói lúc này.");
 
-  for (let idx = 0; idx < list.length; idx++) {
-    const p = list[idx];
-    if (p.maxBytes && audio.size > p.maxBytes) {
-      lastErr = new Error(
-        `File audio (${(audio.size / (1024 * 1024)).toFixed(1)}MB) vượt giới hạn an toàn của ${p.name}.`,
-      );
-      if (idx < list.length - 1) console.error(`[whisper] bỏ qua ${p.name}:`, lastErr.message);
-      continue;
-    }
+  // Mọi nhà cung cấp đều báo hết hạn mức tạm thời (vd. Groq: 2 giờ audio / giờ / model, "try again in 1m51s")
+  // → chờ đúng khoảng đó rồi thử lại thay vì báo lỗi; chờ quá lâu (hết hạn mức ngày) thì báo lỗi như cũ
+  for (let round = 0; ; round++) {
+    const providers = round ? nextWhisperProviders() : list;
+    let shortestWait = Infinity;
+    let onlyRateLimits = true;
+    for (let idx = 0; idx < providers.length; idx++) {
+      const p = providers[idx];
+      if (p.maxBytes && audio.size > p.maxBytes) {
+        lastErr = new Error(
+          `File audio (${(audio.size / (1024 * 1024)).toFixed(1)}MB) vượt giới hạn an toàn của ${p.name}.`,
+        );
+        if (idx < providers.length - 1) console.error(`[whisper] bỏ qua ${p.name}:`, lastErr.message);
+        continue;
+      }
 
-    try {
-      const raw =
-        p.protocol === "cloudflare-json"
-          ? await callCloudflareWhisper(
-              p,
-              (base64Cache ??= Buffer.from(await audio.arrayBuffer()).toString("base64")),
-              cleanPrompt,
-              language,
-              { sent: name, type: audio.type, size: audio.size },
-            )
-          : await callOpenAiMultipart(p, audio, name, version === "v2", cleanPrompt, language);
+      try {
+        const raw =
+          p.protocol === "cloudflare-json"
+            ? await callCloudflareWhisper(
+                p,
+                (base64Cache ??= Buffer.from(await audio.arrayBuffer()).toString("base64")),
+                cleanPrompt,
+                language,
+                { sent: name, type: audio.type, size: audio.size },
+              )
+            : await callOpenAiMultipart(p, audio, name, version === "v2", cleanPrompt, language);
 
-      return buildWhisperResult(raw, offset, version, cleanPrompt);
-    } catch (e) {
-      lastErr = e instanceof Error ? e : new Error(String(e));
-      if (idx < list.length - 1) {
-        console.error(`[whisper] ${p.name} lỗi, chuyển sang dự phòng:`, lastErr.message);
+        return buildWhisperResult(raw, offset, version, cleanPrompt);
+      } catch (e) {
+        lastErr = e instanceof Error ? e : new Error(String(e));
+        if (e instanceof WhisperRateLimitError) {
+          if (e.waitMs !== null) shortestWait = Math.min(shortestWait, e.waitMs);
+        } else onlyRateLimits = false;
+        if (idx < providers.length - 1) {
+          console.error(`[whisper] ${p.name} lỗi, chuyển sang dự phòng:`, lastErr.message);
+        }
       }
     }
+    if (!onlyRateLimits || round >= RATE_LIMIT_ROUNDS || shortestWait > RATE_LIMIT_MAX_WAIT_MS) {
+      if (onlyRateLimits && shortestWait !== Infinity) {
+        const min = Math.ceil(shortestWait / 60_000);
+        throw new Error(`Whisper đang hết hạn mức miễn phí (Groq: 2 giờ audio mỗi giờ) — thử lại sau khoảng ${min} phút. Chi tiết: ${lastErr.message}`);
+      }
+      throw lastErr;
+    }
+    console.error(`[whisper] mọi nhà cung cấp đang hết hạn mức — chờ ${Math.round(shortestWait / 1000)}s rồi thử lại (lượt ${round + 1}/${RATE_LIMIT_ROUNDS})`);
+    await new Promise((r) => setTimeout(r, shortestWait + 2_000));
   }
+}
 
-  throw lastErr;
+/** Thử lại tối đa 3 lượt, mỗi lượt chờ ≤ 4 phút (giới hạn theo giờ của Groq thường chỉ cần chờ 1–3 phút) */
+const RATE_LIMIT_ROUNDS = 3;
+const RATE_LIMIT_MAX_WAIT_MS = 4 * 60_000;
+
+/** 429 hết hạn mức; waitMs = thời gian chờ nhà cung cấp gợi ý (null = không rõ / hết hạn mức ngày) */
+class WhisperRateLimitError extends Error {
+  constructor(
+    message: string,
+    readonly waitMs: number | null,
+  ) {
+    super(message);
+  }
+}
+
+/** Lỗi HTTP của Whisper: 429 → WhisperRateLimitError (để vòng ngoài biết chờ rồi thử lại), khác → Error */
+function whisperHttpError(p: WhisperProvider, status: number, retryAfter: string | null, detail: string): Error {
+  const message = `Lỗi API nhận dạng giọng nói (${p.name} ${status}): ${detail}`;
+  if (status !== 429) return new Error(message);
+  return new WhisperRateLimitError(message, isCloudflareDailyExhausted(detail) ? null : rateLimitWaitMs(retryAfter, detail));
 }
 
 type RawWord = { word: string; start: number; end: number };
@@ -159,7 +197,7 @@ async function callOpenAiMultipart(
     const detail = await res.text();
     markProviderFailure(p, res.status, res.headers.get("retry-after"), Date.now(), detail);
     console.error("[whisper]", p.name, res.status, { sent: name, type: audio.type, size: audio.size }, detail.slice(0, 300));
-    throw new Error(`Lỗi API nhận dạng giọng nói (${p.name} ${res.status}): ${detail}`);
+    throw whisperHttpError(p, res.status, res.headers.get("retry-after"), detail);
   }
   const data: { segments?: RawSegment[]; words?: RawWord[] } = await res.json();
   return { segments: data.segments ?? [], words: data.words ?? [] };
@@ -186,7 +224,7 @@ async function callCloudflareWhisper(
     const detail = await res.text();
     markProviderFailure(p, res.status, res.headers.get("retry-after"), Date.now(), detail);
     console.error("[whisper]", p.name, res.status, info, detail.slice(0, 300));
-    throw new Error(`Lỗi API nhận dạng giọng nói (${p.name} ${res.status}): ${detail}`);
+    throw whisperHttpError(p, res.status, res.headers.get("retry-after"), detail);
   }
   const data: { result?: { segments?: (RawSegment & { words?: RawWord[] })[] } } = await res.json();
   const rawSegs = data.result?.segments ?? [];

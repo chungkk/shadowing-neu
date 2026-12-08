@@ -60,9 +60,21 @@ async function safeFetch(
     await assertPublicHost(current);
     let res: Response;
     try {
-      res = await fetch(current, { redirect: "manual", signal, headers: { "user-agent": UA, ...headers }, cache: "no-store" });
+      // Lỗi mạng thoáng qua (proxy WARP của container đang khởi động lại / đổi đường, máy chủ ngắt kết nối) → thử lại 2 lần
+      for (let attempt = 0; ; attempt++) {
+        try {
+          res = await fetch(current, { redirect: "manual", signal, headers: { "user-agent": UA, ...headers }, cache: "no-store" });
+          break;
+        } catch (e) {
+          if (signal.aborted || attempt >= 2) throw e;
+          await new Promise((r) => setTimeout(r, 2_000 * (attempt + 1)));
+        }
+      }
     } catch (e) {
-      throw new PodcastError(signal.aborted ? "Hết thời gian chờ máy chủ podcast." : `Không kết nối được ${current.hostname}: ${(e as Error).message}`);
+      // "fetch failed" của Node không nói gì — lý do thật (ECONNRESET, timeout, lỗi proxy…) nằm trong cause
+      const cause = (e as Error & { cause?: { code?: string; message?: string } }).cause;
+      const why = cause?.code || cause?.message || (e as Error).message;
+      throw new PodcastError(signal.aborted ? "Hết thời gian chờ máy chủ podcast." : `Không kết nối được ${current.hostname}: ${why}`);
     }
     if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
       await res.body?.cancel().catch(() => {});

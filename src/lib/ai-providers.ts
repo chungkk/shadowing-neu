@@ -180,7 +180,27 @@ function openaiConfig(env: EnvLike): { url: string; keys: string[] } | null {
 
 // ---- Trạng thái cooldown dùng chung giữa translate.ts và punctuate.ts ----
 
-const cooldownUntil = new Map<string, number>();
+// Trên globalThis: Next nạp module thành nhiều bản (mỗi route / API một bản) — cooldown phải dùng chung, không thì
+// route khác vẫn gọi tiếp nhà cung cấp vừa báo 429
+const cooldownUntil = ((globalThis as unknown as { __aiCooldown?: Map<string, number> }).__aiCooldown ??= new Map());
+
+/** Thời gian chờ nhà cung cấp gợi ý khi báo 429: header retry-after (giây) hoặc chữ "try again in 1m51.5s" của Groq. Không có → null */
+export function rateLimitWaitMs(retryAfterHeader: string | null | undefined, errorBody?: string): number | null {
+  const sec = Number(retryAfterHeader);
+  if (retryAfterHeader && Number.isFinite(sec) && sec > 0) return sec * 1000;
+  const ms = errorBody?.match(/try again in\s+([\d.]+)ms\b/i);
+  if (ms) return Number(ms[1]);
+  const m = errorBody?.match(/try again in\s+(?:(\d+)h)?\s*(?:(\d+)m(?!s))?\s*(?:([\d.]+)s)?/i);
+  if (!m || !(m[1] || m[2] || m[3])) return null;
+  return ((Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0)) * 60 + Number(m[3] ?? 0)) * 1000;
+}
+
+/** Hạn mức ngày của Cloudflare (10.000 Neurons) đặt lại lúc 00:00 UTC */
+export const isCloudflareDailyExhausted = (errorBody?: string) => !!errorBody && /10,?000\s*neurons|daily free allocation|\b(3036|4006)\b/i.test(errorBody);
+const nextUtcMidnight = (now: number) => {
+  const d = new Date(now);
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
+};
 
 type CooldownTarget = {
   vendor: ProviderVendor | "custom";
@@ -201,16 +221,15 @@ export function markProviderFailure(
   errorBody?: string,
 ): void {
   if (status === 429) {
-    // Cloudflare hết hạn mức 10.000 Neurons/ngày (reset 00:00 UTC) → tạm nghỉ tài khoản đó 30 phút
-    if (errorBody && /10,?000\s*neurons|daily free allocation|\b(3036|4006)\b/i.test(errorBody)) {
-      cooldownUntil.set(keyCooldownId(p), now + 30 * 60_000);
+    // Cloudflare hết hạn mức 10.000 Neurons/ngày → nghỉ tài khoản đó tới lúc đặt lại (00:00 UTC), không gọi lại vô ích mỗi 30 phút
+    if (isCloudflareDailyExhausted(errorBody)) {
+      cooldownUntil.set(keyCooldownId(p), nextUtcMidnight(now));
       return;
     }
-    const parsed = Number(retryAfterHeader);
-    if (Number.isFinite(parsed) && parsed > 0) {
-      // Tôn trọng retry-after thực tế (lên tới 60 phút cho giới hạn giờ/ngày như Groq 30 phút/giờ hoặc 100 RPD)
-      const sec = Math.min(Math.max(parsed, 10), 3600);
-      cooldownUntil.set(modelCooldownId(p), now + sec * 1000);
+    const waitMs = rateLimitWaitMs(retryAfterHeader, errorBody);
+    if (waitMs) {
+      // Tôn trọng thời gian chờ thực tế (header retry-after hoặc "try again in 1m51s" của Groq), tối đa 60 phút
+      cooldownUntil.set(modelCooldownId(p), now + Math.min(Math.max(waitMs, 10_000), 3_600_000));
       return;
     }
     if (
