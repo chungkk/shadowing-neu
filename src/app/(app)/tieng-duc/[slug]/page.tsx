@@ -314,7 +314,8 @@ async function LessonView({ params }: PageProps<"/tieng-duc/[slug]">) {
 
   const own = !!lesson.ownerId; // bài học riêng người dùng tự tạo (chỉ chủ bài xem)
   const draft = !lesson.published && !own && user?.role === "admin";
-  const enforceDictationLock = lesson.published && !own && lesson.dictation;
+  // Admin học không giới hạn → bỏ luật 3 bài / ≥ 90%
+  const enforceDictationLock = lesson.published && !own && lesson.dictation && user?.role !== "admin";
   const dictTotal = enforceDictationLock
     ? mergeIntoSentences(lesson.segments).filter((s) => hasWords(s.text)).length
     : 0;
