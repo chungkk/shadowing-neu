@@ -4,7 +4,6 @@ import { startTransition, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Keyboard, Lock, Play, X } from "lucide-react";
-import { ChristmasMicIcon as Mic } from "./FestiveIcons";
 import { SectionHeader } from "./LessonGrid";
 import LevelBadge from "./LevelBadge";
 import { IconButton } from "@/components/ui/Button";
@@ -19,12 +18,10 @@ export type ContinueItem = {
   videoId: string;
   coverUrl?: string | null; // ảnh bìa bài podcast
   level: string | null;
-  mode: "shadow" | "dictation";
   completedRounds: number;
   done: number;
   total: number;
   percent: number;
-  sentence: number;
   updatedAt: number;
   dictBlocking?: boolean;
   dictNeedMore?: number;
@@ -84,9 +81,7 @@ export default function ContinueLearningCards({
         {visible.map((item, i) => {
           const isLatest = i === 0;
           const ago = relativeTime(item.updatedAt, renderedAt);
-          const modeLabel = `${item.completedRounds > 0 ? "Học lại · " : ""}${
-            item.mode === "dictation" ? "Chính tả" : "Shadowing"
-          }`;
+          const modeLabel = `${item.completedRounds > 0 ? "Học lại · " : ""}Chính tả`;
           return (
             <article
               key={item.source}
@@ -126,11 +121,7 @@ export default function ContinueLearningCards({
                       </span>
                     )}
                     <span className="inline-flex items-center gap-1 font-semibold text-foreground/85">
-                      {item.mode === "dictation" ? (
-                        <Keyboard className="size-3 text-link" aria-hidden />
-                      ) : (
-                        <Mic className="size-3 text-accent-text" aria-hidden />
-                      )}
+                      <Keyboard className="size-3 text-link" aria-hidden />
                       {modeLabel}
                     </span>
                     {item.level && <LevelBadge level={item.level} className="px-1 py-0 text-[10px]" />}

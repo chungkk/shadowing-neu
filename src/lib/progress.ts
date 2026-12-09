@@ -84,6 +84,67 @@ export function unfinished(userId: number, limit = 4) {
     .slice(0, limit);
 }
 
+/** Các bài Chính tả đang chép dở (< 100%, đã chép ≥ 1 câu hoặc có bản nháp), mới nhất theo mốc chép trước — dùng cho khối "Tiếp tục học" */
+export function unfinishedDictation(userId: number, limit = 12, now = Date.now()) {
+  const lessons = new Map([...lessonsFor(userId), ...listOwnLessons(userId)].map((l) => [String(l.id), l]));
+  const blockers = getDictationBlockers(userId);
+  const blockerById = new Map(blockers.map((b) => [b.lessonId, b]));
+  const out: {
+    p: Progress;
+    href: string;
+    title: string;
+    videoId: string;
+    coverUrl: string | null;
+    level: Level | null;
+    dictDone: number;
+    dictTotal: number;
+    dictPercent: number;
+    dictBlocking: boolean;
+    dictNeedMore: number;
+    dictAt: number;
+  }[] = [];
+
+  for (const p of listProgress(userId)) {
+    const [, kind, id] = p.source.split("/");
+    if (kind !== "lesson") continue;
+    const lesson = lessons.get(id);
+    if (!lesson || !lesson.dictation || !lesson.videoId) continue;
+    const dictTotal = lesson.dictSentenceCount ?? lesson.sentenceCount ?? p.total;
+    if (dictTotal <= 0) continue;
+    const dictDone = Math.min(dictTotal, Object.keys(p.dictDone).length);
+    if (!hasStartedDictation(dictDone, Object.keys(p.dictDrafts).length)) continue;
+    const dictPercent = calcDictationPercent(dictDone, dictTotal);
+    if (dictPercent >= 100) continue;
+    const blocker = blockerById.get(lesson.id);
+    const dictBlocking = !!blocker;
+    const dictAt = p.dictAt || p.updatedAt;
+    if (!dictBlocking && dictAt && now - dictAt >= STALE_PROGRESS_MS) continue;
+    out.push({
+      p,
+      href: lessonPath(lesson.slug),
+      title: lesson.title,
+      videoId: lesson.videoId,
+      coverUrl: lesson.coverUrl ?? null,
+      level: !lesson.ownerId ? (lesson.level as Level) : null,
+      dictDone,
+      dictTotal,
+      dictPercent,
+      dictBlocking,
+      dictNeedMore: blocker ? Math.max(1, blocker.need - blocker.done) : 0,
+      dictAt,
+    });
+  }
+
+  // Khi đã đầy suất (≥ 3 bài giữ suất), ưu tiên đưa các bài đang giữ suất lên trước để luôn thấy đủ bài cần hoàn thành
+  const poolFull = isDictationPoolFull(blockers);
+  out.sort((a, b) => {
+    if (poolFull && a.dictBlocking !== b.dictBlocking) return a.dictBlocking ? -1 : 1;
+    return b.dictAt - a.dictAt;
+  });
+
+  return { items: out.slice(0, limit), activeDictCount: blockers.length };
+}
+
 /**
  * Danh sách toàn bộ bài Chính tả công khai đang học dở dưới 90% của người dùng (mới nhất trước).
  * Chỉ tính bài đã thực sự bắt đầu chép (có ít nhất 1 câu xong hoặc bản nháp) và chưa từng hoàn thành cả bài (completed === 0).
