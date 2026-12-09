@@ -2076,24 +2076,26 @@ export default function Player({
           >
             <SymbolView name={playing ? "pause.fill" : "play.fill"} size={tablet ? 24 : 20} tintColor={C.onAccent} />
           </Pressable>
+          {!dictation && (
+            <>
+              <Pressable
+                onPress={() => {
+                  haptic.firm();
+                  toggleRecord();
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={recState.isRecording ? t("player.a11yStopRecord") : t("player.a11yRecord")}
+                style={({ pressed }) => ({ width: tablet ? 56 : 48, height: tablet ? 56 : 48, borderRadius: tablet ? 28 : 24, backgroundColor: recState.isRecording ? (isDark() ? C.redDark : C.red) : C.coralBtn, alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.92 : 1 }] })}
+              >
+                <SymbolView name={recState.isRecording ? "stop.fill" : "mic.fill"} size={tablet ? 22 : 20} tintColor="#ffffff" />
+              </Pressable>
+              {recordings[idx] && (
+                <IconButton icon="speaker.wave.2.fill" label={t("player.a11yPlayRecording")} onPress={() => playRecording(idx)} />
+              )}
+            </>
+          )}
         </View>
         <IconButton icon="forward.end.fill" label={t("player.a11yNext")} onPress={next} disabled={nextIdx === undefined} />
-        {!dictation && (
-          <>
-            <Pressable
-              onPress={() => {
-                haptic.firm();
-                toggleRecord();
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={recState.isRecording ? t("player.a11yStopRecord") : t("player.a11yRecord")}
-              style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: recState.isRecording ? (isDark() ? C.redDark : C.red) : C.coralBtn, alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.92 : 1 }] })}
-            >
-              <SymbolView name={recState.isRecording ? "stop.fill" : "mic.fill"} size={18} tintColor="#ffffff" />
-            </Pressable>
-            <IconButton icon="speaker.wave.2.fill" label={t("player.a11yPlayRecording")} onPress={() => playRecording(idx)} disabled={!recordings[idx]} />
-          </>
-        )}
       </View>
     </View>
   );
