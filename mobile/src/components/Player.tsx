@@ -18,7 +18,6 @@ import {
   FlatList,
   type GestureResponderEvent,
   Keyboard,
-  KeyboardAvoidingView,
   Linking,
   Modal,
   Pressable,
@@ -70,6 +69,7 @@ import {
 import { prefetchGerman } from "@/lib/speak";
 import { C, R, alpha, isDark } from "@/lib/theme";
 import { DictationPanel, type DictDraft } from "./DictationPanel";
+import { KeyboardAvoid } from "./KeyboardAvoid";
 import { Mascot } from "./Mascot";
 import { PODCAST_PLAYER_HEIGHT, PodcastPlayer, type MediaHandle } from "./PodcastPlayer";
 import { ExpIcon, PointsPill } from "./Points";
@@ -546,7 +546,11 @@ export default function Player({
     const subs = [
       Keyboard.addListener("keyboardWillShow", () => setKbOpen(true)),
       Keyboard.addListener("keyboardWillHide", () => setKbOpen(false)),
-      Keyboard.addListener("keyboardDidShow", scrollToDictPanel),
+      Keyboard.addListener("keyboardDidShow", () => {
+        setKbOpen(true);
+        scrollToDictPanel();
+      }),
+      Keyboard.addListener("keyboardDidHide", () => setKbOpen(false)),
     ];
     return () => subs.forEach((s) => s.remove());
   }, [scrollToDictPanel]);
@@ -1425,8 +1429,8 @@ export default function Player({
         <Chip icon="rectangle.dashed" on={hideMedia} label={t("player.hideMedia")} hint={t("player.hideMedia")} onPress={() => setHideMedia((v) => !v)} />
         <Chip
           icon="slider.horizontal.3"
-          on={!dictation && (hideText || autoNext)}
-          label={t("player.settings")}
+          on={rate !== 1 || (!dictation && (hideText || autoNext))}
+          label={rate !== 1 ? `${t("player.settings")} · ${rate}×` : t("player.settings")}
           hint={t("player.settings")}
           onPress={() => setSettingsOpen(true)}
         />
@@ -2054,25 +2058,25 @@ export default function Player({
   const dock = (
     <View style={{ backgroundColor: C.card, borderTopColor: C.border, borderTopWidth: 1, paddingHorizontal: 12, paddingTop: tablet ? 10 : 8, paddingBottom: kbOpen && !split ? 8 : Math.max(insets.bottom, tablet ? 12 : 8) }}>
       <View style={{ width: "100%", maxWidth: 560, alignSelf: "center", flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <Pressable
-          onPress={() => setRate(RATES[(RATES.indexOf(rate as (typeof RATES)[number]) + 1) % RATES.length])}
-          hitSlop={6}
-          accessibilityRole="button"
-          accessibilityLabel={t("player.a11yRate", { rate })}
-          style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
-        >
-          <Text style={{ color: rate === 1 ? C.muted : C.amber, fontWeight: "800", fontSize: 14 }}>{rate}×</Text>
-        </Pressable>
-        <IconButton icon="arrow.counterclockwise" label={t("player.a11yReplay")} onPress={() => playSegment(idx)} />
         <IconButton icon="backward.end.fill" label={t("player.a11yPrev")} onPress={prev} disabled={prevIdx === undefined} />
-        <Pressable
-          onPress={togglePlay}
-          accessibilityRole="button"
-          accessibilityLabel={playing ? t("player.a11yPause") : t("player.a11yPlay")}
-          style={({ pressed }) => ({ width: tablet ? 56 : 48, height: tablet ? 56 : 48, borderRadius: tablet ? 28 : 24, backgroundColor: C.buttonBg, alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.92 : 1 }] })}
-        >
-          <SymbolView name={playing ? "pause.fill" : "play.fill"} size={tablet ? 24 : 20} tintColor={C.onAccent} />
-        </Pressable>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: tablet ? 14 : 10 }}>
+          <Pressable
+            onPress={() => playSegment(idx)}
+            accessibilityRole="button"
+            accessibilityLabel={t("player.a11yReplay")}
+            style={({ pressed }) => ({ width: tablet ? 56 : 48, height: tablet ? 56 : 48, borderRadius: tablet ? 28 : 24, backgroundColor: C.gold, alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.92 : 1 }] })}
+          >
+            <SymbolView name="arrow.counterclockwise" size={tablet ? 24 : 20} weight="semibold" tintColor={C.onAmber} />
+          </Pressable>
+          <Pressable
+            onPress={togglePlay}
+            accessibilityRole="button"
+            accessibilityLabel={playing ? t("player.a11yPause") : t("player.a11yPlay")}
+            style={({ pressed }) => ({ width: tablet ? 56 : 48, height: tablet ? 56 : 48, borderRadius: tablet ? 28 : 24, backgroundColor: C.buttonBg, alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.92 : 1 }] })}
+          >
+            <SymbolView name={playing ? "pause.fill" : "play.fill"} size={tablet ? 24 : 20} tintColor={C.onAccent} />
+          </Pressable>
+        </View>
         <IconButton icon="forward.end.fill" label={t("player.a11yNext")} onPress={next} disabled={nextIdx === undefined} />
         {!dictation && (
           <>
@@ -2105,7 +2109,7 @@ export default function Player({
           headerRight: headerRight ? () => headerRight : undefined,
         }}
       />
-      <KeyboardAvoidingView behavior="padding" enabled={!split} style={{ flex: 1, flexDirection: split ? "row" : "column" }}>
+      <KeyboardAvoid behavior="padding" enabled={!split} style={{ flex: 1, flexDirection: split ? "row" : "column" }}>
         <View style={split ? { width: videoWidth, borderRightWidth: 1, borderRightColor: C.border } : { flex: 1 }}>
           {topBanner}
           {video}
@@ -2126,7 +2130,7 @@ export default function Player({
             )}
           </View>
         )}
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
 
       {/* Modal cài đặt Shadowing */}
       <Modal
@@ -2165,6 +2169,39 @@ export default function Player({
                   <Text style={{ color: C.accentText, fontWeight: "700" }}>{t("close")}</Text>
                 </Pressable>
               </View>
+
+              <SettingsSection title={t("player.secPlayback")}>
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  {RATES.map((r) => {
+                    const active = rate === r;
+                    return (
+                      <Pressable
+                        key={r}
+                        onPress={() => {
+                          if (!active) haptic.select();
+                          setRate(r);
+                        }}
+                        accessibilityRole="radio"
+                        accessibilityLabel={t("player.a11yRate", { rate: r })}
+                        accessibilityState={{ selected: active }}
+                        style={({ pressed }) => ({
+                          flex: 1,
+                          height: 40,
+                          borderRadius: R.md,
+                          borderWidth: 1,
+                          alignItems: "center",
+                          justifyContent: "center",
+                          backgroundColor: active ? alpha(C.accent, 0.16) : C.card,
+                          borderColor: active ? alpha(C.accent, 0.55) : C.border,
+                          opacity: pressed ? 0.8 : 1,
+                        })}
+                      >
+                        <Text style={{ color: active ? C.accentText : C.text, fontWeight: "800", fontSize: 14 }}>{r}×</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </SettingsSection>
 
               <SettingsSection title={t("player.secDisplay")}>
                 <SwitchRow label={t("player.translation")} value={showTr} onChange={toggleTranslation} />

@@ -1,8 +1,9 @@
 import { router, Stack } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActionSheetIOS, ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, StyleSheet, View } from "react-native";
+import { ActionSheetIOS, ActivityIndicator, FlatList, Modal, Platform, Pressable, RefreshControl, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { KeyboardAvoid } from "@/components/KeyboardAvoid";
 import { Text, TextInput } from "@/components/Text";
 import { ActionSheetModal, Button, ErrorText, Input, Segmented, styles } from "@/components/ui";
 import { api, type User } from "@/lib/api";
@@ -277,7 +278,7 @@ export default function UsersScreen() {
         }}
         supportedOrientations={["portrait", "portrait-upside-down", "landscape-left", "landscape-right"]}
       >
-        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1, justifyContent: "center", padding: 20, paddingBottom: Math.max(insets.bottom, 20) }}>
+        <KeyboardAvoid behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1, justifyContent: "center", padding: 20, paddingBottom: Math.max(insets.bottom, 20) }}>
           <Pressable
             style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(0,0,0,0.5)" }]}
             onPress={() => !pwBusy && setPwUser(null)}
@@ -305,7 +306,7 @@ export default function UsersScreen() {
               <Button title={t("admin.setPasswordSave")} variant="primary" onPress={submitPassword} loading={pwBusy} style={{ flex: 1 }} />
             </View>
           </View>
-        </KeyboardAvoidingView>
+        </KeyboardAvoid>
       </Modal>
     </View>
   );

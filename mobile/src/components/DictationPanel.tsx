@@ -341,6 +341,9 @@ export function DictationPanel({
           {streak >= 2 && (
             <View
               style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 2,
                 borderRadius: 999,
                 paddingHorizontal: 8,
                 paddingVertical: 4,
@@ -350,8 +353,9 @@ export function DictationPanel({
               }}
             >
               <Text style={{ fontSize: 12, fontWeight: "800", color: streak >= 10 ? C.gem : streak >= 5 ? C.coralText : C.amber }}>
-                🔥 {streak}{onHint && comboPoints(streak) > 1 ? ` · +${comboPoints(streak)}💎` : ""}
+                🔥 {streak}{onHint && comboPoints(streak) > 1 ? ` · +${comboPoints(streak)}` : ""}
               </Text>
+              {onHint && comboPoints(streak) > 1 && <ExpIcon size={14} />}
             </View>
           )}
           <Pressable onPress={onReplay} hitSlop={6} style={{ marginLeft: "auto" }}>

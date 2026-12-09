@@ -1,8 +1,9 @@
 import { router } from "expo-router";
 import { Image } from "expo-image";
 import { useState } from "react";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Switch, View } from "react-native";
+import { ActivityIndicator, Alert, Modal, Platform, Pressable, ScrollView, Switch, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { KeyboardAvoid } from "./KeyboardAvoid";
 import { Text } from "./Text";
 import { ErrorText, Input, styles } from "@/components/ui";
 import { api, ApiError, thumb, type LessonSummary } from "@/lib/api";
@@ -112,7 +113,7 @@ export function LessonSheet({
       supportedOrientations={["portrait", "portrait-upside-down", "landscape-left", "landscape-right"]}
       onRequestClose={closeSafely}
     >
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: C.background, paddingTop: Platform.OS === "ios" ? 0 : insets.top }}>
+      <KeyboardAvoid behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, backgroundColor: C.background, paddingTop: Platform.OS === "ios" ? 0 : insets.top }}>
         {/* Thanh trên: Huỷ · tiêu đề · Lưu */}
         <View
           style={{
@@ -202,7 +203,7 @@ export function LessonSheet({
 
           <ErrorText>{error}</ErrorText>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
     </Modal>
   );
 }

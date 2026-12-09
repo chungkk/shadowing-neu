@@ -1,10 +1,11 @@
 import { useAudioPlayer } from "expo-audio";
+import { KeyboardAvoid } from "@/components/KeyboardAvoid";
 import { Mascot, MascotMessage } from "@/components/Mascot";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, View, type ViewStyle } from "react-native";
+import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, View, type ViewStyle } from "react-native";
 import { DISPLAY, Text, TextInput } from "@/components/Text";
 import { haptic } from "@/lib/haptics";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -826,7 +827,7 @@ function Session({ items, pool, onClose }: { items: Word[]; pool: Word[]; onClos
     <LookupCtx value={canLook ? lookUp : null}>
     <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
       <Stack.Screen options={{ headerShown: false }} />
-      <KeyboardAvoidingView style={{ flex: 1, width: "100%", maxWidth: FORM_MAX, alignSelf: "center" }} behavior="padding">
+      <KeyboardAvoid style={{ flex: 1, width: "100%", maxWidth: FORM_MAX, alignSelf: "center" }} behavior="padding">
         {/* Thanh trên: thoát · tiến độ · chuỗi đúng · âm thanh */}
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 10 }}>
           <Pressable onPress={() => onClose(changed || look.changed)} hitSlop={12}>
@@ -911,7 +912,7 @@ function Session({ items, pool, onClose }: { items: Word[]; pool: Word[]; onClos
             {renderBottom()}
           </>
         )}
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
 
       {/* Bảng giải thích từ (giống màn học video): nghĩa theo câu · ví dụ · các nghĩa thường gặp · lưu / bỏ lưu */}
       <WordSheet {...look.sheet} />

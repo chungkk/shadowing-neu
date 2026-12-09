@@ -6,7 +6,7 @@ import {
   useState,
   type ComponentRef,
 } from "react";
-import { Alert, FlatList, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from "react-native";
+import { Alert, FlatList, Keyboard, Modal, Platform, Pressable, ScrollView, View } from "react-native";
 import { Stack, router, usePreventRemove } from "expo-router";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { Image } from "expo-image";
@@ -24,6 +24,7 @@ import {
 } from "@shared/laixe/rules";
 import { stemVi } from "@shared/laixe/stems-vi";
 import { NUM_PRE_VI, NUM_UNIT_VI } from "@shared/laixe/units";
+import { KeyboardAvoid } from "@/components/KeyboardAvoid";
 import { Text, TextInput } from "@/components/Text";
 import { Button, Segmented, styles } from "@/components/ui";
 import { maybeShowInterstitial } from "@/lib/ads";
@@ -416,7 +417,7 @@ export function QuizRunner({
         </View>
       )}
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoid style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       {/* Dải số câu + nút mở lưới lọc câu */}
       <View style={{ flexDirection: "row", alignItems: "center", borderBottomWidth: 1, borderBottomColor: C.border, backgroundColor: C.bar }}>
         <FlatList
@@ -693,7 +694,7 @@ export function QuizRunner({
         </View>
         <NavBtn icon="chevron.right" label={L("Câu sau", "Weiter")} disabled={idx === questions.length - 1} onPress={() => go(idx + 1)} primary={reveal || mode === "exam"} />
       </View>
-      </KeyboardAvoidingView>
+      </KeyboardAvoid>
 
       {/* Modal chọn câu hỏi & lọc nhanh */}
       <Modal
