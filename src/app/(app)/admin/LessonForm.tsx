@@ -2,9 +2,9 @@
 
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Headphones, Pause, Play, TriangleAlert } from "lucide-react";
+import { Headphones, Pause, Play, RotateCcw, TriangleAlert } from "lucide-react";
 import { slugify } from "@/lib/slug";
-import { formatTime, keepWordTimings, mergeIntoSentences, parseSubtitleFile, type Segment } from "@/lib/subtitles";
+import { formatTime, keepWordTimings, mergeIntoSentences, parseFixedSrt, parseSubtitleFile, toSrt, type Segment } from "@/lib/subtitles";
 import { extractVideoId } from "@/lib/youtube-id";
 import { fetchPodcastSubtitles, fetchSubtitles, lookupPodcastEpisodes, saveLesson, type FetchResult, type PodcastEpisodeOption, type PodcastRef } from "./actions";
 import { PODCAST_FALLBACK_THUMB } from "@/lib/media";
@@ -25,6 +25,7 @@ export type LessonFormValues = {
   dictation: boolean;
   srt: string;
   segments?: Segment[];
+  fixed?: boolean; // các dòng là câu admin đã cố định
   podcast?: PodcastRef | null; // bài podcast đang sửa
 };
 
@@ -52,6 +53,16 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
   const [srt, setSrt] = useState(initial?.srt ?? "");
   // Giữ bản gốc (có thời gian từng từ nếu là Whisper v2 / sub tự động YouTube) để tab "Xem theo câu" khớp đúng với lúc người học mở
   const [baseSegments, setBaseSegments] = useState<Segment[]>(initial?.segments ?? []);
+  // Đã chỉnh ở thẻ "Chỉnh thời gian" → SRT là đúng các câu người học thấy, lưu kèm dấu cố định (không tự tách / gộp lại)
+  const [fixed, setFixed] = useState(initial?.fixed ?? false);
+  // Bản lúc mở trang / vừa lấy phụ đề → nút "Đặt lại" khi chỉnh thời gian lung tung
+  const [snapshot, setSnapshot] = useState({ srt: initial?.srt ?? "", fixed: initial?.fixed ?? false });
+  const dirty = srt !== snapshot.srt || fixed !== snapshot.fixed;
+  const resetSubs = () => {
+    if (!window.confirm("Bỏ mọi thay đổi phụ đề / thời gian, quay về bản lúc mở trang?")) return;
+    setSrt(snapshot.srt);
+    setFixed(snapshot.fixed);
+  };
   // Giữ trong state (không dùng defaultValue): React 19 reset form sau khi gửi → lưu lỗi sẽ mất các ô này
   const [level, setLevel] = useState(initial?.level ?? "A1");
   const [description, setDescription] = useState(initial?.description ?? "");
@@ -59,14 +70,20 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
   const [dictation, setDictation] = useState(initial?.dictation ?? true);
   // Các câu người học sẽ thấy (giữ thời gian từng từ cho dòng không sửa, giống hệt lúc lưu & phát)
   const counts = useMemo(() => {
-    const lines = keepWordTimings(parseSubtitleFile(srt), baseSegments);
+    const lines = fixed ? parseFixedSrt(srt) : keepWordTimings(parseSubtitleFile(srt), baseSegments);
     if (!lines.length) return null;
     return {
       lines: lines.length,
       sentences: mergeIntoSentences(lines),
       withWords: lines.filter((s) => s.words?.length).length,
     };
-  }, [srt, baseSegments]);
+  }, [srt, baseSegments, fixed]);
+  // Thẻ Chỉnh thời gian làm việc trên đúng các câu người học thấy; sửa lần đầu → SRT thành các câu đó + cố định
+  const timingSrt = useMemo(() => (fixed ? srt : toSrt(counts?.sentences ?? [])), [fixed, srt, counts]);
+  const changeTiming = (next: string) => {
+    setSrt(next);
+    setFixed(true);
+  };
   const ytId = useMemo(() => extractVideoId(url), [url]);
   // Podcast: link không phải YouTube → "Tải podcast" để chọn tập (RSS / Apple Podcasts / file audio)
   const [podcast, setPodcast] = useState<PodcastRef | null>(initial?.podcast ?? null);
@@ -99,6 +116,8 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
       if (res.podcast) setPodcast(res.podcast);
       setInfo(res);
       setSrt(res.srt);
+      setFixed(false);
+      setSnapshot({ srt: res.srt, fixed: false });
       setBaseSegments(res.segments);
       if (!title || title === info?.title) setTitle(res.title);
     });
@@ -121,6 +140,8 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
       if (sub.podcast) setPodcast(sub.podcast);
       setInfo(sub);
       setSrt(sub.srt);
+      setFixed(false);
+      setSnapshot({ srt: sub.srt, fixed: false });
       setBaseSegments(sub.segments);
       setTitle((t) => t || sub.title);
     });
@@ -147,6 +168,7 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
       {initial?.id && <input type="hidden" name="id" value={initial.id} />}
       {backTo && <input type="hidden" name="back" value={backTo} />}
       {info?.lang && <input type="hidden" name="track" value={info.lang} />}
+      {fixed && <input type="hidden" name="fixed" value="1" />}
       {isPodcastUrl && podcast && <input type="hidden" name="podcast" value={JSON.stringify(podcast)} />}
 
       <div className="card flex flex-col gap-3">
@@ -310,11 +332,18 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
             {bySentence
               ? "Phụ đề theo câu — đúng như người học thấy (bấm vào từng câu để nghe thử; muốn sửa thì quay lại SRT)."
               : view === "timing"
-                ? "Chỉnh thời gian từng dòng — bấm ▶ để nghe, rồi dùng ± hoặc lấy mốc đang phát."
+                ? fixed
+                  ? "Chỉnh thời gian từng câu — câu đã cố định: người học thấy đúng các câu này. Muốn máy tự tách câu lại thì bấm Lấy phụ đề."
+                  : "Chỉnh thời gian từng câu, đúng như người học thấy — chỉnh xong các câu được cố định (máy không tự tách / gộp lại)."
                 : "Phụ đề (SRT) — sửa trực tiếp nội dung hoặc thời gian nếu cần. Để trống sẽ tự lấy khi lưu."}
           </label>
-          {(counts || videoId) && (
+          {(counts || videoId || dirty) && (
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Cách xem phụ đề">
+              {dirty && (
+                <button type="button" className="chip text-xs" title="Bỏ mọi thay đổi phụ đề / thời gian, quay về bản lúc mở trang" onClick={resetSubs}>
+                  <RotateCcw className="size-3.5" aria-hidden /> Đặt lại
+                </button>
+              )}
               {counts && (
                 <>
                   <button type="button" className="chip text-xs" aria-pressed={view === "srt"} onClick={() => setView("srt")}>
@@ -384,7 +413,7 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
               ) : view === "timing" && counts ? (
                 <>
                   <input type="hidden" name="srt" value={srt} />
-                  <SrtTimingEditor srt={srt} onChange={setSrt} canPlay={!!videoId} preview={preview} />
+                  <SrtTimingEditor srt={timingSrt} onChange={changeTiming} canPlay={!!videoId} preview={preview} />
                 </>
               ) : (
                 <textarea
@@ -441,7 +470,7 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
         ) : view === "timing" && counts ? (
           <>
             <input type="hidden" name="srt" value={srt} />
-            <SrtTimingEditor srt={srt} onChange={setSrt} canPlay={!!videoId} preview={preview} />
+            <SrtTimingEditor srt={timingSrt} onChange={changeTiming} canPlay={!!videoId} preview={preview} />
           </>
         ) : (
           <textarea

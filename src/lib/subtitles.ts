@@ -4,6 +4,7 @@ export type Segment = {
   text: string;
   words?: Word[]; // phụ đề tự động YouTube (srv3) có thời gian từng từ → cắt câu chính xác
   turn?: true; // dòng này mở đầu lượt người nói mới (`>>`, `- `, `Sprecher:`…) — dấu đã bị lọc khỏi `text`
+  fixed?: true; // câu admin đã chỉnh thời gian (thẻ "Chỉnh thời gian") — mọi dòng đều có → dùng nguyên, không tự tách / gộp lại
 };
 
 // end: thời điểm hết từ (chỉ Whisper v2 có). Không có → coi như kéo tới lúc bắt đầu từ kế tiếp
@@ -212,6 +213,25 @@ export function parseSubtitleFile(content: string): Segment[] {
   return normalize(segs);
 }
 
+/**
+ * Đọc SRT nguyên văn, mỗi khối = 1 câu đã cố định (`fixed`): không làm sạch / tách lượt người nói như parseSubtitleFile
+ * (câu hội thoại "– A. – B." phải giữ nguyên 1 câu đúng như admin chỉnh).
+ */
+export function parseFixedSrt(content: string): Segment[] {
+  const segs: Segment[] = [];
+  for (const block of content.replace(/\r/g, "").split(/\n{2,}/)) {
+    const lines = block.split("\n");
+    const idx = lines.findIndex((l) => l.includes("-->"));
+    if (idx === -1) continue;
+    const [a, b] = lines[idx].split("-->");
+    const text = lines.slice(idx + 1).join(" ").replace(/\s+/g, " ").trim();
+    const start = parseTimestamp(a);
+    const end = parseTimestamp(b.trim().split(/\s+/)[0]);
+    if (text && Number.isFinite(start) && Number.isFinite(end)) segs.push({ start, end: Math.max(end, start + 0.1), text, fixed: true });
+  }
+  return segs.sort((x, y) => x.start - y.start);
+}
+
 /** Đọc XML timedtext của YouTube (<text start dur>) */
 export function parseYouTubeXml(xml: string): Segment[] {
   const segs: Segment[] = [];
@@ -328,6 +348,8 @@ function mergeShort(groups: Tok[][]): Tok[][] {
  * rồi tách câu quá dài ở dấu phẩy và ghép câu quá ngắn với câu bên cạnh.
  */
 export function mergeIntoSentences(segs: Segment[]): Segment[] {
+  // Admin đã cố định câu → người học thấy đúng các câu đó
+  if (segs.length && segs.every((s) => s.fixed)) return segs.map((s) => ({ ...s }));
   const toks = tokenize(segs);
   const groups: Tok[][] = [];
   let cur: Tok[] = [];

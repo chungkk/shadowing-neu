@@ -67,6 +67,7 @@ async function Edit({ params, searchParams }: PageProps<"/admin/[id]">) {
           // vì gộp lại lần nữa khi lưu sẽ ra số câu khác → lệch tiến độ / điểm Dictation của người học
           srt: toSrt(lesson.segments),
           segments: lesson.segments,
+          fixed: lesson.segments.length > 0 && lesson.segments.every((s) => s.fixed),
         }}
       />
     </>

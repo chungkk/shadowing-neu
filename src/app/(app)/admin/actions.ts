@@ -7,7 +7,7 @@ import { refresh } from "next/cache";
 import { adminSetPassword, envAdminEmail, requireAdmin } from "@/lib/auth";
 import { bulkPatchLessons, createLesson, type PodcastSource, deleteFeedback, deleteLesson, deleteLessons, getLesson, getUserById, LEVELS, listLessons, deleteSavedTranscripts, getCached, savedTranscriptKeys, setCached, setFeedbackStatus, setLessonPublished, setUserRole, updateLesson, bumpSessionVersion, emailTaken, resetQuiz, setUserEmailVerified, setVerifiedEmail, updateUserName, QUIZ_MODULES, type FeedbackStatus, type Level, type QuizModule, type Role } from "@/lib/db";
 import { extractVideoId, getYouTubeTranscript, type Transcript } from "@/lib/youtube";
-import { keepWordTimings, parseSubtitleFile, toSrt, type Segment } from "@/lib/subtitles";
+import { keepWordTimings, parseFixedSrt, parseSubtitleFile, toSrt, type Segment } from "@/lib/subtitles";
 import { prewarmPhrases } from "@/lib/phrases";
 import { removeAccount, validEmail } from "@/lib/account";
 import { lessonFormBack } from "@/lib/channel-back";
@@ -208,6 +208,7 @@ export async function saveLesson(_: FormState, formData: FormData): Promise<Form
   const dictation = formData.get("dictation") === "on";
   const srt = String(formData.get("srt") ?? "");
   const track = String(formData.get("track") ?? "").trim();
+  const fixed = formData.get("fixed") === "1"; // SRT là các câu admin đã cố định (thẻ Chỉnh thời gian)
 
   const podcastRaw = String(formData.get("podcast") ?? "");
   const podcastRef = podcastRaw ? parsePodcastRef(podcastRaw) : null;
@@ -242,6 +243,14 @@ export async function saveLesson(_: FormState, formData: FormData): Promise<Form
       return { error: (e as Error).message };
     }
   }
+  // Câu đã cố định → đọc nguyên văn từng câu; còn lại bỏ dấu cố định (dòng lấy lại từ bản cũ có thể còn dấu)
+  if (fixed && srt.trim()) segments = parseFixedSrt(srt);
+  else
+    segments = segments.map((s) => {
+      const c: Segment = { ...s };
+      delete c.fixed;
+      return c;
+    });
   if (!segments.length) return { error: "Phụ đề trống hoặc sai định dạng SRT" };
   if (!title) return { error: "Nhập tiêu đề bài học" };
 
