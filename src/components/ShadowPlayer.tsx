@@ -315,6 +315,7 @@ export default function ShadowPlayer({
   // Điện thoại đang gõ chính tả (bàn phím mở) → thu video về 0 (vẫn phát tiếng) để nhường chỗ cho ô gõ
   const [typing, setTyping] = useState(false);
   const [picked, setPicked] = useState<{ word: string; context: string; marks?: string[] } | null>(null); // bảng tra từ đang mở
+  const [autoSave, setAutoSave] = useLocalStorage<boolean>("vocab-auto-save", true); // tự động đưa từ bấm tra vào sổ ôn
   // Chế độ tập trung: ẩn thanh trên / thanh dưới / chân trang của cả web (html[data-focus], styles/pages/lesson-focus.css);
   // Chính tả còn ẩn cột "Lượt chính tả", đồng hồ, nhãn trình độ — chỉ còn video, ô gõ và thanh tiến độ. Nhớ cho các bài sau
   const [focus, setFocus] = useLocalStorage<boolean>("lesson-focus", false);
@@ -2513,6 +2514,8 @@ export default function ShadowPlayer({
         marks={picked?.marks}
         loggedIn={loggedIn}
         saved={!!picked && saved.has(picked.word.toLowerCase())}
+        autoSave={autoSave}
+        onAutoSaveChange={setAutoSave}
         onSave={(meaning, opts) => (picked ? saveWord(picked.word, picked.context, meaning, opts) : Promise.resolve())}
         onRemove={() => (picked ? unsave(picked.word) : Promise.resolve())}
         onClose={closePicked}
