@@ -10,6 +10,7 @@ import { fetchPodcastSubtitles, fetchSubtitles, lookupPodcastEpisodes, saveLesso
 import { PODCAST_FALLBACK_THUMB } from "@/lib/media";
 import { LessonPreviewPanel, useLessonPreview } from "./LessonPreview";
 import { Button, ButtonLink } from "@/components/ui/Button";
+import SrtTimingEditor from "./SrtTimingEditor";
 
 const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
 
@@ -77,7 +78,8 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
   const preview = useLessonPreview(videoId, sentences);
   const sentenceListRef = useRef<HTMLOListElement>(null);
   // Chỉ đổi cách XEM: dữ liệu lưu vẫn là các dòng SRT gốc (người học tự gộp thành câu lúc phát)
-  const [bySentence, setBySentence] = useState(false);
+  const [view, setView] = useState<"srt" | "sentence" | "timing">("srt");
+  const bySentence = view === "sentence";
 
   useEffect(() => {
     if (!preview.open || !bySentence) return;
@@ -307,16 +309,21 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
           <label htmlFor="lesson-srt">
             {bySentence
               ? "Phụ đề theo câu — đúng như người học thấy (bấm vào từng câu để nghe thử; muốn sửa thì quay lại SRT)."
-              : "Phụ đề (SRT) — sửa trực tiếp nội dung hoặc thời gian nếu cần. Để trống sẽ tự lấy khi lưu."}
+              : view === "timing"
+                ? "Chỉnh thời gian từng dòng — bấm ▶ để nghe, rồi dùng ± hoặc lấy mốc đang phát."
+                : "Phụ đề (SRT) — sửa trực tiếp nội dung hoặc thời gian nếu cần. Để trống sẽ tự lấy khi lưu."}
           </label>
           {(counts || videoId) && (
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Cách xem phụ đề">
               {counts && (
                 <>
-                  <button type="button" className="chip text-xs" aria-pressed={!bySentence} onClick={() => setBySentence(false)}>
+                  <button type="button" className="chip text-xs" aria-pressed={view === "srt"} onClick={() => setView("srt")}>
                     SRT
                   </button>
-                  <button type="button" className="chip text-xs" aria-pressed={bySentence} onClick={() => setBySentence(true)}>
+                  <button type="button" className="chip text-xs" aria-pressed={view === "timing"} onClick={() => setView("timing")}>
+                    Chỉnh thời gian
+                  </button>
+                  <button type="button" className="chip text-xs" aria-pressed={bySentence} onClick={() => setView("sentence")}>
                     Xem theo câu
                   </button>
                 </>
@@ -327,7 +334,7 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
                   className="chip text-xs"
                   aria-pressed={preview.open}
                   onClick={() => {
-                    if (!preview.open && counts) setBySentence(true);
+                    if (!preview.open && counts && view === "srt") setView("sentence");
                     preview.toggleOpen();
                   }}
                 >
@@ -373,6 +380,11 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
                       );
                     })}
                   </ol>
+                </>
+              ) : view === "timing" && counts ? (
+                <>
+                  <input type="hidden" name="srt" value={srt} />
+                  <SrtTimingEditor srt={srt} onChange={setSrt} canPlay={!!videoId} preview={preview} />
                 </>
               ) : (
                 <textarea
@@ -425,6 +437,11 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
                 </li>
               ))}
             </ol>
+          </>
+        ) : view === "timing" && counts ? (
+          <>
+            <input type="hidden" name="srt" value={srt} />
+            <SrtTimingEditor srt={srt} onChange={setSrt} canPlay={!!videoId} preview={preview} />
           </>
         ) : (
           <textarea

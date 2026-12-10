@@ -29,6 +29,7 @@ export function useLessonPreview(videoId: string | null, sentences: Segment[]) {
   const stopAtRef = useRef<number | null>(null);
   const armAtRef = useRef<{ start: number; since: number } | null>(null);
   const pendingIdxRef = useRef<number | null>(null);
+  const pendingRangeRef = useRef<{ start: number; end: number } | null>(null);
   const lastTimeRef = useRef<number>(0);
 
   const safeIdx = sentences.length ? Math.min(activeIdx, sentences.length - 1) : 0;
@@ -59,31 +60,62 @@ export function useLessonPreview(videoId: string | null, sentences: Segment[]) {
     setPlaying(true);
   }, []);
 
+  /** Phát đúng một khoảng [start, end] rồi dừng (thẻ Chỉnh thời gian nghe thử từng dòng SRT) */
+  const startRange = useCallback((h: PlayerHandle, start: number, end: number) => {
+    h.setRate(live.current.rate);
+    h.seek(start);
+    h.play();
+    armAtRef.current = { start, since: Date.now() };
+    stopAtRef.current = end;
+    setPlaying(true);
+  }, []);
+
   const onReady = useCallback(
     (h: PlayerHandle) => {
       handleRef.current = h;
       setReadyFor(videoId);
       const pending = pendingIdxRef.current;
-      if (pending !== null) {
-        pendingIdxRef.current = null;
-        startAt(h, pending);
-      }
+      const range = pendingRangeRef.current;
+      pendingIdxRef.current = null;
+      pendingRangeRef.current = null;
+      if (pending !== null) startAt(h, pending);
+      else if (range) startRange(h, range.start, range.end);
     },
-    [videoId, startAt],
+    [videoId, startAt, startRange],
   );
 
   const pause = useCallback(() => {
     handleRef.current?.pause();
     stopAtRef.current = null;
     pendingIdxRef.current = null;
+    pendingRangeRef.current = null;
     setPlaying(false);
   }, []);
+
+  const playRange = useCallback(
+    (start: number, end: number) => {
+      if (!videoId || !(end > start)) return;
+      const h = handleRef.current;
+      if (!open || !h) {
+        pendingIdxRef.current = null;
+        pendingRangeRef.current = { start, end };
+        setOpen(true);
+        return;
+      }
+      startRange(h, start, end);
+    },
+    [videoId, open, startRange],
+  );
+
+  /** Thời điểm đang phát (giây), null khi chưa có player */
+  const currentTime = useCallback(() => handleRef.current?.getTime() ?? null, []);
 
   const playSentence = useCallback(
     (i: number) => {
       if (!videoId || !live.current.sentences[i]) return;
       const h = handleRef.current;
       if (!open || !h) {
+        pendingRangeRef.current = null;
         pendingIdxRef.current = i;
         setActiveIdx(i);
         setOpen(true);
@@ -109,6 +141,7 @@ export function useLessonPreview(videoId: string | null, sentences: Segment[]) {
     stopAtRef.current = null;
     armAtRef.current = null;
     pendingIdxRef.current = null;
+    pendingRangeRef.current = null;
     setPlaying(false);
     setReadyFor(null);
     setOpen(false);
@@ -177,6 +210,8 @@ export function useLessonPreview(videoId: string | null, sentences: Segment[]) {
     onReady,
     pause,
     playSentence,
+    playRange,
+    currentTime,
     toggleSentence,
     toggleOpen,
     close,
