@@ -1,13 +1,10 @@
 "use client";
 
-import { startTransition, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ArrowRight, Keyboard, Lock, Play, X } from "lucide-react";
+import { ArrowRight, Keyboard, Lock, Play } from "lucide-react";
 import { SectionHeader } from "./LessonGrid";
 import LevelBadge from "./LevelBadge";
-import { IconButton, buttonVariants } from "@/components/ui/Button";
-import { clientApi } from "@/lib/client-api";
+import { buttonVariants } from "@/components/ui/Button";
 import { lessonThumb } from "@/lib/media";
 import { DICTATION_MAX_CONCURRENT, DICTATION_MIN_PERCENT } from "@/lib/lesson-lock";
 
@@ -51,18 +48,8 @@ export default function ContinueLearningCards({
   activeDictCount?: number;
   renderedAt: number;
 }) {
-  const [dismissed, setDismissed] = useState<string[]>([]);
-  const router = useRouter();
-
-  const visible = items.filter((it) => !dismissed.includes(it.source)).slice(0, SHOWN);
+  const visible = items.slice(0, SHOWN);
   if (!visible.length) return null;
-
-  const dismiss = (source: string) => {
-    setDismissed((prev) => (prev.includes(source) ? prev : [...prev, source]));
-    clientApi(`/progress?source=${encodeURIComponent(source)}`, { method: "DELETE" })
-      .then(() => startTransition(() => router.refresh()))
-      .catch(() => {});
-  };
 
   const needFinishLessons =
     activeDictCount >= DICTATION_MAX_CONCURRENT ? activeDictCount - DICTATION_MAX_CONCURRENT + 1 : 0;
@@ -76,19 +63,6 @@ export default function ContinueLearningCards({
   const [hero, ...rest] = visible;
   const heroAgo = relativeTime(hero.updatedAt, renderedAt);
   const heroLeft = Math.max(0, hero.total - hero.done);
-
-  /** Nút bỏ (×) — bài đang giữ suất Chính tả thì không bỏ được */
-  const dismissButton = (item: ContinueItem, className: string) =>
-    !item.dictBlocking && (
-      <IconButton
-        aria-label={`Bỏ "${item.title}" khỏi Tiếp tục học`}
-        title="Bỏ khỏi Tiếp tục học"
-        onClick={() => dismiss(item.source)}
-        className={`hit-44 absolute z-10 size-6 rounded-md text-muted hover:bg-card-2 hover:text-foreground focus-visible:opacity-100 sm:opacity-0 sm:group-focus-within:opacity-100 sm:group-hover:opacity-100 ${className}`}
-      >
-        <X className="size-3.5" aria-hidden />
-      </IconButton>
-    );
 
   /** Dòng "giữ suất": bài đang chiếm 1 trong 3 suất Chính tả, còn bao nhiêu câu tới 90% */
   const slotNote = (item: ContinueItem) =>
@@ -129,7 +103,7 @@ export default function ContinueLearningCards({
               {hero.level && <LevelBadge level={hero.level} className="absolute top-2 left-2 bg-card/95 text-[11px] shadow-xs backdrop-blur-xs" />}
             </div>
 
-            <div className="flex min-w-0 flex-1 flex-col gap-2.5 sm:py-0.5 sm:pr-6">
+            <div className="flex min-w-0 flex-1 flex-col gap-2.5 sm:py-0.5">
               <p className="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-accent-text uppercase">
                 <Keyboard className="size-3.5" aria-hidden />
                 {hero.completedRounds > 0 ? "Chép lại lượt mới" : "Chính tả đang dở"}
@@ -158,7 +132,6 @@ export default function ContinueLearningCards({
               </span>
             </div>
           </Link>
-          {dismissButton(hero, "top-2 right-2")}
         </article>
 
         {rest.length > 0 && (
@@ -172,7 +145,7 @@ export default function ContinueLearningCards({
                 >
                   <Link
                     href={item.href}
-                    className="flex min-w-0 flex-1 items-center gap-3 p-2 pr-9 focus-visible:outline-none after:absolute after:inset-0 after:z-0"
+                    className="flex min-w-0 flex-1 items-center gap-3 p-2 focus-visible:outline-none after:absolute after:inset-0 after:z-0"
                   >
                     <div className="relative aspect-video w-24 shrink-0 overflow-hidden rounded-md bg-sidebar">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -203,7 +176,6 @@ export default function ContinueLearningCards({
                     }`}
                     aria-hidden
                   />
-                  {dismissButton(item, "top-1/2 right-2 -translate-y-1/2")}
                 </li>
               );
             })}
