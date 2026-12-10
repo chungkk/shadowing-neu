@@ -1445,6 +1445,9 @@ export default function Player({
         {!!user && !dictation && (
           <Chip icon="star" iconOn="star.fill" on={starredOnly} label={t("player.chipStarred")} hint={t("player.starredOnly")} onPress={toggleStarredOnly} />
         )}
+        {!dictation && (
+          <Chip icon="pause.circle" iconOn="pause.circle.fill" on={autoStop} label={t("player.chipAutoStop")} hint={t("player.autoStop")} onPress={toggleAutoStop} />
+        )}
         {dictation && (
           <ChipGroup
             icon="lightbulb"
