@@ -247,52 +247,61 @@ function LessonCard({
         </div>
 
         <div className="mt-auto flex flex-col gap-2 pt-1">
-          <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-muted">
-            {/* Bài nào cũng có Chính tả → Shadowing sau → không gắn nhãn mặc định; chỉ hiện trạng thái khác thường */}
-            {!l.dictation && (
-              <span className="inline-flex items-center gap-1 rounded-md border border-line bg-sidebar px-1.5 py-0.5 text-foreground/85">
-                <Mic className="size-3 text-accent-text" aria-hidden /> Chỉ Shadowing
-              </span>
-            )}
-            {l.dictation &&
-              (slotInfo ? (
+          {/* Bài nào cũng có Chính tả (Shadowing sau) → không gắn nhãn mặc định; chỉ hiện trạng thái khác thường */}
+          {(!l.dictation || slotInfo || dictLocked) && (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-muted">
+              {!l.dictation ? (
+                <span className="inline-flex items-center gap-1 rounded-md border border-line bg-sidebar px-1.5 py-0.5 text-foreground/85">
+                  <Mic className="size-3 text-accent-text" aria-hidden /> Chỉ Shadowing
+                </span>
+              ) : slotInfo ? (
                 <span
                   className="inline-flex items-center gap-1 rounded-md border border-accent/40 bg-accent-soft px-1.5 py-0.5 font-semibold text-accent-text tabular-nums"
                   title={`Bài Chính tả đang học (${slotInfo.slot}/${DICTATION_MAX_CONCURRENT}) — đã chép ${slotInfo.blocker.done}/${slotInfo.blocker.total} câu, cần thêm ${remainingToUnlock(slotInfo.blocker)} câu để đạt ${DICTATION_MIN_PERCENT}%`}
                 >
                   <Keyboard className="size-3" aria-hidden /> Chính tả ({slotInfo.slot}/{DICTATION_MAX_CONCURRENT}) · {slotInfo.blocker.percent}%/{DICTATION_MIN_PERCENT}%
                 </span>
-              ) : dictLocked ? (
+              ) : (
                 <span
                   className="inline-flex items-center gap-1 rounded-md border border-line bg-sidebar px-1.5 py-0.5 text-muted opacity-75"
                   title={`Đã mở tối đa ${DICTATION_MAX_CONCURRENT}/${DICTATION_MAX_CONCURRENT} bài Chính tả cùng lúc. Bạn vẫn xem được Shadowing; hoàn thành ≥ ${DICTATION_MIN_PERCENT}% 1 trong ${DICTATION_MAX_CONCURRENT} bài đang dở để mở Chính tả bài này.`}
                 >
                   <Lock className="size-3" aria-hidden /> Chính tả (đầy {DICTATION_MAX_CONCURRENT}/{DICTATION_MAX_CONCURRENT})
                 </span>
-              ) : null)}
-            <span className="ml-auto font-mono text-xs text-muted tabular-nums">{l.sentences} câu</span>
-          </div>
-
-          {effectivePercent >= 100 || effectiveCompleted > 0 ? (
-            <p className="flex items-center gap-1 text-xs font-semibold text-ok-text tabular-nums">
-              <CircleCheck className="size-3.5" aria-hidden /> Đã hoàn thành
-              {effectivePercent > 0 && effectivePercent < 100 && <span className="font-medium text-muted">· đang học lại {effectivePercent}%</span>}
-            </p>
-          ) : (
-            effectivePercent > 0 && (
-              <div className="flex items-center gap-2 text-xs font-semibold text-accent-text tabular-nums">
-                <div className="progress h-1.5 flex-1">
-                  <div className="progress-bar" style={{ width: `${effectivePercent}%` }} />
-                </div>
-                {effectivePercent}%
-              </div>
-            )
+              )}
+            </div>
           )}
+
+          {/* 1 hàng: số câu bên trái · tiến độ (thanh + %) hoặc "Đã hoàn thành" bên phải */}
+          <div className="flex min-h-5 items-center gap-2 text-xs tabular-nums">
+            <span className="shrink-0 font-mono text-muted">{l.sentences} câu</span>
+            {effectivePercent >= 100 || effectiveCompleted > 0 ? (
+              <span className="ml-auto inline-flex min-w-0 items-center gap-1 font-semibold text-ok-text">
+                <CircleCheck className="size-3.5 shrink-0" aria-hidden />
+                <span className="truncate">
+                  Đã hoàn thành
+                  {effectivePercent > 0 && effectivePercent < 100 && <span className="font-medium text-muted"> · học lại {effectivePercent}%</span>}
+                </span>
+              </span>
+            ) : (
+              effectivePercent > 0 && (
+                <>
+                  <div className="progress h-1.5 flex-1" aria-hidden>
+                    <div className="progress-bar" style={{ width: `${effectivePercent}%` }} />
+                  </div>
+                  <span className="shrink-0 font-semibold text-accent-text">{effectivePercent}%</span>
+                </>
+              )
+            )}
+          </div>
         </div>
       </div>
     </Link>
   );
 }
+
+/** Tên kênh hiển thị gọn: "Wort der Woche | Audios | DW Deutsch lernen" → "Wort der Woche" (tên đầy đủ vẫn ở tooltip / trang kênh) */
+const shortChannelName = (name: string) => name.split(/\s+[|｜]\s+/)[0]?.trim() || name;
 
 type Group = { key: string; name: string; url: string | null; avatar: string | null; lessons: Item[] };
 const OTHER = "Kênh khác";
@@ -385,7 +394,7 @@ function ChannelSection({
         >
           <ChannelAvatar g={g} />
           <h3 id={`${anchor(g.key)}-h`} className="min-w-0 truncate font-display text-base font-bold tracking-[-0.015em]">
-            {g.name}
+            {shortChannelName(g.name)}
           </h3>
           <span className="badge badge-muted shrink-0 font-mono tabular-nums">{g.lessons.length} bài</span>
           {href && (
