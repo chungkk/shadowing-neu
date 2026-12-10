@@ -15,6 +15,7 @@ import {
   DICTATION_MIN_PERCENT,
   FREE_PICKS,
   calcDictationPercent,
+  hasStartedDictation,
   isDictationPoolFull,
   isDictationUnlocked,
   lessonsNeededToUnlock,
@@ -62,19 +63,17 @@ const EMPTY_BLOCKERS: DictationBlocker[] = [];
 type BlockerSlot = { blocker: DictationBlocker; slot: number };
 
 /**
- * % đã học (giống web lib/progress percent): câu đã nghe hoặc đã chép, lấy cái nhiều hơn.
- * dictTotal = số câu chép được của bài (bỏ câu chỉ có ♪ / [Musik]) — p.total đếm cả các câu đó, chép hết 95/95 vẫn chỉ 95%.
+ * % đã học (giống web lib/progress percent). Quy trình là Chính tả trước rồi mới Shadowing → bài bật Chính tả chỉ tính
+ * số câu đã chép / số câu chép được (dictTotal, bỏ câu chỉ có ♪ / [Musik]); bài không có Chính tả mới tính số câu đã nghe.
  */
 const percent = (p?: ProgressSummary, dictTotal?: number) => {
   if (!p?.total) return 0;
+  if (dictTotal && dictTotal > 0) return calcDictationPercent(Math.min(dictTotal, p.dictCount), dictTotal);
   const done = Math.min(p.total, Math.max(p.seenCount ?? p.idx + 1, p.dictCount));
-  const base = done ? Math.max(1, Math.floor((done * 100) / p.total)) : 0;
-  if (!dictTotal || dictTotal <= 0) return base;
-  const dict = Math.min(dictTotal, p.dictCount);
-  return Math.max(base, dict ? Math.max(1, Math.floor((dict * 100) / dictTotal)) : 0);
+  return done ? Math.max(1, Math.floor((done * 100) / p.total)) : 0;
 };
 /** Số câu chép được Chính tả của bài; undefined khi bài không bật Chính tả */
-const dictTotalOf = (l?: LessonSummary) => (l?.dictation ? l.dictSentenceCount : undefined);
+const dictTotalOf = (l?: LessonSummary) => (l?.dictation ? (l.dictSentenceCount ?? l.sentenceCount ?? l.segmentCount) : undefined);
 
 const sentences = (l: LessonSummary) => l.sentenceCount ?? l.segmentCount;
 
@@ -139,7 +138,7 @@ function ContinueRow({
   last: boolean;
 }) {
   const { t } = useI18n();
-  const isDict = p.mode === "dictation" && dictation;
+  const isDict = dictation; // "Tiếp tục học" chỉ còn bài Chính tả đang chép dở
   const effectiveDictTotal = dictTotal ?? p.total;
   const n = isDict ? calcDictationPercent(Math.min(effectiveDictTotal, p.dictCount), effectiveDictTotal) : percent(p, dictation ? dictTotal : undefined);
   const at = isDict
@@ -252,7 +251,7 @@ function DictationTag({
   guestSession?: GuestDictSession;
 }) {
   const { t } = useI18n();
-  if (!l.dictation) return null;
+  if (!l.dictation) return <Text style={{ color: C.muted, fontSize: 11, fontWeight: "700" }}>· {t("lessons.shadowOnly")}</Text>;
   const dictTotal = l.dictSentenceCount ?? l.sentenceCount ?? l.segmentCount;
   const serverPct = p ? calcDictationPercent(Math.min(dictTotal, p.dictCount), dictTotal) : 0;
   const guestDone = guestSession ? Math.min(guestSession.total, Object.keys(guestSession.done ?? {}).length) : 0;
@@ -291,7 +290,8 @@ function DictationTag({
       </View>
     );
   }
-  return <Text style={{ color: C.accentText, fontSize: 11, fontWeight: "700" }}>· {t("player.dictation")}</Text>;
+  // Bài nào cũng có Chính tả → không gắn nhãn "Chính tả" (không phân biệt được gì); % Chính tả hiện ở ProgressText
+  return null;
 }
 
 function LessonRow({
@@ -625,7 +625,6 @@ export default function LessonsScreen() {
 
   const [media, setMedia] = useState<"all" | "video" | "podcast">("all");
   const [level, setLevel] = useState<string | null>(null);
-  const [dictOnly, setDictOnly] = useState(false);
   const [groupBy, setGroupBy] = useState<"level" | "channel">("level");
 
   const [error, setError] = useState("");
@@ -699,8 +698,14 @@ export default function LessonsScreen() {
           const lesson = kind === "lesson" ? lessonById.get(id) : undefined;
           return { p, id, lesson, videoId: lesson?.videoId };
         })
-        .filter((x) => percent(x.p, dictTotalOf(x.lesson)) < 100)
+        // Chỉ tính Chính tả (quy trình: Chính tả trước, Shadowing sau): bài bật Chính tả, đã chép ≥ 1 câu / có bản nháp, chưa chép hết
+        .filter(({ p, lesson }) => {
+          if (!lesson?.dictation) return false;
+          const total = lesson.dictSentenceCount ?? lesson.sentenceCount ?? p.total;
+          return total > 0 && hasStartedDictation(p.dictCount, p.dictDraftCount ?? 0) && p.dictCount < total;
+        })
         .filter((x): x is typeof x & { videoId: string } => !!x.videoId && (!level || x.lesson?.level === level))
+        .sort((a, b) => (b.p.dictAt || b.p.updatedAt) - (a.p.dictAt || a.p.updatedAt))
         .slice(0, CONTINUE_MAX),
     [progress, lessonById, level],
   );
@@ -735,7 +740,7 @@ export default function LessonsScreen() {
     () => (mediaActive === "all" ? all : all.filter((l) => isPodcastId(l.videoId) === (mediaActive === "podcast"))),
     [all, mediaActive],
   );
-  const baseMatching = useMemo(() => (dictOnly ? byMedia.filter((l) => l.dictation) : byMedia), [byMedia, dictOnly]);
+  const baseMatching = byMedia;
 
   const levels = useMemo(
     () =>
@@ -744,7 +749,6 @@ export default function LessonsScreen() {
       ),
     [baseMatching, level],
   );
-  const hasAnyDictation = useMemo(() => byMedia.some((l) => l.dictation), [byMedia]);
 
   const shown = useMemo(
     () =>
@@ -981,9 +985,7 @@ export default function LessonsScreen() {
                 slotInfo={lesson ? blockerMap.get(lesson.id) : undefined}
                 first={i === 0}
                 last={i === arr.length - 1 && continuing.length <= CONTINUE_SHOWN}
-                onPress={() =>
-                  router.push(p.mode === "dictation" && lesson?.dictation ? `/lesson/${id}?mode=dictation` : `/lesson/${id}`)
-                }
+                onPress={() => router.push(`/lesson/${id}?mode=dictation`)}
               />
             ))}
             {continuing.length > CONTINUE_SHOWN && (
@@ -1008,19 +1010,27 @@ export default function LessonsScreen() {
         <Shelf title={t("lessons.ownHeading")} lessons={myOwnLessons} cardWidth={shelfCard} pad={PAD} progressOf={progressOf} />
       )}
 
-      {/* Bộ lọc thư viện */}
-      {(showMediaFilter || levels.length > 0 || hasAnyDictation || dictOnly) && (
-        <View style={{ gap: 8 }}>
+      {/* Bộ lọc thư viện: 1 hàng cuộn ngang — Tất cả · Video · Podcast | A1 · A2 · B1 · B2 · Nhóm theo kênh */}
+      {(showMediaFilter || levels.length > 0) && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          accessibilityLabel={t("lessons.filters")}
+          contentContainerStyle={{ gap: 8, alignItems: "center" }}
+          style={{ marginHorizontal: -PAD }}
+        >
+          <View style={{ width: PAD - 8 }} />
+          <Chip
+            label={t("lessons.all")}
+            count={all.length}
+            active={mediaActive === "all" && !level}
+            onPress={() => {
+              setMedia("all");
+              setLevel(null);
+            }}
+          />
           {showMediaFilter && (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              accessibilityLabel={t("lessons.mediaType")}
-              contentContainerStyle={{ gap: 8 }}
-              style={{ marginHorizontal: -PAD }}
-            >
-              <View style={{ width: PAD - 8 }} />
-              <Chip label={t("lessons.all")} count={all.length} active={mediaActive === "all"} onPress={() => setMedia("all")} />
+            <>
               <Chip
                 label={t("lessons.video")}
                 count={all.length - podcastCount}
@@ -1034,33 +1044,21 @@ export default function LessonsScreen() {
                 active={mediaActive === "podcast"}
                 onPress={() => setMedia(mediaActive === "podcast" ? "all" : "podcast")}
               />
-              <View style={{ width: PAD - 8 }} />
-            </ScrollView>
+            </>
           )}
-          {(levels.length > 0 || hasAnyDictation || dictOnly) && (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginHorizontal: -PAD }}>
-              <View style={{ width: PAD - 8 }} />
-              <Chip
-                label={showMediaFilter ? t("lessons.allLevels") : t("lessons.all")}
-                count={baseMatching.length}
-                active={!level}
-                onPress={() => setLevel(null)}
-              />
-              {levels.map((g) => (
-                <Chip key={g.level} label={g.level} count={g.count} active={level === g.level} onPress={() => setLevel(level === g.level ? null : g.level)} />
-              ))}
-              {(hasAnyDictation || dictOnly) && <Chip label={t("lessons.hasDictation")} active={dictOnly} onPress={() => setDictOnly((v) => !v)} />}
-              {!level && (
-                <Chip
-                  label={groupBy === "level" ? t("lessons.groupChannel") : t("lessons.groupLevel")}
-                  active={groupBy === "channel"}
-                  onPress={() => setGroupBy((g) => (g === "level" ? "channel" : "level"))}
-                />
-              )}
-              <View style={{ width: PAD - 8 }} />
-            </ScrollView>
+          {levels.length > 0 && <View style={{ width: 1, height: 22, backgroundColor: C.line, marginHorizontal: 2 }} />}
+          {levels.map((g) => (
+            <Chip key={g.level} label={g.level} count={g.count} active={level === g.level} onPress={() => setLevel(level === g.level ? null : g.level)} />
+          ))}
+          {!level && (
+            <Chip
+              label={groupBy === "level" ? t("lessons.groupChannel") : t("lessons.groupLevel")}
+              active={groupBy === "channel"}
+              onPress={() => setGroupBy((g) => (g === "level" ? "channel" : "level"))}
+            />
           )}
-        </View>
+          <View style={{ width: PAD - 8 }} />
+        </ScrollView>
       )}
 
       {lessons && level && shown.length > 0 && <SectionTitle title={level} count={shown.length} />}
@@ -1134,7 +1132,7 @@ export default function LessonsScreen() {
             ) : (
               <View>{Array.from({ length: 6 }, (_, i) => <SkeletonRow key={i} />)}</View>
             )
-          ) : level || dictOnly || mediaActive !== "all" ? (
+          ) : level || mediaActive !== "all" ? (
             <EmptyState
               title={t("lessons.noResults")}
               text={level ? t("lessons.noResultsHint") : t("lessons.noFilterResultsHint")}
@@ -1142,7 +1140,6 @@ export default function LessonsScreen() {
                 label: t("lessons.clearFilter"),
                 onPress: () => {
                   setLevel(null);
-                  setDictOnly(false);
                   setMedia("all");
                 },
               }}

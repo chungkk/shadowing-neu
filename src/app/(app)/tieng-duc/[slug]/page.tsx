@@ -316,14 +316,15 @@ async function LessonView({ params }: PageProps<"/tieng-duc/[slug]">) {
   const draft = !lesson.published && !own && user?.role === "admin";
   // Admin học không giới hạn → bỏ luật 3 bài / ≥ 90%
   const enforceDictationLock = lesson.published && !own && lesson.dictation && user?.role !== "admin";
-  const dictTotal = enforceDictationLock
+  // Tiến độ Chính tả SSR: dùng cho khoá 3 bài và cổng "Chính tả trước rồi mới Shadowing" (không nhấp nháy khi mở bài đã chép xong)
+  const dictTotal = lesson.dictation
     ? mergeIntoSentences(lesson.segments).filter((s) => hasWords(s.text)).length
     : 0;
   const { blockers: serverBlockers, at: serverAt } = enforceDictationLock
     ? getDictationBlockersSnapshot(user?.id ?? null)
     : { blockers: [], at: 0 };
   const initialDict =
-    user && enforceDictationLock
+    user && lesson.dictation
       ? getLessonDictationProgress(user.id, lesson.id, dictTotal)
       : { dictPercent: 0, completed: 0 };
   return (

@@ -24,63 +24,56 @@ export const doneCount = (p: Progress) =>
   p.total ? Math.min(p.total, Math.max(p.seen.length, Object.keys(p.dictDone).length)) : 0;
 
 /**
- * % đã học: số câu đã nghe hoặc đã làm chính tả, lấy cái nhiều hơn (giống app).
+ * % đã học. Quy trình là Chính tả trước rồi mới Shadowing → bài bật Chính tả (có dictTotal) chỉ tính số câu đã chép /
+ * số câu chép được (bỏ câu chỉ có ♪ / [Musik]); bài không có Chính tả mới tính số câu đã nghe.
  * Làm tròn xuống (199/200 câu chưa là "xong"); đã học ít nhất 1 câu thì tối thiểu 1%
  */
 export const percent = (p: Progress, dictTotal?: number) => {
+  if (dictTotal && dictTotal > 0) return calcDictationPercent(Math.min(dictTotal, Object.keys(p.dictDone).length), dictTotal);
   const done = doneCount(p);
-  const base = done ? Math.max(1, Math.floor((done * 100) / p.total)) : 0;
-  // p.total = mọi câu của video (kể cả câu chỉ có ♪ / [Musik]) — phần Chính tả phải chia cho số câu chép được,
-  // không thì chép hết 95/95 câu vẫn chỉ 95% và bài kẹt mãi ở "Tiếp tục học"
-  if (!dictTotal || dictTotal <= 0) return base;
-  const dict = Math.min(dictTotal, Object.keys(p.dictDone).length);
-  return Math.max(base, dict ? Math.max(1, Math.floor((dict * 100) / dictTotal)) : 0);
+  return done ? Math.max(1, Math.floor((done * 100) / p.total)) : 0;
 };
 
 /** Số câu chép được Chính tả của bài (bỏ câu chỉ có ký hiệu); undefined khi bài không bật Chính tả */
-export const lessonDictTotal = (lesson: { dictation?: boolean; dictSentenceCount?: number } | undefined) =>
-  lesson?.dictation ? lesson.dictSentenceCount : undefined;
+export const lessonDictTotal = (lesson: { dictation?: boolean; dictSentenceCount?: number; sentenceCount?: number } | undefined) =>
+  lesson?.dictation ? (lesson.dictSentenceCount ?? lesson.sentenceCount) : undefined;
 
 /**
- * Chế độ đang học thực tế: chỉ coi là Chính tả khi đã chép xong hoặc đang gõ dở ít nhất 1 câu
- * (tránh trường hợp đang nghe Shadowing dở rồi bấm qua tab Chính tả xem thử → hiện "Chính tả · 0%").
+ * Bài đang học dở, mới nhất theo mốc chép trước — dùng cho nút "Học tiếp" ở trang kênh và chuông nhắc nhở.
+ * Quy trình học là Chính tả trước rồi mới Shadowing → "đang học dở" chỉ tính phần Chính tả: bài bật Chính tả,
+ * đã chép ≥ 1 câu (hoặc có bản nháp), chưa chép hết và còn đụng tới trong 30 ngày. Nghe / Shadowing dở không tính.
  */
-export const activeMode = (p: Progress): Progress["mode"] =>
-  p.mode === "dictation" && (Object.keys(p.dictDone).length > 0 || Object.keys(p.dictDrafts).length > 0)
-    ? "dictation"
-    : "shadow";
-
-/** Bài / video đang học dở, mới nhất trước — dùng chung cho "Tiếp tục học", dải "Hôm nay" và chuông nhắc nhở */
-export function unfinished(userId: number, limit = 4) {
-  const now = Date.now();
+export function unfinished(userId: number, limit = 4, now = Date.now()) {
   const lessons = new Map([...lessonsFor(userId), ...listOwnLessons(userId)].map((l) => [String(l.id), l]));
-  const lessonOf = (p: Progress) => {
-    const [, kind, id] = p.source.split("/");
-    return kind === "lesson" ? lessons.get(id) : undefined;
-  };
   return listProgress(userId)
-    // Trang /watch (video tự dán) đã bỏ → không hiện tiến độ cũ của nó; bỏ các bài đã reset về 0% hoặc bỏ dở quá 30 ngày
-    .filter(
-      (p) =>
-        !p.source.startsWith("/watch/") &&
-        (doneCount(p) > 0 || Object.keys(p.dictDrafts).length > 0) &&
-        percent(p, lessonDictTotal(lessonOf(p))) < 100 &&
-        (!p.updatedAt || now - p.updatedAt < STALE_PROGRESS_MS),
-    )
-    .map((p) => {
+    .flatMap((p) => {
       const [, kind, id] = p.source.split("/");
-      const lesson = lessonOf(p);
-      // Bài đã bị xoá / chuyển về nháp → bỏ qua
-      return {
-        p,
-        href: lesson ? lessonPath(lesson.slug) : p.source,
-        title: lesson?.title ?? p.title,
-        videoId: kind === "watch" ? id : lesson?.videoId,
-        level: lesson && !lesson.ownerId ? (lesson.level as Level) : null,
-        lesson,
-      };
+      if (kind !== "lesson") return [];
+      // Bài đã bị xoá / chuyển về nháp / không bật Chính tả → bỏ qua
+      const lesson = lessons.get(id);
+      if (!lesson?.dictation || !lesson.videoId) return [];
+      const dictTotal = lesson.dictSentenceCount ?? lesson.sentenceCount ?? p.total;
+      if (dictTotal <= 0) return [];
+      const dictDone = Math.min(dictTotal, Object.keys(p.dictDone).length);
+      if (!hasStartedDictation(dictDone, Object.keys(p.dictDrafts).length) || dictDone >= dictTotal) return [];
+      const at = p.dictAt || p.updatedAt;
+      if (at && now - at >= STALE_PROGRESS_MS) return [];
+      return [
+        {
+          p,
+          href: lessonPath(lesson.slug),
+          title: lesson.title,
+          videoId: lesson.videoId,
+          level: !lesson.ownerId ? (lesson.level as Level) : null,
+          lesson,
+          dictDone,
+          dictTotal,
+          dictPercent: calcDictationPercent(dictDone, dictTotal),
+          at,
+        },
+      ];
     })
-    .filter((x): x is typeof x & { videoId: string } => !!x.videoId)
+    .sort((a, b) => b.at - a.at)
     .slice(0, limit);
 }
 

@@ -66,6 +66,7 @@ import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { CUES_KEY } from "@/lib/cues";
 import { SHADOW_MIN_DURATION_MS } from "@/lib/milestones";
 import { useBackHref } from "@/hooks/useBackHref";
+import { useConfirm } from "./ConfirmDialog";
 import YouTubePlayer, { type YouTubePlayState } from "./YouTubePlayer";
 import PodcastAudioPlayer from "./PodcastAudioPlayer";
 import { lessonThumb } from "@/lib/media";
@@ -107,6 +108,9 @@ const DEFAULTS: Settings = {
 
 const SETTINGS_KEY = "shadow-settings";
 const NO_SETTINGS: Partial<Settings> = {};
+/** Các bài người học đã bấm "Bỏ qua" để vào Shadowing khi chưa chép xong Chính tả (lưu trên trình duyệt) */
+const SHADOW_SKIP_KEY = "hallovn-shadow-skip";
+const NO_SKIPS: number[] = [];
 const RATES = [0.5, 0.75, 0.85, 1, 1.25];
 const LANG = "vi"; // ngôn ngữ nghĩa cụm từ (giao diện web chỉ có tiếng Việt)
 
@@ -325,6 +329,7 @@ export default function ShadowPlayer({
   const [dictDone, setDictDone] = useState<Record<number, DictResult>>({}); // câu chính tả đã xong
   const [dictDrafts, setDictDrafts] = useState<Record<number, DictDraft>>({}); // chữ đã gõ / từ đã xem của từng câu (quay lại vẫn còn)
   const [localCompleted, setLocalCompleted] = useState(initialCompleted);
+  const [askConfirm, confirmDialog] = useConfirm();
   const [unlockedToast, setUnlockedToast] = useState(false); // vừa vượt mốc 90% trong phiên này
   const [shadowLockBannerDismissed, setShadowLockBannerDismissed] = useState(false);
   const [guestLoadedFor, setGuestLoadedFor] = useState<number | null>(null);
@@ -412,7 +417,14 @@ export default function ShadowPlayer({
       completed: effectiveCompleted,
       blockers: activeBlockers,
     });
-  const dictationRequested = settings.practice === "dictation";
+  // Quy trình học: Chính tả trước (phụ đề hiện dần từng câu) → chép xong cả bài (sub hiện hết) mới sang Shadowing.
+  // Ai muốn vẫn bấm "Bỏ qua" để vào Shadowing ngay (nhớ theo bài). Chính tả đang bị khoá (đầy 3 bài) → Shadowing mở tự do.
+  const [shadowSkips, setShadowSkips] = useLocalStorage(SHADOW_SKIP_KEY, NO_SKIPS);
+  const shadowSkipped = lessonId !== undefined && shadowSkips.includes(lessonId);
+  const dictFinishedOnce = effectiveCompleted > 0 || effectiveDictPercent >= 100;
+  const shadowGated = allowDictation && !dictationLocked && !dictFinishedOnce && !shadowSkipped;
+  const practice: Settings["practice"] = shadowGated ? "dictation" : settings.practice;
+  const dictationRequested = practice === "dictation";
   const dictation = dictationRequested && !dictationLocked;
   const mediaHidden = dictation ? settings.dictHideMedia : settings.hideMedia;
   const starredOnly = starFilter && loggedIn && !dictation; // Chính tả luôn theo lượt (lần lượt cả bài), không lọc câu ⭐
@@ -947,7 +959,23 @@ export default function ShadowPlayer({
     setEarned({});
     if (round.length) select(round[0]);
   };
-  const changePractice = (p: Settings["practice"]) => {
+  const changePractice = async (p: Settings["practice"]) => {
+    if (p === "shadow" && shadowGated) {
+      const ok = await askConfirm({
+        title: "Chép Chính tả trước rồi hãy Shadowing nhé?",
+        text: (
+          <>
+            Cách học gợi ý: <b>chép Chính tả hết bài</b> (phụ đề hiện dần từng câu bạn chép xong), sau đó mới <b>Shadowing</b> nói theo khi đã hiểu từng câu.
+            Bạn vẫn có thể bỏ qua để vào Shadowing ngay với phụ đề đầy đủ.
+          </>
+        ),
+        ok: "Bỏ qua, vào Shadowing",
+        cancel: "Học Chính tả trước",
+        icon: <Mic className="size-5" />,
+      });
+      if (!ok || lessonId === undefined) return;
+      setShadowSkips([...shadowSkips.filter((id) => id !== lessonId), lessonId].slice(-200));
+    }
     pause();
     update({ practice: p });
     // Về Shadowing đang lọc câu ⭐ → về câu ⭐ gần nhất
@@ -1181,6 +1209,11 @@ export default function ShadowPlayer({
     );
   };
 
+  // Đang ở cổng Chính tả → ghi lựa chọn là Chính tả (chép xong câu cuối không tự nhảy sang Shadowing; người học tự bấm)
+  useEffect(() => {
+    if (shadowGated && settings.practice !== "dictation") update({ practice: "dictation" });
+  }, [shadowGated, settings.practice, update]);
+
   // Mở bài đang ở Chính tả mà chưa có lượt → chọn lượt đầu tiên
   const roundInit = useRef(false);
   useEffect(() => {
@@ -1396,7 +1429,17 @@ export default function ShadowPlayer({
   const practiceOptions = useMemo(
     () =>
       [
-        ["shadow", "Shadowing"],
+        [
+          "shadow",
+          shadowGated ? (
+            <span className="inline-flex items-center gap-1">
+              <Lock className="size-3.5" aria-hidden /> Shadowing
+            </span>
+          ) : (
+            "Shadowing"
+          ),
+          shadowGated ? "Chép xong Chính tả bài này để mở Shadowing — hoặc bấm để bỏ qua" : undefined,
+        ],
         [
           "dictation",
           dictationLocked ? (
@@ -1411,7 +1454,7 @@ export default function ShadowPlayer({
             : undefined,
         ],
       ] as const,
-    [dictationLocked],
+    [dictationLocked, shadowGated],
   );
   const togglePlay = () => (playing ? pause() : go(idx));
   const trLoading = (text: string) => !(text in tr) && !trError;
@@ -1641,7 +1684,7 @@ export default function ShadowPlayer({
         {(allowDictation || dictation) && (
           <div className="flex items-center gap-2 max-sm:w-full">
             {allowDictation && (
-              <Segmented options={practiceOptions} value={settings.practice} onChange={changePractice} label="Chế độ luyện" className="max-sm:flex-1 max-sm:*:flex-1" />
+              <Segmented options={practiceOptions} value={practice} onChange={changePractice} label="Chế độ luyện" className="max-sm:flex-1 max-sm:*:flex-1" />
             )}
             {dictation && (
               <div role="group" aria-label="Tuỳ chọn hiển thị" className="tabs shrink-0 md:hidden">
@@ -2120,17 +2163,22 @@ export default function ShadowPlayer({
             <p className="text-sm text-muted">
               {left > 0
                 ? `Cả bài: đã chép ${doneCount}/${dictTotal} câu. Chép tiếp các câu còn lại theo thứ tự.`
-                : `Bạn đã chép hết ${dictTotal} câu của bài này.`}
+                : `Bạn đã chép hết ${dictTotal} câu — phụ đề cả bài đã hiện đầy đủ. Giờ sang Shadowing để nghe và nói theo từng câu.`}
             </p>
-            <Button variant="primary" size="lg" onClick={left > 0 ? newRound : restartProgress}>
-              {left > 0 ? (
-                <>
-                  Lượt mới <ChevronRight className="size-5" />
-                </>
-              ) : (
-                "Học lại từ đầu"
-              )}
-            </Button>
+            {left > 0 ? (
+              <Button variant="primary" size="lg" onClick={newRound}>
+                Lượt mới <ChevronRight className="size-5" />
+              </Button>
+            ) : (
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Button variant="primary" size="lg" onClick={() => changePractice("shadow")}>
+                  <Mic className="size-5" /> Luyện Shadowing
+                </Button>
+                <Button variant="soft" size="lg" onClick={restartProgress}>
+                  Chép lại từ đầu
+                </Button>
+              </div>
+            )}
           </div>
         )}
 
@@ -2464,6 +2512,7 @@ export default function ShadowPlayer({
         onRemove={() => (picked ? unsave(picked.word) : Promise.resolve())}
         onClose={closePicked}
       />
+      {confirmDialog}
     </div>
   );
 }

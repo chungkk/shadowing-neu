@@ -248,9 +248,12 @@ function LessonCard({
 
         <div className="mt-auto flex flex-col gap-2 pt-1">
           <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-muted">
-            <span className="inline-flex items-center gap-1 rounded-md border border-line bg-sidebar px-1.5 py-0.5 text-foreground/85">
-              <Mic className="size-3 text-accent-text" aria-hidden /> Shadowing
-            </span>
+            {/* Bài nào cũng có Chính tả → Shadowing sau → không gắn nhãn mặc định; chỉ hiện trạng thái khác thường */}
+            {!l.dictation && (
+              <span className="inline-flex items-center gap-1 rounded-md border border-line bg-sidebar px-1.5 py-0.5 text-foreground/85">
+                <Mic className="size-3 text-accent-text" aria-hidden /> Chỉ Shadowing
+              </span>
+            )}
             {l.dictation &&
               (slotInfo ? (
                 <span
@@ -266,11 +269,7 @@ function LessonCard({
                 >
                   <Lock className="size-3" aria-hidden /> Chính tả (đầy {DICTATION_MAX_CONCURRENT}/{DICTATION_MAX_CONCURRENT})
                 </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 rounded-md border border-line bg-sidebar px-1.5 py-0.5 text-foreground/85">
-                  <Keyboard className="size-3 text-link" aria-hidden /> Chính tả
-                </span>
-              ))}
+              ) : null)}
             <span className="ml-auto font-mono text-xs text-muted tabular-nums">{l.sentences} câu</span>
           </div>
 

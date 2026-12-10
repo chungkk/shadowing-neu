@@ -14,6 +14,7 @@ import * as SecureStore from "expo-secure-store";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  Alert,
   Animated,
   FlatList,
   type GestureResponderEvent,
@@ -79,6 +80,8 @@ import { Button, Label, LevelBadge, Segmented } from "./ui";
 
 const RATES = [0.5, 0.75, 0.85, 1, 1.25] as const;
 const SETTINGS_KEY = "player-settings";
+/** Các bài người học đã bấm "Bỏ qua" để vào Shadowing khi chưa chép xong Chính tả */
+const SHADOW_SKIP_KEY = "shadow-skip";
 const AUTO_SAVE_KEY = "vocab-auto-save";
 
 type PlayerSettings = {
@@ -126,7 +129,7 @@ window.addEventListener("message", function (e) {
 true;
 `;
 
-function IconButton({ icon, onPress, disabled, label }: { icon: SFSymbol; onPress: () => void; disabled?: boolean; label: string }) {
+function NavButton({ icon, onPress, disabled, label, size }: { icon: SFSymbol; onPress: () => void; disabled?: boolean; label: string; size: number }) {
   return (
     <Pressable
       onPress={onPress}
@@ -135,9 +138,9 @@ function IconButton({ icon, onPress, disabled, label }: { icon: SFSymbol; onPres
       accessibilityLabel={label}
       accessibilityState={{ disabled: !!disabled }}
       hitSlop={6}
-      style={({ pressed }) => ({ width: 44, height: 44, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.3 : pressed ? 0.5 : 1 })}
+      style={({ pressed }) => ({ width: size, height: size, borderRadius: size / 2, backgroundColor: C.raised, borderWidth: 1, borderColor: C.border, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.35 : pressed ? 0.6 : 1 })}
     >
-      <SymbolView name={icon} size={20} tintColor={C.text} weight="semibold" />
+      <SymbolView name={icon} size={Math.round(size * 0.38)} tintColor={C.text} weight="semibold" />
     </Pressable>
   );
 }
@@ -448,7 +451,24 @@ export default function Player({
       completed: effectiveCompleted,
       blockers: activeBlockers,
     });
-  const dictationRequested = allowDictation && practice === "dictation";
+  // Quy trình học: Chính tả trước (phụ đề hiện dần từng câu) → chép xong cả bài (sub hiện hết) mới sang Shadowing.
+  // Ai muốn vẫn bấm "Bỏ qua" để vào Shadowing ngay (nhớ theo bài). Chính tả đang bị khoá (đầy 3 bài) → Shadowing mở tự do.
+  const [shadowSkips, setShadowSkips] = useState<number[]>([]);
+  useEffect(() => {
+    SecureStore.getItemAsync(SHADOW_SKIP_KEY)
+      .then((raw) => {
+        const arr: unknown = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(arr)) setShadowSkips(arr.filter((x): x is number => typeof x === "number"));
+      })
+      .catch(() => {});
+  }, []);
+  const shadowSkipped = lessonId !== undefined && shadowSkips.includes(lessonId);
+  const dictFinishedOnce = effectiveCompleted > 0 || effectiveDictPercent >= 100;
+  const shadowGated = allowDictation && !dictationLocked && !dictFinishedOnce && !shadowSkipped;
+  const curPractice: "shadow" | "dictation" = shadowGated ? "dictation" : practice;
+  // Đang ở cổng Chính tả → giữ lựa chọn là Chính tả (chép xong câu cuối không tự nhảy sang Shadowing; người học tự bấm)
+  if (shadowGated && practice !== "dictation") setPractice("dictation");
+  const dictationRequested = allowDictation && curPractice === "dictation";
   const dictation = dictationRequested && !dictationLocked;
   const starredOnly = !!user && starFilter && !dictation;
   const videoWidth = Math.round(width * (split ? 0.58 : tablet && dictation ? 0.6 : 1));
@@ -1349,8 +1369,20 @@ export default function Player({
     </View>
   );
 
-  const changePractice = (p: "shadow" | "dictation") => {
-    if (p === practice) return;
+  const changePractice = (p: "shadow" | "dictation", skipGate = false) => {
+    if (p === curPractice) return;
+    if (p === "shadow" && shadowGated && !skipGate) {
+      Alert.alert(t("player.shadowGateTitle"), t("player.shadowGateBody"), [
+        { text: t("player.shadowGateStay"), style: "cancel" },
+        { text: t("player.shadowGateSkip"), onPress: () => changePractice("shadow", true) },
+      ]);
+      return;
+    }
+    if (p === "shadow" && shadowGated && lessonId !== undefined) {
+      const next = [...shadowSkips.filter((id) => id !== lessonId), lessonId].slice(-100);
+      setShadowSkips(next);
+      SecureStore.setItemAsync(SHADOW_SKIP_KEY, JSON.stringify(next)).catch(() => {});
+    }
     pause();
     setPractice(p);
     if (p !== "dictation") return starFilter && toNearestStarred();
@@ -1399,10 +1431,10 @@ export default function Player({
   const practiceSwitch = allowDictation ? (
     <Segmented
       options={[
-        ["shadow", t("player.shadowing")],
+        ["shadow", t("player.shadowing"), shadowGated ? "lock.fill" : undefined],
         ["dictation", t("player.dictation"), dictationLocked ? "lock.fill" : undefined],
       ]}
-      value={practice}
+      value={curPractice}
       onChange={changePractice}
     />
   ) : null;
@@ -1469,8 +1501,15 @@ export default function Player({
             : t("dict.unlockedAt", { pct: localDictPercent, min: DICTATION_MIN_PERCENT })}
         </Text>
       )}
-      <Text style={{ color: C.muted, fontSize: 14 }}>{left > 0 ? t("dict.lessonLeft", { d: doneCount, n: dictTotal }) : t("dict.lessonAll", { n: dictTotal })}</Text>
-      <Button title={left > 0 ? t("dict.newRound") : t("player.restart")} variant="primary" onPress={left > 0 ? newRound : restart} />
+      <Text style={{ color: C.muted, fontSize: 14 }}>{left > 0 ? t("dict.lessonLeft", { d: doneCount, n: dictTotal }) : t("dict.lessonAllShadow", { n: dictTotal })}</Text>
+      {left > 0 ? (
+        <Button title={t("dict.newRound")} variant="primary" onPress={newRound} />
+      ) : (
+        <View style={{ flexDirection: "row", gap: 8 }}>
+          <Button title={t("player.goShadowing")} variant="primary" onPress={() => changePractice("shadow")} style={{ flex: 1 }} />
+          <Button title={t("player.restart")} onPress={restart} style={{ flex: 1 }} />
+        </View>
+      )}
     </View>
   );
 
@@ -2057,45 +2096,49 @@ export default function Player({
 
   const dock = (
     <View style={{ backgroundColor: C.card, borderTopColor: C.border, borderTopWidth: 1, paddingHorizontal: 12, paddingTop: tablet ? 10 : 8, paddingBottom: kbOpen && !split ? 8 : Math.max(insets.bottom, tablet ? 12 : 8) }}>
-      <View style={{ width: "100%", maxWidth: 560, alignSelf: "center", flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <IconButton icon="backward.end.fill" label={t("player.a11yPrev")} onPress={prev} disabled={prevIdx === undefined} />
-        <View style={{ flexDirection: "row", alignItems: "center", gap: tablet ? 14 : 10 }}>
+      <View style={{ width: "100%", maxWidth: tablet ? 460 : 380, alignSelf: "center", flexDirection: "row", alignItems: "center", justifyContent: "space-evenly" }}>
+        <NavButton icon="backward.end.fill" label={t("player.a11yPrev")} onPress={prev} disabled={prevIdx === undefined} size={tablet ? 50 : 44} />
+        <Pressable
+          onPress={() => playSegment(idx)}
+          accessibilityRole="button"
+          accessibilityLabel={t("player.a11yReplay")}
+          style={({ pressed }) => ({ width: tablet ? 54 : 48, height: tablet ? 54 : 48, borderRadius: tablet ? 27 : 24, backgroundColor: C.gold, alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.92 : 1 }] })}
+        >
+          <SymbolView name="arrow.counterclockwise" size={tablet ? 22 : 19} weight="semibold" tintColor={C.onAmber} />
+        </Pressable>
+        <Pressable
+          onPress={togglePlay}
+          accessibilityRole="button"
+          accessibilityLabel={playing ? t("player.a11yPause") : t("player.a11yPlay")}
+          style={({ pressed }) => ({ width: tablet ? 68 : 60, height: tablet ? 68 : 60, borderRadius: tablet ? 34 : 30, backgroundColor: C.buttonBg, alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.92 : 1 }] })}
+        >
+          <SymbolView name={playing ? "pause.fill" : "play.fill"} size={tablet ? 28 : 24} tintColor={C.onAccent} />
+        </Pressable>
+        {!dictation && (
           <Pressable
-            onPress={() => playSegment(idx)}
+            onPress={() => {
+              haptic.firm();
+              toggleRecord();
+            }}
             accessibilityRole="button"
-            accessibilityLabel={t("player.a11yReplay")}
-            style={({ pressed }) => ({ width: tablet ? 56 : 48, height: tablet ? 56 : 48, borderRadius: tablet ? 28 : 24, backgroundColor: C.gold, alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.92 : 1 }] })}
+            accessibilityLabel={recState.isRecording ? t("player.a11yStopRecord") : t("player.a11yRecord")}
+            style={({ pressed }) => ({ width: tablet ? 54 : 48, height: tablet ? 54 : 48, borderRadius: tablet ? 27 : 24, backgroundColor: recState.isRecording ? (isDark() ? C.redDark : C.red) : C.coralBtn, alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.92 : 1 }] })}
           >
-            <SymbolView name="arrow.counterclockwise" size={tablet ? 24 : 20} weight="semibold" tintColor={C.onAmber} />
-          </Pressable>
-          <Pressable
-            onPress={togglePlay}
-            accessibilityRole="button"
-            accessibilityLabel={playing ? t("player.a11yPause") : t("player.a11yPlay")}
-            style={({ pressed }) => ({ width: tablet ? 56 : 48, height: tablet ? 56 : 48, borderRadius: tablet ? 28 : 24, backgroundColor: C.buttonBg, alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.92 : 1 }] })}
-          >
-            <SymbolView name={playing ? "pause.fill" : "play.fill"} size={tablet ? 24 : 20} tintColor={C.onAccent} />
-          </Pressable>
-          {!dictation && (
-            <>
+            <SymbolView name={recState.isRecording ? "stop.fill" : "mic.fill"} size={tablet ? 22 : 19} tintColor="#ffffff" />
+            {recordings[idx] && !recState.isRecording && (
               <Pressable
-                onPress={() => {
-                  haptic.firm();
-                  toggleRecord();
-                }}
+                onPress={() => playRecording(idx)}
+                hitSlop={8}
                 accessibilityRole="button"
-                accessibilityLabel={recState.isRecording ? t("player.a11yStopRecord") : t("player.a11yRecord")}
-                style={({ pressed }) => ({ width: tablet ? 56 : 48, height: tablet ? 56 : 48, borderRadius: tablet ? 28 : 24, backgroundColor: recState.isRecording ? (isDark() ? C.redDark : C.red) : C.coralBtn, alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.92 : 1 }] })}
+                accessibilityLabel={t("player.a11yPlayRecording")}
+                style={({ pressed }) => ({ position: "absolute", top: -6, right: -8, width: 26, height: 26, borderRadius: 13, backgroundColor: C.raised, borderWidth: 1.5, borderColor: C.card, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
               >
-                <SymbolView name={recState.isRecording ? "stop.fill" : "mic.fill"} size={tablet ? 22 : 20} tintColor="#ffffff" />
+                <SymbolView name="speaker.wave.2.fill" size={11} tintColor={C.text} />
               </Pressable>
-              {recordings[idx] && (
-                <IconButton icon="speaker.wave.2.fill" label={t("player.a11yPlayRecording")} onPress={() => playRecording(idx)} />
-              )}
-            </>
-          )}
-        </View>
-        <IconButton icon="forward.end.fill" label={t("player.a11yNext")} onPress={next} disabled={nextIdx === undefined} />
+            )}
+          </Pressable>
+        )}
+        <NavButton icon="forward.end.fill" label={t("player.a11yNext")} onPress={next} disabled={nextIdx === undefined} size={tablet ? 50 : 44} />
       </View>
     </View>
   );
