@@ -349,6 +349,9 @@ function LessonRow({
   );
 }
 
+/** Tên kênh hiển thị gọn: "Wort der Woche | Audios | DW Deutsch lernen" → "Wort der Woche" (giống web) */
+const shortChannelName = (name: string) => name.split(/\s+[|｜]\s+/)[0]?.trim() || name;
+
 function Shelf({
   title,
   avatar,
@@ -380,8 +383,15 @@ function Shelf({
     <View style={{ gap: 10, marginTop: 4 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         {!!avatar && <Image source={avatar} style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: C.card2 }} contentFit="cover" />}
-        {badge ? <LevelBadge level={badge} style={{ paddingHorizontal: 8, paddingVertical: 2 }} /> : <Text style={{ color: C.text, fontSize: 16, fontWeight: "800" }}>{title}</Text>}
-        <Text style={{ color: C.muted, fontSize: 14, flex: 1 }}>{t("lessons.count", { n: lessons.length })}</Text>
+        {badge ? (
+          <LevelBadge level={badge} style={{ paddingHorizontal: 8, paddingVertical: 2 }} />
+        ) : (
+          <Text style={{ color: C.text, fontSize: 16, fontWeight: "800", flexShrink: 1 }} numberOfLines={1}>
+            {shortChannelName(title ?? "")}
+          </Text>
+        )}
+        <Text style={{ color: C.muted, fontSize: 13, fontVariant: ["tabular-nums"] }}>{t("lessons.count", { n: lessons.length })}</Text>
+        <View style={{ flex: 1 }} />
         {onSeeAll && (
           <Pressable onPress={onSeeAll} hitSlop={8} accessibilityRole="button" style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
             <Text style={{ color: C.accentText, fontSize: 14, fontWeight: "700" }}>{t("lessons.seeAll")}</Text>
@@ -490,8 +500,8 @@ function LessonCard({
           </View>
         )}
       </View>
-      <View style={{ padding: 12, gap: 6 }}>
-        <Text style={{ color: C.text, fontWeight: "700", fontSize: 16, lineHeight: 21, minHeight: 42 }} numberOfLines={2}>
+      <View style={{ padding: 10, gap: 6 }}>
+        <Text style={{ color: C.text, fontWeight: "700", fontSize: 14, lineHeight: 19, minHeight: 38 }} numberOfLines={2}>
           {l.title}
         </Text>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
@@ -625,7 +635,7 @@ export default function LessonsScreen() {
 
   const [media, setMedia] = useState<"all" | "video" | "podcast">("all");
   const [level, setLevel] = useState<string | null>(null);
-  const [groupBy, setGroupBy] = useState<"level" | "channel">("level");
+  const [groupBy, setGroupBy] = useState<"level" | "channel">("channel"); // mặc định chia theo kênh giống web
 
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
@@ -801,7 +811,8 @@ export default function LessonsScreen() {
     return out;
   }, [shown, columns, level, groupBy, t]);
 
-  const shelfCard = tablet ? 280 : Math.min(260, Math.round(width * 0.64));
+  // Thẻ gọn như web: điện thoại thấy ~2 thẻ (thẻ thứ 2 lấp ló để biết vuốt được)
+  const shelfCard = tablet ? 240 : Math.min(210, Math.round(width * 0.5));
   const seeLevel = (lv: string) => {
     setLevel(lv);
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
@@ -1052,8 +1063,8 @@ export default function LessonsScreen() {
           ))}
           {!level && (
             <Chip
-              label={groupBy === "level" ? t("lessons.groupChannel") : t("lessons.groupLevel")}
-              active={groupBy === "channel"}
+              label={t("lessons.groupLevel")}
+              active={groupBy === "level"}
               onPress={() => setGroupBy((g) => (g === "level" ? "channel" : "level"))}
             />
           )}

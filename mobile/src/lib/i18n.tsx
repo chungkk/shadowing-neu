@@ -86,7 +86,6 @@ const vi = {
   "lessons.shadowOnly": "Chỉ Shadowing",
   "lessons.filters": "Bộ lọc bài học",
   "lessons.groupLevel": "Theo trình độ",
-  "lessons.groupChannel": "Theo kênh",
   "lessons.otherChannel": "Kênh khác",
   "lessons.ownHeading": "Bài học riêng của bạn",
 
@@ -810,7 +809,6 @@ const de: Dict = {
   "lessons.shadowOnly": "Nur Shadowing",
   "lessons.filters": "Lektionsfilter",
   "lessons.groupLevel": "Nach Niveau",
-  "lessons.groupChannel": "Nach Kanal",
   "lessons.otherChannel": "Weitere Kanäle",
   "lessons.ownHeading": "Deine eigenen Lektionen",
 
