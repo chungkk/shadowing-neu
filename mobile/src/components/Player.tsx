@@ -82,7 +82,6 @@ const RATES = [0.5, 0.75, 0.85, 1, 1.25] as const;
 const SETTINGS_KEY = "player-settings";
 /** Các bài người học đã bấm "Bỏ qua" để vào Shadowing khi chưa chép xong Chính tả */
 const SHADOW_SKIP_KEY = "shadow-skip";
-const AUTO_SAVE_KEY = "vocab-auto-save";
 
 type PlayerSettings = {
   rate: number;
@@ -297,19 +296,6 @@ export default function Player({
   const [dictLevel, setDictLevel] = useState<DictationLevel>(DEFAULT_SETTINGS.dictLevel);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
-
-  const [autoSave, setAutoSave] = useState(true);
-  useEffect(() => {
-    SecureStore.getItemAsync(AUTO_SAVE_KEY)
-      .then((v) => {
-        if (v === "0") setAutoSave(false);
-      })
-      .catch(() => {});
-  }, []);
-  const updateAutoSave = (v: boolean) => {
-    setAutoSave(v);
-    SecureStore.setItemAsync(AUTO_SAVE_KEY, v ? "1" : "0").catch(() => {});
-  };
 
   useEffect(() => {
     SecureStore.getItemAsync(SETTINGS_KEY)
@@ -2295,8 +2281,6 @@ export default function Player({
         saved={!!pickedItem}
         initialMeaning={pickedItem?.meaning}
         extraExamples={pickedItem?.examples}
-        autoSave={autoSave}
-        onAutoSaveChange={updateAutoSave}
         onSave={(meaning, silent) => (picked ? saveWord(picked.word, picked.context, meaning, silent) : Promise.resolve(false))}
         onRemove={() => (picked ? unsave(picked.word) : Promise.resolve())}
         onClose={() => setPicked(null)}

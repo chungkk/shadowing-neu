@@ -115,8 +115,6 @@ const vi = {
   "player.goBack": "Chọn bài khác",
 
   "word.synonyms": "Từ đồng nghĩa",
-  "word.autoSave": "Tự lưu từ đã tra vào sổ",
-  "word.autoSaved": "Đã tự lưu",
   "word.extraExamples": "Câu đã gặp trong bài học",
 
   "remind.secDeutsch": "Tiếng Đức",
@@ -838,8 +836,6 @@ const de: Dict = {
   "player.goBack": "Andere Lektion wählen",
 
   "word.synonyms": "Synonyme",
-  "word.autoSave": "Nachgeschlagene Wörter automatisch speichern",
-  "word.autoSaved": "Automatisch gespeichert",
   "word.extraExamples": "Weitere Beispiele aus Lektionen",
 
   "remind.secDeutsch": "Deutsch",

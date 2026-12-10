@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, Animated, Modal, Pressable, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { ActivityIndicator, Animated, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "./Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { locatePhrase } from "@shared/phrase-match";
@@ -89,8 +89,6 @@ export function WordSheet({
   initialMeaning,
   extraExamples,
   saved,
-  autoSave,
-  onAutoSaveChange,
   onSave,
   onRemove,
   onClose,
@@ -101,8 +99,6 @@ export function WordSheet({
   initialMeaning?: string;
   extraExamples?: VocabExample[];
   saved: boolean;
-  autoSave?: boolean;
-  onAutoSaveChange?: (v: boolean) => void;
   onSave: (meaning: string, silent?: boolean) => Promise<boolean | void>;
   onRemove: () => Promise<void>;
   onClose: () => void;
@@ -114,7 +110,6 @@ export function WordSheet({
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<"explain" | "examples">("explain");
-  const [justAutoSaved, setJustAutoSaved] = useState(false);
 
   const [shown, setShown] = useState({ word: word ?? "", context, marks, initialMeaning, extraExamples });
   const keyChanged = !!word && (word !== shown.word || context !== shown.context);
@@ -123,10 +118,7 @@ export function WordSheet({
     (keyChanged || initialMeaning !== shown.initialMeaning || extraExamples !== shown.extraExamples || marks !== shown.marks)
   ) {
     setShown({ word, context, marks, initialMeaning, extraExamples });
-    if (keyChanged) {
-      setTab("explain");
-      setJustAutoSaved(false);
-    }
+    if (keyChanged) setTab("explain");
   }
 
   const key = `${lang}|${word}|${context}`;
@@ -153,31 +145,6 @@ export function WordSheet({
   );
 
   const resolvedMeaning = initialMeaning || meaning.data?.meaning || "";
-
-  // Tự động lưu khi mở từ và đã có nghĩa (nếu bật autoSave)
-  const autoSavedRef = useRef<string>("");
-  const dismissedRef = useRef<string>("");
-  const onSaveRef = useRef(onSave);
-  useEffect(() => {
-    onSaveRef.current = onSave;
-  });
-
-  useEffect(() => {
-    if (!word || !user || !autoSave || !resolvedMeaning) return;
-    const k = `${word.toLowerCase()}|${context}`;
-    if (dismissedRef.current === k || autoSavedRef.current === k) return;
-    autoSavedRef.current = k;
-    let alive = true;
-    // Đã lưu rồi nhưng mở ở ngữ cảnh khác -> lặng lẽ bổ sung ví dụ vào sổ
-    if (!saved || context) {
-      void Promise.resolve(onSaveRef.current(resolvedMeaning, true)).then((ok) => {
-        if (alive && !saved && ok !== false) setJustAutoSaved(true);
-      });
-    }
-    return () => {
-      alive = false;
-    };
-  }, [word, context, user, autoSave, saved, resolvedMeaning]);
 
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   useEffect(() => {
@@ -240,12 +207,8 @@ export function WordSheet({
     setSaving(true);
     try {
       if (saved && word) {
-        dismissedRef.current = `${word.toLowerCase()}|${context}`;
-        setJustAutoSaved(false);
         await onRemove();
       } else {
-        dismissedRef.current = "";
-        setJustAutoSaved(false);
         await onSave(resolvedMeaning, false);
       }
     } finally {
@@ -300,7 +263,7 @@ export function WordSheet({
               </View>
               {saved && (
                 <View style={{ backgroundColor: alpha(C.gold, 0.15), borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 }}>
-                  <Text style={{ color: C.amber, fontSize: 12, fontWeight: "700" }}>{justAutoSaved ? t("word.autoSaved") : t("word.saved")}</Text>
+                  <Text style={{ color: C.amber, fontSize: 12, fontWeight: "700" }}>{t("word.saved")}</Text>
                 </View>
               )}
               <SpeakButton
@@ -582,14 +545,8 @@ export function WordSheet({
                 )}
               </ScrollView>
 
-              {/* Công tắc tự động lưu + Nút lưu từ */}
+              {/* Nút lưu từ */}
               <View style={{ paddingHorizontal: 20, paddingTop: 6, gap: 10 }}>
-                {onAutoSaveChange && (
-                  <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                    <Text style={{ color: C.muted, fontSize: 13, fontWeight: "600" }}>{t("word.autoSave")}</Text>
-                    <Switch value={!!autoSave} onValueChange={onAutoSaveChange} trackColor={{ true: C.accent }} />
-                  </View>
-                )}
                 <Pressable
                   onPress={save}
                   disabled={saving}

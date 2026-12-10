@@ -33,7 +33,7 @@ import {
   X,
 } from "lucide-react";
 import { formatTime, mergeIntoSentences, type Segment } from "@/lib/subtitles";
-import { comboGain, dictationWordCount, hasWords, hasWrongSlot, normalizeDictLevel, pickDictation, slotsFromInput, type DictationLevel } from "@/lib/dictation";
+import { checkSlots, comboGain, dictationWordCount, hasWords, hasWrongSlot, normalizeDictLevel, pickDictation, slotsFromInput, type DictationLevel } from "@/lib/dictation";
 import { tokenize, type Phrase } from "@/lib/phrase-match";
 import type { PlayerHandle } from "@/lib/player";
 import { clientApi } from "@/lib/client-api";
@@ -246,6 +246,13 @@ const BACK_FROM = ["/tieng-duc", "/tieng-duc/kenh/", "/tieng-duc/trinh-do/", "/v
 
 const EMPTY_SERVER_BLOCKERS: DictationBlocker[] = [];
 
+/** Câu Chính tả đang chép dở: từ đã gõ đúng / đã bấm xem / cho sẵn → chữ; từ chưa có → null. Chưa lộ từ nào → null (giữ "Đang chép…") */
+function draftWords(text: string, draft: DictDraft, level: DictationLevel): (string | null)[] | null {
+  const r = checkSlots(text, slotsFromInput(text, draft.input), new Set(draft.revealed), level);
+  const words = r.words.map((w) => (w.state === "correct" || w.state === "revealed" || w.state === "given" ? w.text : null));
+  return r.words.some((w) => w.state === "correct" || w.state === "revealed") ? words : null;
+}
+
 export default function ShadowPlayer({
   lessonId,
   lessonSlug,
@@ -315,7 +322,6 @@ export default function ShadowPlayer({
   // Điện thoại đang gõ chính tả (bàn phím mở) → thu video về 0 (vẫn phát tiếng) để nhường chỗ cho ô gõ
   const [typing, setTyping] = useState(false);
   const [picked, setPicked] = useState<{ word: string; context: string; marks?: string[] } | null>(null); // bảng tra từ đang mở
-  const [autoSave, setAutoSave] = useLocalStorage<boolean>("vocab-auto-save", true); // tự động đưa từ bấm tra vào sổ ôn
   // Chế độ tập trung: ẩn thanh trên / thanh dưới / chân trang của cả web (html[data-focus], styles/pages/lesson-focus.css);
   // Chính tả còn ẩn cột "Lượt chính tả", đồng hồ, nhãn trình độ — chỉ còn video, ô gõ và thanh tiến độ. Nhớ cho các bài sau
   const [focus, setFocus] = useLocalStorage<boolean>("lesson-focus", false);
@@ -1434,14 +1440,8 @@ export default function ShadowPlayer({
       [
         [
           "shadow",
-          shadowGated ? (
-            <span className="inline-flex items-center gap-1">
-              <Lock className="size-3.5" aria-hidden /> Shadowing
-            </span>
-          ) : (
-            "Shadowing"
-          ),
-          shadowGated ? "Chép xong Chính tả bài này để mở Shadowing — hoặc bấm để bỏ qua" : undefined,
+          "Shadowing",
+          undefined,
         ],
         [
           "dictation",
@@ -1457,7 +1457,7 @@ export default function ShadowPlayer({
             : undefined,
         ],
       ] as const,
-    [dictationLocked, shadowGated],
+    [dictationLocked],
   );
   const togglePlay = () => (playing ? pause() : go(idx));
   const trLoading = (text: string) => !(text in tr) && !trError;
@@ -1689,9 +1689,10 @@ export default function ShadowPlayer({
         {/* Màn ≥ md: tuỳ chọn hiển thị nằm ở header từng cột (Ẩn video → cột Video, Bản dịch / Ẩn chữ / Câu đánh dấu → cột Transcript).
             Điện thoại: Chính tả để nhóm tuỳ chọn xuống hàng dưới tiêu đề; Shadowing thì tuỳ chọn nằm trong ⚙ */}
         {/* Chính tả trên điện thoại: Ẩn video / Bản dịch thành 2 nút icon cạnh công tắc chế độ (không chiếm 1 hàng riêng) */}
-        {(allowDictation || dictation) && (
+        {/* Chưa chép xong Chính tả → chưa có Shadowing: ẩn công tắc, chép xong thì nút Shadowing hiện ở cột "Lượt chính tả" */}
+        {((allowDictation && !shadowGated) || dictation) && (
           <div className="flex items-center gap-2 max-sm:w-full">
-            {allowDictation && (
+            {allowDictation && !shadowGated && (
               <Segmented options={practiceOptions} value={practice} onChange={changePractice} label="Chế độ luyện" className="max-sm:flex-1 max-sm:*:flex-1" />
             )}
             {dictation && (
@@ -2359,6 +2360,11 @@ export default function ShadowPlayer({
                   Xong {queue ? queue.filter((k) => dictDone[k]).length : doneCount}/{queue ? queue.length : segments.length}
                 </span>
               )}
+              {dictation && allowDictation && !shadowGated && (
+                <Button type="button" variant="primary" size="sm" title="Đã chép xong — sang Shadowing nghe và nói theo" onClick={() => changePractice("shadow")}>
+                  <Mic className="size-3.5" aria-hidden /> Shadowing
+                </Button>
+              )}
               {/* Điện thoại (Shadowing): các nút này nằm trong ⚙ */}
               <div role="group" aria-label="Tuỳ chọn hiển thị" className="tabs tabs-sm max-md:hidden">
                 {translationToggle(true)}
@@ -2394,6 +2400,8 @@ export default function ShadowPlayer({
               if (inQueue && !inQueue.has(i)) return null;
               // Chính tả: câu chưa làm thì che chữ; Shadowing: theo nút "Ẩn chữ" (bấm mắt để xem từng câu)
               const hidden = dictation ? !dictDone[i] : settings.hideText && !revealed.has(i);
+              // Chính tả: câu đang chép dở → hiện ngay các từ đã gõ đúng / đã xem / cho sẵn, từ chưa có để "···"
+              const partial = dictation && hidden && dictDrafts[i] ? draftWords(s.text, dictDrafts[i], settings.dictLevel) : null;
               const phrases = showPhr && !hidden ? (phr[s.text] ?? []) : [];
               const passed = dictation ? !!dictDone[i] : seen.has(i);
               return (
@@ -2419,7 +2427,20 @@ export default function ShadowPlayer({
                     <p className={`text-[15px] leading-snug ${dictation ? "" : "max-md:text-lg max-md:leading-normal"} ${i === idx ? "font-bold" : ""} ${hidden ? (dictation ? "text-muted italic" : "font-mono tracking-wider text-muted") : ""}`}>
                       {hidden ? (
                         dictation ? (
-                          i === idx ? "Đang chép…" : "Chưa chép"
+                          partial ? (
+                            <span className="not-italic text-foreground">
+                              {partial.map((w, k) => (
+                                <span key={k} className={w ? "" : "text-muted"}>
+                                  {k > 0 && " "}
+                                  {w ?? "···"}
+                                </span>
+                              ))}
+                            </span>
+                          ) : i === idx ? (
+                            "Đang chép…"
+                          ) : (
+                            "Chưa chép"
+                          )
                         ) : (
                           mask(s.text)
                         )
@@ -2514,8 +2535,6 @@ export default function ShadowPlayer({
         marks={picked?.marks}
         loggedIn={loggedIn}
         saved={!!picked && saved.has(picked.word.toLowerCase())}
-        autoSave={autoSave}
-        onAutoSaveChange={setAutoSave}
         onSave={(meaning, opts) => (picked ? saveWord(picked.word, picked.context, meaning, opts) : Promise.resolve())}
         onRemove={() => (picked ? unsave(picked.word) : Promise.resolve())}
         onClose={closePicked}

@@ -134,8 +134,6 @@ export default function WordPopup({
   extraExamples,
   loggedIn,
   saved,
-  autoSave = false,
-  onAutoSaveChange,
   onSave,
   onRemove,
   onClose,
@@ -147,8 +145,6 @@ export default function WordPopup({
   extraExamples?: SavedExample[]; // các câu khác chứa từ này đã lưu từ nhiều bài học
   loggedIn: boolean;
   saved: boolean;
-  autoSave?: boolean; // tự động đưa từ bấm tra vào sổ từ vựng + hàng đợi ôn
-  onAutoSaveChange?: (next: boolean) => void;
   onSave: (meaning: string, opts?: { silent?: boolean }) => Promise<void>;
   onRemove: () => Promise<void>;
   onClose: () => void;
@@ -158,14 +154,7 @@ export default function WordPopup({
   const [saving, setSaving] = useState(false);
   const [tabState, setTabState] = useState<{ key: string; tab: TabKey }>({ key: "", tab: "explain" });
   const [speaking, setSpeaking] = useState<string | null>(null);
-  const [autoSavedKey, setAutoSavedKey] = useState<string | null>(null);
-  const autoSavedRef = useRef<string | null>(null);
-  const dismissedRef = useRef<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const onSaveRef = useRef(onSave);
-  useEffect(() => {
-    onSaveRef.current = onSave;
-  }, [onSave]);
 
   const key = `${LANG}|${word}|${context}`;
   const tab: TabKey = tabState.key === key ? tabState.tab : "explain";
@@ -181,23 +170,6 @@ export default function WordPopup({
     if (!word) return;
     scrollRef.current?.scrollTo({ top: 0 });
   }, [word, key, tab]);
-
-  // Tự động lưu từ vừa tra vào sổ từ & hàng đợi ôn (nếu bật autoSave, chưa bấm Bỏ lưu trong lần mở này)
-  useEffect(() => {
-    if (!enabled || !autoSave || !resolvedMeaning) return;
-    if (autoSavedRef.current === key || dismissedRef.current === key) return;
-    autoSavedRef.current = key;
-    const wasNew = !saved;
-    onSaveRef.current(resolvedMeaning, { silent: true }).then(
-      () => {
-        if (wasNew) setAutoSavedKey(key);
-      },
-      () => {
-        // Lưu lỗi (mạng…) → cho phép tự lưu lại ở lần chạy sau thay vì im lặng bỏ qua
-        if (autoSavedRef.current === key) autoSavedRef.current = null;
-      },
-    );
-  }, [enabled, autoSave, resolvedMeaning, key, saved]);
 
   const speak = (text: string, slow = false) => {
     setSpeaking(text);
@@ -244,16 +216,13 @@ export default function WordPopup({
 
   if (!word) return null;
 
-  /** Chưa lưu → lưu (kèm nghĩa AI vừa giải thích); đã lưu → bỏ lưu (và không tự lưu lại trong lần mở này) */
+  /** Chưa lưu → lưu (kèm nghĩa AI vừa giải thích); đã lưu → bỏ lưu */
   const save = async () => {
     setSaving(true);
     try {
       if (saved) {
-        dismissedRef.current = key;
-        setAutoSavedKey(null);
         await onRemove();
       } else {
-        dismissedRef.current = null;
         await onSave(resolvedMeaning ?? "");
       }
     } finally {
@@ -262,7 +231,6 @@ export default function WordPopup({
   };
   const retry = () => setAttempt((a) => a + 1);
   const d = detail.data;
-  const justAutoSaved = saved && autoSavedKey === key;
   const exampleCount = (context ? 1 : 0) + (extraExamples?.length ?? 0) + (d?.examples.length ?? 0);
   const showLemmaSpeak = !!d?.lemma && d.lemma.toLowerCase() !== word.toLowerCase();
 
@@ -295,7 +263,7 @@ export default function WordPopup({
             </div>
             {saved && (
               <span className="badge badge-ok shrink-0">
-                <Bookmark className="size-3 fill-current" /> {justAutoSaved ? "Đã tự lưu" : "Đã lưu"}
+                <Bookmark className="size-3 fill-current" /> Đã lưu
               </span>
             )}
             <IconButton
@@ -545,19 +513,8 @@ export default function WordPopup({
               )}
             </div>
 
-            {/* Lưu từ + công tắc tự lưu vào hàng đợi ôn (khi mở trong bài học) */}
+            {/* Lưu từ vào sổ từ vựng */}
             <div className="flex shrink-0 flex-col gap-2 border-t border-line bg-sidebar/80 px-5 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))]">
-              {onAutoSaveChange && (
-                <label className="check cursor-pointer justify-between text-xs font-semibold text-muted">
-                  <span>Tự lưu từ đã tra vào sổ từ vựng</span>
-                  <input
-                    type="checkbox"
-                    checked={autoSave}
-                    onChange={(e) => onAutoSaveChange(e.target.checked)}
-                    className="size-4 accent-accent"
-                  />
-                </label>
-              )}
               <Button onClick={save} disabled={saving} block variant={saved ? undefined : "primary"} className="min-h-11 font-bold">
                 {saving ? (
                   <Loader2 className="size-[17px] animate-spin" />
