@@ -353,6 +353,7 @@ async function LessonView({ params }: PageProps<"/tieng-duc/[slug]">) {
         serverAt={serverAt}
         initialDictPercent={initialDict.dictPercent}
         initialCompleted={initialDict.completed}
+        editHref={user?.role === "admin" && !own ? `/admin/${lesson.id}?back=${encodeURIComponent(`/tieng-duc/${lesson.slug}`)}` : undefined}
       >
         {(draft || own) && (
           <div className="surface flex flex-col gap-1.5 text-sm">

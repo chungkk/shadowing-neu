@@ -10,8 +10,8 @@ import { extractVideoId, getYouTubeTranscript, type Transcript } from "@/lib/you
 import { keepWordTimings, parseSubtitleFile, toSrt, type Segment } from "@/lib/subtitles";
 import { prewarmPhrases } from "@/lib/phrases";
 import { removeAccount, validEmail } from "@/lib/account";
-import { channelBack } from "@/lib/channel-back";
-import { slugify } from "@/lib/slug";
+import { lessonFormBack } from "@/lib/channel-back";
+import { lessonPath, slugify } from "@/lib/slug";
 import { saveChannel, deleteChannel, getChannel, setChannelAutoPost } from "@/lib/db";
 import { runAutoPost } from "@/lib/auto-post";
 import { channelIdVideosUrl, channelVideosUrl, clearChannelCache, ytdlpChannel, YtdlpMissingError } from "@/lib/ytdlp";
@@ -261,7 +261,10 @@ export async function saveLesson(_: FormState, formData: FormData): Promise<Form
     if (!podcast) await fillChannelNow(videoId); // kênh YouTube ngay lúc tạo (bài podcast đã có kênh từ RSS)
   }
   prewarmPhrases(segments);
-  redirect(channelBack(formData.get("back")) ?? "/admin/lessons");
+  const back = lessonFormBack(formData.get("back"));
+  // Mở từ trang học → về lại bài, theo slug hiện tại (có thể vừa đổi)
+  const saved = id && back?.startsWith("/tieng-duc/") ? getLesson(id) : null;
+  redirect(saved ? lessonPath(saved.slug) : (back ?? "/admin/lessons"));
 }
 
 export async function removeLesson(id: number) {

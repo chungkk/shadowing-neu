@@ -20,6 +20,7 @@ import {
   Minimize2,
   Mic,
   Pause,
+  Pencil,
   Play,
   RotateCcw,
   Settings2,
@@ -78,7 +79,7 @@ import { GuestTrialNote, GuestWall, useGuestQuota } from "./GuestQuota";
 import { ExpIcon } from "./PointsBadge";
 import { SoundMark } from "./SoundBars";
 import WordPopup from "./WordPopup";
-import { Button, ButtonLink, IconButton, buttonVariants, iconButtonClass } from "@/components/ui/Button";
+import { Button, ButtonLink, IconButton, IconButtonLink, buttonVariants, iconButtonClass } from "@/components/ui/Button";
 
 type Settings = {
   mode: "segment" | "free"; // dừng sau mỗi câu | phát liên tục
@@ -264,6 +265,7 @@ export default function ShadowPlayer({
   serverAt = 0,
   initialDictPercent = 0,
   initialCompleted = 0,
+  editHref,
   children,
 }: {
   lessonId?: number;
@@ -284,6 +286,7 @@ export default function ShadowPlayer({
   podcast?: { audioUrl: string; coverUrl: string | null; channel: string | null; sourceHref: string | null } | null; // bài podcast → phát audio thay video YouTube
   segments: Segment[];
   backHref?: string;
+  editHref?: string; // chỉ admin: nút ✎ mở thẳng trang sửa bài
   children?: ReactNode; // thông tin thêm hiển thị dưới video
 }) {
   // ← về đúng danh sách vừa rời (trang kênh, trình độ, danh sách đang lọc, sổ tay từ); mở thẳng thì về danh sách bài học
@@ -312,7 +315,6 @@ export default function ShadowPlayer({
   // Điện thoại đang gõ chính tả (bàn phím mở) → thu video về 0 (vẫn phát tiếng) để nhường chỗ cho ô gõ
   const [typing, setTyping] = useState(false);
   const [picked, setPicked] = useState<{ word: string; context: string; marks?: string[] } | null>(null); // bảng tra từ đang mở
-  const [autoSave, setAutoSave] = useLocalStorage<boolean>("vocab-auto-save", true); // tự động đưa từ bấm tra vào sổ ôn
   // Chế độ tập trung: ẩn thanh trên / thanh dưới / chân trang của cả web (html[data-focus], styles/pages/lesson-focus.css);
   // Chính tả còn ẩn cột "Lượt chính tả", đồng hồ, nhãn trình độ — chỉ còn video, ô gõ và thanh tiến độ. Nhớ cho các bài sau
   const [focus, setFocus] = useLocalStorage<boolean>("lesson-focus", false);
@@ -1659,6 +1661,11 @@ export default function ShadowPlayer({
           {level && <LevelBadge level={level} />}
         </div>
         <div className="flex shrink-0 items-center gap-1">
+          {editHref && (
+            <IconButtonLink href={editHref} title="Sửa bài (admin)" aria-label="Sửa bài">
+              <Pencil className="size-5" />
+            </IconButtonLink>
+          )}
           {dictation && (
             <IconButton
               title={sound ? "Tắt âm thanh & rung khi gõ" : "Bật âm thanh & rung khi gõ"}
@@ -2506,8 +2513,6 @@ export default function ShadowPlayer({
         marks={picked?.marks}
         loggedIn={loggedIn}
         saved={!!picked && saved.has(picked.word.toLowerCase())}
-        autoSave={autoSave}
-        onAutoSaveChange={setAutoSave}
         onSave={(meaning, opts) => (picked ? saveWord(picked.word, picked.context, meaning, opts) : Promise.resolve())}
         onRemove={() => (picked ? unsave(picked.word) : Promise.resolve())}
         onClose={closePicked}

@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
-import { channelBack } from "@/lib/channel-back";
+import { channelBack, lessonFormBack } from "@/lib/channel-back";
 import { getLesson } from "@/lib/db";
 import { lessonPath } from "@/lib/slug";
 import { toSrt } from "@/lib/subtitles";
@@ -15,7 +15,8 @@ async function Edit({ params, searchParams }: PageProps<"/admin/[id]">) {
   await requireAdmin();
   const lesson = getLesson(Number((await params).id));
   if (!lesson) notFound();
-  const backHref = channelBack((await searchParams).back);
+  const { back } = await searchParams;
+  const backHref = channelBack(back);
 
   return (
     <>
@@ -39,7 +40,7 @@ async function Edit({ params, searchParams }: PageProps<"/admin/[id]">) {
         }
       />
       <LessonForm
-        backTo={backHref}
+        backTo={lessonFormBack(back)}
         initial={{
           id: lesson.id,
           url: lesson.audioUrl ? lesson.feedUrl || lesson.audioUrl : `https://www.youtube.com/watch?v=${lesson.videoId}`,
