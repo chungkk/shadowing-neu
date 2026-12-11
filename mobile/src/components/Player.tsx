@@ -647,36 +647,56 @@ export default function Player({
   // ---- Ghi âm (Shadowing) ----
   const recIdx = useRef(0);
   const recStartedAt = useRef(0);
-  const toggleRecord = async () => {
+  const recBusy = useRef(false);
+  // Dừng ghi & lưu bản ghi của câu đang ghi
+  const stopRecording = async () => {
+    if (recBusy.current || !recorder.isRecording) return;
+    recBusy.current = true;
     try {
-      if (recState.isRecording) {
-        await recorder.stop();
-        const durationMs = Date.now() - recStartedAt.current;
-        await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, interruptionMode: "mixWithOthers" });
-        const i = recIdx.current;
-        if (recorder.uri) {
-          const prevUri = recordingsRef.current[i];
-          if (prevUri && prevUri !== recorder.uri) {
-            try {
-              new File(prevUri).delete();
-            } catch {}
-          }
-          recordingsRef.current = { ...recordingsRef.current, [i]: recorder.uri };
-          setRecordings((r) => ({ ...r, [i]: recorder.uri! }));
-          if (user && durationMs >= SHADOW_MIN_DURATION_MS) {
-            api<{ dayStreak: number; studiedToday: boolean }>("/progress/shadow", {
-              method: "POST",
-              body: { source: sourceUrl, idx: i, durationMs, tz: new Date().getTimezoneOffset() },
-            })
-              .then((r) => reportDayStreak(user.id, r.dayStreak, r.studiedToday))
-              .catch(() => {});
-          }
+      await recorder.stop();
+      const durationMs = Date.now() - recStartedAt.current;
+      await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, interruptionMode: "mixWithOthers" });
+      const i = recIdx.current;
+      if (recorder.uri) {
+        const prevUri = recordingsRef.current[i];
+        if (prevUri && prevUri !== recorder.uri) {
+          try {
+            new File(prevUri).delete();
+          } catch {}
         }
-        return;
+        recordingsRef.current = { ...recordingsRef.current, [i]: recorder.uri };
+        setRecordings((r) => ({ ...r, [i]: recorder.uri! }));
+        if (user && durationMs >= SHADOW_MIN_DURATION_MS) {
+          api<{ dayStreak: number; studiedToday: boolean }>("/progress/shadow", {
+            method: "POST",
+            body: { source: sourceUrl, idx: i, durationMs, tz: new Date().getTimezoneOffset() },
+          })
+            .then((r) => reportDayStreak(user.id, r.dayStreak, r.studiedToday))
+            .catch(() => {});
+        }
       }
+    } catch {
+      setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, interruptionMode: "mixWithOthers" }).catch(() => {});
+    } finally {
+      recBusy.current = false;
+    }
+  };
+  const stopRecordingRef = useRef(stopRecording);
+  useEffect(() => {
+    stopRecordingRef.current = stopRecording;
+  });
+  const toggleRecord = async () => {
+    if (recState.isRecording || recorder.isRecording) return stopRecording();
+    if (recBusy.current) return;
+    recBusy.current = true;
+    try {
       const { granted } = await requestRecordingPermissionsAsync();
       if (!granted) return micDenied();
+      // Chỉ một tiếng tại một thời điểm: dừng video và bản ghi đang nghe trước khi ghi
       pause();
+      try {
+        playback.pause();
+      } catch {}
       recIdx.current = idx;
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();
@@ -684,6 +704,8 @@ export default function Player({
       recorder.record();
     } catch {
       setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, interruptionMode: "mixWithOthers" }).catch(() => {});
+    } finally {
+      recBusy.current = false;
     }
   };
 
@@ -703,12 +725,25 @@ export default function Player({
     [recorder],
   );
 
-  const playRecording = (i: number) => {
-    const uri = recordings[i];
-    if (!uri) return;
+  // Phát video (bấm câu, nút phát, chạm vào video) → dừng bản ghi đang nghe và đang ghi âm
+  useEffect(() => {
+    if (!playing) return;
+    try {
+      playback.pause();
+    } catch {}
+    if (recorder.isRecording) void stopRecordingRef.current();
+  }, [playing, playback, recorder]);
+
+  const playRecording = async (i: number) => {
     pause();
-    playback.replace({ uri });
-    playback.play();
+    // Đang ghi thì dừng ghi trước (lưu lại), rồi mới phát
+    if (recorder.isRecording) await stopRecording();
+    const uri = recordingsRef.current[i];
+    if (!uri) return;
+    try {
+      playback.replace({ uri });
+      playback.play();
+    } catch {}
   };
 
   // ---- Chạm vào từ ----
@@ -1414,10 +1449,11 @@ export default function Player({
         </Pressable>
       </View>
     );
-  const practiceSwitch = allowDictation ? (
+  // Giống web: chưa chép xong Chính tả → chưa có Shadowing (ẩn công tắc); chép hết thì nút "Luyện Shadowing" hiện ở thẻ kết thúc
+  const practiceSwitch = allowDictation && !shadowGated ? (
     <Segmented
       options={[
-        ["shadow", t("player.shadowing"), shadowGated ? "lock.fill" : undefined],
+        ["shadow", t("player.shadowing")],
         ["dictation", t("player.dictation"), dictationLocked ? "lock.fill" : undefined],
       ]}
       value={curPractice}
