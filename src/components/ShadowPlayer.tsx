@@ -8,6 +8,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  PenLine,
   Eye,
   EyeOff,
   Film,
@@ -32,6 +33,7 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import { formatTime, mergeIntoSentences, type Segment } from "@/lib/subtitles";
 import { checkSlots, comboGain, dictationWordCount, hasWords, hasWrongSlot, normalizeDictLevel, pickDictation, slotsFromInput, type DictationLevel } from "@/lib/dictation";
 import { tokenize, type Phrase } from "@/lib/phrase-match";
@@ -1898,6 +1900,16 @@ export default function ShadowPlayer({
             {/* Nghỉ để nói / lặp câu / phát liên tục: chỉnh trong ⚙ (bỏ công tắc "Chế độ Shadow") */}
             {dictation && <Segmented small options={DICT_LEVELS} value={settings.dictLevel} onChange={(l) => update({ dictLevel: l })} label="Mức chính tả" />}
             {!dictationRequested && current && settings.hideText && revealButton(idx)}
+            {/* Câu đã ⭐ → sang trang Câu đã lưu, mở sẵn câu này để tự đặt câu theo mẫu (AI chấm) */}
+            {current && loggedIn && !dictationRequested && !curHidden && stars.has(current.text.toLowerCase()) && (
+              <Link
+                href={`/vocab/sentences?star=${stars.get(current.text.toLowerCase())}`}
+                title="Tự đặt câu theo mẫu câu này, AI chấm"
+                className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium text-accent-text transition-colors hover:bg-card-2"
+              >
+                <PenLine className="size-3.5" /> Đặt câu
+              </Link>
+            )}
             {current && loggedIn && (dictation ? dictPick.length > 0 : !dictationRequested && !curHidden) && starButton(current.text, "size-[18px]")}
           </div>
         </div>
