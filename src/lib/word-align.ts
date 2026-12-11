@@ -1,0 +1,98 @@
+import type { Segment, Word } from "./subtitles";
+
+/** Ghép chữ của Whisper (theo segment, có dấu câu) với mốc thời gian từng từ. Thuần tính toán → test: npm run test:align */
+
+export type RawWord = { word: string; start: number; end: number };
+
+const norm = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+// Mốc segment và mốc từ của Whisper lệch nhau một chút (từ đầu câu hay bắt đầu TRƯỚC segment vài phần trăm giây)
+// → tìm từ rộng ra hai bên; từ của câu trước đã bị câu trước dùng rồi nên không lẫn.
+const SEG_SLACK = 1; // giây
+// Nhạc hiệu đầu bài: Whisper kéo từ đầu tiên về tận 0:00 → từ dài bất thường thì chỉ giữ phần cuối
+const FIRST_WORD_MAX = 2;
+const FIRST_WORD_KEEP = 1;
+
+/** Gắn thời gian từng từ cho mọi segment, lần lượt từ đầu tới cuối bài (mỗi từ của API chỉ dùng 1 lần). */
+export function alignSegments(segs: { start: number; end: number; text: string }[], words: RawWord[]): Segment[] {
+  let from = 0;
+  const out = segs.map((s, si): Segment => {
+    const text = s.text.trim();
+    while (from < words.length && words[from].start < s.start - SEG_SLACK) from++;
+    let to = from;
+    while (to < words.length && words[to].start < s.end + SEG_SLACK) to++;
+    const r = attachWordTimes(text, words.slice(from, to), s.start, s.end);
+    if (!r.used) return { start: s.start, end: s.end, text };
+    from += r.used;
+    const ws = r.words;
+    const [t0, w0, e0] = ws[0];
+    if (si === 0 && e0 !== undefined && e0 - t0 > FIRST_WORD_MAX) ws[0] = [e0 - FIRST_WORD_KEEP, w0, e0];
+    const last = ws[ws.length - 1];
+    return { start: Math.min(s.start, ws[0][0]), end: Math.max(s.end, last[2] ?? last[0]), text, words: ws };
+  });
+  // Nới mốc xong có thể chồng lên câu sau → cắt lại
+  return out.map((s, i) => (out[i + 1] && s.end > out[i + 1].start ? { ...s, end: Math.max(s.start, out[i + 1].start) } : s));
+}
+
+/**
+ * Chữ của segment (có dấu câu, chữ hoa) + thời gian từ API: ghép hai dãy từ sao cho khớp được NHIỀU TỪ NHẤT theo đúng
+ * thứ tự (LCS) — không lấy từ giống gần nhất, vì từ lặp trong câu ("Dunkelheit. Nichts als Dunkelheit") sẽ khớp nhầm chỗ.
+ * Từ không khớp → lấy mốc của các từ API nằm giữa 2 từ khớp bên cạnh, không có thì nội suy.
+ * `used` = số từ API đã dùng tới (câu sau tìm tiếp từ đó).
+ */
+export function attachWordTimes(
+  text: string,
+  words: RawWord[],
+  segStart: number,
+  segEnd: number,
+): { words: Word[]; used: number } {
+  const toks = text.split(/\s+/).filter(Boolean);
+  const a = toks.map(norm);
+  const b = words.map((w) => norm(w.word));
+  const n = a.length;
+  const m = b.length;
+  // len[i][j] = số từ khớp nhiều nhất của a[i..] với b[j..]
+  const len = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      len[i][j] = a[i] && a[i] === b[j] ? len[i + 1][j + 1] + 1 : Math.max(len[i + 1][j], len[i][j + 1]);
+    }
+  }
+  const match: number[] = new Array(n).fill(-1);
+  for (let i = 0, j = 0; i < n && j < m; ) {
+    if (a[i] && a[i] === b[j]) match[i++] = j++;
+    else if (len[i + 1][j] >= len[i][j + 1]) i++;
+    else j++;
+  }
+  const lastMatch = match.reduce((x, k) => Math.max(x, k), -1);
+  if (lastMatch < 0) return { words: [], used: 0 };
+
+  const out: Word[] = [];
+  let prev = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const k = match[i];
+    if (k >= 0) {
+      const t = Math.max(words[k].start, prev);
+      // Mốc hết segment sát lúc dứt lời hơn mốc hết từ (Whisper kéo từ cuối câu qua cả khoảng lặng) → lấy mốc sớm hơn
+      const e = segEnd > t ? Math.min(words[k].end, segEnd) : words[k].end;
+      out.push(Number.isFinite(e) && e > t ? [t, toks[i], e] : [t, toks[i]]);
+      prev = t;
+      continue;
+    }
+    // Cụm từ không khớp [i..r) nằm giữa 2 từ khớp
+    let r = i;
+    while (r < n && match[r] < 0) r++;
+    const jl = i > 0 ? match[i - 1] : -1;
+    const jr = r < n ? match[r] : m;
+    const free = words.slice(jl + 1, jr).filter((w) => w.start >= segStart - 0.2 && w.start < segEnd);
+    const left = free[0]?.start ?? (jl >= 0 ? (words[jl].end ?? words[jl].start) : Math.min(segStart, words[jr]?.start ?? segStart));
+    const right = Math.max(left, jr < m ? words[jr].start : segEnd);
+    for (let x = i; x < r; x++) {
+      const t = Math.max(prev, left + ((right - left) * (x - i)) / (r - i));
+      out.push([t, toks[x]]);
+      prev = t;
+    }
+    i = r - 1;
+  }
+  return { words: out, used: lastMatch + 1 };
+}

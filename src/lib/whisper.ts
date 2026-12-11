@@ -1,6 +1,7 @@
 import "server-only";
 import { hasAnyWhisperProvider, isCloudflareDailyExhausted, isKeyDisabled, markProviderFailure, nextWhisperProviders, rateLimitWaitMs, type WhisperProvider } from "./ai-providers";
 import type { Segment, Word } from "./subtitles";
+import { alignSegments, type RawWord } from "./word-align";
 
 /**
  * Nhận dạng giọng nói (Whisper):
@@ -161,7 +162,6 @@ function whisperHttpError(p: WhisperProvider, status: number, retryAfter: string
   return new WhisperRateLimitError(message, isCloudflareDailyExhausted(detail) ? null : rateLimitWaitMs(retryAfter, detail));
 }
 
-type RawWord = { word: string; start: number; end: number };
 type NormalizedWhisper = { segments: RawSegment[]; words: RawWord[] };
 
 async function callOpenAiMultipart(
@@ -251,22 +251,12 @@ function buildWhisperResult(
     if (words.length > 0) {
       return {
         version: "v2",
-        segments: segs.map((s) => {
-          const inSeg = words.filter((w) => w.start >= s.start - 0.05 && w.start < s.end);
-          const text = s.text.trim();
-          return {
-            start: s.start + offset,
-            end: s.end + offset,
-            text,
-            ...(inSeg.length
-              ? {
-                  words: attachWordTimes(text, inSeg, s.start, s.end).map(
-                    ([t, w, e]): Word => (e === undefined ? [t + offset, w] : [t + offset, w, e + offset]),
-                  ),
-                }
-              : {}),
-          };
-        }),
+        segments: alignSegments(segs, words).map(({ start, end, text, words: ws }) => ({
+          start: start + offset,
+          end: end + offset,
+          text,
+          ...(ws ? { words: ws.map(([t, w, e]): Word => (e === undefined ? [t + offset, w] : [t + offset, w, e + offset])) } : {}),
+        })),
       };
     }
     if (segs.length > 0) {
@@ -286,45 +276,6 @@ function buildWhisperResult(
 }
 
 const norm = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-
-/**
- * Chữ của segment (có dấu câu, chữ hoa) + thời gian từ API (từ thường không có dấu câu):
- * mỗi từ trong câu tìm từ khớp gần nhất phía trước (nhìn tới 3 từ); không khớp → nội suy giữa 2 từ khớp bên cạnh.
- * Từ khớp được giữ cả thời điểm hết từ (để câu dừng đúng lúc dứt lời).
- */
-export function attachWordTimes(text: string, words: RawWord[], segStart: number, segEnd: number): Word[] {
-  const toks = text.split(/\s+/).filter(Boolean);
-  const times: (number | null)[] = toks.map(() => null);
-  const ends: (number | undefined)[] = toks.map(() => undefined); // thời điểm hết từ (chỉ từ khớp được)
-  let j = 0;
-  toks.forEach((tok, i) => {
-    const n = norm(tok);
-    if (!n) return;
-    for (let k = j; k < Math.min(j + 4, words.length); k++) {
-      if (norm(words[k].word) === n) {
-        times[i] = words[k].start;
-        if (Number.isFinite(words[k].end)) ends[i] = words[k].end;
-        j = k + 1;
-        return;
-      }
-    }
-  });
-  // Nội suy chỗ trống; thời gian phải tăng dần và nằm trong segment
-  let prev = segStart;
-  return toks.map((tok, i): Word => {
-    let t = times[i];
-    if (t == null) {
-      let k = i + 1;
-      while (k < toks.length && times[k] == null) k++;
-      const nextT = k < toks.length ? (times[k] as number) : segEnd;
-      t = prev + (nextT - prev) / (k - i + 1);
-    }
-    t = Math.min(Math.max(t, prev), segEnd);
-    prev = t;
-    const e = ends[i];
-    return e !== undefined && e > t ? [t, tok, Math.min(e, segEnd)] : [t, tok];
-  });
-}
 
 type RawSegment = {
   start: number;
