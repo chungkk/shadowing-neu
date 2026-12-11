@@ -19,7 +19,7 @@ import {
   ChristmasVocabIcon as Library,
 } from "@/components/FestiveIcons";
 import { getCurrentUser } from "@/lib/auth";
-import { vocabCounts } from "@/lib/db";
+import { listStarred, vocabCounts } from "@/lib/db";
 import { deckLearned, getDeck, listDecks, type Deck, type DeckSummary, type DeckWord } from "@/lib/decks";
 import { DAILY_DUE_LIMIT, DAILY_FRESH_LIMIT } from "@/lib/srs";
 import LevelBadge from "@/components/LevelBadge";
@@ -269,6 +269,32 @@ function NotebookBanner({ notebook }: { notebook: NotebookStats | null }) {
   );
 }
 
+/** Câu ⭐ đã lưu từ bài học → luyện tự đặt câu theo mẫu, AI chấm (chỉ hiện khi đã đăng nhập) */
+async function SentencesLink() {
+  const user = await getCurrentUser();
+  if (!user) return null;
+  const n = listStarred(user.id).length;
+  return (
+    <Link href="/vocab/sentences" className="group card card-link flex items-center gap-3 p-4">
+      <span className="icon-bubble tint-sec size-10 sm:size-11">
+        <MessageSquareQuote className="size-5" />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="text-sm font-semibold text-foreground transition-colors group-hover:text-accent-text sm:text-base">
+          Câu đã lưu &amp; Luyện đặt câu
+        </span>
+        <span className="line-clamp-2 text-xs leading-snug text-muted tabular-nums sm:text-sm">
+          {n ? `${n.toLocaleString("vi-VN")} câu ⭐ · tự đặt câu theo mẫu, AI chấm và sửa lỗi` : "Bấm ⭐ cạnh câu hay khi học Shadowing để luyện đặt câu theo mẫu"}
+        </span>
+      </span>
+      <ChevronRight
+        className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent-text motion-reduce:transition-none"
+        aria-hidden
+      />
+    </Link>
+  );
+}
+
 async function Notebook() {
   const user = await getCurrentUser();
   return <NotebookBanner notebook={user ? getVocabCounts(user.id) : null} />;
@@ -479,6 +505,7 @@ export default function VocabPage() {
         {/* Sổ từ cá nhân SRS */}
         <Suspense fallback={<div className="skeleton min-h-20 rounded-panel" />}>
           <Notebook />
+          <SentencesLink />
         </Suspense>
 
         {/* Tra cứu tức thì toàn bộ mục từ */}

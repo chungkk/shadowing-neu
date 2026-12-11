@@ -480,6 +480,21 @@ function open() {
       throw e;
     }
   }
+  // Luyện đặt câu theo câu ⭐: mẫu câu AI tóm tắt (JSON, tạo 1 lần) + các câu người học tự viết kèm kết quả AI chấm
+  const starCols = db.prepare("PRAGMA table_info(starred_sentences)").all() as { name: string }[];
+  if (!starCols.some((c) => c.name === "pattern")) db.exec("ALTER TABLE starred_sentences ADD COLUMN pattern TEXT NOT NULL DEFAULT ''");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS sentence_writings (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      star_id INTEGER NOT NULL, -- starred_sentences.id
+      text TEXT NOT NULL, -- câu người học viết
+      result TEXT NOT NULL, -- JSON kết quả AI chấm (WritingResult)
+      score INTEGER NOT NULL, -- 0–10
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS sentence_writings_star ON sentence_writings (user_id, star_id, id);
+  `);
   // Cột trạng thái xử lý góp ý ('open' | 'resolved') cho trang quản trị
   const fbCols = db.prepare("PRAGMA table_info(feedback)").all() as { name: string }[];
   if (!fbCols.some((c) => c.name === "status")) db.exec("ALTER TABLE feedback ADD COLUMN status TEXT NOT NULL DEFAULT 'open'");
@@ -1277,6 +1292,7 @@ export function deleteUser(id: number) {
     conn().prepare("DELETE FROM vocab WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM vocab_examples WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM starred_sentences WHERE user_id = ?").run(id);
+    conn().prepare("DELETE FROM sentence_writings WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM deck_learned WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM quiz_answers WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM quiz_bookmarks WHERE user_id = ?").run(id);
@@ -1319,6 +1335,9 @@ export function exportUserData(id: number): Record<string, unknown> | null {
     vocab: rows("SELECT id, word, meaning, context, source_url, source_title, gender, singular, plural, srs_stage, due_at, lapses, created_at FROM vocab WHERE user_id = ? ORDER BY id"),
     vocabExamples: rows("SELECT vocab_id, context, source_url, source_title, created_at FROM vocab_examples WHERE user_id = ? ORDER BY id"),
     starredSentences: rows("SELECT text, source_url, source_title, created_at FROM starred_sentences WHERE user_id = ? ORDER BY id"),
+    sentenceWritings: rows(
+      "SELECT s.text AS starred, w.text, w.score, w.result, w.created_at FROM sentence_writings w JOIN starred_sentences s ON s.id = w.star_id WHERE w.user_id = ? ORDER BY w.id",
+    ),
     deckLearned: rows("SELECT deck, word_key, at FROM deck_learned WHERE user_id = ? ORDER BY at"),
     quizAnswers: rows("SELECT module, qid, correct, wrong, last_ok, at FROM quiz_answers WHERE user_id = ? ORDER BY at"),
     quizBookmarks: rows("SELECT module, qid, at FROM quiz_bookmarks WHERE user_id = ? ORDER BY at"),
@@ -1611,7 +1630,50 @@ export function starSentence(userId: number, s: { text: string; sourceUrl: strin
 
 /** false = không có câu này (của người này) */
 export function unstarSentence(userId: number, id: number): boolean {
-  return conn().prepare("DELETE FROM starred_sentences WHERE id = ? AND user_id = ?").run(id, userId).changes > 0;
+  const ok = conn().prepare("DELETE FROM starred_sentences WHERE id = ? AND user_id = ?").run(id, userId).changes > 0;
+  if (ok) conn().prepare("DELETE FROM sentence_writings WHERE star_id = ? AND user_id = ?").run(id, userId);
+  return ok;
+}
+
+export function getStarred(userId: number, id: number): (StarredSentence & { pattern: string }) | undefined {
+  const r = conn().prepare("SELECT * FROM starred_sentences WHERE id = ? AND user_id = ?").get(id, userId) as (StarredRow & { pattern: string }) | undefined;
+  return r && { ...toStarred(r), pattern: r.pattern };
+}
+
+export function setStarredPattern(userId: number, id: number, pattern: string): void {
+  conn().prepare("UPDATE starred_sentences SET pattern = ? WHERE id = ? AND user_id = ?").run(pattern, id, userId);
+}
+
+export type SentenceWriting = { id: number; starId: number; text: string; result: string; score: number; createdAt: string };
+
+/** Các câu đã viết theo câu ⭐ (mới nhất trước); starId bỏ trống → mọi câu ⭐ */
+export function listSentenceWritings(userId: number, starId?: number): SentenceWriting[] {
+  const rows = (
+    starId === undefined
+      ? conn().prepare("SELECT * FROM sentence_writings WHERE user_id = ? ORDER BY id DESC").all(userId)
+      : conn().prepare("SELECT * FROM sentence_writings WHERE user_id = ? AND star_id = ? ORDER BY id DESC").all(userId, starId)
+  ) as { id: number; star_id: number; text: string; result: string; score: number; created_at: string }[];
+  return rows.map((r) => ({ id: r.id, starId: r.star_id, text: r.text, result: r.result, score: r.score, createdAt: r.created_at }));
+}
+
+export function addSentenceWriting(userId: number, starId: number, text: string, result: string, score: number): SentenceWriting {
+  const r = conn()
+    .prepare("INSERT INTO sentence_writings (user_id, star_id, text, result, score) VALUES (?, ?, ?, ?, ?)")
+    .run(userId, starId, text, result, score);
+  return listSentenceWritings(userId, starId).find((w) => w.id === Number(r.lastInsertRowid))!;
+}
+
+/** Số câu đã gửi AI chấm trong 24 giờ qua (hạn mức riêng của tính năng) */
+export function countSentenceWritingsToday(userId: number): number {
+  return (conn().prepare("SELECT COUNT(*) AS n FROM sentence_writings WHERE user_id = ? AND created_at > datetime('now', '-1 day')").get(userId) as { n: number }).n;
+}
+
+/** Trình độ CEFR của bài (nguồn câu ⭐ dạng /lesson/<id|slug>); "" nếu không rõ */
+export function lessonLevelBySource(sourceUrl: string | null): string {
+  const key = sourceUrl?.match(/^\/lesson\/([\w-]+)$/)?.[1];
+  if (!key) return "";
+  const r = conn().prepare("SELECT level FROM lessons WHERE id = ? OR slug = ?").get(/^\d+$/.test(key) ? Number(key) : -1, key) as { level: string } | undefined;
+  return r?.level ?? "";
 }
 
 export function getVocab(userId: number, id: number): { word: string; context: string } | undefined {
