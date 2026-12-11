@@ -609,11 +609,15 @@ export default function Player({
       if (stopped || inFlight || !playingRef.current || !ytReadyRef.current) return;
       inFlight = true;
       try {
-        const now = await Promise.race([
+        const askedAt = Date.now();
+        const raw = await Promise.race([
           ytRef.current?.getCurrentTime() ?? Promise.resolve(undefined),
           new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 1000)),
         ]);
-        if (stopped || now === undefined || !Number.isFinite(now) || !playingRef.current) return;
+        if (stopped || raw === undefined || !Number.isFinite(raw) || !playingRef.current) return;
+        // YouTube trong WebView trả thời gian qua cầu nối (trễ vài chục ms) → cộng nửa thời gian hỏi-đáp để bù,
+        // cắt câu sát mốc như web (web đọc thời gian tức thì, 40ms/lần)
+        const now = raw + (Math.min(400, Date.now() - askedAt) / 2000) * live.current.rate;
         if (stopAt.current !== null) {
           const curSeg = segments[live.current.idx];
           if (curSeg && now >= curSeg.start - 0.3 && now < stopAt.current - 0.15) {
@@ -622,14 +626,15 @@ export default function Player({
           if (Date.now() < armAtRef.current) return;
           if (now > stopAt.current + 1) {
             stopAt.current = null;
-          } else if (now >= stopAt.current - 0.05) {
+          } else if (now >= stopAt.current - 0.03) {
             stopped = true;
             onSegmentEnd();
           }
           return;
         }
-        const i = segments.findIndex((s) => now >= s.start && now < s.end);
-        if (i >= 0) {
+        // Giống web: khoảng lặng giữa 2 câu vẫn tính cho câu trước
+        const i = segments.findIndex((s, k) => now >= s.start && now < (segments[k + 1]?.start ?? Infinity));
+        if (i >= 0 && i !== live.current.idx) {
           setIdx(i);
           markSeen(i);
         }
@@ -637,7 +642,7 @@ export default function Player({
       } finally {
         inFlight = false;
       }
-    }, 100);
+    }, 50);
     return () => {
       stopped = true;
       clearInterval(timer);
