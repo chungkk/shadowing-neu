@@ -145,3 +145,44 @@ export function parseSilences(stderr: string): Silence[] {
   }
   return out;
 }
+
+const GAP_MIN = 6; // giây không có chữ
+const GAP_SOUND_MIN = 3; // …mà trong đó có tiếng ít nhất chừng này
+const GAP_TAIL_MIN = 20; // cuối bài thường là nhạc kết / lời chào kèm địa chỉ web (đã lọc có chủ ý) → chỉ xét khi sót dài
+const GAP_MAX_COUNT = 8; // video nhiều nhạc → chỉ thử vài đoạn dài nhất, khỏi tốn hạn mức
+
+/**
+ * Khoảng audio có tiếng mà không có chữ — Whisper đôi khi bỏ sót phần còn lại của cửa sổ 30 giây (hay gặp sau nhạc hiệu).
+ * Tính theo lúc hết từ cuối / bắt đầu từ đầu, vì mốc segment có thể kéo dài qua cả đoạn sót. Nhạc cũng là "có tiếng" → người gọi lọc.
+ */
+export function findGaps(segs: Segment[], silences: Silence[], duration: number): [start: number, end: number][] {
+  const gaps: [number, number][] = [];
+  let at = 0;
+  const visit = (start: number, min = GAP_MIN) => {
+    if (start - at >= min) {
+      const quiet = silences.reduce((n, [a, b]) => n + Math.max(0, Math.min(b, start) - Math.max(a, at)), 0);
+      if (start - at - quiet >= GAP_SOUND_MIN) gaps.push([at, start]);
+    }
+  };
+  for (const s of segs) {
+    const last = s.words?.[s.words.length - 1];
+    visit(s.words?.[0]?.[0] ?? s.start);
+    at = Math.max(at, last ? (last[2] ?? s.end) : s.end);
+  }
+  visit(duration, GAP_TAIL_MIN);
+  return gaps
+    .sort((x, y) => y[1] - y[0] - (x[1] - x[0]))
+    .slice(0, GAP_MAX_COUNT)
+    .sort((x, y) => x[0] - y[0]);
+}
+
+const FILL_MIN_WORDS = 4; // ít từ hơn → nhiều khả năng là câu bịa trên nền nhạc ("Vielen Dank.")
+
+/** Ghép câu nghe lại được của 1 khoảng trống vào bài; kết quả quá ít chữ hoặc nằm ngoài khoảng trống → bỏ. */
+export function insertGap(segs: Segment[], [from, to]: [number, number], found: Segment[]): Segment[] {
+  const fill = found.filter((s) => s.text && s.start >= from - 0.5 && s.start < to - 0.4);
+  if (fill.reduce((n, s) => n + s.text.split(/\s+/).length, 0) < FILL_MIN_WORDS) return segs;
+  const before = segs.filter((s) => s.start < fill[0].start).map((s) => (s.end > fill[0].start ? { ...s, end: fill[0].start } : s));
+  const after = segs.filter((s) => s.start >= fill[0].start);
+  return [...before, ...fill.map((s) => ({ ...s, end: Math.max(s.start + 0.1, Math.min(s.end, to)) })), ...after];
+}

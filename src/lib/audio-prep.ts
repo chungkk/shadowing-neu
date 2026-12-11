@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import { whisperSafeMaxBytes } from "./ai-providers";
 import { transcribeAudio, WHISPER_MAX_BYTES, type WhisperVersion } from "./whisper";
 import type { Segment } from "./subtitles";
-import { parseSilences, snapToSilences, type Silence } from "./word-align";
+import { findGaps, insertGap, parseSilences, snapToSilences, type Silence } from "./word-align";
 
 /**
  * Chuẩn bị audio dài cho Whisper (dùng chung cho podcast và video YouTube):
@@ -80,22 +80,55 @@ async function encode(input: string, output: string, start?: number, length?: nu
   );
 }
 
-/** Các khoảng lặng ≥ 0,25 giây trong audio; không có ffmpeg / lỗi → rỗng (giữ nguyên mốc của Whisper) */
-async function detectSilences(audio: Blob): Promise<Silence[]> {
-  if (!(await hasFfmpeg())) return [];
-  const dir = await mkdtemp(path.join(tmpdir(), "hallovn-silence-"));
+/** Các khoảng lặng ≥ 0,25 giây + thời lượng audio */
+async function detectSilences(input: string): Promise<{ silences: Silence[]; duration: number }> {
+  const { stderr } = await run(
+    FFMPEG,
+    ["-hide_banner", "-nostats", "-i", input, "-vn", "-af", "silencedetect=noise=-35dB:d=0.25", "-f", "null", "-"],
+    { timeout: 5 * 60_000, maxBuffer: 16 * 1024 * 1024 },
+  );
+  return { silences: parseSilences(stderr), duration: parseFfmpegDuration(stderr) ?? 0 };
+}
+
+/**
+ * Sửa kết quả Whisper theo audio thật: đoạn có tiếng mà không có chữ → cắt riêng gửi lại rồi ghép vào,
+ * sau đó canh đầu câu theo khoảng lặng. Không có ffmpeg / lỗi giữa chừng → giữ những gì đã có.
+ */
+async function refineWithAudio(
+  audio: Blob,
+  segments: Segment[],
+  opts: { version?: WhisperVersion; language?: string | null },
+): Promise<Segment[]> {
+  if (!segments.length || !(await hasFfmpeg())) return segments;
+  const dir = await mkdtemp(path.join(tmpdir(), "hallovn-refine-"));
+  let out = segments;
   try {
     const input = path.join(dir, "in.bin");
     await writeFile(input, new Uint8Array(await audio.arrayBuffer()));
-    const { stderr } = await run(
-      FFMPEG,
-      ["-hide_banner", "-nostats", "-i", input, "-vn", "-af", "silencedetect=noise=-35dB:d=0.25", "-f", "null", "-"],
-      { timeout: 5 * 60_000, maxBuffer: 16 * 1024 * 1024 },
-    );
-    return parseSilences(stderr);
+    const { silences, duration } = await detectSilences(input);
+    for (const [from, to] of findGaps(out, silences, duration)) {
+      try {
+        // Lần 2 cắt sát chỗ có tiếng đầu tiên: Whisper hay bỏ luôn cả đoạn khi mở đầu bằng nhạc / khoảng lặng
+        const onset = silences.find(([, b]) => b > from + 0.5 && b < to - 3)?.[1];
+        for (const start of onset === undefined ? [from] : [from, onset - 0.1]) {
+          const clip = path.join(dir, "gap.mp3");
+          await encode(input, clip, start, to - start - 0.1);
+          const r = await transcribeAudio(new Blob([new Uint8Array(await readFile(clip))], { type: "audio/mpeg" }), "audio.mp3", start, opts);
+          if (r.version !== "v2") break;
+          const filled = insertGap(out, [from, to], r.segments);
+          if (filled === out) continue;
+          console.log(`[whisper] bù đoạn bị sót ${from.toFixed(1)}–${to.toFixed(1)}s: +${filled.length - out.length} dòng`);
+          out = filled;
+          break;
+        }
+      } catch (e) {
+        console.error(`[whisper] không nghe lại được đoạn ${from.toFixed(1)}–${to.toFixed(1)}s:`, e instanceof Error ? e.message.slice(0, 200) : e);
+      }
+    }
+    return snapToSilences(out, silences);
   } catch (e) {
-    console.error("[whisper] không dò được khoảng lặng:", e instanceof Error ? e.message.slice(0, 200) : e);
-    return [];
+    console.error("[whisper] không đối chiếu được với audio:", e instanceof Error ? e.message.slice(0, 200) : e);
+    return out;
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => {});
   }
@@ -153,5 +186,5 @@ export async function transcribeLongAudio(
     segments.push(...r.segments);
   }
   if (chunks.length > 1) segments.sort((a, b) => a.start - b.start);
-  return { segments: version === "v2" ? snapToSilences(segments, await detectSilences(audio)) : segments, version };
+  return { segments: version === "v2" ? await refineWithAudio(audio, segments, opts) : segments, version };
 }

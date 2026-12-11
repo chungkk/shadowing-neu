@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-const { alignSegments, parseSilences, snapToSilences } = await import(new URL("../src/lib/word-align.ts", import.meta.url).href);
+const { alignSegments, findGaps, insertGap, parseSilences, snapToSilences } = await import(new URL("../src/lib/word-align.ts", import.meta.url).href);
 const w = (word, start, end) => ({ word, start, end });
 
 test("từ đầu câu bắt đầu ngay trước segment + lặp lại trong câu (bài Der Tunnelblick)", () => {
@@ -63,4 +63,22 @@ test("canh từ đầu câu theo khoảng lặng: báo sớm, báo trễ, và kh
 test("canh theo khoảng lặng không làm từ nhảy qua từ kế tiếp khi Whisper trả 2 từ chồng giờ", () => {
   const [s] = snapToSilences([{ start: 1, end: 3, text: "mit einem", words: [[1.1, "mit", 2], [1.2, "einem", 3]] }], [[1, 1.6]]);
   assert.ok(s.words[0][0] <= s.words[1][0]);
+});
+
+test("findGaps: đoạn có tiếng mà không có chữ (bài Die Baumschule); khoảng lặng thật và nhạc hiệu ngắn thì bỏ qua", () => {
+  const segs = [
+    { start: 0, end: 9, text: "Wort der Woche.", words: [[3.4, "Wort", 4], [4, "der", 5], [5, "Woche.", 6.8]] },
+    { start: 30, end: 35, text: "Nur stehen", words: [[30, "Nur", 31], [31, "stehen", 35]] },
+    { start: 50, end: 52, text: "Ende." },
+  ];
+  assert.deepEqual(findGaps(segs, [[6.8, 8], [35.2, 49.8]], 55), [[6.8, 30]]);
+});
+
+test("insertGap: ghép đúng chỗ, bỏ câu bịa ngắn", () => {
+  const segs = [{ start: 0, end: 9, text: "A" }, { start: 30, end: 35, text: "B" }];
+  const found = [{ start: 8.5, end: 10, text: "Die Baumschule." }, { start: 10.5, end: 31, text: "Eine Schule der Art." }];
+  const r = insertGap(segs, [6.8, 30], found);
+  assert.deepEqual(r.map((s) => s.text), ["A", "Die Baumschule.", "Eine Schule der Art.", "B"]);
+  assert.ok(r.every((s, i) => !i || r[i - 1].end <= s.start));
+  assert.equal(insertGap(segs, [6.8, 30], [{ start: 10, end: 11, text: "Vielen Dank." }]), segs);
 });
