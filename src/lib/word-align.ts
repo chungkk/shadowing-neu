@@ -96,3 +96,52 @@ export function attachWordTimes(
   }
   return { words: out, used: lastMatch + 1 };
 }
+
+/** Khoảng lặng trong audio: [bắt đầu lặng, có tiếng trở lại] (giây) */
+export type Silence = [start: number, end: number];
+
+const ONSET_PAD = 0.05; // phát sớm hơn lúc có tiếng một chút, khỏi cụt phụ âm đầu
+const LATE_MAX = 0.6; // từ báo trễ hơn lúc có tiếng tới mức này vẫn coi là chính từ đó
+const EDGE = 0.15; // tiếng còn nghe được trước khoảng lặng ngắn hơn thế này → từ thật ra nằm sau khoảng lặng
+
+/**
+ * Mốc từ của Whisper hay lệch 0,2–0,8 giây quanh chỗ ngừng → canh từ đầu tiên sau khoảng lặng theo lúc có tiếng trở lại.
+ * - Từ bắt đầu TRONG khoảng lặng → dời tới lúc có tiếng.
+ * - Từ bắt đầu SAU lúc có tiếng, từ trước đó nói xong trước khoảng lặng → tiếng đó chính là từ này, kéo mốc về.
+ */
+export function snapToSilences(segs: Segment[], silences: Silence[]): Segment[] {
+  const out = segs.map((s) => (s.words ? { ...s, words: s.words.map((w): Word => [...w]) } : { ...s }));
+  const flat = out.flatMap((s) => s.words ?? []);
+  let i = 0;
+  for (const [a, b] of silences) {
+    while (i < flat.length && flat[i][0] < a - EDGE) i++;
+    const w = flat[i];
+    if (!w) break;
+    const onset = Math.max(a, b - ONSET_PAD);
+    const end = w[2] ?? flat[i + 1]?.[0] ?? Infinity;
+    const early = w[0] < onset && end > b + ONSET_PAD;
+    const late = w[0] > onset && w[0] - b <= LATE_MAX;
+    // Whisper đôi khi trả 2 từ chồng giờ nhau → không dời vượt qua từ kế tiếp
+    if ((early || late) && onset <= (flat[i + 1]?.[0] ?? Infinity)) w[0] = onset;
+  }
+  for (const s of out) {
+    if (!s.words?.length) continue;
+    s.start = s.words[0][0];
+    s.end = Math.max(s.end, s.start + 0.1);
+  }
+  return out.map((s, k) => (out[k + 1] && s.end > out[k + 1].start ? { ...s, end: Math.max(s.start, out[k + 1].start) } : s));
+}
+
+/** Đọc kết quả lọc `silencedetect` của ffmpeg (stderr) */
+export function parseSilences(stderr: string): Silence[] {
+  const out: Silence[] = [];
+  let start: number | null = null;
+  for (const m of stderr.matchAll(/silence_(start|end): (-?[\d.]+)/g)) {
+    if (m[1] === "start") start = Math.max(0, Number(m[2]));
+    else if (start !== null) {
+      out.push([start, Number(m[2])]);
+      start = null;
+    }
+  }
+  return out;
+}

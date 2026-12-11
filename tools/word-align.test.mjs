@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-const { alignSegments } = await import(new URL("../src/lib/word-align.ts", import.meta.url).href);
+const { alignSegments, parseSilences, snapToSilences } = await import(new URL("../src/lib/word-align.ts", import.meta.url).href);
 const w = (word, start, end) => ({ word, start, end });
 
 test("từ đầu câu bắt đầu ngay trước segment + lặp lại trong câu (bài Der Tunnelblick)", () => {
@@ -41,4 +41,26 @@ test("từ viết khác nhau → lấy mốc của từ API nằm giữa; thời
 test("nhạc hiệu đầu bài: từ đầu bị kéo về 0:00 → chỉ giữ sát lúc đọc", () => {
   const [s] = alignSegments([{ start: 0, end: 5, text: "D.W. Deutsch" }], [w("D.W.", 0, 4.28), w("Deutsch", 4.28, 4.56)]);
   assert.ok(Math.abs(s.words[0][0] - 3.28) < 1e-9);
+});
+
+test("canh từ đầu câu theo khoảng lặng: báo sớm, báo trễ, và không đụng từ ở giữa tiếng nói", () => {
+  const silences = parseSilences("silence_start: 1.0\nsilence_end: 1.8 | silence_duration: 0.8\nsilence_start: 3.0\nsilence_end: 3.5 | x");
+  assert.deepEqual(silences, [[1, 1.8], [3, 3.5]]);
+  const [a, b, c] = snapToSilences(
+    [
+      { start: 0, end: 1, text: "Ja.", words: [[0.2, "Ja.", 1]] },
+      { start: 1, end: 3, text: "Dann geht", words: [[1.1, "Dann", 2.1], [2.1, "geht", 3]] },
+      { start: 3.8, end: 5, text: "Es kommt", words: [[3.8, "Es", 4], [4, "kommt", 5]] },
+    ],
+    silences,
+  );
+  assert.equal(a.start, 0.2);
+  assert.equal(b.start, 1.75);
+  assert.equal(b.words[1][0], 2.1);
+  assert.equal(c.start, 3.45);
+});
+
+test("canh theo khoảng lặng không làm từ nhảy qua từ kế tiếp khi Whisper trả 2 từ chồng giờ", () => {
+  const [s] = snapToSilences([{ start: 1, end: 3, text: "mit einem", words: [[1.1, "mit", 2], [1.2, "einem", 3]] }], [[1, 1.6]]);
+  assert.ok(s.words[0][0] <= s.words[1][0]);
 });

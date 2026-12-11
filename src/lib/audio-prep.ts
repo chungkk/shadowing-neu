@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import { whisperSafeMaxBytes } from "./ai-providers";
 import { transcribeAudio, WHISPER_MAX_BYTES, type WhisperVersion } from "./whisper";
 import type { Segment } from "./subtitles";
+import { parseSilences, snapToSilences, type Silence } from "./word-align";
 
 /**
  * Chuẩn bị audio dài cho Whisper (dùng chung cho podcast và video YouTube):
@@ -79,6 +80,27 @@ async function encode(input: string, output: string, start?: number, length?: nu
   );
 }
 
+/** Các khoảng lặng ≥ 0,25 giây trong audio; không có ffmpeg / lỗi → rỗng (giữ nguyên mốc của Whisper) */
+async function detectSilences(audio: Blob): Promise<Silence[]> {
+  if (!(await hasFfmpeg())) return [];
+  const dir = await mkdtemp(path.join(tmpdir(), "hallovn-silence-"));
+  try {
+    const input = path.join(dir, "in.bin");
+    await writeFile(input, new Uint8Array(await audio.arrayBuffer()));
+    const { stderr } = await run(
+      FFMPEG,
+      ["-hide_banner", "-nostats", "-i", input, "-vn", "-af", "silencedetect=noise=-35dB:d=0.25", "-f", "null", "-"],
+      { timeout: 5 * 60_000, maxBuffer: 16 * 1024 * 1024 },
+    );
+    return parseSilences(stderr);
+  } catch (e) {
+    console.error("[whisper] không dò được khoảng lặng:", e instanceof Error ? e.message.slice(0, 200) : e);
+    return [];
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
 /** Audio → các file gửi được cho Whisper (1 file nếu đủ nhỏ) */
 export async function prepareAudio(audio: Blob, filename: string): Promise<AudioChunk[]> {
   const limit = whisperChunkBytes();
@@ -130,6 +152,6 @@ export async function transcribeLongAudio(
     if (r.version === "v1") version = "v1";
     segments.push(...r.segments);
   }
-  if (chunks.length === 1) return { segments, version };
-  return { segments: segments.sort((a, b) => a.start - b.start), version };
+  if (chunks.length > 1) segments.sort((a, b) => a.start - b.start);
+  return { segments: version === "v2" ? snapToSilences(segments, await detectSilences(audio)) : segments, version };
 }
