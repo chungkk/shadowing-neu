@@ -338,7 +338,36 @@ export default function Player({
   }, [allowDictation, initialMode]);
   const [dictDone, setDictDone] = useState<Record<number, DictResult>>(() => initialGuestDone);
   const [dictEpoch, setDictEpoch] = useState(0);
-  const [dictDrafts, setDictDrafts] = useState<Record<number, DictDraft>>(() => initialGuestDrafts);
+  const [dictDrafts, setDictDraftsState] = useState<Record<number, DictDraft>>(() => initialGuestDrafts);
+  // Nháp câu đang gõ: mỗi phím chỉ ghi vào ref, gom lại rồi mới đẩy lên state (đẩy state từng phím → cả màn Player vẽ lại + lưu tiến độ → gõ bị trễ)
+  const pendingDraft = useRef<{ idx: number; d: DictDraft | null } | null>(null);
+  const pendingDraftTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const commitDraft = useCallback(() => {
+    clearTimeout(pendingDraftTimer.current);
+    const p = pendingDraft.current;
+    if (!p) return;
+    pendingDraft.current = null;
+    setDictDraftsState((prev) => {
+      const drafts = { ...prev };
+      if (p.d) drafts[p.idx] = p.d;
+      else delete drafts[p.idx];
+      return drafts;
+    });
+  }, []);
+  const setDictDrafts: typeof setDictDraftsState = useCallback((v) => {
+    clearTimeout(pendingDraftTimer.current);
+    pendingDraft.current = null;
+    setDictDraftsState(v);
+  }, []);
+  const queueDraft = (i: number, d: DictDraft | null) => {
+    if (pendingDraft.current && pendingDraft.current.idx !== i) commitDraft();
+    const first = !d || !(i in dictDrafts); // câu mới bắt đầu / xoá nháp → đẩy ngay (đếm "đã bắt đầu chép")
+    pendingDraft.current = { idx: i, d };
+    if (first) return commitDraft();
+    clearTimeout(pendingDraftTimer.current);
+    pendingDraftTimer.current = setTimeout(commitDraft, 350);
+  };
+  useEffect(() => commitDraft, [commitDraft]);
   const [dictPick, setDictPick] = useState<number[]>(() => initialGuestRound);
   const [localCompleted, setLocalCompleted] = useState(() => initialGuest?.completed ?? 0);
   const [unlockedToast, setUnlockedToast] = useState(false);
@@ -493,7 +522,7 @@ export default function Player({
   const checkLeaveDraft = useCallback(
     (leavingIdx: number) => {
       if (!live.current.dictation) return;
-      const d = dictDrafts[leavingIdx];
+      const d = pendingDraft.current?.idx === leavingIdx ? (pendingDraft.current.d ?? undefined) : dictDrafts[leavingIdx];
       const txt = texts[leavingIdx];
       if (!d || !txt || dictDone[leavingIdx]) return;
       const slots = slotsFromInput(txt, d.input);
@@ -979,7 +1008,7 @@ export default function Player({
     return () => {
       alive = false;
     };
-  }, [user, sourceUrl, segments.length, texts, allowDictation]);
+  }, [user, sourceUrl, segments.length, texts, allowDictation, setDictDrafts]);
 
   // ---- Điểm chính tả ----
   useEffect(() => {
@@ -1485,7 +1514,10 @@ export default function Player({
               ["hard", t("player.hard")],
             ]}
             value={dictLevel}
-            onChange={setDictLevel}
+            onChange={(l) => {
+              commitDraft(); // nháp đang gom phải vào state trước khi ô chép dựng lại theo mức mới
+              setDictLevel(l);
+            }}
           />
         )}
         <Chip icon="rectangle.dashed" on={hideMedia} label={t("player.hideMedia")} hint={t("player.hideMedia")} onPress={() => setHideMedia((v) => !v)} />
@@ -1885,14 +1917,7 @@ export default function Player({
               }
               draft={dictDrafts[idx]}
               saved={dictDone[idx]}
-              onDraft={(d) =>
-                setDictDrafts((prev) => {
-                  const drafts = { ...prev };
-                  if (d) drafts[idx] = d;
-                  else delete drafts[idx];
-                  return drafts;
-                })
-              }
+              onDraft={(d) => queueDraft(idx, d)}
             />
           </View>
         </Animated.View>
