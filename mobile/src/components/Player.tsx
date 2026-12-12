@@ -42,12 +42,11 @@ import {
   minDictationSentences,
   pickClosestBlocker,
   remainingToUnlock,
-  type DictationBlocker,
 } from "@shared/lesson-lock";
 import { tokenize, type Phrase } from "@shared/phrase-match";
 import { isSentence } from "@shared/review";
 import { formatTime, mergeIntoSentences, type Segment } from "@shared/subtitles";
-import { api, thumb, type DictResult, type Points, type Progress, type VocabItem } from "@/lib/api";
+import { api, thumb, type DictResult, type Points, type VocabItem } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { askLogin, micDenied, showError } from "@/lib/dialogs";
 import { haptic } from "@/lib/haptics";
@@ -55,6 +54,8 @@ import { useI18n } from "@/lib/i18n";
 import { CONTENT_MAX, useLayout } from "@/lib/layout";
 import { addPoints, reportDayStreak, setPointsTotal, syncDayStreak, usePoints } from "@/lib/points";
 import { promptDailyReminderOnce } from "@/lib/reminders";
+import type { OfflineText } from "@/lib/offline";
+import { loadPoints, loadProgress, postQueued, rememberPoints, resetProgress, saveProgress, type PointsSnapshot, type ProgressBody } from "@/lib/study-sync";
 import {
   getKnownLessonDictProgress,
   noteProgress,
@@ -234,6 +235,8 @@ export default function Player({
   earnPoints = true,
   enforceDictationLock = false,
   initialMode,
+  downloaded = false,
+  offlineText = null,
 }: {
   lessonId?: number;
   lessonSlug?: string;
@@ -249,6 +252,8 @@ export default function Player({
   earnPoints?: boolean;
   enforceDictationLock?: boolean;
   initialMode?: "shadow" | "dictation";
+  downloaded?: boolean; // bài đã tải về máy → giữ tiến độ + Exp trên máy để mở lại khi không có mạng
+  offlineText?: OfflineText | null; // bản dịch + cụm từ tải kèm bài
 }) {
   const { user } = useAuth();
   const { lang, t } = useI18n();
@@ -409,12 +414,12 @@ export default function Player({
   // Cho phép khách dùng bản dịch & nút dịch lẻ từng câu
   const showTr = trOn;
   const [trShown, setTrShown] = useState<Set<number>>(new Set());
-  const [tr, setTr] = useState<Record<string, string>>({});
+  const [tr, setTr] = useState<Record<string, string>>(() => offlineText?.tr ?? {});
   const [trError, setTrError] = useState("");
   const trPending = useRef<Set<string>>(new Set());
 
   const showPhr = !!user;
-  const [phr, setPhr] = useState<Record<string, Phrase[]>>({});
+  const [phr, setPhr] = useState<Record<string, Phrase[]>>(() => offlineText?.phr ?? {});
   const [phrError, setPhrError] = useState("");
   const phrPending = useRef<Set<string>>(new Set());
   const phrasesOf = (text: string) => phr[`${lang}|${text}`];
@@ -523,7 +528,8 @@ export default function Player({
     streakRef.current = 0;
     setDictStreak(0);
     if (user && earnPoints && (hadStreak || !pointsLoaded.current)) {
-      enqueuePoints(() => api("/points", { method: "POST", body: { resetStreak: true, tz: new Date().getTimezoneOffset() } }).then(() => {}));
+      const sent = postQueued(user.id, "/points", { resetStreak: true, tz: new Date().getTimezoneOffset() });
+      enqueuePoints(() => sent.then(() => {}));
     }
   }, [user, earnPoints, enqueuePoints]);
 
@@ -731,11 +737,13 @@ export default function Player({
         recordingsRef.current = { ...recordingsRef.current, [i]: recorder.uri };
         setRecordings((r) => ({ ...r, [i]: recorder.uri! }));
         if (user && durationMs >= SHADOW_MIN_DURATION_MS) {
-          api<{ dayStreak: number; studiedToday: boolean }>("/progress/shadow", {
-            method: "POST",
-            body: { source: sourceUrl, idx: i, durationMs, tz: new Date().getTimezoneOffset() },
+          postQueued<{ dayStreak: number; studiedToday: boolean }>(user.id, "/progress/shadow", {
+            source: sourceUrl,
+            idx: i,
+            durationMs,
+            tz: new Date().getTimezoneOffset(),
           })
-            .then((r) => reportDayStreak(user.id, r.dayStreak, r.studiedToday))
+            .then((r) => r && reportDayStreak(user.id, r.dayStreak, r.studiedToday))
             .catch(() => {});
         }
       }
@@ -978,15 +986,19 @@ export default function Player({
   const roundDone = dictation && dictPick.length > 0 && dictPick.every((k) => dictDone[k]);
 
   // ---- Tiến độ học ----
+  const keepRef = useRef(downloaded);
+  useEffect(() => {
+    keepRef.current = downloaded;
+  }, [downloaded]);
   const [resumed, setResumed] = useState<number | null>(null);
   const progressLoaded = useRef(false);
-  const pendingSave = useRef<{ user: number; seq: number; body: { source: string } & Record<string, unknown> } | null>(null);
+  const pendingSave = useRef<{ user: number; seq: number; body: ProgressBody } | null>(null);
 
   useEffect(() => {
     progressLoaded.current = false;
     if (!user || !segments.length) return;
     let alive = true;
-    api<{ progress: Progress | null; dictationBlockers?: DictationBlocker[] }>(`/progress?source=${encodeURIComponent(sourceUrl)}`)
+    loadProgress(user.id, sourceUrl, keepRef.current)
       .then((res) => {
         if (!alive) return;
         if (Array.isArray(res.dictationBlockers)) setServerDictationBlockers(user.id, res.dictationBlockers);
@@ -1047,13 +1059,16 @@ export default function Player({
     streakBrokenLocally.current = false;
     if (!earnPoints || !user) return;
     let alive = true;
-    api<Points & { idx?: number[]; open?: Record<number, number>; openWords?: Record<number, number>; hinted?: Record<number, number>; streak?: number }>(
-      `/points?source=${encodeURIComponent(sourceUrl)}&tz=${new Date().getTimezoneOffset()}`,
+    loadPoints<Partial<Points> & { idx?: number[]; open?: Record<number, number>; openWords?: Record<number, number>; hinted?: Record<number, number>; streak?: number }>(
+      user.id,
+      sourceUrl,
+      keepRef.current,
     )
-      .then((r) => {
+      .then((res) => {
+        const r: Partial<Points> & Partial<PointsSnapshot> & { open?: Record<number, number>; streak?: number } = res; // không có mạng → chỉ có Exp từng câu
         if (!alive || !r.idx) return;
         pointsLoaded.current = true;
-        if (pendingPointsOps.current === 0) setPointsTotal(user.id, r.total);
+        if (pendingPointsOps.current === 0 && r.total !== undefined) setPointsTotal(user.id, r.total);
         if (r.dayStreak !== undefined) syncDayStreak(user.id, r.dayStreak, !!r.studiedToday);
         const openMap = r.openWords ?? r.open;
         awardedWords.current = { ...openMap, ...awardedWords.current };
@@ -1082,6 +1097,21 @@ export default function Player({
       alive = false;
     };
   }, [earnPoints, user, sourceUrl]);
+
+  // Bài đã tải: giữ Exp từng câu trên máy để mở lại lúc không có mạng
+  const keepPoints = () => {
+    if (!downloaded || !user || !earnPoints || !pointsLoaded.current) return;
+    rememberPoints(user.id, sourceUrl, {
+      idx: [...pointIdx],
+      openWords: Object.fromEntries(Object.entries(awardedWords.current).filter(([k, n]) => n > 0 && !pointIdx.has(Number(k)))),
+      hinted: { ...hintedWords.current },
+    });
+  };
+  const keepPointsRef = useRef(keepPoints);
+  useEffect(() => {
+    keepPointsRef.current = keepPoints;
+  });
+  useEffect(() => keepPointsRef.current(), [pointIdx, openPointIdx, downloaded]);
 
   const dictEarn = (i: number, correct: number, total: number, input: string, revealedArr: number[]) => {
     if (pointIdx.has(i)) return 0;
@@ -1112,21 +1142,20 @@ export default function Player({
     addPoints(user.id, gain);
     setPointsGain(gain);
     setPointsEarned((n) => n + 1);
+    const sent = postQueued<Points & { streak?: number; gain?: number }>(user.id, "/points", {
+      source: sourceUrl,
+      idx: i,
+      input,
+      revealed: revealedArr,
+      level: dictLevel,
+      ...(dictLevel === "cloze" ? { clozeV: 2 } : {}),
+      ...(sendStreak !== undefined ? { streak: sendStreak } : {}),
+      tz: new Date().getTimezoneOffset(),
+    });
     enqueuePoints(() =>
-      api<Points & { streak?: number; gain?: number }>("/points", {
-        method: "POST",
-        body: {
-          source: sourceUrl,
-          idx: i,
-          input,
-          revealed: revealedArr,
-          level: dictLevel,
-          ...(dictLevel === "cloze" ? { clozeV: 2 } : {}),
-          ...(sendStreak !== undefined ? { streak: sendStreak } : {}),
-          tz: new Date().getTimezoneOffset(),
-        },
-      })
+      sent
         .then((r) => {
+          if (!r) return; // chưa có mạng: Exp đã ghi trên máy, tự gửi sau
           if (typeof r.gain === "number" && r.gain !== gain) {
             const diff = r.gain - gain;
             setEarned((e) => ({ ...e, [i]: Math.max((e[i] ?? 0) + diff, 0) }));
@@ -1162,10 +1191,12 @@ export default function Player({
     setDictStreak(0);
     if (!user || !earnPoints) return;
     hintedWords.current[i] = (hintedWords.current[i] ?? 0) + n; // các từ đã xem không được Exp nữa (không trừ điểm)
+    keepPoints();
+    const sent = postQueued<Points>(user.id, "/points", { source: sourceUrl, idx: i, hints: n, tz: new Date().getTimezoneOffset() });
     enqueuePoints(() =>
-      api<Points>("/points", { method: "POST", body: { source: sourceUrl, idx: i, hints: n, tz: new Date().getTimezoneOffset() } })
+      sent
         .then((r) => {
-          if (pendingPointsOps.current === 1) setPointsTotal(user.id, r.total);
+          if (r && pendingPointsOps.current === 1) setPointsTotal(user.id, r.total);
         })
         .catch(() => {
           hintedWords.current[i] = Math.max(0, (hintedWords.current[i] ?? n) - n);
@@ -1177,8 +1208,9 @@ export default function Player({
     const b = pendingSave.current;
     pendingSave.current = null;
     if (b)
-      api<{ progress: Progress | null; dictationBlockers?: DictationBlocker[] }>("/progress", { method: "PUT", body: b.body })
+      saveProgress(b.user, b.body)
         .then((r) => {
+          if (!r) return; // chưa có mạng: đã ghi trên máy, tự gửi sau
           progressSaved(b.user, b.body.source, b.seq, r.progress?.updatedAt ?? 0);
           if (Array.isArray(r.dictationBlockers)) setServerDictationBlockers(b.user, r.dictationBlockers);
         })
@@ -1353,11 +1385,9 @@ export default function Player({
     const finished = dictation ? dictTotal > 0 && doneN >= dictTotal : new Set(seen).add(idx).size >= segments.length;
     if (user) {
       const seq = noteProgress(user.id, sourceUrl, null);
-      api<{ at?: number; dictationBlockers?: DictationBlocker[] }>(
-        `/progress?source=${encodeURIComponent(sourceUrl)}${finished ? "&done=1" : ""}`,
-        { method: "DELETE" },
-      )
+      resetProgress(user.id, sourceUrl, finished)
         .then((r) => {
+          if (!r) return; // chưa có mạng: tự báo server sau
           progressSaved(user.id, sourceUrl, seq, r.at ?? 0);
           if (Array.isArray(r.dictationBlockers)) setServerDictationBlockers(user.id, r.dictationBlockers);
         })

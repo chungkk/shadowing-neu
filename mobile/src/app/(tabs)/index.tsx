@@ -22,6 +22,7 @@ import {
   type GuestDictSession,
 } from "@shared/lesson-lock";
 import { BrandBar } from "@/components/Brand";
+import { DownloadButton } from "@/components/DownloadButton";
 import { Hero } from "@/components/Hero";
 import { Mascot } from "@/components/Mascot";
 import { DISPLAY, Text } from "@/components/Text";
@@ -40,7 +41,9 @@ import { setDueCount, useDueCount } from "@/lib/due";
 import { haptic } from "@/lib/haptics";
 import { useI18n, type TFn } from "@/lib/i18n";
 import { useLayout } from "@/lib/layout";
+import { fmtSize, useOfflineLessons } from "@/lib/offline";
 import { usePoints } from "@/lib/points";
+import { flushStudy, localSummaries } from "@/lib/study-sync";
 import {
   computeBlockersFromProgress,
   mergeProgress,
@@ -328,6 +331,9 @@ function LessonRow({
         )}
         <ProgressBar p={p} dt={dictTotalOf(l)} />
         <AccessBadge l={l} size={18} inset={4} />
+        <View style={{ position: "absolute", right: 4, top: 4 }}>
+          <DownloadButton lesson={l} card />
+        </View>
       </View>
       <View style={{ flex: 1, gap: 5 }}>
         <Text style={{ color: C.text, fontWeight: "700", fontSize: 15, lineHeight: 20 }} numberOfLines={2}>
@@ -491,6 +497,9 @@ function LessonCard({
         )}
         <ProgressBar p={p} dt={dictTotalOf(l)} />
         <AccessBadge l={l} size={30} />
+        <View style={{ position: "absolute", right: 6, top: 6 }}>
+          <DownloadButton lesson={l} card />
+        </View>
         {!l.published && l.ownerId == null && (
           <View style={{ position: "absolute", bottom: 8, left: 8, backgroundColor: C.gold, borderRadius: 6, paddingHorizontal: 6 }}>
             <Text style={{ color: "#09090b", fontWeight: "800", fontSize: 12 }}>{t("lessons.draft")}</Text>
@@ -680,6 +689,7 @@ export default function LessonsScreen() {
       }
       setServer((s) => (pRes ? { user: me, list: pRes.progress } : s.user === me ? s : { user: me, list: [] }));
       loaded.current = { user: me, version, at: Date.now() };
+      void flushStudy(); // vừa có mạng → gửi nốt phần học lúc mất mạng
     } catch (e) {
       if (seq === loadSeq.current) setError((e as Error).message);
     }
@@ -691,6 +701,12 @@ export default function LessonsScreen() {
     [server, me, local],
   );
   const progressOf = useMemo(() => new Map(progress.map((p) => [p.source, p])), [progress]);
+  const offline = useOfflineLessons(me);
+  // Mở app lúc không có mạng: chưa có danh sách tiến độ từ server → lấy bản giữ trên máy
+  const offlineProgressOf = useMemo(
+    () => new Map([...(me === null || server.user === me ? [] : localSummaries(me)), ...progress].map((p) => [p.source, p])),
+    [me, server, progress],
+  );
   const lessonById = useMemo(
     () => new Map([...(lessons ?? []), ...myOwnLessons].map((l) => [String(l.id), l])),
     [lessons, myOwnLessons],
@@ -918,6 +934,20 @@ export default function LessonsScreen() {
       {/* Bài học riêng của bạn */}
       {myOwnLessons.length > 0 && (
         <Shelf title={t("lessons.ownHeading")} lessons={myOwnLessons} cardWidth={shelfCard} pad={PAD} progressOf={progressOf} />
+      )}
+
+      {/* Bài đã tải về máy — mở được khi không có mạng */}
+      {offline.lessons.length > 0 && (
+        <Shelf
+          title={t("offline.heading", { size: fmtSize(offline.size) })}
+          lessons={offline.lessons}
+          cardWidth={shelfCard}
+          pad={PAD}
+          progressOf={offlineProgressOf}
+          blockers={activeBlockers}
+          blockerMap={blockerMap}
+          guestMap={me === null ? guestMap : undefined}
+        />
       )}
 
       {/* Bộ lọc thư viện: 1 hàng cuộn ngang — Tất cả · Video · Podcast | A1 · A2 · B1 · B2 · Nhóm theo kênh */}

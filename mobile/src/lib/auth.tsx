@@ -1,6 +1,7 @@
 import { Directory, File, Paths } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AppState } from "react-native";
 import { api, ApiError, API_URL, setApiToken, type User } from "./api";
 import { clearMobileGuestDictation } from "./progress";
 import { currentLang, isLang, useI18n, type Lang } from "./i18n";
@@ -8,6 +9,8 @@ import { clearUserReminderPrefs } from "./reminderPrefs";
 import { clearDailyReminder, syncDailyReminder } from "./reminders";
 import { signOutGoogle } from "./social";
 import { clearQuizOnLogout, syncQuiz } from "./quiz/store";
+import { purgeOffline } from "./offline";
+import { persistStudy, purgeStudy, setStudyUser } from "./study-sync";
 
 /** Dọn thư mục ghi âm cũ từng lưu ở Documents/ExpoAudio (tránh chiếm iCloud Backup) */
 function purgeLegacyRecordings() {
@@ -20,6 +23,10 @@ function purgeLegacyRecordings() {
 /** Xoá toàn bộ dữ liệu học tập, nhắc học và bản thu tạm trên máy khi xoá tài khoản (Guideline 5.1.1(v)) */
 export async function purgeAccountLocalData(uid: number | null) {
   clearMobileGuestDictation();
+  if (uid !== null) {
+    purgeOffline(uid);
+    purgeStudy(uid);
+  }
   purgeLegacyRecordings();
   // Tiến độ Ngữ pháp từ các bản cũ (tính năng đã bỏ)
   try {
@@ -146,6 +153,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy lúc mở app
   }, []);
+
+  // Tiến độ / Exp làm lúc mất mạng: gửi nốt khi mở app, đăng nhập, hoặc quay lại app
+  const uid = user?.id ?? null;
+  useEffect(() => {
+    setStudyUser(uid);
+    const sub = AppState.addEventListener("change", (s) => (s === "active" ? setStudyUser(uid) : persistStudy()));
+    return () => sub.remove();
+  }, [uid]);
 
   const value = useMemo<Auth>(
     () => ({

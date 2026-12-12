@@ -5,6 +5,7 @@ import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, Share, View 
 import { FREE_PICKS } from "@shared/lesson-lock";
 import { Text } from "@/components/Text";
 import { Image } from "expo-image";
+import { DownloadButton } from "@/components/DownloadButton";
 import { LessonSheet } from "@/components/LessonSheet";
 import Player from "@/components/Player";
 import { ExpIcon } from "@/components/Points";
@@ -14,6 +15,7 @@ import { useAuth } from "@/lib/auth";
 import { confirmDestructive, showError } from "@/lib/dialogs";
 import { useI18n } from "@/lib/i18n";
 import { FORM_MAX } from "@/lib/layout";
+import { readOffline, refreshOffline, useOffline } from "@/lib/offline";
 import { C } from "@/lib/theme";
 
 type Locked = { lesson: LessonSummary; lock: LockInfo };
@@ -105,7 +107,11 @@ export default function LessonScreen() {
   const { id, mode } = useLocalSearchParams<{ id: string; mode?: string }>();
   const { user } = useAuth();
   const { t } = useI18n();
-  const [lesson, setLesson] = useState<Lesson | null>(null);
+  const me = user?.id ?? null;
+  // Bài đã tải về máy → mở ngay bản trên máy, không chờ mạng
+  const [offline, setOffline] = useState(() => readOffline(Number(id), me));
+  const [lesson, setLesson] = useState<Lesson | null>(offline?.lesson ?? null);
+  const downloaded = useOffline(Number(id), me) === true;
   const [locked, setLocked] = useState<Locked | null>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
@@ -115,7 +121,9 @@ export default function LessonScreen() {
   const [curScopeKey, setCurScopeKey] = useState(scopeKey);
   if (curScopeKey !== scopeKey) {
     setCurScopeKey(scopeKey);
-    setLesson(null);
+    const off = readOffline(Number(id), me);
+    setOffline(off);
+    setLesson(off?.lesson ?? null);
     setLocked(null);
     setError("");
     setEditing(false);
@@ -130,10 +138,12 @@ export default function LessonScreen() {
         if (seq !== reqSeqRef.current) return;
         setLocked(null);
         setError("");
-        setLesson(r.lesson);
+        // Đang học bản trên máy → chỉ cập nhật file cho lần mở sau, không thay bài giữa chừng
+        if (offline) refreshOffline(r.lesson, me);
+        else setLesson(r.lesson);
       },
       (e: Error) => {
-        if (seq !== reqSeqRef.current) return;
+        if (seq !== reqSeqRef.current || offline) return;
         setLesson(null);
         if (e instanceof ApiError && e.data.locked) {
           setLocked(e.data as unknown as Locked);
@@ -144,7 +154,7 @@ export default function LessonScreen() {
         }
       },
     );
-  }, [id]);
+  }, [id, me, offline]);
 
   useEffect(() => {
     void load();
@@ -216,6 +226,8 @@ export default function LessonScreen() {
         videoId={lesson.videoId}
         podcast={lesson.audioUrl ? { audioUrl: lesson.audioUrl, coverUrl: lesson.coverUrl ?? null, channel: lesson.channel ?? null } : null}
         segments={lesson.segments}
+        downloaded={downloaded}
+        offlineText={offline}
         sourceUrl={`/lesson/${lesson.id}`}
         allowDictation={lesson.dictation}
         earnPoints={!isOwn}
@@ -230,8 +242,9 @@ export default function LessonScreen() {
           ) : undefined
         }
         headerRight={
-          !isOwn || user?.role === "admin" ? (
+          !isOwn || lesson.audioUrl || user?.role === "admin" ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <DownloadButton lesson={lesson} />
               {!isOwn && (
                 <Pressable onPress={shareLesson} hitSlop={8}>
                   <SymbolView name="square.and.arrow.up" size={20} tintColor={C.link} weight="semibold" />
