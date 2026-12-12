@@ -51,7 +51,6 @@ export type DictDraft = { input: string; revealed: number[] };
 export function DictationPanel({
   text,
   level,
-  onReplay,
   onTogglePlay,
   onNext,
   onRetry,
@@ -70,7 +69,6 @@ export function DictationPanel({
 }: {
   text: string;
   level: DictationLevel;
-  onReplay: () => void;
   onTogglePlay: () => void; // phím cách khi đang gõ: phát / dừng video
   onNext: () => void;
   onRetry?: () => void;
@@ -341,6 +339,7 @@ export function DictationPanel({
           {streak >= 2 && (
             <View
               style={{
+                marginLeft: "auto",
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 2,
@@ -358,9 +357,6 @@ export function DictationPanel({
               {onHint && comboPoints(streak) > 1 && <ExpIcon size={14} />}
             </View>
           )}
-          <Pressable onPress={onReplay} hitSlop={6} style={{ marginLeft: "auto" }}>
-            <Text style={{ color: C.link, fontWeight: "800", fontSize: 12 }}>{t("dict.replay")}</Text>
-          </Pressable>
         </View>
 
         {/* Tiến độ câu: thanh phẳng màu "đúng" như .progress của web */}

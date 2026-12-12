@@ -242,7 +242,6 @@ const vi = {
 
   // Chính tả
   "dict.typeWhat": "GÕ NHỮNG GÌ BẠN NGHE",
-  "dict.replay": "↻ Nghe lại",
   "dict.umlautTip": "ae/oe/ue/ss cũng được",
   "dict.hiddenWord": "Từ ẩn — chạm để gõ vào ô này",
   "dict.revealWord": "Xem từ này",
@@ -959,7 +958,6 @@ const de: Dict = {
   "word.loginBody": "Melde dich an oder registriere dich kostenlos, um die Bedeutung im Satz zu sehen und Vokabeln zu speichern.",
 
   "dict.typeWhat": "SCHREIB, WAS DU HÖRST",
-  "dict.replay": "↻ Nochmal hören",
   "dict.umlautTip": "ae/oe/ue/ss geht auch",
   "dict.hiddenWord": "Verdecktes Wort — zum Eingeben tippen",
   "dict.revealWord": "Wort aufdecken",

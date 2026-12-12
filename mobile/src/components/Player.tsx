@@ -79,6 +79,8 @@ import { WordSheet } from "./WordSheet";
 import { Button, Label, LevelBadge, Segmented } from "./ui";
 
 const RATES = [0.5, 0.75, 0.85, 1, 1.25] as const;
+/** Sau khi bấm phát, bỏ qua tin "paused" đến trễ trong khoảng này */
+const START_GRACE_MS = 1500;
 const SETTINGS_KEY = "player-settings";
 /** Các bài người học đã bấm "Bỏ qua" để vào Shadowing khi chưa chép xong Chính tả */
 const SHADOW_SKIP_KEY = "shadow-skip";
@@ -424,6 +426,12 @@ export default function Player({
   const listRef = useRef<FlatList<Segment>>(null);
   const stopAt = useRef<number | null>(null);
   const armAtRef = useRef(0);
+  const armDelay = useRef(0);
+  // Vừa bấm phát: tới mốc này mà trình phát báo "paused" thì là tin trễ (lần dừng trước / tua lúc đang dừng) → không tắt lệnh phát
+  const startingUntil = useRef(0);
+  const mediaPaused = useRef(false);
+  const startTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(startTimer.current), []);
 
   const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, directory: "cache" });
   const recState = useAudioRecorderState(recorder);
@@ -534,6 +542,28 @@ export default function Player({
   );
 
   const stopsAtEnd = autoStop || dictation;
+  const startPlaying = useCallback(() => {
+    playingRef.current = true;
+    mediaPaused.current = false;
+    startingUntil.current = Date.now() + START_GRACE_MS;
+    clearTimeout(startTimer.current);
+    // Hết thời gian chờ mà vẫn đang dừng thật → trả nút về ▶
+    startTimer.current = setTimeout(() => {
+      if (mediaPaused.current) setPlaying(false);
+    }, START_GRACE_MS);
+    setPlaying(true);
+  }, []);
+  const onMediaPlaying = () => {
+    mediaPaused.current = false;
+    startingUntil.current = 0;
+    armAtRef.current = Math.min(armAtRef.current, Date.now() + armDelay.current);
+    setPlaying(true);
+  };
+  const onMediaPaused = () => {
+    mediaPaused.current = true;
+    if (playingRef.current && Date.now() < startingUntil.current) return;
+    setPlaying(false);
+  };
   const playSegment = useCallback(
     (i: number, stop = stopsAtEnd) => {
       const s = segments[i];
@@ -543,13 +573,14 @@ export default function Player({
       setIdx(i);
       markSeen(i);
       const durMs = Math.max(0, ((s.end - s.start) / Math.max(0.5, live.current.rate)) * 1000);
-      armAtRef.current = Date.now() + Math.min(900, Math.max(200, durMs * 0.45));
+      armDelay.current = Math.min(900, Math.max(200, durMs * 0.45));
+      // Đang dừng: chờ trình phát chạy thật rồi mới xét hết câu — trước đó giờ đọc được còn là mốc cũ ở cuối câu
+      armAtRef.current = Date.now() + (playingRef.current ? armDelay.current : 4000);
       ytRef.current?.seekTo(s.start, true);
       stopAt.current = stop ? s.end : null;
-      playingRef.current = true;
-      setPlaying(true);
+      startPlaying();
     },
-    [segments, stopsAtEnd, markSeen, checkLeaveDraft],
+    [segments, stopsAtEnd, markSeen, checkLeaveDraft, startPlaying],
   );
 
   const pause = useCallback(() => {
@@ -560,8 +591,7 @@ export default function Player({
     if (playing) pause();
     else if (stopAt.current !== null || !stopsAtEnd) {
       markSeen(idx);
-      playingRef.current = true;
-      setPlaying(true);
+      startPlaying();
     } else playSegment(idx);
   };
 
@@ -1899,7 +1929,6 @@ export default function Player({
               autoFocus={kbOpen}
               text={current.text}
               level={dictLevel}
-              onReplay={() => playSegment(idx)}
               onTogglePlay={togglePlay}
               onNext={() => dictNextIdx !== undefined && playSegment(dictNextIdx)}
               onRetry={() => {
@@ -1966,8 +1995,8 @@ export default function Player({
           showError(msg || t("player.ytGeneric", { code: "audio" }));
         }}
         onChangeState={(s) => {
-          if (s === "playing") setPlaying(true);
-          else if (s === "paused") setPlaying(false);
+          if (s === "playing") onMediaPlaying();
+          else if (s === "paused") onMediaPaused();
           else onSegmentEnd();
         }}
       />
@@ -1995,9 +2024,9 @@ export default function Player({
         onChangeState={(s: PLAYER_STATES) => {
           if (s === PLAYER_STATES.PLAYING) {
             setYtErrState(null); // phát lại được → bỏ lớp báo lỗi
-            setPlaying(true);
+            onMediaPlaying();
           }
-          else if (s === PLAYER_STATES.PAUSED) setPlaying(false);
+          else if (s === PLAYER_STATES.PAUSED) onMediaPaused();
           else if (s === PLAYER_STATES.ENDED) onSegmentEnd();
         }}
       />
