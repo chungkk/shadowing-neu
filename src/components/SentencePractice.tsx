@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronUp, ExternalLink, Lightbulb, PenLine, Sparkles, Volume2 } from "lucide-react";
 import type { SentenceWriting, StarredSentence } from "@/lib/db";
@@ -74,7 +74,7 @@ function ResultCard({ text, result }: { text: string; result: WritingResult }) {
 }
 
 /** 1 câu ⭐: mở ra → mẫu câu + ô tự đặt câu + kết quả + lịch sử */
-function StarCard({ star, initial, autoOpen }: { star: StarredSentence; initial: SentenceWriting[]; autoOpen?: boolean }) {
+function StarCard({ star, initial }: { star: StarredSentence; initial: SentenceWriting[] }) {
   const [open, setOpen] = useState(false);
   const [pattern, setPattern] = useState<SentencePattern | null>(null);
   const [writings, setWritings] = useState(initial);
@@ -122,20 +122,10 @@ function StarCard({ star, initial, autoOpen }: { star: StarredSentence; initial:
     }
   };
 
-  // Mở từ nút "Đặt câu" ở màn Shadowing (?star=id) → mở sẵn + cuộn tới câu này
-  const ref = useRef<HTMLLIElement>(null);
-  const opened = useRef(false);
-  useEffect(() => {
-    if (!autoOpen || opened.current) return;
-    opened.current = true;
-    ref.current?.scrollIntoView({ block: "center" });
-    void toggle();
-  });
-
   const history = latest ? writings.slice(1) : writings; // câu vừa chấm đã hiện ở trên
 
   return (
-    <li ref={ref} className="card flex flex-col gap-3 p-4">
+    <li className="card flex flex-col gap-3 p-4">
       <div className="flex items-start gap-2">
         <p lang="de" className="min-w-0 flex-1 font-medium text-foreground">
           {star.text}
@@ -234,7 +224,7 @@ function StarCard({ star, initial, autoOpen }: { star: StarredSentence; initial:
   );
 }
 
-export default function SentencePractice({ stars, writings, openId }: { stars: StarredSentence[]; writings: SentenceWriting[]; openId?: number }) {
+export default function SentencePractice({ stars, writings }: { stars: StarredSentence[]; writings: SentenceWriting[] }) {
   if (!stars.length) {
     return (
       <div className="card flex flex-col items-start gap-3 p-5 text-sm text-muted">
@@ -248,7 +238,7 @@ export default function SentencePractice({ stars, writings, openId }: { stars: S
   return (
     <ul className="flex flex-col gap-3">
       {[...stars].reverse().map((s) => (
-        <StarCard key={s.id} star={s} initial={writings.filter((w) => w.starId === s.id)} autoOpen={s.id === openId} />
+        <StarCard key={s.id} star={s} initial={writings.filter((w) => w.starId === s.id)} />
       ))}
     </ul>
   );
