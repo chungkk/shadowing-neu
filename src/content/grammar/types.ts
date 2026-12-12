@@ -92,6 +92,15 @@ export type GrammarQuizItem = {
   explanation: string;
 };
 
+/** Bài tập của một bài: chọn đáp án · điền từ (đúng 1 chỗ ___) · sắp xếp câu (question = nghĩa tiếng Việt) */
+export type GrammarExercise =
+  | ({ type: "choice" } & GrammarQuizItem)
+  | { type: "fill"; question: string; answers: string[]; explanation: string }
+  | { type: "order"; question: string; words: string[]; end: "." | "?" | "!"; alts: string[][]; explanation: string };
+
+/** Lỗi người Việt hay mắc */
+export type GrammarMistake = { wrong: string; right: string; why: string };
+
 export type GrammarLesson = {
   slug: string;
   categoryId: GrammarCategoryId;

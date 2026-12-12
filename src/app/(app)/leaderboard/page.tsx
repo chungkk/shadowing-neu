@@ -115,7 +115,7 @@ export default function LeaderboardPage() {
         icon={Trophy}
         compact
         title="Bảng xếp hạng"
-        sub="Xếp theo tổng Exp từ luyện chép chính tả: đúng 1 từ +1, chuỗi đúng liên tiếp thưởng tới +4/từ, từ bấm xem không được Exp."
+        sub="Xếp theo tổng Exp. Chép chính tả: đúng 1 từ +1, chuỗi đúng liên tiếp thưởng tới +4/từ, từ bấm xem không được Exp. Ngữ pháp: đạt 80% bài tập được +2 mỗi câu đúng, mỗi bài một lần."
       />
       <Suspense fallback={<LeaderboardSkeleton />}>
         <Board />

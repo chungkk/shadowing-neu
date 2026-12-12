@@ -189,7 +189,7 @@ export const SATZBAU_LESSONS: GrammarLesson[] = [
           {
             type: "list",
             items: [
-              "**Nein:** CHỈ dùng để trả lời „Không“ cho câu hỏi (*Willst du ein Eis? — **Nein!**).",
+              "**Nein:** CHỈ dùng để trả lời „Không“ cho câu hỏi (*Willst du ein Eis? — **Nein!***).",
               "**Kein:** CHỈ phủ định **Danh từ không có mạo từ** hoặc **Danh từ có mạo từ không xác định (ein/eine)** (*Ich habe **keinen** Durst. Das ist **kein** Hund.*).",
               "**Nicht:** Phủ định **TẤT CẢ những thứ còn lại** — động từ, tính từ, trạng từ, đại từ, tên riêng, cụm giới từ, danh từ có *der/die/das* hoặc *mein/dein*, và cả câu!",
             ],

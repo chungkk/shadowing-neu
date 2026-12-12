@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -14,7 +14,11 @@ import {
   ChristmasStarIcon as Sparkles,
 } from "@/components/FestiveIcons";
 import LevelBadge from "@/components/LevelBadge";
+import { LoginLink } from "@/components/auth/LoginDialog";
+import GrammarRoadmap from "@/components/grammar/GrammarRoadmap";
 import { CaseLegend } from "@/components/grammar/GrammarText";
+import { nextInRoadmap, ROADMAP_ORDER } from "@/content/grammar/roadmap";
+import { useLocalStorage } from "@/hooks/useLocalStorage";
 import {
   GRAMMAR_LEVELS,
   type GrammarCategory,
@@ -36,6 +40,13 @@ function normalizeVi(str: string): string {
     .replace(/ß/g, "ss");
 }
 
+type View = "chapters" | "roadmap";
+
+const subscribeHash = (cb: () => void) => {
+  window.addEventListener("hashchange", cb);
+  return () => window.removeEventListener("hashchange", cb);
+};
+
 type StatusFilter = "all" | "todo" | "done";
 
 export default function GrammarCatalog({
@@ -45,7 +56,16 @@ export default function GrammarCatalog({
   categories: GrammarCategory[];
   lessons: GrammarLessonSummary[];
 }) {
-  const { doneSlugs, isDone } = useGrammarDone();
+  const { signedIn, doneSlugs, best, isDone } = useGrammarDone();
+  // Cách xem: lần bấm gần nhất → link có neo (#lo-trinh, #chuong-…) → lựa chọn đã lưu
+  const [savedView, saveView] = useLocalStorage<View>("grammar-view", "chapters");
+  const [pickedView, setPickedView] = useState<View | null>(null);
+  const hash = useSyncExternalStore(subscribeHash, () => window.location.hash, () => "");
+  const view = pickedView ?? (hash === "#lo-trinh" ? "roadmap" : hash.startsWith("#chuong-") ? "chapters" : savedView);
+  const pickView = (v: View) => {
+    setPickedView(v);
+    saveView(v);
+  };
   const [query, setQuery] = useState("");
   const [level, setLevel] = useState<GrammarLevel | "ALL">("ALL");
   const [status, setStatus] = useState<StatusFilter>("all");
@@ -95,10 +115,8 @@ export default function GrammarCatalog({
 
   const hasActiveFilter = query.trim().length > 0 || level !== "ALL" || status !== "all";
 
-  const nextRecommended = useMemo(
-    () => lessons.find((l) => !doneSet.has(l.slug)) ?? lessons[0],
-    [lessons, doneSet],
-  );
+  const nextSlug = nextInRoadmap(doneSet);
+  const nextRecommended = lessons.find((l) => l.slug === (nextSlug ?? ROADMAP_ORDER[0]));
 
   return (
     <div className="flex flex-col gap-7">
@@ -118,7 +136,23 @@ export default function GrammarCatalog({
             <div className="progress-bar" style={{ width: `${pct}%` }} />
           </div>
           <p className="text-xs text-muted">
-            Tiến độ được lưu ngay trên thiết bị của bạn — học từng chương theo lộ trình A1 → B2 hoặc tra cứu nhanh bất kỳ chủ điểm nào.
+            {signedIn ? (
+              "Tiến độ được lưu vào tài khoản. Đạt 80% bài tập của một bài thì bài đó tự tính là xong."
+            ) : (
+              <>
+                Đạt 80% bài tập của một bài thì bài đó tự tính là xong.
+                {signedIn === false && (
+                  <>
+                    {" "}
+                    Tiến độ đang lưu trên máy này,{" "}
+                    <LoginLink href="/login?next=/ngu-phap" className="font-semibold text-accent-text underline underline-offset-2">
+                      đăng nhập
+                    </LoginLink>{" "}
+                    để giữ trên mọi máy và nhận Exp.
+                  </>
+                )}
+              </>
+            )}
           </p>
         </div>
 
@@ -130,12 +164,25 @@ export default function GrammarCatalog({
           >
             <Sparkles className="size-4" aria-hidden />
             <span className="truncate max-w-[22ch]">
-              {completedCount === 0 ? "Bắt đầu bài 1" : `Học tiếp: ${nextRecommended.code}`}
+              {completedCount === 0 ? "Bắt đầu bài 1" : nextSlug ? `Học tiếp: ${nextRecommended.title}` : "Ôn lại từ bài 1"}
             </span>
             <ArrowRight className="size-4" aria-hidden />
           </ButtonLink>
         )}
       </section>
+
+      <div role="group" aria-label="Cách xem danh sách bài" className="tabs self-start">
+        {(
+          [
+            ["roadmap", "Lộ trình A1 → B2"],
+            ["chapters", `${categories.length} chương`],
+          ] as const
+        ).map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={view === id} onClick={() => pickView(id)} className={`tab min-h-11 ${view === id ? "tab-on" : ""}`}>
+            {label}
+          </button>
+        ))}
+      </div>
 
       {/* Bộ lọc tìm kiếm + Trình độ + Trạng thái */}
       <section className="flex flex-col gap-3.5" aria-label="Tìm kiếm và lọc bài ngữ pháp">
@@ -197,7 +244,7 @@ export default function GrammarCatalog({
         </div>
 
         {/* Nhảy nhanh đến từng chương */}
-        {!hasActiveFilter && (
+        {view === "chapters" && !hasActiveFilter && (
           <nav aria-label="Nhảy nhanh tới từng chương" className="flex flex-wrap gap-1.5">
             {categories.map((cat) => (
               <a
@@ -212,10 +259,10 @@ export default function GrammarCatalog({
           </nav>
         )}
 
-        <CaseLegend />
+        {view === "chapters" && <CaseLegend />}
       </section>
 
-      {/* Danh sách 9 chương */}
+      {/* Lộ trình hoặc danh sách 9 chương */}
       {grouped.length === 0 ? (
         <div className="card flex flex-col items-center gap-3 p-10 text-center">
           <p className="text-base font-semibold text-foreground">
@@ -237,6 +284,8 @@ export default function GrammarCatalog({
             Đặt lại bộ lọc
           </Button>
         </div>
+      ) : view === "roadmap" ? (
+        <GrammarRoadmap lessons={filteredLessons} doneSet={doneSet} best={best} nextSlug={nextSlug} />
       ) : (
         <div className="flex flex-col gap-9">
           {grouped.map(({ category, items, totalInCat, doneInCat }) => (

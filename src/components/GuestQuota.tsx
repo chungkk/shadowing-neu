@@ -140,7 +140,7 @@ export function GuestWall({
           <li className="flex items-start gap-2.5">
             <Star className="mt-0.5 size-4 shrink-0 text-accent-text" /> Đánh dấu câu khó, ôn lại câu sai
           </li>
-          {/* Exp chỉ có khi chép chính tả bài học (dict_points) — Lái xe / LiD / Kho từ không tặng, không hứa điều chưa có */}
+          {/* Exp chỉ có khi chép chính tả bài học (dict_points) và đạt bài ngữ pháp (grammar_progress) — Lái xe / LiD / Kho từ không tặng, không hứa điều chưa có */}
           {area === "shadow" && (
             <li className="flex items-start gap-2.5">
               <ExpIcon className="mt-0.5 size-4 shrink-0" /> Nhận Exp khi học, leo bảng xếp hạng

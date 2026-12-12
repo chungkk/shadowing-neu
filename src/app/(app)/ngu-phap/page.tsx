@@ -5,6 +5,7 @@ import { ChristmasGrammarIcon as GraduationCap } from "@/components/FestiveIcons
 import PageHeader from "@/components/PageHeader";
 import GrammarCatalog from "@/components/grammar/GrammarCatalog";
 import { ALL_GRAMMAR_SUMMARIES, GRAMMAR_CATEGORIES } from "@/lib/grammar";
+import { grammarSummaries } from "@/lib/grammar-exercises";
 import { pageMeta } from "@/lib/page-meta";
 import { ORGANIZATION_ID, WEBSITE_ID, serializeJsonLd } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
@@ -59,7 +60,7 @@ export default function GrammarIndexPage() {
         icon={GraduationCap}
         mascot
         title="Ngữ pháp tiếng Đức A1–B2"
-        sub="Chắt lọc trọn bộ 9 chủ điểm cốt lõi từ căn bản đến nâng cao bằng tiếng Việt dễ hiểu — đánh màu 4 Cách, có phát âm câu ví dụ tiếng Đức và bài tập kiểm tra nhanh sau mỗi bài."
+        sub="Chắt lọc trọn bộ 9 chủ điểm cốt lõi từ căn bản đến nâng cao bằng tiếng Việt dễ hiểu — đánh màu 4 Cách, có phát âm câu ví dụ tiếng Đức, lỗi người Việt hay mắc và bài tập sau mỗi bài."
         meta={
           <>
             <span className="badge border border-line bg-sidebar font-semibold text-foreground">
@@ -75,7 +76,7 @@ export default function GrammarIndexPage() {
         }
       />
 
-      <GrammarCatalog categories={GRAMMAR_CATEGORIES} lessons={ALL_GRAMMAR_SUMMARIES} />
+      <GrammarCatalog categories={GRAMMAR_CATEGORIES} lessons={grammarSummaries()} />
 
       {/* Hướng dẫn cách học ngữ pháp hiệu quả & liên kết sang 2 trụ tiếng Đức còn lại */}
       <section aria-labelledby="grammar-guide-title" className="card flex flex-col gap-5 p-5 sm:p-6">
@@ -100,7 +101,7 @@ export default function GrammarIndexPage() {
             <span className="font-mono text-xs font-bold text-accent-text">02 · Nghe câu mẫu &amp; làm bài ngay</span>
             <h3 className="text-sm font-bold text-foreground">Biến quy tắc thành phản xạ miệng</h3>
             <p className="text-xs leading-relaxed text-muted sm:text-sm">
-              Bấm nút loa nghe phát âm từng câu ví dụ (bình thường hoặc chậm) rồi đọc to theo. Sau đó làm ngay bộ câu trắc nghiệm ở cuối bài để chốt những bẫy hay nhầm.
+              Bấm nút loa nghe phát âm từng câu ví dụ (bình thường hoặc chậm) rồi đọc to theo. Sau đó làm ngay bài tập ở cuối bài để chốt những bẫy hay nhầm.
             </p>
           </li>
           <li className="surface flex flex-col gap-1.5 p-4">

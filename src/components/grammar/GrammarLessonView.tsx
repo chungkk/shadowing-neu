@@ -8,13 +8,12 @@ import {
   ArrowRight,
   Check,
   CheckCircle2,
-  CircleCheck,
   Info,
   Lightbulb,
   ListChecks,
-  RotateCcw,
   Square,
   Volume2,
+  X,
 } from "lucide-react";
 import { CaseLegend, GrammarText } from "@/components/grammar/GrammarText";
 import {
@@ -23,6 +22,8 @@ import {
   type GrammarCategory,
   type GrammarLesson,
 } from "@/lib/grammar";
+import type { GrammarExercise, GrammarMistake } from "@/content/grammar/types";
+import GrammarExercises from "@/components/grammar/GrammarExercises";
 import { useGrammarDone } from "@/lib/grammar-progress";
 import { speakGerman, stopSpeaking } from "@/lib/speak";
 import { Button } from "@/components/ui/Button";
@@ -355,20 +356,25 @@ function GrammarBlockRenderer({
 
 export default function GrammarLessonView({
   lesson,
+  exercises,
+  mistakes,
+  titles,
   category,
   prev,
   next,
 }: {
   lesson: GrammarLesson;
+  exercises: GrammarExercise[];
+  mistakes: GrammarMistake[];
+  titles: Record<string, string>; // slug → tên bài, để gợi ý bài tiếp theo trong lộ trình
   category: GrammarCategory | undefined;
   prev: GrammarLesson | null;
   next: GrammarLesson | null;
 }) {
-  const { isDone, toggleDone, markDone } = useGrammarDone();
+  const { isDone, toggleDone } = useGrammarDone();
   const done = isDone(lesson.slug);
 
   const [playingKey, setPlayingKey] = useState<string | null>(null);
-  const [answers, setAnswers] = useState<Record<number, number>>({});
 
   useEffect(() => {
     return () => stopSpeaking();
@@ -387,18 +393,6 @@ export default function GrammarLessonView({
         setPlayingKey((cur) => (cur === key ? null : cur));
       },
     });
-  };
-
-  const answeredCount = Object.keys(answers).length;
-  const correctCount = lesson.quiz.reduce(
-    (acc, q, idx) => (answers[idx] === q.answer ? acc + 1 : acc),
-    0,
-  );
-  const quizFinished = lesson.quiz.length > 0 && answeredCount === lesson.quiz.length;
-
-  const selectOption = (qIdx: number, optIdx: number) => {
-    if (answers[qIdx] !== undefined) return;
-    setAnswers((prevAns) => ({ ...prevAns, [qIdx]: optIdx }));
   };
 
   return (
@@ -422,12 +416,20 @@ export default function GrammarLessonView({
                 <span>{sec.heading}</span>
               </a>
             ))}
-            {lesson.quiz.length > 0 && (
+            {mistakes.length > 0 && (
+              <a
+                href="#loi-hay-mac"
+                className="inline-flex items-center gap-1.5 rounded-full border border-line bg-sidebar px-3 py-1.5 text-xs font-medium text-muted hover:border-line-strong hover:text-foreground"
+              >
+                Lỗi hay mắc
+              </a>
+            )}
+            {exercises.length > 0 && (
               <a
                 href="#bai-tap-nhanh"
                 className="inline-flex items-center gap-1.5 rounded-full border border-link/30 bg-link-soft px-3 py-1.5 text-xs font-semibold text-link"
               >
-                Bài tập ({lesson.quiz.length})
+                Bài tập ({exercises.length})
               </a>
             )}
           </nav>
@@ -484,119 +486,38 @@ export default function GrammarLessonView({
           </section>
         )}
 
-        {/* Bài tập nhanh */}
-        {lesson.quiz.length > 0 && (
-          <section id="bai-tap-nhanh" className="scroll-mt-24 flex flex-col gap-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5">
-              <h2 className="text-lg font-bold text-foreground sm:text-xl">
-                Bài tập kiểm tra nhanh
-              </h2>
-              <div className="flex items-center gap-2">
-                {answeredCount > 0 && (
-                  <span className="badge border border-line bg-sidebar font-mono text-xs font-bold text-foreground tabular-nums">
-                    Đúng {correctCount}/{lesson.quiz.length}
-                  </span>
-                )}
-                {answeredCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setAnswers({})}
-                    className="inline-flex items-center gap-1 rounded-lg border border-line bg-card px-2.5 py-1.5 text-xs font-semibold text-muted hover:border-line-strong hover:text-foreground"
-                  >
-                    <RotateCcw className="size-3.5" aria-hidden /> Làm lại
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-4">
-              {lesson.quiz.map((q, qIdx) => {
-                const chosen = answers[qIdx];
-                const isAnswered = chosen !== undefined;
-                const isCorrect = chosen === q.answer;
-
-                return (
-                  <div key={qIdx} className="card flex flex-col gap-3 p-4 sm:p-5">
-                    <div className="flex items-start gap-2.5">
-                      <span className="mt-0.5 inline-flex size-6 shrink-0 items-center justify-center rounded-md border border-line bg-sidebar font-mono text-xs font-bold text-accent-text">
-                        {qIdx + 1}
+        {mistakes.length > 0 && (
+          <section id="loi-hay-mac" className="scroll-mt-24 flex flex-col gap-4">
+            <h2 className="border-b border-line pb-2.5 text-lg font-bold text-foreground sm:text-xl">Lỗi người Việt hay mắc</h2>
+            <ul className="flex flex-col gap-3">
+              {mistakes.map((item) => (
+                <li key={item.wrong} className="card flex flex-col gap-2 p-4">
+                  <p className="flex items-start gap-2.5 text-sm leading-relaxed text-muted sm:text-[0.9375rem]">
+                    <X className="mt-1 size-4 shrink-0 text-red-400" aria-hidden />
+                    <span>
+                      <span className="sr-only">Sai: </span>
+                      <span lang="de" className="line-through decoration-red-400/70">
+                        {item.wrong}
                       </span>
-                      <p className="text-sm leading-relaxed font-semibold text-foreground sm:text-[0.9375rem]">
-                        <GrammarText text={q.question} />
-                      </p>
-                    </div>
-
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {q.options.map((opt, optIdx) => {
-                        const isSelected = chosen === optIdx;
-                        const isRightOpt = q.answer === optIdx;
-
-                        let style =
-                          "border-line bg-sidebar text-foreground hover:border-line-strong hover:bg-surface";
-                        if (isAnswered) {
-                          if (isRightOpt) {
-                            style = "border-ok/50 bg-ok-soft text-ok-text font-semibold";
-                          } else if (isSelected && !isRightOpt) {
-                            style = "border-red/50 bg-red-soft text-red-400";
-                          } else {
-                            style = "border-line/60 bg-sidebar/50 text-muted opacity-70";
-                          }
-                        }
-
-                        return (
-                          <button
-                            key={optIdx}
-                            type="button"
-                            disabled={isAnswered}
-                            onClick={() => selectOption(qIdx, optIdx)}
-                            className={`flex min-h-[44px] items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs transition-colors sm:text-sm ${style}`}
-                          >
-                            <span>
-                              <GrammarText text={opt} />
-                            </span>
-                            {isAnswered && isRightOpt && (
-                              <CheckCircle2 className="size-4 shrink-0 text-ok-text" aria-hidden />
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {isAnswered && (
-                      <div
-                        className={`rounded-lg border px-3.5 py-2.5 text-xs leading-relaxed sm:text-sm ${
-                          isCorrect
-                            ? "border-ok/30 bg-ok-soft/45 text-foreground"
-                            : "border-gold/35 bg-gold-soft/50 text-foreground"
-                        }`}
-                      >
-                        <strong className={isCorrect ? "text-ok-text" : "text-amber"}>
-                          {isCorrect ? "Chính xác! " : "Giải thích: "}
-                        </strong>
-                        <GrammarText text={q.explanation} />
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            {quizFinished && !done && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent/35 bg-accent-soft/30 p-4">
-                <p className="text-sm font-semibold text-foreground">
-                  Bạn đã làm xong {lesson.quiz.length} câu hỏi (đúng {correctCount}/{lesson.quiz.length})!
-                </p>
-                <Button
-                  type="button"
-                  onClick={() => markDone(lesson.slug)}
-                  variant="primary"
-                >
-                  <CircleCheck className="size-4" aria-hidden /> Đánh dấu đã học xong
-                </Button>
-              </div>
-            )}
+                    </span>
+                  </p>
+                  <p className="flex items-start gap-2.5 text-sm leading-relaxed font-semibold text-foreground sm:text-[0.9375rem]">
+                    <Check className="mt-1 size-4 shrink-0 text-ok-text" aria-hidden />
+                    <span>
+                      <span className="sr-only">Đúng: </span>
+                      <span lang="de">{item.right}</span>
+                    </span>
+                  </p>
+                  <p className="pl-6.5 text-xs leading-relaxed text-muted sm:text-sm">
+                    <GrammarText text={item.why} />
+                  </p>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
+
+        <GrammarExercises key={lesson.slug} slug={lesson.slug} exercises={exercises} titles={titles} />
 
         {/* Thanh đánh dấu hoàn thành & Chuyển bài trước/sau */}
         <footer className="flex flex-col gap-4 border-t border-line pt-6">
@@ -617,7 +538,7 @@ export default function GrammarLessonView({
             </Button>
           </div>
 
-          <nav aria-label="Bài trước và bài tiếp theo" className="grid gap-3 sm:grid-cols-2">
+          <nav aria-label="Bài trước và bài tiếp theo" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {prev ? (
               <Link
                 href={`/ngu-phap/${prev.slug}`}
@@ -700,14 +621,25 @@ export default function GrammarLessonView({
                 </a>
               </li>
             )}
-            {lesson.quiz.length > 0 && (
+            {mistakes.length > 0 && (
+              <li>
+                <a
+                  href="#loi-hay-mac"
+                  className="flex items-start gap-2 rounded-lg px-2 py-1.5 text-muted transition-colors hover:bg-surface hover:text-foreground"
+                >
+                  <span className="font-mono text-xs font-bold text-red-400">✕</span>
+                  <span>Lỗi hay mắc</span>
+                </a>
+              </li>
+            )}
+            {exercises.length > 0 && (
               <li>
                 <a
                   href="#bai-tap-nhanh"
                   className="flex items-start gap-2 rounded-lg px-2 py-1.5 text-muted transition-colors hover:bg-surface hover:text-foreground"
                 >
                   <span className="font-mono text-xs font-bold text-link">?</span>
-                  <span>Bài tập ({lesson.quiz.length} câu)</span>
+                  <span>Bài tập ({exercises.length} câu)</span>
                 </a>
               </li>
             )}

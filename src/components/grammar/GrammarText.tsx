@@ -52,6 +52,21 @@ function findClosingBrace(text: string, openIndex: number): number {
   return -1;
 }
 
+/** Dấu * đóng phần nghiêng mở ở `open`, bỏ qua các cặp **đậm** nằm bên trong; -1 = không có */
+function findItalicEnd(text: string, open: number): number {
+  let j = open + 1;
+  while (j < text.length) {
+    if (text.startsWith("**", j)) {
+      const close = text.indexOf("**", j + 2);
+      if (close === -1) return -1;
+      j = close + 2;
+    } else if (text[j] === "*") {
+      return j > open + 1 && text[j - 1] !== " " ? j : -1;
+    } else j++;
+  }
+  return -1;
+}
+
 function parseInline(text: string, keyPrefix: string): ReactNode[] {
   const nodes: ReactNode[] = [];
   let i = 0;
@@ -87,9 +102,10 @@ function parseInline(text: string, keyPrefix: string): ReactNode[] {
       }
     }
 
-    // 2. In đậm: **...**
-    if (text[i] === "*" && text[i + 1] === "*") {
-      const end = text.indexOf("**", i + 2);
+    // 2. In đậm: **...** („***“ mở đầu = nghiêng bọc ngoài đậm → để bước 3)
+    if (text.startsWith("**", i) && (text[i + 2] !== "*" || findItalicEnd(text, i) === -1)) {
+      let end = text.indexOf("**", i + 2);
+      if (end !== -1 && text[end + 2] === "*") end++; // **đậm *nghiêng*** → dấu * đầu đóng phần nghiêng bên trong
       if (end !== -1 && end > i + 2) {
         flush();
         const inner = text.slice(i + 2, end);
@@ -104,10 +120,10 @@ function parseInline(text: string, keyPrefix: string): ReactNode[] {
       }
     }
 
-    // 3. In nghiêng: *...* (không bắt đầu bằng dấu cách)
-    if (text[i] === "*" && text[i + 1] !== "*" && text[i + 1] !== " ") {
-      const end = text.indexOf("*", i + 1);
-      if (end !== -1 && end > i + 1 && text[end - 1] !== " ") {
+    // 3. In nghiêng: *...* (không bắt đầu bằng dấu cách), bên trong có thể có **đậm**
+    if (text[i] === "*" && text[i + 1] !== " ") {
+      const end = findItalicEnd(text, i);
+      if (end !== -1) {
         flush();
         const inner = text.slice(i + 1, end);
         const k = `${keyPrefix}-i-${keyCounter++}`;

@@ -4,6 +4,7 @@ import { mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { comboGain, dictationWordCount, hasWords, POINTS_CORRECT } from "./dictation";
+import { GRAMMAR_EXP_PER_ANSWER, isGrammarPass } from "./grammar-grade";
 import { SHADOW_MIN_DURATION_MS } from "./milestones";
 import { isReservedSlug, slugify } from "./slug";
 import { isDue, MASTERY_GAP_DAYS, masteryOf, nextSchedule, type Grade, type Mastery } from "./srs";
@@ -201,6 +202,18 @@ function open() {
       last_ok INTEGER NOT NULL, -- lần gần nhất đúng (1) / sai (0)
       at INTEGER NOT NULL, -- ms
       PRIMARY KEY (user_id, module, qid)
+    );
+    -- Ngữ pháp tiếng Đức: bài đã xong (đạt ≥ 80% bài tập, hoặc tự đánh dấu) + Exp của lần đạt đầu tiên
+    CREATE TABLE IF NOT EXISTS grammar_progress (
+      user_id INTEGER NOT NULL,
+      slug TEXT NOT NULL, -- slug bài ngữ pháp
+      done INTEGER NOT NULL DEFAULT 0,
+      best INTEGER NOT NULL DEFAULT 0, -- số câu đúng của lượt tốt nhất
+      total INTEGER NOT NULL DEFAULT 0, -- tổng số câu của lượt đó (0 = chưa làm bài tập)
+      pts INTEGER NOT NULL DEFAULT 0, -- Exp đã cộng, mỗi bài 1 lần
+      pts_at INTEGER NOT NULL DEFAULT 0, -- ms, lúc được cộng Exp
+      at INTEGER NOT NULL, -- ms
+      PRIMARY KEY (user_id, slug)
     );
     -- Câu được đánh dấu ⭐ (tab Lái xe)
     CREATE TABLE IF NOT EXISTS quiz_bookmarks (
@@ -1295,6 +1308,7 @@ export function deleteUser(id: number) {
     conn().prepare("DELETE FROM sentence_writings WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM deck_learned WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM quiz_answers WHERE user_id = ?").run(id);
+    conn().prepare("DELETE FROM grammar_progress WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM quiz_bookmarks WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM quiz_exams WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM quiz_prefs WHERE user_id = ?").run(id);
@@ -1340,6 +1354,7 @@ export function exportUserData(id: number): Record<string, unknown> | null {
     ),
     deckLearned: rows("SELECT deck, word_key, at FROM deck_learned WHERE user_id = ? ORDER BY at"),
     quizAnswers: rows("SELECT module, qid, correct, wrong, last_ok, at FROM quiz_answers WHERE user_id = ? ORDER BY at"),
+    grammarProgress: rows("SELECT slug, done, best, total, pts, pts_at, at FROM grammar_progress WHERE user_id = ? ORDER BY at"),
     quizBookmarks: rows("SELECT module, qid, at FROM quiz_bookmarks WHERE user_id = ? ORDER BY at"),
     quizPrefs: rows("SELECT module, key, value, at FROM quiz_prefs WHERE user_id = ? ORDER BY module, key"),
     quizExams: rows("SELECT module, kind, ref, license_class, correct, total, error_points, max_error_points, passed, fail_reason, duration_s, answers, at FROM quiz_exams WHERE user_id = ? ORDER BY at"),
@@ -2178,7 +2193,7 @@ export function addStudyTime(userId: number, source: string, seconds: number): n
 export type Points = { total: number; today: number }; // today: điểm hôm nay (theo giờ máy người học) — có thể âm
 
 /**
- * Điểm = cộng của các câu đúng − điểm trừ khi xem từ (Exp thuần tuý tích điểm cho bảng xếp hạng, không bị trừ khi mở/lưu bài).
+ * Điểm = các câu chính tả đúng + bài ngữ pháp đạt − điểm trừ khi xem từ (Exp thuần tuý tích điểm cho bảng xếp hạng, không bị trừ khi mở/lưu bài).
  * tzOffset: phút, như Date.getTimezoneOffset() (VN = -420)
  */
 export function getPoints(userId: number, tzOffset = 0, now = Date.now()): Points {
@@ -2188,9 +2203,10 @@ export function getPoints(userId: number, tzOffset = 0, now = Date.now()): Point
       `SELECT COALESCE(SUM(pts), 0) AS total, COALESCE(SUM(CASE WHEN at >= ? THEN pts END), 0) AS today FROM (
          SELECT pts, at FROM dict_points WHERE user_id = ?
          UNION ALL SELECT -n * pts, at FROM dict_hints WHERE user_id = ?
+         UNION ALL SELECT pts, pts_at FROM grammar_progress WHERE user_id = ? AND pts > 0
        )`,
     )
-    .get(dayStart, userId, userId) as Points;
+    .get(dayStart, userId, userId, userId) as Points;
   return { total: r.total, today: r.today };
 }
 
@@ -2209,6 +2225,7 @@ function readLeaderboardSnapshot(now = Date.now()) {
          SELECT user_id, SUM(pts) AS total FROM (
            SELECT user_id, pts FROM dict_points
            UNION ALL SELECT user_id, -n * pts FROM dict_hints
+           UNION ALL SELECT user_id, pts FROM grammar_progress
          ) GROUP BY user_id -- xếp theo Exp kiếm được: tiền mở bài không trừ hạng
        ) t JOIN users u ON u.id = t.user_id
        WHERE t.total > 0
@@ -2387,6 +2404,58 @@ export function chargeDictHints(userId: number, source: string, idx: number, n: 
   return { ...getPoints(userId, tzOffset), streak: 0 };
 }
 
+// ---- Ngữ pháp tiếng Đức ----
+
+export type GrammarProgress = { done: string[]; best: Record<string, { correct: number; total: number }> };
+
+/** Bài ngữ pháp đã xong + lượt làm bài tập tốt nhất của từng bài */
+export function getGrammarProgress(userId: number): GrammarProgress {
+  const rows = conn().prepare("SELECT slug, done, best, total FROM grammar_progress WHERE user_id = ? ORDER BY at").all(userId) as {
+    slug: string;
+    done: number;
+    best: number;
+    total: number;
+  }[];
+  return {
+    done: rows.filter((r) => r.done).map((r) => r.slug),
+    best: Object.fromEntries(rows.filter((r) => r.total > 0).map((r) => [r.slug, { correct: r.best, total: r.total }])),
+  };
+}
+
+/** Tự đánh dấu / bỏ đánh dấu đã học — không cộng Exp, không đổi Exp đã có */
+export function setGrammarDone(userId: number, slugs: string[], done: boolean, now = Date.now()) {
+  const stmt = conn().prepare(
+    `INSERT INTO grammar_progress (user_id, slug, done, at) VALUES (?, ?, ?, ?)
+     ON CONFLICT (user_id, slug) DO UPDATE SET done = excluded.done, at = excluded.at WHERE done != excluded.done`,
+  );
+  for (const slug of slugs) stmt.run(userId, slug, done ? 1 : 0, now);
+}
+
+/** Ghi 1 lượt làm bài tập (server đã chấm). Đạt → bài tự tính là xong; Exp chỉ cộng ở lần đạt đầu tiên. → số Exp vừa cộng */
+export function recordGrammarQuiz(userId: number, slug: string, correct: number, total: number, now = Date.now()): number {
+  const db = conn();
+  const passed = isGrammarPass(correct, total);
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const cur = db.prepare("SELECT best, total, pts FROM grammar_progress WHERE user_id = ? AND slug = ?").get(userId, slug) as
+      | { best: number; total: number; pts: number }
+      | undefined;
+    const gain = passed && !cur?.pts ? correct * GRAMMAR_EXP_PER_ANSWER : 0;
+    // Số câu của bài có thể đổi khi soạn thêm → so theo tỉ lệ đúng
+    const better = !cur?.total || correct * cur.total >= cur.best * total;
+    db.prepare(
+      `INSERT INTO grammar_progress (user_id, slug, done, best, total, pts, pts_at, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (user_id, slug) DO UPDATE SET done = MAX(done, excluded.done), best = excluded.best, total = excluded.total,
+         pts = pts + excluded.pts, pts_at = MAX(pts_at, excluded.pts_at), at = excluded.at`,
+    ).run(userId, slug, passed ? 1 : 0, better ? correct : cur!.best, better ? total : cur!.total, gain, gain ? now : 0, now);
+    db.exec("COMMIT");
+    return gain;
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}
+
 // ---- Thống kê học tập (màn Thống kê trên app) ----
 
 export type Rate = { n: number; ok: number }; // ok = nhớ được (good / easy) trên n lần ôn
@@ -2405,7 +2474,7 @@ export type Stats = {
   activity: Activity; // lịch ngày đã học + số liệu cho cột mốc
 };
 
-/** Hoạt động của 1 ngày: Exp chép chính tả kiếm được + số lượt ôn / học từ + số câu nói theo Shadowing */
+/** Hoạt động của 1 ngày: Exp kiếm được (chính tả, ngữ pháp) + số lượt ôn / học từ + số câu nói theo Shadowing */
 export type DayActivity = { day: string; exp: number; reviews: number; spoken?: number };
 export type Activity = {
   calendar: DayActivity[]; // các ngày có học trong 53 tuần gần nhất (cũ → mới) — client tự dựng lưới, ngày trống không gửi
@@ -2418,7 +2487,7 @@ const rate = (rows: { grade: string }[]): Rate => ({ n: rows.length, ok: rows.fi
 
 /**
  * Mọi ngày có học (giờ máy người học) → hoạt động ngày đó.
- * Ngày có học = ôn từ, học bộ từ, chép chính tả được điểm, hoặc nói theo Shadowing ≥ 3 câu khác nhau (mỗi bản ghi ≥ 1,5 giây).
+ * Ngày có học = ôn từ, học bộ từ, chép chính tả được điểm, đạt bài ngữ pháp mới, hoặc nói theo Shadowing ≥ 3 câu khác nhau (mỗi bản ghi ≥ 1,5 giây).
  * dict_point_events ghi từng lần được Exp; dict_points chỉ giữ lần cuối của mỗi câu nhưng có cả câu được điểm trước khi có bảng events.
  */
 function studyDays(userId: number, tzOffset: number): Map<string, DayActivity> {
@@ -2429,13 +2498,14 @@ function studyDays(userId: number, tzOffset: number): Map<string, DayActivity> {
          UNION ALL SELECT at, 0, 1, 0 FROM deck_learned WHERE user_id = ?
          UNION ALL SELECT at, 0, 0, 0 FROM dict_points WHERE user_id = ?
          UNION ALL SELECT at, pts, 0, 0 FROM dict_point_events WHERE user_id = ?
+         UNION ALL SELECT pts_at, pts, 0, 0 FROM grammar_progress WHERE user_id = ? AND pts > 0
          UNION ALL SELECT MIN(at) AS at, 0, 0, COUNT(DISTINCT source || ':' || idx) FROM shadow_events
            WHERE user_id = ? AND duration_ms >= ?
            GROUP BY date((at - ? * 60000) / 1000, 'unixepoch')
            HAVING COUNT(DISTINCT source || ':' || idx) >= 3
        ) GROUP BY day ORDER BY day`,
     )
-    .all(tzOffset, userId, userId, userId, userId, userId, SHADOW_MIN_DURATION_MS, tzOffset) as DayActivity[];
+    .all(tzOffset, userId, userId, userId, userId, userId, userId, SHADOW_MIN_DURATION_MS, tzOffset) as DayActivity[];
   return new Map(rows.map((r) => [r.day, r]));
 }
 
@@ -2608,9 +2678,10 @@ export function hasLearned(userId: number): boolean {
   return !!conn()
     .prepare(
       `SELECT EXISTS (SELECT 1 FROM progress WHERE user_id = ?) OR EXISTS (SELECT 1 FROM vocab WHERE user_id = ?)
-          OR EXISTS (SELECT 1 FROM deck_learned WHERE user_id = ?) OR EXISTS (SELECT 1 FROM quiz_answers WHERE user_id = ?) AS v`,
+          OR EXISTS (SELECT 1 FROM deck_learned WHERE user_id = ?) OR EXISTS (SELECT 1 FROM quiz_answers WHERE user_id = ?)
+          OR EXISTS (SELECT 1 FROM grammar_progress WHERE user_id = ?) AS v`,
     )
-    .get(userId, userId, userId, userId)!.v;
+    .get(userId, userId, userId, userId, userId)!.v;
 }
 
 /** Xoá tiến độ của 1 phần (bắt đầu lại từ đầu) · all: xoá cả câu đánh dấu và lịch sử thi */
@@ -2766,6 +2837,7 @@ const LAST_ACTIVE_SQL = `(SELECT MAX(t) FROM (
   UNION ALL SELECT MAX(at) FROM deck_learned WHERE user_id = u.id
   UNION ALL SELECT MAX(at) FROM quiz_answers WHERE user_id = u.id
   UNION ALL SELECT MAX(at) FROM quiz_exams WHERE user_id = u.id
+  UNION ALL SELECT MAX(at) FROM grammar_progress WHERE user_id = u.id
   UNION ALL SELECT MAX(updated_at) FROM crazy_reps WHERE user_id = u.id
 ))`;
 
@@ -2789,7 +2861,8 @@ export function adminListUsers(): AdminUserRow[] {
          ${LAST_ACTIVE_SQL} AS last_active,
          (SELECT COALESCE(SUM(p), 0) FROM (
             SELECT pts AS p FROM dict_points WHERE user_id = u.id
-            UNION ALL SELECT -n * pts FROM dict_hints WHERE user_id = u.id)) AS points,
+            UNION ALL SELECT -n * pts FROM dict_hints WHERE user_id = u.id
+            UNION ALL SELECT pts FROM grammar_progress WHERE user_id = u.id)) AS points,
          (SELECT COUNT(*) FROM vocab WHERE user_id = u.id) AS vocab_n,
          (SELECT COUNT(*) FROM progress WHERE user_id = u.id) AS lessons_n,
          (SELECT COUNT(*) FROM quiz_answers WHERE user_id = u.id) AS quiz_n,
@@ -2841,9 +2914,10 @@ export function userActivityDays(userId: number, days = 30, now = Date.now()): {
          UNION ALL SELECT at FROM dict_points WHERE user_id = ? AND at >= ?
          UNION ALL SELECT at FROM deck_learned WHERE user_id = ? AND at >= ?
          UNION ALL SELECT at FROM quiz_exams WHERE user_id = ? AND at >= ?
+         UNION ALL SELECT at FROM grammar_progress WHERE user_id = ? AND at >= ?
        ) GROUP BY day`,
     )
-    .all(userId, since, userId, since, userId, since, userId, since) as { day: string; n: number }[];
+    .all(userId, since, userId, since, userId, since, userId, since, userId, since) as { day: string; n: number }[];
   const map = new Map(rows.map((r) => [r.day, r.n]));
   return Array.from({ length: days }, (_, i) => {
     const day = new Date(now - (days - 1 - i) * DAY).toISOString().slice(0, 10);
@@ -3034,9 +3108,10 @@ export function adminActivityDays(days = 30, now = Date.now()): AdminActivityDay
          SELECT at FROM review_events WHERE at >= ?
          UNION ALL SELECT at FROM dict_points WHERE at >= ?
          UNION ALL SELECT at FROM deck_learned WHERE at >= ?
+         UNION ALL SELECT at FROM grammar_progress WHERE at >= ?
        ) GROUP BY day`,
     )
-    .all(since, since, since) as { day: string; n: number }[];
+    .all(since, since, since, since) as { day: string; n: number }[];
   const quizRows = db
     .prepare(
       `SELECT date(at / 1000, 'unixepoch') AS day, module, COUNT(*) AS n FROM (
@@ -3126,6 +3201,7 @@ export function adminSystemStats() {
     { name: "review_events", label: "Lượt ôn tập SRS", count: countOf("review_events") },
     { name: "progress", label: "Tiến độ bài học", count: countOf("progress") },
     { name: "quiz_answers", label: "Câu Lái xe / LiD đã làm", count: countOf("quiz_answers") },
+    { name: "grammar_progress", label: "Bài ngữ pháp đã học", count: countOf("grammar_progress") },
     { name: "quiz_exams", label: "Đề thi thử đã nộp", count: countOf("quiz_exams") },
     { name: "lesson_unlocks", label: "Lượt mở khoá bài", count: countOf("lesson_unlocks") },
     { name: "feedback", label: "Góp ý & báo lỗi", count: countOf("feedback") },

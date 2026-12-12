@@ -246,7 +246,7 @@ const shadowing: ProductPage = {
             galleryTitle: 'Ảnh chụp màn hình',
             faq: [
                 { q: 'HalloVN dành cho ai?', a: 'Cho người Việt đang sống ở Đức hoặc sắp sang, ví dụ để du học, học nghề, đi làm hay đoàn tụ gia đình. Giải thích, nghĩa từ và bản dịch đều bằng tiếng Việt.' },
-                { q: 'HalloVN có mất phí không?', a: 'Không. Tài khoản miễn phí, không có mua bán gì và toàn bộ bài học video đều mở tự do. Khi chép chính tả bạn tích Exp làm điểm trên bảng xếp hạng.' },
+                { q: 'HalloVN có mất phí không?', a: 'Không. Tài khoản miễn phí, không có mua bán gì và toàn bộ bài học video đều mở tự do. Khi chép chính tả và làm bài tập ngữ pháp bạn tích Exp làm điểm trên bảng xếp hạng.' },
                 { q: 'Có cần tài khoản không?', a: 'Học thử thì không cần. Có tài khoản thì tiến độ được lưu lại, bạn có sổ từ vựng riêng và xem được thống kê ở mọi phần.' },
                 { q: 'Giao diện dùng ngôn ngữ gì?', a: 'Giao diện, nghĩa từ và bản dịch bằng tiếng Việt. Video, transcript và câu hỏi thi giữ nguyên tiếng Đức như khi thi thật.' },
                 { q: 'Luyện được với những video nào?', a: 'Các bài trong thư viện. Video vẫn thuộc quyền sở hữu của tác giả trên YouTube.' },

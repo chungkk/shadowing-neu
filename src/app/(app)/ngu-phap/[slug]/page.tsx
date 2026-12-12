@@ -14,6 +14,7 @@ import {
   getGrammarLesson,
   stripGrammarMarkup,
 } from "@/lib/grammar";
+import { grammarExercises, grammarMistakes } from "@/lib/grammar-exercises";
 import { deckForLevel, levelCatalogPath, parseCefrLevel } from "@/lib/lesson-seo";
 import { clip, pageMeta } from "@/lib/page-meta";
 import { ORGANIZATION_ID, WEBSITE_ID, serializeJsonLd } from "@/lib/seo";
@@ -22,6 +23,8 @@ import { SITE_URL } from "@/lib/site";
 type PageProps = {
   params: Promise<{ slug: string }>;
 };
+
+const LESSON_TITLES = Object.fromEntries(ALL_GRAMMAR_LESSONS.map((l) => [l.slug, l.title]));
 
 export function generateStaticParams() {
   return ALL_GRAMMAR_LESSONS.map((lesson) => ({ slug: lesson.slug }));
@@ -135,7 +138,15 @@ async function GrammarLessonContent({ params }: PageProps) {
         }
       />
 
-      <GrammarLessonView lesson={lesson} category={category} prev={prev} next={next} />
+      <GrammarLessonView
+        lesson={lesson}
+        exercises={grammarExercises(lesson.slug)}
+        mistakes={grammarMistakes(lesson.slug)}
+        titles={LESSON_TITLES}
+        category={category}
+        prev={prev}
+        next={next}
+      />
 
       {/* Liên kết nội bộ sang video luyện nghe & kho từ vựng cùng trình độ */}
       <section aria-label="Thực hành thêm cùng trình độ" className="card flex flex-col gap-3 p-4 sm:p-5">
