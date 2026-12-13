@@ -252,7 +252,7 @@ export default function LessonScreen() {
               )}
               {user?.role === "admin" && (
                 <Pressable onPress={menu} hitSlop={10} accessibilityLabel={t("admin.manageLesson")}>
-                  <SymbolView name="ellipsis.circle" size={22} tintColor={C.amber} />
+                  <SymbolView name="ellipsis.circle" size={22} tintColor={C.link} />
                 </Pressable>
               )}
             </View>

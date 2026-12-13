@@ -4,16 +4,23 @@ import { Stack } from "expo-router";
 import { Text } from "@/components/Text";
 import { ProgressBar, QuizPage, openRun } from "@/components/quiz/QuizParts";
 import { Segmented } from "@/components/ui";
-import { C, R, STICKER, alpha } from "@/lib/theme";
+import { CONTENT_MAX, useLayout } from "@/lib/layout";
+import { C, R, alpha } from "@/lib/theme";
 import { BOGEN_COUNT } from "@/lib/quiz/fuehrerschein";
 import { useModule } from "@/lib/quiz/store";
 import { useL } from "@/lib/quiz/strings";
 
+const GAP = 10;
 type BogenMode = "exam" | "ueben" | "lesen";
 
 /** 99 đề mẫu chính thức hạng B — hỗ trợ Thi thử, Luyện và Đọc + 3 chấm lịch sử gần nhất */
 export default function BogenScreen() {
   const L = useL();
+  const { width, tablet } = useLayout();
+  // Ô vuông lấp kín bề ngang: 5 cột trên điện thoại, nhiều hơn khi màn rộng
+  const inner = Math.min(width - 2 * (tablet ? 24 : 16), CONTENT_MAX);
+  const cols = Math.max(4, Math.floor((inner + GAP) / (62 + GAP)));
+  const cell = Math.floor((inner - GAP * (cols - 1)) / cols);
   const { exams, remote } = useModule("fuehrerschein");
   const [mode, setMode] = useState<BogenMode>("exam");
 
@@ -41,17 +48,11 @@ export default function BogenScreen() {
   return (
     <QuizPage>
       <Stack.Screen options={{ title: L("Đề mẫu hạng B", "Musterbögen Klasse B") }} />
-      <Text style={{ color: C.muted, fontSize: 14 }}>
-        {L("Mỗi đề 30 câu (20 cơ bản + 10 hạng B), 45 phút, tối đa 10 điểm lỗi.", "Je 30 Fragen (20 Grundstoff + 10 Klasse B), 45 Minuten, max. 10 Fehlerpunkte.")}
-      </Text>
-
-      <View style={{ backgroundColor: C.card, borderRadius: R.lg, ...STICKER, padding: 14, gap: 10 }}>
-        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-          <Text style={{ color: C.text, fontSize: 14, fontWeight: "700" }}>
-            {L(`Đã đậu ${passedCount}/${BOGEN_COUNT} đề`, `${passedCount}/${BOGEN_COUNT} Bögen bestanden`)}
-          </Text>
-          <Text style={{ color: C.muted, fontSize: 12, fontWeight: "600" }}>
-            {Math.round((passedCount / BOGEN_COUNT) * 100)}%
+      <View style={{ gap: 8 }}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
+          <Text style={{ flexShrink: 1, color: C.muted, fontSize: 14 }}>{L("30 câu · 45 phút · tối đa 10 điểm lỗi", "30 Fragen · 45 Min. · max. 10 Fehlerpunkte")}</Text>
+          <Text style={{ color: C.text, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+            {L("Đậu", "Bestanden")} {passedCount}/{BOGEN_COUNT}
           </Text>
         </View>
         <ProgressBar ok={passedCount} wrong={0} total={BOGEN_COUNT} />
@@ -67,7 +68,7 @@ export default function BogenScreen() {
         onChange={setMode}
       />
 
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: GAP }}>
         {Array.from({ length: BOGEN_COUNT }, (_, i) => {
           const n = String(i + 1);
           const r = progress.get(n);
@@ -78,11 +79,11 @@ export default function BogenScreen() {
               accessibilityRole="button"
               accessibilityLabel={`${L("Đề", "Bogen")} ${n}${r ? `, ${r.errorPoints} ${L("điểm lỗi", "Fehlerpunkte")}` : ""}`}
               style={({ pressed }) => ({
-                width: 68,
+                width: cell,
                 height: 64,
-                borderRadius: 12,
-                borderWidth: 1.5,
-                borderColor: r ? alpha(r.passed ? C.ok : C.red, 0.45) : C.border,
+                borderRadius: R.md,
+                borderWidth: 1,
+                borderColor: r ? alpha(r.passed ? C.ok : C.red, 0.35) : C.line,
                 backgroundColor: r ? (r.passed ? C.okSoft : C.redSoft) : C.card,
                 alignItems: "center",
                 justifyContent: "center",

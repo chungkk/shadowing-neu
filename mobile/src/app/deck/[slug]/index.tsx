@@ -8,12 +8,12 @@ import { Text, TextInput } from "@/components/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { DeckCover } from "@/components/DeckCover";
 import { MODES, ModeBar, StudySession, type Mode } from "@/components/DeckStudy";
-import { Button, ErrorText, LevelBadge, styles } from "@/components/ui";
+import { Button, ErrorText, styles } from "@/components/ui";
 import { api, deckCover, type Deck, type DeckTopic, type DeckWord } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { reportDayStreak } from "@/lib/points";
 import { notice, showError } from "@/lib/dialogs";
-import { C, themed } from "@/lib/theme";
+import { C, R, themed } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
 import { CONTENT_MAX, useLayout } from "@/lib/layout";
 import { speakGerman, stopSpeaking } from "@/lib/speak";
@@ -56,10 +56,10 @@ function WordRow({
     <View
       style={{
         backgroundColor: C.card,
-        borderTopLeftRadius: first ? 14 : 0,
-        borderTopRightRadius: first ? 14 : 0,
-        borderBottomLeftRadius: last ? 14 : 0,
-        borderBottomRightRadius: last ? 14 : 0,
+        borderTopLeftRadius: first ? R.lg : 0,
+        borderTopRightRadius: first ? R.lg : 0,
+        borderBottomLeftRadius: last ? R.lg : 0,
+        borderBottomRightRadius: last ? R.lg : 0,
       }}
     >
       {!first && <View style={{ height: 1, backgroundColor: C.border, marginLeft: 66 }} />}
@@ -131,10 +131,10 @@ function TopicRow({ topic, first, last, onPress }: { topic: DeckTopic; first: bo
       accessibilityRole="button"
       style={({ pressed }) => ({
         backgroundColor: pressed ? C.card2 : C.card,
-        borderTopLeftRadius: first ? 14 : 0,
-        borderTopRightRadius: first ? 14 : 0,
-        borderBottomLeftRadius: last ? 14 : 0,
-        borderBottomRightRadius: last ? 14 : 0,
+        borderTopLeftRadius: first ? R.lg : 0,
+        borderTopRightRadius: first ? R.lg : 0,
+        borderBottomLeftRadius: last ? R.lg : 0,
+        borderBottomRightRadius: last ? R.lg : 0,
       })}
     >
       {!first && <View style={{ height: 1, backgroundColor: C.border, marginLeft: 70 }} />}
@@ -163,13 +163,9 @@ function TopicRow({ topic, first, last, onPress }: { topic: DeckTopic; first: bo
           <Text style={{ color: C.text, fontSize: 16, fontWeight: "700" }} numberOfLines={1}>
             {topic.title}
           </Text>
-          <Text style={{ color: C.muted, fontSize: 13, fontWeight: "600" }}>
-            {t("decks.words", { n: topic.wordCount })}
-            {topic.learned > 0 && (
-              <Text style={{ color: done ? C.okText : C.amber }}>
-                {done ? "  ✓" : `  ·  ${t("decks.progress", { s: topic.learned, n: topic.wordCount })}`}
-              </Text>
-            )}
+          <Text style={{ color: C.muted, fontSize: 13 }}>
+            {topic.learned > 0 && !done ? t("decks.progress", { s: topic.learned, n: topic.wordCount }) : t("decks.words", { n: topic.wordCount })}
+            {done && <Text style={{ color: C.okText }}>  ✓</Text>}
           </Text>
           {topic.learned > 0 && !done && (
             <View style={{ height: 3, borderRadius: 2, backgroundColor: C.card2 }}>
@@ -178,7 +174,7 @@ function TopicRow({ topic, first, last, onPress }: { topic: DeckTopic; first: bo
                   width: `${(topic.learned * 100) / topic.wordCount}%`,
                   height: "100%",
                   borderRadius: 2,
-                  backgroundColor: C.gold,
+                  backgroundColor: C.accent,
                 }}
               />
             </View>
@@ -406,8 +402,7 @@ export default function DeckScreen() {
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={styles.h1}>{deck.topic.title}</Text>
             <Text style={{ color: C.muted, fontSize: 14, fontWeight: "600" }}>
-              {deck.title} · {t("decks.words", { n: words.length })}
-              {!!user && learned > 0 && ` · ${t("decks.progress", { s: learned, n: words.length })}`}
+              {!!user && learned > 0 ? t("decks.progress", { s: learned, n: words.length }) : t("decks.words", { n: words.length })}
             </Text>
           </View>
         </View>
@@ -415,8 +410,7 @@ export default function DeckScreen() {
         <View style={{ gap: 4 }}>
           <Text style={styles.h1}>{deck.title}</Text>
           <Text style={{ color: C.muted, fontSize: 14, fontWeight: "600" }}>
-            {t("decks.words", { n: words.length })}
-            {!!user && learned > 0 && ` · ${t("decks.progress", { s: learned, n: words.length })}`}
+            {!!user && learned > 0 ? t("decks.progress", { s: learned, n: words.length }) : t("decks.words", { n: words.length })}
           </Text>
         </View>
       )}
@@ -432,7 +426,7 @@ export default function DeckScreen() {
   if (canStudy && mode !== "list")
     return (
       <SafeAreaView style={styles.screen} edges={[]}>
-        <Stack.Screen options={{ title: deck?.topic?.title ?? deck?.title ?? "" }} />
+        <Stack.Screen options={{ title: "" }} />
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
           style={{ width: "100%", maxWidth: CONTENT_MAX, alignSelf: "center" }}
@@ -459,7 +453,7 @@ export default function DeckScreen() {
 
   return (
     <SafeAreaView style={styles.screen} edges={[]}>
-      <Stack.Screen options={{ title: deck?.topic?.title ?? deck?.title ?? "" }} />
+      <Stack.Screen options={{ title: "" }} />
       <FlatList<DeckWord | DeckTopic>
         contentInsetAdjustmentBehavior="automatic"
         data={topics ?? shownWords}
@@ -474,23 +468,12 @@ export default function DeckScreen() {
             {studyHeader}
             {deck && !canStudy && !deck.topic && (
               <>
-                <DeckCover deck={deck} big />
+                {!!deck.cover && <DeckCover deck={deck} big />}
                 <View style={{ gap: 8 }}>
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 10,
-                    }}
-                  >
-                    {!!deck.level && <LevelBadge level={deck.level} />}
-                    <Text style={[styles.h1, { flex: 1 }]}>{deck.title}</Text>
-                  </View>
-                  {!!deck.description && <Text style={[styles.muted, { fontSize: 15, lineHeight: 21 }]}>{deck.description}</Text>}
-                  <Text style={{ color: C.muted, fontSize: 14, fontWeight: "600" }}>
+                  <Text style={styles.h1}>{deck.title}</Text>
+                  <Text style={{ color: C.muted, fontSize: 15 }}>
                     {!!topics && `${t("decks.topics", { n: topics.length })} · `}
-                    {t("decks.words", { n: deck.wordCount })}
-                    {!!user && !!deck.learned && ` · ${t("decks.progress", { s: deck.learned, n: deck.wordCount })}`}
+                    {!!user && !!deck.learned ? t("decks.progress", { s: deck.learned, n: deck.wordCount }) : t("decks.words", { n: deck.wordCount })}
                   </Text>
                 </View>
               </>

@@ -84,7 +84,7 @@ export function SocialLogin({ onError }: { onError: (message: string) => void })
             height: 52,
             borderRadius: 12,
             backgroundColor: "#fff",
-            borderWidth: 1.5,
+            borderWidth: 1,
             borderColor: "#dadce0",
             flexDirection: "row",
             alignItems: "center",

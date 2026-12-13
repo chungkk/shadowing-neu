@@ -38,9 +38,9 @@ const POP_MS = 1100;
 
 /**
  * Huy hiệu tổng điểm. `earned` tăng (vừa được điểm) → Exp nảy, tia lấp lánh, "+`gain`" bật lên ngay cạnh Exp rồi mờ dần.
- * Giảm chuyển động → chỉ "+`gain`" hiện rồi mờ.
+ * Giảm chuyển động → chỉ "+`gain`" hiện rồi mờ. `plain`: chỉ biểu tượng + số, không khung (thanh trên cùng).
  */
-export function PointsPill({ total, earned, gain = 0, onBand = false }: { total: number; earned: number; gain?: number; onBand?: boolean }) {
+export function PointsPill({ total, earned, gain = 0, plain = false }: { total: number; earned: number; gain?: number; plain?: boolean }) {
   const { lang } = useI18n();
   const reduce = useReduceMotion();
   const [bump] = useState(() => new Animated.Value(0));
@@ -66,14 +66,7 @@ export function PointsPill({ total, earned, gain = 0, onBand = false }: { total:
         flexDirection: "row",
         alignItems: "center",
         gap: 5,
-        paddingLeft: onBand ? 8 : 4,
-        paddingRight: onBand ? 11 : 9,
-        paddingVertical: onBand ? 0 : 4,
-        height: onBand ? 38 : undefined,
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: onBand ? "rgba(255,255,255,0.2)" : alpha(C.gem, 0.3),
-        backgroundColor: onBand ? "rgba(255,255,255,0.1)" : C.gemSoft,
+        ...(plain ? null : { paddingLeft: 6, paddingRight: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: C.gemSoft }),
       }}
     >
       <Animated.Text
@@ -84,7 +77,7 @@ export function PointsPill({ total, earned, gain = 0, onBand = false }: { total:
           position: "absolute",
           right: "100%",
           marginRight: 6,
-          color: onBand ? "#86efac" : C.gem,
+          color: C.gem,
           fontFamily: FONT,
           fontSize: 16,
           fontWeight: "800",
@@ -127,7 +120,7 @@ export function PointsPill({ total, earned, gain = 0, onBand = false }: { total:
           </View>
         )}
       </View>
-      <Text style={{ color: onBand ? "#86efac" : C.gem, fontWeight: "700", fontSize: 14, fontVariant: ["tabular-nums"] }}>
+      <Text style={{ color: C.gem, fontWeight: "700", fontSize: 14, fontVariant: ["tabular-nums"] }}>
         {total.toLocaleString(lang === "de" ? "de-DE" : "vi-VN")}
       </Text>
     </View>
@@ -135,7 +128,7 @@ export function PointsPill({ total, earned, gain = 0, onBand = false }: { total:
 }
 
 /** Huy hiệu tổng điểm trên đầu các tab (như thanh trên cùng của web): mở tab → lấy số mới nhất; khách không hiện */
-export function PointsBadge({ onBand = false }: { onBand?: boolean }) {
+export function PointsBadge() {
   const { user } = useAuth();
   const id = user?.id;
   const total = usePoints(id);
@@ -157,11 +150,11 @@ export function PointsBadge({ onBand = false }: { onBand?: boolean }) {
     }, [id]),
   );
   if (total === null) return null;
-  return <PointsPill total={total} earned={0} onBand={onBand} />;
+  return <PointsPill total={total} earned={0} plain />;
 }
 
-/** Huy hiệu ngọn lửa chuỗi ngày trên BrandBar: mờ khi hôm nay chưa học, sáng cam ấm khi đã giữ chuỗi */
-export function StreakBadge({ onBand = false }: { onBand?: boolean }) {
+/** Huy hiệu ngọn lửa chuỗi ngày trên BrandBar: xám khi hôm nay chưa học, hổ phách khi đã giữ chuỗi; chưa có chuỗi thì không hiện */
+export function StreakBadge() {
   const { user } = useAuth();
   const { t, lang } = useI18n();
   const reduce = useReduceMotion();
@@ -174,11 +167,10 @@ export function StreakBadge({ onBand = false }: { onBand?: boolean }) {
     Animated.timing(anim, { toValue: 1, duration: 520, easing: Easing.out(Easing.back(3)), useNativeDriver: true }).start();
   }, [bump, reduce, anim]);
 
-  if (streak === null) return null;
+  if (!streak) return null;
   const scale = reduce ? 1 : anim.interpolate({ inputRange: [0, 0.35, 1], outputRange: [1, 1.35, 1] });
   const label = studiedToday ? t("streak.badgeOn", { n: streak }) : t("streak.badgeOff", { n: streak });
-  const iconColor = studiedToday ? (onBand ? "#fbbf24" : C.amber) : onBand ? "rgba(255,255,255,0.62)" : C.muted;
-  const textColor = studiedToday ? (onBand ? "#fde68a" : C.amber) : onBand ? "rgba(255,255,255,0.7)" : C.muted;
+  const color = studiedToday ? C.amber : C.muted;
 
   return (
     <Pressable
@@ -190,32 +182,14 @@ export function StreakBadge({ onBand = false }: { onBand?: boolean }) {
         flexDirection: "row",
         alignItems: "center",
         gap: 4,
-        paddingHorizontal: onBand ? 9 : 8,
-        paddingVertical: onBand ? 0 : 4,
-        height: onBand ? 38 : undefined,
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: studiedToday
-          ? onBand
-            ? "rgba(251,191,36,0.45)"
-            : alpha(C.gold, 0.38)
-          : onBand
-            ? "rgba(255,255,255,0.16)"
-            : C.line,
-        backgroundColor: studiedToday
-          ? onBand
-            ? "rgba(251,191,36,0.16)"
-            : C.goldSoft
-          : onBand
-            ? "rgba(255,255,255,0.06)"
-            : C.card2,
-        opacity: pressed ? 0.8 : studiedToday ? 1 : 0.72,
+        minHeight: 38,
+        opacity: pressed ? 0.6 : 1,
       })}
     >
       <Animated.View style={{ transform: [{ scale }] }}>
-        <SymbolView name={studiedToday ? "flame.fill" : "flame"} size={16} tintColor={iconColor} />
+        <SymbolView name={studiedToday ? "flame.fill" : "flame"} size={16} tintColor={color} />
       </Animated.View>
-      <Text style={{ color: textColor, fontWeight: "700", fontSize: 14, fontVariant: ["tabular-nums"] }}>
+      <Text style={{ color, fontWeight: "700", fontSize: 14, fontVariant: ["tabular-nums"] }}>
         {streak.toLocaleString(lang === "de" ? "de-DE" : "vi-VN")}
       </Text>
     </Pressable>

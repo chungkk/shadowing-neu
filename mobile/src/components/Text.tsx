@@ -2,7 +2,7 @@ import type { ComponentProps, ComponentRef } from "react";
 import { StyleSheet, Text as RNText, TextInput as RNTextInput, type StyleProp, type TextStyle } from "react-native";
 
 /**
- * Chữ như web (Monochrome Editorial + Emerald Green, DESIGN.md): Manrope cho cả UI lẫn tiêu đề,
+ * Chữ như web (DESIGN.md): Manrope cho cả UI lẫn tiêu đề,
  * hỗ trợ đầy đủ dấu tiếng Việt và ký tự Đức (ä, ö, ü, ß).
  * Vẫn theo Dynamic Type (allowFontScaling mặc định) — chặn ở 1.6× để thẻ, nút không tràn khung.
  */

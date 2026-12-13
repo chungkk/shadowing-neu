@@ -4,8 +4,8 @@ import { SymbolView, type SFSymbol } from "expo-symbols";
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync, type PermissionResponse } from "expo-audio";
 import { ActivityIndicator, Alert, AppState, Linking, Platform, ScrollView, View } from "react-native";
 import { Text } from "@/components/Text";
-import { ICON, Row, Section } from "@/components/SettingsList";
-import { styles } from "@/components/ui";
+import { Row, Section } from "@/components/SettingsList";
+import { IconBubble, styles } from "@/components/ui";
 import { api } from "@/lib/api";
 import { notice, showError } from "@/lib/dialogs";
 import { ADS_ENABLED, showAdPrivacyOptions, useAdPrivacyOptions } from "@/lib/ads";
@@ -13,7 +13,7 @@ import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import { openLegal } from "@/lib/legal";
 import { FORM_MAX } from "@/lib/layout";
-import { C, STICKER, alpha } from "@/lib/theme";
+import { C, STICKER } from "@/lib/theme";
 
 function Pledge({ icon, children }: { icon: SFSymbol; children: string }) {
   return (
@@ -28,22 +28,18 @@ function Pledge({ icon, children }: { icon: SFSymbol; children: string }) {
 function Hero() {
   const { t } = useI18n();
   return (
-    <View style={{ backgroundColor: C.card, ...STICKER, borderRadius: 16, padding: 18, gap: 14 }}>
+    <View style={{ backgroundColor: C.card, ...STICKER, borderRadius: 20, padding: 18, gap: 14 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-        <View
-          style={{ width: 48, height: 48, borderRadius: 14, backgroundColor: alpha(C.accent, 0.16), alignItems: "center", justifyContent: "center" }}
-        >
-          <SymbolView name="lock.shield.fill" size={26} tintColor={C.accentText} />
-        </View>
+        <IconBubble name="lock.shield.fill" size={44} />
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={{ color: C.text, fontSize: 18, fontWeight: "800" }}>{t("priv.heroTitle")}</Text>
           <Text style={{ color: C.muted, fontSize: 14, lineHeight: 19 }}>{t("priv.heroBody")}</Text>
         </View>
       </View>
-      <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: C.border, paddingTop: 14 }}>
+      <View style={{ gap: 8, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 14 }}>
         <Pledge icon="nosign">{t("priv.noAds")}</Pledge>
-        <Pledge icon="eye.slash.fill">{t("priv.noTracking")}</Pledge>
-        <Pledge icon="hand.raised.fill">{t("priv.noSelling")}</Pledge>
+        <Pledge icon="eye.slash">{t("priv.noTracking")}</Pledge>
+        <Pledge icon="hand.raised">{t("priv.noSelling")}</Pledge>
       </View>
     </View>
   );
@@ -117,15 +113,14 @@ export default function PrivacyScreen() {
         <Section title={t("priv.sectionPermissions")} footer={t("priv.permissionsNote")}>
           <Row
             first
-            icon="mic.fill"
-            iconBg={ICON.gold}
+            icon="mic"
             title={t("priv.mic")}
             subtitle={t("priv.micSub")}
             value={micValue}
             valueColor={mic?.granted ? C.okText : C.muted}
             onPress={onMic}
           />
-          <Row icon="gearshape.fill" iconBg={ICON.slate} title={t("priv.systemSettings")} external onPress={() => Linking.openSettings().catch(() => {})} />
+          <Row icon="gearshape" title={t("priv.systemSettings")} external onPress={() => Linking.openSettings().catch(() => {})} />
         </Section>
 
         {/* Nút đổi lựa chọn đồng ý chỉ có khi Google yêu cầu (người dùng ở EU / vùng có luật tương tự) */}
@@ -133,8 +128,7 @@ export default function PrivacyScreen() {
           <Section title={t("priv.sectionAds")} footer={t("priv.adsNote")}>
             <Row
               first
-              icon="megaphone.fill"
-              iconBg={ICON.grape}
+              icon="megaphone"
               title={t("priv.adChoices")}
               subtitle={t("priv.adChoicesSub")}
               onPress={() => showAdPrivacyOptions().catch((e) => showError(e))}
@@ -146,8 +140,7 @@ export default function PrivacyScreen() {
           {user && (
             <Row
               first
-              icon="arrow.down.doc.fill"
-              iconBg={ICON.blue}
+              icon="arrow.down.doc"
               title={t("priv.export")}
               subtitle={t("priv.exportSub")}
               chevron={!exporting}
@@ -156,7 +149,7 @@ export default function PrivacyScreen() {
               onPress={exportData}
             />
           )}
-          <Row first={!user} icon="lock.shield.fill" iconBg={ICON.slate} title={t("set.privacyPolicy")} external onPress={() => openLegal("privacy")} />
+          <Row first={!user} icon="lock.shield" title={t("set.privacyPolicy")} external onPress={() => openLegal("privacy")} />
         </Section>
       </ScrollView>
     </View>

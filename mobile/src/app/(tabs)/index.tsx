@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
-import { SymbolView, type SFSymbol } from "expo-symbols";
+import { SymbolView } from "expo-symbols";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FlatList,
@@ -12,7 +12,6 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   DICTATION_MAX_CONCURRENT,
-  DICTATION_MIN_PERCENT,
   FREE_PICKS,
   calcDictationPercent,
   hasStartedDictation,
@@ -23,10 +22,9 @@ import {
 } from "@shared/lesson-lock";
 import { BrandBar } from "@/components/Brand";
 import { DownloadButton } from "@/components/DownloadButton";
-import { Hero } from "@/components/Hero";
 import { Mascot } from "@/components/Mascot";
 import { DISPLAY, Text } from "@/components/Text";
-import { Button, LevelBadge, styles } from "@/components/ui";
+import { Button, IconBubble, LevelBadge, PageHeader, SectionTitle, styles } from "@/components/ui";
 import {
   api,
   getLessonsVersion,
@@ -53,7 +51,7 @@ import {
   useLocalProgress,
   useMobileGuestDictMap,
 } from "@/lib/progress";
-import { C, LEVELS, STICKER, alpha, isDark } from "@/lib/theme";
+import { C, LEVELS, STICKER, alpha, BAND, R } from "@/lib/theme";
 
 const STALE_MS = 5 * 60_000;
 const CONTINUE_SHOWN = 3;
@@ -111,7 +109,7 @@ function ProgressText({ p, dt }: { p?: ProgressSummary; dt?: number }) {
       </Text>
     );
   }
-  return <Text style={{ color: C.amber, fontSize: 12, fontWeight: "800" }}>{n}%</Text>;
+  return <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "700" }}>{n}%</Text>;
 }
 
 function ContinueRow({
@@ -121,8 +119,7 @@ function ContinueRow({
   dictTotal,
   videoId,
   coverUrl,
-  slotInfo,
-  first,
+  unlockLeft,
   onPress,
   last,
 }: {
@@ -132,8 +129,8 @@ function ContinueRow({
   dictTotal?: number;
   videoId: string;
   coverUrl?: string | null;
-  slotInfo?: BlockerSlot;
-  first?: boolean;
+  /** Hết suất Chính tả: còn bao nhiêu câu ở bài này thì được mở bài mới */
+  unlockLeft?: number;
   onPress: () => void;
   last: boolean;
 }) {
@@ -154,7 +151,7 @@ function ContinueRow({
         alignItems: "center",
         gap: 12,
         padding: 12,
-        backgroundColor: pressed ? C.card2 : first ? alpha(C.accent, 0.08) : "transparent",
+        backgroundColor: pressed ? C.card2 : "transparent",
         borderBottomWidth: last ? 0 : 1,
         borderBottomColor: C.line,
       })}
@@ -164,45 +161,19 @@ function ContinueRow({
         <ProgressBar p={p} dt={dictation ? dictTotal : undefined} />
       </View>
       <View style={{ flex: 1, gap: 4 }}>
-        <Text style={{ color: C.text, fontWeight: first ? "700" : "600", fontSize: 15, lineHeight: 20 }} numberOfLines={2}>
+        <Text style={{ color: C.text, fontWeight: "600", fontSize: 15, lineHeight: 20 }} numberOfLines={2}>
           {title}
         </Text>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-          {first && (
-            <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: C.accentSoft }}>
-              <Text style={{ color: C.accentText, fontSize: 11, fontWeight: "800" }}>{t("lessons.continueTopBadge")}</Text>
-            </View>
-          )}
           <Text style={{ color: C.muted, fontSize: 13 }}>{at}</Text>
           {!!n && <Text style={{ color: C.accentText, fontSize: 13, fontWeight: "700" }}>{n}%</Text>}
         </View>
-        {slotInfo && (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-            <SymbolView name="lock.fill" size={10} tintColor={C.accentText} />
-            <Text style={{ color: C.accentText, fontSize: 11, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
-              {t("dict.continueSlotHint", {
-                slot: slotInfo.slot,
-                max: DICTATION_MAX_CONCURRENT,
-                p: DICTATION_MIN_PERCENT,
-                n: remainingToUnlock(slotInfo.blocker),
-              })}
-            </Text>
-          </View>
+        {unlockLeft !== undefined && (
+          <Text style={{ color: C.muted, fontSize: 12 }}>{t("dict.continueSlotHint", { n: unlockLeft })}</Text>
         )}
       </View>
-      <SymbolView name="play.circle.fill" size={28} tintColor={C.accentText} />
+      <SymbolView name="chevron.right" size={13} tintColor={C.muted} weight="semibold" />
     </Pressable>
-  );
-}
-
-function SectionTitle({ title, count }: { title: string; count?: number }) {
-  return (
-    <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8, marginTop: 8 }}>
-      <Text style={{ color: C.text, fontFamily: DISPLAY, fontSize: 21, fontWeight: "700", letterSpacing: -0.3 }} accessibilityRole="header">
-        {title}
-      </Text>
-      {count !== undefined && <Text style={{ color: C.muted, fontSize: 15 }}>{count}</Text>}
-    </View>
   );
 }
 
@@ -237,6 +208,7 @@ function AccessBadge({ l, size, inset = 8 }: { l: LessonSummary; size: number; i
   return null;
 }
 
+/** Ổ khoá nhỏ khi đã hết suất Chính tả; các trường hợp khác không gắn nhãn */
 function DictationTag({
   l,
   p,
@@ -251,7 +223,7 @@ function DictationTag({
   guestSession?: GuestDictSession;
 }) {
   const { t } = useI18n();
-  if (!l.dictation) return <Text style={{ color: C.muted, fontSize: 11, fontWeight: "700" }}>· {t("lessons.shadowOnly")}</Text>;
+  if (!l.dictation || slotInfo) return null;
   const dictTotal = l.dictSentenceCount ?? l.sentenceCount ?? l.segmentCount;
   const serverPct = p ? calcDictationPercent(Math.min(dictTotal, p.dictCount), dictTotal) : 0;
   const guestDone = guestSession ? Math.min(guestSession.total, Object.keys(guestSession.done ?? {}).length) : 0;
@@ -259,18 +231,6 @@ function DictationTag({
   const effectivePct = Math.max(serverPct, guestPct);
   const effectiveCompleted = Math.max(p?.completed ?? 0, guestSession?.completed ?? 0);
 
-  if (slotInfo) {
-    return (
-      <Text style={{ color: C.accentText, fontSize: 11, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
-        {t("dict.cardSlotTag", {
-          slot: slotInfo.slot,
-          max: DICTATION_MAX_CONCURRENT,
-          pct: slotInfo.blocker.percent,
-          min: DICTATION_MIN_PERCENT,
-        })}
-      </Text>
-    );
-  }
   const unlocked =
     l.ownerId != null ||
     !l.published ||
@@ -281,16 +241,8 @@ function DictationTag({
       blockers: blockers ?? EMPTY_BLOCKERS,
     });
   if (!unlocked) {
-    return (
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
-        <SymbolView name="lock.fill" size={10} tintColor={C.muted} />
-        <Text style={{ color: C.muted, fontSize: 11, fontWeight: "700" }}>
-          {t("dict.cardLockedTag", { max: DICTATION_MAX_CONCURRENT })}
-        </Text>
-      </View>
-    );
+    return <SymbolView name="lock.fill" size={11} tintColor={C.muted} accessibilityLabel={t("dict.cardLockedTag")} />;
   }
-  // Bài nào cũng có Chính tả → không gắn nhãn "Chính tả" (không phân biệt được gì); % Chính tả hiện ở ProgressText
   return null;
 }
 
@@ -326,7 +278,6 @@ function LessonRow({
         {isPodcastId(l.videoId) && (
           <View style={{ position: "absolute", left: 4, top: 4, flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 5, backgroundColor: "rgba(0,0,0,0.75)" }}>
             <SymbolView name="headphones" size={10} tintColor="#fff" />
-            <Text style={{ color: "#fff", fontSize: 10, fontWeight: "700" }}>Podcast</Text>
           </View>
         )}
         <ProgressBar p={p} dt={dictTotalOf(l)} />
@@ -341,7 +292,7 @@ function LessonRow({
         </Text>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           <LevelBadge level={l.level} style={{ paddingHorizontal: 6, paddingVertical: 1 }} />
-          <Text style={{ color: C.muted, fontSize: 12 }}>{t("sentences", { n: sentences(l) })}</Text>
+          {!percent(p, dictTotalOf(l)) && !p?.completed && <Text style={{ color: C.muted, fontSize: 12 }}>{t("sentences", { n: sentences(l) })}</Text>}
           <DictationTag l={l} p={p} blockers={blockers} slotInfo={slotInfo} guestSession={guestSession} />
           {isNew(l) && !p && <NewBadge />}
           {!l.published && <Text style={{ color: C.amber, fontSize: 12, fontWeight: "800" }}>{t("lessons.draft")}</Text>}
@@ -389,11 +340,11 @@ function Shelf({
         {badge ? (
           <LevelBadge level={badge} style={{ paddingHorizontal: 8, paddingVertical: 2 }} />
         ) : (
-          <Text style={{ color: C.text, fontSize: 16, fontWeight: "800", flexShrink: 1 }} numberOfLines={1}>
+          <Text style={{ color: C.text, fontFamily: DISPLAY, fontSize: 18, fontWeight: "700", letterSpacing: -0.2, flexShrink: 1 }} numberOfLines={1}>
             {shortChannelName(title ?? "")}
           </Text>
         )}
-        <Text style={{ color: C.muted, fontSize: 13, fontVariant: ["tabular-nums"] }}>{t("lessons.count", { n: lessons.length })}</Text>
+        <Text style={{ color: C.muted, fontSize: 13, fontVariant: ["tabular-nums"] }}>{lessons.length}</Text>
         <View style={{ flex: 1 }} />
         {onSeeAll && (
           <Pressable onPress={onSeeAll} hitSlop={8} accessibilityRole="button" style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
@@ -427,7 +378,7 @@ function Shelf({
             accessibilityRole="button"
             style={({ pressed }) => ({
               width: 120,
-              borderRadius: 16,
+              borderRadius: 20,
               ...STICKER,
               backgroundColor: pressed ? C.card2 : C.card,
               alignItems: "center",
@@ -476,7 +427,7 @@ function LessonCard({
         transform: [{ scale: pressed ? 0.97 : 1 }],
       })}
     >
-      <View style={{ borderTopLeftRadius: 15, borderTopRightRadius: 15, overflow: "hidden" }}>
+      <View style={{ borderTopLeftRadius: 19, borderTopRightRadius: 19, overflow: "hidden" }}>
         <Image
           source={thumb(l.videoId, "hq", l.coverUrl)}
           alt=""
@@ -492,7 +443,6 @@ function LessonCard({
         {isPodcastId(l.videoId) && (
           <View style={{ position: "absolute", left: 6, top: 6, flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 5, backgroundColor: "rgba(0,0,0,0.75)" }}>
             <SymbolView name="headphones" size={11} tintColor="#fff" />
-            <Text style={{ color: "#fff", fontSize: 11, fontWeight: "700" }}>Podcast</Text>
           </View>
         )}
         <ProgressBar p={p} dt={dictTotalOf(l)} />
@@ -506,13 +456,13 @@ function LessonCard({
           </View>
         )}
       </View>
-      <View style={{ padding: 10, gap: 6 }}>
+      <View style={{ padding: 12, gap: 6 }}>
         <Text style={{ color: C.text, fontWeight: "700", fontSize: 14, lineHeight: 19, minHeight: 38 }} numberOfLines={2}>
           {l.title}
         </Text>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           {l.ownerId == null && <LevelBadge level={l.level} style={{ paddingHorizontal: 6, paddingVertical: 1 }} />}
-          <Text style={{ color: C.muted, fontSize: 12 }}>{t("sentences", { n: sentences(l) })}</Text>
+          {!percent(p, dictTotalOf(l)) && !p?.completed && <Text style={{ color: C.muted, fontSize: 12 }}>{t("sentences", { n: sentences(l) })}</Text>}
           <DictationTag l={l} p={p} blockers={blockers} slotInfo={slotInfo} guestSession={guestSession} />
           {isNew(l) && !p && <NewBadge />}
           <ProgressText p={p} dt={dictTotalOf(l)} />
@@ -546,24 +496,7 @@ function EmptyState({ title, text, action }: { title: string; text?: string; act
   );
 }
 
-function Chip({
-  label,
-  icon,
-  count,
-  active,
-  onPress,
-}: {
-  label: string;
-  icon?: SFSymbol;
-  count?: number;
-  active: boolean;
-  onPress: () => void;
-}) {
-  const dark = isDark();
-  const activeBg = dark ? C.accentSoft : C.text;
-  const activeBorder = dark ? alpha(C.accent, 0.55) : C.text;
-  const activeFg = dark ? C.accentText : C.background;
-  const fg = active ? activeFg : C.text;
+function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   return (
     <Pressable
       onPress={() => {
@@ -574,24 +507,16 @@ function Chip({
       accessibilityState={{ selected: active }}
       hitSlop={{ top: 5, bottom: 5 }}
       style={({ pressed }) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 6,
         height: 36,
-        paddingHorizontal: 14,
-        borderRadius: 10,
+        justifyContent: "center",
+        paddingHorizontal: 16,
+        borderRadius: 999,
         borderWidth: 1,
-        borderColor: active ? activeBorder : C.line,
-        backgroundColor: active ? activeBg : pressed ? C.card2 : C.card,
+        borderColor: active ? C.text : C.line,
+        backgroundColor: active ? C.text : pressed ? C.card2 : C.card,
       })}
     >
-      {icon && <SymbolView name={icon} size={13} tintColor={fg} />}
-      <Text style={{ color: fg, fontWeight: active ? "700" : "600", fontSize: 14 }}>{label}</Text>
-      {count !== undefined && (
-        <Text style={{ color: active ? alpha(activeFg, 0.75) : C.muted, fontWeight: "600", fontSize: 13, fontVariant: ["tabular-nums"] }}>
-          {count}
-        </Text>
-      )}
+      <Text style={{ color: active ? C.background : C.text, fontWeight: "600", fontSize: 14 }}>{label}</Text>
     </Pressable>
   );
 }
@@ -829,15 +754,15 @@ export default function LessonsScreen() {
   };
 
   const header = (
-    <View style={{ gap: 14, paddingTop: tablet ? 20 : 12, paddingBottom: 4 }}>
-      <Hero meta={lessons ? t("lessons.count", { n: all.length }) : undefined} />
+    <View style={{ gap: 20, paddingTop: tablet ? 20 : 12, paddingBottom: 4 }}>
+      <PageHeader title={t("lessons.title")} sub={t("lessons.subtitle")} />
 
       {!!error && lessons && (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, backgroundColor: alpha(C.red, 0.1), borderWidth: 1, borderColor: alpha(C.red, 0.35) }}>
           <SymbolView name="wifi.exclamationmark" size={16} tintColor={C.redText} />
           <Text style={{ flex: 1, color: C.text, fontSize: 14 }} numberOfLines={2}>{t("lessons.loadError")}</Text>
           <Pressable onPress={load} hitSlop={8} accessibilityRole="button">
-            <Text style={{ color: C.amber, fontSize: 14, fontWeight: "800" }}>{t("retry")}</Text>
+            <Text style={{ color: C.accentText, fontSize: 14, fontWeight: "700" }}>{t("retry")}</Text>
           </Pressable>
         </View>
       )}
@@ -847,58 +772,27 @@ export default function LessonsScreen() {
         <Pressable
           onPress={() => router.push("/review")}
           accessibilityRole="button"
-          accessibilityLabel={`${t("lessons.dueTitle", { n: due })}, ${t("lessons.dueAction")}`}
+          accessibilityLabel={t("lessons.dueTitle", { n: due })}
           style={({ pressed }) => ({
             flexDirection: "row",
             alignItems: "center",
             gap: 12,
-            padding: 13,
-            borderRadius: 16,
-            backgroundColor: pressed ? alpha(C.accent, 0.2) : C.accentSoft,
-            borderWidth: 1,
-            borderColor: alpha(C.accent, 0.42),
+            padding: 16,
+            borderRadius: R.lg,
+            backgroundColor: pressed ? BAND.deep : BAND.bg,
           })}
         >
-          <View
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: 11,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: alpha(C.accent, 0.16),
-            }}
-          >
-            <SymbolView name="square.stack.3d.up.fill" size={18} tintColor={C.accentText} />
-          </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ color: C.text, fontSize: 15, fontWeight: "800" }}>{t("lessons.dueTitle", { n: due })}</Text>
-            <Text style={{ color: C.muted, fontSize: 12, lineHeight: 16 }} numberOfLines={2}>
-              {t("lessons.dueSub")}
-            </Text>
-          </View>
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 4,
-              paddingHorizontal: 11,
-              paddingVertical: 7,
-              borderRadius: 10,
-              backgroundColor: C.buttonBg,
-            }}
-          >
-            <Text style={{ color: C.onAccent, fontSize: 13, fontWeight: "800" }}>{t("lessons.dueAction")}</Text>
-            <SymbolView name="chevron.right" size={11} tintColor={C.onAccent} weight="bold" />
-          </View>
+          <IconBubble name="rectangle.stack.fill" color="#ffffff" bg="rgba(255,255,255,0.12)" />
+          <Text style={{ flex: 1, color: "#ffffff", fontSize: 17, fontWeight: "700" }}>{t("lessons.dueTitle", { n: due })}</Text>
+          <SymbolView name="arrow.right" size={16} tintColor="#ffffff" weight="semibold" />
         </Pressable>
       )}
 
       {/* Tiếp tục học */}
       {continuing.length > 0 && (
         <View style={{ gap: 10 }}>
-          <SectionTitle title={t("lessons.continueHeading")} />
-          <View style={{ backgroundColor: C.card, borderRadius: 16, ...STICKER, overflow: "hidden" }}>
+          <SectionTitle>{t("lessons.continueHeading")}</SectionTitle>
+          <View style={{ backgroundColor: C.card, borderRadius: 20, ...STICKER, overflow: "hidden" }}>
             {(showAll ? continuing : continuing.slice(0, CONTINUE_SHOWN)).map(({ p, id, lesson, videoId }, i, arr) => (
               <ContinueRow
                 key={p.source}
@@ -908,8 +802,7 @@ export default function LessonsScreen() {
                 dictTotal={lesson?.dictSentenceCount ?? lesson?.sentenceCount ?? p.total}
                 videoId={videoId}
                 coverUrl={lesson?.coverUrl}
-                slotInfo={lesson ? blockerMap.get(lesson.id) : undefined}
-                first={i === 0}
+                unlockLeft={lesson && blockerMap.size >= DICTATION_MAX_CONCURRENT && blockerMap.has(lesson.id) ? remainingToUnlock(blockerMap.get(lesson.id)!.blocker) : undefined}
                 last={i === arr.length - 1 && continuing.length <= CONTINUE_SHOWN}
                 onPress={() => router.push(`/lesson/${id}?mode=dictation`)}
               />
@@ -962,7 +855,6 @@ export default function LessonsScreen() {
           <View style={{ width: PAD - 8 }} />
           <Chip
             label={t("lessons.all")}
-            count={all.length}
             active={mediaActive === "all" && !level}
             onPress={() => {
               setMedia("all");
@@ -973,14 +865,11 @@ export default function LessonsScreen() {
             <>
               <Chip
                 label={t("lessons.video")}
-                count={all.length - podcastCount}
                 active={mediaActive === "video"}
                 onPress={() => setMedia(mediaActive === "video" ? "all" : "video")}
               />
               <Chip
                 label={t("lessons.podcast")}
-                icon="headphones"
-                count={podcastCount}
                 active={mediaActive === "podcast"}
                 onPress={() => setMedia(mediaActive === "podcast" ? "all" : "podcast")}
               />
@@ -988,7 +877,7 @@ export default function LessonsScreen() {
           )}
           {levels.length > 0 && <View style={{ width: 1, height: 22, backgroundColor: C.line, marginHorizontal: 2 }} />}
           {levels.map((g) => (
-            <Chip key={g.level} label={g.level} count={g.count} active={level === g.level} onPress={() => setLevel(level === g.level ? null : g.level)} />
+            <Chip key={g.level} label={g.level} active={level === g.level} onPress={() => setLevel(level === g.level ? null : g.level)} />
           ))}
           {!level && (
             <Chip
@@ -1001,7 +890,6 @@ export default function LessonsScreen() {
         </ScrollView>
       )}
 
-      {lessons && level && shown.length > 0 && <SectionTitle title={level} count={shown.length} />}
       {lock?.enabled && <LockNote lock={lock} points={points ?? lock.points} />}
     </View>
   );

@@ -2,13 +2,12 @@ import { useCallback, useMemo, useState } from "react";
 import { View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { summarize } from "@shared/quiz/types";
-import { Text } from "@/components/Text";
-import { BigTile, HeroCard, IconButton, IconRow, MenuRow, QuizTabScreen, TONES, openRun } from "@/components/quiz/QuizParts";
+import { Row, Section } from "@/components/SettingsList";
+import { BigTile, HeroCard, QuizTabScreen, fmt, openRun } from "@/components/quiz/QuizParts";
 import { useAuth } from "@/lib/auth";
 import { BOGEN_COUNT, classInfo, classQuestionIds } from "@/lib/quiz/fuehrerschein";
 import { syncQuiz, useModule, usePrefs } from "@/lib/quiz/store";
 import { useL } from "@/lib/quiz/strings";
-import { SEC } from "@/lib/theme";
 
 /** Tab Lái xe: lý thuyết bằng lái Đức mọi hạng */
 export default function LaixeTab() {
@@ -17,7 +16,6 @@ export default function LaixeTab() {
   const { cls } = usePrefs();
   const mod = useModule("fuehrerschein");
   const [refreshing, setRefreshing] = useState(false);
-  const tone = TONES();
 
   useFocusEffect(
     useCallback(() => {
@@ -37,7 +35,6 @@ export default function LaixeTab() {
 
   return (
     <QuizTabScreen
-      zone="laixe"
       refreshing={refreshing}
       onRefresh={
         user
@@ -49,37 +46,43 @@ export default function LaixeTab() {
       }
     >
       <HeroCard
-        sec="laixe"
-        icon="car.fill"
-        title={L(`Lái xe · Hạng ${cls}`, `Führerschein · Klasse ${cls}`)}
-        subtitle={L(`${info.vi} · ${info.description}`, info.description)}
+        title={L("Lái xe", "Führerschein")}
+        subtitle={L(
+          `${info.vi} · ${info.exam.questions} câu · ${info.exam.minutes} phút · tối đa ${info.exam.maxErrorPoints} điểm lỗi`,
+          `${info.exam.questions} Fragen · ${info.exam.minutes} Min. · max. ${info.exam.maxErrorPoints} Fehlerpunkte`,
+        )}
         summary={all}
-        onSettings={() => router.push({ pathname: "/quiz/settings", params: { module: "fuehrerschein" } })}
-        settingsLabel={L("Đổi hạng bằng và tuỳ chọn", "Klasse und Optionen ändern")}
+        option={{
+          text: L(`Hạng ${cls}`, `Klasse ${cls}`),
+          label: L("Đổi hạng bằng và tuỳ chọn", "Klasse und Optionen ändern"),
+          onPress: () => router.push({ pathname: "/quiz/settings", params: { module: "fuehrerschein" } }),
+        }}
       />
 
       <View style={{ flexDirection: "row", gap: 12 }}>
-        <BigTile icon="book.fill" sec="laixe" title={L("Học theo chủ đề", "Lernen nach Themen")} subtitle={L(`${ids.length} câu`, `${ids.length} Fragen`)} onPress={() => router.push("/laixe/learn")} />
+        <BigTile icon="book.fill" title={L("Học theo chủ đề", "Lernen nach Themen")} subtitle={L(`${fmt(ids.length)} câu`, `${fmt(ids.length)} Fragen`)} onPress={() => router.push("/laixe/learn")} />
         <BigTile
+          primary
           icon="flag.checkered"
-          sec="laixe" tone="ink"
           title={L("Thi thử", "Testprüfung")}
           subtitle={
             lastExam
-              ? L(`Lần trước: ${lastExam.errorPoints} điểm lỗi · ${lastExam.passed ? "đậu" : "trượt"}`, `Zuletzt: ${lastExam.errorPoints} Fehlerpunkte`)
-              : L(`${info.exam.questions} câu · ${info.exam.minutes} phút`, `${info.exam.questions} Fragen · ${info.exam.minutes} Min.`)
+              ? L(`Lần trước: ${lastExam.errorPoints} điểm lỗi`, `Zuletzt: ${lastExam.errorPoints} Fehlerpunkte`)
+              : L("Chấm như thi thật", "Wie in der echten Prüfung")
           }
           onPress={() => openRun("fuehrerschein", "exam", "random")}
         />
       </View>
-      <IconRow>
-        {cls === "B" && <IconButton icon="doc.text.fill" tone={tone.doc} label={L("Đề mẫu", "Musterbögen")} count={BOGEN_COUNT} onPress={() => router.push("/laixe/bogen")} />}
-        <IconButton icon="xmark.circle.fill" tone={tone.wrong} label={L("Câu sai", "Falsch")} count={all.wrong} onPress={() => openRun("fuehrerschein", "ueben", "wrong")} />
-        <IconButton icon="star.fill" tone={tone.marked} label={L("Đánh dấu", "Markiert")} count={marked} onPress={() => openRun("fuehrerschein", "ueben", "marked")} />
-        <IconButton icon="chart.bar.fill" tone={tone.stats} label={L("Thống kê", "Statistik")} count={mod.exams.length + mod.remote.length} onPress={() => router.push({ pathname: "/quiz/stats", params: { module: "fuehrerschein" } })} />
-      </IconRow>
-      <MenuRow icon="shuffle" tone={tone.all} title={L("Luyện tất cả", "Alle Fragen üben")} subtitle={L("Theo thứ tự bộ đề, nhớ câu đang học", "Der Reihe nach, mit Merkposition")} onPress={() => openRun("fuehrerschein", "ueben", "all")} />
-      <Text style={{ color: SEC.laixe.secText, fontSize: 12, textAlign: "center", opacity: 0 }}> </Text>
+
+      <Section>
+        <Row first icon="xmark.circle" title={L("Câu sai", "Falsche Fragen")} value={count(all.wrong)} onPress={() => openRun("fuehrerschein", "ueben", "wrong")} />
+        <Row icon="star" title={L("Câu đánh dấu", "Markierte Fragen")} value={count(marked)} onPress={() => openRun("fuehrerschein", "ueben", "marked")} />
+        {cls === "B" && <Row icon="doc.text" title={L("Đề mẫu", "Musterbögen")} value={count(BOGEN_COUNT)} onPress={() => router.push("/laixe/bogen")} />}
+        <Row icon="shuffle" title={L("Luyện tất cả", "Alle Fragen üben")} onPress={() => openRun("fuehrerschein", "ueben", "all")} />
+        <Row icon="chart.bar" title={L("Thống kê", "Statistik")} onPress={() => router.push({ pathname: "/quiz/stats", params: { module: "fuehrerschein" } })} />
+      </Section>
     </QuizTabScreen>
   );
 }
+
+const count = (n: number) => (n ? String(n) : undefined);

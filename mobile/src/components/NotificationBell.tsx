@@ -51,7 +51,7 @@ function relativeTime(at: number, now: number, lang: Lang): string {
  * Chuông thông báo trong BrandBar — hộp thư giống hệt web (lời chào + thông báo chung).
  * Đã thấy / đã đọc lưu trên server nên web và app luôn khớp: mở chuông là tắt số đỏ, chấm chưa đọc giữ đến khi bấm vào.
  */
-export function NotificationBell({ onBand = false, accentColor }: { onBand?: boolean; accentColor?: string }) {
+export function NotificationBell() {
   const { user } = useAuth();
   const { lang, t } = useI18n();
   const uid = user?.id ?? null;
@@ -143,28 +143,25 @@ export function NotificationBell({ onBand = false, accentColor }: { onBand?: boo
         onPress={openModal}
         accessibilityRole="button"
         accessibilityLabel={unseen ? `${t("notice.title")} — ${t("notice.newCount", { n: unseen })}` : t("notice.title")}
-        hitSlop={4}
+        hitSlop={8}
         style={({ pressed }) => ({
-          width: 38,
+          width: 30,
           height: 38,
-          borderRadius: 10,
-          borderWidth: 1,
-          borderColor: onBand ? "rgba(255,255,255,0.2)" : C.border,
-          backgroundColor: onBand ? (pressed ? "rgba(255,255,255,0.18)" : "rgba(255,255,255,0.1)") : pressed ? C.card2 : C.card,
+          opacity: pressed ? 0.6 : 1,
           alignItems: "center",
           justifyContent: "center",
         })}
       >
         <SymbolView
-          name={unseen > 0 ? "bell.badge.fill" : "bell"}
-          size={18}
-          tintColor={onBand ? (unseen > 0 ? (accentColor ?? "#86efac") : "#ffffff") : unseen > 0 ? C.accentText : C.text}
+          name="bell"
+          size={20}
+          tintColor={C.text}
         />
         {unseen > 0 && (
           <View
             style={{
               position: "absolute",
-              top: -4,
+              top: 0,
               right: -4,
               minWidth: 18,
               height: 18,
@@ -226,21 +223,21 @@ export function NotificationBell({ onBand = false, accentColor }: { onBand?: boo
             {!inbox && !loadError && <ActivityIndicator color={C.accentText} style={{ marginTop: 24 }} />}
 
             {!inbox && !!loadError && (
-              <View style={{ backgroundColor: C.card, borderRadius: 16, ...STICKER, padding: 18, gap: 12 }}>
+              <View style={{ backgroundColor: C.card, borderRadius: 20, ...STICKER, padding: 18, gap: 12 }}>
                 <ErrorText>{loadError}</ErrorText>
                 <Button title={t("retry")} onPress={() => void load()} />
               </View>
             )}
 
             {inbox && notices.length === 0 && (
-              <View style={{ backgroundColor: C.card, borderRadius: 16, ...STICKER, padding: 24, alignItems: "center", gap: 8 }}>
+              <View style={{ backgroundColor: C.card, borderRadius: 20, ...STICKER, padding: 24, alignItems: "center", gap: 8 }}>
                 <SymbolView name="tray" size={24} tintColor={C.muted} />
                 <Text style={{ color: C.text, fontSize: 15, fontWeight: "700" }}>{t("notice.empty")}</Text>
               </View>
             )}
 
             {notices.length > 0 && (
-              <View style={{ backgroundColor: C.card, borderRadius: 16, ...STICKER, overflow: "hidden" }}>
+              <View style={{ backgroundColor: C.card, borderRadius: 20, ...STICKER, overflow: "hidden" }}>
                 {notices.map((n, i) => {
                   const fresh = !readSet.has(n.id);
                   return (

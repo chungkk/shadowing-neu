@@ -68,3 +68,12 @@ Header và nội dung chung một nền kem; màu đậm chỉ xuất hiện the
 - **Thẻ chính** (`BigCard primary`): nền `--band` đặc, chữ trắng — điểm nhấn duy nhất của trang tổng quan.
 - **Thanh dưới điện thoại**: nền `--card`, mục đang mở = chữ đậm + vạch `--accent` ở mép trên.
 - **Footer** (`SiteFooter`): khối `.site-footer-panel` nền `--band` bo góc: câu thương hiệu, link app / tiện ích, rồi một dòng liên kết thông tin/pháp lý + bản quyền.
+
+## App mobile (`mobile/`)
+
+App dùng chung ngôn ngữ thiết kế với web; đổi token ở `tokens.css` thì đổi theo trong `mobile/src/lib/theme.ts`.
+
+- **Thanh trên cùng** (`BrandBar`) cùng màu nền trang, chỉ có logo, Exp, chuông; chuỗi ngày chỉ hiện khi > 0.
+- **Đầu màn** (`PageHeader`): tiêu đề lớn + tối đa một câu, không ô icon, không đường kẻ.
+- **Khối xanh đậm** (`BAND`): mỗi màn nhiều nhất một khối, dành cho hành động chính (ôn từ đến hạn, Thi thử).
+- **Danh sách** (`Section` + `Row`): biểu tượng nét một màu xanh, không ô màu; chỉ thêm dòng phụ khi tên chưa đủ rõ; số 0 thì không hiện.

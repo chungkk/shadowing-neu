@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { StatusBar } from "expo-status-bar";
 import { SymbolView } from "expo-symbols";
 import { createContext, Fragment, use, useEffect, useState, type ReactNode } from "react";
 import { Animated, Easing, StyleSheet } from "react-native";
@@ -87,6 +88,8 @@ export function ThemeRoot({ children }: { children: ReactNode }) {
   };
   return (
     <SwitchCtx value={switchTo}>
+      {/* Ngoài cây dựng lại: gỡ rồi gắn lại StatusBar lúc đổi giao diện làm chữ giữ màu cũ */}
+      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
       <Fragment key={scheme}>{children}</Fragment>
       {veil && <Veil key={veil.id} next={veil.next} onCovered={() => setThemePref(veil.next)} onDone={() => setVeil(null)} />}
     </SwitchCtx>

@@ -176,13 +176,13 @@ export default function VocabAddScreen() {
                 paddingVertical: 7,
                 borderRadius: 99,
                 borderWidth: 1,
-                borderColor: C.amber,
-                backgroundColor: pressed ? alpha(C.gold, 0.2) : alpha(C.gold, 0.1),
+                borderColor: "transparent",
+                backgroundColor: pressed ? alpha(C.accent, 0.2) : C.accentSoft,
                 opacity: !w || tooLong ? 0.4 : 1,
               })}
             >
-              {aiBusy ? <ActivityIndicator size="small" color={C.amber} /> : <SymbolView name="sparkles" size={14} tintColor={C.amber} />}
-              <Text style={{ color: C.amber, fontWeight: "700", fontSize: 14 }}>{t("vocabAdd.ai")}</Text>
+              {aiBusy ? <ActivityIndicator size="small" color={C.accentText} /> : <SymbolView name="sparkles" size={14} tintColor={C.accentText} />}
+              <Text style={{ color: C.accentText, fontWeight: "700", fontSize: 14 }}>{t("vocabAdd.ai")}</Text>
             </Pressable>
           </View>
           <Input value={meaning} onChangeText={setMeaning} multiline maxLength={500} editable={!aiBusy} placeholder={t("vocabAdd.meaningPlaceholder")} />

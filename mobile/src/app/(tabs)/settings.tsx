@@ -19,16 +19,14 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Segmented, styles } from "@/components/ui";
 import { AuthForm } from "@/components/AuthForm";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
-import { ExpIcon } from "@/components/Points";
-import { ICON, Row, Section } from "@/components/SettingsList";
+import { Row, Section } from "@/components/SettingsList";
 import { api, API_URL, type Stats, type User } from "@/lib/api";
 import { BrandBar } from "@/components/Brand";
 import { useSwitchTheme } from "@/components/ThemeRoot";
 import { useAuth } from "@/lib/auth";
 import { useDueCount } from "@/lib/due";
-import { usePoints } from "@/lib/points";
 import { openLegal } from "@/lib/legal";
-import { C, STICKER, useScheme, useThemePref } from "@/lib/theme";
+import { C, R, STICKER, useScheme, useThemePref } from "@/lib/theme";
 import { LANGS, useI18n } from "@/lib/i18n";
 import { FORM_MAX, useLayout } from "@/lib/layout";
 import { germanVoices, speakGerman, stopSpeaking } from "@/lib/speak";
@@ -77,10 +75,9 @@ function Tile({
   );
 }
 
-/** Thẻ hồ sơ: ảnh · tên · email · Exp (chạm → Tài khoản) + số liệu học tập (chạm → Thống kê) */
+/** Thẻ hồ sơ: ảnh · tên · email (chạm → Tài khoản) + số liệu học tập (chạm → Thống kê) */
 function ProfileCard({ user }: { user: User }) {
-  const { t, lang } = useI18n();
-  const exp = usePoints(user.id); // tổng Exp, thanh trên cùng đã tải
+  const { t } = useI18n();
   const [stats, setStats] = useState<Pick<Stats, "streak" | "dueToday" | "mastery"> | null>(null);
 
   // Số từ đã lưu + chuỗi ngày / mục đến hạn: tải lại mỗi lần mở tab
@@ -93,7 +90,7 @@ function ProfileCard({ user }: { user: User }) {
   const words = stats && Object.values(stats.mastery).reduce((a, b) => a + b, 0); // như web: không tính câu ⭐
   const num = (n: number | null | undefined) => (n === null || n === undefined ? "—" : String(n));
   return (
-    <View style={{ backgroundColor: C.card, borderRadius: 16, ...STICKER, overflow: "hidden" }}>
+    <View style={{ backgroundColor: C.card, borderRadius: R.lg, ...STICKER, overflow: "hidden" }}>
       <Pressable
         onPress={() => router.push("/account" as Href)}
         accessibilityRole="button"
@@ -115,15 +112,6 @@ function ProfileCard({ user }: { user: User }) {
           <Text style={{ color: C.muted, fontSize: 14 }} numberOfLines={1}>
             {user.email}
           </Text>
-          {exp !== null && (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 }}>
-              <ExpIcon size={16} />
-              <Text style={{ color: C.gem, fontSize: 14, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
-                {exp.toLocaleString(lang === "de" ? "de-DE" : "vi-VN")} Exp
-              </Text>
-            </View>
-          )}
-          <Text style={{ color: C.accentText, fontSize: 13, fontWeight: "600", marginTop: 2 }}>{t("acc.manage")}</Text>
         </View>
         <SymbolView name="chevron.right" size={13} tintColor={C.muted} weight="semibold" />
       </Pressable>
@@ -149,15 +137,14 @@ function LearningSection({ user }: { user: User | null }) {
     <Section title={t("acc.learning")}>
       <Row
         first
-        icon="book.closed.fill"
-        iconBg={ICON.ok}
+        icon="book.closed"
         title={t("tabs.vocab")}
         value={due ? t("decks.due", { n: due }) : undefined}
         valueColor={C.amber}
         onPress={() => router.push("/vocab")}
       />
-      {user && <Row icon="chart.bar.fill" iconBg={ICON.grape} title={t("acc.viewStats")} onPress={() => router.push("/stats")} />}
-      <Row icon="slider.horizontal.3" iconBg={ICON.gem} title={t("acc.learnPrefs")} onPress={() => router.push("/quiz/settings")} />
+      {user && <Row icon="chart.bar" title={t("acc.viewStats")} onPress={() => router.push("/stats")} />}
+      <Row icon="slider.horizontal.3" title={t("acc.learnPrefs")} onPress={() => router.push("/quiz/settings")} />
     </Section>
   );
 }
@@ -165,7 +152,7 @@ function LearningSection({ user }: { user: User | null }) {
 /** Cài đặt: ngôn ngữ giao diện (đang đăng nhập thì lưu vào tài khoản) · giọng đọc tiếng Đức (luôn tự động, chạm để nghe thử) */
 function SettingsSection() {
   const { lang, t } = useI18n();
-  const { user, changeLang } = useAuth();
+  const { changeLang } = useAuth();
   const [langOpen, setLangOpen] = useState(false);
   const [voices, setVoices] = useState<number | null>(null); // số giọng tiếng Đức trong máy
 
@@ -180,18 +167,11 @@ function SettingsSection() {
   const scheme = useScheme();
   const themePref = useThemePref();
   const switchTheme = useSwitchTheme();
-  const voiceNote =
-    voices === null
-      ? undefined
-      : voices
-        ? t(Platform.OS === "ios" ? "voice.note" : "voice.noteAndroid")
-        : t("voice.none");
   return (
-    <Section title={t("acc.sectionSettings")} footer={voiceNote}>
+    <Section title={t("acc.sectionSettings")} footer={voices === 0 ? t("voice.none") : undefined}>
       <Row
         first
-        icon={scheme === "dark" ? "moon.fill" : "sun.max.fill"}
-        iconBg={ICON.gold}
+        icon={scheme === "dark" ? "moon" : "sun.max"}
         title={t("theme.title")}
         chevron={false}
         trailing={
@@ -209,7 +189,6 @@ function SettingsSection() {
       />
       <Row
         icon="globe"
-        iconBg={ICON.gem}
         title={t("acc.language")}
         value={LANGS.find((l) => l.code === lang)?.label}
         open={langOpen}
@@ -223,16 +202,11 @@ function SettingsSection() {
           value={lang}
           onChange={changeLang}
         />
-        <Text style={{ color: C.muted, fontSize: 13, lineHeight: 18 }}>
-          {user ? t("acc.langNote") : t("acc.langNoteGuest")}
-        </Text>
       </Row>
       {voices !== null && (
         <Row
           icon="waveform"
-          iconBg={ICON.ok}
           title={t("voice.title")}
-          value={t("voice.auto")}
           chevron={false}
           trailing={
             <SymbolView
@@ -278,17 +252,14 @@ function ReminderSettings() {
     <Section title={t("remind.section")} footer={t("remind.footer")}>
       <Row
         first
-        icon="bell.fill"
-        iconBg={ICON.red}
+        icon="bell"
         title={t("remind.toggle")}
-        subtitle={t("remind.toggleSub")}
         chevron={false}
-        trailing={<Switch value={p.on} onValueChange={toggle} accessibilityLabel={t("remind.toggle")} />}
+        trailing={<Switch value={p.on} onValueChange={toggle} accessibilityLabel={t("remind.toggle")} style={{ alignSelf: "center" }} />}
       />
       {p.on && (
         <Row
-          icon="clock.fill"
-          iconBg={ICON.grape}
+          icon="clock"
           title={t("remind.time")}
           chevron={false}
           trailing={
@@ -312,10 +283,10 @@ function ReminderSectionRows() {
   const { user } = useAuth();
   const uid = user?.id ?? null;
   const mutes = useReminderMutes(uid);
-  const rows: [ReminderSection, string, SFSymbol, string][] = [
-    ["de", t("remind.secDeutsch"), "book.fill", ICON.gem],
-    ["laixe", t("remind.secLaixe"), "car.fill", ICON.coral],
-    ["lid", t("remind.secLid"), "building.columns.fill", ICON.gold],
+  const rows: [ReminderSection, string, SFSymbol][] = [
+    ["de", t("remind.secDeutsch"), "book"],
+    ["laixe", t("remind.secLaixe"), "car"],
+    ["lid", t("remind.secLid"), "building.columns"],
   ];
   const toggle = async (sec: ReminderSection) => {
     await toggleReminderMute(sec, uid);
@@ -323,15 +294,13 @@ function ReminderSectionRows() {
   };
   return (
     <>
-      {rows.map(([sec, label, icon, bg]) => (
+      {rows.map(([sec, label, icon]) => (
         <Row
           key={sec}
           icon={icon}
-          iconBg={bg}
           title={label}
-          subtitle={t("remind.sections")}
           chevron={false}
-          trailing={<Switch value={!mutes[sec]} onValueChange={() => void toggle(sec)} accessibilityLabel={label} />}
+          trailing={<Switch value={!mutes[sec]} onValueChange={() => void toggle(sec)} accessibilityLabel={label} style={{ alignSelf: "center" }} />}
         />
       ))}
     </>
@@ -350,40 +319,33 @@ function MoreSections() {
       <Section title={t("set.sectionSupport")}>
         <Row
           first
-          icon="bubble.left.and.text.bubble.right.fill"
-          iconBg={ICON.blue}
+          icon="bubble.left"
           title={t("set.feedback")}
-          subtitle={t("set.feedbackSub")}
           onPress={() =>
             router.push({ pathname: "/feedback", params: { kind: "idea" } })
           }
         />
         <Row
-          icon="ant.fill"
-          iconBg={ICON.red}
+          icon="ant"
           title={t("set.reportBug")}
-          subtitle={t("set.reportBugSub")}
           onPress={() =>
             router.push({ pathname: "/feedback", params: { kind: "bug" } })
           }
         />
         <Row
           icon="square.and.arrow.up"
-          iconBg={ICON.grape}
           title={t("set.share")}
           chevron={false}
           onPress={share}
         />
         <Row
-          icon="questionmark.circle.fill"
-          iconBg={ICON.slate}
+          icon="questionmark.circle"
           title={t("legal.support")}
           external
           onPress={() => openLegal("support")}
         />
         <Row
-          icon="info.circle.fill"
-          iconBg={ICON.slate}
+          icon="info.circle"
           title={t("legal.about")}
           external
           onPress={() => openLegal("about")}
@@ -393,29 +355,24 @@ function MoreSections() {
       <Section title={t("set.sectionLegal")}>
         <Row
           first
-          icon="hand.raised.fill"
-          iconBg={ICON.gem}
+          icon="hand.raised"
           title={t("set.privacy")}
-          subtitle={t("set.privacySub")}
           onPress={() => router.push("/privacy")}
         />
         <Row
-          icon="lock.shield.fill"
-          iconBg={ICON.slate}
+          icon="lock.shield"
           title={t("set.privacyPolicy")}
           external
           onPress={() => openLegal("privacy")}
         />
         <Row
-          icon="doc.text.fill"
-          iconBg={ICON.slate}
+          icon="doc.text"
           title={t("set.terms")}
           external
           onPress={() => openLegal("terms")}
         />
         <Row
-          icon="building.2.fill"
-          iconBg={ICON.slate}
+          icon="building.2"
           title={t("legal.impressum")}
           external
           onPress={() => openLegal("impressum")}
@@ -493,23 +450,17 @@ export default function SettingsScreen() {
               )}
               <LearningSection user={user} />
               <SettingsSection />
-              {user && <ReminderSettings key={user.id} />}
+              {user && <ReminderSettings key={`remind-${user.id}`} />}
               <MoreSections />
               {user?.role === "admin" && (
                 <Section title={t("admin.section")} footer={t("admin.hint")}>
-                  <Row first icon="person.2.fill" iconBg={ICON.gold} title={t("admin.users")} onPress={() => router.push("/admin/users")} />
+                  <Row first icon="person.2" title={t("admin.users")} onPress={() => router.push("/admin/users")} />
                 </Section>
               )}
             </>
           )}
           <View style={{ alignItems: "center", gap: 2 }}>
-            <Text style={{ color: C.muted, fontSize: 12, fontWeight: "600" }}>
-              {Constants.expoConfig?.name} ·{" "}
-              {t("acc.version", { v: Constants.expoConfig?.version ?? "—" })}
-            </Text>
-            <Text style={{ color: C.muted, fontSize: 12 }}>
-              © {new Date().getFullYear()} HalloVN
-            </Text>
+            <Text style={{ color: C.muted, fontSize: 12 }}>HalloVN {Constants.expoConfig?.version}</Text>
             {__DEV__ && (
               <Text style={{ color: C.muted, fontSize: 12 }}>
                 Server: {API_URL}

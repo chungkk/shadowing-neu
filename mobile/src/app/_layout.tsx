@@ -1,6 +1,5 @@
 import { setAudioModeAsync } from "expo-audio";
 import { DefaultTheme, Stack, ThemeProvider, type ErrorBoundaryProps } from "expo-router";
-import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -56,7 +55,6 @@ function AppStack() {
   };
   return (
     <ThemeProvider value={theme}>
-      <StatusBar style={isDark() ? "light" : "dark"} />
       <Stack screenOptions={{ headerTintColor: C.link, headerTitleStyle: { color: C.text, fontFamily: DISPLAY, fontWeight: "800" }, headerBackButtonDisplayMode: "minimal" }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="lesson/[id]" options={{ title: "" }} />

@@ -5,7 +5,8 @@ import { SymbolView } from "expo-symbols";
 import { formatDuration, type ExamRecord } from "@shared/laixe/rules";
 import { summarize } from "@shared/quiz/types";
 import { Text } from "@/components/Text";
-import { Group, HeroCard, ProgressBar, QuizPage, openRun } from "@/components/quiz/QuizParts";
+import { Section } from "@/components/SettingsList";
+import { HeroCard, ProgressBar, QuizPage, openRun } from "@/components/quiz/QuizParts";
 import { useAuth } from "@/lib/auth";
 import { C, R, STICKER, alpha } from "@/lib/theme";
 import { confirmDestructive } from "@/lib/dialogs";
@@ -63,14 +64,9 @@ export default function QuizStatsScreen() {
     <QuizPage>
       <Stack.Screen options={{ title: L("Thống kê", "Statistik") }} />
       <HeroCard
-        sec={module === "lid" ? "lid" : "laixe"}
-        icon={module === "lid" ? "building.columns.fill" : "car.fill"}
-        title={module === "lid" ? "Leben in Deutschland" : L(`Hạng ${prefs.cls}`, `Klasse ${prefs.cls}`)}
-        subtitle={history.length ? L(`${history.length} bài thi · đậu ${passed}`, `${history.length} Prüfungen · ${passed} bestanden`) : L("Chưa có bài thi nào", "Noch keine Prüfung")}
+        title={module === "lid" ? "Leben in Deutschland" : L(`Lái xe hạng ${prefs.cls}`, `Führerschein ${prefs.cls}`)}
+        subtitle={history.length ? L(`${history.length} bài thi · đậu ${passed}`, `${history.length} Prüfungen · ${passed} bestanden`) : undefined}
         summary={all}
-        // LiD: đổi bang chỉ ở tab Cài đặt → Học tập
-        onSettings={module === "lid" ? undefined : () => router.push({ pathname: "/quiz/settings", params: { module } })}
-        settingsLabel={L("Cài đặt", "Einstellungen")}
       />
 
       {/* Phân chia 2 phần */}
@@ -79,7 +75,7 @@ export default function QuizStatsScreen() {
           <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
             <Text style={{ color: C.text, fontSize: 13, fontWeight: "700" }}>{part1.label}</Text>
             <Text style={{ color: C.muted, fontSize: 12, fontVariant: ["tabular-nums"] }}>
-              {part1.sum.done}/{part1.sum.total} · ✓ {part1.sum.ok}
+              {part1.sum.done}/{part1.sum.total}
             </Text>
           </View>
           <ProgressBar ok={part1.sum.ok} wrong={part1.sum.wrong} total={part1.sum.total} />
@@ -89,7 +85,7 @@ export default function QuizStatsScreen() {
             <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
               <Text style={{ color: C.text, fontSize: 13, fontWeight: "700" }}>{part2.label}</Text>
               <Text style={{ color: C.muted, fontSize: 12, fontVariant: ["tabular-nums"] }}>
-                {part2.sum.done}/{part2.sum.total} · ✓ {part2.sum.ok}
+                {part2.sum.done}/{part2.sum.total}
               </Text>
             </View>
             <ProgressBar ok={part2.sum.ok} wrong={part2.sum.wrong} total={part2.sum.total} />
@@ -99,13 +95,12 @@ export default function QuizStatsScreen() {
 
       {/* 4 ô KPI */}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-        <KpiCard label={L("Tỉ lệ đúng", "Trefferquote")} value={all.done ? `${accuracy}%` : "—"} color={C.okText} />
-        <KpiCard label={L("Đánh dấu", "Markiert")} value={String(markedCount)} color={C.amber} />
-        <KpiCard label={L("Tỉ lệ đậu", "Bestanden")} value={history.length ? `${passRate}%` : "—"} color={C.accentText} />
+        <KpiCard label={L("Tỉ lệ đúng", "Trefferquote")} value={all.done ? `${accuracy}%` : "—"} />
+        <KpiCard label={L("Đánh dấu", "Markiert")} value={String(markedCount)} />
+        <KpiCard label={L("Tỉ lệ đậu", "Bestanden")} value={history.length ? `${passRate}%` : "—"} />
         <KpiCard
           label={module === "lid" ? L("Đúng TB", "Ø Richtig") : L("Lỗi TB (FP)", "Ø Fehlerp.")}
           value={String(avgScore)}
-          color={C.text}
         />
       </View>
 
@@ -133,13 +128,13 @@ export default function QuizStatsScreen() {
         </Pressable>
       )}
 
-      <Group title={L("Lịch sử thi", "Prüfungsverlauf")}>
+      <Section title={L("Lịch sử thi", "Prüfungsverlauf")}>
         {history.length ? (
           history.map(({ e, local }, i) => <ExamRow key={`${local ? "l" : "r"}${e.id}`} module={module} e={e} local={local} first={i === 0} />)
         ) : (
-          <Text style={{ color: C.muted, padding: 16 }}>{L("Làm bài thi thử để xem kết quả ở đây.", "Mach eine Testprüfung, um hier Ergebnisse zu sehen.")}</Text>
+          <Text style={{ color: C.muted, padding: 16 }}>{L("Chưa có bài thi nào", "Noch keine Prüfung")}</Text>
         )}
-      </Group>
+      </Section>
 
       <Pressable
         onPress={() =>
@@ -160,10 +155,10 @@ export default function QuizStatsScreen() {
   );
 }
 
-function KpiCard({ label, value, color }: { label: string; value: string; color: string }) {
+function KpiCard({ label, value }: { label: string; value: string }) {
   return (
     <View style={{ flexGrow: 1, flexBasis: "45%", backgroundColor: C.card, borderRadius: R.lg, ...STICKER, padding: 14, gap: 4 }}>
-      <Text style={{ color, fontSize: 22, fontWeight: "800", fontVariant: ["tabular-nums"] }}>{value}</Text>
+      <Text style={{ color: C.text, fontSize: 22, fontWeight: "800", fontVariant: ["tabular-nums"] }}>{value}</Text>
       <Text style={{ color: C.muted, fontSize: 12, fontWeight: "600" }}>{label}</Text>
     </View>
   );
@@ -178,7 +173,7 @@ function ExamRow({ module, e, local, first }: { module: "fuehrerschein" | "lid";
     <Pressable
       onPress={() => router.push({ pathname: "/quiz/run", params: { module, mode: "review", scope } })}
       accessibilityRole="button"
-      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderTopWidth: first ? 0 : 1, borderTopColor: C.border, backgroundColor: pressed ? C.card2 : "transparent" })}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, borderTopWidth: first ? 0 : 1, borderTopColor: C.line, backgroundColor: pressed ? C.card2 : "transparent" })}
     >
       <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", backgroundColor: alpha(e.passed ? C.ok : C.red, 0.2) }}>
         <SymbolView name={e.passed ? "checkmark" : "xmark"} size={15} weight="bold" tintColor={e.passed ? C.okText : C.redText} />

@@ -7,27 +7,27 @@ export type Scheme = "light" | "dark";
 export type ThemePref = Scheme | "system";
 
 /**
- * Design system "Monochrome Editorial + Emerald Green" — cùng token với web (src/app/(app)/styles/foundation/tokens.css, DESIGN.md).
- * Trắng & Đen tối giản, sắc nét, pha xanh lá Emerald cho thương hiệu và điểm nhấn hành động.
+ * Cùng token với web (src/app/(app)/styles/foundation/tokens.css, DESIGN.md): phẳng và thoáng —
+ * nền kem, thẻ trắng không đổ bóng, chữ xanh đen; xanh lá chỉ dành cho thương hiệu và hành động.
  * Tên khoá cũ (ink, inkLine, card2, bar…) giữ nguyên để mọi màn vẫn chạy.
  */
 const LIGHT = {
-  background: "#fafafa", // nền toàn trang
+  background: "#f7f6f1", // nền toàn trang
   card: "#ffffff", // card, tile, khung bài học
-  card2: "#f4f4f5", // bề mặt phụ, hover, header bảng
+  card2: "#eceee4", // bề mặt phụ, hover, header bảng
   raised: "#ffffff", // lớp nổi (popover, dialog)
-  bar: "#ffffff", // thanh trên cùng
-  border: "#d4d4d8", // viền nút / input
-  line: "#e4e4e7", // đường kẻ phân cách, viền card mảnh
-  ink: "#09090b", // chữ chính / nút đen
-  inkLine: "#09090b",
-  text: "#09090b",
-  muted: "#52525b",
+  bar: "#f7f6f1", // thanh trên cùng
+  border: "#d8dad0", // viền nút / input
+  line: "#e6e6dd", // đường kẻ phân cách, viền card mảnh
+  ink: "#10291d", // chữ chính / nút đen
+  inkLine: "#10291d",
+  text: "#10291d",
+  muted: "#55655c",
   link: "#15803d",
   accent: "#16a34a", // xanh lá Emerald thương hiệu
   accentDark: "#15803d",
   accentText: "#15803d",
-  accentSoft: "#ecfdf5",
+  accentSoft: "#e8f5ec",
   onAccent: "#ffffff",
   buttonBg: "#15803d", // .btn-primary trên nền sáng
   amber: "#92400e",
@@ -46,42 +46,42 @@ const LIGHT = {
   grapeText: "#6d28d9",
   ok: "#16a34a",
   okDark: "#15803d",
-  okSoft: "#ecfdf5",
+  okSoft: "#e8f5ec",
   okText: "#15803d",
   phrase: "#0f766e", // cụm từ cố định AI tìm thấy
   gem: "#059669", // Exp ngọc lục bảo
   gemFill: "#059669",
   gemDark: "#047857",
-  gemSoft: "#ecfdf5",
+  gemSoft: "#e8f5ec",
   red: "#dc2626",
   redDark: "#b91c1c",
   redText: "#b91c1c",
   redSoft: "#fef2f2",
   // Màu nền dịu cho từng bước học trong transcript (như tokens.css)
-  candy: "#f4f4f5", // nói
+  candy: "#eceee4", // nói
   sun: "#fefce8", // chép chính tả
   leaf: "#dcfce7", // đúng / so sánh
-  aqua: "#ecfdf5", // nghe
+  aqua: "#e8f5ec", // nghe
 };
 
-/** Tối: Đen Obsidian & Trắng tinh khiết + Xanh lá Emerald sáng rõ (như [data-theme="dark"] của web) */
+/** Tối: nền xanh rêu rất đậm, chữ trắng ngả xanh (như [data-theme="dark"] của web) */
 const DARK: typeof LIGHT = {
-  background: "#09090b",
-  card: "#141417",
-  card2: "#1c1c21",
-  raised: "#18181c",
-  bar: "#111113",
-  border: "#2e2e35",
-  line: "#27272a",
-  ink: "#fafafa",
-  inkLine: "#fafafa",
-  text: "#fafafa",
-  muted: "#a1a1aa",
+  background: "#111815",
+  card: "#19231e",
+  card2: "#212d27",
+  raised: "#1c2822",
+  bar: "#111815",
+  border: "#31423a",
+  line: "#27352e",
+  ink: "#eef4f0",
+  inkLine: "#eef4f0",
+  text: "#eef4f0",
+  muted: "#9fb1a7",
   link: "#4ade80",
   accent: "#22c55e",
   accentDark: "#16a34a",
   accentText: "#4ade80",
-  accentSoft: "#092616",
+  accentSoft: "#143322",
   onAccent: "#052010", // chữ tối trên nền #22c55e đạt AAA
   buttonBg: "#22c55e",
   amber: "#fcd34d",
@@ -100,21 +100,21 @@ const DARK: typeof LIGHT = {
   grapeText: "#c4b5fd",
   ok: "#22c55e",
   okDark: "#16a34a",
-  okSoft: "#092616",
+  okSoft: "#143322",
   okText: "#4ade80",
   phrase: "#2dd4bf",
   gem: "#34d399",
   gemFill: "#10b981",
-  gemDark: "#09261b",
-  gemSoft: "#09261b",
+  gemDark: "#143329",
+  gemSoft: "#143329",
   red: "#f87171",
   redDark: "#dc2626",
   redText: "#f87171",
   redSoft: "#2a1215",
-  candy: "#1f1f24",
+  candy: "#212d27",
   sun: "#241e0d",
-  leaf: "#092616",
-  aqua: "#092417",
+  leaf: "#143322",
+  aqua: "#143322",
 };
 
 export const PALETTE: Record<Scheme, typeof LIGHT> = { light: LIGHT, dark: DARK };
@@ -226,29 +226,16 @@ export function alpha(hex: string, a: number) {
   return `rgba(${r},${g},${b},${a})`;
 }
 
-/** Khung phẳng như .card của web: nền trắng/obsidian + viền mảnh 1px */
+/** Khung phẳng như .card của web: thẻ trắng + viền mảnh 1px, không bóng */
 export const STICKER = themed(() => ({ borderWidth: 1, borderColor: C.line }));
 
-/** Bo góc chung: khung 16 · ô / nút 12 · nhỏ 8 */
-export const R = { sm: 8, md: 12, lg: 16, xl: 20 } as const;
+/** Bo góc chung, khớp --radius-* của web: khung 20 · ô / nút 14 · nhỏ 10 */
+export const R = { sm: 10, md: 14, lg: 20, xl: 24 } as const;
 
-/** Dải màu khung trang (header / thẻ chính) theo khu vực — khớp --band / --band-deep / --band-accent của web */
-export type BandZone = "default" | "laixe" | "lid";
-export const BAND = themed((): Record<BandZone, { bg: string; deep: string; accent: string }> =>
-  isDark()
-    ? {
-        default: { bg: "#0f3d24", deep: "#0b301c", accent: "#86efac" },
-        laixe: { bg: "#0b2e1b", deep: "#082414", accent: "#fcd34d" },
-        lid: { bg: "#0b2e1b", deep: "#082414", accent: "#fdba74" },
-      }
-    : {
-        default: { bg: "#166534", deep: "#135a2e", accent: "#86efac" },
-        laixe: { bg: "#0f3f27", deep: "#0c3420", accent: "#fcd34d" },
-        lid: { bg: "#0f3f27", deep: "#0c3420", accent: "#fdba74" },
-      },
-);
+/** Khối màu đậm (.on-band của web) — chỉ dùng cho thẻ chính của màn, chữ trắng */
+export const BAND = themed(() => (isDark() ? { bg: "#14382a", deep: "#0f2c21" } : { bg: "#0f3f2a", deep: "#0b3322" }));
 
-/** Màu nhận diện khu vực (data-sec của web): toàn app dùng xanh lá Emerald, riêng ink đơn sắc đen/trắng */
+/** Màu nhận diện khu vực (data-sec của web): toàn app dùng xanh lá Emerald, riêng ink màu mực */
 export type Sec = "de" | "laixe" | "lid" | "ink";
 export type SecColors = { sec: string; secDark: string; secSoft: string; secText: string; onSec: string };
 export const SEC = themed((): Record<Sec, SecColors> => ({

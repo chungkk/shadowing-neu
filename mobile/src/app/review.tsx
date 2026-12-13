@@ -30,7 +30,7 @@ import {
 } from "@shared/review";
 import { isDue } from "@shared/srs";
 import { WordSheet } from "@/components/WordSheet";
-import { Button, Cta, ErrorText, styles } from "@/components/ui";
+import { IconBubble, Button, Cta, ErrorText, styles } from "@/components/ui";
 import { api, type Stats, type VocabItem } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useI18n, type TFn } from "@/lib/i18n";
@@ -83,7 +83,7 @@ function Tile({
       disabled={disabled}
       style={({ pressed }) => [
         {
-          borderWidth: 1.5,
+          borderWidth: 1,
           borderRadius: 14,
           borderColor: c.border,
           backgroundColor: c.bg,
@@ -488,7 +488,7 @@ function Session({ items, pool, onClose }: { items: Word[]; pool: Word[]; onClos
       case "intro":
         return (
           <View style={{ alignItems: "center", gap: 18 }}>
-            <Text style={{ color: C.amber, fontWeight: "800", fontSize: 12, letterSpacing: 1, textTransform: "uppercase" }}>{t(sentence ? "review.newSentence" : "review.newWord")}</Text>
+            <Text style={{ color: C.amber, fontWeight: "800", fontSize: 12 }}>{t(sentence ? "review.newSentence" : "review.newWord")}</Text>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
               <SpeakButton text={spoken(v.word)} big />
               <View style={{ flexShrink: 1 }}>
@@ -624,7 +624,7 @@ function Session({ items, pool, onClose }: { items: Word[]; pool: Word[]; onClos
               submitBehavior="submit"
               onSubmitEditing={() => (feedback ? next() : check())}
               style={{
-                borderWidth: 1.5,
+                borderWidth: 1,
                 borderRadius: 14,
                 borderColor: feedback ? TONES[feedback.ok ? "right" : "wrong"].border : C.border,
                 backgroundColor: C.card,
@@ -858,7 +858,7 @@ function Session({ items, pool, onClose }: { items: Word[]; pool: Word[]; onClos
               {stats.map((s) => (
                 <View key={s.label} style={{ flex: 1, borderWidth: 1, borderColor: C.border, backgroundColor: C.card, borderRadius: 14, overflow: "hidden" }}>
                   <Text
-                    style={{ color: C.muted, textAlign: "center", fontSize: 11, fontWeight: "700", paddingTop: 10, letterSpacing: 0.6, textTransform: "uppercase" }}
+                    style={{ color: C.muted, textAlign: "center", fontSize: 11, fontWeight: "700", paddingTop: 10 }}
                     numberOfLines={1}
                   >
                     {s.label}
@@ -1036,7 +1036,7 @@ export default function ReviewScreen() {
       >
         <ErrorText>{error}</ErrorText>
         {!user ? (
-          <View style={{ backgroundColor: C.card, borderRadius: 16, ...STICKER, padding: 18, gap: 12 }}>
+          <View style={{ backgroundColor: C.card, borderRadius: 20, ...STICKER, padding: 18, gap: 12 }}>
             <Text style={styles.muted}>{t("vocab.loginHint")}</Text>
             <Button title={t("login")} variant="primary" onPress={() => router.push("/settings")} />
           </View>
@@ -1139,11 +1139,9 @@ function ChoiceRow({ icon, title, info, onPress }: { icon: SFSymbol; title: stri
 /** Thẻ nhiệm vụ hôm nay: icon · tên · tình trạng · nút hành động */
 function TaskCard({ icon, title, info, children }: { icon: SFSymbol; title: string; info: string; children: ReactNode }) {
   return (
-    <View style={{ backgroundColor: C.card, borderRadius: 16, ...STICKER, padding: 16, gap: 14 }}>
+    <View style={{ backgroundColor: C.card, borderRadius: 20, ...STICKER, padding: 16, gap: 14 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: alpha(C.accent, 0.15), alignItems: "center", justifyContent: "center" }}>
-          <SymbolView name={icon} size={18} tintColor={C.accentText} />
-        </View>
+        <IconBubble name={icon} />
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ color: C.text, fontSize: 17, fontWeight: "700" }}>{title}</Text>
           <Text style={{ color: C.muted, fontSize: 14 }}>{info}</Text>

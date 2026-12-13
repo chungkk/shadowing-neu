@@ -180,16 +180,16 @@ function SwitchRow({ label, sub, value, onChange }: { label: string; sub?: strin
         <Text style={{ color: C.text, fontSize: 15, fontWeight: "600" }}>{label}</Text>
         {!!sub && <Text style={{ color: C.muted, fontSize: 12 }}>{sub}</Text>}
       </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: C.accent }} />
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: C.accent }} style={{ alignSelf: "center" }} />
     </View>
   );
 }
 
-/** Nhóm trong khay Cài đặt: tiêu đề nhỏ viết hoa + thẻ chứa các dòng */
+/** Nhóm trong khay Cài đặt: tiêu đề nhỏ + thẻ chứa các dòng */
 function SettingsSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View style={{ gap: 8 }}>
-      <Text style={{ color: C.muted, fontSize: 12, fontWeight: "800", letterSpacing: 0.6, textTransform: "uppercase" }}>{title}</Text>
+      <Text style={{ color: C.muted, fontSize: 14, fontWeight: "600" }}>{title}</Text>
       <View style={{ gap: 14, padding: 14, borderRadius: R.lg, backgroundColor: C.card2, borderWidth: 1, borderColor: C.line }}>{children}</View>
     </View>
   );
@@ -201,7 +201,7 @@ function ChipGroup<T extends string>({ icon, hint, options, value, onChange }: {
       accessibilityLabel={hint}
       style={{ height: 34, borderRadius: 17, borderWidth: 1, borderColor: C.border, backgroundColor: C.card2, flexDirection: "row", alignItems: "center", paddingLeft: 10, paddingRight: 2, gap: 2 }}
     >
-      <SymbolView name={icon} size={14} tintColor={C.amber} weight="semibold" style={{ marginRight: 4 }} />
+      <SymbolView name={icon} size={14} tintColor={C.muted} style={{ marginRight: 4 }} />
       {options.map(([v, label]) => (
         <Pressable
           key={v}
@@ -460,13 +460,6 @@ export default function Player({
     () => activeBlockers.filter((b) => b.lessonId !== lessonId),
     [activeBlockers, lessonId],
   );
-  const isCurrentSlotActive =
-    !!enforceDictationLock &&
-    effectiveCompleted === 0 &&
-    dictStartedNow &&
-    !dictPaused &&
-    localDictPercent < DICTATION_MIN_PERCENT;
-  const liveActiveCount = otherBlockers.length + (isCurrentSlotActive ? 1 : 0);
   const closestBlocker = useMemo(() => pickClosestBlocker(activeBlockers), [activeBlockers]);
   const needLessons = lessonsNeededToUnlock(activeBlockers);
   const dictationLocked =
@@ -1473,12 +1466,11 @@ export default function Player({
   }, [showPhr, idx, phrasesFrom]);
 
   const resumeBanner = resumed !== null && !(dictationRequested && dictationLocked) && (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 12, marginTop: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, backgroundColor: alpha(C.accent, 0.12), borderWidth: 1, borderColor: alpha(C.accent, 0.35) }}>
-      <SymbolView name="arrow.uturn.forward.circle.fill" size={18} tintColor={C.accentText} />
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 16, marginTop: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: R.md, backgroundColor: C.accentSoft }}>
       <Text style={{ flex: 1, color: C.text, fontSize: 14, fontWeight: "600" }}>{t("player.resumed", { i: resumed + 1, n: segments.length })}</Text>
       {!(enforceDictationLock && dictStartedNow && localDictPercent < DICTATION_MIN_PERCENT && effectiveCompleted === 0) && (
         <Pressable onPress={restart} hitSlop={8}>
-          <Text style={{ color: C.amber, fontSize: 14, fontWeight: "800" }}>{t("player.restart")}</Text>
+          <Text style={{ color: C.accentText, fontSize: 14, fontWeight: "700" }}>{t("player.restart")}</Text>
         </Pressable>
       )}
     </View>
@@ -1517,10 +1509,8 @@ export default function Player({
           marginTop: 10,
           paddingVertical: 10,
           paddingHorizontal: 12,
-          borderRadius: 12,
+          borderRadius: R.md,
           backgroundColor: C.accentSoft,
-          borderWidth: 1,
-          borderColor: alpha(C.accent, 0.35),
         }}
       >
         <SymbolView name="lock.fill" size={14} tintColor={C.accentText} style={{ marginTop: 2 }} />
@@ -1556,7 +1546,7 @@ export default function Player({
   ) : null;
 
   const modeBar = (
-    <View style={{ backgroundColor: C.background, borderBottomWidth: 1, borderBottomColor: C.border }}>
+    <View style={{ backgroundColor: C.background }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingVertical: 10, alignItems: "center" }}>
         {!!user && !dictation && (
           <Chip icon="star" iconOn="star.fill" on={starredOnly} label={t("player.chipStarred")} hint={t("player.starredOnly")} onPress={toggleStarredOnly} />
@@ -1597,7 +1587,7 @@ export default function Player({
   const roundPoints = dictPick.reduce((p, k) => p + (earned[k] ?? 0), 0);
   const left = dictTotal - doneCount;
   const roundCard = dictation && (roundDone || !dictPick.length) && (
-    <View style={{ gap: 10, padding: 14, borderRadius: 16, backgroundColor: alpha(C.accent, 0.12), borderWidth: 1, borderColor: alpha(C.accent, 0.35) }}>
+    <View style={{ gap: 10, padding: 16, borderRadius: R.lg, backgroundColor: C.accentSoft }}>
       {roundDone && (
         <Text style={{ color: C.text, fontSize: 16, fontWeight: "800" }}>
           {t("dict.roundDone", { n: dictPick.length, p: roundScore.n ? Math.round((roundScore.c / roundScore.n) * 100) : 0 })}
@@ -1644,7 +1634,7 @@ export default function Player({
     return () => clearTimeout(timer);
   }, [completedSession, user]);
   const completionCard = !dictation && !starredOnly && lessonEnded && segments.length > 0 && (
-    <View style={{ marginTop: 10, gap: 10, padding: 16, borderRadius: 16, backgroundColor: shadowDoneEnough ? C.okSoft : C.goldSoft, borderWidth: 1, borderColor: alpha(shadowDoneEnough ? C.ok : C.gold, 0.4) }}>
+    <View style={{ marginTop: 10, gap: 10, padding: 16, borderRadius: R.lg, backgroundColor: shadowDoneEnough ? C.okSoft : C.goldSoft }}>
       <Text style={{ color: C.text, fontSize: 17, fontWeight: "800" }}>
         {shadowDoneEnough ? `🎉 ${t("player.doneTitle")}` : t("player.almostTitle")}
       </Text>
@@ -1673,46 +1663,14 @@ export default function Player({
       style={{
         gap: 14,
         padding: 18,
-        borderRadius: 18,
+        borderRadius: R.lg,
         backgroundColor: C.card,
         borderWidth: 1,
-        borderColor: C.border,
+        borderColor: C.line,
         alignItems: "center",
       }}
     >
       <Mascot size={76} animated />
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, flexWrap: "wrap" }}>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 6,
-            paddingHorizontal: 10,
-            paddingVertical: 4,
-            borderRadius: 999,
-            backgroundColor: C.accentSoft,
-          }}
-        >
-          <SymbolView name="lock.fill" size={12} tintColor={C.accentText} />
-          <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "800" }}>
-            {t("dict.lockBadgeFull", { count: activeBlockers.length, max: DICTATION_MAX_CONCURRENT, p: DICTATION_MIN_PERCENT })}
-          </Text>
-        </View>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 4,
-            paddingHorizontal: 9,
-            paddingVertical: 4,
-            borderRadius: 999,
-            backgroundColor: C.okSoft,
-          }}
-        >
-          <SymbolView name="mic.fill" size={11} tintColor={C.okText} />
-          <Text style={{ color: C.okText, fontSize: 11, fontWeight: "800" }}>{t("dict.shadowFreeBadge")}</Text>
-        </View>
-      </View>
       <Text style={{ color: C.text, fontSize: 18, fontWeight: "800", textAlign: "center", lineHeight: 24 }}>
         {t("dict.lockTitle", { p: DICTATION_MIN_PERCENT, need: needLessons, count: activeBlockers.length })}
       </Text>
@@ -1721,7 +1679,7 @@ export default function Player({
       </Text>
 
       <View style={{ width: "100%", gap: 10 }}>
-        {activeBlockers.map((b, i) => {
+        {activeBlockers.map((b) => {
           const remain = remainingToUnlock(b);
           const isClosest = closestBlocker.lessonId === b.lessonId;
           return (
@@ -1747,19 +1705,7 @@ export default function Player({
                   contentFit="cover"
                 />
                 <View style={{ flex: 1, gap: 4 }}>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                    <Text style={{ color: C.muted, fontSize: 11, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
-                      {t("dict.itemSlot", { i: i + 1, count: activeBlockers.length })}
-                    </Text>
-                    {!!b.level && <LevelBadge level={b.level} style={{ paddingHorizontal: 6, paddingVertical: 1 }} />}
-                    {isClosest && (
-                      <View style={{ paddingHorizontal: 7, paddingVertical: 1, borderRadius: 999, backgroundColor: C.accentSoft }}>
-                        <Text style={{ color: C.accentText, fontSize: 10, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
-                          {t("dict.closestBadge", { n: remain })}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
+                  {!!b.level && <LevelBadge level={b.level} style={{ alignSelf: "flex-start" }} />}
                   <Text style={{ color: C.text, fontSize: 14, fontWeight: "700", lineHeight: 19 }} numberOfLines={2}>
                     {b.title}
                   </Text>
@@ -1782,12 +1728,12 @@ export default function Player({
                     />
                   </View>
                   <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
-                    {b.percent}% / {DICTATION_MIN_PERCENT}%
+                    {b.percent}%
                   </Text>
                 </View>
                 <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                   <Text style={{ flex: 1, color: C.muted, fontSize: 12, lineHeight: 17, fontVariant: ["tabular-nums"] }}>
-                    {t("dict.lockNeed", { done: b.done, total: b.total, n: remain, p: DICTATION_MIN_PERCENT, need: b.need })}
+                    {t("dict.lockNeed", { n: remain })}
                   </Text>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
                     <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "800" }}>{t("dict.lockContinueItem")}</Text>
@@ -1802,7 +1748,7 @@ export default function Player({
 
       <View style={{ width: "100%", gap: 8 }}>
         <Button
-          title={t("dict.lockContinueClosest", { n: remainingToUnlock(closestBlocker) })}
+          title={t("dict.lockContinueClosest")}
           variant="primary"
           onPress={() => router.replace(`/lesson/${closestBlocker.lessonId}?mode=dictation`)}
         />
@@ -1831,10 +1777,8 @@ export default function Player({
               gap: 10,
               paddingVertical: 10,
               paddingHorizontal: 12,
-              borderRadius: 12,
+              borderRadius: R.md,
               backgroundColor: C.accentSoft,
-              borderWidth: 1,
-              borderColor: alpha(C.accent, 0.35),
             }}
           >
             <SymbolView name="pencil" size={14} tintColor={C.accentText} style={{ marginTop: 2 }} />
@@ -1855,10 +1799,8 @@ export default function Player({
             gap: 10,
             paddingVertical: 10,
             paddingHorizontal: 14,
-            borderRadius: 12,
+            borderRadius: R.md,
             backgroundColor: C.okSoft,
-            borderWidth: 1,
-            borderColor: alpha(C.ok, 0.35),
           }}
         >
           <Text style={{ flex: 1, color: C.okText, fontSize: 13, fontWeight: "700", lineHeight: 19 }}>
@@ -1889,10 +1831,9 @@ export default function Player({
         <Animated.View {...swipe} onLayout={(e) => (dictPanelY.current.block = e.nativeEvent.layout.y)} style={{ gap: 14, transform: [{ translateX: swipeX }] }}>
           <View style={{ gap: 10 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <Label color={C.amber}>
+              <Label color={C.text}>
                 {queue?.includes(idx) ? t("player.roundOf", { i: queue.indexOf(idx) + 1, n: queue.length }) : t("player.sentenceOf", { i: idx + 1, n: segments.length })}
               </Label>
-              <Text style={{ color: C.muted, fontSize: 12 }}>#{idx + 1}</Text>
               {pointIdx.has(idx) ? (
                 <View accessible accessibilityLabel={t("dict.scored")}>
                   <ExpIcon size={16} />
@@ -1918,7 +1859,8 @@ export default function Player({
             {!!queue?.includes(idx) && (() => {
               const doneInQueue = queue.filter((k) => dictDone[k]).length;
               const pct = calcDictationPercent(doneCount, dictTotal);
-              const showTarget = enforceDictationLock && effectiveCompleted === 0 && pct < DICTATION_MIN_PERCENT && dictNeedCount > 0;
+              // Chỉ nhắc mốc mở khoá khi đã dùng hết suất Chính tả (còn suất thì vẫn mở bài mới được)
+              const showTarget = enforceDictationLock && effectiveCompleted === 0 && pct < DICTATION_MIN_PERCENT && dictNeedCount > 0 && otherBlockers.length >= DICTATION_MAX_CONCURRENT - 1;
               return (
                 <View style={{ gap: 4 }} accessibilityLabel={t("player.doneOf", { d: doneInQueue, n: queue.length })}>
                   <View style={{ height: 6, borderRadius: 3, backgroundColor: C.card2, overflow: "hidden" }}>
@@ -1936,17 +1878,9 @@ export default function Player({
                       />
                     )}
                   </View>
-                  <Text style={{ color: C.muted, fontSize: 11, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+                  <Text style={{ color: C.muted, fontSize: 12, fontVariant: ["tabular-nums"] }}>
                     {showTarget
-                      ? t("dict.targetHint", {
-                          pct,
-                          min: DICTATION_MIN_PERCENT,
-                          done: doneCount,
-                          need: dictNeedCount,
-                          left: Math.max(1, dictNeedCount - doneCount),
-                          active: Math.max(1, liveActiveCount),
-                          max: DICTATION_MAX_CONCURRENT,
-                        })
+                      ? t("dict.targetHint", { left: Math.max(1, dictNeedCount - doneCount) })
                       : t("player.doneOf", { d: doneInQueue, n: queue.length })}
                   </Text>
                 </View>
@@ -2010,7 +1944,6 @@ export default function Player({
         ref={ytRef as React.Ref<MediaHandle>}
         audioUrl={podcast.audioUrl}
         coverUrl={podcast.coverUrl}
-        channel={podcast.channel}
         title={title}
         width={videoWidth}
         play={playing}
@@ -2106,7 +2039,7 @@ export default function Player({
               alignSelf: "center",
               marginBottom: 10,
               padding: tablet ? 16 : 14,
-              borderRadius: 16,
+              borderRadius: R.lg,
               borderWidth: 1,
               borderColor: index === idx ? alpha(C.accent, 0.45) : C.line,
               backgroundColor: index === idx ? stage : "transparent",
@@ -2114,7 +2047,7 @@ export default function Player({
             }}
           >
             <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
-              {index === idx ? <Mascot size={30} style={{ marginVertical: -4 }} /> : <Text style={{ color: C.text, fontWeight: "800" }}>#{index + 1}</Text>}
+              {index === idx ? <Mascot size={30} style={{ marginVertical: -4 }} /> : <Text style={{ color: C.muted, fontSize: 13, fontWeight: "700" }}>{index + 1}</Text>}
               <Text style={{ color: C.muted, fontSize: 12 }}>{formatTime(item.start)}</Text>
               <View style={{ flex: 1 }} />
               {recordings[index] && (
@@ -2209,16 +2142,16 @@ export default function Player({
   );
 
   const dock = (
-    <View style={{ backgroundColor: C.card, borderTopColor: C.border, borderTopWidth: 1, paddingHorizontal: 12, paddingTop: tablet ? 10 : 8, paddingBottom: kbOpen && !split ? 8 : Math.max(insets.bottom, tablet ? 12 : 8) }}>
+    <View style={{ backgroundColor: C.background, borderTopColor: C.line, borderTopWidth: 1, paddingHorizontal: 12, paddingTop: tablet ? 10 : 8, paddingBottom: kbOpen && !split ? 8 : Math.max(insets.bottom, tablet ? 12 : 8) }}>
       <View style={{ width: "100%", maxWidth: tablet ? 460 : 380, alignSelf: "center", flexDirection: "row", alignItems: "center", justifyContent: "space-evenly" }}>
         <NavButton icon="backward.end.fill" label={t("player.a11yPrev")} onPress={prev} disabled={prevIdx === undefined} size={tablet ? 50 : 44} />
         <Pressable
           onPress={() => playSegment(idx)}
           accessibilityRole="button"
           accessibilityLabel={t("player.a11yReplay")}
-          style={({ pressed }) => ({ width: tablet ? 54 : 48, height: tablet ? 54 : 48, borderRadius: tablet ? 27 : 24, backgroundColor: C.gold, alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.92 : 1 }] })}
+          style={({ pressed }) => ({ width: tablet ? 54 : 48, height: tablet ? 54 : 48, borderRadius: tablet ? 27 : 24, backgroundColor: C.card2, alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.92 : 1 }] })}
         >
-          <SymbolView name="arrow.counterclockwise" size={tablet ? 22 : 19} weight="semibold" tintColor={C.onAmber} />
+          <SymbolView name="arrow.counterclockwise" size={tablet ? 22 : 19} weight="semibold" tintColor={C.text} />
         </Pressable>
         <Pressable
           onPress={togglePlay}
@@ -2245,7 +2178,7 @@ export default function Player({
                 hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={t("player.a11yPlayRecording")}
-                style={({ pressed }) => ({ position: "absolute", top: -6, right: -8, width: 26, height: 26, borderRadius: 13, backgroundColor: C.raised, borderWidth: 1.5, borderColor: C.card, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
+                style={({ pressed }) => ({ position: "absolute", top: -6, right: -8, width: 26, height: 26, borderRadius: 13, backgroundColor: C.raised, borderWidth: 1, borderColor: C.card, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
               >
                 <SymbolView name="speaker.wave.2.fill" size={11} tintColor={C.text} />
               </Pressable>

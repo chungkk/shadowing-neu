@@ -8,8 +8,8 @@ import { C, LEVEL_COLORS, R, SEC, STICKER, alpha, isDark, themed, type Sec } fro
 import { DISPLAY, Text, TextInput } from "./Text";
 
 /**
- * Thành phần dùng chung theo design system "Monochrome Editorial + Emerald Green" (DESIGN.md của web) — bản native:
- * phẳng, viền mảnh 1px, bo 12/16, không bóng cứng; bấm = co nhẹ (scale .97) + rung nhẹ; vùng chạm ≥ 44pt.
+ * Thành phần dùng chung theo design system của web (DESIGN.md) — bản native:
+ * phẳng, viền mảnh 1px, bo 14/20, không bóng; bấm = co nhẹ (scale .97) + rung nhẹ; vùng chạm ≥ 44pt.
  */
 
 type Variant = "primary" | "ink" | "amber" | "red" | "plain" | "soft";
@@ -26,7 +26,7 @@ const VARIANTS = themed((): Record<Variant, { bg: string; fg: string; border: st
 /** Bấm: co nhẹ như .btn:active của web */
 export const pressScale = (pressed: boolean, disabled?: boolean): ViewStyle => ({ transform: [{ scale: pressed && !disabled ? 0.97 : 1 }] });
 
-/** Nút (≥ 48pt) — primary xanh lam (1 nút / màn) · amber vàng · red xoá · plain trung tính · soft nhấn nhẹ */
+/** Nút (≥ 48pt) — primary xanh lá (1 nút / màn) · amber vàng · red xoá · plain trung tính · soft nhấn nhẹ */
 export function Button({
   title,
   onPress,
@@ -120,7 +120,7 @@ export function Cta({
   );
 }
 
-/** Nhóm nút chọn 1 trong nhiều — khay xám, mục đang chọn là ô trắng nổi (như segmented control của iOS / .tabs của web) */
+/** Nhóm nút chọn 1 trong nhiều — khay nhạt, mục đang chọn là ô trắng phẳng (như segmented control của iOS / .tabs của web) */
 export function Segmented<T extends string>({
   options,
   value,
@@ -184,7 +184,7 @@ export function Input(props: TextInputProps & { ref?: Ref<ComponentRef<typeof Te
 
 /** Nhãn nhỏ in hoa của khung ("VIDEO", "TRANSCRIPT") — không đặt trên tiêu đề lớn */
 export function Label({ children, color = C.muted }: { children: ReactNode; color?: string }) {
-  return <Text style={{ color, fontWeight: "700", fontSize: 12, letterSpacing: 0.8, textTransform: "uppercase" }}>{children}</Text>;
+  return <Text style={{ color, fontWeight: "700", fontSize: 12 }}>{children}</Text>;
 }
 
 export function ErrorText({ children }: { children?: string }) {
@@ -197,84 +197,40 @@ export function ErrorText({ children }: { children?: string }) {
   );
 }
 
-/** Ô biểu tượng tròn-vuông nền nhạt (.icon-bubble + .tint-*) */
+/** Biểu tượng trong hình tròn nền nhạt (.icon-bubble) */
 export function IconBubble({ name, color = C.accentText, bg = C.accentSoft, size = 40 }: { name: SFSymbol; color?: string; bg?: string; size?: number }) {
   return (
-    <View style={{ width: size, height: size, borderRadius: size * 0.3, backgroundColor: bg, alignItems: "center", justifyContent: "center" }}>
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: "center", justifyContent: "center" }}>
       <SymbolView name={name} size={size * 0.48} tintColor={color} weight="semibold" />
     </View>
   );
 }
 
-/**
- * Đầu trang tối giản kiểu Linear / Notion (khớp src/components/PageHeader.tsx của web):
- * không bìa màu lớn hay nhãn chồng — ô icon bo góc cạnh tiêu đề + mô tả + meta + đường kẻ mảnh 1px ở đáy.
- */
+/** Đầu trang chỉ có chữ (khớp src/components/PageHeader.tsx của web): tiêu đề lớn + một câu ngắn, không ô icon, không đường kẻ */
 export function PageHeader({
-  sec = "de",
   title,
   sub,
-  icon,
-  meta,
-  aside,
+  right,
   children,
 }: {
-  sec?: Sec;
   title: string;
-  sub?: ReactNode;
-  icon?: SFSymbol;
-  /** Mẩu nhãn / nút phụ gọn cạnh tiêu đề hoặc góc phải */
-  meta?: ReactNode;
-  /** Linh vật trang trí gọn bên phải */
-  aside?: ReactNode;
+  sub?: string;
+  /** Nút nhỏ ở góc phải, ngang hàng tiêu đề */
+  right?: ReactNode;
   children?: ReactNode;
 }) {
-  const iconBox =
-    sec === "de"
-      ? { bg: C.accentSoft, border: alpha(C.accent, 0.25), fg: C.accentText }
-      : sec === "laixe" || sec === "lid"
-        ? { bg: C.accent, border: "transparent", fg: C.onAccent }
-        : { bg: C.card, border: C.line, fg: C.text };
   return (
-    <View style={{ paddingBottom: 14, borderBottomWidth: 1, borderBottomColor: C.line, gap: 12 }}>
-      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
-        {icon && (
-          <View
-            style={{
-              width: 42,
-              height: 42,
-              marginTop: 2,
-              borderRadius: 12,
-              borderWidth: 1,
-              borderColor: iconBox.border,
-              backgroundColor: iconBox.bg,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <SymbolView name={icon} size={20} tintColor={iconBox.fg} weight="semibold" />
-          </View>
-        )}
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text style={{ color: C.text, fontFamily: DISPLAY, fontWeight: "800", fontSize: 24, lineHeight: 30, letterSpacing: -0.5 }} accessibilityRole="header">
+    <View style={{ gap: 14, paddingTop: 4, paddingBottom: 4 }}>
+      <View style={{ gap: 4 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <Text style={[styles.h1, { flex: 1 }]} accessibilityRole="header">
             {title}
           </Text>
-          {sub ? typeof sub === "string" ? <Text style={{ color: C.muted, fontSize: 14, lineHeight: 20 }}>{sub}</Text> : sub : null}
-          {meta && <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, marginTop: 4 }}>{meta}</View>}
+          {right}
         </View>
-        {aside && <View style={{ flexShrink: 0 }}>{aside}</View>}
+        {!!sub && <Text style={{ color: C.muted, fontSize: 15, lineHeight: 22 }}>{sub}</Text>}
       </View>
       {children}
-    </View>
-  );
-}
-
-/** Nhãn nhỏ gọn (.badge) */
-export function CoverTag({ children, icon }: { children: ReactNode; icon?: SFSymbol }) {
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: C.card2, borderWidth: 1, borderColor: C.line, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 }}>
-      {icon && <SymbolView name={icon} size={12} tintColor={C.muted} weight="semibold" />}
-      <Text style={{ color: C.text, fontSize: 12, fontWeight: "600", fontVariant: ["tabular-nums"] }}>{children}</Text>
     </View>
   );
 }
@@ -380,7 +336,7 @@ export function ActionSheetModal({
           )}
           {!!message && <Text style={{ color: C.muted, fontSize: 12, textAlign: "center", marginTop: -6, paddingBottom: 4 }}>{message}</Text>}
           <ScrollView style={{ maxHeight: 360 }} bounces={false}>
-            <View style={{ borderRadius: 16, backgroundColor: C.background, ...STICKER, overflow: "hidden" }}>
+            <View style={{ borderRadius: R.lg, backgroundColor: C.background, ...STICKER, overflow: "hidden" }}>
               {options.map((opt, i) => (
                 <Pressable
                   key={i}
@@ -442,7 +398,6 @@ export function ActionSheetModal({
 
 export const styles = themed(() =>
   StyleSheet.create({
-    // Nền phẳng tối giản như web (#fafafa / #09090b)
     screen: { flex: 1, backgroundColor: C.background },
     btn: {
       flexDirection: "row",
@@ -456,11 +411,11 @@ export const styles = themed(() =>
       paddingHorizontal: 16,
     },
     btnText: { fontWeight: "700", fontSize: 16, flexShrink: 1, textAlign: "center" },
-    seg: { flexDirection: "row", backgroundColor: C.card2, borderRadius: R.md, padding: 3, alignSelf: "center", borderWidth: 1, borderColor: C.line },
-    segItem: { borderRadius: 9, minHeight: 34, alignItems: "center", justifyContent: "center", paddingHorizontal: 16, borderWidth: 1, borderColor: "transparent" },
+    seg: { flexDirection: "row", backgroundColor: C.card2, borderRadius: R.md, padding: 3, alignSelf: "center" },
+    segItem: { borderRadius: 11, minHeight: 34, alignItems: "center", justifyContent: "center", paddingHorizontal: 16, borderWidth: 1, borderColor: "transparent" },
     segOn: isDark()
-      ? { backgroundColor: C.raised, borderWidth: 1, borderColor: C.border, boxShadow: "0 1px 2px rgba(0,0,0,0.35)" }
-      : { backgroundColor: C.card, borderWidth: 1, borderColor: C.line, boxShadow: "0 1px 2px rgba(9,9,11,0.06)" },
+      ? { backgroundColor: C.raised, borderWidth: 1, borderColor: C.border }
+      : { backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
     segText: { fontWeight: "700", fontSize: 14 },
     card: { backgroundColor: C.card, ...STICKER, borderRadius: R.lg, padding: 16, gap: 12 },
     input: {
@@ -475,7 +430,7 @@ export const styles = themed(() =>
       fontSize: 16,
     },
     error: { flexDirection: "row", gap: 8, alignItems: "flex-start", backgroundColor: C.redSoft, padding: 12, borderRadius: R.md },
-    h1: { color: C.text, fontFamily: DISPLAY, fontSize: 28, fontWeight: "800", letterSpacing: -0.6 },
+    h1: { color: C.text, fontFamily: DISPLAY, fontSize: 30, lineHeight: 37, fontWeight: "800", letterSpacing: -0.8 },
     muted: { color: C.muted, fontSize: 14 },
   }),
 );

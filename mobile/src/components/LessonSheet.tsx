@@ -168,7 +168,7 @@ export function LessonSheet({
                       paddingVertical: 10,
                       paddingHorizontal: 14,
                       borderRadius: 12,
-                      borderWidth: 1.5,
+                      borderWidth: 1,
                       borderColor: active ? c.bg : C.border,
                       backgroundColor: active ? c.bg : C.card,
                     }}
@@ -208,4 +208,4 @@ export function LessonSheet({
   );
 }
 
-const label = themed(() => ({ color: C.muted, fontSize: 13, fontWeight: "700" as const, letterSpacing: 0.5, textTransform: "uppercase" as const }));
+const label = themed(() => ({ color: C.muted, fontSize: 13, fontWeight: "700" as const }));

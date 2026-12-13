@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Stack, router } from "expo-router";
 import { KeyboardAvoidingView, LayoutAnimation, Platform, ScrollView, View } from "react-native";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
-import { ICON, Row, Section } from "@/components/SettingsList";
+import { Row, Section } from "@/components/SettingsList";
 import { DISPLAY, Text } from "@/components/Text";
 import { Button, ErrorText, Input, styles } from "@/components/ui";
 import { api, type User } from "@/lib/api";
@@ -189,7 +189,6 @@ function Account({ user }: { user: User }) {
         <Row
           first
           icon="person.text.rectangle"
-          iconBg={ICON.blue}
           title={t("acc.displayName")}
           open={panel === "profile"}
           onPress={() => toggle("profile")}
@@ -213,8 +212,7 @@ function Account({ user }: { user: User }) {
         {!user.fixedAdmin && (
           <>
             <Row
-              icon="envelope.fill"
-              iconBg={ICON.gem}
+              icon="envelope"
               title={t("acc.changeEmail")}
               open={panel === "email"}
               onPress={() => toggle("email")}
@@ -290,8 +288,7 @@ function Account({ user }: { user: User }) {
               )}
             </Row>
             <Row
-              icon="key.fill"
-              iconBg={ICON.grape}
+              icon="key"
               title={hasPassword ? t("acc.changePw") : t("acc.setPw")}
               open={panel === "password"}
               onPress={() => toggle("password")}
@@ -343,7 +340,6 @@ function Account({ user }: { user: User }) {
         <Row
           first
           icon="rectangle.portrait.and.arrow.right"
-          iconBg={C.redSoft}
           color={C.redText}
           title={t("acc.logout")}
           chevron={false}
@@ -351,7 +347,6 @@ function Account({ user }: { user: User }) {
         />
         <Row
           icon="iphone.and.arrow.forward"
-          iconBg={C.redSoft}
           color={C.redText}
           title={t("acc.logoutOthers")}
           chevron={false}
@@ -363,8 +358,7 @@ function Account({ user }: { user: User }) {
         <Section footer={t("acc.deleteSub")}>
           <Row
             first
-            icon="trash.fill"
-            iconBg={C.redSoft}
+            icon="trash"
             color={C.redText}
             title={t("acc.deleteTitle")}
             open={panel === "delete"}

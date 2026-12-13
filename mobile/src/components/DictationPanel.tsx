@@ -7,7 +7,7 @@ import { checkSlots, comboMilestone, comboPoints, dictationWordCount, givenWordI
 import { AnimatedMascot } from "./Mascot";
 import { ExpIcon, useReduceMotion } from "./Points";
 import { Button } from "./ui";
-import { C, STICKER, alpha, themed } from "@/lib/theme";
+import { C, R, STICKER, alpha, themed } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
 import { useLayout } from "@/lib/layout";
 import { haptic } from "@/lib/haptics";
@@ -303,7 +303,7 @@ export function DictationPanel({
           {onHint && <Text style={{ fontSize: 12, fontWeight: "700", color: milestoneColor }}>{t("dict.comboNext", { n: comboPoints(milestone) })}</Text>}
         </Animated.View>
       )}
-      <View style={{ ...STICKER, backgroundColor: C.card, borderRadius: 18, padding: 14, gap: 10 }}>
+      <View style={{ ...STICKER, backgroundColor: C.card, borderRadius: R.lg, padding: 16, gap: 10 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           {/* Linh vật lật lại để nhìn và "nói" về phía bong bóng thoại */}
           <Animated.View
@@ -323,14 +323,14 @@ export function DictationPanel({
                 width: 11,
                 height: 11,
                 backgroundColor: C.card,
-                borderLeftWidth: 1.5,
-                borderBottomWidth: 1.5,
+                borderLeftWidth: 1,
+                borderBottomWidth: 1,
                 borderColor: C.border,
                 transform: [{ rotate: "45deg" }],
                 zIndex: 1,
               }}
             />
-            <View style={{ borderWidth: 1.5, borderColor: C.border, borderRadius: 12, backgroundColor: C.card, paddingHorizontal: 10, paddingVertical: 6 }}>
+            <View style={{ borderWidth: 1, borderColor: C.border, borderRadius: 12, backgroundColor: C.card, paddingHorizontal: 10, paddingVertical: 6 }}>
               <Text accessibilityLiveRegion="polite" style={{ color: C.text, fontWeight: "800", fontSize: 13 }}>
                 {say}
               </Text>
@@ -412,7 +412,7 @@ export function DictationPanel({
                     flexDirection: "row",
                     borderColor: isActive ? C.link : typed && !shown && !checked ? alpha(C.inkLine, 0.6) : b.border,
                     backgroundColor: isActive ? C.card : b.bg,
-                    borderWidth: 1.5,
+                    borderWidth: 1,
                     borderStyle: !shown && !typed && !isActive && (!checked || w.state === "missing") ? "dashed" : "solid",
                     borderRadius: 12,
                     
@@ -454,7 +454,7 @@ export function DictationPanel({
                       width: 20,
                       height: 20,
                       borderRadius: 10,
-                      borderWidth: 1.5,
+                      borderWidth: 1,
                       borderColor: pressed ? C.gold : C.border,
                       backgroundColor: pressed ? alpha(C.gold, 0.25) : C.card,
                       alignItems: "center",

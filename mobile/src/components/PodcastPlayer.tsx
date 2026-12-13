@@ -1,6 +1,5 @@
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { Image } from "expo-image";
-import { SymbolView } from "expo-symbols";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { View } from "react-native";
 import { formatTime } from "@shared/subtitles";
@@ -30,7 +29,6 @@ export const PodcastPlayer = forwardRef<
     audioUrl: string;
     coverUrl?: string | null;
     title: string;
-    channel?: string | null;
     width: number;
     play: boolean;
     playbackRate: number;
@@ -39,7 +37,7 @@ export const PodcastPlayer = forwardRef<
     onChangeState: (s: PodcastState) => void;
     onError: (msg: string) => void;
   }
->(function PodcastPlayer({ audioUrl, coverUrl, title, channel, width, play, playbackRate, lessonId, onReady, onChangeState, onError }, ref) {
+>(function PodcastPlayer({ audioUrl, coverUrl, title, width, play, playbackRate, lessonId, onReady, onChangeState, onError }, ref) {
   // Nguồn của hook giữ cố định (đổi nguồn = hook tạo player mới); đổi link sau này dùng player.replace
   const [initialSrc] = useState(audioUrl);
   const [src, setSrc] = useState(audioUrl);
@@ -119,16 +117,10 @@ export const PodcastPlayer = forwardRef<
   const pct = duration ? Math.min(1, status.currentTime / duration) : 0;
 
   return (
-    <View style={{ width, height: PODCAST_PLAYER_HEIGHT, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, backgroundColor: C.card }}>
+    <View style={{ width, height: PODCAST_PLAYER_HEIGHT, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, backgroundColor: C.background }}>
       <Image source={thumb("pod:", "mq", coverUrl)} alt="" style={{ width: 68, height: 68, borderRadius: R.md, backgroundColor: C.card2 }} contentFit="cover" />
-      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-          <SymbolView name="headphones" size={12} tintColor={C.muted} />
-          <Text numberOfLines={1} style={{ flex: 1, color: C.muted, fontSize: 12, fontWeight: "600" }}>
-            {channel || "Podcast"}
-          </Text>
-        </View>
-        <Text numberOfLines={1} style={{ color: C.text, fontSize: 14, fontWeight: "700" }}>
+      <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
+        <Text numberOfLines={2} style={{ color: C.text, fontSize: 15, lineHeight: 20, fontWeight: "700" }}>
           {title}
         </Text>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>

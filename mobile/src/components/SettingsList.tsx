@@ -3,44 +3,29 @@ import { Pressable, View } from "react-native";
 import { Text } from "./Text";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { haptic } from "@/lib/haptics";
-import { C, STICKER } from "@/lib/theme";
+import { C, R, STICKER } from "@/lib/theme";
 
-/**
- * Ô biểu tượng màu đặc kiểu Cài đặt iOS — chỉ dùng màu thương hiệu (DESIGN.md), cố định ở cả sáng / tối để biểu tượng trắng luôn rõ
- */
-export const ICON = {
-  blue: "#16a34a",
-  gold: "#d97706",
-  coral: "#ea580c",
-  grape: "#7c3aed",
-  gem: "#059669",
-  ok: "#15803d",
-  red: "#dc2626",
-  slate: "#52525b",
-} as const;
-
-/** Nhóm kiểu Cài đặt iOS: tiêu đề nhỏ · khung bo góc chứa các dòng · chú thích bên dưới */
+/** Nhóm dòng: tiêu đề nhỏ · khung bo góc chứa các dòng · chú thích bên dưới */
 export function Section({ title, footer, children }: { title?: string; footer?: ReactNode; children: ReactNode }) {
   return (
     <View style={{ gap: 6 }}>
       {!!title && (
-        <Text style={{ color: C.muted, fontSize: 12, fontWeight: "700", letterSpacing: 0.8, textTransform: "uppercase", marginLeft: 14 }} accessibilityRole="header">
+        <Text style={{ color: C.muted, fontSize: 14, fontWeight: "600", marginLeft: 4 }} accessibilityRole="header">
           {title}
         </Text>
       )}
-      <View style={{ backgroundColor: C.card, ...STICKER, borderRadius: 16, overflow: "hidden" }}>{children}</View>
-      {!!footer && <Text style={{ color: C.muted, fontSize: 13, marginHorizontal: 14, lineHeight: 18 }}>{footer}</Text>}
+      <View style={{ backgroundColor: C.card, ...STICKER, borderRadius: R.lg, overflow: "hidden" }}>{children}</View>
+      {!!footer && <Text style={{ color: C.muted, fontSize: 13, marginHorizontal: 4, lineHeight: 18 }}>{footer}</Text>}
     </View>
   );
 }
 
 /**
- * Một dòng trong nhóm: biểu tượng · tiêu đề (+ dòng phụ) · giá trị / mũi tên.
+ * Một dòng trong nhóm: biểu tượng trơn một màu · tiêu đề (+ dòng phụ) · giá trị / mũi tên.
  * `open` → mở rộng phần nội dung bên dưới · `external` → mũi tên ra ngoài (mở trang web)
  */
 export function Row({
   icon,
-  iconBg = C.card2,
   title,
   subtitle,
   value,
@@ -56,7 +41,6 @@ export function Row({
   children,
 }: {
   icon: SFSymbol;
-  iconBg?: string;
   title: string;
   subtitle?: string;
   value?: string;
@@ -73,8 +57,8 @@ export function Row({
 }) {
   const inner = (
     <>
-      <View style={{ width: 30, height: 30, borderRadius: 8, backgroundColor: iconBg === C.card2 ? ICON.slate : iconBg, alignItems: "center", justifyContent: "center" }}>
-        <SymbolView name={icon} size={16} tintColor={color === C.text ? "#fff" : color} weight="semibold" />
+      <View style={{ width: 26, alignItems: "center" }}>
+        <SymbolView name={icon} size={20} tintColor={color === C.text ? C.accentText : color} />
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={{ color, fontSize: 16, fontWeight: "600" }} numberOfLines={2}>
@@ -107,7 +91,7 @@ export function Row({
     flexDirection: "row" as const,
     alignItems: "center" as const,
     gap: 12,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     paddingVertical: 10,
     minHeight: 54,
     opacity: disabled ? 0.5 : 1,
@@ -116,7 +100,7 @@ export function Row({
   return (
     <View>
       {/* Kẻ phân cách thụt vào sau ô biểu tượng, như danh sách iOS */}
-      {!first && <View style={{ height: 1, backgroundColor: C.line, marginLeft: 56 }} />}
+      {!first && <View style={{ height: 1, backgroundColor: C.line, marginLeft: 54 }} />}
       {onPress ? (
         <Pressable
           onPress={() => {

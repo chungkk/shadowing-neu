@@ -8,7 +8,7 @@ import { BrandBar } from "@/components/Brand";
 import { Text } from "@/components/Text";
 import { IconBubble, PageHeader, styles } from "@/components/ui";
 import { haptic } from "@/lib/haptics";
-import { BAND, C, STICKER, type BandZone, type Sec } from "@/lib/theme";
+import { BAND, C, R } from "@/lib/theme";
 import { CONTENT_MAX, useLayout } from "@/lib/layout";
 import type { RunMode } from "@/lib/quiz/run";
 import type { QuizModule } from "@/lib/quiz/store";
@@ -18,12 +18,10 @@ export const openRun = (module: QuizModule, mode: RunMode, scope: string) => rou
 
 /** Khung tab Lái xe / LiD: thanh thương hiệu + cột cuộn */
 export function QuizTabScreen({
-  zone = "default",
   children,
   refreshing,
   onRefresh,
 }: {
-  zone?: BandZone;
   children: ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
@@ -32,7 +30,7 @@ export function QuizTabScreen({
   const PAD = tablet ? 24 : 16;
   return (
     <SafeAreaView style={styles.screen} edges={[]}>
-      <BrandBar zone={zone} />
+      <BrandBar />
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{
@@ -68,7 +66,7 @@ export function ProgressBar({ ok, wrong, total }: { ok: number; wrong: number; t
   const pct = (n: number) => `${total ? (n / total) * 100 : 0}%` as const;
   return (
     <View
-      style={{ height: 8, borderRadius: 4, backgroundColor: C.card2, flexDirection: "row", overflow: "hidden" }}
+      style={{ height: 6, borderRadius: 3, backgroundColor: C.card2, flexDirection: "row", overflow: "hidden" }}
       accessibilityRole="progressbar"
       accessibilityValue={{ min: 0, max: total, now: ok }}
     >
@@ -78,98 +76,83 @@ export function ProgressBar({ ok, wrong, total }: { ok: number; wrong: number; t
   );
 }
 
-/** Đầu tab Lái xe / LiD: PageHeader phẳng kiểu Linear/Notion + thanh tiến độ gọn + nút cài đặt */
+/** Đầu tab Lái xe / LiD: tiêu đề + một câu + nút đổi hạng / đổi bang, rồi thanh tiến độ */
 export function HeroCard({
-  sec,
-  icon,
   title,
   subtitle,
   summary,
-  onSettings,
-  settingsLabel,
-  settingsIcon,
-  settingsText,
+  option,
 }: {
-  sec: Sec;
-  icon: SFSymbol;
   title: string;
-  subtitle: string;
+  subtitle?: string;
   summary: { total: number; done: number; ok: number; wrong: number };
-  onSettings?: () => void;
-  settingsLabel?: string;
-  /** Thay biểu tượng & chữ mặc định ("Tuỳ chọn") của nút góc phải, ví dụ huy hiệu bang + "Đổi bang" */
-  settingsIcon?: ReactNode;
-  settingsText?: string;
+  /** Nút chọn dưới tiêu đề: "Hạng B ⌄", "Berlin ⌄" */
+  option?: { text: string; label: string; icon?: ReactNode; onPress: () => void };
 }) {
   const L = useL();
-  const pct = summary.total ? Math.round((summary.ok / summary.total) * 100) : 0;
   return (
-    <PageHeader
-      sec={sec}
-      icon={icon}
-      title={title}
-      sub={subtitle}
-      meta={
-        onSettings && (
-          <Pressable
-            onPress={() => {
-              haptic.tap();
-              onSettings();
-            }}
-            hitSlop={6}
-            accessibilityRole="button"
-            accessibilityLabel={settingsLabel}
-            style={({ pressed }) => ({
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 6,
-              height: 32,
-              paddingHorizontal: 10,
-              borderRadius: 8,
-              borderWidth: 1,
-              borderColor: C.border,
-              backgroundColor: pressed ? C.card2 : C.card,
-            })}
-          >
-            {settingsIcon ?? <SymbolView name="slider.horizontal.3" size={14} tintColor={C.text} weight="semibold" />}
-            <Text style={{ color: C.text, fontWeight: "600", fontSize: 13 }}>{settingsText ?? L("Tuỳ chọn", "Optionen")}</Text>
-          </Pressable>
-        )
-      }
-    >
-      <View style={{ gap: 8 }}>
-        <ProgressBar ok={summary.ok} wrong={summary.wrong} total={summary.total} />
-        <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: C.ok }} />
-            <Text style={{ color: C.muted, fontSize: 12 }}>
-              {L("Đúng", "Richtig")} <Text style={{ color: C.text, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{summary.ok}</Text>
+    <PageHeader title={title} sub={subtitle}>
+      {option && (
+        <Pressable
+          onPress={() => {
+            haptic.tap();
+            option.onPress();
+          }}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel={`${option.text}, ${option.label}`}
+          style={({ pressed }) => ({
+            alignSelf: "flex-start",
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 7,
+            height: 36,
+            paddingHorizontal: 14,
+            borderRadius: 999,
+            borderWidth: 1,
+            borderColor: C.border,
+            backgroundColor: pressed ? C.card2 : C.card,
+          })}
+        >
+          {option.icon}
+          <Text style={{ color: C.text, fontWeight: "600", fontSize: 14 }}>{option.text}</Text>
+          <SymbolView name="chevron.down" size={11} tintColor={C.muted} weight="semibold" />
+        </Pressable>
+      )}
+      {summary.done > 0 && (
+        <View style={{ gap: 8 }}>
+          <ProgressBar ok={summary.ok} wrong={summary.wrong} total={summary.total} />
+          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 14 }}>
+            <Dot color={C.ok} label={L("Đúng", "Richtig")} n={summary.ok} />
+            <Dot color={C.red} label={L("Sai", "Falsch")} n={summary.wrong} />
+            <Text style={{ marginLeft: "auto", color: C.muted, fontSize: 13, fontVariant: ["tabular-nums"] }}>
+              {summary.done} / {fmt(summary.total)}
             </Text>
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: C.red }} />
-            <Text style={{ color: C.muted, fontSize: 12 }}>
-              {L("Sai", "Falsch")} <Text style={{ color: C.text, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{summary.wrong}</Text>
-            </Text>
-          </View>
-          <Text style={{ marginLeft: "auto", color: C.muted, fontSize: 12, fontVariant: ["tabular-nums"] }}>
-            <Text style={{ color: C.text, fontWeight: "700" }}>{summary.done}</Text>/{summary.total} ({pct}%)
-          </Text>
         </View>
-      </View>
+      )}
     </PageHeader>
   );
 }
 
-/**
- * Thẻ hành động chính (Học · Thi thử) khớp BigCard của web:
- * tone: "sec" = thẻ phẳng trắng/obsidian viền mảnh · "ink" = thẻ chính nền xanh rừng đậm (#0f3f27 / #0b2e1b) chữ trắng
- */
-export function BigTile({ icon, sec, tone = "sec", title, subtitle, onPress }: { icon: SFSymbol; sec: Sec; tone?: "sec" | "ink"; title: string; subtitle?: string; onPress: () => void }) {
+export const fmt = (n: number) => n.toLocaleString("de-DE");
+
+function Dot({ color, label, n }: { color: string; label: string; n: number }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: color }} />
+      <Text style={{ color: C.muted, fontSize: 13 }}>
+        {label} <Text style={{ color: C.text, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{n}</Text>
+      </Text>
+    </View>
+  );
+}
+
+/** Thẻ hành động chính (Học · Thi thử) khớp BigCard của web: thẻ trắng phẳng; `primary` = khối xanh đậm, chữ trắng */
+export function BigTile({ icon, primary, title, subtitle, onPress }: { icon: SFSymbol; primary?: boolean; title: string; subtitle?: string; onPress: () => void }) {
   const { tablet } = useLayout();
-  const big = useBigType();
-  const primary = tone === "ink";
-  const band = BAND[sec === "lid" ? "lid" : "laixe"];
+  // Chữ to (Dynamic Type cỡ trợ năng) → cho tiêu đề nhiều dòng hơn
+  const big = useWindowDimensions().fontScale >= 1.3;
   return (
     <Pressable
       onPress={() => {
@@ -180,40 +163,24 @@ export function BigTile({ icon, sec, tone = "sec", title, subtitle, onPress }: {
       accessibilityLabel={[title, subtitle].filter(Boolean).join(", ")}
       style={({ pressed }) => ({
         flex: 1,
-        minHeight: tablet ? 180 : 152,
-        borderRadius: 16,
+        minHeight: tablet ? 180 : 156,
+        borderRadius: R.lg,
         borderWidth: 1,
-        borderColor: primary ? "rgba(255,255,255,0.15)" : C.line,
-        backgroundColor: primary ? (pressed ? band.deep : band.bg) : pressed ? C.card2 : C.card,
+        borderColor: primary ? "transparent" : C.line,
+        backgroundColor: primary ? (pressed ? BAND.deep : BAND.bg) : pressed ? C.card2 : C.card,
         padding: 16,
         justifyContent: "space-between",
         gap: 14,
         transform: [{ scale: pressed ? 0.98 : 1 }],
       })}
     >
-      <View
-        style={{
-          width: 40,
-          height: 40,
-          borderRadius: 12,
-          borderWidth: 1,
-          borderColor: primary ? "rgba(255,255,255,0.15)" : C.line,
-          backgroundColor: primary ? "rgba(255,255,255,0.12)" : C.card2,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <SymbolView name={icon} size={20} tintColor={primary ? "#ffffff" : C.text} weight="semibold" />
-      </View>
+      <IconBubble name={icon} size={40} {...(primary ? { color: "#ffffff", bg: "rgba(255,255,255,0.12)" } : null)} />
       <View style={{ gap: 4 }}>
-        <Text
-          style={{ color: primary ? "#ffffff" : C.text, fontSize: tablet ? 19 : 16, fontWeight: "700", lineHeight: tablet ? 24 : 21 }}
-          numberOfLines={big ? 4 : 2}
-        >
+        <Text style={{ color: primary ? "#ffffff" : C.text, fontSize: tablet ? 19 : 17, fontWeight: "700", lineHeight: tablet ? 24 : 22 }} numberOfLines={big ? 4 : 2}>
           {title}
         </Text>
         {!!subtitle && (
-          <Text style={{ color: primary ? "rgba(255,255,255,0.8)" : C.muted, fontSize: 12, lineHeight: 17 }} numberOfLines={2}>
+          <Text style={{ color: primary ? "rgba(255,255,255,0.78)" : C.muted, fontSize: 13, lineHeight: 18 }} numberOfLines={2}>
             {subtitle}
           </Text>
         )}
@@ -222,118 +189,72 @@ export function BigTile({ icon, sec, tone = "sec", title, subtitle, onPress }: {
   );
 }
 
-/** Chữ to (Dynamic Type cỡ trợ năng) → bố cục thưa hơn: hàng 4 nút thành lưới 2 cột, thẻ lớn cho nhiều dòng */
-const useBigType = () => useWindowDimensions().fontScale >= 1.3;
-
-export function IconRow({ children }: { children: ReactNode }) {
-  return <View style={{ flexDirection: "row", flexWrap: useBigType() ? "wrap" : "nowrap", gap: 10 }}>{children}</View>;
-}
-
-/** Nút icon nhỏ trong hàng 4 nút: ô màu + nhãn ngắn + số đếm */
-export function IconButton({ icon, tone, label, count, onPress }: { icon: SFSymbol; tone: Tone; label: string; count?: number; onPress: () => void }) {
-  const { tablet } = useLayout();
-  const big = useBigType();
-  const box = tablet ? 52 : 42;
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={count != null ? `${label}, ${count}` : label}
-      style={({ pressed }) => ({
-        flexGrow: 1,
-        flexBasis: big ? "45%" : 0,
-        paddingVertical: 12,
-        paddingHorizontal: 4,
-        gap: 6,
-        borderRadius: 14,
-        ...STICKER,
-        backgroundColor: pressed ? C.card2 : C.card,
-        alignItems: "center",
-        transform: [{ scale: pressed ? 0.97 : 1 }],
-      })}
-    >
-      <View style={{ width: box, height: box, borderRadius: 12, backgroundColor: tone.bg, alignItems: "center", justifyContent: "center" }}>
-        <SymbolView name={icon} size={box * 0.48} tintColor={tone.fg} weight="semibold" />
-      </View>
-      <Text style={{ color: C.text, fontSize: 12, fontWeight: "700", textAlign: "center" }} numberOfLines={2}>
-        {label}
-      </Text>
-      {count != null && <Text style={{ color: C.muted, fontSize: 12, fontWeight: "600", fontVariant: ["tabular-nums"] }}>{count}</Text>}
-    </Pressable>
-  );
-}
-
-/** Dòng menu phụ: icon · tiêu đề · mô tả · mũi tên */
-export function MenuRow({ icon, tone, title, subtitle, onPress }: { icon: SFSymbol; tone: Tone; title: string; subtitle?: string; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={[title, subtitle].filter(Boolean).join(", ")}
-      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 14, minHeight: 64, borderRadius: 16, ...STICKER, backgroundColor: pressed ? C.card2 : C.card, transform: [{ scale: pressed ? 0.98 : 1 }] })}
-    >
-      <IconBubble name={icon} color={tone.fg} bg={tone.bg} size={40} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text style={{ color: C.text, fontSize: 16, fontWeight: "700" }} numberOfLines={1}>
-          {title}
-        </Text>
-        {!!subtitle && (
-          <Text style={{ color: C.muted, fontSize: 13 }} numberOfLines={2}>
-            {subtitle}
-          </Text>
-        )}
-      </View>
-      <SymbolView name="chevron.right" size={14} tintColor={C.muted} weight="semibold" />
-    </Pressable>
-  );
-}
-
-/** Dòng trong danh sách nhóm câu: tên · số câu · thanh tiến độ · 2 nút Đọc / Luyện */
+/**
+ * Dòng trong danh sách nhóm câu: tên · thanh tiến độ · 2 nút Đọc / Luyện.
+ * `onToggle`: chạm tên để xổ / thu các dòng con; không có thì chạm tên = Luyện.
+ */
 export function SetRow({
   title,
   subtitle,
+  leading,
   summary,
   first,
+  open,
+  onToggle,
   onLesen,
   onUeben,
 }: {
   title: string;
   subtitle?: string;
+  leading?: ReactNode;
   summary: { total: number; done: number; ok: number; wrong: number };
   first?: boolean;
+  open?: boolean;
+  onToggle?: () => void;
   onLesen: () => void;
   onUeben: () => void;
 }) {
+  const L = useL();
   return (
-    <View style={{ borderTopWidth: first ? 0 : 1, borderTopColor: C.line, padding: 14, gap: 8 }}>
-      <Pressable onPress={onUeben} accessibilityRole="button" style={{ gap: 2 }}>
-        <Text style={{ color: C.text, fontSize: 16, fontWeight: "700" }}>{title}</Text>
-        {!!subtitle && <Text style={{ color: C.muted, fontSize: 13 }}>{subtitle}</Text>}
+    <View style={{ borderTopWidth: first ? 0 : 1, borderTopColor: C.line, padding: 16, gap: 10 }}>
+      <Pressable
+        onPress={onToggle ?? onUeben}
+        accessibilityRole="button"
+        accessibilityState={onToggle ? { expanded: !!open } : undefined}
+        style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, opacity: pressed ? 0.7 : 1 })}
+      >
+        {leading}
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ color: C.text, fontSize: 16, fontWeight: "700" }}>{title}</Text>
+          {!!subtitle && <Text style={{ color: C.muted, fontSize: 13 }}>{subtitle}</Text>}
+        </View>
+        {onToggle && <SymbolView name={open ? "chevron.down" : "chevron.right"} size={13} tintColor={C.muted} weight="semibold" />}
       </Pressable>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <View style={{ flex: 1, gap: 4 }}>
+        <View style={{ flex: 1 }}>
           <ProgressBar ok={summary.ok} wrong={summary.wrong} total={summary.total} />
-          <Text style={{ color: C.muted, fontSize: 12, fontVariant: ["tabular-nums"] }}>
-            {summary.done}/{summary.total} · ✓ {summary.ok} · ✗ {summary.wrong}
-          </Text>
         </View>
-        <SmallBtn title="Lesen" onPress={onLesen} />
-        <SmallBtn title="Üben" onPress={onUeben} primary />
+        <Text style={{ color: C.muted, fontSize: 13, fontVariant: ["tabular-nums"] }}>
+          {summary.done}/{summary.total}
+        </Text>
+        <SmallBtn title={L("Đọc", "Lesen")} onPress={onLesen} />
+        <SmallBtn title={L("Luyện", "Üben")} onPress={onUeben} primary />
       </View>
     </View>
   );
 }
 
-export function SmallBtn({ title, onPress, primary }: { title: string; onPress: () => void; primary?: boolean }) {
+function SmallBtn({ title, onPress, primary }: { title: string; onPress: () => void; primary?: boolean }) {
   return (
     <Pressable
       onPress={onPress}
+      hitSlop={{ top: 5, bottom: 5 }}
       accessibilityRole="button"
       style={({ pressed }) => ({
         minHeight: 36,
         paddingHorizontal: 14,
-        borderRadius: 10,
-        borderWidth: 1.5,
+        borderRadius: 999,
+        borderWidth: 1,
         borderColor: primary ? C.accentSoft : C.border,
         backgroundColor: primary ? C.accentSoft : C.card,
         alignItems: "center",
@@ -346,23 +267,3 @@ export function SmallBtn({ title, onPress, primary }: { title: string; onPress: 
     </Pressable>
   );
 }
-
-export function Group({ title, children }: { title?: string; children: ReactNode }) {
-  return (
-    <View style={{ gap: 6 }}>
-      {!!title && <Text style={{ color: C.muted, fontSize: 12, fontWeight: "700", letterSpacing: 0.8, textTransform: "uppercase", marginLeft: 14 }}>{title}</Text>}
-      <View style={{ backgroundColor: C.card, ...STICKER, borderRadius: 16, overflow: "hidden" }}>{children}</View>
-    </View>
-  );
-}
-
-/** Màu nút icon theo nghĩa (ô nhạt + biểu tượng đậm, như .icon-bubble .tint-* của web) */
-export type Tone = { bg: string; fg: string };
-export const TONES = () => ({
-  doc: { bg: C.accentSoft, fg: C.accentText }, // đề mẫu, nội dung
-  wrong: { bg: C.redSoft, fg: C.redText }, // câu sai
-  marked: { bg: C.goldSoft, fg: C.amber }, // đánh dấu = bút dạ quang
-  stats: { bg: C.gemSoft, fg: C.gem }, // thống kê
-  state: { bg: C.coralSoft, fg: C.coralText }, // câu của bang
-  all: { bg: C.card2, fg: C.text }, // luyện tất cả
-});

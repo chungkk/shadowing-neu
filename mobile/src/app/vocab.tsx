@@ -6,11 +6,11 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from "
 import { Text } from "@/components/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { DeckCover } from "@/components/DeckCover";
-import { Button, ErrorText, styles } from "@/components/ui";
+import { Button, ErrorText, IconBubble, SectionTitle, styles } from "@/components/ui";
 import { api, getVocabVersion, type DeckSummary } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { setDueCount } from "@/lib/due";
-import { C, STICKER } from "@/lib/theme";
+import { C, R, STICKER } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
 import { CONTENT_MAX, useLayout } from "@/lib/layout";
 
@@ -38,22 +38,20 @@ function NotebookBanner({ notebook, loggedIn, error }: { notebook: Notebook | nu
         flexDirection: "row",
         alignItems: "center",
         gap: 14,
-        padding: 14,
-        borderRadius: 16,
+        padding: 16,
+        borderRadius: R.lg,
         ...STICKER,
         backgroundColor: pressed ? C.card2 : C.card,
       })}
     >
-      <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: C.accentDark, alignItems: "center", justifyContent: "center" }}>
-        <SymbolView name="book.closed.fill" size={26} tintColor="#fff" />
-      </View>
+      <IconBubble name="book.closed.fill" size={44} />
       <View style={{ flex: 1, gap: 3 }}>
-        <Text style={{ color: C.text, fontSize: 18, fontWeight: "800" }}>{t("vocab.title")}</Text>
+        <Text style={{ color: C.text, fontSize: 17, fontWeight: "700" }}>{t("vocab.title")}</Text>
         <Text style={{ color: C.muted, fontSize: 14 }} numberOfLines={1}>
           {!loggedIn
             ? t("decks.notebookGuest")
             : notebook
-              ? [t("vocab.count", { n: notebook.total }), due ? t("decks.due", { n: due }) : ""].filter(Boolean).join(" · ")
+              ? t("vocab.count", { n: notebook.total })
               : error
                 ? ""
                 : t("loading")}
@@ -75,7 +73,6 @@ function NotebookBanner({ notebook, loggedIn, error }: { notebook: Notebook | nu
             opacity: pressed ? 0.8 : 1,
           })}
         >
-          <SymbolView name="rectangle.stack" size={13} tintColor={C.onAccent} />
           <Text style={{ color: C.onAccent, fontWeight: "700", fontSize: 14 }}>{t("vocab.reviewDue", { n: due })}</Text>
         </Pressable>
       ) : (
@@ -95,30 +92,27 @@ function DeckCard({ deck, width }: { deck: DeckSummary; width: number }) {
       accessibilityLabel={[deck.title, deck.level, t("decks.words", { n: deck.wordCount })].filter(Boolean).join(", ")}
       style={({ pressed }) => ({
         width,
-        padding: 10,
-        gap: 10,
-        borderRadius: 16,
+        padding: 12,
+        gap: 8,
+        borderRadius: R.lg,
         ...STICKER,
         backgroundColor: pressed ? C.card2 : C.card,
       })}
     >
       <DeckCover deck={deck} />
-      <Text style={{ color: C.text, fontSize: 16, fontWeight: "700", lineHeight: 21, minHeight: 42, paddingHorizontal: 2 }} numberOfLines={2}>
+      <Text style={{ color: C.text, fontSize: 16, fontWeight: "700", lineHeight: 21, paddingHorizontal: 2 }} numberOfLines={2}>
         {deck.title}
       </Text>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 2 }}>
-        <SymbolView name="square.stack.3d.up" size={14} tintColor={C.muted} />
-        <Text style={{ flex: 1, color: C.muted, fontSize: 14, fontWeight: "600" }}>{deck.wordCount}</Text>
-        {saved > 0 && (
-          <Text style={{ color: saved >= deck.wordCount ? C.okText : C.amber, fontSize: 13, fontWeight: "700" }}>
-            {saved >= deck.wordCount ? "✓" : `${saved}/${deck.wordCount}`}
-          </Text>
-        )}
+        <Text style={{ flex: 1, color: C.muted, fontSize: 13, fontVariant: ["tabular-nums"] }}>
+          {saved > 0 && saved < deck.wordCount ? `${saved}/${deck.wordCount}` : t("decks.words", { n: deck.wordCount })}
+        </Text>
+        {saved >= deck.wordCount && <SymbolView name="checkmark" size={13} tintColor={C.okText} weight="bold" />}
       </View>
       {/* Tiến độ: phần đã học */}
       {saved > 0 && saved < deck.wordCount && (
         <View style={{ height: 3, borderRadius: 2, backgroundColor: C.card2, marginHorizontal: 2, marginTop: -4 }}>
-          <View style={{ width: `${(saved * 100) / deck.wordCount}%`, height: "100%", borderRadius: 2, backgroundColor: C.gold }} />
+          <View style={{ width: `${(saved * 100) / deck.wordCount}%`, height: "100%", borderRadius: 2, backgroundColor: C.accent }} />
         </View>
       )}
     </Pressable>
@@ -210,12 +204,7 @@ export default function VocabTab() {
         {!decks && !!error && <Button title={t("retry")} onPress={load} />}
         {sections.map((s) => (
           <View key={s.title} style={{ gap: 12, marginTop: 8 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <Text style={{ flexShrink: 1, color: C.text, fontSize: 22, fontWeight: "800" }}>{s.title}</Text>
-              <View style={{ minWidth: 28, height: 24, paddingHorizontal: 8, borderRadius: 12, backgroundColor: C.accentSoft, alignItems: "center", justifyContent: "center" }}>
-                <Text style={{ color: C.accentText, fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{s.data.length}</Text>
-              </View>
-            </View>
+            <SectionTitle>{s.title}</SectionTitle>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: GAP }}>
               {s.data.map((d) => (
                 <DeckCard key={d.slug} deck={d} width={cardW} />

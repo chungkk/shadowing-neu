@@ -810,7 +810,7 @@ const chipBtn = () => ({
   paddingHorizontal: 14,
   height: 40,
   borderRadius: 12,
-  borderWidth: 1.5,
+  borderWidth: 1,
   borderColor: C.border,
   backgroundColor: C.card,
 });
@@ -835,7 +835,7 @@ function Pill({ text, strong }: { text: string; strong?: boolean }) {
     <View
       style={{
         borderRadius: 99,
-        borderWidth: 1.5,
+        borderWidth: 1,
         borderColor: strong ? C.red : alpha(C.inkLine, 0.35),
         backgroundColor: strong ? C.red : "transparent",
         paddingHorizontal: 8,
@@ -961,7 +961,7 @@ function OptionRow({
         flexDirection: "row",
         alignItems: "center",
         borderRadius: 14,
-        borderWidth: 1.5,
+        borderWidth: 1,
         borderColor: border,
         backgroundColor: bg,
         overflow: "hidden",
@@ -988,7 +988,7 @@ function OptionRow({
             width: 34,
             height: 34,
             borderRadius: single ? 17 : 9,
-            borderWidth: 1.5,
+            borderWidth: 1,
             borderColor: ticked && reveal ? boxBg : ticked ? C.accent : alpha(C.inkLine, 0.35),
             backgroundColor: boxBg,
             alignItems: "center",
@@ -1116,7 +1116,7 @@ function Media({
             source={quizImage(src)}
             contentFit="contain"
             transition={120}
-            style={{ width: "100%", height: h, borderRadius: 16, backgroundColor: "#fff", ...STICKER }}
+            style={{ width: "100%", height: h, borderRadius: 20, backgroundColor: "#fff", ...STICKER }}
             accessibilityLabel={L("Hình minh hoạ câu hỏi", "Fragebild")}
           />
           <View style={{ position: "absolute", right: 10, bottom: 10, width: 28, height: 28, borderRadius: 14, backgroundColor: "rgba(0,0,0,0.5)", alignItems: "center", justifyContent: "center" }}>
@@ -1276,7 +1276,7 @@ function NumberAnswer({
             width: 130,
             height: 48,
             borderRadius: 12,
-            borderWidth: 1.5,
+            borderWidth: 1,
             borderColor: correct === null ? C.border : ok ? C.ok : C.red,
             backgroundColor: C.card,
             color: C.text,
@@ -1359,7 +1359,7 @@ function BarBtn({ title, bg, fg, disabled, onPress, wide }: { title: string; bg:
         height: 48,
         paddingHorizontal: 18,
         borderRadius: 12,
-        borderWidth: 1.5,
+        borderWidth: 1,
         borderColor: bg === C.card ? C.border : bg,
         backgroundColor: bg,
         alignItems: "center",

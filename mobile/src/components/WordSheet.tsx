@@ -597,7 +597,7 @@ function markWord(sentence: string, word: string, parts?: string[]) {
   return i < 0 ? sentence : `${sentence.slice(0, i)}**${sentence.slice(i, i + word.length)}**${sentence.slice(i + word.length)}`;
 }
 
-const sectionLabel = themed(() => ({ color: C.muted, fontSize: 12, fontWeight: "700" as const, letterSpacing: 1, textTransform: "uppercase" as const }));
+const sectionLabel = themed(() => ({ color: C.muted, fontSize: 12, fontWeight: "700" as const }));
 
 function Rich({ text, style }: { text: string; style: object }) {
   return (

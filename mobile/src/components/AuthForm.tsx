@@ -44,7 +44,7 @@ function Field({
           paddingVertical: 8,
           paddingHorizontal: 14,
           borderRadius: 12,
-          borderWidth: 1.5,
+          borderWidth: 1,
           borderColor,
           backgroundColor: C.card,
         }}

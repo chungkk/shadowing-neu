@@ -215,7 +215,7 @@ function StudyCard({ w, mode, pool, icon, onDone }: { w: DeckWord; mode: StudyMo
                   padding: 14,
                   minHeight: 52,
                   borderRadius: 14,
-                  borderWidth: 1.5,
+                  borderWidth: 1,
                   borderColor: tone ?? C.border,
                   backgroundColor: tone === C.ok ? C.okSoft : tone === C.red ? C.redSoft : pressed ? C.card2 : C.card,
                   opacity: picked !== null && !tone ? 0.5 : 1,
@@ -280,7 +280,7 @@ function StudyCard({ w, mode, pool, icon, onDone }: { w: DeckWord; mode: StudyMo
           <Text style={{ color: C.amber, fontSize: 24, fontWeight: "800", textAlign: "center" }}>{w.meaning}</Text>
           {!!blanked && (
             <View style={{ alignItems: "center", gap: 2 }}>
-              <Text style={{ color: C.muted, fontSize: 12, fontWeight: "800", letterSpacing: 1, textTransform: "uppercase" }}>
+              <Text style={{ color: C.muted, fontSize: 12, fontWeight: "800" }}>
                 {t("study.example")}
               </Text>
               <Text style={{ color: C.text, fontSize: 16, fontStyle: "italic", fontWeight: "600", textAlign: "center" }}>{blanked}</Text>
@@ -325,7 +325,7 @@ function StudyCard({ w, mode, pool, icon, onDone }: { w: DeckWord; mode: StudyMo
             style={{
               height: 52,
               borderRadius: 12,
-              borderWidth: 1.5,
+              borderWidth: 1,
               borderColor: C.border,
               backgroundColor: C.card,
               color: C.text,

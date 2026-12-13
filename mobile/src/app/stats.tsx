@@ -9,7 +9,7 @@ import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import { CONTENT_MAX } from "@/lib/layout";
 import { masteryMeta } from "@/lib/mastery";
-import { C, STICKER, alpha, themed, isDark } from "@/lib/theme";
+import { C, R, STICKER, alpha, themed, isDark } from "@/lib/theme";
 import type { Mastery } from "@shared/srs";
 import { activityLevel, calendarGrid, milestones, todayKey, type MilestoneKey } from "@shared/milestones";
 
@@ -26,19 +26,19 @@ const pct = (r: Rate) => (r.n ? `${Math.round((r.ok / r.n) * 100)}%` : "—");
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <View style={{ backgroundColor: C.card, borderRadius: 16, ...STICKER, padding: 16, gap: 12 }}>
-      <Text style={{ color: C.muted, fontSize: 13, fontWeight: "700" }}>{title}</Text>
+    <View style={{ backgroundColor: C.card, borderRadius: R.lg, ...STICKER, padding: 16, gap: 12 }}>
+      <Text style={{ color: C.text, fontSize: 16, fontWeight: "700" }}>{title}</Text>
       {children}
     </View>
   );
 }
 
-function Tile({ label, value, icon, color = C.text }: { label: string; value: string; icon?: ReactNode; color?: string }) {
+function Tile({ label, value, icon }: { label: string; value: string; icon?: ReactNode }) {
   return (
-    <View style={{ flex: 1, backgroundColor: C.card, borderRadius: 16, ...STICKER, paddingVertical: 14, paddingHorizontal: 12, gap: 4 }}>
+    <View style={{ flex: 1, backgroundColor: C.card, borderRadius: R.lg, ...STICKER, paddingVertical: 14, paddingHorizontal: 12, gap: 4 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         {icon}
-        <Text style={{ color, fontSize: 24, fontWeight: "800", fontVariant: ["tabular-nums"] }}>{value}</Text>
+        <Text style={{ color: C.text, fontSize: 24, fontWeight: "800", fontVariant: ["tabular-nums"] }}>{value}</Text>
       </View>
       <Text style={{ color: C.muted, fontSize: 12 }}>{label}</Text>
     </View>
@@ -298,7 +298,7 @@ export default function StatsScreen() {
       >
         <ErrorText>{error}</ErrorText>
         {!user ? (
-          <View style={{ backgroundColor: C.card, borderRadius: 16, ...STICKER, padding: 18, gap: 12 }}>
+          <View style={{ backgroundColor: C.card, borderRadius: R.lg, ...STICKER, padding: 18, gap: 12 }}>
             <Text style={{ color: C.text, fontSize: 15, fontWeight: "700", lineHeight: 21 }}>{t("stats.guestTitle")}</Text>
             <Button title={t("login")} variant="primary" onPress={() => router.push("/settings")} />
           </View>
@@ -318,14 +318,13 @@ export default function StatsScreen() {
             </View>
             {(s.lessons != null || s.sentences != null) && (
               <View style={{ flexDirection: "row", gap: 10 }}>
-                {s.lessons != null && <Tile label={t("stats.lessons")} value={`${s.lessons}`} color={C.accentText} />}
-                {s.sentences != null && <Tile label={t("stats.sentences")} value={`${s.sentences}`} color={C.accentText} />}
+                {s.lessons != null && <Tile label={t("stats.lessons")} value={`${s.lessons}`} />}
+                {s.sentences != null && <Tile label={t("stats.sentences")} value={`${s.sentences}`} />}
               </View>
             )}
             {s.points && (
               <Tile
                 icon={<ExpIcon size={24} />}
-                color={C.gem}
                 value={s.points.total.toLocaleString("vi-VN")}
                 label={`${t("stats.points")}${s.points.today ? ` · ${t("stats.pointsToday", { n: s.points.today > 0 ? `+${s.points.today}` : `−${-s.points.today}` })}` : ""}`}
               />
