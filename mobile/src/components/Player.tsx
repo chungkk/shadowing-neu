@@ -941,6 +941,14 @@ export default function Player({
     setDictPick(round);
     return round;
   };
+  // Vào thẳng Chính tả mà chưa có lượt (bài chưa học lần nào, hoặc lần trước ở Shadowing rồi bị cổng Chính tả đưa về) → tự tạo lượt, không bắt bấm "Lượt mới"
+  if (dictation && progressLoadedState && !dictPick.length) {
+    const round = pickDictation(texts, dictDone);
+    if (round.length) {
+      setDictPick(round);
+      setIdx(roundStart(round));
+    }
+  }
   const newRound = () => {
     const round = pickDictation(texts, dictDone);
     setDictPick(round);
@@ -1586,7 +1594,7 @@ export default function Player({
   const roundScore = dictPick.reduce((a, k) => ({ c: a.c + (dictDone[k]?.correct ?? 0), n: a.n + (dictDone[k]?.total ?? 0) }), { c: 0, n: 0 });
   const roundPoints = dictPick.reduce((p, k) => p + (earned[k] ?? 0), 0);
   const left = dictTotal - doneCount;
-  const roundCard = dictation && (roundDone || !dictPick.length) && (
+  const roundCard = dictation && progressLoadedState && (roundDone || !dictPick.length) && (
     <View style={{ gap: 10, padding: 16, borderRadius: R.lg, backgroundColor: C.accentSoft }}>
       {roundDone && (
         <Text style={{ color: C.text, fontSize: 16, fontWeight: "800" }}>
