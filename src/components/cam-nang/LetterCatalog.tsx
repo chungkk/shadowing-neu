@@ -93,15 +93,7 @@ export default function LetterCatalog({
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Số lượng mẫu thư & tờ khai + nút ngôn ngữ VI/EN/DE */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="chip hit-44 text-xs" aria-current="page" data-active="true">
-            <FileText className="size-3.5 text-accent-text" aria-hidden />
-            {ui.quickTemplates} ({templates.length})
-          </span>
-        </div>
-
+      <div className="flex justify-end">
         <div role="group" aria-label={ui.langLabel} className="inline-flex items-center gap-1 rounded-lg border border-line bg-sidebar p-1">
           {LANGS.map((l) => (
             <button
@@ -150,7 +142,7 @@ export default function LetterCatalog({
             aria-pressed={selectedCat === "ALL"}
             className="chip hit-44 text-xs"
           >
-            {ui.all} <span className="tabular-nums opacity-75">{templates.length}</span>
+            {ui.all}
           </button>
           {categories.map((cat) => {
             const cnt = countByCat.get(cat.id) ?? 0;
@@ -163,7 +155,7 @@ export default function LetterCatalog({
                 aria-pressed={selectedCat === cat.id}
                 className="chip hit-44 text-xs"
               >
-                {catLabel(cat)} <span className="tabular-nums opacity-75">{cnt}</span>
+                {catLabel(cat)}
               </button>
             );
           })}
@@ -218,20 +210,9 @@ export default function LetterCatalog({
               aria-labelledby={`mt-cat-${category.id}`}
               className="flex scroll-mt-20 flex-col gap-3.5"
             >
-              <div className="flex flex-col gap-1">
-                <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                  <h2 id={`mt-cat-${category.id}`} className="section-title">
-                    {catLabel(category)}
-                  </h2>
-                  {lang !== "de" && (
-                    <span lang="de" className="text-xs font-medium text-muted">
-                      {category.germanTitle}
-                    </span>
-                  )}
-                  <span className="badge badge-muted font-mono tabular-nums">{items.length}</span>
-                </div>
-                <p className="text-sm text-muted">{category.description}</p>
-              </div>
+              <h2 id={`mt-cat-${category.id}`} className="section-title">
+                {catLabel(category)}
+              </h2>
 
               <ul className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
                 {items.map((t) => {
@@ -270,24 +251,6 @@ export default function LetterCatalog({
                           />
                         </div>
 
-                        <p className="line-clamp-3 text-xs leading-relaxed text-muted sm:text-[13px]">{t.summary}</p>
-
-                        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
-                          <div className="flex flex-wrap gap-1.5">
-                            {t.laws.slice(0, 2).map((law) => (
-                              <span
-                                key={law}
-                                lang="de"
-                                className="rounded border border-line bg-sidebar px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted"
-                              >
-                                {law}
-                              </span>
-                            ))}
-                          </div>
-                          <span className="text-xs font-semibold text-accent-text">
-                            {t.format === "form-guide" ? ui.openFormGuide : ui.openTemplate}
-                          </span>
-                        </div>
                       </Link>
                     </li>
                   );

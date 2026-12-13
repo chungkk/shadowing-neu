@@ -5,9 +5,8 @@ import PageHeader from "@/components/PageHeader";
 import CamNangBreadcrumb from "@/components/cam-nang/CamNangBreadcrumb";
 import CamNangSubnav from "@/components/cam-nang/CamNangSubnav";
 import UpcomingBadge from "@/components/cam-nang/UpcomingBadge";
-import { CAM_NANG_OG_IMAGE, getCamNangArticle, listCamNangSummaries } from "@/lib/cam-nang";
+import { CAM_NANG_OG_IMAGE, getCamNangArticle } from "@/lib/cam-nang";
 import { listCamNangUpdates } from "@/lib/cam-nang-updates";
-import { MAU_THU_COUNT } from "@/lib/mau-thu";
 import { pageMeta } from "@/lib/page-meta";
 import { ORGANIZATION_ID, WEBSITE_ID, serializeJsonLd } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
@@ -35,8 +34,6 @@ export default function CamNangUpdatesPage() {
     else byYear.set(year, [u]);
   }
   const yearGroups = [...byYear.entries()].sort((a, b) => b[0].localeCompare(a[0]));
-  const minYear = yearGroups[yearGroups.length - 1]?.[0];
-  const maxYear = yearGroups[0]?.[0];
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -68,21 +65,9 @@ export default function CamNangUpdatesPage() {
         <PageHeader
           sec="de"
           title="Cập nhật luật & mức mới"
-          sub="Những thay đổi quy định có ảnh hưởng trực tiếp tới người Việt ở Đức, xếp theo năm và ngày có hiệu lực. Mỗi mục dẫn tới bài hướng dẫn đã cập nhật."
-          meta={
-            <>
-              <span className="badge border border-line bg-sidebar font-semibold text-foreground tabular-nums">
-                {updates.length} mốc thay đổi
-              </span>
-              {minYear && maxYear && (
-                <span className="badge border border-line bg-sidebar font-mono font-semibold text-muted tabular-nums">
-                  {minYear}–{maxYear}
-                </span>
-              )}
-            </>
-          }
+          sub="Thay đổi ảnh hưởng tới người Việt ở Đức, mới nhất ở trên."
         >
-          <CamNangSubnav active="updates" guideCount={listCamNangSummaries().length} templateCount={MAU_THU_COUNT} />
+          <CamNangSubnav active="updates" />
         </PageHeader>
       </div>
 

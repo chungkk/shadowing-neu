@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Clock, Scale } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import type { CamNangSummary } from "@/lib/cam-nang-types";
 
 export default function GuideCard({
@@ -9,8 +9,6 @@ export default function GuideCard({
   article: CamNangSummary;
   Heading?: "h2" | "h3";
 }) {
-  const primaryLaw = article.laws[0];
-
   return (
     <Link
       href={`/cam-nang/${article.id}`}
@@ -26,37 +24,7 @@ export default function GuideCard({
         />
       </div>
 
-      <p className="line-clamp-2 text-xs leading-relaxed text-muted sm:text-[13px]">{article.summary}</p>
-
-      <div className="mt-auto flex flex-col gap-2 border-t border-line pt-3">
-        {(primaryLaw || article.factShort) && (
-          <div className="flex min-w-0 items-center gap-1.5">
-            {primaryLaw && (
-              <span
-                lang="de"
-                className="min-w-0 truncate rounded border border-line bg-sidebar px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted"
-              >
-                {primaryLaw}
-              </span>
-            )}
-            {article.factShort && (
-              <span className="shrink-0 rounded bg-accent-soft px-1.5 py-0.5 text-[11px] font-semibold text-accent-text">
-                {article.factShort}
-              </span>
-            )}
-          </div>
-        )}
-        <div className="flex items-center justify-between gap-2 text-xs text-muted">
-          <span className="inline-flex items-center gap-1">
-            <Scale className="size-3.5" aria-hidden />
-            {article.laws.length > 0 ? `${article.laws.length} điều luật` : "Nguồn chính thức"}
-          </span>
-          <span className="inline-flex items-center gap-1 tabular-nums">
-            <Clock className="size-3.5" aria-hidden />
-            ~{article.readingMinutes} phút đọc
-          </span>
-        </div>
-      </div>
+      {article.factShort && <p className="mt-auto text-[13px] font-semibold text-accent-text">{article.factShort}</p>}
     </Link>
   );
 }

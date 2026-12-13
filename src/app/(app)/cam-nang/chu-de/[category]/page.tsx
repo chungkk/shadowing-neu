@@ -92,16 +92,6 @@ async function CategoryView({ params }: PageProps) {
           sec="de"
           title={cat.title}
           sub={cat.description}
-          meta={
-            <>
-              <span lang="de" className="badge border border-line bg-sidebar font-medium text-muted">
-                {cat.germanTitle}
-              </span>
-              <span className="badge border border-ok/25 bg-ok-soft font-semibold text-ok-text tabular-nums">
-                {articles.length} bài cẩm nang
-              </span>
-            </>
-          }
         >
           <CamNangSubnav active="guides" />
           <nav aria-label="Chuyển lĩnh vực cẩm nang" className="flex flex-wrap gap-2">
@@ -112,7 +102,7 @@ async function CategoryView({ params }: PageProps) {
                 aria-current={other.id === cat.id ? "page" : undefined}
                 className={`chip hit-44 text-xs ${other.id === cat.id ? "border-accent bg-accent-soft font-bold text-accent-text" : ""}`}
               >
-                {other.order}. {other.title}
+                {other.title}
               </Link>
             ))}
           </nav>

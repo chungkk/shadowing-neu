@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { connection } from "next/server";
 import { listLessons } from "@/lib/db";
 import { listDecks } from "@/lib/decks";
-import { ALL_GRAMMAR_LESSONS } from "@/lib/grammar";
+import { ALL_GRAMMAR_LESSONS, GRAMMAR_UPDATED } from "@/lib/grammar";
 import { CAM_NANG_CATEGORIES, camNangCategoryPath, listCamNangSummaries } from "@/lib/cam-nang";
 import { listLetterTemplateSlugs } from "@/lib/mau-thu";
 import { CHANNEL_MIN_INDEX, INDEX_VIDEO_LESSONS, activeLessonLevels, lessonChannels, levelCatalogPath } from "@/lib/lesson-seo";
@@ -34,9 +34,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...lessonChannels()
       .filter((c) => INDEX_VIDEO_LESSONS && c.count >= CHANNEL_MIN_INDEX)
       .map((c) => ({ url: SITE_URL + channelPath(c.name), changeFrequency: "weekly" as const, priority: 0.8 })),
-    { url: `${SITE_URL}/ngu-phap`, changeFrequency: "monthly", priority: 0.9 },
+    { url: `${SITE_URL}/ngu-phap`, lastModified: GRAMMAR_UPDATED, changeFrequency: "monthly", priority: 0.9 },
     ...ALL_GRAMMAR_LESSONS.map((l) => ({
       url: `${SITE_URL}/ngu-phap/${l.slug}`,
+      lastModified: GRAMMAR_UPDATED,
       changeFrequency: "monthly" as const,
       priority: 0.8,
     })),

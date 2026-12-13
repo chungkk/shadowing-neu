@@ -53,7 +53,7 @@ export function ActionCard({
   href: string;
   icon: ComponentType<{ className?: string }>;
   title: string;
-  text: ReactNode;
+  text?: ReactNode;
   tone?: string;
   disabled?: boolean;
   locked?: boolean;
@@ -65,7 +65,7 @@ export function ActionCard({
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="text-sm font-semibold text-foreground">{title}</span>
-        <span className="text-xs text-muted sm:text-[13px]">{text}</span>
+        {text && <span className="text-xs text-muted sm:text-[13px]">{text}</span>}
       </span>
       {locked ? (
         <span className="badge badge-muted shrink-0 gap-1" aria-label="Cần đăng nhập">
@@ -133,16 +133,12 @@ export function BigCard({
   title,
   text,
   primary,
-  cta,
-  badge,
 }: {
   href: string;
   icon: ComponentType<{ className?: string; strokeWidth?: number }>;
   title: string;
   text: string;
   primary?: boolean;
-  cta?: string;
-  badge?: string;
 }) {
   return (
     <Link
@@ -151,20 +147,17 @@ export function BigCard({
         primary ? "on-band border-transparent bg-[var(--band)] hover:border-transparent hover:bg-[var(--band-deep)]" : ""
       }`}
     >
-      <div className="flex items-start justify-between gap-3">
-        <span className={`icon-bubble size-10 ${primary ? "bg-white/12 text-white" : "bg-accent-soft text-accent-text"}`}>
-          <Icon className="size-5" strokeWidth={2} />
-        </span>
-        {badge && <span className={`badge font-mono tabular-nums ${primary ? "border border-white/15 bg-white/10 text-white/90" : "badge-muted"}`}>{badge}</span>}
-      </div>
+      <span className={`icon-bubble size-10 ${primary ? "bg-white/12 text-white" : "bg-accent-soft text-accent-text"}`}>
+        <Icon className="size-5" strokeWidth={2} />
+      </span>
       <div className="flex flex-col gap-1">
         <span className="font-display text-lg leading-snug font-bold tracking-[-0.015em] text-foreground sm:text-xl">{title}</span>
         <span className="text-sm leading-relaxed text-muted">{text}</span>
       </div>
-      <span className={`mt-auto inline-flex items-center gap-1.5 pt-1 text-sm font-semibold ${primary ? "text-white" : "text-foreground"}`}>
-        {cta ?? (primary ? "Bắt đầu" : "Mở")}
-        <ArrowRight className="size-4 transition-transform duration-200 ease-[var(--ease-out)] group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden />
-      </span>
+      <ArrowRight
+        className={`mt-auto ml-auto size-5 transition-transform duration-200 ease-[var(--ease-out)] group-hover:translate-x-0.5 motion-reduce:transition-none ${primary ? "text-white" : "text-accent-text"}`}
+        aria-hidden
+      />
     </Link>
   );
 }

@@ -66,7 +66,7 @@ export function StatePicker({
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className={`font-display text-lg font-extrabold tracking-[-0.02em] ${chosen ? "truncate" : "leading-tight"}`}>{pending ? "Đang đổi…" : chosen ? (cur?.name ?? current) : "Bạn sống ở bang nào?"}</span>
-            <span className="text-sm text-muted">{chosen ? `Bang của bạn · thủ phủ ${cur?.capital ?? ""} · bấm để đổi` : `Chọn bang để học đúng 3 câu riêng của bang trong bài thi · đang tạm dùng ${cur?.name ?? current}`}</span>
+            <span className="text-sm text-muted">{chosen ? `Bang của bạn · thủ phủ ${cur?.capital ?? ""} · bấm để đổi` : `Đề thi có 3 câu riêng của bang. Đang tạm dùng ${cur?.name ?? current}.`}</span>
           </span>
           {!chosen && <span className={buttonVariants({ size: "sm", className: "pointer-events-none max-sm:hidden" })}>Chọn bang</span>}
           <ChevronRight className="size-5 shrink-0 text-muted transition-transform duration-300 ease-[var(--ease-out)] group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden />

@@ -3,9 +3,8 @@ import PageHeader from "@/components/PageHeader";
 import CamNangBreadcrumb from "@/components/cam-nang/CamNangBreadcrumb";
 import CamNangSubnav from "@/components/cam-nang/CamNangSubnav";
 import NewcomerChecklist from "@/components/cam-nang/NewcomerChecklist";
-import { CAM_NANG_OG_IMAGE, listCamNangSummaries } from "@/lib/cam-nang";
-import { NEWCOMER_LAST_CHECKED, NEWCOMER_PHASES, NEWCOMER_TOTAL_TASKS } from "@/lib/cam-nang-newcomer";
-import { MAU_THU_COUNT } from "@/lib/mau-thu";
+import { CAM_NANG_OG_IMAGE } from "@/lib/cam-nang";
+import { NEWCOMER_LAST_CHECKED, NEWCOMER_PHASES } from "@/lib/cam-nang-newcomer";
 import { pageMeta } from "@/lib/page-meta";
 import { ORGANIZATION_ID, WEBSITE_ID, serializeJsonLd } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
@@ -19,7 +18,6 @@ export const metadata: Metadata = pageMeta({
 });
 
 export default function CamNangNewcomerPage() {
-  const summaries = listCamNangSummaries();
 
   const allTasks = NEWCOMER_PHASES.flatMap((p) => p.tasks);
   const jsonLd = {
@@ -65,22 +63,9 @@ export default function CamNangNewcomerPage() {
         <PageHeader
           sec="de"
           title="Việc cần làm khi mới đến Đức"
-          sub="Xếp theo thứ tự nên làm từ 2 tuần đầu tới hết năm đầu tiên. Đánh dấu từng việc khi xong — mỗi mục đều có điều luật gốc và bài hướng dẫn chi tiết."
-          meta={
-            <>
-              <span className="badge border border-line bg-sidebar font-semibold text-foreground tabular-nums">
-                {NEWCOMER_TOTAL_TASKS} đầu việc
-              </span>
-              <span className="badge border border-line bg-sidebar font-semibold text-foreground">
-                4 giai đoạn
-              </span>
-              <span className="badge border border-ok/25 bg-ok-soft font-semibold text-ok-text">
-                Stand {NEWCOMER_LAST_CHECKED} · VI / EN / DE
-              </span>
-            </>
-          }
+          sub={`Xếp theo thứ tự nên làm trong năm đầu. Kiểm tra lần cuối ${NEWCOMER_LAST_CHECKED}.`}
         >
-          <CamNangSubnav active="newcomer" guideCount={summaries.length} templateCount={MAU_THU_COUNT} />
+          <CamNangSubnav active="newcomer" />
         </PageHeader>
       </div>
 

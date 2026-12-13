@@ -38,10 +38,13 @@ export function pageMeta({ title, description, path, image, type = "website" }: 
 /** Ảnh thumbnail YouTube (hqdefault luôn có, 480×360) */
 export const youtubeThumb = (videoId: string, alt?: string) => ({ url: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`, width: 480, height: 360, alt });
 
-/** Cắt mô tả về ≤160 ký tự (gọn một dòng), cắt thì thêm "…" */
+/** Cắt mô tả về ≤160 ký tự (gọn một dòng) ở ranh giới từ, cắt thì thêm "…" */
 export function clip(text: string, max = 160) {
   const t = text.replace(/\s+/g, " ").trim();
-  return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max); // dư 1 ký tự để biết từ cuối có trọn không
+  const end = cut.lastIndexOf(" ");
+  return `${cut.slice(0, end > max * 0.6 ? end : max - 1).replace(/[\s,:;–-]+$/, "")}…`;
 }
 
 /** Metadata trang 1 bộ từ (/vocab/decks/<slug>) hoặc 1 chủ đề trong bộ (/vocab/decks/<slug>/<chủ đề>) */

@@ -31,7 +31,19 @@ const { GRAMMAR_MISTAKES } = await import("../src/content/grammar/mistakes.ts");
 const { GRAMMAR_ROADMAP, ROADMAP_ORDER, nextInRoadmap } = await import("../src/content/grammar/roadmap.ts");
 const db = await import("../src/lib/db.ts");
 
+const { GRAMMAR_SEO_TITLES } = await import("../src/content/grammar/seo-titles.ts");
+
 const slugs = ALL_GRAMMAR_LESSONS.map((l) => l.slug);
+
+test("Title Google: đủ mọi bài, không trùng, ≤ 58 ký tự, đúng trình độ", () => {
+  assert.deepEqual(Object.keys(GRAMMAR_SEO_TITLES).sort(), [...slugs].sort());
+  assert.equal(new Set(Object.values(GRAMMAR_SEO_TITLES)).size, slugs.length);
+  for (const l of ALL_GRAMMAR_LESSONS) {
+    const t = GRAMMAR_SEO_TITLES[l.slug];
+    assert.ok(t.length <= 58, `${l.slug}: ${t.length} ký tự`);
+    assert.ok(t.includes("tiếng Đức") && t.endsWith(l.level), `${l.slug}: ${t}`);
+  }
+});
 
 test("Bài A1: 12–15 câu, đủ 3 dạng, dữ liệu hợp lệ", () => {
   const a1 = ALL_GRAMMAR_LESSONS.filter((l) => l.level === "A1").map((l) => l.slug);

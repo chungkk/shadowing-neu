@@ -13,6 +13,7 @@ import { DEFAULT_CLASS, classQuestionIds, learnTree, prefs, scopeQuestions } fro
 import { JsonLd, breadcrumbLd, fmtNum, quizPageMeta } from "@/lib/laixe/seo";
 import { OFTEN_WRONG, summarize } from "@/lib/quiz/types";
 import { ActionCard, ProgressBar } from "@/components/quiz/QuizParts";
+import InfoList from "@/components/InfoList";
 import PageHeader from "@/components/PageHeader";
 import { ListSkeleton } from "@/components/Skeleton";
 import { ButtonLink } from "@/components/ui/Button";
@@ -46,7 +47,7 @@ async function Topics() {
           title="Câu đánh dấu"
           locked={!user}
           disabled={!!user && !marked}
-          text={!user ? "Đăng nhập để đánh dấu câu" : marked ? `${marked} câu` : "Bấm ngôi sao ở câu hỏi để đánh dấu"}
+          text={!user ? undefined : marked ? `${marked} câu` : "Bấm ngôi sao ở câu hỏi để đánh dấu"}
         />
         <ActionCard
           href="/lai-xe/cau-sai"
@@ -54,14 +55,14 @@ async function Topics() {
           title="Ôn câu sai"
           locked={!user}
           disabled={!!user && !all.wrong}
-          text={!user ? "Đăng nhập để lưu câu sai" : all.wrong ? `${all.wrong} câu đang sai` : "Chưa có câu sai nào"}
+          text={!user ? undefined : all.wrong ? `${all.wrong} câu đang sai` : "Chưa có câu sai nào"}
         />
-        <ActionCard href="/lai-xe/hoc/grund?mode=lesen" icon={BookOpen} title="Đọc lướt đáp án" text="Câu hỏi có sẵn đáp án đúng" />
+        <ActionCard href="/lai-xe/hoc/grund?mode=lesen" icon={BookOpen} title="Đọc lướt đáp án" text="Có sẵn đáp án đúng" />
         <ActionCard
           href="/lai-xe/hoc/tat-ca"
           icon={ListOrdered}
           title="Luyện tất cả"
-          text={user && all.done ? `${fmtNum(all.done)}/${fmtNum(all.total)} câu · nhớ câu đang học` : `${fmtNum(all.total)} câu theo thứ tự, nhớ câu đang học`}
+          text={user && all.done ? `${fmtNum(all.done)}/${fmtNum(all.total)} câu` : `${fmtNum(all.total)} câu theo thứ tự`}
         />
         <ActionCard
           href="/lai-xe/hoc/5-diem"
@@ -82,7 +83,7 @@ async function Topics() {
           title="Câu hay nhầm"
           locked={!user}
           disabled={!!user && !often}
-          text={!user ? "Đăng nhập để gom câu hay nhầm" : often ? `${often} câu sai từ ${OFTEN_WRONG} lần` : `Chưa có câu nào sai từ ${OFTEN_WRONG} lần`}
+          text={!user ? undefined : often ? `${often} câu sai từ ${OFTEN_WRONG} lần` : `Chưa có câu nào sai từ ${OFTEN_WRONG} lần`}
         />
       </div>
 
@@ -192,25 +193,25 @@ export default function Page() {
   return (
     <main className="page" data-sec="laixe">
       <JsonLd data={breadcrumbLd([["Lý thuyết lái xe", "/lai-xe"], ["Học theo chủ đề", "/lai-xe/hoc"]])} />
-      <PageHeader sec="laixe" compact title="Học theo chủ đề" sub="Phần cơ bản (Grundstoff) và phần riêng của hạng, chia theo chủ đề và chương. Đọc lướt đáp án hoặc luyện chấm ngay." />
+      <PageHeader sec="laixe" compact title="Học theo chủ đề" sub="Đọc lướt đáp án hoặc luyện chấm ngay." />
       <Suspense fallback={<ListSkeleton rows={8} />}>
         <Topics />
       </Suspense>
 
-      {/* Hướng dẫn phân bổ Grundstoff & Zusatzstoff */}
-      <section aria-labelledby="lx-hoc-guide" className="card flex flex-col gap-3 p-5 sm:p-6">
-        <h2 id="lx-hoc-guide" className="section-title text-base sm:text-lg">
-          Nên học phần nào trước để nhanh vững lý thuyết?
-        </h2>
-        <div className="grid gap-3 text-xs leading-relaxed text-muted sm:grid-cols-2 sm:text-sm">
-          <p>
-            <b className="text-foreground">Phần cơ bản (Grundstoff):</b> Chiếm 20/30 câu trong đề thi hạng B và dùng chung cho hầu hết các hạng bằng. Hãy tập trung kỹ các chương về <b>quyền ưu tiên (Vorfahrt / rechts vor links)</b>, <b>biển báo giao thông</b>, <b>tốc độ – khoảng cách phanh</b> và <b>tình huống với người đi bộ, trẻ em, xe đạp</b> — đây là nhóm chứa nhiều câu 4–5 điểm nhất.
-          </p>
-          <p>
-            <b className="text-foreground">Phần riêng theo hạng (Zusatzstoff):</b> Chiếm 10/30 câu ở hạng B, xoay quanh kỹ thuật xe, tải trọng, kéo rơ-moóc (<i>Anhänger</i>), giấy tờ đăng kiểm (<i>HU</i>) và cách tính quãng đường phản ứng – phanh (<i>Faustformel</i>). Bạn có thể học chế độ <b>Đọc</b> một lượt trước để nắm quy tắc tính toán, sau đó chuyển sang <b>Luyện</b> chấm ngay.
-          </p>
-        </div>
-      </section>
+      <InfoList
+        id="lx-hoc-guide"
+        title="Nên học phần nào trước?"
+        items={[
+          {
+            q: "Phần cơ bản (Grundstoff)",
+            a: "Chiếm 20/30 câu trong đề hạng B và có nhiều câu 4–5 điểm nhất. Học kỹ quyền ưu tiên (rechts vor links), biển báo, tốc độ và khoảng cách phanh.",
+          },
+          {
+            q: "Phần riêng của hạng (Zusatzstoff)",
+            a: "Chiếm 10/30 câu ở hạng B: kỹ thuật xe, tải trọng, kéo rơ-moóc, đăng kiểm (HU) và cách tính quãng đường phanh.",
+          },
+        ]}
+      />
     </main>
   );
 }

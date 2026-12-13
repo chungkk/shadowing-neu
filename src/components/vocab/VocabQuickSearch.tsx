@@ -24,7 +24,7 @@ const GENDER_STYLE: Record<"der" | "die" | "das", string> = {
   das: "text-ok-text",
 };
 
-export default function VocabQuickSearch({ totalWords }: { totalWords: number }) {
+export default function VocabQuickSearch() {
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<{ q: string; items: SearchResult[] } | null>(null);
   const [playing, setPlaying] = useState<string | null>(null);
@@ -72,18 +72,10 @@ export default function VocabQuickSearch({ totalWords }: { totalWords: number })
   };
 
   return (
-    <section aria-labelledby="vocab-search-title" className="card flex flex-col gap-3.5 p-4 sm:p-5">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="vocab-search-title" className="text-sm font-bold text-foreground sm:text-base">
-          Tra nhanh nghĩa &amp; giống <span lang="de" className="text-link">der</span> /{" "}
-          <span lang="de" className="text-coral-text">die</span> /{" "}
-          <span lang="de" className="text-ok-text">das</span>
-        </h2>
-        <span className="text-xs text-muted tabular-nums">
-          Tìm trên {totalWords.toLocaleString("vi-VN")} mục từ · Tiếng Đức hoặc Tiếng Việt
-        </span>
-      </div>
-
+    <section aria-labelledby="vocab-search-title" className="flex flex-col gap-3">
+      <h2 id="vocab-search-title" className="sr-only">
+        Tra nghĩa và giống der / die / das
+      </h2>
       <div className="relative">
         <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" aria-hidden />
         <input
@@ -91,7 +83,7 @@ export default function VocabQuickSearch({ totalWords }: { totalWords: number })
           enterKeyHint="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Nhập từ tiếng Đức hoặc nghĩa tiếng Việt (vd: Termin, lịch hẹn, Wohnung, hợp đồng…)"
+          placeholder="Tra từ tiếng Đức hoặc tiếng Việt"
           aria-label="Tra nhanh từ vựng tiếng Đức và tiếng Việt"
           className="input w-full pl-10 pr-10 text-sm"
         />
@@ -108,23 +100,6 @@ export default function VocabQuickSearch({ totalWords }: { totalWords: number })
           </button>
         ) : null}
       </div>
-
-      {/* Gợi ý tra nhanh 1 chạm khi chưa nhập */}
-      {query.trim().length < 2 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-medium text-muted">Thử tra nhanh:</span>
-          {QUICK_SAMPLES.map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setQuery(s)}
-              className="chip cursor-pointer px-2.5 py-1 text-xs"
-            >
-              {s}
-            </button>
-          ))}
-        </div>
-      )}
 
       {/* Kết quả tra cứu */}
       <div aria-live="polite">

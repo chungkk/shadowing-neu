@@ -28,6 +28,9 @@ export type {
   GrammarSection,
 } from "@/content/grammar/types";
 
+/** Ngày sửa nội dung các bài gần nhất (sitemap + dữ liệu có cấu trúc) — đổi khi sửa src/content/grammar */
+export const GRAMMAR_UPDATED = "2026-12-12";
+
 export const GRAMMAR_LEVELS: readonly GrammarLevel[] = ["A1", "A2", "B1", "B2"] as const;
 
 const CATEGORY_ORDER = new Map<GrammarCategoryId, number>(
@@ -93,6 +96,17 @@ export function getAdjacentLessons(slug: string): {
     prev: LESSON_MAP.get(ROADMAP_ORDER[idx - 1]) ?? null,
     next: LESSON_MAP.get(ROADMAP_ORDER[idx + 1]) ?? null,
   };
+}
+
+/** Các bài gần nhất trong cùng chương, trừ bài trước / bài sau theo lộ trình (đã có liên kết riêng) */
+export function getRelatedLessons(slug: string, max = 4): GrammarLesson[] {
+  const lesson = LESSON_MAP.get(slug);
+  if (!lesson) return [];
+  const { prev, next } = getAdjacentLessons(slug);
+  return ALL_GRAMMAR_LESSONS.filter((l) => l.categoryId === lesson.categoryId && l !== lesson && l !== prev && l !== next)
+    .sort((a, b) => Math.abs(a.order - lesson.order) - Math.abs(b.order - lesson.order))
+    .slice(0, max)
+    .sort((a, b) => a.order - b.order);
 }
 
 /**

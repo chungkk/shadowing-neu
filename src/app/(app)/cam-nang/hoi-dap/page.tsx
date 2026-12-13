@@ -3,9 +3,8 @@ import PageHeader from "@/components/PageHeader";
 import CamNangBreadcrumb from "@/components/cam-nang/CamNangBreadcrumb";
 import CamNangSubnav from "@/components/cam-nang/CamNangSubnav";
 import FaqHub from "@/components/cam-nang/FaqHub";
-import { CAM_NANG_OG_IMAGE, listCamNangSummaries } from "@/lib/cam-nang";
-import { listCuratedFaqs, listMergedFaqGroups } from "@/lib/cam-nang-faq";
-import { MAU_THU_COUNT } from "@/lib/mau-thu";
+import { CAM_NANG_OG_IMAGE } from "@/lib/cam-nang";
+import { listMergedFaqGroups } from "@/lib/cam-nang-faq";
 import { pageMeta } from "@/lib/page-meta";
 import { ORGANIZATION_ID, WEBSITE_ID, serializeJsonLd } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
@@ -19,10 +18,7 @@ export const metadata: Metadata = pageMeta({
 });
 
 export default function CamNangFaqPage() {
-  const summaries = listCamNangSummaries();
   const groups = listMergedFaqGroups();
-  const total = groups.reduce((n, g) => n + g.items.length, 0);
-  const curatedCount = listCuratedFaqs().length;
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -61,19 +57,9 @@ export default function CamNangFaqPage() {
         <PageHeader
           sec="de"
           title="Hỏi đáp thủ tục tại Đức"
-          sub="Câu hỏi người Việt hay gặp nhất khi sống, học và làm việc tại Đức — trả lời rõ ràng kèm điều luật, nguồn chính thức và liên kết bài hướng dẫn đầy đủ."
-          meta={
-            <>
-              <span className="badge border border-line bg-sidebar font-semibold text-foreground tabular-nums">
-                {total} câu hỏi
-              </span>
-              <span className="badge border border-ok/25 bg-ok-soft font-semibold text-ok-text tabular-nums">
-                {curatedCount} câu đối chiếu luật · VI / EN / DE
-              </span>
-            </>
-          }
+          sub="Câu người Việt hay hỏi nhất, trả lời kèm điều luật và nguồn."
         >
-          <CamNangSubnav active="faq" guideCount={summaries.length} templateCount={MAU_THU_COUNT} />
+          <CamNangSubnav active="faq" />
         </PageHeader>
       </div>
 

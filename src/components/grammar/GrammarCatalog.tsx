@@ -22,7 +22,7 @@ function normalizeVi(str: string): string {
 type View = "chapters" | "roadmap";
 
 /** Một nhóm bài ở cột trái; `hash` là neo trên địa chỉ (#a1, #chuong-verben) nên bấm Quay lại vẫn đúng nhóm */
-type Group = { hash: string; mark: string; title: string; note: string; items: GrammarLessonSummary[] };
+type Group = { hash: string; mark: string; title: string; items: GrammarLessonSummary[] };
 
 const PICK_EVENT = "grammar-pick";
 const subscribeHash = (cb: () => void) => {
@@ -60,14 +60,12 @@ export default function GrammarCatalog({
         hash: s.level.toLowerCase(),
         mark: s.level,
         title: s.title,
-        note: s.goal,
         items: s.slugs.flatMap((slug) => bySlug.get(slug) ?? []),
       })),
       chapters: categories.map((c) => ({
         hash: `chuong-${c.id}`,
         mark: String(c.order),
         title: c.title,
-        note: c.description,
         items: lessons.filter((l) => l.categoryId === c.id),
       })),
     };
@@ -114,10 +112,11 @@ export default function GrammarCatalog({
           </span>
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="text-base leading-snug font-bold tracking-[-0.01em] text-foreground">{lesson.title}</span>
-            <span className="text-[13px] text-muted">
-              {view === "roadmap" && !found ? catTitle.get(lesson.categoryId) : `Trình độ ${lesson.level}`}
-              {run && ` · đúng ${run.correct}/${run.total}`}
-            </span>
+            {(run || (view === "chapters" && !found)) && (
+              <span className="text-[13px] text-muted">
+                {[view === "chapters" && !found && `Trình độ ${lesson.level}`, run && `Đúng ${run.correct}/${run.total}`].filter(Boolean).join(" · ")}
+              </span>
+            )}
           </span>
           <ArrowRight
             className="size-4.5 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent-text motion-reduce:transition-none"
@@ -241,7 +240,6 @@ export default function GrammarCatalog({
                     {view === "roadmap" && `${g.mark} · `}
                     {g.title}
                   </h2>
-                  <p className="max-w-[60ch] text-sm leading-relaxed text-muted">{g.note}</p>
                 </div>
                 <ol>{g.items.map((l, i) => row(l, i + 1))}</ol>
               </section>

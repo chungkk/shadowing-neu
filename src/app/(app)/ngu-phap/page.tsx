@@ -2,17 +2,21 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import PageHeader from "@/components/PageHeader";
 import GrammarCatalog from "@/components/grammar/GrammarCatalog";
+import { ROADMAP_ORDER } from "@/content/grammar/roadmap";
 import { ALL_GRAMMAR_SUMMARIES, GRAMMAR_CATEGORIES } from "@/lib/grammar";
 import { pageMeta } from "@/lib/page-meta";
 import { ORGANIZATION_ID, WEBSITE_ID, serializeJsonLd } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = pageMeta({
-  title: "Ngữ pháp tiếng Đức A1–B2 – 9 chương chi tiết dễ hiểu bằng tiếng Việt",
+  title: "Ngữ pháp tiếng Đức A1–B2: 58 bài bằng tiếng Việt",
   description:
-    "Hệ thống ngữ pháp tiếng Đức từ A1 đến B2 chia thành 9 chương, 58 bài chuyên sâu: 4 Cách, mạo từ, đại từ, động từ, các thì, tính từ, giới từ, trạng từ & tiểu từ và cấu trúc câu kèm phát âm & bài tập nhanh.",
+    "58 bài ngữ pháp tiếng Đức từ A1 đến B2 giải thích bằng tiếng Việt: 4 Cách, mạo từ, động từ, các thì, giới từ, trật tự câu. Có phát âm và bài tập. Miễn phí.",
   path: "/ngu-phap",
 });
+
+// Cùng thứ tự với danh sách mặc định trên trang (lộ trình A1 → B2)
+const LESSONS_IN_ORDER = [...ALL_GRAMMAR_SUMMARIES].sort((a, b) => ROADMAP_ORDER.indexOf(a.slug) - ROADMAP_ORDER.indexOf(b.slug));
 
 const GRAMMAR_JSON_LD = {
   "@context": "https://schema.org",
@@ -29,7 +33,7 @@ const GRAMMAR_JSON_LD = {
       mainEntity: {
         "@type": "ItemList",
         numberOfItems: ALL_GRAMMAR_SUMMARIES.length,
-        itemListElement: ALL_GRAMMAR_SUMMARIES.map((l, i) => ({
+        itemListElement: LESSONS_IN_ORDER.map((l, i) => ({
           "@type": "ListItem",
           position: i + 1,
           url: `${SITE_URL}/ngu-phap/${l.slug}`,
@@ -47,21 +51,6 @@ const GRAMMAR_JSON_LD = {
   ],
 };
 
-const TIPS = [
-  {
-    title: "Nhìn màu để nhận ra Cách",
-    text: "Nominativ, Akkusativ, Dativ và Genitiv luôn có màu riêng trong mọi ví dụ, nên nhìn câu là biết từ nào giữ vai trò gì.",
-  },
-  {
-    title: "Nghe câu mẫu rồi làm bài ngay",
-    text: "Bấm loa nghe từng câu, đọc to theo, rồi làm bài tập cuối bài. Đúng từ 80% thì bài tự tính là đã xong.",
-  },
-  {
-    title: "Gặp lại trong câu thật",
-    text: "Ngữ pháp nhớ lâu hơn khi nghe người Đức dùng nó. Mở một video cùng trình độ ngay sau khi học.",
-  },
-];
-
 export default function GrammarIndexPage() {
   return (
     <main className="page gap-7" data-sec="de">
@@ -69,36 +58,23 @@ export default function GrammarIndexPage() {
 
       <PageHeader
         sec="de"
-        title="Ngữ pháp tiếng Đức"
-        sub={`${ALL_GRAMMAR_SUMMARIES.length} bài từ A1 đến B2, giải thích bằng tiếng Việt. Học theo thứ tự hoặc mở thẳng bài bạn cần.`}
+        title="Ngữ pháp tiếng Đức A1–B2"
+        sub={`${ALL_GRAMMAR_SUMMARIES.length} bài giải thích bằng tiếng Việt, có bài tập.`}
       />
 
       <GrammarCatalog categories={GRAMMAR_CATEGORIES} lessons={ALL_GRAMMAR_SUMMARIES} />
 
-      <section aria-labelledby="grammar-guide-title" className="flex flex-col gap-6 pt-8 sm:pt-12">
-        <h2 id="grammar-guide-title" className="section-title">
-          Học sao cho khỏi quá tải
-        </h2>
-        <ol className="grid gap-x-8 gap-y-6 sm:grid-cols-3">
-          {TIPS.map((tip) => (
-            <li key={tip.title} className="flex flex-col gap-1.5">
-              <h3 className="text-base font-bold text-foreground">{tip.title}</h3>
-              <p className="text-sm leading-relaxed text-muted">{tip.text}</p>
-            </li>
-          ))}
-        </ol>
         <p className="text-sm text-muted">
-          Học xong một bài, nghe lại trong{" "}
+          Luyện thêm với{" "}
           <Link href="/tieng-duc" className="font-semibold text-accent-text underline-offset-4 hover:underline">
             video tiếng Đức
           </Link>{" "}
-          hoặc học thêm từ ở{" "}
+          và{" "}
           <Link href="/vocab" className="font-semibold text-accent-text underline-offset-4 hover:underline">
             kho từ vựng
           </Link>
           .
         </p>
-      </section>
     </main>
   );
 }

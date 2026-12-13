@@ -8,10 +8,13 @@ import { ListSkeleton } from "@/components/Skeleton";
 import GrammarLessonView from "@/components/grammar/GrammarLessonView";
 import {
   ALL_GRAMMAR_LESSONS,
+  GRAMMAR_UPDATED,
   getAdjacentLessons,
   getGrammarLesson,
+  getRelatedLessons,
   stripGrammarMarkup,
 } from "@/lib/grammar";
+import { GRAMMAR_SEO_TITLES } from "@/content/grammar/seo-titles";
 import { grammarExercises, grammarMistakes } from "@/lib/grammar-exercises";
 import { deckForLevel, levelCatalogPath, parseCefrLevel } from "@/lib/lesson-seo";
 import { clip, pageMeta } from "@/lib/page-meta";
@@ -34,8 +37,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!lesson) return { title: "Không tìm thấy bài ngữ pháp", robots: { index: false, follow: false } };
 
   return pageMeta({
-    // Tên bài thường đã có thuật ngữ tiếng Đức trong ngoặc → không lặp lại germanTitle (title dài, lặp từ)
-    title: `${lesson.title.includes("(") ? lesson.title : `${lesson.title} (${lesson.germanTitle})`} – Ngữ pháp tiếng Đức ${lesson.level}`,
+    title: GRAMMAR_SEO_TITLES[lesson.slug] ?? lesson.title,
     description: clip(stripGrammarMarkup(lesson.summary)),
     path: `/ngu-phap/${lesson.slug}`,
     type: "article",
@@ -48,6 +50,7 @@ async function GrammarLessonContent({ params }: PageProps) {
   if (!lesson) notFound();
 
   const { prev, next } = getAdjacentLessons(lesson.slug);
+  const related = getRelatedLessons(lesson.slug);
   const lv = parseCefrLevel(lesson.level);
   const deck = deckForLevel(lesson.level);
   const url = `${SITE_URL}/ngu-phap/${lesson.slug}`;
@@ -63,6 +66,7 @@ async function GrammarLessonContent({ params }: PageProps) {
         description,
         url,
         inLanguage: ["vi", "de"],
+        dateModified: GRAMMAR_UPDATED,
         educationalLevel: lesson.level,
         learningResourceType: "Grammar lesson",
         isAccessibleForFree: true,
@@ -89,9 +93,24 @@ async function GrammarLessonContent({ params }: PageProps) {
           href={`/ngu-phap#${lesson.level.toLowerCase()}`}
           className="inline-flex min-h-10 w-fit items-center gap-1.5 text-sm font-semibold text-muted transition-colors hover:text-foreground"
         >
-          <ArrowLeft className="size-4" aria-hidden /> Ngữ pháp {lesson.level}
+          <ArrowLeft className="size-4" aria-hidden /> Ngữ pháp tiếng Đức {lesson.level}
         </Link>
-        <PageHeader sec="de" compact title={lesson.title} sub={lesson.summary} />
+        <PageHeader
+          sec="de"
+          compact
+          title={lesson.title}
+          sub={
+            <>
+              {/* Tên bài chưa có thuật ngữ tiếng Đức trong ngoặc thì ghi thêm ở đây */}
+              {!lesson.title.includes("(") && (
+                <span lang="de" className="mb-1 block font-semibold text-foreground">
+                  {lesson.germanTitle}
+                </span>
+              )}
+              {lesson.summary}
+            </>
+          }
+        />
       </div>
 
       <GrammarLessonView
@@ -102,6 +121,23 @@ async function GrammarLessonContent({ params }: PageProps) {
         prev={prev}
         next={next}
       />
+
+      {related.length > 0 && (
+        <section aria-labelledby="bai-lien-quan" className="flex max-w-3xl flex-col gap-3">
+          <h2 id="bai-lien-quan" className="text-base font-bold text-foreground">
+            Bài cùng chương
+          </h2>
+          <ul className="flex flex-col gap-1 text-[0.9375rem]">
+            {related.map((l) => (
+              <li key={l.slug}>
+                <Link href={`/ngu-phap/${l.slug}`} className="inline-block py-1 leading-snug text-accent-text underline-offset-4 hover:underline">
+                  {l.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {/* Liên kết nội bộ sang video luyện nghe & kho từ vựng cùng trình độ */}
       <p className="max-w-3xl text-sm leading-relaxed text-muted">

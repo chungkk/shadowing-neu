@@ -118,7 +118,7 @@ export default function GuideCatalog({
             type="search"
             value={query}
             onChange={(e) => handleQueryChange(e.target.value)}
-            placeholder="Tìm theo thủ tục, từ khóa Đức hoặc điều luật (vd: Anmeldung, § 16b, đổi bằng lái, thuế…)"
+            placeholder="Tìm thủ tục, từ khoá hoặc điều luật"
             aria-label="Tìm bài cẩm nang"
             className="input w-full pl-10 pr-10 text-sm"
           />
@@ -144,7 +144,7 @@ export default function GuideCatalog({
             aria-pressed={selectedCat === "ALL"}
             className={`chip hit-44 shrink-0 cursor-pointer text-xs ${selectedCat === "ALL" ? "border-accent bg-accent-soft font-bold text-accent-text" : ""}`}
           >
-            Tất cả <span className="tabular-nums opacity-75">{articles.length}</span>
+            Tất cả
           </button>
           {categories.map((cat) => {
             const cnt = countByCat.get(cat.id) ?? 0;
@@ -158,7 +158,7 @@ export default function GuideCatalog({
                 aria-pressed={active}
                 className={`chip hit-44 shrink-0 cursor-pointer text-xs ${active ? "border-accent bg-accent-soft font-bold text-accent-text" : ""}`}
               >
-                {cat.title} <span className="tabular-nums opacity-75">{cnt}</span>
+                {cat.title}
               </button>
             );
           })}
@@ -178,28 +178,12 @@ export default function GuideCatalog({
         <div className="flex flex-col gap-8">
           {grouped.map(({ category, items }) => (
             <section key={category.id} id={`nhom-${category.id}`} aria-labelledby={`cat-${category.id}`} className="flex scroll-mt-20 flex-col gap-3.5">
-              <div className="flex flex-col gap-1">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                    <h2 id={`cat-${category.id}`} className="section-title">
-                      <Link href={`/cam-nang/chu-de/${category.id}`} className="hover:text-accent-text hover:underline">
-                        {category.order}. {category.title}
-                      </Link>
-                    </h2>
-                    <span lang="de" className="text-xs font-medium text-muted">
-                      {category.germanTitle}
-                    </span>
-                    <span className="badge badge-muted font-mono tabular-nums">{items.length}</span>
-                  </div>
-                  <Link
-                    href={`/cam-nang/chu-de/${category.id}`}
-                    className="inline-flex items-center gap-1 text-xs font-bold text-link hover:underline"
-                  >
-                    Xem chuyên mục <ArrowRight className="size-3.5" aria-hidden />
-                  </Link>
-                </div>
-                <p className="text-sm text-muted">{category.description}</p>
-              </div>
+              <h2 id={`cat-${category.id}`} className="section-title">
+                <Link href={`/cam-nang/chu-de/${category.id}`} className="group inline-flex items-center gap-2 hover:text-accent-text">
+                  {category.title}
+                  <ArrowRight className="size-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent-text motion-reduce:transition-none" aria-hidden />
+                </Link>
+              </h2>
 
               <ul className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
                 {items.map((a) => (

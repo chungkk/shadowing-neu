@@ -13,6 +13,7 @@ import { CATEGORIES, generalIds, getSet, hasTopics, listSets, prefs, stateIds } 
 import { summarize } from "@/lib/quiz/types";
 import type { QuizStat } from "@/lib/quiz/types";
 import { ActionCard, ProgressBar } from "@/components/quiz/QuizParts";
+import InfoList from "@/components/InfoList";
 import PageHeader from "@/components/PageHeader";
 import { LidShell, Wappen } from "@/components/lid/LidParts";
 import { ListSkeleton } from "@/components/Skeleton";
@@ -112,7 +113,7 @@ async function Topics() {
           title="Câu đánh dấu"
           locked={!user}
           disabled={!!user && !marked}
-          text={!user ? "Đăng nhập để đánh dấu câu" : marked ? `${marked} câu` : "Bấm ngôi sao ở câu hỏi để đánh dấu"}
+          text={!user ? undefined : marked ? `${marked} câu` : "Bấm ngôi sao ở câu hỏi để đánh dấu"}
         />
         <ActionCard
           href="/leben-in-deutschland/cau-sai"
@@ -120,9 +121,9 @@ async function Topics() {
           title="Ôn câu sai"
           locked={!user}
           disabled={!!user && !all.wrong}
-          text={!user ? "Đăng nhập để lưu câu sai" : all.wrong ? `${all.wrong} câu đang sai` : "Chưa có câu sai nào"}
+          text={!user ? undefined : all.wrong ? `${all.wrong} câu đang sai` : "Chưa có câu sai nào"}
         />
-        <ActionCard href="/leben-in-deutschland/tat-ca?mode=lesen" icon={BookOpen} title="Đọc lướt đáp án" text="300 câu chung, đáp án đúng tô sẵn" />
+        <ActionCard href="/leben-in-deutschland/tat-ca?mode=lesen" icon={BookOpen} title="Đọc lướt đáp án" text="Có sẵn đáp án đúng" />
       </div>
 
       {/* Học tất cả: 300 câu chung + câu của bang, như nút Đọc / Luyện của từng phần ở Lái xe */}
@@ -134,7 +135,7 @@ async function Topics() {
           <span className="min-w-0 flex-1">
             <span className="block font-display text-xl font-extrabold tracking-[-0.02em]">Học tất cả</span>
             <span className="block text-sm text-muted">
-              300 câu chung + 10 câu của {state.name} · {user ? `${all.done}/` : ""}
+              {user ? `${all.done}/` : ""}
               {all.total} câu
             </span>
           </span>
@@ -181,25 +182,25 @@ export default function Page() {
   return (
     <LidShell>
       <JsonLd data={breadcrumbLd([["Leben in Deutschland", "/leben-in-deutschland"], ["Học theo chủ đề", "/leben-in-deutschland/chu-de"]])} />
-      <PageHeader sec="lid" compact title="Học theo chủ đề" sub="300 câu chung theo chủ đề và theo bộ 30 câu, cộng 10 câu của bang. Đọc lướt đáp án hoặc luyện chấm ngay." />
+      <PageHeader sec="lid" compact title="Học theo chủ đề" sub="Đọc lướt đáp án hoặc luyện chấm ngay." />
       <Suspense fallback={<ListSkeleton rows={8} />}>
         <Topics />
       </Suspense>
 
-      {/* Tóm tắt 3 mảng chủ đề BAMF & lưu ý chọn bang */}
-      <section aria-labelledby="lid-topics-guide" className="card flex flex-col gap-3 p-5 sm:p-6">
-        <h2 id="lid-topics-guide" className="section-title text-base sm:text-lg">
-          Cấu trúc 3 nhóm chủ đề BAMF &amp; mẹo ôn nhanh
-        </h2>
-        <div className="grid gap-3 text-xs leading-relaxed text-muted sm:grid-cols-2 sm:text-sm">
-          <p>
-            <b className="text-foreground">300 câu chung theo 3 chủ đề:</b> Gồm <i>Chính trị trong nền dân chủ</i> (nhiều câu nhất, xoay quanh Hiến pháp, bầu cử, cơ quan nhà nước), <i>Lịch sử &amp; Trách nhiệm</i> (mốc thời gian từ 1933 đến 1990) và <i>Con người &amp; Xã hội</i> (quyền công dân, gia đình, giáo dục). Nếu thích chia đều mỗi ngày một ít, bạn có thể học theo 10 bộ 30 câu theo đúng số thứ tự BAMF.
-          </p>
-          <p>
-            <b className="text-foreground">10 câu riêng của bang cư trú:</b> Trong đề thi thật luôn có 3 câu trích từ 10 câu riêng của bang nơi bạn đăng ký hộ khẩu (<i>Anmeldung</i>). Hãy chắc chắn bạn đã chọn đúng bang trước khi luyện và thi thử để nắm vững huy hiệu, thủ phủ và cơ quan hành chính của bang mình.
-          </p>
-        </div>
-      </section>
+      <InfoList
+        id="lid-topics-guide"
+        title="Đề thi lấy câu từ đâu?"
+        items={[
+          {
+            q: "30 câu từ 300 câu chung",
+            a: "Gồm 3 chủ đề: Chính trị trong nền dân chủ (Hiến pháp, bầu cử, cơ quan nhà nước), Lịch sử và trách nhiệm (1933 đến 1990), Con người và xã hội (quyền công dân, gia đình, giáo dục).",
+          },
+          {
+            q: "3 câu từ 10 câu của bang",
+            a: "Là bang nơi bạn đăng ký hộ khẩu (Anmeldung): huy hiệu, thủ phủ, cơ quan của bang. Nhớ chọn đúng bang trước khi luyện.",
+          },
+        ]}
+      />
     </LidShell>
   );
 }

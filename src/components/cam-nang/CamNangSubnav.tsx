@@ -7,8 +7,6 @@ import {
   Megaphone,
   type LucideIcon,
 } from "lucide-react";
-import { listCamNangSummaries } from "@/lib/cam-nang";
-import { MAU_THU_COUNT } from "@/lib/mau-thu";
 
 export type CamNangSection =
   | "guides"
@@ -32,31 +30,11 @@ const TOOL_TABS: TabDef[] = [
   { id: "templates", href: "/cam-nang/mau-thu", label: "Mẫu thư & tờ khai", Icon: FileText },
 ];
 
-export default function CamNangSubnav({
-  active,
-  guideCount,
-  templateCount,
-}: {
-  active: CamNangSection;
-  guideCount?: number;
-  templateCount?: number;
-}) {
-  const counts: Partial<Record<CamNangSection, number>> = {
-    guides: guideCount ?? listCamNangSummaries().length,
-    templates: templateCount ?? MAU_THU_COUNT,
-  };
-
+export default function CamNangSubnav({ active }: { active: CamNangSection }) {
   const renderTab = ({ id, href, label, Icon }: TabDef) => (
     <Link key={id} href={href} aria-current={active === id ? "page" : undefined} className="tab whitespace-nowrap">
       <Icon className="size-4 shrink-0" aria-hidden />
       <span>{label}</span>
-      {counts[id] !== undefined && (
-        <span
-          className={`badge ${id === "templates" ? "badge-accent" : "badge-muted"} font-mono text-[11px] tabular-nums`}
-        >
-          {counts[id]}
-        </span>
-      )}
     </Link>
   );
 

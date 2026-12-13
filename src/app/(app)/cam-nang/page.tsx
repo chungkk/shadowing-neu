@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { ArrowRight, Car, GraduationCap, Landmark, Languages, Scale } from "lucide-react";
+import InfoList from "@/components/InfoList";
 import PageHeader from "@/components/PageHeader";
 import CamNangBreadcrumb from "@/components/cam-nang/CamNangBreadcrumb";
 import CamNangSubnav from "@/components/cam-nang/CamNangSubnav";
@@ -70,79 +69,35 @@ export default function CamNangIndexPage() {
         <PageHeader
           sec="de"
           title="Cẩm nang cuộc sống & thủ tục tại Đức"
-          sub={`${CAM_NANG_CATEGORIES.length} lĩnh vực · ${articles.length} bài hướng dẫn · ${MAU_THU_COUNT} mẫu thư DIN 5008 — đối chiếu điều luật gốc từ gesetze-im-internet.de.`}
+          sub={`${articles.length} bài hướng dẫn bằng tiếng Việt, đối chiếu luật gốc của Đức.`}
         >
-          <CamNangSubnav active="guides" guideCount={articles.length} templateCount={MAU_THU_COUNT} />
+          <CamNangSubnav active="guides" />
         </PageHeader>
       </div>
 
       <GuideCatalog categories={CAM_NANG_CATEGORIES} articles={articles} />
 
-      {/* Nguồn biên soạn & liên kết hệ sinh thái học tập HalloVN */}
-      <section aria-labelledby="cn-about-title" className="card flex flex-col gap-5 p-5 sm:p-6">
-        <div className="flex flex-col gap-1.5">
-          <h2 id="cn-about-title" className="section-title flex items-center gap-2 text-lg">
-            <Scale className="size-5 text-accent-text" aria-hidden />
-            Nguyên tắc biên soạn &amp; nguồn đối chiếu
-          </h2>
-          <p className="text-sm leading-relaxed text-muted">
-            Mỗi bài cẩm nang trên HalloVN được biên soạn bằng tiếng Việt dễ hiểu dựa trực tiếp trên văn bản luật công khai của Cộng hoà Liên bang Đức (từ cổng chính thức{" "}
-            <a href="https://www.gesetze-im-internet.de" target="_blank" rel="noopener noreferrer" className="font-semibold text-link hover:underline">
-              gesetze-im-internet.de
-            </a>{" "}
-            theo § 5 UrhG) cùng tài liệu hướng dẫn của các cơ quan liên bang như BAMF, Bundesagentur für Arbeit, Deutsche Rentenversicherung và Make it in Germany. Cuối mỗi bài đều đính kèm nguyên văn điều luật tiếng Đức và hộp từ vựng hành chính có phát âm để bạn chủ động đối chiếu khi làm hồ sơ.
-          </p>
-        </div>
-
-        <p className="alert alert-info text-xs leading-relaxed sm:text-sm">
-          <span>
-            <b>Lưu ý pháp lý:</b> Nội dung trên HalloVN là thông tin phổ biến kiến thức chung nhằm giúp cộng đồng người Việt tại Đức nắm quy trình cơ bản, không thay thế tư vấn pháp lý cho từng hồ sơ cụ thể (<i>Rechtsdienstleistungsgesetz – RDG</i>). Thủ tục thực tế có thể khác nhau theo từng bang hoặc thành phố.
-          </span>
-        </p>
-
-        <div className="grid gap-3 border-t border-line pt-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Link href="/tieng-duc" className="surface card-link flex items-center gap-3 p-3.5">
-            <span className="icon-bubble tint-accent size-9 shrink-0">
-              <Languages className="size-4" aria-hidden />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-foreground">Tiếng Đức qua video</span>
-              <span className="block text-xs text-muted">Shadowing &amp; Dictation A1–C2</span>
-            </span>
-            <ArrowRight className="size-4 shrink-0 text-muted" aria-hidden />
-          </Link>
-          <Link href="/ngu-phap" className="surface card-link flex items-center gap-3 p-3.5">
-            <span className="icon-bubble tint-accent size-9 shrink-0">
-              <GraduationCap className="size-4" aria-hidden />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-foreground">Ngữ pháp A1–B2</span>
-              <span className="block text-xs text-muted">58 bài giải thích tiếng Việt</span>
-            </span>
-            <ArrowRight className="size-4 shrink-0 text-muted" aria-hidden />
-          </Link>
-          <Link href="/lai-xe" className="surface card-link flex items-center gap-3 p-3.5">
-            <span className="icon-bubble tint-gold size-9 shrink-0">
-              <Car className="size-4" aria-hidden />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-foreground">Lý thuyết lái xe Đức</span>
-              <span className="block text-xs text-muted">1.700+ câu &amp; thi thử 30 câu</span>
-            </span>
-            <ArrowRight className="size-4 shrink-0 text-muted" aria-hidden />
-          </Link>
-          <Link href="/leben-in-deutschland" className="surface card-link flex items-center gap-3 p-3.5">
-            <span className="icon-bubble tint-coral size-9 shrink-0">
-              <Landmark className="size-4" aria-hidden />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-foreground">Leben in Deutschland</span>
-              <span className="block text-xs text-muted">460 câu BAMF &amp; thi thử</span>
-            </span>
-            <ArrowRight className="size-4 shrink-0 text-muted" aria-hidden />
-          </Link>
-        </div>
-      </section>
+      <InfoList
+        id="cn-about-title"
+        title="Về cẩm nang này"
+        items={[
+          {
+            q: "Nội dung lấy từ đâu?",
+            a: (
+              <>
+                Từ văn bản luật công khai trên{" "}
+                <a href="https://www.gesetze-im-internet.de" target="_blank" rel="noopener noreferrer" className="font-semibold text-accent-text underline-offset-4 hover:underline">
+                  gesetze-im-internet.de
+                </a>{" "}
+                và tài liệu của BAMF, Bundesagentur für Arbeit, Deutsche Rentenversicherung, Make it in Germany. Cuối mỗi bài có nguyên văn điều luật để bạn đối chiếu.
+              </>
+            ),
+          },
+        ]}
+      />
+      <p className="max-w-[70ch] text-sm leading-relaxed text-muted">
+        Thông tin chung, không thay thế tư vấn pháp lý cho từng hồ sơ. Thủ tục có thể khác nhau theo bang hoặc thành phố.
+      </p>
     </main>
   );
 }

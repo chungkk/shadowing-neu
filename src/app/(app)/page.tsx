@@ -21,12 +21,6 @@ export const metadata: Metadata = withFileOgImage(pageMeta({
   path: "/",
 }));
 
-const STATS = [
-  { value: "58", label: "bài ngữ pháp A1–B2" },
-  { value: "1.700+", label: "câu lý thuyết lái xe" },
-  { value: "310", label: "câu Leben in DE" },
-];
-
 /** Hình minh hoạ của từng mục: chính nội dung học thu nhỏ, vẽ bằng HTML/SVG nên nét ở mọi cỡ và đổi theo sáng / tối */
 const chip = "rounded-xl border border-line bg-card px-3 py-1.5 font-display font-bold tracking-[-0.02em]";
 
@@ -98,10 +92,10 @@ function GuideArt() {
 }
 
 const SECTIONS: { href: string; art: ReactNode; tint: string; title: string; sub: string }[] = [
-  { href: "/tieng-duc", art: <GermanArt />, tint: "bg-accent-soft", title: "Học tiếng Đức", sub: "Nghe, nói theo và chép chính tả qua video thật. Có ngữ pháp A1–B2 và từ vựng Goethe." },
-  { href: "/lai-xe", art: <DrivingArt />, tint: "bg-gold-soft", title: "Thi bằng lái xe", sub: "Hơn 1.700 câu lý thuyết cho 13 hạng bằng, dịch tiếng Việt, thi thử 30 câu." },
-  { href: "/leben-in-deutschland", art: <LidArt />, tint: "bg-coral-soft", title: "Leben in Deutschland", sub: "300 câu chung và 10 câu của bang (BAMF), thi thử 33 câu." },
-  { href: "/cam-nang", art: <GuideArt />, tint: "bg-grape-soft", title: "Cẩm nang tại Đức", sub: "Anmeldung, đổi bằng lái, định cư, nhập quốc tịch, có dẫn luật gốc." },
+  { href: "/tieng-duc", art: <GermanArt />, tint: "bg-accent-soft", title: "Học tiếng Đức", sub: "Video, ngữ pháp A1–B2 và từ vựng." },
+  { href: "/lai-xe", art: <DrivingArt />, tint: "bg-gold-soft", title: "Thi bằng lái xe", sub: "Hơn 1.700 câu, 13 hạng bằng." },
+  { href: "/leben-in-deutschland", art: <LidArt />, tint: "bg-coral-soft", title: "Leben in Deutschland", sub: "300 câu chung và 10 câu của bang." },
+  { href: "/cam-nang", art: <GuideArt />, tint: "bg-grape-soft", title: "Cẩm nang tại Đức", sub: "Thủ tục, cư trú, việc làm, nhà ở." },
 ];
 
 const INSTALL_STEPS: { title: string; text: string }[] = [
@@ -151,25 +145,16 @@ export default function Home() {
         <div className="relative z-10 flex flex-col gap-9 px-6 py-9 sm:px-12 sm:py-12 lg:max-w-[64%] lg:gap-12 lg:py-14">
           <div className="flex flex-col items-start gap-5">
             <h1 className="noel-headline display">
-              Sống ở Đức,
-              <br />
-              <span className="text-accent-text">học bằng tiếng Việt.</span>
+              Học tiếng Đức <br />
+              <span className="text-accent-text">bằng tiếng Việt.</span>
             </h1>
             <p className="max-w-[46ch] text-base leading-relaxed text-muted sm:text-lg">
-              Học tiếng Đức, ôn bằng lái và Leben in Deutschland. Câu nào cũng có tiếng Việt, miễn phí.
+              Học qua video thật, ôn bằng lái và Leben in Deutschland. Miễn phí.
             </p>
             <Link href="/tieng-duc" className={buttonVariants({ variant: "primary", size: "lg", className: "mt-1" })}>
               Bắt đầu học <ArrowRight className="size-4" />
             </Link>
           </div>
-          <dl className="grid grid-cols-3 divide-x divide-line">
-            {STATS.map((s) => (
-              <div key={s.label} className="flex flex-col-reverse justify-end gap-1 px-3 first:pl-0 last:pr-0 sm:px-6">
-                <dt className="text-xs leading-snug text-muted sm:text-sm">{s.label}</dt>
-                <dd className="font-display text-2xl leading-none font-extrabold tracking-[-0.04em] text-foreground sm:text-[2.1rem]">{s.value}</dd>
-              </div>
-            ))}
-          </dl>
         </div>
         <div className="home-hero-art" aria-hidden>
           <span className="home-hero-disc" />
@@ -216,7 +201,7 @@ export default function Home() {
             <div className="flex flex-col gap-2">
               <h3 className="section-title">App HalloVN cho iPhone</h3>
               <p className="text-[0.9375rem] leading-relaxed text-muted">
-                Tiếng Đức, Lái xe và Leben in Deutschland trong một app. Đăng nhập cùng tài khoản để giữ tiến độ với web.
+                Học tiếng Đức, lái xe và Leben in Deutschland trong một app.
               </p>
             </div>
             <a
@@ -234,7 +219,7 @@ export default function Home() {
             <div className="flex flex-col gap-2">
               <h3 className="section-title">Xem YouTube có thuyết minh tiếng Việt</h3>
               <p className="text-[0.9375rem] leading-relaxed text-muted">
-                Tiện ích Chrome đọc thuyết minh và hiện phụ đề song ngữ ngay trên YouTube. Dùng điện thoại thì{" "}
+                Tiện ích Chrome cho máy tính. Trên điện thoại thì{" "}
                 <Link href="/thuyet-minh" className="font-semibold text-accent-text underline-offset-4 hover:underline">
                   dán link tại đây
                 </Link>
@@ -251,7 +236,7 @@ export default function Home() {
             </a>
             <details className="group w-full">
               <summary className="flex min-h-10 w-fit cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-muted hover:text-foreground [&::-webkit-details-marker]:hidden">
-                Cách cài, 4 bước
+                Cách cài
                 <ChevronDown className="size-4 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
               </summary>
               <ol className="flex flex-col gap-4 pt-3">
