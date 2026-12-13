@@ -1132,7 +1132,7 @@ export async function chatJson<T>(
   user: unknown,
   valid: (x: unknown) => x is T,
   opts: {
-    prefer?: "groq-gemini" | "large";
+    prefer?: "groq" | "groq-gemini" | "large";
     timeoutMs?: number;
     providersList?: Provider[];
     signal?: AbortSignal;

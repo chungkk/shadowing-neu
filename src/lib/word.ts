@@ -5,8 +5,8 @@ import { chatJson } from "./translate";
 
 /**
  * Nghĩa từ điển của 1 từ tiếng Đức (tiếng Việt / Anh / Đức đơn giản — theo giao diện app); câu chỉ dùng để chọn đúng nghĩa khi từ có nhiều nghĩa.
- * Chỉ dùng Groq và Gemini, luân phiên đều: Groq 120b ↔ Gemini Flash-Lite, Groq 20b dự phòng. Chờ mỗi model tối đa 4s (chi tiết 12s).
- * Kết quả lưu trong kho bản dịch (bảng translations, khoá "wordm2:<lang>:…") → mỗi từ trong mỗi câu chỉ hỏi AI 1 lần.
+ * Chỉ dùng Groq: 120b luân phiên đều các key, 20b dự phòng. Chờ mỗi lượt tối đa 4s (chi tiết 12s).
+ * Kết quả lưu trong kho bản dịch (bảng translations, khoá "wordm3:<lang>:…") → mỗi từ trong mỗi câu chỉ hỏi AI 1 lần.
  */
 
 export type WordLang = "vi" | "en" | "de";
@@ -48,11 +48,12 @@ const isMeaning = (x: unknown): x is { meaning: string } => {
 export async function translateWord(rawWord: string, sentence: string, lang: WordLang): Promise<WordInfo> {
   const word = bareWord(rawWord);
   // v2: nghĩa của chính từ đó (câu chỉ để chọn nghĩa), trước đây hay dịch theo cả câu → hỏi lại AI
-  const key = `wordm2:${lang}:` + createHash("sha1").update(`${word.toLowerCase()}|${sentence.trim()}`).digest("hex");
+  // v3: chỉ dùng Groq (Gemini Flash-Lite từng ghi "wittern" → "ánh hơi")
+  const key = `wordm3:${lang}:` + createHash("sha1").update(`${word.toLowerCase()}|${sentence.trim()}`).digest("hex");
   const cached = getTranslations([key]).get(key);
   if (cached) return { word, meaning: cached };
 
-  const { meaning, provider } = await chatJson(prompt(lang), { word, sentence }, isMeaning, { prefer: "groq-gemini", timeoutMs: 4_000 });
+  const { meaning, provider } = await chatJson(prompt(lang), { word, sentence }, isMeaning, { prefer: "groq", timeoutMs: 4_000 });
   const m = meaning.trim();
   saveTranslations([{ key, text: `${word} | ${sentence}`, translation: m, provider }]);
   return { word, meaning: m };
@@ -132,7 +133,7 @@ export async function wordDetail(rawWord: string, sentence: string, lang: WordLa
       }
     } catch {}
   }
-  const { provider, ...r } = await chatJson(detailPrompt(lang), { word, sentence }, isDetail, { prefer: "groq-gemini", timeoutMs: 12_000 });
+  const { provider, ...r } = await chatJson(detailPrompt(lang), { word, sentence }, isDetail, { prefer: "groq", timeoutMs: 12_000 });
   const d: WordDetail = {
     lemma: r.lemma.trim(),
     ipa: txt((r as Record<string, unknown>).ipa).slice(0, 120),

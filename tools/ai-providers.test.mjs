@@ -78,6 +78,19 @@ test("nextTranslateProviders alternates 50/50 per tier and keeps OpenAI last", (
   assert.equal(c2[0].url, GEMINI_CHAT_URL);
 });
 
+test("nextChatJsonProviders prefer=groq uses only Groq and rotates keys evenly", () => {
+  resetProviderStateForTests();
+  const env = { GROQ_API_KEYS: "gsk_a,gsk_b,gsk_c", GEMINI_API_KEY: "AIza_test", OPENAI_API_KEY: "sk-test" };
+  const first = [];
+  for (let i = 0; i < 6; i++) {
+    const list = nextChatJsonProviders("groq", env);
+    assert.ok(list.every((p) => p.vendor === "groq"));
+    assert.deepEqual(list.map((p) => p.model), [...Array(3).fill(DEFAULT_GROQ_LARGE_MODEL), ...Array(3).fill(DEFAULT_GROQ_SMALL_MODEL)]);
+    first.push(list[0].key);
+  }
+  assert.deepEqual(first, ["gsk_a", "gsk_b", "gsk_c", "gsk_a", "gsk_b", "gsk_c"]);
+});
+
 test("nextChatJsonProviders respects prefer=groq-gemini and prefer=large with 50/50 Groq/Gemini", () => {
   resetProviderStateForTests();
   const cfEnv = { ...FULL_ENV, CLOUDFLARE_ACCOUNT_ID: "acc", CLOUDFLARE_AI_TOKEN: "tok" };
