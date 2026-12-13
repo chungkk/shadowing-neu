@@ -8,9 +8,9 @@
 
   .display {
     @apply font-display font-extrabold;
-    font-size: clamp(1.95rem, 1.35rem + 2.3vw, 3rem);
-    line-height: 1.16;
-    letter-spacing: -0.03em;
+    font-size: clamp(2rem, 1.2rem + 3vw, 3.5rem);
+    line-height: 1.14;
+    letter-spacing: -0.04em;
   }
 
   .lead {
@@ -23,7 +23,7 @@
 
   /* Khung trang chuẩn */
   .page {
-    @apply mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 md:px-6 md:py-8;
+    @apply mx-auto flex w-full max-w-6xl flex-col gap-7 px-4 py-7 md:px-6 md:py-10;
   }
 
   .page-narrow {
@@ -31,14 +31,19 @@
   }
 
   .page-title {
-    @apply font-display font-bold;
-    font-size: clamp(1.4rem, 1.2rem + 0.8vw, 1.85rem);
-    line-height: 1.24;
-    letter-spacing: -0.025em;
+    @apply font-display font-extrabold;
+    font-size: clamp(1.75rem, 1.3rem + 1.9vw, 2.75rem);
+    line-height: 1.16;
+    letter-spacing: -0.035em;
+  }
+
+  /* Trang con: nhỏ hơn một bậc */
+  .page-title-sm {
+    font-size: clamp(1.6rem, 1.3rem + 1.2vw, 2.2rem);
   }
 
   .section-title {
-    @apply font-display text-lg leading-snug font-bold sm:text-[1.25rem];
-    letter-spacing: -0.015em;
+    @apply font-display text-xl leading-snug font-bold sm:text-2xl;
+    letter-spacing: -0.025em;
   }
 }

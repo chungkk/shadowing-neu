@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ArrowRight, Mic } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import { ButtonLink } from "@/components/ui/Button";
 
@@ -15,7 +15,6 @@ export default function SprechenPage() {
     <main className="page page-narrow" data-sec="de">
       <PageHeader
         sec="de"
-        icon={Mic}
         compact
         title="Sprechen"
         meta={<span className="badge badge-gold">Sắp ra mắt</span>}

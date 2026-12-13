@@ -1,23 +1,17 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { withFileOgImage } from "@/lib/company/productSeo";
-import { ArrowRight, ChevronDown, Compass, MonitorPlay, Pin, Puzzle, Smartphone } from "lucide-react";
-import {
-  ChristmasCarIcon as Car,
-  ChristmasDeutschIcon as Languages,
-  ChristmasLidIcon as Landmark,
-} from "@/components/FestiveIcons";
-import type { ComponentType } from "react";
+import { ArrowRight, ArrowUpRight, Check, ChevronDown } from "lucide-react";
+import type { ReactNode } from "react";
 import Mascot from "@/components/Mascot";
 import { NoelHeroBeams } from "@/components/NoelAtmosphere";
 import { pageMeta } from "@/lib/page-meta";
 import { faqLd, JsonLd } from "@/lib/laixe/seo";
-import { SEASONAL_THEME } from "@/lib/theme";
 import { APP_STORE_URL, CHROME_EXTENSION_URL } from "@/lib/site";
-import { ButtonLink, buttonVariants } from "@/components/ui/Button";
+import { buttonVariants } from "@/components/ui/Button";
 
 // Trang chủ TĨNH: không đọc DB / cookie → dựng sẵn lúc build.
-// Gọn 3 phần: giới thiệu ngắn → tải app → tiện ích thuyết minh YouTube (kèm hướng dẫn cài).
+// 4 phần: khối giới thiệu → chọn nội dung học → công cụ (app, tiện ích YouTube) → câu hỏi thường gặp.
 
 // Ảnh OG: opengraph-image.tsx cùng thư mục (bỏ ảnh mặc định của helper để ảnh file được dùng)
 export const metadata: Metadata = withFileOgImage(pageMeta({
@@ -27,36 +21,94 @@ export const metadata: Metadata = withFileOgImage(pageMeta({
   path: "/",
 }));
 
-type Icon = ComponentType<{ className?: string; strokeWidth?: number }>;
-
-const SECTIONS: { href: string; icon: Icon; title: string; sub: string }[] = [
-  { href: "/tieng-duc", icon: Languages, title: "Học tiếng Đức", sub: "Video bản xứ có phụ đề, shadowing, chép chính tả, ngữ pháp A1–B2 và từ vựng Goethe." },
-  { href: "/lai-xe", icon: Car, title: "Thi bằng lái xe Đức", sub: "Hơn 1.700 câu lý thuyết cho 13 hạng bằng, dịch tiếng Việt, thi thử 30 câu." },
-  { href: "/leben-in-deutschland", icon: Landmark, title: "Leben in Deutschland", sub: "300 câu chung + 10 câu theo bang (BAMF), thi thử 33 câu." },
-  { href: "/cam-nang", icon: Compass, title: "Cẩm nang tại Đức", sub: "Anmeldung, đổi bằng lái, định cư, nhập quốc tịch — dẫn luật gốc." },
+const STATS = [
+  { value: "58", label: "bài ngữ pháp A1–B2" },
+  { value: "1.700+", label: "câu lý thuyết lái xe" },
+  { value: "310", label: "câu Leben in DE" },
 ];
 
-const INSTALL_STEPS: { icon: Icon; title: string; text: string }[] = [
-  {
-    icon: Puzzle,
-    title: "Mở Chrome Web Store",
-    text: "Bấm nút “Cài tiện ích Chrome” ở trên (dùng được trên Chrome, Edge, Brave, Cốc Cốc trên máy tính).",
-  },
-  {
-    icon: ArrowRight,
-    title: "Bấm “Thêm vào Chrome”",
-    text: "Chọn “Thêm tiện ích” trong hộp thoại xác nhận. Chỉ mất vài giây.",
-  },
-  {
-    icon: Pin,
-    title: "Ghim biểu tượng HalloVN",
-    text: "Bấm hình mảnh ghép 🧩 trên thanh công cụ → bấm ghim cạnh HalloVN để luôn thấy và chỉnh giọng đọc, tốc độ.",
-  },
-  {
-    icon: MonitorPlay,
-    title: "Mở YouTube, bấm nút VI",
-    text: "Mở video bất kỳ → bấm nút VI trên thanh điều khiển (cạnh nút CC) để nghe thuyết minh tiếng Việt.",
-  },
+/** Hình minh hoạ của từng mục: chính nội dung học thu nhỏ, vẽ bằng HTML/SVG nên nét ở mọi cỡ và đổi theo sáng / tối */
+const chip = "rounded-xl border border-line bg-card px-3 py-1.5 font-display font-bold tracking-[-0.02em]";
+
+function GermanArt() {
+  return (
+    <div className="flex flex-col items-center gap-2.5">
+      <span className={`${chip} -rotate-3 text-lg`}>
+        <span className="text-accent-text">der</span> Apfel
+      </span>
+      <span className={`${chip} translate-x-5 rotate-2 text-lg`}>
+        <span className="text-coral-text">die</span> Sonne
+      </span>
+      <span className={`${chip} -translate-x-3 -rotate-1 text-lg`}>
+        <span className="text-grape-text">das</span> Buch
+      </span>
+    </div>
+  );
+}
+
+/** Ba biển báo thật của Đức: nhường đường (205), đường ưu tiên (306), giới hạn 30 (274) */
+function DrivingArt() {
+  return (
+    <svg viewBox="0 0 244 120" className="h-auto w-[82%] max-w-60">
+      <path d="M12 26h68L46 86z" fill="#fff" stroke="#c81e1e" strokeWidth="9" strokeLinejoin="round" />
+      <rect x="96" y="34" width="52" height="52" rx="5" transform="rotate(45 122 60)" fill="#fff" stroke="#10291d" strokeWidth="2" />
+      <rect x="106" y="44" width="32" height="32" rx="2" transform="rotate(45 122 60)" fill="#facc15" />
+      <circle cx="206" cy="60" r="29" fill="#fff" stroke="#c81e1e" strokeWidth="8" />
+      <text x="206" y="69" textAnchor="middle" fontSize="25" fontWeight="800" fill="#10291d">
+        30
+      </text>
+    </svg>
+  );
+}
+
+function LidArt() {
+  return (
+    <div className="flex w-[78%] max-w-52 flex-col gap-2 text-sm font-semibold">
+      {["Bonn", "Berlin", "München"].map((city) => {
+        const right = city === "Berlin";
+        return (
+          <span
+            key={city}
+            className={`flex items-center justify-between rounded-xl border px-3 py-2 ${right ? "border-accent bg-card text-accent-text" : "border-line bg-card text-muted"}`}
+          >
+            {city}
+            {right && <Check className="size-4" strokeWidth={3} />}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+function GuideArt() {
+  return (
+    <ul className="flex w-[78%] max-w-52 flex-col gap-2.5 rounded-xl border border-line bg-card p-4 text-sm font-semibold">
+      {["Anmeldung", "Steuer-ID", "Krankenkasse"].map((step, i) => (
+        <li key={step} className="flex items-center gap-2.5">
+          <span
+            className={`inline-flex size-5 items-center justify-center rounded-md ${i < 2 ? "bg-accent-dark text-white" : "border border-border"}`}
+          >
+            {i < 2 && <Check className="size-3.5" strokeWidth={3} />}
+          </span>
+          {step}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const SECTIONS: { href: string; art: ReactNode; tint: string; title: string; sub: string }[] = [
+  { href: "/tieng-duc", art: <GermanArt />, tint: "bg-accent-soft", title: "Học tiếng Đức", sub: "Nghe, nói theo và chép chính tả qua video thật. Có ngữ pháp A1–B2 và từ vựng Goethe." },
+  { href: "/lai-xe", art: <DrivingArt />, tint: "bg-gold-soft", title: "Thi bằng lái xe", sub: "Hơn 1.700 câu lý thuyết cho 13 hạng bằng, dịch tiếng Việt, thi thử 30 câu." },
+  { href: "/leben-in-deutschland", art: <LidArt />, tint: "bg-coral-soft", title: "Leben in Deutschland", sub: "300 câu chung và 10 câu của bang (BAMF), thi thử 33 câu." },
+  { href: "/cam-nang", art: <GuideArt />, tint: "bg-grape-soft", title: "Cẩm nang tại Đức", sub: "Anmeldung, đổi bằng lái, định cư, nhập quốc tịch, có dẫn luật gốc." },
+];
+
+const INSTALL_STEPS: { title: string; text: string }[] = [
+  { title: "Mở Chrome Web Store", text: "Bấm “Cài tiện ích” ở trên. Dùng được trên Chrome, Edge, Brave, Cốc Cốc trên máy tính." },
+  { title: "Bấm “Thêm vào Chrome”", text: "Chọn “Thêm tiện ích” trong hộp thoại xác nhận." },
+  { title: "Ghim biểu tượng HalloVN", text: "Bấm hình mảnh ghép trên thanh công cụ rồi bấm ghim cạnh HalloVN để chỉnh giọng đọc, tốc độ." },
+  { title: "Mở YouTube, bấm nút VI", text: "Nút VI nằm trên thanh điều khiển video, cạnh nút CC." },
 ];
 
 const HOME_FAQ = [
@@ -90,169 +142,151 @@ function AppleLogo({ className }: { className?: string }) {
 
 export default function Home() {
   return (
-    <main className="flex flex-col">
+    <main className={`${wrap} flex flex-col gap-14 pt-3 sm:gap-20 sm:pt-5`}>
       <JsonLd data={faqLd(HOME_FAQ)} />
-      {/* ── 1. Giới thiệu ngắn ── */}
-      <section className="noel-hero relative overflow-hidden border-b border-line bg-sidebar">
+
+      {/* ── 1. Khối giới thiệu ── */}
+      <section className="home-hero noel-hero on-band relative isolate overflow-hidden">
         <NoelHeroBeams />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-[0.035] [background-image:radial-gradient(var(--foreground)_1px,transparent_1px)] [background-size:22px_22px]"
-        />
-        <div className={`${wrap} relative z-10 flex flex-col gap-8 py-10 sm:py-14 lg:py-16`}>
+        <div className="relative z-10 flex flex-col gap-9 px-6 py-9 sm:px-12 sm:py-12 lg:max-w-[64%] lg:gap-12 lg:py-14">
           <div className="flex flex-col items-start gap-5">
-            <span className="inline-flex items-center gap-2 rounded-full border border-line bg-card px-3 py-1 text-xs font-semibold text-foreground shadow-[var(--shadow-xs)]">
-              <span className="size-2 rounded-full bg-accent" aria-hidden />
-              {SEASONAL_THEME === "noel"
-                ? "Giáng Sinh an lành · Dành cho người Việt tại Đức · Miễn phí"
-                : "Dành cho người Việt tại Đức · Miễn phí"}
-            </span>
-
-            <h1 className="noel-headline display max-w-[22ch]">
-              Học tiếng Đức, thi bằng lái &amp; Leben in Deutschland{" "}
-              <span className="text-accent-text">bằng tiếng Việt.</span>
+            <h1 className="noel-headline display">
+              Sống ở Đức,
+              <br />
+              <span className="text-accent-text">học bằng tiếng Việt.</span>
             </h1>
-
-            <p className="lead max-w-[56ch]">
-              HalloVN giúp người Việt tại Đức học tiếng, ôn thi và làm thủ tục dễ hơn — mọi câu đều có tiếng Việt. Dùng
-              trên web, app iPhone, và xem YouTube có thuyết minh tiếng Việt.
+            <p className="max-w-[46ch] text-base leading-relaxed text-muted sm:text-lg">
+              Học tiếng Đức, ôn bằng lái và Leben in Deutschland. Câu nào cũng có tiếng Việt, miễn phí.
             </p>
-
-            <p className="font-display text-lg font-bold tracking-[-0.01em] text-foreground sm:text-xl">
-              Tôi dùng miễn phí, <span className="text-accent-text">bạn cũng thế.</span>
-            </p>
-
-            <div className="flex w-full flex-col gap-2.5 pt-1 sm:w-auto sm:flex-row">
-              <a href="#tai-app" className={buttonVariants({ variant: "primary", size: "lg" })}>
-                <Smartphone className="size-4" /> Tải app
-              </a>
-              <a href="#thuyet-minh" className={buttonVariants({ size: "lg", className: "border-foreground/25" })}>
-                <Puzzle className="size-4" /> Thuyết minh YouTube
-              </a>
-            </div>
+            <Link href="/tieng-duc" className={buttonVariants({ variant: "primary", size: "lg", className: "mt-1" })}>
+              Bắt đầu học <ArrowRight className="size-4" />
+            </Link>
           </div>
-
-          <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Các mục trên HalloVN">
-            {SECTIONS.map((s) => (
-              <li key={s.href} className="flex">
-                <Link href={s.href} className="group card card-link flex w-full flex-col gap-1.5 p-4">
-                  <h2 className="inline-flex items-center gap-2 text-sm font-bold text-foreground">
-                    <span className="icon-bubble tint-accent size-7 rounded-md">
-                      <s.icon className="size-4" />
-                    </span>
-                    {s.title}
-                  </h2>
-                  <span className="text-xs leading-relaxed text-muted">{s.sub}</span>
-                </Link>
-              </li>
+          <dl className="grid grid-cols-3 divide-x divide-line">
+            {STATS.map((s) => (
+              <div key={s.label} className="flex flex-col-reverse justify-end gap-1 px-3 first:pl-0 last:pr-0 sm:px-6">
+                <dt className="text-xs leading-snug text-muted sm:text-sm">{s.label}</dt>
+                <dd className="font-display text-2xl leading-none font-extrabold tracking-[-0.04em] text-foreground sm:text-[2.1rem]">{s.value}</dd>
+              </div>
             ))}
-          </ul>
+          </dl>
+        </div>
+        <div className="home-hero-art" aria-hidden>
+          <span className="home-hero-disc" />
+          <Mascot className="home-hero-mascot" />
+          <span className="home-hero-word" data-n="1">Hallo!</span>
+          <span className="home-hero-word" data-n="2">Xin chào!</span>
+          <span className="home-hero-word" data-n="3">der Apfel</span>
         </div>
       </section>
 
-      {/* ── 2. Tải app ── */}
-      <section id="tai-app" aria-labelledby="sec-app" className={`${wrap} scroll-mt-20 pt-12 sm:pt-14`}>
-        <div className="card flex flex-col items-start gap-5 p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
-          <div className="flex items-start gap-4">
-            <span className="inline-flex size-14 shrink-0 items-center justify-center rounded-2xl border border-line bg-card-2 p-1.5">
-              <Mascot className="size-11" />
-            </span>
-            <div className="flex max-w-[52ch] flex-col gap-1.5">
-              <h2 id="sec-app" className="font-display text-xl font-bold tracking-[-0.02em] sm:text-2xl">
-                Tải app HalloVN
-              </h2>
-              <p className="text-sm leading-relaxed text-muted">
-                Một app gồm Tiếng Đức, Lái xe và Leben in Deutschland. Đăng nhập cùng tài khoản để đồng bộ tiến độ với web.
+      {/* ── 2. Chọn nội dung học ── */}
+      <section aria-labelledby="sec-learn" className="flex flex-col gap-6">
+        <h2 id="sec-learn" className="home-title">
+          Chọn nội dung học
+        </h2>
+        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {SECTIONS.map((s) => (
+            <li key={s.href} className="flex">
+              <Link href={s.href} className="group card card-link flex w-full flex-col p-2.5">
+                <span className={`flex h-44 items-center justify-center overflow-hidden rounded-xl text-foreground ${s.tint}`} aria-hidden>
+                  {s.art}
+                </span>
+                <span className="flex flex-1 flex-col gap-1.5 px-2.5 pt-4 pb-2">
+                  <h3 className="font-display text-lg leading-snug font-bold tracking-[-0.025em]">{s.title}</h3>
+                  <span className="text-sm leading-relaxed text-muted">{s.sub}</span>
+                  <ArrowRight
+                    className="mt-auto ml-auto size-5 text-accent-text transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none"
+                    aria-hidden
+                  />
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* ── 3. Công cụ: app iPhone + tiện ích thuyết minh YouTube ── */}
+      <section aria-labelledby="sec-tools" className="flex flex-col gap-6">
+        <h2 id="sec-tools" className="home-title">
+          Công cụ
+        </h2>
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <div id="tai-app" className="card flex scroll-mt-20 flex-col items-start gap-5 p-6 sm:p-8 lg:self-stretch">
+            <div className="flex flex-col gap-2">
+              <h3 className="section-title">App HalloVN cho iPhone</h3>
+              <p className="text-[0.9375rem] leading-relaxed text-muted">
+                Tiếng Đức, Lái xe và Leben in Deutschland trong một app. Đăng nhập cùng tài khoản để giữ tiến độ với web.
               </p>
             </div>
+            <a
+              href={APP_STORE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Tải ứng dụng HalloVN trên Apple App Store"
+              className={buttonVariants({ variant: "ink", size: "lg", className: "mt-auto" })}
+            >
+              <AppleLogo className="size-5 shrink-0 fill-current" /> Tải trên App Store
+            </a>
           </div>
-          <a
-            href={APP_STORE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Tải ứng dụng HalloVN trên Apple App Store"
-            className="inline-flex min-h-12 shrink-0 items-center gap-3 rounded-xl bg-foreground px-4 py-2 text-background transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-sm:w-full max-sm:justify-center"
-          >
-            <AppleLogo className="size-6 shrink-0 fill-current" />
-            <span className="flex flex-col leading-tight">
-              <span className="text-[10px] font-medium tracking-wide opacity-75">Tải về trên</span>
-              <span className="font-display text-base font-bold tracking-[-0.01em]">App Store</span>
-            </span>
-          </a>
-        </div>
-      </section>
 
-      {/* ── 3. Tiện ích thuyết minh YouTube + hướng dẫn cài ── */}
-      <section id="thuyet-minh" aria-labelledby="sec-ext" className={`${wrap} scroll-mt-20 py-6`}>
-        <div className="card flex flex-col gap-6 p-6 sm:p-8">
-          <div className="flex flex-col items-start gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div className="flex max-w-[60ch] flex-col gap-1.5">
-              <span className="badge badge-accent self-start">
-                <Puzzle className="size-3.5" aria-hidden /> Tiện ích Chrome · Miễn phí
-              </span>
-              <h2 id="sec-ext" className="mt-1 font-display text-xl font-bold tracking-[-0.02em] sm:text-2xl">
-                Xem YouTube có thuyết minh tiếng Việt
-              </h2>
-              <p className="text-sm leading-relaxed text-muted">
-                Cài tiện ích HalloVN để nghe thuyết minh và xem phụ đề song ngữ ngay trên YouTube — không cần rời trang,
-                xem được cả toàn màn hình.
+          <div id="thuyet-minh" className="card flex scroll-mt-20 flex-col items-start gap-5 p-6 sm:p-8">
+            <div className="flex flex-col gap-2">
+              <h3 className="section-title">Xem YouTube có thuyết minh tiếng Việt</h3>
+              <p className="text-[0.9375rem] leading-relaxed text-muted">
+                Tiện ích Chrome đọc thuyết minh và hiện phụ đề song ngữ ngay trên YouTube. Dùng điện thoại thì{" "}
+                <Link href="/thuyet-minh" className="font-semibold text-accent-text underline-offset-4 hover:underline">
+                  dán link tại đây
+                </Link>
+                .
               </p>
             </div>
             <a
               href={CHROME_EXTENSION_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className={buttonVariants({ variant: "primary", size: "lg", className: "max-sm:w-full" })}
+              className={buttonVariants({ variant: "primary", size: "lg" })}
             >
-              <Puzzle className="size-4" aria-hidden /> Cài tiện ích Chrome
+              Cài tiện ích <ArrowUpRight className="size-4" aria-hidden />
             </a>
+            <details className="group w-full">
+              <summary className="flex min-h-10 w-fit cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-muted hover:text-foreground [&::-webkit-details-marker]:hidden">
+                Cách cài, 4 bước
+                <ChevronDown className="size-4 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
+              </summary>
+              <ol className="flex flex-col gap-4 pt-3">
+                {INSTALL_STEPS.map((s, i) => (
+                  <li key={s.title} className="flex gap-3">
+                    <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-accent-soft text-xs font-bold text-accent-text tabular-nums">
+                      {i + 1}
+                    </span>
+                    <span className="flex flex-col gap-0.5 text-sm leading-relaxed">
+                      <b className="font-bold">{s.title}</b>
+                      <span className="text-muted">{s.text}</span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </details>
           </div>
-
-          <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {INSTALL_STEPS.map((s, i) => (
-              <li key={s.title} className="surface flex flex-col gap-2 p-4">
-                <span className="flex items-center gap-2">
-                  <span className="inline-flex size-6 items-center justify-center rounded-full bg-accent-dark font-mono text-xs font-bold text-[var(--on-accent)] tabular-nums">
-                    {i + 1}
-                  </span>
-                  <s.icon className="size-4 text-muted" aria-hidden />
-                </span>
-                <h3 className="text-sm font-bold text-foreground">{s.title}</h3>
-                <p className="text-xs leading-relaxed text-muted">{s.text}</p>
-              </li>
-            ))}
-          </ol>
-
-          <p className="text-xs leading-relaxed text-muted">
-            Đang dùng điện thoại hoặc không cài được tiện ích?{" "}
-            <Link href="/thuyet-minh" className="font-semibold text-accent-text hover:underline">
-              Dán link YouTube trên trang Thuyết minh
-            </Link>{" "}
-            để xem ngay trên HalloVN.
-          </p>
         </div>
       </section>
 
-      {/* ── Câu hỏi thường gặp (kèm FAQ JSON-LD ở đầu trang) ── */}
-      <section aria-labelledby="sec-faq" className={`${wrap} pb-2`}>
-        <div className="card p-6 sm:p-7">
-          <h2 id="sec-faq" className="section-title mb-2">
-            Câu hỏi thường gặp
-          </h2>
-          <div className="flex flex-col divide-y divide-line">
-            {HOME_FAQ.map((f) => (
-              <details key={f.q} className="faq-item group py-1">
-                <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-4 py-2 text-sm font-semibold text-foreground sm:text-[0.9375rem]">
-                  <span>{f.q}</span>
-                  <ChevronDown className="size-4 shrink-0 text-muted transition-transform duration-200 group-open:rotate-180" aria-hidden />
-                </summary>
-                <p className="max-w-[70ch] pb-3 text-sm leading-relaxed text-muted">{f.a}</p>
-              </details>
-            ))}
-          </div>
-          <ButtonLink href="/tieng-duc" variant="soft" className="mt-4">
-            Học ngay trên web <ArrowRight className="size-4" />
-          </ButtonLink>
+      {/* ── 4. Câu hỏi thường gặp (kèm FAQ JSON-LD ở đầu trang) ── */}
+      <section aria-labelledby="sec-faq" className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-10">
+        <h2 id="sec-faq" className="home-title">
+          Câu hỏi thường gặp
+        </h2>
+        <div className="flex flex-col divide-y divide-line">
+          {HOME_FAQ.map((f) => (
+            <details key={f.q} className="faq-item group py-1.5">
+              <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-4 py-2 text-base font-semibold text-foreground">
+                <span>{f.q}</span>
+                <ChevronDown className="size-4 shrink-0 text-muted transition-transform duration-200 group-open:rotate-180" aria-hidden />
+              </summary>
+              <p className="max-w-[70ch] pb-4 text-[0.9375rem] leading-relaxed text-muted">{f.a}</p>
+            </details>
+          ))}
         </div>
       </section>
     </main>

@@ -50,35 +50,30 @@
     @apply flex items-start gap-2.5 px-3.5 py-3 text-sm leading-relaxed;
     border-radius: var(--radius);
     border: 1px solid var(--line);
-    border-left: 3px solid var(--line-strong);
     background-color: var(--card-2);
   }
 
   .alert-ok {
     color: var(--ok-text);
     border-color: color-mix(in srgb, var(--ok) 25%, var(--line));
-    border-left-color: var(--ok);
     background-color: var(--ok-soft);
   }
 
   .alert-warn {
     color: var(--amber);
     border-color: color-mix(in srgb, var(--gold) 35%, var(--line));
-    border-left-color: var(--gold);
     background-color: var(--gold-soft);
   }
 
   .alert-err {
     color: var(--red-400);
     border-color: color-mix(in srgb, var(--red) 28%, var(--line));
-    border-left-color: var(--red);
     background-color: var(--red-soft);
   }
 
   .alert-info {
     color: var(--foreground);
     border-color: var(--border);
-    border-left-color: var(--foreground);
     background-color: var(--card-2);
   }
 }

@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import { ArrowRight, Keyboard, LogIn } from "lucide-react";
-import { ChristmasTrophyIcon as Trophy } from "@/components/FestiveIcons";
 import PageHeader from "@/components/PageHeader";
 import type { Metadata } from "next";
 import { getCurrentUser } from "@/lib/auth";
@@ -112,7 +111,6 @@ export default function LeaderboardPage() {
     <main className="page page-narrow" data-sec="de">
       <PageHeader
         sec="de"
-        icon={Trophy}
         compact
         title="Bảng xếp hạng"
         sub="Xếp theo tổng Exp. Chép chính tả: đúng 1 từ +1, chuỗi đúng liên tiếp thưởng tới +4/từ, từ bấm xem không được Exp. Ngữ pháp: đạt 80% bài tập được +2 mỗi câu đúng, mỗi bài một lần."

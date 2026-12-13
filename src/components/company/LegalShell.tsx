@@ -82,20 +82,14 @@ export default function LegalShell({ title, intro, content, showUpdated = true, 
     const sticker = showUpdated ? `${l.updated}: ${LEGAL_UPDATED[locale]}` : badge?.[locale];
     // Ẩn mục /refund khỏi menu mặc định của HalloVN (vì HalloVN miễn phí, không bán gói); chỉ hiện khi đang mở trực tiếp /refund
     const visibleNav = nav ?? NAV.filter((item) => item.href !== '/refund' || pathname === '/refund');
-    // Icon trên bìa: icon của trang đang xem trong mục lục (pháp lý / hỗ trợ), không có thì tờ giấy
-    const icon = [...visibleNav, ...NAV].find((item) => item.href === pathname)?.icon ?? (variant === 'cards' ? LifeBuoy : FileText);
 
     return (
         <div data-sec="ink" className="page gap-6 md:gap-8">
-            {/* Đầu trang chữ ký: bìa vở mực + nhãn vở (PageHeader). Trang hỗ trợ có linh vật, văn bản pháp lý thì không */}
             <PageHeader
                 sec="ink"
-                icon={icon}
                 title={<span className="text-balance hyphens-auto [overflow-wrap:anywhere]">{title[locale]}</span>}
                 sub={intro?.[locale]}
-                // Trang hỗ trợ có linh vật ngồi ở góc phải bìa → không đặt chữ ở đó (tránh bị che trên điện thoại)
                 meta={variant !== 'cards' && sticker && <span className="opacity-85">{sticker}</span>}
-                mascot={variant === 'cards'}
             />
 
             <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-8">

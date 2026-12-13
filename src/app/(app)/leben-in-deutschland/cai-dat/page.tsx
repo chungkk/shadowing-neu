@@ -2,7 +2,6 @@ import { Suspense, type ComponentType, type ReactNode } from "react";
 import { Database, MapPin } from "lucide-react";
 import {
   ChristmasBookIcon as BookOpen,
-  ChristmasSettingsIcon as SettingsIcon,
 } from "@/components/FestiveIcons";
 import type { Metadata } from "next";
 import { getCurrentUser } from "@/lib/auth";
@@ -56,7 +55,7 @@ async function Settings() {
 export default function Page() {
   return (
     <main className="page page-narrow" data-sec="lid">
-      <SubHeader sec="lid" back="/leben-in-deutschland" backLabel="Leben in Deutschland" icon={SettingsIcon} title="Cài đặt" sub="Bang đang học, cách đánh dấu câu và dữ liệu tiến độ." />
+      <SubHeader sec="lid" back="/leben-in-deutschland" backLabel="Leben in Deutschland" title="Cài đặt" sub="Bang đang học, cách đánh dấu câu và dữ liệu tiến độ." />
       <Suspense fallback={<ListSkeleton rows={4} />}>
         <Settings />
       </Suspense>

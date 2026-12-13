@@ -192,7 +192,7 @@ export default function Page() {
   return (
     <main className="page" data-sec="laixe">
       <JsonLd data={breadcrumbLd([["Lý thuyết lái xe", "/lai-xe"], ["Học theo chủ đề", "/lai-xe/hoc"]])} />
-      <PageHeader sec="laixe" compact icon={BookOpen} title="Học theo chủ đề" sub="Phần cơ bản (Grundstoff) và phần riêng của hạng, chia theo chủ đề và chương. Đọc lướt đáp án hoặc luyện chấm ngay." />
+      <PageHeader sec="laixe" compact title="Học theo chủ đề" sub="Phần cơ bản (Grundstoff) và phần riêng của hạng, chia theo chủ đề và chương. Đọc lướt đáp án hoặc luyện chấm ngay." />
       <Suspense fallback={<ListSkeleton rows={8} />}>
         <Topics />
       </Suspense>

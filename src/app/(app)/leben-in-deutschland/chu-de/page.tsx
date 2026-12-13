@@ -181,7 +181,7 @@ export default function Page() {
   return (
     <LidShell>
       <JsonLd data={breadcrumbLd([["Leben in Deutschland", "/leben-in-deutschland"], ["Học theo chủ đề", "/leben-in-deutschland/chu-de"]])} />
-      <PageHeader sec="lid" compact icon={BookOpen} title="Học theo chủ đề" sub="300 câu chung theo chủ đề và theo bộ 30 câu, cộng 10 câu của bang. Đọc lướt đáp án hoặc luyện chấm ngay." />
+      <PageHeader sec="lid" compact title="Học theo chủ đề" sub="300 câu chung theo chủ đề và theo bộ 30 câu, cộng 10 câu của bang. Đọc lướt đáp án hoặc luyện chấm ngay." />
       <Suspense fallback={<ListSkeleton rows={8} />}>
         <Topics />
       </Suspense>

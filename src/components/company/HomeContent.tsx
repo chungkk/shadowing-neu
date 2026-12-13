@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import type { ComponentType } from 'react';
-import { ArrowRight, BookMarked, Car, Check, Database, Info, Landmark, Languages, Mail, MapPin, ShieldCheck } from 'lucide-react';
+import { ArrowRight, BookMarked, Car, Check, Database, Landmark, Languages, Mail, MapPin, ShieldCheck } from 'lucide-react';
 import { COMPANY, SITE } from '@/lib/company/site';
 import { LEARN_AREAS, PLATFORM } from '@/lib/company/services';
 import type { LearnArea } from '@/lib/company/services';
@@ -186,8 +186,6 @@ export default function HomeContent() {
             <section id="start" className="scroll-mt-20">
                 <PageHeader
                     sec="ink"
-                    icon={Info}
-                    mascot
                     title={
                         <span id="home-title" className="text-balance">
                             {t.h1a} <span className="text-accent-text">{t.h1b}</span>

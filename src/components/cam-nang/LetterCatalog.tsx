@@ -233,7 +233,7 @@ export default function LetterCatalog({
                 <p className="text-sm text-muted">{category.description}</p>
               </div>
 
-              <ul className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+              <ul className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
                 {items.map((t) => {
                   const fm = FORMAT_META[t.format];
                   return (

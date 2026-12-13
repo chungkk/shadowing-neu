@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, BookOpen, CheckCircle2, ChevronLeft, GraduationCap, Languages } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, ChevronLeft, GraduationCap } from "lucide-react";
 import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { lessonGridItems } from "@/lib/lesson-items";
@@ -99,8 +99,6 @@ async function LevelCatalogView({ params }: PageProps<"/tieng-duc/trinh-do/[leve
 
         <PageHeader
           sec="de"
-          icon={Languages}
-          mascot
           title={info.heading}
           sub={info.intro}
           meta={

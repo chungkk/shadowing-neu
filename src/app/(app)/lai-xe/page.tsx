@@ -7,7 +7,6 @@ import {
   ChristmasBookIcon as BookOpen,
   ChristmasChartIcon as BarChart,
   ChristmasSettingsIcon as SettingsIcon,
-  ChristmasCarIcon as Car,
   ChristmasFileStackIcon as FileStack,
   ChristmasFlagIcon as Flag,
   ChristmasStarIcon as Star,
@@ -74,8 +73,6 @@ async function Home() {
     <>
       <PageHeader
         sec="laixe"
-        icon={Car}
-        mascot
         title="Lý thuyết lái xe Đức"
         sub={`Ôn thi Führerschein hạng ${cls} (${info.vi}) · ${info.exam.questions} câu · ${info.exam.minutes} phút · tối đa ${info.exam.maxErrorPoints} điểm lỗi`}
         meta={

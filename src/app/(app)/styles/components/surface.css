@@ -2,12 +2,12 @@
 
 @layer components {
   /* ───── Bề mặt tối giản ─────
-     .card    khung nội dung chính (p-4, bo 14px, viền 1px)
+     .card    khung nội dung chính (p-4, bo --radius-lg, viền 1px)
      .sticker alias giữ tương thích (khung viền 1px không padding — sẽ dọn dần về .card p-0)
-     .tile    ô phụ trong lưới / danh sách (p-3, bo 10px)
+     .tile    ô phụ trong lưới / danh sách (p-3, bo --radius)
      .surface nền xám dịu bên trong trang / khối phụ
      .hero    nền nhấn cực nhẹ theo khu vực */
-  /* Nổi khối: mọi thẻ có bóng nghỉ --shadow-card (sáng + tối, token ở tokens.css) */
+  /* Thẻ phẳng: nền trắng + viền mảnh, --shadow-card là rỗng (token ở tokens.css) */
   .sticker,
   .card,
   .tile {
@@ -51,11 +51,11 @@
       background-color var(--dur-fast);
   }
 
-  /* Thẻ bấm được: rê chuột thì nhấc lên, bấm thì ấn xuống */
+  /* Thẻ bấm được: rê chuột thì nhấc nhẹ, bấm thì ấn xuống */
   @media (hover: hover) {
     .sticker-link:hover,
     .card-link:hover {
-      border-color: var(--line-strong);
+      border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
       box-shadow: var(--shadow-card-hover);
       transform: translateY(-2px);
     }

@@ -9,7 +9,6 @@ import {
   Car,
   ChevronDown,
   Clock,
-  Compass,
   ExternalLink,
   FileText,
   GraduationCap,
@@ -211,7 +210,6 @@ async function CamNangContent({ params }: PageProps) {
         <PageHeader
           sec="de"
           compact
-          icon={Compass}
           title={article.title}
           sub={article.summary}
           meta={

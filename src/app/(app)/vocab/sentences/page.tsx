@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { ChevronLeft, MessageSquareQuote } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { listSentenceWritings, listStarred } from "@/lib/db";
 import SentencePractice from "@/components/SentencePractice";
@@ -18,7 +18,6 @@ async function Sentences() {
     <>
       <PageHeader
         sec="de"
-        icon={MessageSquareQuote}
         compact
         title="Câu đã lưu"
         sub="Tự đặt câu theo mẫu của các câu ⭐ trong bài học, AI chấm và sửa lỗi cho bạn."

@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import { CircleCheck, Clock, ListChecks, LogIn, Play, TriangleAlert } from "lucide-react";
 import {
   ChristmasFileStackIcon as FileStack,
-  ChristmasFlagIcon as Flag,
 } from "@/components/FestiveIcons";
 import PageHeader from "@/components/PageHeader";
 import { LoginLink } from "@/components/auth/LoginDialog";
@@ -91,7 +90,7 @@ export default function Page() {
   return (
     <main className="page" data-sec="laixe">
       <JsonLd data={breadcrumbLd([["Lý thuyết lái xe", "/lai-xe"], ["Thi thử", "/lai-xe/thi-thu"]])} />
-      <PageHeader sec="laixe" compact icon={Flag} title="Thi thử lý thuyết lái xe" sub="Đề ngẫu nhiên theo hạng, chấm điểm lỗi như phần mềm thi thật." />
+      <PageHeader sec="laixe" compact title="Thi thử lý thuyết lái xe" sub="Đề ngẫu nhiên theo hạng, chấm điểm lỗi như phần mềm thi thật." />
       <Suspense fallback={<ListSkeleton rows={4} />}>
         <Start />
       </Suspense>

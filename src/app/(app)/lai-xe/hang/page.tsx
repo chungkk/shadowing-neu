@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { ChristmasCarIcon as Car } from "@/components/FestiveIcons";
 import { SubHeader } from "@/components/quiz/QuizParts";
 import { CLASS_ORDER, DEFAULT_CLASS, classGroups, classQuestionIds, prefs } from "@/lib/laixe";
 import { JsonLd, breadcrumbLd, fmtNum, quizPageMeta } from "@/lib/laixe/seo";
@@ -28,7 +27,6 @@ export default function Page() {
         sec="laixe"
         back="/lai-xe"
         backLabel="Lái xe"
-        icon={Car}
         title="Chọn hạng bằng lái xe"
         sub="Mỗi hạng có bộ câu hỏi và luật thi riêng. Phần cơ bản (Grundstoff) dùng chung, phần riêng (Zusatzstoff) theo hạng."
       />

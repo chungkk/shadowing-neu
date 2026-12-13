@@ -4,7 +4,6 @@ import { Database } from "lucide-react";
 import {
   ChristmasBookIcon as BookOpen,
   ChristmasCarIcon as Car,
-  ChristmasSettingsIcon as SettingsIcon,
 } from "@/components/FestiveIcons";
 import type { Metadata } from "next";
 import { getCurrentUser } from "@/lib/auth";
@@ -68,7 +67,7 @@ async function Settings() {
 export default function Page() {
   return (
     <main className="page page-narrow" data-sec="laixe">
-      <SubHeader sec="laixe" back="/lai-xe" backLabel="Lái xe" icon={SettingsIcon} title="Cài đặt" sub="Hạng bằng đang học, cách đánh dấu câu và dữ liệu tiến độ." />
+      <SubHeader sec="laixe" back="/lai-xe" backLabel="Lái xe" title="Cài đặt" sub="Hạng bằng đang học, cách đánh dấu câu và dữ liệu tiến độ." />
       <Suspense fallback={<ListSkeleton rows={4} />}>
         <Settings />
       </Suspense>

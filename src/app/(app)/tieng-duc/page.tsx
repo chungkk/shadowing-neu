@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ChevronDown, Languages } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { lessonGridItems } from "@/lib/lesson-items";
@@ -79,9 +79,6 @@ export default function DeutschPage() {
 
       <PageHeader
         sec="de"
-        compact
-        icon={Languages}
-        mascot
         title="Học tiếng Đức qua video"
         sub="Luyện nghe nói từng câu với phụ đề Đức–Việt, ghi âm Shadowing và chép chính tả từ A1 đến C2."
       />

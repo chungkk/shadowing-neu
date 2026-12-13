@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { ChristmasSettingsIcon as SettingsIcon } from "@/components/FestiveIcons";
 import PageHeader from "@/components/PageHeader";
 import { envAdminEmail, requireUser } from "@/lib/auth";
 import { accountStats } from "@/lib/account-stats";
@@ -54,7 +53,7 @@ async function Settings() {
 export default function SettingsPage() {
   return (
     <main className="page max-w-5xl">
-      <PageHeader sec="ink" compact icon={SettingsIcon} title="Hồ sơ & cài đặt" sub="Hồ sơ, tiến độ học, cài đặt luyện thi và tài khoản của bạn." />
+      <PageHeader sec="ink" compact title="Hồ sơ & cài đặt" sub="Hồ sơ, tiến độ học, cài đặt luyện thi và tài khoản của bạn." />
       <Suspense fallback={<SettingsSkeleton />}>
         <Settings />
       </Suspense>

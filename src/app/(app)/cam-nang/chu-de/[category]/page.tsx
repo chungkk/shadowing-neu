@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Compass } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import { ListSkeleton } from "@/components/Skeleton";
 import CamNangBreadcrumb from "@/components/cam-nang/CamNangBreadcrumb";
@@ -91,8 +90,6 @@ async function CategoryView({ params }: PageProps) {
         <CamNangBreadcrumb items={[{ label: "Cẩm nang tại Đức", href: "/cam-nang" }, { label: cat.title }]} />
         <PageHeader
           sec="de"
-          icon={Compass}
-          mascot
           title={cat.title}
           sub={cat.description}
           meta={

@@ -148,11 +148,11 @@ export function BigCard({
     <Link
       href={href}
       className={`group card card-link flex flex-col gap-4 p-5 sm:p-6 ${
-        primary ? "on-band border-white/15 bg-[var(--band)] shadow-[var(--shadow-sm)] hover:border-white/25 hover:bg-[var(--band-deep)]" : ""
+        primary ? "on-band border-transparent bg-[var(--band)] hover:border-transparent hover:bg-[var(--band-deep)]" : ""
       }`}
     >
       <div className="flex items-start justify-between gap-3">
-        <span className={`icon-bubble size-10 ${primary ? "border border-white/15 bg-white/12 text-white" : "border border-line bg-card-2 text-foreground"}`}>
+        <span className={`icon-bubble size-10 ${primary ? "bg-white/12 text-white" : "bg-accent-soft text-accent-text"}`}>
           <Icon className="size-5" strokeWidth={2} />
         </span>
         {badge && <span className={`badge font-mono tabular-nums ${primary ? "border border-white/15 bg-white/10 text-white/90" : "badge-muted"}`}>{badge}</span>}
@@ -174,7 +174,6 @@ export function SubHeader({
   sec,
   back,
   backLabel,
-  icon,
   title,
   sub,
   meta,
@@ -184,7 +183,6 @@ export function SubHeader({
   sec: Sec;
   back: string;
   backLabel: string;
-  icon?: ComponentType<{ className?: string; strokeWidth?: number }>;
   title: ReactNode;
   sub?: ReactNode;
   meta?: ReactNode;
@@ -196,7 +194,7 @@ export function SubHeader({
       <ButtonLink href={back} variant="ghost" size="sm" className="hit-44 -ml-2 self-start text-muted hover:text-foreground">
         <ArrowLeft className="size-4" /> {backLabel}
       </ButtonLink>
-      <PageHeader sec={sec} compact icon={icon} title={title} sub={sub} meta={meta} actions={actions}>
+      <PageHeader sec={sec} compact title={title} sub={sub} meta={meta} actions={actions}>
         {children}
       </PageHeader>
     </div>

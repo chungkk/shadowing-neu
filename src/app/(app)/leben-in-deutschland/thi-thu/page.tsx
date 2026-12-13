@@ -2,7 +2,6 @@ import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { CircleCheck, Clock, ListChecks, LogIn, Play } from "lucide-react";
-import { ChristmasFlagIcon as Flag } from "@/components/FestiveIcons";
 import { getCurrentUser } from "@/lib/auth";
 import { listQuizExams } from "@/lib/db";
 import { EXAM, EXAM_TOTAL, STATES, getState, prefs } from "@/lib/lid";
@@ -93,7 +92,7 @@ export default function Page() {
   return (
     <LidShell>
       <JsonLd data={breadcrumbLd([["Leben in Deutschland", "/leben-in-deutschland"], ["Thi thử", "/leben-in-deutschland/thi-thu"]])} />
-      <PageHeader sec="lid" compact icon={Flag} title="Thi thử" sub="Đề ngẫu nhiên 33 câu như bài thi thật — đề chỉ có tiếng Đức." />
+      <PageHeader sec="lid" compact title="Thi thử" sub="Đề ngẫu nhiên 33 câu như bài thi thật — đề chỉ có tiếng Đức." />
       <Suspense fallback={<ListSkeleton rows={4} />}>
         <Start />
       </Suspense>

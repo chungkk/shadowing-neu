@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, BookOpen, Languages } from "lucide-react";
-import { ChristmasGrammarIcon as GraduationCap } from "@/components/FestiveIcons";
 import PageHeader from "@/components/PageHeader";
 import GrammarCatalog from "@/components/grammar/GrammarCatalog";
 import { ALL_GRAMMAR_SUMMARIES, GRAMMAR_CATEGORIES } from "@/lib/grammar";
@@ -57,8 +56,6 @@ export default function GrammarIndexPage() {
 
       <PageHeader
         sec="de"
-        icon={GraduationCap}
-        mascot
         title="Ngữ pháp tiếng Đức A1–B2"
         sub="Chắt lọc trọn bộ 9 chủ điểm cốt lõi từ căn bản đến nâng cao bằng tiếng Việt dễ hiểu — đánh màu 4 Cách, có phát âm câu ví dụ tiếng Đức, lỗi người Việt hay mắc và bài tập sau mỗi bài."
         meta={

@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Check } from "lucide-react";
-import { ChristmasFileStackIcon as FileStack } from "@/components/FestiveIcons";
 import PageHeader from "@/components/PageHeader";
 import { LoginLink } from "@/components/auth/LoginDialog";
 import { getCurrentUser } from "@/lib/auth";
@@ -95,7 +94,7 @@ export default function Page() {
   return (
     <main className="page" data-sec="laixe">
       <JsonLd data={breadcrumbLd([["Lý thuyết lái xe", "/lai-xe"], ["Đề mẫu hạng B", "/lai-xe/de-mau"]])} />
-      <PageHeader sec="laixe" compact icon={FileStack} title="Đề mẫu chính thức" sub="Musterbögen hạng B · mỗi đề 20 câu cơ bản + 10 câu hạng B. Đọc, luyện hoặc thi có giờ." />
+      <PageHeader sec="laixe" compact title="Đề mẫu chính thức" sub="Musterbögen hạng B · mỗi đề 20 câu cơ bản + 10 câu hạng B. Đọc, luyện hoặc thi có giờ." />
       <Suspense fallback={<ListSkeleton rows={6} />}>
         <Sheets />
       </Suspense>

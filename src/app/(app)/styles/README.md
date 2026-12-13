@@ -30,7 +30,7 @@ styles/
 ├── motion/animations.css  keyframes dùng chung, .rise-in .sheet-* .shake .page-loader
 ├── layout/shell.css       khung trang: lề thanh chia sẻ, ẩn bottom-nav ở màn học/thi
 └── pages/               MỖI MÀN MỘT FILE
-    ├── home.css               Trang chủ                 .wave-bar
+    ├── home.css               Trang chủ                 .home-*
     ├── lesson-transcript.css  Bài học › transcript      .lesson .trow-*
     ├── lesson-dictation.css   Bài học › chính tả        .dict-*
     ├── lesson-focus.css       Bài học › tập trung       html[data-focus]

@@ -72,8 +72,6 @@ async function Home() {
     <>
       <PageHeader
         sec="lid"
-        icon={Landmark}
-        mascot
         title="Leben in Deutschland"
         sub={`Ôn thi nhập tịch (BAMF 2025) · ${EXAM_TOTAL} câu (${EXAM.minutes} phút) · đậu từ ${EXAM.pass} câu`}
         meta={

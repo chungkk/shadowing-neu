@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Car, Compass, GraduationCap, Landmark, Languages, Scale } from "lucide-react";
+import { ArrowRight, Car, GraduationCap, Landmark, Languages, Scale } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import CamNangBreadcrumb from "@/components/cam-nang/CamNangBreadcrumb";
 import CamNangSubnav from "@/components/cam-nang/CamNangSubnav";
@@ -69,8 +69,6 @@ export default function CamNangIndexPage() {
         <CamNangBreadcrumb items={[{ label: "Cẩm nang tại Đức" }]} />
         <PageHeader
           sec="de"
-          icon={Compass}
-          mascot
           title="Cẩm nang cuộc sống & thủ tục tại Đức"
           sub={`${CAM_NANG_CATEGORIES.length} lĩnh vực · ${articles.length} bài hướng dẫn · ${MAU_THU_COUNT} mẫu thư DIN 5008 — đối chiếu điều luật gốc từ gesetze-im-internet.de.`}
         >

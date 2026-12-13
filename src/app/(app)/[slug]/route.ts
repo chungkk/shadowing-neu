@@ -21,12 +21,12 @@ export async function GET(req: Request, ctx: RouteContext<"/[slug]">) {
 const NOT_FOUND_HTML = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Không tìm thấy trang | HalloVN</title>
 <style>
-:root{--bg:#fafafa;--fg:#09090b;--muted:#52525b;--line:#e4e4e7;--card:#fff;--hover:#f4f4f5;--band:#166534;--band-accent:#86efac;--btn:#15803d;--on-btn:#fff;--ring:#16a34a;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root{--bg:#09090b;--fg:#fafafa;--muted:#a1a1aa;--line:#27272a;--card:#141417;--hover:#1c1c21;--band:#0f3d24;--btn:#22c55e;--on-btn:#052010}}
+:root{--bg:#f7f6f1;--fg:#10291d;--muted:#55655c;--line:#e6e6dd;--card:#fff;--hover:#eceee4;--brand:#15803d;--btn:#15803d;--on-btn:#fff;--ring:#16a34a;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#111815;--fg:#eef4f0;--muted:#9fb1a7;--line:#27352e;--card:#19231e;--hover:#212d27;--brand:#4ade80;--btn:#22c55e;--on-btn:#052010}}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font-family:Manrope,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 ::selection{background:#86efac;color:#052010}a:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
-header{background:var(--band);color:#fff;height:56px;display:flex;align-items:center;padding:0 16px}
-header a{display:flex;align-items:center;gap:6px;color:inherit;text-decoration:none;font-weight:800;font-size:18px;letter-spacing:-.03em;border-radius:8px}header b{color:var(--band-accent)}
+header{height:56px;display:flex;align-items:center;padding:0 16px}
+header a{display:flex;align-items:center;gap:6px;color:inherit;text-decoration:none;font-weight:800;font-size:18px;letter-spacing:-.03em;border-radius:8px}header b{color:var(--brand)}
 main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;max-width:28rem;width:100%;margin:0 auto;padding:40px 16px}
 .n{display:flex;align-items:center;font-size:clamp(72px,22vw,96px);line-height:1;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
 .n span{position:relative;width:1.05em;height:1.05em;margin:0 .04em;display:inline-flex}.n span::before{content:"";position:absolute;inset:8%;border-radius:50%;background:rgba(22,163,74,.12)}.n img{position:relative;width:100%;height:100%;transform:translateY(-4%)}

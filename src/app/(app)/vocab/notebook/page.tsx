@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { ChevronLeft } from "lucide-react";
-import { ChristmasVocabIcon as BookOpen } from "@/components/FestiveIcons";
 import { requireUser } from "@/lib/auth";
 import { listVocab } from "@/lib/db";
 import VocabList from "@/components/VocabList";
@@ -26,7 +25,6 @@ async function Vocab({ searchParams }: { searchParams: PageProps<"/vocab/noteboo
     <>
       <PageHeader
         sec="de"
-        icon={BookOpen}
         compact
         title="Sổ từ vựng"
         sub={<span title="Ôn đúng hẹn mỗi ngày để nhớ lâu">Ôn đúng hẹn mỗi ngày để nhớ lâu.</span>}

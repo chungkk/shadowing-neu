@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, FileText, Scale, ShieldCheck } from "lucide-react";
+import { ArrowRight, Scale, ShieldCheck } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import CamNangBreadcrumb from "@/components/cam-nang/CamNangBreadcrumb";
 import CamNangSubnav from "@/components/cam-nang/CamNangSubnav";
@@ -66,8 +66,6 @@ export default function MauThuIndexPage() {
         <CamNangBreadcrumb items={[{ label: "Cẩm nang tại Đức", href: "/cam-nang" }, { label: "Mẫu thư & tờ khai" }]} />
         <PageHeader
           sec="de"
-          icon={FileText}
-          mascot
           title="Mẫu thư tiếng Đức & Hướng dẫn tờ khai"
           sub="Điền thông tin bằng giao diện tiếng Việt, nhận ngay thư tiếng Đức chuẩn hành chính DIN 5008 hoặc email để sao chép và in/lưu PDF miễn phí — kèm hướng dẫn từng ô cho các tờ khai phổ biến."
           meta={

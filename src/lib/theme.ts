@@ -1,4 +1,4 @@
-/** light: nền trắng chữ đen tinh gọn mặc định · dark: nền đen obsidian chữ trắng */
+/** light: nền kem chữ xanh đen mặc định · dark: nền xanh đêm chữ sáng */
 export type Theme = "light" | "dark";
 
 /** Chủ đề mùa vụ toàn trang ("noel" | null). Đặt về null cho giao diện Trắng–Đen–Xanh lá chuẩn. */
@@ -16,18 +16,18 @@ export const DEFAULT_THEME: Theme = FORCE_DARK ? "dark" : "light";
 /** Thứ tự khi bấm nút đổi giao diện */
 export const THEME_NEXT: Record<Theme, Theme> = { dark: "light", light: "dark" };
 
-/** Màu thanh trình duyệt trên điện thoại, khớp dải header (--band) mặc định của từng giao diện */
+/** Màu thanh trình duyệt trên điện thoại, khớp nền trang (--background) vì header cùng màu nền */
 export const THEME_COLOR: Record<Theme, string> =
   SEASONAL_THEME === "noel"
     ? { light: "#faf9f6", dark: "#060607" }
-    : { light: "#166534", dark: "#0f3d24" };
+    : { light: "#f7f6f1", dark: "#111815" };
 
 /** Chạy trong <head> trước khi vẽ trang để tránh chớp sai giao diện khi tải */
 export const THEME_INIT_SCRIPT = FORCE_DARK
   ? `document.documentElement.setAttribute("data-theme","dark")`
   : `(function(){try{if(localStorage.getItem(${JSON.stringify(THEME_KEY)})==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}})()`;
 
-/** Khu vực của dải khung trang (header/footer) — tính từ đường dẫn, gắn data-zone lên <html>.
+/** Khu vực của trang (màu nhấn trên khối đậm) — tính từ đường dẫn, gắn data-zone lên <html>.
  *  Không dựa vào DOM vì Next giữ trang cũ (ẩn) trong DOM sau khi chuyển trang. */
 export type Zone = "laixe" | "lid";
 export function zoneOf(pathname: string): Zone | null {

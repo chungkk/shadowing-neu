@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { ArrowRight, BadgeCheck, BriefcaseBusiness, Check, ChevronDown, ChevronRight, GraduationCap } from 'lucide-react';
+import { ArrowRight, BadgeCheck, BriefcaseBusiness, Check, ChevronDown, ChevronRight } from 'lucide-react';
 import { SERVICES, productPath } from '@/lib/company/services';
 import type { ServiceId } from '@/lib/company/services';
 import { PRODUCT_PAGES } from '@/lib/company/productPages';
@@ -146,8 +146,6 @@ export default function ProductPageView({ id }: { id: ServiceId }) {
             {/* Đầu trang chữ ký: bìa xanh (khu học) + nhãn vở có linh vật */}
             <PageHeader
                 sec="de"
-                icon={GraduationCap}
-                mascot
                 title={<span id="product-title">{service.name}</span>}
                 sub={sc.tagline}
                 actions={

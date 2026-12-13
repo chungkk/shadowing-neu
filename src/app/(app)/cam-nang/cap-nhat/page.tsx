@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, ExternalLink, Megaphone } from "lucide-react";
+import { ArrowRight, ExternalLink } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import CamNangBreadcrumb from "@/components/cam-nang/CamNangBreadcrumb";
 import CamNangSubnav from "@/components/cam-nang/CamNangSubnav";
@@ -67,7 +67,6 @@ export default function CamNangUpdatesPage() {
         <CamNangBreadcrumb items={[{ label: "Cẩm nang tại Đức", href: "/cam-nang" }, { label: "Cập nhật luật" }]} />
         <PageHeader
           sec="de"
-          icon={Megaphone}
           title="Cập nhật luật & mức mới"
           sub="Những thay đổi quy định có ảnh hưởng trực tiếp tới người Việt ở Đức, xếp theo năm và ngày có hiệu lực. Mỗi mục dẫn tới bài hướng dẫn đã cập nhật."
           meta={

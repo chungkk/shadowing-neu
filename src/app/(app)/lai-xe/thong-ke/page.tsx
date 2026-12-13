@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { ArrowRight } from "lucide-react";
 import {
-  ChristmasChartIcon as BarChart3,
   ChristmasFlagIcon as Flag,
 } from "@/components/FestiveIcons";
 import { getCurrentUser } from "@/lib/auth";
@@ -130,7 +129,7 @@ async function Stats() {
 export default function Page() {
   return (
     <main className="page" data-sec="laixe">
-      <PageHeader sec="laixe" compact icon={BarChart3} title="Thống kê" sub="Tiến độ từng phần và kết quả các lần thi thử." />
+      <PageHeader sec="laixe" compact title="Thống kê" sub="Tiến độ từng phần và kết quả các lần thi thử." />
       <Suspense fallback={<ListSkeleton rows={6} />}>
         <Stats />
       </Suspense>

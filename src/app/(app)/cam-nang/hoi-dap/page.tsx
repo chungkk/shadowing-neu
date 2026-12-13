@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { HelpCircle } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import CamNangBreadcrumb from "@/components/cam-nang/CamNangBreadcrumb";
 import CamNangSubnav from "@/components/cam-nang/CamNangSubnav";
@@ -61,7 +60,6 @@ export default function CamNangFaqPage() {
         <CamNangBreadcrumb items={[{ label: "Cẩm nang tại Đức", href: "/cam-nang" }, { label: "Hỏi đáp" }]} />
         <PageHeader
           sec="de"
-          icon={HelpCircle}
           title="Hỏi đáp thủ tục tại Đức"
           sub="Câu hỏi người Việt hay gặp nhất khi sống, học và làm việc tại Đức — trả lời rõ ràng kèm điều luật, nguồn chính thức và liên kết bài hướng dẫn đầy đủ."
           meta={

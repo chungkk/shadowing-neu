@@ -7,10 +7,7 @@ import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
-  ClipboardList,
   ExternalLink,
-  FileText,
-  Mail,
   PenTool,
   Scale,
 } from "lucide-react";
@@ -135,8 +132,6 @@ async function MauThuDetailContent({ params }: PageProps) {
           ? "HƯỚNG DẪN TỜ KHAI"
           : "BRIEF · DIN 5008";
 
-  const HeaderIcon = tpl.format === "email" ? Mail : tpl.format === "form-guide" ? ClipboardList : FileText;
-
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
@@ -154,7 +149,6 @@ async function MauThuDetailContent({ params }: PageProps) {
       <PageHeader
         sec="de"
         compact
-        icon={HeaderIcon}
         title={tpl.title}
         sub={
           <>

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BookOpen,
-  ChevronDown,
   Compass,
   FileText,
   HelpCircle,
@@ -156,7 +155,7 @@ export default function Sidebar({ user }: { user: NavUser | null; due?: number }
             className={`relative flex min-w-14 flex-1 flex-col items-center justify-center gap-1 px-1 transition-colors ${TABLET_BAR.includes(it) ? "max-md:hidden" : ""} ${active ? "text-foreground" : "text-muted active:text-foreground"
               }`}
           >
-            {active && <span className="absolute top-0 h-[3px] w-7 rounded-b-full bg-[var(--band)] dark:bg-accent" aria-hidden />}
+            {active && <span className="absolute top-0 h-[3px] w-7 rounded-b-full bg-accent" aria-hidden />}
             <it.icon className="size-5" />
             <span className={`text-xs leading-none tracking-[-0.01em] whitespace-nowrap ${active ? "font-semibold" : "font-medium"}`}>{it.short ?? it.label}</span>
           </Link>
@@ -168,7 +167,7 @@ export default function Sidebar({ user }: { user: NavUser | null; due?: number }
 
 function SidebarFrame({ children }: { children?: ReactNode }) {
   return (
-    <nav className="bottom-nav fixed inset-x-0 bottom-0 z-40 flex h-[calc(4rem+env(safe-area-inset-bottom))] items-stretch justify-around gap-0.5 overflow-x-auto border-t border-line bg-background/95 px-1.5 pb-[env(safe-area-inset-bottom)] backdrop-blur-md *:shrink-0 lg:hidden">
+    <nav className="bottom-nav fixed inset-x-0 bottom-0 z-40 flex h-[calc(4rem+env(safe-area-inset-bottom))] items-stretch justify-around gap-0.5 overflow-x-auto border-t border-line bg-card/95 px-1.5 pb-[env(safe-area-inset-bottom)] backdrop-blur-md *:shrink-0 lg:hidden">
       {children}
     </nav>
   );
@@ -356,15 +355,11 @@ function HeaderDropdownItem({
             show();
           }
         }}
-        className={`relative -mx-3 flex items-center gap-1 px-3 text-sm whitespace-nowrap transition-colors duration-150 after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t-full after:transition-colors ${
-          active ? "font-semibold text-foreground after:bg-accent" : "font-medium text-muted after:bg-transparent hover:text-foreground"
+        className={`relative -mx-3 flex items-center px-3 text-sm whitespace-nowrap transition-colors duration-150 after:absolute after:inset-x-3 after:bottom-2 after:h-[3px] after:rounded-full after:transition-colors ${
+          active ? "font-bold text-foreground after:bg-accent" : "font-semibold text-muted after:bg-transparent hover:text-foreground"
         }`}
       >
-        <span>{label}</span>
-        <ChevronDown
-          className={`size-3.5 opacity-75 transition-transform duration-150 motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
-          aria-hidden
-        />
+        {label}
       </Link>
 
       {open && (
@@ -416,7 +411,7 @@ function HeaderDropdownItem({
 
 export function HeaderNavFrame({ current, interactive, due }: { current?: string; interactive?: boolean; due?: number }) {
   return (
-    <nav aria-label="Các phần chính" className="flex h-full items-stretch gap-6 max-lg:hidden">
+    <nav aria-label="Các phần chính" className="flex h-full items-stretch gap-6 max-lg:hidden lg:mx-auto xl:gap-8">
       {HEADER_ITEMS.map((it) => {
         const on = it.href === current;
         const dropdown = HEADER_DROPDOWNS[it.href];
@@ -436,10 +431,9 @@ export function HeaderNavFrame({ current, interactive, due }: { current?: string
             <Link
               key={it.href}
               href={it.href}
-              className="relative -mx-3 flex items-center gap-1 px-3 text-sm font-medium whitespace-nowrap text-muted transition-colors duration-150 after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t-full after:bg-transparent after:transition-colors hover:text-foreground"
+              className="relative -mx-3 flex items-center px-3 text-sm font-medium whitespace-nowrap text-muted transition-colors duration-150 after:absolute after:inset-x-3 after:bottom-2 after:h-[3px] after:rounded-full after:bg-transparent after:transition-colors hover:text-foreground"
             >
-              <span>{it.label}</span>
-              <ChevronDown className="size-3.5 opacity-75" aria-hidden />
+              {it.label}
             </Link>
           );
         }
@@ -448,9 +442,9 @@ export function HeaderNavFrame({ current, interactive, due }: { current?: string
             key={it.href}
             href={it.href}
             aria-current={on ? "page" : undefined}
-            className={`relative -mx-3 flex items-center px-3 text-sm whitespace-nowrap transition-colors duration-150 after:absolute after:inset-x-3 after:bottom-0 after:h-[3px] after:rounded-t-full after:transition-colors ${on
-              ? "font-semibold text-foreground after:bg-accent"
-              : "font-medium text-muted after:bg-transparent hover:text-foreground"
+            className={`relative -mx-3 flex items-center px-3 text-sm whitespace-nowrap transition-colors duration-150 after:absolute after:inset-x-3 after:bottom-2 after:h-[3px] after:rounded-full after:transition-colors ${on
+              ? "font-bold text-foreground after:bg-accent"
+              : "font-semibold text-muted after:bg-transparent hover:text-foreground"
               }`}
           >
             {it.label}

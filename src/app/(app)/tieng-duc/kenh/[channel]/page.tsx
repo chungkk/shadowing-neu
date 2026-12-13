@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, ChevronLeft, Languages, Play } from "lucide-react";
+import { ArrowRight, ChevronLeft, Play } from "lucide-react";
 import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { fillLessonChannels } from "@/lib/channels";
@@ -107,7 +107,6 @@ async function ChannelView({ params }: PageProps<"/tieng-duc/kenh/[channel]">) {
         <PageHeader
           sec="de"
           compact
-          icon={avatar ? undefined : Languages}
           title={
             <span className="flex items-center gap-3">
               {avatar && (

@@ -16,7 +16,6 @@ import {
 import {
   ChristmasBookIcon as BookOpen,
   ChristmasReviewIcon as Layers,
-  ChristmasVocabIcon as Library,
 } from "@/components/FestiveIcons";
 import { getCurrentUser } from "@/lib/auth";
 import { listStarred, vocabCounts } from "@/lib/db";
@@ -465,8 +464,6 @@ export default function VocabPage() {
       <div className="flex flex-col gap-4">
         <PageHeader
           sec="de"
-          icon={Library}
-          mascot
           title="Kho từ vựng tiếng Đức A1–C1"
           sub="Học trọn bộ Wortliste Goethe A1–B1, Aspekte neu B2 & C1, Werkstatt C1, cụm danh–động từ cố định và từ vựng điều dưỡng — có nghĩa tiếng Việt, tô màu der/die/das, phát âm chuẩn và ôn ngắt quãng SRS."
           meta={

@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, BookOpen, ChevronRight, GraduationCap, Languages } from "lucide-react";
+import { ArrowRight, BookOpen, ChevronRight, Languages } from "lucide-react";
 import LevelBadge from "@/components/LevelBadge";
 import PageHeader from "@/components/PageHeader";
 import { ListSkeleton } from "@/components/Skeleton";
@@ -113,7 +113,6 @@ async function GrammarLessonContent({ params }: PageProps) {
       <PageHeader
         sec="de"
         compact
-        icon={GraduationCap}
         title={lesson.title}
         sub={
           lesson.title.includes("(") ||

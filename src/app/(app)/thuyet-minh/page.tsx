@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Puzzle } from "lucide-react";
-import { ChristmasChannelIcon } from "@/components/FestiveIcons";
 import PageHeader from "@/components/PageHeader";
 import { ListSkeleton } from "@/components/Skeleton";
 import { buttonVariants } from "@/components/ui/Button";
@@ -70,7 +69,6 @@ export default function ThuyetMinhPage() {
     <main className="page gap-6 md:gap-8" data-sec="dub">
       <PageHeader
         sec="dub"
-        icon={ChristmasChannelIcon}
         title="Xem YouTube thuyết minh tiếng Việt"
         sub="Dán link YouTube bất kỳ ngôn ngữ — tự dịch và đọc thuyết minh tiếng Việt."
         actions={
