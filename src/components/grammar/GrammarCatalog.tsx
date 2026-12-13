@@ -2,52 +2,41 @@
 
 import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import {
-  ArrowRight,
-  CheckCircle2,
-  CircleHelp,
-  Search,
-  X,
-} from "lucide-react";
-import {
-  ChristmasCatalogIcon as BookOpenCheck,
-  ChristmasStarIcon as Sparkles,
-} from "@/components/FestiveIcons";
-import LevelBadge from "@/components/LevelBadge";
+import { ArrowRight, Check, Search } from "lucide-react";
 import { LoginLink } from "@/components/auth/LoginDialog";
-import GrammarRoadmap from "@/components/grammar/GrammarRoadmap";
-import { CaseLegend } from "@/components/grammar/GrammarText";
-import { nextInRoadmap, ROADMAP_ORDER } from "@/content/grammar/roadmap";
+import { GRAMMAR_ROADMAP, nextInRoadmap } from "@/content/grammar/roadmap";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
-import {
-  GRAMMAR_LEVELS,
-  type GrammarCategory,
-  type GrammarLessonSummary,
-  type GrammarLevel,
-} from "@/lib/grammar";
+import type { GrammarCategory, GrammarLessonSummary } from "@/lib/grammar";
 import { useGrammarDone } from "@/lib/grammar-progress";
-import { Button, ButtonLink } from "@/components/ui/Button";
 
 function normalizeVi(str: string): string {
   return str
     .toLowerCase()
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[̀-ͯ]/g, "")
     .replace(/đ/g, "d")
-    .replace(/ä/g, "a")
-    .replace(/ö/g, "o")
-    .replace(/ü/g, "u")
     .replace(/ß/g, "ss");
 }
 
+/** roadmap = theo trình độ, đúng thứ tự nên học · chapters = theo 9 chương */
 type View = "chapters" | "roadmap";
 
+/** Một nhóm bài ở cột trái; `hash` là neo trên địa chỉ (#a1, #chuong-verben) nên bấm Quay lại vẫn đúng nhóm */
+type Group = { hash: string; mark: string; title: string; note: string; items: GrammarLessonSummary[] };
+
+const PICK_EVENT = "grammar-pick";
 const subscribeHash = (cb: () => void) => {
   window.addEventListener("hashchange", cb);
-  return () => window.removeEventListener("hashchange", cb);
+  window.addEventListener(PICK_EVENT, cb);
+  return () => {
+    window.removeEventListener("hashchange", cb);
+    window.removeEventListener(PICK_EVENT, cb);
+  };
 };
-
-type StatusFilter = "all" | "todo" | "done";
+const setHash = (hash: string) => {
+  window.history.replaceState(null, "", hash ? `#${hash}` : window.location.pathname);
+  window.dispatchEvent(new Event(PICK_EVENT));
+};
 
 export default function GrammarCatalog({
   categories,
@@ -56,332 +45,210 @@ export default function GrammarCatalog({
   categories: GrammarCategory[];
   lessons: GrammarLessonSummary[];
 }) {
-  const { signedIn, doneSlugs, best, isDone } = useGrammarDone();
-  // Cách xem: lần bấm gần nhất → link có neo (#lo-trinh, #chuong-…) → lựa chọn đã lưu
-  const [savedView, saveView] = useLocalStorage<View>("grammar-view", "chapters");
-  const [pickedView, setPickedView] = useState<View | null>(null);
-  const hash = useSyncExternalStore(subscribeHash, () => window.location.hash, () => "");
-  const view = pickedView ?? (hash === "#lo-trinh" ? "roadmap" : hash.startsWith("#chuong-") ? "chapters" : savedView);
-  const pickView = (v: View) => {
-    setPickedView(v);
-    saveView(v);
-  };
+  const { signedIn, doneSlugs, best } = useGrammarDone();
+  const [savedView, saveView] = useLocalStorage<View>("grammar-view", "roadmap");
+  const hash = useSyncExternalStore(subscribeHash, () => window.location.hash.slice(1), () => "");
   const [query, setQuery] = useState("");
-  const [level, setLevel] = useState<GrammarLevel | "ALL">("ALL");
-  const [status, setStatus] = useState<StatusFilter>("all");
 
-  const totalLessons = lessons.length;
   const doneSet = useMemo(() => new Set(doneSlugs), [doneSlugs]);
-  const completedCount = useMemo(
-    () => lessons.filter((l) => doneSet.has(l.slug)).length,
-    [lessons, doneSet],
-  );
-  const pct = totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0;
+  const catTitle = useMemo(() => new Map(categories.map((c) => [c.id, c.title])), [categories]);
 
-  const catMap = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
+  const groups = useMemo<Record<View, Group[]>>(() => {
+    const bySlug = new Map(lessons.map((l) => [l.slug, l]));
+    return {
+      roadmap: GRAMMAR_ROADMAP.map((s) => ({
+        hash: s.level.toLowerCase(),
+        mark: s.level,
+        title: s.title,
+        note: s.goal,
+        items: s.slugs.flatMap((slug) => bySlug.get(slug) ?? []),
+      })),
+      chapters: categories.map((c) => ({
+        hash: `chuong-${c.id}`,
+        mark: String(c.order),
+        title: c.title,
+        note: c.description,
+        items: lessons.filter((l) => l.categoryId === c.id),
+      })),
+    };
+  }, [categories, lessons]);
 
-  const filteredLessons = useMemo(() => {
-    const q = normalizeVi(query.trim());
-    return lessons.filter((l) => {
-      if (level !== "ALL" && l.level !== level) return false;
-      const done = doneSet.has(l.slug);
-      if (status === "done" && !done) return false;
-      if (status === "todo" && done) return false;
-      if (!q) return true;
-      const cat = catMap.get(l.categoryId);
-      const haystack = normalizeVi(
-        `${l.code} ${l.title} ${l.germanTitle} ${l.summary} ${cat?.title ?? ""} ${cat?.germanTitle ?? ""}`,
-      );
-      return haystack.includes(q);
-    });
-  }, [lessons, query, level, status, doneSet, catMap]);
-
-  const grouped = useMemo(() => {
-    const map = new Map<string, GrammarLessonSummary[]>();
-    for (const l of filteredLessons) {
-      const list = map.get(l.categoryId);
-      if (list) list.push(l);
-      else map.set(l.categoryId, [l]);
-    }
-    return categories
-      .map((cat) => ({
-        category: cat,
-        items: map.get(cat.id) ?? [],
-        totalInCat: lessons.filter((l) => l.categoryId === cat.id).length,
-        doneInCat: lessons.filter((l) => l.categoryId === cat.id && doneSet.has(l.slug)).length,
-      }))
-      .filter((g) => g.items.length > 0);
-  }, [categories, filteredLessons, lessons, doneSet]);
-
-  const hasActiveFilter = query.trim().length > 0 || level !== "ALL" || status !== "all";
-
+  // Địa chỉ có neo hợp lệ thì theo neo; không thì cách xem đã lưu + nhóm chứa bài nên học tiếp
   const nextSlug = nextInRoadmap(doneSet);
-  const nextRecommended = lessons.find((l) => l.slug === (nextSlug ?? ROADMAP_ORDER[0]));
+  const next = lessons.find((l) => l.slug === nextSlug);
+  const hashView = (["roadmap", "chapters"] as const).find((v) => groups[v].some((g) => g.hash === hash));
+  const view: View = hashView ?? (savedView === "chapters" ? "chapters" : "roadmap");
+  const shown = groups[view];
+  const active =
+    shown.find((g) => g.hash === hash) ?? shown.find((g) => g.items.some((l) => l.slug === nextSlug)) ?? shown[0];
+
+  const q = normalizeVi(query.trim());
+  const found = q
+    ? lessons.filter((l) =>
+        normalizeVi(`${l.code} ${l.title} ${l.germanTitle} ${l.summary} ${l.level} ${catTitle.get(l.categoryId)}`).includes(q),
+      )
+    : null;
+
+  const pickView = (v: View) => {
+    saveView(v);
+    setHash("");
+    setQuery("");
+  };
+
+  const row = (lesson: GrammarLessonSummary, n: number | null) => {
+    const done = doneSet.has(lesson.slug);
+    const run = best[lesson.slug];
+    const isNext = lesson.slug === nextSlug;
+    return (
+      <li key={lesson.slug}>
+        <Link
+          href={`/ngu-phap/${lesson.slug}`}
+          className="group flex items-center gap-4 rounded-2xl px-3 py-3.5 transition-colors hover:bg-card-2 sm:gap-5 sm:px-4"
+        >
+          <span
+            className={`inline-flex size-10 shrink-0 items-center justify-center rounded-full font-display text-sm font-bold tabular-nums ${
+              done ? "bg-accent-dark text-white" : isNext ? "bg-accent-soft text-accent-text ring-2 ring-accent" : "bg-card-2 text-muted"
+            }`}
+          >
+            {done ? <Check className="size-4.5" strokeWidth={3} aria-label="Đã học xong" /> : (n ?? lesson.level)}
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="text-base leading-snug font-bold tracking-[-0.01em] text-foreground">{lesson.title}</span>
+            <span className="text-[13px] text-muted">
+              {view === "roadmap" && !found ? catTitle.get(lesson.categoryId) : `Trình độ ${lesson.level}`}
+              {run && ` · đúng ${run.correct}/${run.total}`}
+            </span>
+          </span>
+          <ArrowRight
+            className="size-4.5 shrink-0 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent-text motion-reduce:transition-none"
+            aria-hidden
+          />
+        </Link>
+      </li>
+    );
+  };
 
   return (
-    <div className="flex flex-col gap-7">
-      {/* Thanh tiến độ + gợi ý bài tiếp theo */}
-      <section className="card grid gap-4 p-4 sm:grid-cols-[1fr_auto] sm:items-center sm:p-5">
-        <div className="flex min-w-0 flex-col gap-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
-              <BookOpenCheck className="size-4 text-accent-text" aria-hidden />
-              Tiến độ ngữ pháp của bạn
-            </span>
-            <span className="font-mono text-xs font-semibold text-accent-text tabular-nums">
-              {completedCount} / {totalLessons} bài ({pct}%)
-            </span>
-          </div>
-          <div className="progress h-2">
-            <div className="progress-bar" style={{ width: `${pct}%` }} />
-          </div>
-          <p className="text-xs text-muted">
-            {signedIn ? (
-              "Tiến độ được lưu vào tài khoản. Đạt 80% bài tập của một bài thì bài đó tự tính là xong."
-            ) : (
-              <>
-                Đạt 80% bài tập của một bài thì bài đó tự tính là xong.
-                {signedIn === false && (
-                  <>
-                    {" "}
-                    Tiến độ đang lưu trên máy này,{" "}
-                    <LoginLink href="/login?next=/ngu-phap" className="font-semibold text-accent-text underline underline-offset-2">
-                      đăng nhập
-                    </LoginLink>{" "}
-                    để giữ trên mọi máy và nhận Exp.
-                  </>
-                )}
-              </>
-            )}
-          </p>
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div role="group" aria-label="Cách xem danh sách bài" className="tabs self-start">
+          {(
+            [
+              ["roadmap", "Theo trình độ"],
+              ["chapters", "Theo chương"],
+            ] as const
+          ).map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={view === id} onClick={() => pickView(id)} className={`tab min-h-10 px-4 ${view === id ? "tab-on" : ""}`}>
+              {label}
+            </button>
+          ))}
         </div>
-
-        {nextRecommended && (
-          <ButtonLink
-            href={`/ngu-phap/${nextRecommended.slug}`}
-            variant="primary"
-            className="shrink-0 justify-center"
-          >
-            <Sparkles className="size-4" aria-hidden />
-            <span className="truncate max-w-[22ch]">
-              {completedCount === 0 ? "Bắt đầu bài 1" : nextSlug ? `Học tiếp: ${nextRecommended.title}` : "Ôn lại từ bài 1"}
-            </span>
-            <ArrowRight className="size-4" aria-hidden />
-          </ButtonLink>
-        )}
-      </section>
-
-      <div role="group" aria-label="Cách xem danh sách bài" className="tabs self-start">
-        {(
-          [
-            ["roadmap", "Lộ trình A1 → B2"],
-            ["chapters", `${categories.length} chương`],
-          ] as const
-        ).map(([id, label]) => (
-          <button key={id} type="button" aria-pressed={view === id} onClick={() => pickView(id)} className={`tab min-h-11 ${view === id ? "tab-on" : ""}`}>
-            {label}
-          </button>
-        ))}
+        <div className="relative sm:w-72">
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" aria-hidden />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Tìm bài, vd: Dativ"
+            aria-label="Tìm bài ngữ pháp"
+            className="h-12 w-full rounded-xl border border-line bg-card pr-3 pl-10 text-base text-foreground placeholder:text-muted focus:border-accent focus:outline-none sm:text-sm"
+          />
+        </div>
       </div>
 
-      {/* Bộ lọc tìm kiếm + Trình độ + Trạng thái */}
-      <section className="flex flex-col gap-3.5" aria-label="Tìm kiếm và lọc bài ngữ pháp">
-        <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
-          <div className="relative">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted"
-              aria-hidden
-            />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Tìm chủ điểm ngữ pháp (vd: Dativ, Perfekt, Konjunktiv, Wechselpräpositionen, không cần dấu)…"
-              aria-label="Tìm chủ điểm ngữ pháp"
-              className="h-11 w-full rounded-xl border border-line bg-card pr-10 pl-10 text-sm text-foreground placeholder:text-muted focus:border-accent focus:outline-none"
-            />
-            {query && (
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                aria-label="Xóa từ khóa tìm kiếm"
-                className="absolute top-1/2 right-2.5 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-lg text-muted hover:bg-surface hover:text-foreground"
-              >
-                <X className="size-4" />
-              </button>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {(["ALL", ...GRAMMAR_LEVELS] as const).map((lv) => {
-              const active = level === lv;
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start lg:gap-6">
+        {/* Chọn trình độ / chương */}
+        <div className={`flex min-w-0 flex-col gap-4 lg:sticky lg:top-20 ${found ? "max-lg:hidden" : ""}`}>
+          <div
+            role="group"
+            aria-label={view === "roadmap" ? "Chọn trình độ" : "Chọn chương"}
+            className={`max-lg:gap-2 lg:flex lg:flex-col lg:gap-1 ${view === "roadmap" ? "max-lg:grid max-lg:grid-cols-4" : "max-lg:grid max-lg:grid-cols-9 max-sm:grid-cols-5"}`}
+          >
+            {shown.map((g) => {
+              const on = !found && g.hash === active.hash;
+              const done = g.items.filter((l) => doneSet.has(l.slug)).length;
               return (
                 <button
-                  key={lv}
+                  key={g.hash}
                   type="button"
-                  onClick={() => setLevel(lv)}
-                  className={`h-10 rounded-xl border px-3.5 text-xs font-semibold transition-colors ${
-                    active
-                      ? "border-accent/45 bg-accent-soft text-accent-text"
-                      : "border-line bg-card text-muted hover:border-line-strong hover:text-foreground"
+                  aria-pressed={on}
+                  aria-label={`${view === "roadmap" ? "Trình độ" : "Chương"} ${g.mark}: ${g.title}, xong ${done}/${g.items.length} bài`}
+                  onClick={() => {
+                    setQuery("");
+                    setHash(g.hash);
+                  }}
+                  className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl text-left transition-colors max-lg:justify-center max-lg:border lg:px-2.5 lg:py-2.5 ${
+                    on
+                      ? "bg-accent-soft max-lg:border-accent"
+                      : "hover:bg-card-2 max-lg:border-line max-lg:bg-card"
                   }`}
                 >
-                  {lv === "ALL" ? "Mọi trình độ" : lv}
+                  <span
+                    className={`inline-flex shrink-0 items-center justify-center font-display font-extrabold lg:size-11 lg:rounded-xl ${
+                      on ? "text-accent-text lg:bg-accent-dark lg:text-white" : "text-muted lg:bg-card-2"
+                    }`}
+                  >
+                    {g.mark}
+                  </span>
+                  <span className="flex min-w-0 flex-col max-lg:hidden">
+                    <span className="text-sm leading-snug font-bold text-foreground">{g.title}</span>
+                    <span className="text-xs text-muted tabular-nums">
+                      {done}/{g.items.length} bài
+                    </span>
+                  </span>
                 </button>
               );
             })}
-            <select
-              aria-label="Lọc theo trạng thái học"
-              value={status}
-              onChange={(e) => setStatus(e.target.value as StatusFilter)}
-              className="h-10 rounded-xl border border-line bg-card px-3 text-xs font-semibold text-foreground focus:border-accent focus:outline-none"
+          </div>
+          {signedIn === false && (
+            <p className="px-2.5 text-[13px] leading-relaxed text-muted max-lg:hidden">
+              <LoginLink href="/login?next=/ngu-phap" className="font-semibold text-accent-text underline-offset-4 hover:underline">
+                Đăng nhập
+              </LoginLink>{" "}
+              để giữ tiến độ trên mọi máy.
+            </p>
+          )}
+        </div>
+
+        {/* Danh sách bài. Nhóm không chọn chỉ ẩn đi (không gỡ) để máy tìm kiếm vẫn thấy link của cả 58 bài */}
+        <div className="flex min-w-0 flex-col gap-4">
+          {next && !found && (
+            <Link
+              href={`/ngu-phap/${next.slug}`}
+              className="on-band group flex items-center gap-4 rounded-[var(--radius-lg)] bg-[var(--band)] px-5 py-4 transition-colors hover:bg-[var(--band-deep)] sm:px-7 sm:py-5"
             >
-              <option value="all">Tất cả bài</option>
-              <option value="todo">Chưa học</option>
-              <option value="done">Đã hoàn thành</option>
-            </select>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="text-sm font-semibold text-accent-text">{doneSet.size ? "Học tiếp" : "Bắt đầu từ đây"}</span>
+                <span className="font-display text-lg leading-snug font-bold tracking-[-0.02em] text-foreground sm:text-xl">{next.title}</span>
+              </span>
+              <ArrowRight className="size-5 shrink-0 text-foreground transition-transform group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden />
+            </Link>
+          )}
+
+          <div className="card p-3 sm:p-4">
+            {found && (
+              <section aria-label="Kết quả tìm kiếm">
+                <p role="status" className="px-3 pt-2 pb-2 text-sm text-muted sm:px-4">
+                  {found.length ? `${found.length} bài khớp với “${query.trim()}”` : `Không có bài nào khớp với “${query.trim()}”. Thử từ ngắn hơn, như “Perfekt” hay “giới từ”.`}
+                </p>
+                <ul>{found.map((l) => row(l, null))}</ul>
+              </section>
+            )}
+            {shown.map((g) => (
+              <section key={g.hash} aria-labelledby={`nhom-${g.hash}`} hidden={!!found || g.hash !== active.hash}>
+                <div className="flex flex-col gap-1 px-3 pt-3 pb-4 sm:px-4">
+                  <h2 id={`nhom-${g.hash}`} className="section-title">
+                    {view === "roadmap" && `${g.mark} · `}
+                    {g.title}
+                  </h2>
+                  <p className="max-w-[60ch] text-sm leading-relaxed text-muted">{g.note}</p>
+                </div>
+                <ol>{g.items.map((l, i) => row(l, i + 1))}</ol>
+              </section>
+            ))}
           </div>
         </div>
-
-        {/* Nhảy nhanh đến từng chương */}
-        {view === "chapters" && !hasActiveFilter && (
-          <nav aria-label="Nhảy nhanh tới từng chương" className="flex flex-wrap gap-1.5">
-            {categories.map((cat) => (
-              <a
-                key={cat.id}
-                href={`#chuong-${cat.id}`}
-                className="inline-flex items-center gap-1.5 rounded-full border border-line bg-sidebar px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:border-line-strong hover:text-foreground"
-              >
-                <span className="font-mono text-xs font-bold text-accent-text">{cat.order}</span>
-                <span>{cat.title}</span>
-              </a>
-            ))}
-          </nav>
-        )}
-
-        {view === "chapters" && <CaseLegend />}
-      </section>
-
-      {/* Lộ trình hoặc danh sách 9 chương */}
-      {grouped.length === 0 ? (
-        <div className="card flex flex-col items-center gap-3 p-10 text-center">
-          <p className="text-base font-semibold text-foreground">
-            Không tìm thấy bài ngữ pháp phù hợp
-          </p>
-          <p className="max-w-[44ch] text-sm text-muted">
-            Thử từ khóa ngắn hơn (ví dụ: &ldquo;Dativ&rdquo;, &ldquo;Perfekt&rdquo;, &ldquo;Passiv&rdquo;, &ldquo;câu hỏi&rdquo;) hoặc đặt lại bộ lọc.
-          </p>
-          <Button
-            type="button"
-            onClick={() => {
-              setQuery("");
-              setLevel("ALL");
-              setStatus("all");
-            }}
-            variant="soft"
-            className="mt-1"
-          >
-            Đặt lại bộ lọc
-          </Button>
-        </div>
-      ) : view === "roadmap" ? (
-        <GrammarRoadmap lessons={filteredLessons} doneSet={doneSet} best={best} nextSlug={nextSlug} />
-      ) : (
-        <div className="flex flex-col gap-9">
-          {grouped.map(({ category, items, totalInCat, doneInCat }) => (
-            <section
-              key={category.id}
-              id={`chuong-${category.id}`}
-              className="scroll-mt-24 flex flex-col gap-3.5"
-            >
-              <div className="flex flex-col gap-1.5 border-b border-line pb-3 sm:flex-row sm:items-end sm:justify-between">
-                <div className="flex flex-col gap-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex size-6 items-center justify-center rounded-lg border border-accent/35 bg-accent-soft font-mono text-xs font-bold text-accent-text">
-                      {category.order}
-                    </span>
-                    <h2 className="section-title">{category.title}</h2>
-                    <span lang="de" className="text-sm font-medium text-muted">
-                      · {category.germanTitle}
-                    </span>
-                  </div>
-                  <p className="max-w-[68ch] text-xs leading-relaxed text-muted sm:text-sm">
-                    {category.description}
-                  </p>
-                </div>
-
-                <div className="flex shrink-0 items-center gap-2 text-xs text-muted">
-                  <span className="badge border border-line bg-sidebar font-semibold text-foreground">
-                    {category.levelRange}
-                  </span>
-                  <span className="font-mono tabular-nums">
-                    {doneInCat}/{totalInCat} bài
-                  </span>
-                </div>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                {items.map((lesson) => {
-                  const done = isDone(lesson.slug);
-                  return (
-                    <Link
-                      key={lesson.slug}
-                      href={`/ngu-phap/${lesson.slug}`}
-                      className={`card card-link group flex flex-col justify-between gap-3 p-4 transition-colors ${
-                        done ? "border-ok/35 bg-card" : ""
-                      }`}
-                    >
-                      <div className="flex flex-col gap-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="rounded-md border border-line bg-sidebar px-2 py-0.5 font-mono text-xs font-bold text-foreground">
-                              {lesson.code}
-                            </span>
-                            <LevelBadge level={lesson.level} />
-                          </div>
-                          {done ? (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-ok-text">
-                              <CheckCircle2 className="size-4" aria-hidden /> Đã học
-                            </span>
-                          ) : (
-                            <ArrowRight
-                              className="size-4 text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent-text"
-                              aria-hidden
-                            />
-                          )}
-                        </div>
-
-                        <div>
-                          <h3 className="text-[0.9375rem] leading-snug font-bold text-foreground group-hover:text-accent-text">
-                            {lesson.title}
-                          </h3>
-                          <p lang="de" className="mt-0.5 text-xs font-medium text-muted">
-                            {lesson.germanTitle}
-                          </p>
-                        </div>
-
-                        <p className="line-clamp-2 text-xs leading-relaxed text-muted">
-                          {lesson.summary}
-                        </p>
-                      </div>
-
-                      <div className="flex items-center gap-3 border-t border-line/70 pt-2.5 text-xs text-muted">
-                        <span>{lesson.sectionCount} phần kiến thức</span>
-                        {lesson.quizCount > 0 && (
-                          <span className="inline-flex items-center gap-1">
-                            <CircleHelp className="size-3 text-link" aria-hidden />
-                            {lesson.quizCount} câu bài tập
-                          </span>
-                        )}
-                      </div>
-                    </Link>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
-        </div>
-      )}
+      </div>
     </div>
   );
 }

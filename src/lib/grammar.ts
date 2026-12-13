@@ -4,6 +4,7 @@ import { ARTIKEL_LESSONS } from "@/content/grammar/artikel";
 import { NOMEN_LESSONS } from "@/content/grammar/nomen";
 import { PRAEPOSITIONEN_LESSONS } from "@/content/grammar/praepositionen";
 import { PRONOMEN_LESSONS } from "@/content/grammar/pronomen";
+import { ROADMAP_ORDER } from "@/content/grammar/roadmap";
 import { SATZBAU_LESSONS } from "@/content/grammar/satzbau";
 import {
   GRAMMAR_CATEGORIES,
@@ -60,10 +61,7 @@ const LESSON_MAP = new Map<string, GrammarLesson>(
 export type GrammarLessonSummary = Pick<
   GrammarLesson,
   "slug" | "categoryId" | "order" | "code" | "title" | "germanTitle" | "level" | "summary"
-> & {
-  sectionCount: number;
-  quizCount: number;
-};
+>;
 
 export const ALL_GRAMMAR_SUMMARIES: GrammarLessonSummary[] = ALL_GRAMMAR_LESSONS.map((l) => ({
   slug: l.slug,
@@ -74,8 +72,6 @@ export const ALL_GRAMMAR_SUMMARIES: GrammarLessonSummary[] = ALL_GRAMMAR_LESSONS
   germanTitle: l.germanTitle,
   level: l.level,
   summary: l.summary,
-  sectionCount: l.sections.length,
-  quizCount: l.quiz.length,
 }));
 
 export function getGrammarCategory(id: GrammarCategoryId): GrammarCategory | undefined {
@@ -86,15 +82,16 @@ export function getGrammarLesson(slug: string): GrammarLesson | undefined {
   return LESSON_MAP.get(slug);
 }
 
+/** Bài liền trước / liền sau theo lộ trình A1 → B2 (đúng thứ tự ở trang mục lục) */
 export function getAdjacentLessons(slug: string): {
   prev: GrammarLesson | null;
   next: GrammarLesson | null;
 } {
-  const idx = ALL_GRAMMAR_LESSONS.findIndex((l) => l.slug === slug);
+  const idx = ROADMAP_ORDER.indexOf(slug);
   if (idx < 0) return { prev: null, next: null };
   return {
-    prev: idx > 0 ? ALL_GRAMMAR_LESSONS[idx - 1] : null,
-    next: idx < ALL_GRAMMAR_LESSONS.length - 1 ? ALL_GRAMMAR_LESSONS[idx + 1] : null,
+    prev: LESSON_MAP.get(ROADMAP_ORDER[idx - 1]) ?? null,
+    next: LESSON_MAP.get(ROADMAP_ORDER[idx + 1]) ?? null,
   };
 }
 

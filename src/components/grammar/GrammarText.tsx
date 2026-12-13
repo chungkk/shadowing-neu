@@ -9,33 +9,29 @@ const CASE_STYLES: Record<CaseTag, string> = {
   gen: "font-semibold text-amber",
 };
 
-const CASE_META: { id: CaseTag; label: string; question: string; badgeClass: string; dotClass: string }[] = [
+const CASE_META: { id: CaseTag; label: string; question: string; dotClass: string }[] = [
   {
     id: "nom",
     label: "Nominativ",
     question: "Wer? / Was?",
-    badgeClass: "border-ok/30 bg-ok-soft text-ok-text",
     dotClass: "bg-ok",
   },
   {
     id: "akk",
     label: "Akkusativ",
     question: "Wen? / Was?",
-    badgeClass: "border-grape/30 bg-grape-soft text-grape-text",
     dotClass: "bg-grape",
   },
   {
     id: "dat",
     label: "Dativ",
     question: "Wem?",
-    badgeClass: "border-red/30 bg-red-soft text-red-400",
     dotClass: "bg-red-400",
   },
   {
     id: "gen",
     label: "Genitiv",
     question: "Wessen?",
-    badgeClass: "border-gold/30 bg-gold-soft text-amber",
     dotClass: "bg-amber",
   },
 ];
@@ -162,28 +158,17 @@ export function GrammarText({ text, className }: { text: string; className?: str
   return className ? <span className={className}>{rendered}</span> : <>{rendered}</>;
 }
 
-/** Chú giải màu 4 Cách (Nominativ · Akkusativ · Dativ · Genitiv) */
-export function CaseLegend({ compact = false }: { compact?: boolean }) {
+/** Chú giải màu 4 Cách: một dòng chấm màu + tên */
+export function CaseLegend() {
   return (
-    <div
-      className={
-        compact
-          ? "flex flex-wrap items-center gap-1.5"
-          : "flex flex-wrap items-center gap-2 rounded-xl border border-line bg-sidebar/80 px-3.5 py-2.5"
-      }
-      aria-label="Chú giải màu 4 cách tiếng Đức"
-    >
-      {!compact && <span className="mr-1 text-xs font-semibold text-muted">Màu 4 Cách:</span>}
+    <ul aria-label="Màu của 4 Cách" className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[13px]">
       {CASE_META.map((c) => (
-        <span
-          key={c.id}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${c.badgeClass}`}
-        >
-          <span className={`size-1.5 rounded-full ${c.dotClass}`} aria-hidden />
-          <span>{c.label}</span>
-          {!compact && <span className="font-normal opacity-80">({c.question})</span>}
-        </span>
+        <li key={c.id} className="inline-flex items-center gap-1.5">
+          <span className={`size-2 rounded-full ${c.dotClass}`} aria-hidden />
+          <span className={CASE_STYLES[c.id]}>{c.label}</span>
+          <span className="text-muted">{c.question}</span>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }

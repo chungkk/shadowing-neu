@@ -2,15 +2,13 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, BookOpen, ChevronRight, Languages } from "lucide-react";
-import LevelBadge from "@/components/LevelBadge";
+import { ArrowLeft } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import { ListSkeleton } from "@/components/Skeleton";
 import GrammarLessonView from "@/components/grammar/GrammarLessonView";
 import {
   ALL_GRAMMAR_LESSONS,
   getAdjacentLessons,
-  getGrammarCategory,
   getGrammarLesson,
   stripGrammarMarkup,
 } from "@/lib/grammar";
@@ -49,7 +47,6 @@ async function GrammarLessonContent({ params }: PageProps) {
   const lesson = getGrammarLesson(slug);
   if (!lesson) notFound();
 
-  const category = getGrammarCategory(lesson.categoryId);
   const { prev, next } = getAdjacentLessons(lesson.slug);
   const lv = parseCefrLevel(lesson.level);
   const deck = deckForLevel(lesson.level);
@@ -87,102 +84,43 @@ async function GrammarLessonContent({ params }: PageProps) {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
 
-      {/* Đường dẫn phân cấp */}
-      <nav
-        aria-label="Đường dẫn"
-        className="flex flex-wrap items-center gap-1.5 text-xs text-muted"
-      >
-        <Link href="/ngu-phap" className="font-medium hover:text-foreground hover:underline">
-          Ngữ pháp
+      <div className="flex flex-col gap-4">
+        <Link
+          href={`/ngu-phap#${lesson.level.toLowerCase()}`}
+          className="inline-flex min-h-10 w-fit items-center gap-1.5 text-sm font-semibold text-muted transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="size-4" aria-hidden /> Ngữ pháp {lesson.level}
         </Link>
-        {category && (
-          <>
-            <ChevronRight className="size-3.5 shrink-0 opacity-60" aria-hidden />
-            <Link
-              href={`/ngu-phap#chuong-${category.id}`}
-              className="hover:text-foreground hover:underline"
-            >
-              Chương {category.order}: {category.title}
-            </Link>
-          </>
-        )}
-        <ChevronRight className="size-3.5 shrink-0 opacity-60" aria-hidden />
-        <span className="font-mono font-semibold text-foreground">{lesson.code}</span>
-      </nav>
-
-      <PageHeader
-        sec="de"
-        compact
-        title={lesson.title}
-        sub={
-          lesson.title.includes("(") ||
-          lesson.title.toLowerCase().includes(lesson.germanTitle.toLowerCase()) ? (
-            lesson.summary
-          ) : (
-            <>
-              <span lang="de" className="font-semibold text-foreground/85">
-                {lesson.germanTitle}
-              </span>
-              <span> — {lesson.summary}</span>
-            </>
-          )
-        }
-        meta={
-          <>
-            <span className="rounded-md border border-line bg-sidebar px-2 py-0.5 font-mono text-xs font-bold text-foreground">
-              {lesson.code}
-            </span>
-            <LevelBadge level={lesson.level} />
-          </>
-        }
-      />
+        <PageHeader sec="de" compact title={lesson.title} sub={lesson.summary} />
+      </div>
 
       <GrammarLessonView
         lesson={lesson}
         exercises={grammarExercises(lesson.slug)}
         mistakes={grammarMistakes(lesson.slug)}
         titles={LESSON_TITLES}
-        category={category}
         prev={prev}
         next={next}
       />
 
       {/* Liên kết nội bộ sang video luyện nghe & kho từ vựng cùng trình độ */}
-      <section aria-label="Thực hành thêm cùng trình độ" className="card flex flex-col gap-3 p-4 sm:p-5">
-        <h2 className="section-title text-base">Thực hành thêm ở trình độ {lesson.level}</h2>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Link href={lv ? levelCatalogPath(lv) : "/tieng-duc"} className="surface card-link flex items-center gap-3 p-3.5">
-            <span className="icon-bubble tint-accent size-9 shrink-0">
-              <Languages className="size-4" aria-hidden />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-foreground">
-                Luyện nghe nói qua video {lesson.level}
-              </span>
-              <span className="block text-xs text-muted">
-                Áp dụng ngữ pháp vào hội thoại bản xứ với Shadowing &amp; Dictation
-              </span>
-            </span>
-            <ArrowRight className="size-4 shrink-0 text-muted" aria-hidden />
-          </Link>
-          {deck && (
-            <Link href={`/vocab/decks/${deck.slug}`} className="surface card-link flex items-center gap-3 p-3.5">
-              <span className="icon-bubble tint-sec size-9 shrink-0">
-                <BookOpen className="size-4" aria-hidden />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-foreground">
-                  Từ vựng {deck.title}
-                </span>
-                <span className="block text-xs text-muted">
-                  {deck.wordCount.toLocaleString("vi-VN")} từ kèm nghĩa tiếng Việt, der/die/das và ôn SRS
-                </span>
-              </span>
-              <ArrowRight className="size-4 shrink-0 text-muted" aria-hidden />
-            </Link>
-          )}
-        </div>
-      </section>
+      <p className="max-w-3xl text-sm leading-relaxed text-muted">
+        Luyện thêm ở trình độ {lesson.level}:{" "}
+        <Link href={lv ? levelCatalogPath(lv) : "/tieng-duc"} className="font-semibold text-accent-text underline-offset-4 hover:underline">
+          nghe nói qua video
+        </Link>
+        {deck && (
+          <>
+            {" "}
+            hoặc{" "}
+            <Link href={`/vocab/decks/${deck.slug}`} className="font-semibold text-accent-text underline-offset-4 hover:underline">
+              bộ {deck.title}
+            </Link>{" "}
+            ({deck.wordCount.toLocaleString("vi-VN")} từ)
+          </>
+        )}
+        .
+      </p>
     </>
   );
 }
@@ -190,7 +128,7 @@ async function GrammarLessonContent({ params }: PageProps) {
 /* params đọc trong Suspense: khung trang + skeleton prerender được, nội dung bài stream vào sau */
 export default function GrammarLessonPage(props: PageProps) {
   return (
-    <main className="page gap-6" data-sec="de">
+    <main className="page gap-8" data-sec="de">
       <Suspense fallback={<ListSkeleton rows={5} />}>
         <GrammarLessonContent {...props} />
       </Suspense>

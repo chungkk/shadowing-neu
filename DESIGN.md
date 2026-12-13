@@ -63,6 +63,7 @@ Header và nội dung chung một nền kem; màu đậm chỉ xuất hiện the
 - **`.on-band`** (`styles/layout/shell.css`): khối luôn tối, dùng bộ token tối + bề mặt trắng trong suốt; `--accent` = `--band-accent`. Dùng cho hero trang chủ, thẻ chính, footer.
 - **Header** (`src/app/(app)/layout.tsx`): `.site-header` nền `--background`, không viền, cao 56px (`h-14`), sticky — thành phần sticky bên dưới dùng `top-14`. Menu chính chỉ chữ, nằm giữa, không mũi tên (rê chuột vẫn xổ menu con); mục đang mở chữ đậm + vạch 3px `--accent`. Khách thấy nút "Bắt đầu học" `variant="primary"`.
 - **Trang chủ** (`page.tsx`, `styles/pages/home.css`): hero `.home-hero` → chọn nội dung học (4 thẻ, hình minh hoạ là chính nội dung học thu nhỏ) → công cụ → câu hỏi thường gặp.
+- **Ngữ pháp** (`components/grammar/`): mục lục = cột trái chọn trình độ / chương, bên phải chỉ danh sách tên bài của nhóm đang chọn (nhóm lưu ở neo địa chỉ `#a1`, `#chuong-verben`). Trang bài = một cột chữ, không đóng khung từng khối; bài tập hiện mỗi lần một câu.
 - **Thẻ chính** (`BigCard primary`): nền `--band` đặc, chữ trắng — điểm nhấn duy nhất của trang tổng quan.
 - **Thanh dưới điện thoại**: nền `--card`, mục đang mở = chữ đậm + vạch `--accent` ở mép trên.
 - **Footer** (`SiteFooter`): khối `.site-footer-panel` nền `--band` bo góc: câu thương hiệu, link app / tiện ích, rồi một dòng liên kết thông tin/pháp lý + bản quyền.
