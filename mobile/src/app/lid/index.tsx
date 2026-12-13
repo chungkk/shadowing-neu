@@ -6,7 +6,7 @@ import { SymbolView } from "expo-symbols";
 import { summarize } from "@shared/quiz/types";
 import { Row, Section } from "@/components/SettingsList";
 import { Text } from "@/components/Text";
-import { BigTile, HeroCard, QuizTabScreen, openRun } from "@/components/quiz/QuizParts";
+import { BigTile, HeroCard, QuizHome, openRun } from "@/components/quiz/QuizParts";
 import { useAuth } from "@/lib/auth";
 import { EXAM, EXAM_TOTAL, getSet, getState, stateIds } from "@/lib/quiz/lid";
 import { syncQuiz, useModule, usePrefs } from "@/lib/quiz/store";
@@ -14,8 +14,8 @@ import { useL } from "@/lib/quiz/strings";
 import { WAPPEN } from "@/lib/quiz/wappen";
 import { C, R } from "@/lib/theme";
 
-/** Tab Leben in Deutschland: 300 câu chung + 10 câu của bang, thi thử 33 câu */
-export default function LidTab() {
+/** Leben in Deutschland (mở từ tab Luyện thi): 300 câu chung + 10 câu của bang, thi thử 33 câu */
+export default function LidScreen() {
   const L = useL();
   const { user } = useAuth();
   const { state, stateChosen } = usePrefs();
@@ -40,7 +40,7 @@ export default function LidTab() {
   );
 
   return (
-    <QuizTabScreen
+    <QuizHome
       refreshing={refreshing}
       onRefresh={
         user
@@ -109,7 +109,7 @@ export default function LidTab() {
         <Row icon="mappin.and.ellipse" title={L(`Câu của ${st.name}`, `Fragen zu ${st.name}`)} value={count(stIds.length)} onPress={() => openRun("lid", "ueben", "state")} />
         <Row icon="chart.bar" title={L("Thống kê", "Statistik")} onPress={() => router.push({ pathname: "/quiz/stats", params: { module: "lid" } })} />
       </Section>
-    </QuizTabScreen>
+    </QuizHome>
   );
 }
 

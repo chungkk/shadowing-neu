@@ -8,6 +8,7 @@ import { currentLang, isLang, useI18n, type Lang } from "./i18n";
 import { clearUserReminderPrefs } from "./reminderPrefs";
 import { clearDailyReminder, syncDailyReminder } from "./reminders";
 import { signOutGoogle } from "./social";
+import { clearGrammar, syncGrammar } from "./grammar-store";
 import { clearQuizOnLogout, syncQuiz } from "./quiz/store";
 import { purgeOffline } from "./offline";
 import { persistStudy, purgeStudy, setStudyUser } from "./study-sync";
@@ -28,7 +29,7 @@ export async function purgeAccountLocalData(uid: number | null) {
     purgeStudy(uid);
   }
   purgeLegacyRecordings();
-  // Tiến độ Ngữ pháp từ các bản cũ (tính năng đã bỏ)
+  // Tiến độ Ngữ pháp từ các bản cũ (nay nằm ở grammar-store)
   try {
     const f = new File(Paths.document, "grammar-done.json");
     if (f.exists) f.delete();
@@ -143,6 +144,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           await signOutGoogle();
           await setToken(null); // hết hạn / đã đổi mật khẩu / tài khoản bị xoá
           clearQuizOnLogout();
+          clearGrammar();
           void syncDailyReminder(false);
           if (authSeqRef.current !== seq) return;
           setUserState(null);
@@ -158,7 +160,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const uid = user?.id ?? null;
   useEffect(() => {
     setStudyUser(uid);
-    const sub = AppState.addEventListener("change", (s) => (s === "active" ? setStudyUser(uid) : persistStudy()));
+    void syncGrammar(uid);
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s !== "active") return persistStudy();
+      setStudyUser(uid);
+      void syncGrammar(uid);
+    });
     return () => sub.remove();
   }, [uid]);
 
@@ -220,6 +227,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await signOutGoogle(); // lần sau được chọn lại tài khoản Google
         await setToken(null);
         clearQuizOnLogout();
+        clearGrammar();
         purgeLegacyRecordings();
         void syncDailyReminder(false);
         setUserState(null);

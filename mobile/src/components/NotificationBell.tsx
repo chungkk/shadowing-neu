@@ -29,6 +29,8 @@ const SEC_ICON: Record<NonNullable<NoticeLink["sec"]>, SFSymbol> = {
 function appPath(href: string): Href | null {
   const path = href.split(/[?#]/)[0];
   if (path === "/tieng-duc" || path.startsWith("/tieng-duc/")) return "/";
+  if (path === "/ngu-phap") return "/grammar";
+  if (path.startsWith("/ngu-phap/")) return `/grammar/${path.slice("/ngu-phap/".length)}`;
   if (path === "/lai-xe" || path.startsWith("/lai-xe/")) return "/laixe";
   if (path === "/leben-in-deutschland" || path.startsWith("/leben-in-deutschland/")) return "/lid";
   return null;

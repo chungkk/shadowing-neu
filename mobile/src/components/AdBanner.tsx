@@ -6,7 +6,7 @@ import { ADS_ENABLED, BANNER_UNIT_ID, useAdsReady } from "@/lib/ads";
 import { C } from "@/lib/theme";
 
 /**
- * Banner 320×50 neo ở cuối các tab chính (Tiếng Đức, Lái xe, LiD), ngay trên thanh tab.
+ * Banner 320×50 neo ở cuối tab Luyện thi (ngay trên thanh tab) và màn chính Lái xe, LiD (mép dưới màn hình).
  * Chưa có quảng cáo / không được phép xin quảng cáo thì không chiếm chỗ.
  */
 export function AdBanner() {

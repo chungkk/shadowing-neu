@@ -24,7 +24,6 @@ import { api, API_URL, type Stats, type User } from "@/lib/api";
 import { BrandBar } from "@/components/Brand";
 import { useSwitchTheme } from "@/components/ThemeRoot";
 import { useAuth } from "@/lib/auth";
-import { useDueCount } from "@/lib/due";
 import { openLegal } from "@/lib/legal";
 import { C, R, STICKER, useScheme, useThemePref } from "@/lib/theme";
 import { LANGS, useI18n } from "@/lib/i18n";
@@ -129,22 +128,13 @@ function ProfileCard({ user }: { user: User }) {
   );
 }
 
-/** Học tập: từ vựng · thống kê · hạng bằng + bang LiD */
+/** Học tập: thống kê · hạng bằng + bang LiD */
 function LearningSection({ user }: { user: User | null }) {
   const { t } = useI18n();
-  const due = useDueCount();
   return (
     <Section title={t("acc.learning")}>
-      <Row
-        first
-        icon="book.closed"
-        title={t("tabs.vocab")}
-        value={due ? t("decks.due", { n: due }) : undefined}
-        valueColor={C.amber}
-        onPress={() => router.push("/vocab")}
-      />
-      {user && <Row icon="chart.bar" title={t("acc.viewStats")} onPress={() => router.push("/stats")} />}
-      <Row icon="slider.horizontal.3" title={t("acc.learnPrefs")} onPress={() => router.push("/quiz/settings")} />
+      {user && <Row first icon="chart.bar" title={t("acc.viewStats")} onPress={() => router.push("/stats")} />}
+      <Row first={!user} icon="slider.horizontal.3" title={t("acc.learnPrefs")} onPress={() => router.push("/quiz/settings")} />
     </Section>
   );
 }

@@ -31,7 +31,7 @@ type Raw = {
   topic?: Topic;
   explainVi?: string;
 };
-// Sắp theo số Aufgabe chính thức (`nr`); ID giữ nguyên vì tiến độ lưu theo ID (khởi tạo lười khi mở tab LiD)
+// Sắp theo số Aufgabe chính thức (`nr`); ID giữ nguyên vì tiến độ lưu theo ID (khởi tạo lười khi mở tab Luyện thi)
 const byNr = (qs: Raw[]) => qs.map((q, i) => ({ q, nr: q.nr ?? i + 1 })).sort((a, b) => a.nr - b.nr);
 type IndexedLid = {
   general: { q: Raw; nr: number }[];

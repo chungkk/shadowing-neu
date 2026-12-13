@@ -38,8 +38,7 @@ const vi = {
   "addLesson.existsTitle": "Video này đã có bài học",
   "tabs.lessons": "Tiếng Đức",
   "tabs.vocab": "Từ vựng",
-  "tabs.driving": "Lái xe",
-  "tabs.lid": "LiD",
+  "tabs.exams": "Luyện thi",
   "tabs.settings": "Cài đặt",
 
   // Lỗi trình phát YouTube
@@ -72,6 +71,8 @@ const vi = {
   "lessons.podcast": "Podcast",
   "lessons.newest": "Mới",
   "lessons.continueHeading": "Tiếp tục học",
+  "lessons.grammar": "Ngữ pháp",
+  "lessons.vocabSub": "Sổ từ, bộ từ",
   "lessons.finished": "Xong",
   "lessons.relearning": "Học lại {p}%",
   "lessons.progressAt": "Câu {i}/{n}",
@@ -743,8 +744,7 @@ const de: Dict = {
   "addLesson.existsTitle": "Für dieses Video gibt es schon eine Lektion",
   "tabs.lessons": "Deutsch",
   "tabs.vocab": "Vokabeln",
-  "tabs.driving": "Führerschein",
-  "tabs.lid": "LiD",
+  "tabs.exams": "Prüfungen",
   "tabs.settings": "Einstellungen",
 
   // YouTube-Synchronisation
@@ -776,6 +776,8 @@ const de: Dict = {
   "lessons.podcast": "Podcast",
   "lessons.newest": "Neu",
   "lessons.continueHeading": "Weiterlernen",
+  "lessons.grammar": "Grammatik",
+  "lessons.vocabSub": "Wortliste, Sets",
   "lessons.finished": "Fertig",
   "lessons.relearning": "Wiederholung {p}%",
   "lessons.progressAt": "Satz {i}/{n}",

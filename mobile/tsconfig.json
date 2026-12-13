@@ -4,6 +4,7 @@
     "strict": true,
     "paths": {
       "@/*": ["./src/*"],
+      "@/content/*": ["../src/content/*"],
       "@/assets/*": ["./assets/*"],
       "@shared/*": ["../src/lib/*"],
       "@content/*": ["../src/content/*"]
@@ -28,6 +29,9 @@
     "../src/lib/laixe/units.ts",
     "../src/lib/laixe/stems-vi.ts",
     "../src/lib/quiz/types.ts",
+    "../src/lib/grammar.ts",
+    "../src/lib/grammar-exercises.ts",
+    "../src/lib/grammar-grade.ts",
     "../src/content/grammar/*.ts"
   ]
 }

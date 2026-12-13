@@ -16,13 +16,15 @@ import { useL } from "@/lib/quiz/strings";
 
 export const openRun = (module: QuizModule, mode: RunMode, scope: string) => router.push({ pathname: "/quiz/run", params: { module, mode, scope } });
 
-/** Khung tab Lái xe / LiD: thanh thương hiệu + cột cuộn */
-export function QuizTabScreen({
+/** Khung tab Luyện thi (`tab`: có thanh thương hiệu) và màn chính Lái xe / LiD (dưới thanh tiêu đề có nút quay lại): cột cuộn + quảng cáo */
+export function QuizHome({
   children,
+  tab,
   refreshing,
   onRefresh,
 }: {
   children: ReactNode;
+  tab?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
 }) {
@@ -30,8 +32,10 @@ export function QuizTabScreen({
   const PAD = tablet ? 24 : 16;
   return (
     <SafeAreaView style={styles.screen} edges={[]}>
-      <BrandBar />
+      {tab && <BrandBar />}
       <ScrollView
+        // Màn chính Lái xe / LiD nằm dưới thanh tiêu đề trong suốt của iOS: để hệ thống tự chừa chỗ
+        contentInsetAdjustmentBehavior={tab ? undefined : "automatic"}
         style={{ flex: 1 }}
         contentContainerStyle={{
           width: "100%",
@@ -39,7 +43,7 @@ export function QuizTabScreen({
           alignSelf: "center",
           paddingHorizontal: PAD,
           paddingTop: tablet ? 20 : 12,
-          paddingBottom: 120,
+          paddingBottom: tab ? 120 : 60,
           gap: 16,
         }}
         refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={C.accentText} /> : undefined}
@@ -76,7 +80,7 @@ export function ProgressBar({ ok, wrong, total }: { ok: number; wrong: number; t
   );
 }
 
-/** Đầu tab Lái xe / LiD: tiêu đề + một câu + nút đổi hạng / đổi bang, rồi thanh tiến độ */
+/** Đầu màn chính Lái xe / LiD: tiêu đề + một câu + nút đổi hạng / đổi bang, rồi thanh tiến độ */
 export function HeroCard({
   title,
   subtitle,

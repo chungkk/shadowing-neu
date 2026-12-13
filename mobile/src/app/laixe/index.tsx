@@ -3,14 +3,14 @@ import { View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { summarize } from "@shared/quiz/types";
 import { Row, Section } from "@/components/SettingsList";
-import { BigTile, HeroCard, QuizTabScreen, fmt, openRun } from "@/components/quiz/QuizParts";
+import { BigTile, HeroCard, QuizHome, fmt, openRun } from "@/components/quiz/QuizParts";
 import { useAuth } from "@/lib/auth";
 import { BOGEN_COUNT, classInfo, classQuestionIds } from "@/lib/quiz/fuehrerschein";
 import { syncQuiz, useModule, usePrefs } from "@/lib/quiz/store";
 import { useL } from "@/lib/quiz/strings";
 
-/** Tab Lái xe: lý thuyết bằng lái Đức mọi hạng */
-export default function LaixeTab() {
+/** Lái xe (mở từ tab Luyện thi): lý thuyết bằng lái Đức mọi hạng */
+export default function LaixeScreen() {
   const L = useL();
   const { user } = useAuth();
   const { cls } = usePrefs();
@@ -34,7 +34,7 @@ export default function LaixeTab() {
   );
 
   return (
-    <QuizTabScreen
+    <QuizHome
       refreshing={refreshing}
       onRefresh={
         user
@@ -81,7 +81,7 @@ export default function LaixeTab() {
         <Row icon="shuffle" title={L("Luyện tất cả", "Alle Fragen üben")} onPress={() => openRun("fuehrerschein", "ueben", "all")} />
         <Row icon="chart.bar" title={L("Thống kê", "Statistik")} onPress={() => router.push({ pathname: "/quiz/stats", params: { module: "fuehrerschein" } })} />
       </Section>
-    </QuizTabScreen>
+    </QuizHome>
   );
 }
 

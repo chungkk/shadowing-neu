@@ -55,7 +55,15 @@ function AppStack() {
   };
   return (
     <ThemeProvider value={theme}>
-      <Stack screenOptions={{ headerTintColor: C.link, headerTitleStyle: { color: C.text, fontFamily: DISPLAY, fontWeight: "800" }, headerBackButtonDisplayMode: "minimal" }}>
+      <Stack
+        screenOptions={{
+          headerTintColor: C.link,
+          headerTitleStyle: { color: C.text, fontFamily: DISPLAY, fontWeight: "800" },
+          headerBackButtonDisplayMode: "minimal",
+          // Không đặt thì màn con lấy màu chữ thanh trạng thái theo máy: máy nền tối + app nền sáng = chữ trắng trên nền kem
+          statusBarStyle: isDark() ? "light" : "dark",
+        }}
+      >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="lesson/[id]" options={{ title: "" }} />
         <Stack.Screen name="admin/users" options={{ title: "" }} />
@@ -71,9 +79,14 @@ function AppStack() {
         <Stack.Screen name="quiz/run" options={{ title: "" }} />
         <Stack.Screen name="quiz/stats" options={{ title: "" }} />
         <Stack.Screen name="quiz/settings" options={{ title: "", presentation: "modal" }} />
+        <Stack.Screen name="laixe/index" options={{ title: "" }} />
         <Stack.Screen name="laixe/learn" options={{ title: "" }} />
         <Stack.Screen name="laixe/bogen" options={{ title: "" }} />
+        <Stack.Screen name="lid/index" options={{ title: "" }} />
         <Stack.Screen name="lid/learn" options={{ title: "" }} />
+        <Stack.Screen name="grammar/index" options={{ title: "" }} />
+        <Stack.Screen name="grammar/[slug]" options={{ title: "" }} />
+        <Stack.Screen name="grammar/quiz/[slug]" options={{ title: "" }} />
         <Stack.Screen name="feedback" options={{ title: "", presentation: "modal" }} />
       </Stack>
     </ThemeProvider>

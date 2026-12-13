@@ -14,7 +14,7 @@ export default function TabLayout() {
 
   const uid = user?.id ?? null;
 
-  // Badge tab Cài đặt (lối vào Từ vựng): tải số mục đến hạn lúc mở app và mỗi lần quay lại app (số đến hạn đổi theo thời gian)
+  // Badge tab Tiếng Đức (từ đến hạn ôn): tải số mục đến hạn lúc mở app và mỗi lần quay lại app (số đến hạn đổi theo thời gian)
   useEffect(() => {
     if (uid === null) {
       setDueCount(0);
@@ -43,13 +43,9 @@ export default function TabLayout() {
         <NativeTabs.Trigger.Icon sf={{ default: "books.vertical", selected: "books.vertical.fill" }} md="school" />
         {due > 0 && <NativeTabs.Trigger.Badge>{due > 99 ? "99+" : String(due)}</NativeTabs.Trigger.Badge>}
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="laixe">
-        <NativeTabs.Trigger.Label>{t("tabs.driving")}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: "car", selected: "car.fill" }} md="directions_car" />
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="lid">
-        <NativeTabs.Trigger.Label>{t("tabs.lid")}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: "building.columns", selected: "building.columns.fill" }} md="account_balance" />
+      <NativeTabs.Trigger name="exams">
+        <NativeTabs.Trigger.Label>{t("tabs.exams")}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "list.bullet.clipboard", selected: "list.bullet.clipboard.fill" }} md="assignment" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="settings">
         <NativeTabs.Trigger.Label>{t("tabs.settings")}</NativeTabs.Trigger.Label>

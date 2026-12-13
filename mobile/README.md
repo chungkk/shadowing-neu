@@ -1,6 +1,6 @@
 # HalloVN — app di động
 
-App Expo (React Native) gộp Tiếng Đức + Lái xe + Leben in Deutschland, bundle `com.chungkk.hallovn`.
+App Expo (React Native) gộp Tiếng Đức (bài nghe, ngữ pháp, từ vựng) + Lái xe + Leben in Deutschland, bundle `com.chungkk.hallovn`.
 
 - Mã màn hình: `src/app/` (Expo Router), thành phần: `src/components/`, logic: `src/lib/`.
 - Dùng chung code và dữ liệu với web qua alias `@shared/*` (`../src/lib`) và `@content/*` (`../src/content`) — xem `metro.config.js`, `tsconfig.json`.

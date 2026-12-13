@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
-import { SymbolView } from "expo-symbols";
+import { SymbolView, type SFSymbol } from "expo-symbols";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FlatList,
@@ -20,6 +20,7 @@ import {
   type DictationBlocker,
   type GuestDictSession,
 } from "@shared/lesson-lock";
+import { GRAMMAR_ROADMAP, ROADMAP_ORDER, nextInRoadmap } from "@content/grammar/roadmap";
 import { BrandBar } from "@/components/Brand";
 import { DownloadButton } from "@/components/DownloadButton";
 import { Mascot } from "@/components/Mascot";
@@ -41,6 +42,7 @@ import { useI18n, type TFn } from "@/lib/i18n";
 import { useLayout } from "@/lib/layout";
 import { fmtSize, useOfflineLessons } from "@/lib/offline";
 import { usePoints } from "@/lib/points";
+import { useGrammar } from "@/lib/useGrammar";
 import { flushStudy, localSummaries } from "@/lib/study-sync";
 import {
   computeBlockersFromProgress,
@@ -54,7 +56,7 @@ import {
 import { C, LEVELS, STICKER, alpha, BAND, R } from "@/lib/theme";
 
 const STALE_MS = 5 * 60_000;
-const CONTINUE_SHOWN = 3;
+const CONTINUE_SHOWN = 2;
 const CONTINUE_MAX = 20;
 const SHELF_MAX = 10;
 const EMPTY_BLOCKERS: DictationBlocker[] = [];
@@ -544,6 +546,43 @@ type Item = {
   row?: LessonSummary[];
 };
 
+/** Hai lối vào ngang hàng với bài nghe: Ngữ pháp · Từ vựng */
+function Shortcuts() {
+  const { t } = useI18n();
+  const { done } = useGrammar();
+  // Trình độ đang học dở theo lộ trình; xong hết thì đếm cả lộ trình
+  const next = nextInRoadmap(done);
+  const step = GRAMMAR_ROADMAP.find((s) => next && s.slugs.includes(next));
+  const slugs = step?.slugs ?? ROADMAP_ORDER;
+  const count = `${slugs.filter((s) => done.has(s)).length}/${slugs.length}`;
+  return (
+    <View style={{ flexDirection: "row", gap: 12 }}>
+      <Shortcut icon="text.book.closed.fill" title={t("lessons.grammar")} sub={step ? `${step.level} · ${count}` : count} onPress={() => router.push("/grammar")} />
+      <Shortcut icon="character.book.closed.fill" title={t("tabs.vocab")} sub={t("lessons.vocabSub")} onPress={() => router.push("/vocab")} />
+    </View>
+  );
+}
+
+function Shortcut({ icon, title, sub, onPress }: { icon: SFSymbol; title: string; sub: string; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={() => {
+        haptic.tap();
+        onPress();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}, ${sub}`}
+      style={({ pressed }) => ({ flex: 1, gap: 12, padding: 14, borderRadius: R.lg, ...STICKER, backgroundColor: pressed ? C.card2 : C.card, transform: [{ scale: pressed ? 0.98 : 1 }] })}
+    >
+      <IconBubble name={icon} size={36} />
+      <View style={{ gap: 2 }}>
+        <Text style={{ color: C.text, fontSize: 16, fontWeight: "700" }}>{title}</Text>
+        <Text style={{ color: C.muted, fontSize: 13, fontVariant: ["tabular-nums"] }}>{sub}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
 export default function LessonsScreen() {
   const { width, tablet } = useLayout();
   const { t } = useI18n();
@@ -787,6 +826,8 @@ export default function LessonsScreen() {
           <SymbolView name="arrow.right" size={16} tintColor="#ffffff" weight="semibold" />
         </Pressable>
       )}
+
+      <Shortcuts />
 
       {/* Tiếp tục học */}
       {continuing.length > 0 && (
