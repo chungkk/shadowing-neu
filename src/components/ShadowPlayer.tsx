@@ -840,7 +840,8 @@ export default function ShadowPlayer({
   const current = segments[idx];
 
   // ---- Bấm vào từ / cụm từ: bảng tra từ + lưu từ ----
-  const pickWord = (word: string, context = current?.text ?? "") => {
+  const pickWord = (raw: string, context = current?.text ?? "") => {
+    const word = cleanWord(raw); // ô Chính tả gửi cả dấu câu ("galoppierten.")
     if (!word) return;
     pause(); // dừng video để xem nghĩa / nghe phát âm; bấm ▶ để phát tiếp
     setPicked({ word, context });

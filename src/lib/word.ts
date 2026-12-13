@@ -4,9 +4,9 @@ import { getTranslations, saveTranslations } from "./db";
 import { chatJson } from "./translate";
 
 /**
- * Dịch nghĩa 1 từ tiếng Đức theo ngữ cảnh câu, bằng lời nói hằng ngày (tiếng Việt / Anh / Đức đơn giản — theo giao diện app).
+ * Nghĩa từ điển của 1 từ tiếng Đức (tiếng Việt / Anh / Đức đơn giản — theo giao diện app); câu chỉ dùng để chọn đúng nghĩa khi từ có nhiều nghĩa.
  * Chỉ dùng Groq và Gemini, luân phiên đều: Groq 120b ↔ Gemini Flash-Lite, Groq 20b dự phòng. Chờ mỗi model tối đa 4s (chi tiết 12s).
- * Kết quả lưu trong kho bản dịch (bảng translations, khoá "wordm:<lang>:…") → mỗi từ trong mỗi câu chỉ hỏi AI 1 lần.
+ * Kết quả lưu trong kho bản dịch (bảng translations, khoá "wordm2:<lang>:…") → mỗi từ trong mỗi câu chỉ hỏi AI 1 lần.
  */
 
 export type WordLang = "vi" | "en" | "de";
@@ -14,27 +14,41 @@ export type WordInfo = { word: string; meaning: string };
 
 const prompt = (lang: WordLang) =>
   lang === "de"
-    ? 'Du hilfst Deutschlernenden. Du bekommst JSON {"word", "sentence"}. ' +
-      "Gib die genaue Bedeutung des Wortes in GENAU diesem Satz an. Ist es Teil einer Redewendung, festen Wendung oder eines trennbaren Verbs, " +
-      "erkläre die ganze Wendung (z. B. \"keinen Bock haben\" → \"keine Lust haben\"), nie wörtlich — " +
-      "als treffendes, alltagssprachliches Synonym oder ganz kurze Umschreibung (1–4 Wörter). " +
-      "NUR dieses Wort (bzw. die kürzeste Wendung, zu der es gehört) — keine anderen Wörter des Satzes. " +
+    ? 'Du bist ein Lernerwörterbuch für Deutsch. Du bekommst JSON {"word", "sentence"}. ' +
+      "Gib die Wörterbuchbedeutung von \"word\" an — nur dieses Wort, nicht den Satz und nicht die Wendung, in der es steht. " +
+      "Der Satz dient NUR dazu, bei mehrdeutigen Wörtern die passende Bedeutung zu wählen. " +
+      'Gehört das Wort zu einem trennbaren Verb, gilt das ganze Verb ("fängt … an" → anfangen). ' +
+      'Besteht "word" aus mehreren Wörtern, erkläre die ganze Wendung. ' +
+      "Antworte mit einem einfachen Synonym oder einer ganz kurzen Umschreibung (1–4 Wörter), Verben im Infinitiv. " +
       'Nicht das Wort selbst wiederholen, keine Erklärung. Antworte NUR mit JSON {"meaning": "…"}.'
-    : `You help learners of German. Input JSON {"word", "sentence"}. ` +
-      `Give the precise meaning of the word in EXACTLY this sentence, in ${lang === "vi" ? "Vietnamese" : "English"}. ` +
-      `If the word is part of an idiom, fixed phrase or separable verb in this sentence, give the meaning of that whole phrase ` +
-      `(e.g. "keinen Bock haben" → "not in the mood", "Bescheid sagen" → "let … know"), never a literal word-by-word meaning. ` +
-      `Must be accurate and faithful, worded the way people naturally say it in everyday speech — not stiff dictionary wording. ` +
-      `Translate ONLY that word (or the shortest idiom it belongs to) — never other words of the sentence. 1–4 words, no explanations. ` +
-      `Reply ONLY with JSON {"meaning": "…"}.`;
+    : `You are a German learner's dictionary. Input JSON {"word", "sentence"}. ` +
+      `Give the dictionary meaning of "word" in ${lang === "vi" ? "Vietnamese" : "English"}: what this word itself means, NOT what the sentence or the surrounding phrase means. ` +
+      `Use the sentence ONLY to pick the right sense when the word has several (e.g. "Bank" = bench or bank). ` +
+      `Never add anything that comes from other words of the sentence (subject, object, greeting…): "Guten" in "Guten Morgen" → ${lang === "vi" ? '"tốt"' : '"good"'}. ` +
+      `For verbs give the base meaning of the infinitive, without tense or person${lang === "vi" ? ' (no "đã", "đang", "sẽ")' : ""}: "ging" → ${lang === "vi" ? '"đi"' : '"to go"'}. ` +
+      `If the word is part of a separable verb, give the meaning of the whole verb ("fängt … an" → anfangen). ` +
+      `If "word" itself consists of several words, give the meaning of that whole expression. ` +
+      `Use the precise, established ${lang === "vi" ? "Vietnamese" : "English"} equivalent that a good dictionary lists, not a word-by-word paraphrase. ` +
+      (lang === "vi"
+        ? // Qua từ gốc + nghĩa tiếng Anh trước thì mô hình chọn từ tiếng Việt chuẩn hơn ("galoppieren" → gallop → "phi nước đại")
+          `Work in this order: "lemma" = German dictionary form, "english" = its precise English equivalent in this sense, ` +
+          `"meaning" = the exact Vietnamese word for that same concept, in natural, correct Vietnamese (e.g. galoppieren → gallop → "phi nước đại"). ` +
+          `"meaning": 1–4 words, Vietnamese only, no explanations. Reply ONLY with JSON {"lemma": "…", "english": "…", "meaning": "…"}.`
+        : `1–4 words, no explanations. Reply ONLY with JSON {"meaning": "…"}.`);
+
+/** Bỏ dấu câu dính hai đầu từ ("galoppierten." → "galoppierten"); cụm từ và chữ viết tắt (z.B.) giữ nguyên */
+const bareWord = (word: string) =>
+  /\s/.test(word) || /\p{L}\.\p{L}/u.test(word) ? word : word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "") || word;
 
 const isMeaning = (x: unknown): x is { meaning: string } => {
   const m = (x as { meaning?: unknown })?.meaning;
   return typeof m === "string" && !!m.trim();
 };
 
-export async function translateWord(word: string, sentence: string, lang: WordLang): Promise<WordInfo> {
-  const key = `wordm:${lang}:` + createHash("sha1").update(`${word.toLowerCase()}|${sentence.trim()}`).digest("hex");
+export async function translateWord(rawWord: string, sentence: string, lang: WordLang): Promise<WordInfo> {
+  const word = bareWord(rawWord);
+  // v2: nghĩa của chính từ đó (câu chỉ để chọn nghĩa), trước đây hay dịch theo cả câu → hỏi lại AI
+  const key = `wordm2:${lang}:` + createHash("sha1").update(`${word.toLowerCase()}|${sentence.trim()}`).digest("hex");
   const cached = getTranslations([key]).get(key);
   if (cached) return { word, meaning: cached };
 
@@ -104,7 +118,8 @@ const isDetail = (x: unknown): x is WordDetail => {
   );
 };
 
-export async function wordDetail(word: string, sentence: string, lang: WordLang): Promise<WordDetail> {
+export async function wordDetail(rawWord: string, sentence: string, lang: WordLang): Promise<WordDetail> {
+  const word = bareWord(rawWord);
   // v2: prompt sửa pos (chỉ loại từ của lemma), ipa (đúng dạng đang hiện), use (chỉ mẫu tiếng Đức) → hỏi lại AI
   const key = `wordd2:${lang}:` + createHash("sha1").update(`${word.toLowerCase()}|${sentence.trim()}`).digest("hex");
   const cached = getTranslations([key]).get(key);
