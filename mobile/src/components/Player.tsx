@@ -495,10 +495,12 @@ export default function Player({
   const videoWidth = Math.round(width * (split ? 0.58 : tablet && dictation ? 0.6 : 1));
   const [kbOpen, setKbOpen] = useState(false);
   const playingRef = useRef(false);
-  const live = useRef({ dictation, autoStop, starredOnly, split, autoNext, rate, idx, kbOpen });
+  // Số câu đang có trong danh sách: đang ở Chính tả — kể cả khi bị khoá — thì danh sách rỗng, scrollToIndex sẽ ném lỗi làm hỏng cả màn
+  const listCount = dictationRequested ? 0 : segments.length;
+  const live = useRef({ dictation, autoStop, starredOnly, split, autoNext, rate, idx, kbOpen, listCount });
   useEffect(() => {
     playingRef.current = playing;
-    live.current = { dictation, autoStop, starredOnly, split, autoNext, rate, idx, kbOpen };
+    live.current = { dictation, autoStop, starredOnly, split, autoNext, rate, idx, kbOpen, listCount };
   });
 
   const markSeen = useCallback((i: number) => {
@@ -629,8 +631,8 @@ export default function Player({
       }
       return;
     }
-    listRef.current?.scrollToIndex({ index: idx, viewPosition: 0.3, animated: true });
-  }, [idx, dictation, split, segments.length]);
+    if (idx < listCount) listRef.current?.scrollToIndex({ index: idx, viewPosition: 0.3, animated: true });
+  }, [idx, dictation, split, segments.length, listCount]);
 
   const starredIdx = useMemo(() => segments.flatMap((s, i) => (stars.has(s.text.toLowerCase()) ? [i] : [])), [segments, stars]);
   const queue = starredOnly ? starredIdx : dictation ? dictPick : null;
@@ -2015,7 +2017,9 @@ export default function Player({
       data={dictationRequested ? [] : segments}
       onScrollToIndexFailed={({ index, averageItemLength }) => {
         listRef.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
-        setTimeout(() => listRef.current?.scrollToIndex({ index, viewPosition: 0.3, animated: true }), 100);
+        setTimeout(() => {
+          if (index < live.current.listCount) listRef.current?.scrollToIndex({ index, viewPosition: 0.3, animated: true });
+        }, 100);
       }}
       keyExtractor={(_, i) => String(i)}
       ListFooterComponent={
