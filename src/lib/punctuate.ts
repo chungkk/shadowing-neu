@@ -5,12 +5,11 @@ import type { Segment, Word } from "./subtitles";
 /**
  * Thêm dấu câu cho phụ đề tự động của YouTube (nhiều video không có dấu chấm, phẩy nào
  * → không chia được thành câu). Gửi phần CHỮ (không gửi audio) cho một mô hình ngôn ngữ
- * tương thích OpenAI (luân phiên đều Groq ↔ Google AI Studio / Gemini ↔ Cloudflare Workers AI, lỗi/429 tự dự phòng),
+ * tương thích OpenAI (luân phiên đều Groq ↔ Cloudflare Workers AI, lỗi/429 tự dự phòng),
  * rồi ráp dấu câu / chữ hoa trở lại đúng từng từ gốc — chữ và thời gian từng từ giữ nguyên như YouTube.
  *
  * Biến môi trường (tuỳ chọn):
  * - PUNCTUATE_MODEL         mô hình Groq (mặc định "openai/gpt-oss-20b"; đặt "off" để tắt hẳn)
- * - GEMINI_PUNCTUATE_MODEL  mô hình Gemini (mặc định GEMINI_TRANSLATE_MODEL = "gemini-3.5-flash-lite"; đặt "off" để tắt Gemini)
  * - CLOUDFLARE_PUNCTUATE_MODEL mô hình Cloudflare (mặc định CLOUDFLARE_TRANSLATE_MODEL; đặt "off" để tắt Cloudflare)
  * - PUNCTUATE_API_URL/KEY   endpoint chat completions tuỳ chỉnh (mặc định suy ra từ TRANSCRIBE_API_URL/KEY)
  */

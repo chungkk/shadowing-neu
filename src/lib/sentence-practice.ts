@@ -87,7 +87,7 @@ export async function starPattern(userId: number, starId: number): Promise<Sente
     } catch {}
   }
   const { provider, ...r } = await chatJson(PATTERN_PROMPT, { sentence: star.text, level: lessonLevelBySource(star.sourceUrl) }, isPattern, {
-    prefer: "groq-gemini",
+    prefer: "groq",
     timeoutMs: 15_000,
   });
   void provider;
@@ -111,7 +111,7 @@ export async function gradeWriting(userId: number, starId: number, attempt: stri
     GRADE_PROMPT,
     { model: star.text, pattern: p.pattern, level: lessonLevelBySource(star.sourceUrl), attempt: text },
     isResult,
-    { prefer: "groq-gemini", timeoutMs: 20_000 },
+    { prefer: "groq", timeoutMs: 20_000 },
   );
   void provider;
   const result: WritingResult = {

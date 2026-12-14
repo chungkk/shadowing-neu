@@ -13,27 +13,23 @@ import { getTranslations, saveTranslations } from "./db";
 /**
  * Dịch câu tiếng Đức → tiếng Việt, rẻ nhất có thể:
  *   1. Kho bản dịch trong SQLite (mỗi câu chỉ dịch 1 lần, dùng chung mọi bài / người học)
- *   2. Tầng mô hình nhỏ luân phiên 50/50 giữa Groq và Google AI Studio (Gemini Flash-Lite), lỗi/429 tự chuyển sang bên kia
- *   3. Câu nào tầng nhỏ chưa dịch (trả lại nguyên tiếng Đức) → tầng lớn luân phiên 50/50 (Groq 120b ↔ Gemini 3.8 Flash)
+ *   2. Tầng mô hình nhỏ luân phiên 50/50 giữa Groq và Cloudflare Workers AI (Gemma 4), lỗi/429 tự chuyển sang bên kia
+ *   3. Câu nào tầng nhỏ chưa dịch (trả lại nguyên tiếng Đức) → tầng lớn luân phiên 50/50 (Groq 120b ↔ Cloudflare Sea-Lion)
  *   4. ChatGPT (OpenAI) làm dự phòng cuối (nếu cấu hình OPENAI_API_KEY)
  * Tất cả đều lỗi → ném lỗi; giao diện vẫn còn link Google Translate.
  *
  * Biến môi trường (tuỳ chọn):
- * - GEMINI_API_KEY / GEMINI_API_KEYS           key Google AI Studio (nhiều key cách nhau dấu phẩy)
- * - GEMINI_TRANSLATE_MODEL                     mô hình Gemini tầng nhỏ (mặc định "gemini-3.5-flash-lite")
- * - GEMINI_RETRY_MODEL                         mô hình Gemini tầng lớn (mặc định "gemini-3.8-flash")
- * - GEMINI_DUB_MODEL                           mô hình Gemini riêng cho thuyết minh (mặc định dùng GEMINI_RETRY_MODEL)
  * - CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_AI_TOKEN tài khoản Cloudflare Workers AI (hoặc CLOUDFLARE_AI_ACCOUNTS=acc1:tok1,acc2:tok2)
  * - CLOUDFLARE_TRANSLATE_MODEL                 mô hình Cloudflare tầng nhỏ (mặc định "@cf/google/gemma-4-26b-a4b-it")
  * - CLOUDFLARE_RETRY_MODEL                     mô hình Cloudflare tầng lớn (mặc định "@cf/aisingapore/gemma-sea-lion-v4-27b-it")
  * - TRANSLATE_MODEL                            mô hình Groq tầng nhỏ (mặc định "openai/gpt-oss-20b")
  * - TRANSLATE_RETRY_MODEL                      mô hình Groq tầng lớn (mặc định "openai/gpt-oss-120b")
  * - DUB_TRANSLATE_MODEL                        mô hình Groq riêng cho thuyết minh (mặc định dùng TRANSLATE_RETRY_MODEL)
- * - TRANSLATE_PREFER                           "round-robin" (mặc định chia đều) | "groq" | "gemini" | "cloudflare"
- * - DUB_TRANSLATE_PREFER                       đặt "openai" | "groq" | "gemini" | "cloudflare" nếu muốn cố định ưu tiên thuyết minh
+ * - TRANSLATE_PREFER                           "round-robin" (mặc định chia đều) | "groq" | "cloudflare"
+ * - DUB_TRANSLATE_PREFER                       đặt "openai" | "groq" | "cloudflare" nếu muốn cố định ưu tiên thuyết minh
  * - TRANSLATE_API_URL/KEY                      endpoint chat completions Groq chính (mặc định suy ra từ TRANSCRIBE_API_URL/KEY)
  * - OPENAI_API_KEY                             bật ChatGPT dự phòng cuối
- * - OPENAI_TRANSLATE_MODEL                     mô hình ChatGPT (mặc định "gpt-5-mini")
+ * - OPENAI_TRANSLATE_MODEL                     mô hình ChatGPT (mặc định "gpt-5.4-mini")
  */
 
 type Provider = LlmProvider;
@@ -500,7 +496,7 @@ async function buildDubStyleCard(
   if (items.length <= 3) return null;
   const { transcript, truncated } = buildTranscriptForStyle(items);
   const cleanedDesc = cleanVideoDescription(description, 600);
-  // Dùng đúng danh sách model thuyết minh (Groq 120b ↔ Gemini 3.8 Flash → OpenAI) để không rơi xuống tầng nhỏ
+  // Dùng đúng danh sách model thuyết minh (Groq 120b ↔ Cloudflare Sea-Lion → OpenAI) để không rơi xuống tầng nhỏ
   // và đặt timeout mỗi provider 12s để kịp failover trong hạn STYLE_CARD_DEADLINE_MS.
   const styleProviders = nextDubProviders().map((p) => ({
     ...p,
@@ -774,7 +770,7 @@ async function translateSmartDubChunkRetry(
 }
 
 const CHUNK_RETRY_DELAY_MS = 2_500;
-/** Thời hạn chờ đọc toàn bộ phụ đề sinh Style Bible (đủ thời gian failover Groq ↔ Gemini → OpenAI) trước khi bỏ qua. */
+/** Thời hạn chờ đọc toàn bộ phụ đề sinh Style Bible (đủ thời gian failover Groq ↔ Cloudflare → OpenAI) trước khi bỏ qua. */
 const STYLE_CARD_DEADLINE_MS = 20_000;
 
 const FIRST_DUB_BATCH = 10; // Lô đầu 10 câu (~45–60s đầu) dịch siêu nhanh (~1.5–2.5s) để mở video gần như tức thì
@@ -1132,18 +1128,17 @@ export async function chatJson<T>(
   user: unknown,
   valid: (x: unknown) => x is T,
   opts: {
-    prefer?: "groq" | "groq-gemini" | "large";
+    prefer?: "groq" | "large";
     timeoutMs?: number;
     providersList?: Provider[];
     signal?: AbortSignal;
-    /** Ảnh/PDF dạng data URL gửi kèm (chỉ Gemini đọc được PDF; ảnh thì Gemini + OpenAI) */
+    /** Ảnh/PDF dạng data URL gửi kèm (chỉ OpenAI đọc được) */
     attachments?: string[];
   } = {},
 ): Promise<T & { provider: string }> {
   const files = opts.attachments ?? [];
-  const hasPdf = files.some((f) => f.startsWith("data:application/pdf"));
   let list = opts.providersList ?? nextChatJsonProviders(opts.prefer);
-  if (files.length) list = list.filter((p) => p.vendor === "gemini" || (p.vendor === "openai" && !hasPdf));
+  if (files.length) list = list.filter((p) => p.vendor === "openai");
   if (!list.length) throw new Error("Server chưa cấu hình AI để dịch.");
   for (const p of list) {
     if (opts.signal?.aborted) break;
@@ -1162,7 +1157,11 @@ export async function chatJson<T>(
               content: files.length
                 ? [
                     { type: "text", text: JSON.stringify(user) },
-                    ...files.map((url) => ({ type: "image_url", image_url: { url } })),
+                    ...files.map((url, i) =>
+                      url.startsWith("data:application/pdf")
+                        ? { type: "file", file: { filename: `thu-${i + 1}.pdf`, file_data: url } }
+                        : { type: "image_url", image_url: { url } },
+                    ),
                   ]
                 : JSON.stringify(user),
             },

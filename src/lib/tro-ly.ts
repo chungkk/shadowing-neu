@@ -236,7 +236,7 @@ export async function runTroLy(
             'Trả về đúng JSON {"german": "..."}.',
       { text: safeInput },
       isToDe,
-      { prefer: "groq-gemini", timeoutMs: 35_000 },
+      { prefer: "groq", timeoutMs: 35_000 },
     );
     return { mode: "to_de", result: { german: r.german.trim() }, related: [], templates: [] };
   }
