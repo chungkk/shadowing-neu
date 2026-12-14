@@ -104,7 +104,8 @@ function LockedView({ lesson, lock, onUnlocked }: Locked & { onUnlocked: () => P
 }
 
 export default function LessonScreen() {
-  const { id, mode } = useLocalSearchParams<{ id: string; mode?: string }>();
+  const { id, mode, cau } = useLocalSearchParams<{ id: string; mode?: string; cau?: string }>();
+  const peekAt = Number(cau) > 0 ? Math.floor(Number(cau)) - 1 : undefined; // mở từ kết quả tra từ → vào thẳng câu này
   const { user } = useAuth();
   const { t } = useI18n();
   const me = user?.id ?? null;
@@ -218,7 +219,8 @@ export default function LessonScreen() {
   return (
     <>
       <Player
-        key={`${lesson.id}-${user?.id ?? "guest"}`}
+        key={`${lesson.id}-${user?.id ?? "guest"}-${peekAt ?? ""}`}
+        peekAt={peekAt}
         lessonId={lesson.id}
         lessonSlug={lesson.slug}
         lessonLevel={lesson.level}

@@ -10,6 +10,8 @@ import { locatePhrase } from "@/lib/phrase-match";
 import { clientApi } from "@/lib/client-api";
 import { speakGerman, stopSpeaking } from "@/lib/speak";
 import { Button, IconButton, buttonVariants } from "@/components/ui/Button";
+import LessonMatchList from "@/components/LessonMatchList";
+import { useLessonSearch } from "@/hooks/useLessonSearch";
 
 /** Nghĩa 1 từ theo ngữ cảnh câu (POST /word) */
 type WordInfo = { word: string; meaning: string };
@@ -30,7 +32,8 @@ type WordDetail = {
 };
 
 type SavedExample = { context: string; sourceUrl: string | null; sourceTitle: string };
-type TabKey = "explain" | "examples";
+type TabKey = "explain" | "examples" | "lessons";
+const TAB_KEYS: TabKey[] = ["explain", "examples", "lessons"];
 
 const LANG = "vi"; // giao diện web chỉ có tiếng Việt
 const UNAVAILABLE = "Chưa có dữ liệu cho từ này, thử lại sau.";
@@ -123,7 +126,7 @@ function holdable(tap: () => void, hold: () => void) {
 /**
  * Bảng tra từ (bản web của mobile/src/components/WordSheet.tsx): từ + IPA + loa, nghĩa theo ngữ cảnh ngay bên dưới;
  * mặc định mở tab Giải thích (dạng từ điển, ngữ pháp, giải thích ngữ cảnh, các nghĩa, mẹo nhớ, đồng nghĩa…),
- * tab Ví dụ (câu trong video + ví dụ AI, bấm để nghe); nút lưu vào sổ từ.
+ * tab Ví dụ (câu trong video + ví dụ AI, bấm để nghe), tab Bài học (các bài khác có từ này trong lời thoại); nút lưu vào sổ từ.
  * Màn hẹp: trượt lên từ đáy; màn rộng: hộp giữa màn hình. Khách thấy lời mời đăng nhập.
  */
 export default function WordPopup({
@@ -132,6 +135,7 @@ export default function WordPopup({
   marks,
   initialMeaning,
   extraExamples,
+  lessonId,
   loggedIn,
   saved,
   onSave,
@@ -143,6 +147,7 @@ export default function WordPopup({
   marks?: string[]; // mở từ cụm từ: các phần của cụm trong câu để tô sáng
   initialMeaning?: string; // nghĩa đã lưu sẵn (khi mở từ Sổ từ vựng) → hiện ngay không phải chờ
   extraExamples?: SavedExample[]; // các câu khác chứa từ này đã lưu từ nhiều bài học
+  lessonId?: number; // bài đang mở → tab Bài học không gợi ý lại chính nó
   loggedIn: boolean;
   saved: boolean;
   onSave: (meaning: string, opts?: { silent?: boolean }) => Promise<void>;
@@ -163,6 +168,9 @@ export default function WordPopup({
   const enabled = !!word && loggedIn;
   const meaning = useWordApi(meanings, inflightMeanings, key, enabled && !initialMeaning, { word, context, lang: LANG }, attempt, isMeaning);
   const detail = useWordApi(details, inflightDetails, key, enabled, { word, context, lang: LANG, detail: true }, attempt, isDetail);
+  // Chờ dạng từ điển của AI rồi mới tìm ("tauchen … auf" → auftauchen); AI lỗi thì tìm theo chính từ đã bấm
+  const lessonQuery = enabled && (detail.data || detail.error) ? word : "";
+  const inLessons = useLessonSearch(lessonQuery, { lemma: detail.data?.lemma, not: lessonId, attempt });
   const resolvedMeaning = initialMeaning || meaning.data?.meaning;
 
   // Cuộn về đầu khi mở từ mới hoặc chuyển tab
@@ -237,7 +245,8 @@ export default function WordPopup({
   const onTabKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
       e.preventDefault();
-      const next: TabKey = tab === "explain" ? "examples" : "explain";
+      const step = e.key === "ArrowRight" ? 1 : TAB_KEYS.length - 1;
+      const next = TAB_KEYS[(TAB_KEYS.indexOf(tab) + step) % TAB_KEYS.length];
       setTab(next);
       e.currentTarget.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)?.focus();
     }
@@ -309,6 +318,7 @@ export default function WordPopup({
                 [
                   ["explain", "Giải thích", null],
                   ["examples", "Ví dụ", exampleCount > 0 ? exampleCount : null],
+                  ["lessons", "Bài học", inLessons.data ? inLessons.data.lessons : null],
                 ] as const
               ).map(([k, label, count]) => (
                 <button
@@ -466,6 +476,20 @@ export default function WordPopup({
                   <ErrorRow text={detail.error} onRetry={retry} />
                 ) : (
                   <ExplainSkeleton />
+                )
+              ) : tab === "lessons" ? (
+                inLessons.data ? (
+                  inLessons.data.items.length ? (
+                    <LessonMatchList key={key} matches={inLessons.data} first={6} onOpen={close} />
+                  ) : (
+                    <p className="empty py-6">
+                      Chưa có bài {lessonId ? "nào khác" : "nào"} có từ “{inLessons.data.word}”.
+                    </p>
+                  )
+                ) : inLessons.error ? (
+                  <ErrorRow text={inLessons.error} onRetry={retry} />
+                ) : (
+                  <Skeleton widths={["90%", "60%", "80%", "50%"]} height="h-3.5" />
                 )
               ) : (
                 <>

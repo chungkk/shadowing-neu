@@ -610,9 +610,22 @@ type LessonStats = { sentenceCount: number; dictSentenceCount: number; wordCount
 const lessonCaches = ((globalThis as unknown as { __lessonCaches?: { published: LessonSummary[] | null; all: LessonSummary[] | null; stats: Map<number, LessonStats> } })
   .__lessonCaches ??= { published: null, all: null, stats: new Map() });
 
+/** Tăng mỗi lần bài học đổi → chỉ mục tìm từ trong lời thoại (lib/lesson-search.ts) biết để dựng lại */
+const lessonsRev = ((globalThis as unknown as { __lessonsRev?: { n: number } }).__lessonsRev ??= { n: 0 });
+export const lessonsRevision = () => lessonsRev.n;
+
 function invalidateLessonsCache() {
   lessonCaches.published = null;
   lessonCaches.all = null;
+  lessonsRev.n++;
+}
+
+/** Lời thoại mọi bài công khai của site (không gồm bài nháp, bài riêng của người dùng) */
+export function* publishedLessonSegments(): Generator<{ id: number; title: string; slug: string; level: Level; segments: Segment[] }> {
+  const rows = conn().prepare("SELECT id, title, slug, level, segments FROM lessons WHERE owner_id IS NULL AND published = 1 ORDER BY id DESC").iterate();
+  for (const r of rows as Iterable<{ id: number; title: string; slug: string; level: Level; segments: string }>) {
+    yield { ...r, segments: JSON.parse(r.segments) as Segment[] };
+  }
 }
 
 export function listLessons({ includeDrafts = false } = {}): LessonSummary[] {

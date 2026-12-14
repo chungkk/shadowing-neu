@@ -235,6 +235,7 @@ export default function Player({
   earnPoints = true,
   enforceDictationLock = false,
   initialMode,
+  peekAt,
   downloaded = false,
   offlineText = null,
 }: {
@@ -252,6 +253,7 @@ export default function Player({
   earnPoints?: boolean;
   enforceDictationLock?: boolean;
   initialMode?: "shadow" | "dictation";
+  peekAt?: number; // mở từ kết quả tra từ: chỉ xem câu này (số thứ tự từ 0), không đụng tới tiến độ đang học
   downloaded?: boolean; // bài đã tải về máy → giữ tiến độ + Exp trên máy để mở lại khi không có mạng
   offlineText?: OfflineText | null; // bản dịch + cụm từ tải kèm bài
 }) {
@@ -284,7 +286,11 @@ export default function Player({
     return [];
   }, [user, allowDictation, initialGuestDone, initialGuestDrafts, initialMode, texts]);
 
-  const [idx, setIdx] = useState(() => {
+  // Đang "xem câu": hiện chữ như Shadowing dù bài chưa chép Chính tả, không lưu tiến độ cho tới khi bấm học bài này
+  const [peek, setPeek] = useState(peekAt !== undefined && peekAt < segments.length);
+  const peekRef = useRef(peek);
+  const peekUnplayed = useRef(peek); // chưa phát lần nào: trình phát còn ở 0:00 → phải tua tới câu đang xem
+  const [studyIdx] = useState(() => {
     if (!initialGuest || !segments.length) return initialGuestRound[0] ?? 0;
     if (initialGuestRound.length) {
       return initialGuestRound.includes(initialGuest.idx)
@@ -293,6 +299,8 @@ export default function Player({
     }
     return Math.min(initialGuest.idx ?? 0, segments.length - 1);
   });
+  const resumeIdx = useRef(studyIdx); // câu đang học dở — quay về khi thôi xem câu
+  const [idx, setIdx] = useState(peek ? peekAt! : studyIdx);
   const [playing, setPlaying] = useState(false);
   const [rate, setRate] = useState<number>(DEFAULT_SETTINGS.rate);
   const [hideText, setHideText] = useState<boolean>(DEFAULT_SETTINGS.hideText);
@@ -485,8 +493,9 @@ export default function Player({
   }, []);
   const shadowSkipped = lessonId !== undefined && shadowSkips.includes(lessonId);
   const dictFinishedOnce = effectiveCompleted > 0 || effectiveDictPercent >= 100;
-  const shadowGated = allowDictation && !dictationLocked && !dictFinishedOnce && !shadowSkipped;
-  const curPractice: "shadow" | "dictation" = shadowGated ? "dictation" : practice;
+  const dictFirst = allowDictation && !dictationLocked && !dictFinishedOnce && !shadowSkipped;
+  const shadowGated = dictFirst && !peek;
+  const curPractice: "shadow" | "dictation" = peek ? "shadow" : shadowGated ? "dictation" : practice;
   // Đang ở cổng Chính tả → giữ lựa chọn là Chính tả (chép xong câu cuối không tự nhảy sang Shadowing; người học tự bấm)
   if (shadowGated && practice !== "dictation") setPractice("dictation");
   const dictationRequested = allowDictation && curPractice === "dictation";
@@ -500,6 +509,7 @@ export default function Player({
   const live = useRef({ dictation, autoStop, starredOnly, split, autoNext, rate, idx, kbOpen, listCount });
   useEffect(() => {
     playingRef.current = playing;
+    peekRef.current = peek;
     live.current = { dictation, autoStop, starredOnly, split, autoNext, rate, idx, kbOpen, listCount };
   });
 
@@ -569,6 +579,7 @@ export default function Player({
     (i: number, stop = stopsAtEnd) => {
       const s = segments[i];
       if (!s) return;
+      peekUnplayed.current = false;
       if (i !== live.current.idx) checkLeaveDraft(live.current.idx);
       setLessonEnded(false);
       setIdx(i);
@@ -590,7 +601,7 @@ export default function Player({
   }, []);
   const togglePlay = () => {
     if (playing) pause();
-    else if (stopAt.current !== null || !stopsAtEnd) {
+    else if (!peekUnplayed.current && (stopAt.current !== null || !stopsAtEnd)) {
       markSeen(idx);
       startPlaying();
     } else playSegment(idx);
@@ -1007,7 +1018,7 @@ export default function Player({
         if (Array.isArray(res.dictationBlockers)) setServerDictationBlockers(user.id, res.dictationBlockers);
         const p = res.progress;
         if (!p) {
-          if (allowDictation && forcedDictModeRef.current) {
+          if (allowDictation && forcedDictModeRef.current && !peekRef.current) {
             const round = pickDictation(texts, {});
             setDictPick(round);
             if (round.length) setIdx(round[0]);
@@ -1021,7 +1032,8 @@ export default function Player({
         const round = pick.length || dict ? [...new Set([...pick, ...pickDictation(texts, done)])].sort((a, b) => a - b) : pick;
         let i = Math.min(p.idx, segments.length - 1);
         if (dict && round.length && !round.includes(i)) i = round.find((k) => !done[k]) ?? round[0];
-        setIdx(i);
+        resumeIdx.current = i;
+        if (!peekRef.current) setIdx(i);
         setDictPick(round);
         if (allowDictation && !forcedDictModeRef.current) setPractice(p.mode);
         if (p.dictLevel) setDictLevel(normalizeDictLevel(p.dictLevel));
@@ -1042,7 +1054,7 @@ export default function Player({
           setIdleSnap({ done: Object.keys(done).length, drafts: JSON.stringify(drafts) });
         } else setIdleSnap(null);
         setSeen((s) => new Set([...s, ...(p.seen ?? []).filter((k) => k < segments.length)]));
-        if (i > 0 || Object.keys(done).length) setResumed(i);
+        if (!peekRef.current && (i > 0 || Object.keys(done).length)) setResumed(i);
       })
       .catch(() => {})
       .finally(() => {
@@ -1223,7 +1235,7 @@ export default function Player({
   const prevDictMilestoneRef = useRef<{ started: boolean; pct: number } | null>(null);
 
   useEffect(() => {
-    if (!user || !progressLoaded.current || !segments.length) return;
+    if (!user || !progressLoaded.current || !segments.length || peek) return;
     if (dictationRequested && dictationLocked) return;
     const mode = dictation ? "dictation" : "shadow";
     const total = segments.length;
@@ -1309,11 +1321,12 @@ export default function Player({
     doneCount,
     dictTotal,
     effectiveCompleted,
+    peek,
   ]);
 
   // Khách chưa đăng nhập: lưu tiến độ Chính tả vào file cục bộ
   useEffect(() => {
-    if (user || !allowDictation || !enforceDictationLock || lessonId === undefined) return;
+    if (user || !allowDictation || !enforceDictationLock || lessonId === undefined || peek) return;
     if (dictationLocked) return;
     const prev = prevDictMilestoneRef.current;
     const crossedMinPct = !!prev && prev.pct < DICTATION_MIN_PERCENT && localDictPercent >= DICTATION_MIN_PERCENT;
@@ -1353,6 +1366,7 @@ export default function Player({
     effectiveCompleted,
     dictStartedNow,
     localDictPercent,
+    peek,
   ]);
 
   useEffect(() => flushProgress, [flushProgress]);
@@ -1486,8 +1500,31 @@ export default function Player({
     </View>
   );
 
+  /** Thôi xem câu → vào học bài: về câu đang dở, chế độ `p` */
+  const leavePeek = (p: "shadow" | "dictation") => {
+    peekUnplayed.current = false;
+    setPeek(false);
+    let i = resumeIdx.current;
+    if (p === "dictation" && !dictationLocked) {
+      const round = ensureRound();
+      if (round.length && !round.includes(i)) i = round.find((k) => !dictDone[k]) ?? round[0];
+    }
+    setPractice(p);
+    select(i);
+    if (i > 0) setResumed(i);
+  };
+  const peekBanner = peek && (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 16, marginTop: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: R.md, backgroundColor: C.accentSoft }}>
+      <Text style={{ flex: 1, color: C.text, fontSize: 14, fontWeight: "600" }}>{t("player.peek", { i: idx + 1, n: segments.length })}</Text>
+      <Pressable onPress={() => leavePeek(dictFirst ? "dictation" : practice)} hitSlop={8} accessibilityRole="button">
+        <Text style={{ color: C.accentText, fontSize: 14, fontWeight: "700" }}>{t("player.peekStudy")}</Text>
+      </Pressable>
+    </View>
+  );
+
   const changePractice = (p: "shadow" | "dictation", skipGate = false) => {
     if (p === curPractice) return;
+    if (peek) return leavePeek(p);
     if (p === "shadow" && shadowGated && !skipGate) {
       Alert.alert(t("player.shadowGateTitle"), t("player.shadowGateBody"), [
         { text: t("player.shadowGateStay"), style: "cancel" },
@@ -1997,7 +2034,8 @@ export default function Player({
         onChangeState={(s: PLAYER_STATES) => {
           if (s === PLAYER_STATES.PLAYING) {
             setYtErrState(null); // phát lại được → bỏ lớp báo lỗi
-            onMediaPlaying();
+            if (peekUnplayed.current) playSegment(idx); // chạm thẳng vào video khi đang xem câu: không phát từ 0:00
+            else onMediaPlaying();
           }
           else if (s === PLAYER_STATES.PAUSED) onMediaPaused();
           else if (s === PLAYER_STATES.ENDED) onSegmentEnd();
@@ -2217,6 +2255,7 @@ export default function Player({
         <View style={split ? { width: videoWidth, borderRightWidth: 1, borderRightColor: C.border } : { flex: 1 }}>
           {topBanner}
           {video}
+          {peekBanner}
           {resumeBanner}
           {shadowLockBanner}
           {!typing && !(dictationRequested && dictationLocked) && modeBar}
@@ -2351,6 +2390,7 @@ export default function Player({
         saved={!!pickedItem}
         initialMeaning={pickedItem?.meaning}
         extraExamples={pickedItem?.examples}
+        lessonId={lessonId}
         onSave={(meaning, silent) => (picked ? saveWord(picked.word, picked.context, meaning, silent) : Promise.resolve(false))}
         onRemove={() => (picked ? unsave(picked.word) : Promise.resolve())}
         onClose={() => setPicked(null)}

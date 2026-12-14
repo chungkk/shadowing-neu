@@ -116,6 +116,9 @@ const isArticle = (g: NounGender) => g === "der" || g === "die" || g === "das";
 export const listDecks = (): DeckSummary[] =>
   DECKS.map(({ words, topics, ...d }) => ({ ...d, wordCount: words.length, topicCount: topics.length }));
 
+/** Mọi từ của mọi bộ (dùng để tra ngược dạng chia → dạng từ điển) */
+export const allDeckWords = (): DeckWord[] => DECKS.flatMap((d) => d.words);
+
 export const getDeck = (slug: string): Deck | null => DECKS.find((d) => d.slug === slug) ?? null;
 
 // ---- Tiến độ của từng người: "có trong sổ" (saved) và "đã học trong bộ này" (learned) là 2 việc khác nhau ----

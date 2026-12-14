@@ -6,6 +6,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from "
 import { Text } from "@/components/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { DeckCover } from "@/components/DeckCover";
+import { WordSearch } from "@/components/WordSearch";
 import { Button, ErrorText, IconBubble, SectionTitle, styles } from "@/components/ui";
 import { api, getVocabVersion, type DeckSummary } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -175,6 +176,8 @@ export default function VocabTab() {
     <SafeAreaView style={styles.screen} edges={[]}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         style={{ width: "100%", maxWidth: CONTENT_MAX + 2 * PAD, alignSelf: "center" }}
         contentContainerStyle={{ paddingHorizontal: PAD, paddingTop: tablet ? 20 : 12, paddingBottom: 40, gap: 16 }}
         refreshControl={
@@ -198,6 +201,7 @@ export default function VocabTab() {
             </Pressable>
           )}
         </View>
+        <WordSearch />
         <NotebookBanner notebook={notebook} loggedIn={!!user} error={!!error} />
         <ErrorText>{error}</ErrorText>
         {!decks && !error && <ActivityIndicator color={C.accentText} style={{ marginTop: 32 }} />}

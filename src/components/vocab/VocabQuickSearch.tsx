@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Loader2, Search, Square, Volume2, X } from "lucide-react";
+import LessonMatchList from "@/components/LessonMatchList";
+import { useLessonSearch } from "@/hooks/useLessonSearch";
 import { speakGerman, stopSpeaking } from "@/lib/speak";
 
 type SearchResult = {
@@ -35,6 +37,8 @@ export default function VocabQuickSearch() {
   const items = matched ? result.items : [];
   const loading = active && !matched;
   const searched = matched;
+  const { data: inLessons, error: lessonsError } = useLessonSearch(active ? trimmed : "", { delay: 250 });
+  const lessonsDone = !!inLessons || !!lessonsError;
 
   useEffect(() => {
     if (!active) return;
@@ -103,7 +107,7 @@ export default function VocabQuickSearch() {
 
       {/* Kết quả tra cứu */}
       <div aria-live="polite">
-        {searched && items.length === 0 && !loading && (
+        {searched && items.length === 0 && !loading && lessonsDone && !inLessons?.items.length && (
           <div className="surface flex flex-col gap-2 p-4 text-sm">
             <p className="font-semibold text-foreground">
               Không tìm thấy mục nào khớp “{query.trim()}”.
@@ -175,6 +179,16 @@ export default function VocabQuickSearch() {
               );
             })}
           </ul>
+        )}
+
+        {/* Các bài có từ này trong lời thoại (tính cả dạng chia: auftaucht, tauchen … auf) */}
+        {!!inLessons?.items.length && (
+          <div className="mt-4 flex flex-col gap-2">
+            <h3 className="label">
+              Có trong {inLessons.lessons} bài học · {inLessons.word}
+            </h3>
+            <LessonMatchList key={inLessons.word} matches={inLessons} first={4} />
+          </div>
         )}
       </div>
     </section>

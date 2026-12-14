@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { ActivityIndicator, Animated, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { LessonMatchList } from "./LessonMatchList";
 import { Text } from "./Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { locatePhrase } from "@shared/phrase-match";
@@ -11,6 +12,7 @@ import { useI18n } from "@/lib/i18n";
 import { useLayout } from "@/lib/layout";
 import { speakGerman, stopSpeaking } from "@/lib/speak";
 import { C, alpha, themed } from "@/lib/theme";
+import { useLessonSearch } from "@/lib/useLessonSearch";
 
 const MAX_CACHE = 200;
 const meanings = new Map<string, WordInfo>();
@@ -79,7 +81,7 @@ function useWordApi<T>(
 
 /**
  * Bảng trượt lên khi chạm vào một từ:
- * IPA, nghĩa trong câu, từ đồng nghĩa, tab Giải thích (mặc định) / Ví dụ (kèm ví dụ đã lưu từ bài khác),
+ * IPA, nghĩa trong câu, từ đồng nghĩa, tab Giải thích (mặc định) / Ví dụ (kèm ví dụ đã lưu từ bài khác) / Bài học (các bài có từ này),
  * nút tự động lưu & lưu/bỏ lưu vào sổ từ vựng.
  */
 export function WordSheet({
@@ -88,6 +90,7 @@ export function WordSheet({
   marks,
   initialMeaning,
   extraExamples,
+  lessonId,
   saved,
   onSave,
   onRemove,
@@ -98,6 +101,7 @@ export function WordSheet({
   marks?: string[];
   initialMeaning?: string;
   extraExamples?: VocabExample[];
+  lessonId?: number; // bài đang mở → tab Bài học không gợi ý lại chính nó
   saved: boolean;
   onSave: (meaning: string, silent?: boolean) => Promise<boolean | void>;
   onRemove: () => Promise<void>;
@@ -109,7 +113,7 @@ export function WordSheet({
   const { height, tablet } = useLayout();
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
-  const [tab, setTab] = useState<"explain" | "examples">("explain");
+  const [tab, setTab] = useState<"explain" | "examples" | "lessons">("explain");
 
   const [shown, setShown] = useState({ word: word ?? "", context, marks, initialMeaning, extraExamples });
   const keyChanged = !!word && (word !== shown.word || context !== shown.context);
@@ -143,6 +147,13 @@ export function WordSheet({
     isDetail,
     t("word.unavailable"),
   );
+
+  // Chờ dạng từ điển của AI rồi mới tìm ("tauchen … auf" → auftauchen); AI lỗi thì tìm theo chính từ đã chạm
+  const inLessons = useLessonSearch(enabled && word && (detail.data || detail.error) ? word : "", {
+    lemma: detail.data?.lemma,
+    not: lessonId,
+    attempt,
+  });
 
   const resolvedMeaning = initialMeaning || meaning.data?.meaning || "";
 
@@ -309,6 +320,7 @@ export function WordSheet({
                   [
                     ["explain", t("word.tabExplain")],
                     ["examples", exampleCount > 0 ? `${t("word.tabExamples")} (${exampleCount})` : t("word.tabExamples")],
+                    ["lessons", inLessons.data ? `${t("word.tabLessons")} (${inLessons.data.lessons})` : t("word.tabLessons")],
                   ] as const
                 ).map(([k, label]) => (
                   <Pressable
@@ -378,6 +390,20 @@ export function WordSheet({
                       <Skeleton widths={["90%", "60%", "80%", "50%"]} height={14} />
                     )}
                   </>
+                ) : tab === "lessons" ? (
+                  inLessons.data ? (
+                    inLessons.data.items.length ? (
+                      <LessonMatchList key={key} matches={inLessons.data} first={6} open={close} />
+                    ) : (
+                      <Text style={{ color: C.muted, fontSize: 15, lineHeight: 22, textAlign: "center", paddingVertical: 16 }}>
+                        {t("word.lessonsNone", { word: inLessons.data.word })}
+                      </Text>
+                    )
+                  ) : inLessons.error ? (
+                    <ErrorRow text={inLessons.error} onRetry={retry} retryLabel={t("retry")} />
+                  ) : (
+                    <Skeleton widths={["90%", "60%", "80%", "50%"]} height={14} />
+                  )
                 ) : detail.data ? (
                   <View style={{ gap: 12 }}>
                     <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
