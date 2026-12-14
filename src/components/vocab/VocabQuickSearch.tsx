@@ -125,6 +125,7 @@ export default function VocabQuickSearch() {
           </div>
         )}
 
+        {items.length > 0 && <h3 className="label mb-2">Trong bộ từ vựng</h3>}
         {items.length > 0 && (
           <ul className="divide-y divide-line overflow-hidden rounded-[var(--radius)] border border-line bg-background/60">
             {items.map((r, idx) => {
@@ -185,7 +186,7 @@ export default function VocabQuickSearch() {
         {!!inLessons?.items.length && (
           <div className="mt-4 flex flex-col gap-2">
             <h3 className="label">
-              Có trong {inLessons.lessons} bài học · {inLessons.word}
+              Trong video · {inLessons.word} · {inLessons.sentences} câu, {inLessons.lessons} bài
             </h3>
             <LessonMatchList key={inLessons.word} matches={inLessons} first={4} />
           </div>

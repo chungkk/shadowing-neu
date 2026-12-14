@@ -34,12 +34,16 @@ type Index = {
   results: Map<string, LessonSearch>;
 };
 
-/** Một bài có từ cần tìm; `de` = câu tiêu biểu, từ tìm được bọc **…**; `idx` = số thứ tự câu trong màn học (từ 0) */
-export type LessonHit = { lessonId: number; slug: string; title: string; level: string; idx: number; de: string; count: number };
+/** `de` = câu, từ tìm được bọc **…**; `idx` = số thứ tự câu trong màn học (từ 0) */
+type SentenceHit = { idx: number; de: string };
+/** Một bài có từ cần tìm: câu tiêu biểu (dễ đọc nhất) + `more` = các câu khác theo thứ tự trong bài; `count` = tổng số câu */
+export type LessonHit = { lessonId: number; slug: string; title: string; level: string; count: number; more: SentenceHit[] } & SentenceHit;
 export type LessonSearch = { word: string; lessons: number; sentences: number; items: LessonHit[] };
 
-const MAX_ITEMS = 20;
-const MAX_RESULTS = 300;
+/** Số bài mỗi lần tải; còn nữa thì gọi tiếp với `offset` */
+const PAGE = 20;
+const MAX_MORE = 50; // từ quá phổ biến ("haben") có cả trăm câu trong một bài
+const MAX_RESULTS = 100;
 const LEVEL_RANK: Record<string, number> = { A1: 1, A2: 2, B1: 3, B2: 4, C1: 5, C2: 6 };
 const SENTENCE_END = /[.!?…]["»«“”'’)]*$/;
 
@@ -170,7 +174,17 @@ function awkward(unit: Unit, words: number, whole: boolean): number {
 }
 
 /** `not` = bài đang mở (không gợi ý lại chính nó) */
-export function searchLessons(q: string, { lemma = "", not = 0 }: { lemma?: string; not?: number } = {}): LessonSearch {
+export function searchLessons(q: string, { lemma = "", not = 0, offset = 0 }: { lemma?: string; not?: number; offset?: number } = {}): LessonSearch {
+  const all = searchAll(q, lemma, not);
+  return { ...all, items: all.items.slice(offset, offset + PAGE) };
+}
+
+/** Dạng từ điển của từ người dùng gõ ("aufgestanden" → "aufstehen") — để ô tra tìm được cả trong các bộ từ */
+export function dictionaryForm(q: string): string {
+  return resolve(index(), q, "")?.word ?? q;
+}
+
+function searchAll(q: string, lemma: string, not: number): LessonSearch {
   const ix = index();
   const cacheKey = `${q}|${lemma}|${not}`;
   const cached = ix.results.get(cacheKey);
@@ -189,7 +203,7 @@ export function searchLessons(q: string, { lemma = "", not = 0 }: { lemma?: stri
     for (const f of query.forms.split?.verbs ?? []) for (const u of ix.postings.get(f) ?? []) candidates.add(u);
   }
 
-  const best = new Map<number, LessonHit & { score: number }>();
+  const byLesson = new Map<number, (SentenceHit & { score: number })[]>(); // vị trí bài trong chỉ mục → các câu
   let sentences = 0;
   for (const u of candidates) {
     const unit = ix.units[u];
@@ -213,29 +227,29 @@ export function searchLessons(q: string, { lemma = "", not = 0 }: { lemma?: stri
     if (!hits.length) continue;
     sentences++;
     const score = awkward(unit, toks.length, SENTENCE_END.test(text));
-    const old = best.get(lesson.id);
-    if (old && old.score <= score) {
-      old.count++;
-      continue;
-    }
-    best.set(lesson.id, {
-      lessonId: lesson.id,
-      slug: lesson.slug,
-      title: lesson.title,
-      level: lesson.level,
-      idx: unit.idx,
-      de: bold(text, toks, hits.flat()),
-      count: (old?.count ?? 0) + 1,
-      score,
-    });
+    const hit = { idx: unit.idx, de: bold(text, toks, hits.flat()), score };
+    const list = byLesson.get(unit.lesson);
+    if (list) list.push(hit);
+    else byLesson.set(unit.lesson, [hit]);
   }
 
   // Bài dễ trước; cùng trình độ thì câu dễ đọc trước
-  const items = [...best.values()]
-    .sort((a, b) => (LEVEL_RANK[a.level] ?? 9) - (LEVEL_RANK[b.level] ?? 9) || a.score - b.score || b.lessonId - a.lessonId)
-    .slice(0, MAX_ITEMS)
-    .map((hit) => ({ lessonId: hit.lessonId, slug: hit.slug, title: hit.title, level: hit.level, idx: hit.idx, de: hit.de, count: hit.count }));
-  const result = { word: query.word, lessons: best.size, sentences, items };
+  const items = [...byLesson]
+    .map(([at, list]) => {
+      const best = list.reduce((a, b) => (b.score < a.score || (b.score === a.score && b.idx < a.idx) ? b : a));
+      const more = list.filter((h) => h !== best).sort((a, b) => a.idx - b.idx);
+      return { lesson: ix.lessons[at], best, more };
+    })
+    .sort((a, b) => (LEVEL_RANK[a.lesson.level] ?? 9) - (LEVEL_RANK[b.lesson.level] ?? 9) || a.best.score - b.best.score || b.lesson.id - a.lesson.id)
+    .map(({ lesson: { id, ...meta }, best, more }) => ({
+      lessonId: id,
+      ...meta,
+      idx: best.idx,
+      de: best.de,
+      count: more.length + 1,
+      more: more.slice(0, MAX_MORE).map(({ idx, de }) => ({ idx, de })),
+    }));
+  const result = { word: query.word, lessons: items.length, sentences, items };
   if (ix.results.size >= MAX_RESULTS) ix.results.delete(ix.results.keys().next().value!);
   ix.results.set(cacheKey, result);
   return result;

@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
 
 /** GET /lessons/search: các bài có từ này trong lời thoại (`de` bọc **…** quanh từ tìm được, `idx` = số thứ tự câu từ 0) */
-export type LessonMatch = { lessonId: number; slug: string; title: string; level: string; idx: number; de: string; count: number };
-export type LessonMatches = { word: string; lessons: number; sentences: number; items: LessonMatch[] };
+export type LessonMatch = { lessonId: number; slug: string; title: string; level: string; idx: number; de: string; count: number; more: { idx: number; de: string }[] };
+/** Server trả 20 bài đầu; `params` để tải tiếp (&offset=) */
+export type LessonMatches = { word: string; lessons: number; sentences: number; items: LessonMatch[]; params: string };
 
 const cache = new Map<string, LessonMatches>();
 const MAX_CACHE = 100;
@@ -20,7 +21,8 @@ export function useLessonSearch(
     let alive = true;
     const timer = setTimeout(() => {
       api<LessonMatches>(`/lessons/search?${params}`)
-        .then((data) => {
+        .then((r) => {
+          const data = { ...r, params };
           if (cache.size >= MAX_CACHE) cache.delete(cache.keys().next().value!);
           cache.set(params, data);
           if (alive) setRes({ key: params, attempt, data });

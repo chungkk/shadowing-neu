@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { clientIp } from "@/lib/crawl-guard";
 import { getDeck, listDecks, type DeckWord } from "@/lib/decks";
+import { dictionaryForm } from "@/lib/lesson-search";
 import { allow } from "@/lib/rate-limit";
 
 type SearchEntry = {
@@ -64,7 +65,7 @@ function getIndex(): SearchEntry[] {
 
 /**
  * GET /api/v1/vocab/search?q=<từ_khoá>
- * Tra cứu tức thì trên toàn bộ 8 bộ từ vựng đóng gói sẵn (không truy vấn DB, không gọi AI).
+ * Tra cứu tức thì trên toàn bộ các bộ từ vựng đóng gói sẵn, hiểu cả dạng chia ("aufgestanden" → aufstehen). Không gọi AI.
  */
 export async function GET(req: NextRequest) {
   if (!allow(`vocab-search:${clientIp(req)}`, 90, 60_000)) {
@@ -79,6 +80,8 @@ export async function GET(req: NextRequest) {
   const qFull = norm(raw);
   const q = qFull.replace(/^(der|die|das)\s+/, "") || qFull;
 
+  const base = norm(dictionaryForm(raw)); // dạng từ điển; khác q khi người dùng gõ dạng chia
+
   const scored: { score: number; entry: SearchEntry }[] = [];
   const seen = new Set<string>();
 
@@ -88,6 +91,7 @@ export async function GET(req: NextRequest) {
     else if (e.normDe.startsWith(q)) score = 80;
     else if (e.normVi === q) score = 75;
     else if (e.normVi.startsWith(q) || e.normVi.includes(`, ${q}`) || e.normVi.includes(`; ${q}`)) score = 70;
+    else if (base !== q && (e.normDe === base || e.normDe === `sich ${base}`)) score = 72;
     else if (e.normDe.includes(q)) score = 50;
     else if (e.normVi.includes(q)) score = 35;
 

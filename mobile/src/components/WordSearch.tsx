@@ -25,7 +25,7 @@ export function WordSearch() {
     let alive = true;
     const timer = setTimeout(() => {
       api<{ items: DeckHit[] }>(`/vocab/search?q=${encodeURIComponent(q)}`).then(
-        (r) => alive && setDecks({ q, items: r.items.slice(0, 6) }),
+        (r) => alive && setDecks({ q, items: r.items }),
         () => alive && setDecks({ q, items: [] }),
       );
     }, 200);
@@ -50,6 +50,7 @@ export function WordSearch() {
         clearButtonMode="while-editing"
       />
       {loading && !words.length && !matches && <ActivityIndicator color={C.accentText} />}
+      {words.length > 0 && <Label>{t("word.inDecks")}</Label>}
       {words.length > 0 && (
         <View style={{ borderRadius: R.md, borderWidth: 1, borderColor: C.border, overflow: "hidden" }}>
           {words.map((w, i) => {
@@ -84,7 +85,7 @@ export function WordSearch() {
       )}
       {!!matches?.items.length && (
         <View style={{ gap: 8 }}>
-          <Label>{t("word.lessonsTitle", { n: matches.lessons, word: matches.word })}</Label>
+          <Label>{t("word.lessonsTitle", { n: matches.lessons, s: matches.sentences, word: matches.word })}</Label>
           <LessonMatchList key={matches.word} matches={matches} first={4} />
         </View>
       )}
