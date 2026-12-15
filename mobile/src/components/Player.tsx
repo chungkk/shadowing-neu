@@ -29,7 +29,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import YoutubePlayer, { PLAYER_STATES, type YoutubeIframeRef } from "react-native-youtube-iframe";
-import { comboGain, dictationWordCount, hasWords, hasWrongSlot, normalizeDictLevel, pickDictation, slotsFromInput, type DictationLevel } from "@shared/dictation";
+import { comboGain, comboPoints, dictationWordCount, hasWords, hasWrongSlot, normalizeDictLevel, pickDictation, slotsFromInput, type DictationLevel } from "@shared/dictation";
 import { SHADOW_MIN_DURATION_MS } from "@shared/milestones";
 import {
   DICTATION_MAX_CONCURRENT,
@@ -91,6 +91,7 @@ type PlayerSettings = {
   hideText: boolean;
   autoStop: boolean;
   trOn: boolean;
+  dictTrOn: boolean;
   autoNext: boolean;
   hideMedia: boolean;
   dictLevel: DictationLevel;
@@ -101,6 +102,7 @@ const DEFAULT_SETTINGS: PlayerSettings = {
   hideText: false,
   autoStop: true,
   trOn: false,
+  dictTrOn: true,
   autoNext: false,
   hideMedia: false,
   dictLevel: "easy",
@@ -162,13 +164,13 @@ function Chip({ icon, iconOn, on, onPress, label, hint }: { icon: SFSymbol; icon
         borderWidth: 1,
         flexDirection: "row",
         alignItems: "center",
-        backgroundColor: on ? alpha(C.accent, 0.16) : C.card2,
-        borderColor: on ? C.accent : C.border,
+        backgroundColor: on ? (isDark() ? C.raised : C.card) : C.card2,
+        borderColor: on ? alpha(C.text, 0.42) : C.line,
         opacity: pressed ? 0.7 : 1,
       })}
     >
-      <SymbolView name={on && iconOn ? iconOn : icon} size={14} tintColor={on ? C.accentText : C.muted} weight="semibold" />
-      <Text style={{ color: on ? C.accentText : C.text, fontSize: 13, fontWeight: "700" }}>{label}</Text>
+      <SymbolView name={on && iconOn ? iconOn : icon} size={14} tintColor={on ? C.text : C.muted} weight="semibold" />
+      <Text style={{ color: on ? C.text : C.muted, fontSize: 13, fontWeight: "700" }}>{label}</Text>
     </Pressable>
   );
 }
@@ -191,28 +193,6 @@ function SettingsSection({ title, children }: { title: string; children: ReactNo
     <View style={{ gap: 8 }}>
       <Text style={{ color: C.muted, fontSize: 14, fontWeight: "600" }}>{title}</Text>
       <View style={{ gap: 14, padding: 14, borderRadius: R.lg, backgroundColor: C.card2, borderWidth: 1, borderColor: C.line }}>{children}</View>
-    </View>
-  );
-}
-
-function ChipGroup<T extends string>({ icon, hint, options, value, onChange }: { icon: SFSymbol; hint: string; options: readonly (readonly [T, string])[]; value: T; onChange: (v: T) => void }) {
-  return (
-    <View
-      accessibilityLabel={hint}
-      style={{ height: 34, borderRadius: 17, borderWidth: 1, borderColor: C.border, backgroundColor: C.card2, flexDirection: "row", alignItems: "center", paddingLeft: 10, paddingRight: 2, gap: 2 }}
-    >
-      <SymbolView name={icon} size={14} tintColor={C.muted} style={{ marginRight: 4 }} />
-      {options.map(([v, label]) => (
-        <Pressable
-          key={v}
-          onPress={() => onChange(v)}
-          accessibilityRole="radio"
-          accessibilityState={{ selected: v === value }}
-          style={{ height: 28, paddingHorizontal: 11, borderRadius: 14, justifyContent: "center", backgroundColor: v === value ? C.buttonBg : "transparent" }}
-        >
-          <Text style={{ color: v === value ? C.onAccent : C.muted, fontSize: 13, fontWeight: "700" }}>{label}</Text>
-        </Pressable>
-      ))}
     </View>
   );
 }
@@ -306,6 +286,7 @@ export default function Player({
   const [hideText, setHideText] = useState<boolean>(DEFAULT_SETTINGS.hideText);
   const [autoStop, setAutoStop] = useState<boolean>(DEFAULT_SETTINGS.autoStop);
   const [trOn, setTrOn] = useState<boolean>(DEFAULT_SETTINGS.trOn);
+  const [dictTrOn, setDictTrOn] = useState<boolean>(DEFAULT_SETTINGS.dictTrOn);
   const [autoNext, setAutoNext] = useState<boolean>(DEFAULT_SETTINGS.autoNext);
   const [hideMedia, setHideMedia] = useState<boolean>(DEFAULT_SETTINGS.hideMedia);
   const [dictLevel, setDictLevel] = useState<DictationLevel>(DEFAULT_SETTINGS.dictLevel);
@@ -321,6 +302,7 @@ export default function Player({
         if (typeof s.hideText === "boolean") setHideText(s.hideText);
         if (typeof s.autoStop === "boolean") setAutoStop(s.autoStop);
         if (typeof s.trOn === "boolean") setTrOn(s.trOn);
+        if (typeof s.dictTrOn === "boolean") setDictTrOn(s.dictTrOn);
         if (typeof s.autoNext === "boolean") setAutoNext(s.autoNext);
         if (typeof s.hideMedia === "boolean") setHideMedia(s.hideMedia);
         if (s.dictLevel) setDictLevel(normalizeDictLevel(s.dictLevel));
@@ -331,9 +313,9 @@ export default function Player({
 
   useEffect(() => {
     if (!settingsLoaded) return;
-    const payload: PlayerSettings = { rate, hideText, autoStop, trOn, autoNext, hideMedia, dictLevel };
+    const payload: PlayerSettings = { rate, hideText, autoStop, trOn, dictTrOn, autoNext, hideMedia, dictLevel };
     SecureStore.setItemAsync(SETTINGS_KEY, JSON.stringify(payload)).catch(() => {});
-  }, [settingsLoaded, rate, hideText, autoStop, trOn, autoNext, hideMedia, dictLevel]);
+  }, [settingsLoaded, rate, hideText, autoStop, trOn, dictTrOn, autoNext, hideMedia, dictLevel]);
 
   const [practice, setPractice] = useState<"shadow" | "dictation">(() =>
     allowDictation && initialMode === "dictation" ? "dictation" : "shadow",
@@ -1448,15 +1430,16 @@ export default function Player({
     [segments, tr],
   );
   useEffect(() => {
-    if (!showTr) return;
+    const activeTr = dictation ? dictTrOn : showTr;
+    if (!activeTr) return;
     let cancelled = false;
     void Promise.resolve().then(() => {
-      if (!cancelled) void translateFrom(idx);
+      if (!cancelled) void translateFrom(idx, dictation);
     });
     return () => {
       cancelled = true;
     };
-  }, [showTr, idx, translateFrom]);
+  }, [dictation, dictTrOn, showTr, idx, translateFrom]);
 
   const phrasesFrom = useCallback(
     async (i: number) => {
@@ -1489,8 +1472,8 @@ export default function Player({
     };
   }, [showPhr, idx, phrasesFrom]);
 
-  const resumeBanner = resumed !== null && !(dictationRequested && dictationLocked) && (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 16, marginTop: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: R.md, backgroundColor: C.accentSoft }}>
+  const resumeBanner = !dictationRequested && resumed !== null && (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 16, marginTop: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: R.md, backgroundColor: C.card2, borderWidth: 1, borderColor: C.line }}>
       <Text style={{ flex: 1, color: C.text, fontSize: 14, fontWeight: "600" }}>{t("player.resumed", { i: resumed + 1, n: segments.length })}</Text>
       {!(enforceDictationLock && dictStartedNow && localDictPercent < DICTATION_MIN_PERCENT && effectiveCompleted === 0) && (
         <Pressable onPress={restart} hitSlop={8}>
@@ -1514,7 +1497,7 @@ export default function Player({
     if (i > 0) setResumed(i);
   };
   const peekBanner = peek && (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 16, marginTop: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: R.md, backgroundColor: C.accentSoft }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 16, marginTop: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: R.md, backgroundColor: C.card2, borderWidth: 1, borderColor: C.line }}>
       <Text style={{ flex: 1, color: C.text, fontSize: 14, fontWeight: "600" }}>{t("player.peek", { i: idx + 1, n: segments.length })}</Text>
       <Pressable onPress={() => leavePeek(dictFirst ? "dictation" : practice)} hitSlop={8} accessibilityRole="button">
         <Text style={{ color: C.accentText, fontSize: 14, fontWeight: "700" }}>{t("player.peekStudy")}</Text>
@@ -1557,7 +1540,9 @@ export default function Player({
           paddingVertical: 10,
           paddingHorizontal: 12,
           borderRadius: R.md,
-          backgroundColor: C.accentSoft,
+          backgroundColor: C.card2,
+          borderWidth: 1,
+          borderColor: C.line,
         }}
       >
         <SymbolView name="lock.fill" size={14} tintColor={C.accentText} style={{ marginTop: 2 }} />
@@ -1592,35 +1577,93 @@ export default function Player({
     />
   ) : null;
 
-  const modeBar = (
+  const modeBar = dictation ? (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 4, backgroundColor: C.background }}>
+      <Segmented
+        shrink
+        options={[
+          ["cloze", t("player.cloze")],
+          ["easy", t("player.easy")],
+          ["hard", t("player.hard")],
+        ]}
+        value={dictLevel}
+        onChange={(l) => {
+          commitDraft();
+          setDictLevel(l);
+        }}
+      />
+      <View style={{ flex: 1 }} />
+      <Pressable
+        onPress={() => {
+          haptic.select();
+          setHideMedia((v) => !v);
+        }}
+        hitSlop={4}
+        accessibilityRole="switch"
+        accessibilityLabel={hideMedia ? t("player.showMedia") : t("player.hideMedia")}
+        accessibilityState={{ checked: !hideMedia }}
+        style={({ pressed }) => ({
+          height: 36,
+          paddingHorizontal: 10,
+          borderRadius: R.md,
+          borderWidth: 1,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 5,
+          backgroundColor: hideMedia ? C.card2 : isDark() ? C.raised : C.card,
+          borderColor: hideMedia ? C.line : C.border,
+          opacity: pressed ? 0.7 : 1,
+        })}
+      >
+        <SymbolView
+          name={podcast ? (hideMedia ? "speaker.slash" : "waveform") : hideMedia ? "video.slash" : "video"}
+          size={13}
+          tintColor={hideMedia ? C.muted : C.text}
+          weight="semibold"
+        />
+        <Text maxFontSizeMultiplier={1.2} style={{ color: hideMedia ? C.muted : C.text, fontSize: 13, fontWeight: "700" }}>
+          {podcast ? t("player.mediaAudio") : t("player.mediaVideo")}
+        </Text>
+      </Pressable>
+      <Pressable
+        onPress={() => setSettingsOpen(true)}
+        hitSlop={4}
+        accessibilityRole="button"
+        accessibilityLabel={t("player.settings")}
+        style={({ pressed }) => ({
+          height: 36,
+          minWidth: 38,
+          paddingHorizontal: rate !== 1 ? 10 : 0,
+          borderRadius: R.md,
+          borderWidth: 1,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 4,
+          backgroundColor: rate !== 1 ? (isDark() ? C.raised : C.card) : C.card2,
+          borderColor: rate !== 1 ? alpha(C.text, 0.42) : C.line,
+          opacity: pressed ? 0.7 : 1,
+        })}
+      >
+        <SymbolView name="slider.horizontal.3" size={14} tintColor={rate !== 1 ? C.text : C.muted} weight="semibold" />
+        {rate !== 1 && (
+          <Text maxFontSizeMultiplier={1.2} style={{ color: C.text, fontSize: 12.5, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
+            {rate}×
+          </Text>
+        )}
+      </Pressable>
+    </View>
+  ) : (
     <View style={{ backgroundColor: C.background }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingVertical: 10, alignItems: "center" }}>
-        {!!user && !dictation && (
+        {!!user && (
           <Chip icon="star" iconOn="star.fill" on={starredOnly} label={t("player.chipStarred")} hint={t("player.starredOnly")} onPress={toggleStarredOnly} />
         )}
-        {!dictation && (
-          <Chip icon="pause.circle" iconOn="pause.circle.fill" on={autoStop} label={t("player.chipAutoStop")} hint={t("player.autoStop")} onPress={toggleAutoStop} />
-        )}
-        {dictation && (
-          <ChipGroup
-            icon="lightbulb"
-            hint={t("player.hintLevel")}
-            options={[
-              ["cloze", t("player.cloze")],
-              ["easy", t("player.easy")],
-              ["hard", t("player.hard")],
-            ]}
-            value={dictLevel}
-            onChange={(l) => {
-              commitDraft(); // nháp đang gom phải vào state trước khi ô chép dựng lại theo mức mới
-              setDictLevel(l);
-            }}
-          />
-        )}
+        <Chip icon="pause.circle" iconOn="pause.circle.fill" on={autoStop} label={t("player.chipAutoStop")} hint={t("player.autoStop")} onPress={toggleAutoStop} />
         <Chip icon="rectangle.dashed" on={hideMedia} label={t("player.hideMedia")} hint={t("player.hideMedia")} onPress={() => setHideMedia((v) => !v)} />
         <Chip
           icon="slider.horizontal.3"
-          on={rate !== 1 || (!dictation && (hideText || autoNext))}
+          on={rate !== 1 || hideText || autoNext}
           label={rate !== 1 ? `${t("player.settings")} · ${rate}×` : t("player.settings")}
           hint={t("player.settings")}
           onPress={() => setSettingsOpen(true)}
@@ -1634,7 +1677,7 @@ export default function Player({
   const roundPoints = dictPick.reduce((p, k) => p + (earned[k] ?? 0), 0);
   const left = dictTotal - doneCount;
   const roundCard = dictation && progressLoadedState && (roundDone || !dictPick.length) && (
-    <View style={{ gap: 10, padding: 16, borderRadius: R.lg, backgroundColor: C.accentSoft }}>
+    <View style={{ gap: 10, padding: 16, borderRadius: R.lg, backgroundColor: C.card, borderWidth: 1, borderColor: C.line }}>
       {roundDone && (
         <Text style={{ color: C.text, fontSize: 16, fontWeight: "800" }}>
           {t("dict.roundDone", { n: dictPick.length, p: roundScore.n ? Math.round((roundScore.c / roundScore.n) * 100) : 0 })}
@@ -1808,6 +1851,21 @@ export default function Player({
     </View>
   );
 
+  const inDictQueue = !!queue?.includes(idx);
+  const doneInQueue = queue ? queue.filter((k) => dictDone[k]).length : 0;
+  const dictPct = calcDictationPercent(doneCount, dictTotal);
+  // Chỉ nhắc mốc mở khoá khi đã dùng hết suất Chính tả (còn suất thì vẫn mở bài mới được)
+  const showDictTarget =
+    inDictQueue &&
+    enforceDictationLock &&
+    effectiveCompleted === 0 &&
+    dictPct < DICTATION_MIN_PERCENT &&
+    dictNeedCount > 0 &&
+    otherBlockers.length >= DICTATION_MAX_CONCURRENT - 1;
+  const curScored = pointIdx.has(idx) && !openPointIdx.has(idx);
+  const curStarred = !!current && stars.has(current.text.toLowerCase());
+  const comboBonus = earnPoints && user ? comboPoints(dictStreak) : 1;
+
   const controls = (
     <View style={{ width: "100%", maxWidth: CONTENT_MAX, alignSelf: "center", paddingVertical: 14, gap: 14 }}>
       {lockedDictCard}
@@ -1825,7 +1883,9 @@ export default function Player({
               paddingVertical: 10,
               paddingHorizontal: 12,
               borderRadius: R.md,
-              backgroundColor: C.accentSoft,
+              backgroundColor: C.card2,
+              borderWidth: 1,
+              borderColor: C.line,
             }}
           >
             <SymbolView name="pencil" size={14} tintColor={C.accentText} style={{ marginTop: 2 }} />
@@ -1875,69 +1935,91 @@ export default function Player({
         </View>
       )}
       {current && dictation && dictPick.length > 0 && (
-        <Animated.View {...swipe} onLayout={(e) => (dictPanelY.current.block = e.nativeEvent.layout.y)} style={{ gap: 14, transform: [{ translateX: swipeX }] }}>
-          <View style={{ gap: 10 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <Label color={C.text}>
-                {queue?.includes(idx) ? t("player.roundOf", { i: queue.indexOf(idx) + 1, n: queue.length }) : t("player.sentenceOf", { i: idx + 1, n: segments.length })}
-              </Label>
-              {pointIdx.has(idx) ? (
-                <View accessible accessibilityLabel={t("dict.scored")}>
-                  <ExpIcon size={16} />
-                </View>
-              ) : openPointIdx.has(idx) ? (
-                <View accessible accessibilityLabel={t("dict.scored")} style={{ opacity: 0.55 }}>
-                  <ExpIcon size={16} />
-                </View>
-              ) : null}
-              <View style={{ flex: 1 }} />
+        <Animated.View {...swipe} onLayout={(e) => (dictPanelY.current.block = e.nativeEvent.layout.y)} style={{ gap: typing ? 10 : 12, transform: [{ translateX: swipeX }] }}>
+          <View style={{ gap: 8 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, overflow: "visible" }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 5, flexShrink: 1 }}>
+                <Text style={{ color: C.text, fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+                  {inDictQueue ? t("player.roundOf", { i: queue!.indexOf(idx) + 1, n: queue!.length }) : t("player.sentenceOf", { i: idx + 1, n: segments.length })}
+                </Text>
+                {curScored && (
+                  <View accessible accessibilityLabel={t("dict.scored")}>
+                    <SymbolView name="checkmark.circle.fill" size={13} tintColor={C.muted} />
+                  </View>
+                )}
+                {showDictTarget && (
+                  <Text numberOfLines={1} style={{ flexShrink: 1, color: C.muted, fontSize: 12, fontVariant: ["tabular-nums"] }}>
+                    {`· ${t("dict.targetInline", { left: Math.max(1, dictNeedCount - doneCount), min: DICTATION_MIN_PERCENT })}`}
+                  </Text>
+                )}
+              </View>
+
+              {/* Khoảng đệm tối thiểu 44pt để chữ "+gain" bay bên trái PointsPill không bao giờ đè lên chữ */}
+              <View style={{ flex: 1, minWidth: 44 }} />
+
               {earnPoints && points !== null && <PointsPill total={points} earned={pointsEarned} gain={pointsGain} />}
+              {dictStreak >= 2 && (
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    borderRadius: 999,
+                    paddingHorizontal: 8,
+                    paddingVertical: 4,
+                    borderWidth: 1,
+                    borderColor: dictStreak >= 10 ? alpha(C.gem, 0.5) : dictStreak >= 5 ? alpha(C.coral, 0.5) : alpha(C.goldDark, 0.5),
+                    backgroundColor: dictStreak >= 10 ? alpha(C.gem, 0.12) : dictStreak >= 5 ? alpha(C.coral, 0.12) : C.goldSoft,
+                  }}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"], color: dictStreak >= 10 ? C.gem : dictStreak >= 5 ? C.coralText : C.amber }}>
+                    🔥 {dictStreak}
+                    {comboBonus > 1 && !showDictTarget ? ` · +${comboBonus}` : ""}
+                  </Text>
+                </View>
+              )}
               {!!user && (
                 <Pressable
                   onPress={() => toggleStar(current.text)}
                   hitSlop={10}
+                  accessibilityRole="button"
                   accessibilityLabel={t("player.starSentence")}
-                  accessibilityState={{ checked: stars.has(current.text.toLowerCase()) }}
+                  accessibilityState={{ checked: curStarred }}
+                  style={{ minWidth: 26, minHeight: 26, alignItems: "center", justifyContent: "center" }}
                 >
-                  <SymbolView name={stars.has(current.text.toLowerCase()) ? "star.fill" : "star"} size={18} tintColor={stars.has(current.text.toLowerCase()) ? C.amber : C.muted} />
+                  <SymbolView name={curStarred ? "star.fill" : "star"} size={18} tintColor={curStarred ? C.amber : C.muted} />
                 </Pressable>
               )}
             </View>
-            {!!queue?.includes(idx) && (() => {
-              const doneInQueue = queue.filter((k) => dictDone[k]).length;
-              const pct = calcDictationPercent(doneCount, dictTotal);
-              // Chỉ nhắc mốc mở khoá khi đã dùng hết suất Chính tả (còn suất thì vẫn mở bài mới được)
-              const showTarget = enforceDictationLock && effectiveCompleted === 0 && pct < DICTATION_MIN_PERCENT && dictNeedCount > 0 && otherBlockers.length >= DICTATION_MAX_CONCURRENT - 1;
-              return (
-                <View style={{ gap: 4 }} accessibilityLabel={t("player.doneOf", { d: doneInQueue, n: queue.length })}>
-                  <View style={{ height: 6, borderRadius: 3, backgroundColor: C.card2, overflow: "hidden" }}>
-                    <View style={{ width: `${pct}%`, height: "100%", borderRadius: 3, backgroundColor: doneInQueue === queue.length ? C.ok : C.accent }} />
-                    {showTarget && (
-                      <View
-                        style={{
-                          position: "absolute",
-                          top: 0,
-                          bottom: 0,
-                          left: `${DICTATION_MIN_PERCENT}%`,
-                          width: 2,
-                          backgroundColor: alpha(C.text, 0.4),
-                        }}
-                      />
-                    )}
-                  </View>
-                  <Text style={{ color: C.muted, fontSize: 12, fontVariant: ["tabular-nums"] }}>
-                    {showTarget
-                      ? t("dict.targetHint", { left: Math.max(1, dictNeedCount - doneCount) })
-                      : t("player.doneOf", { d: doneInQueue, n: queue.length })}
-                  </Text>
-                </View>
-              );
-            })()}
+
+            {inDictQueue && (
+              <View
+                style={{ height: 4, borderRadius: 2, backgroundColor: C.card2, overflow: "hidden" }}
+                accessibilityRole="progressbar"
+                accessibilityLabel={t("player.doneOf", { d: doneInQueue, n: queue!.length })}
+                accessibilityValue={{ min: 0, max: 100, now: dictPct }}
+              >
+                <View style={{ width: `${dictPct}%`, height: "100%", borderRadius: 2, backgroundColor: doneInQueue === queue!.length ? C.ok : C.accent }} />
+                {showDictTarget && (
+                  <View
+                    style={{
+                      position: "absolute",
+                      top: 0,
+                      bottom: 0,
+                      left: `${DICTATION_MIN_PERCENT}%`,
+                      width: 2,
+                      backgroundColor: alpha(C.text, 0.45),
+                    }}
+                  />
+                )}
+              </View>
+            )}
           </View>
+
           <View onLayout={(e) => (dictPanelY.current.panel = e.nativeEvent.layout.y)}>
             <DictationPanel
               key={`${idx}-${dictLevel}-${dictEpoch}`}
               autoFocus={kbOpen}
+              compact={typing}
               text={current.text}
               level={dictLevel}
               onTogglePlay={togglePlay}
@@ -1952,8 +2034,10 @@ export default function Player({
               onBreakStreak={dictBreakStreak}
               onHint={user && earnPoints ? (n) => dictHint(idx, n) : undefined}
               onWord={pickWord}
+              showTranslation={dictTrOn}
+              onToggleTranslation={() => setDictTrOn((v) => !v)}
               translation={
-                showTr ? tr[current.text] || (current.text in tr ? t("player.trFailed") : trError ? `⚠ ${trError}` : t("player.translating")) : undefined
+                dictTrOn ? tr[current.text] || (current.text in tr ? t("player.trFailed") : trError ? `⚠ ${trError}` : t("player.translating")) : undefined
               }
               draft={dictDrafts[idx]}
               saved={dictDone[idx]}
@@ -2191,25 +2275,42 @@ export default function Player({
     />
   );
 
+  const navSize = typing ? 40 : tablet ? 50 : 44;
+  const replaySize = typing ? 42 : tablet ? 54 : 48;
+  const playSize = dictation ? (typing ? 46 : tablet ? 62 : 52) : tablet ? 68 : 60;
   const dock = (
-    <View style={{ backgroundColor: C.background, borderTopColor: C.line, borderTopWidth: 1, paddingHorizontal: 12, paddingTop: tablet ? 10 : 8, paddingBottom: kbOpen && !split ? 8 : Math.max(insets.bottom, tablet ? 12 : 8) }}>
+    <View style={{ backgroundColor: C.background, borderTopColor: C.line, borderTopWidth: 1, paddingHorizontal: 12, paddingTop: typing ? 6 : tablet ? 10 : 8, paddingBottom: kbOpen && !split ? 6 : Math.max(insets.bottom, tablet ? 12 : 8) }}>
       <View style={{ width: "100%", maxWidth: tablet ? 460 : 380, alignSelf: "center", flexDirection: "row", alignItems: "center", justifyContent: "space-evenly" }}>
-        <NavButton icon="backward.end.fill" label={t("player.a11yPrev")} onPress={prev} disabled={prevIdx === undefined} size={tablet ? 50 : 44} />
+        <NavButton icon="backward.end.fill" label={t("player.a11yPrev")} onPress={prev} disabled={prevIdx === undefined} size={navSize} />
         <Pressable
           onPress={() => playSegment(idx)}
+          hitSlop={6}
           accessibilityRole="button"
           accessibilityLabel={t("player.a11yReplay")}
-          style={({ pressed }) => ({ width: tablet ? 54 : 48, height: tablet ? 54 : 48, borderRadius: tablet ? 27 : 24, backgroundColor: C.card2, alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.92 : 1 }] })}
+          style={({ pressed }) => ({ width: replaySize, height: replaySize, borderRadius: replaySize / 2, backgroundColor: C.card2, alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.92 : 1 }] })}
         >
-          <SymbolView name="arrow.counterclockwise" size={tablet ? 22 : 19} weight="semibold" tintColor={C.text} />
+          <SymbolView name="arrow.counterclockwise" size={typing ? 17 : tablet ? 22 : 19} weight="semibold" tintColor={C.text} />
         </Pressable>
         <Pressable
           onPress={togglePlay}
+          hitSlop={4}
           accessibilityRole="button"
           accessibilityLabel={playing ? t("player.a11yPause") : t("player.a11yPlay")}
-          style={({ pressed }) => ({ width: tablet ? 68 : 60, height: tablet ? 68 : 60, borderRadius: tablet ? 34 : 30, backgroundColor: C.buttonBg, alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.92 : 1 }] })}
+          style={({ pressed }) => ({
+            width: playSize,
+            height: playSize,
+            borderRadius: playSize / 2,
+            backgroundColor: dictation ? C.text : C.buttonBg,
+            alignItems: "center",
+            justifyContent: "center",
+            transform: [{ scale: pressed ? 0.92 : 1 }],
+          })}
         >
-          <SymbolView name={playing ? "pause.fill" : "play.fill"} size={tablet ? 28 : 24} tintColor={C.onAccent} />
+          <SymbolView
+            name={playing ? "pause.fill" : "play.fill"}
+            size={dictation ? (typing ? 20 : tablet ? 25 : 21) : tablet ? 28 : 24}
+            tintColor={dictation ? C.background : C.onAccent}
+          />
         </Pressable>
         {!dictation && (
           <Pressable
@@ -2235,10 +2336,14 @@ export default function Player({
             )}
           </Pressable>
         )}
-        <NavButton icon="forward.end.fill" label={t("player.a11yNext")} onPress={next} disabled={nextIdx === undefined} size={tablet ? 50 : 44} />
+        <NavButton icon="forward.end.fill" label={t("player.a11yNext")} onPress={next} disabled={nextIdx === undefined} size={navSize} />
       </View>
     </View>
   );
+
+  const hasProgressToRestart = !peek && (dictation ? doneCount > 0 || Object.keys(dictDrafts).length > 0 : seen.size > 0 || idx > 0);
+  const restartLockedByGate =
+    dictation && enforceDictationLock && dictStartedNow && localDictPercent < DICTATION_MIN_PERCENT && effectiveCompleted === 0;
 
   const pickedItem = picked ? saved.get(picked.word.toLowerCase()) : undefined;
 
@@ -2347,7 +2452,11 @@ export default function Player({
               </SettingsSection>
 
               <SettingsSection title={t("player.secDisplay")}>
-                <SwitchRow label={t("player.translation")} value={showTr} onChange={toggleTranslation} />
+                <SwitchRow
+                  label={t("player.translation")}
+                  value={dictation ? dictTrOn : showTr}
+                  onChange={() => (dictation ? setDictTrOn((v) => !v) : toggleTranslation())}
+                />
                 {!dictation && (
                   <SwitchRow
                     label={t("player.chipHide")}
@@ -2376,6 +2485,47 @@ export default function Player({
                       }
                     }}
                   />
+                </SettingsSection>
+              )}
+
+              {hasProgressToRestart && (
+                <SettingsSection title={t("player.secLesson")}>
+                  <Pressable
+                    disabled={restartLockedByGate}
+                    onPress={() => {
+                      setSettingsOpen(false);
+                      setTimeout(() => {
+                        Alert.alert(t("player.restartConfirmTitle"), t("player.restartConfirmBody"), [
+                          { text: t("cancel"), style: "cancel" },
+                          { text: t("player.restart"), style: "destructive", onPress: restart },
+                        ]);
+                      }, 220);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: restartLockedByGate }}
+                    style={({ pressed }) => ({
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 10,
+                      minHeight: 36,
+                      opacity: restartLockedByGate ? 0.55 : pressed ? 0.7 : 1,
+                    })}
+                  >
+                    <SymbolView
+                      name={restartLockedByGate ? "lock.fill" : "arrow.counterclockwise"}
+                      size={15}
+                      tintColor={restartLockedByGate ? C.muted : C.text}
+                      weight="semibold"
+                    />
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={{ color: C.text, fontSize: 15, fontWeight: "600" }}>{t("player.restart")}</Text>
+                      {restartLockedByGate && (
+                        <Text style={{ color: C.muted, fontSize: 12 }}>
+                          {t("player.restartLockedHint", { min: DICTATION_MIN_PERCENT })}
+                        </Text>
+                      )}
+                    </View>
+                  </Pressable>
                 </SettingsSection>
               )}
             </ScrollView>

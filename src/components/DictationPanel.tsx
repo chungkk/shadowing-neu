@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ChevronRight, Eye, Flame, RotateCcw } from "lucide-react";
-import { checkSlots, comboMilestone, comboPoints, dictationWordCount, givenWordIndices, hintFor, isOpenWord, nextOpenSlot, slotForTyped, slotsFromInput, splitWords, type DictationLevel, type WordState } from "@/lib/dictation";
+import { checkSlots, comboMilestone, comboPoints, dictationTier, dictationWordCount, givenWordIndices, hintFor, isOpenWord, nextOpenSlot, slotForTyped, slotsFromInput, splitWords, type DictationLevel, type WordState } from "@/lib/dictation";
 import { emitPoints } from "@/lib/points";
 import { cue } from "@/lib/cues";
 import { useIsTouchPhone, useKeyboardInset } from "@/hooks/useKeyboardInset";
@@ -263,7 +263,7 @@ export default function DictationPanel({
   const shownScore = score ?? { correct: result.correct, total: result.total };
   // Xong câu: lời nhắn, màu thanh và nút chính theo tỷ lệ đúng — điểm thấp thì khuyên làm lại thay vì chúc mừng
   const ratio = shownScore.total ? shownScore.correct / shownScore.total : 1;
-  const tier = ratio >= 0.8 ? "good" : ratio >= 0.5 ? "ok" : "low";
+  const tier = dictationTier(shownScore.correct, shownScore.total);
   const lowScore = result.done && tier === "low";
   const tail = `${shownScore.correct}/${shownScore.total} từ${revealedCount ? ` · xem ${revealedCount} từ` : ""}`;
   const say = result.done

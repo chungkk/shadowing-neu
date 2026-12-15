@@ -393,6 +393,26 @@ export function hintFor(word: string, level: DictationLevel): string {
   return core ? core[0] + "_".repeat(Math.max(core.length - 1, 0)) : "";
 }
 
+export type DictationTier = "good" | "ok" | "low";
+
+/** Phân tầng kết quả 1 câu chính tả: ≥ 80% "good" · 50–79% "ok" · < 50% "low" (câu không có từ phải chép → "good") */
+export function dictationTier(correct: number, total: number): DictationTier {
+  const ratio = total > 0 ? correct / total : 1;
+  return ratio >= 0.8 ? "good" : ratio >= 0.5 ? "ok" : "low";
+}
+
+const EDGE_LEAD = /^[^\p{L}\p{N}]+/u;
+const EDGE_TRAIL = /[^\p{L}\p{N}]+$/u;
+
+/** Tách dấu câu ở rìa từ ("„Pechvögel,“" → lead "„", core "Pechvögel", trail ",“") chỉ để hiển thị ngoài ô gõ */
+export function splitDisplayPunct(word: string): { lead: string; core: string; trail: string } {
+  const lead = EDGE_LEAD.exec(word)?.[0] ?? "";
+  const rest = word.slice(lead.length);
+  if (!rest) return { lead: "", core: word, trail: "" };
+  const trail = EDGE_TRAIL.exec(rest)?.[0] ?? "";
+  return { lead, core: trail ? rest.slice(0, -trail.length) : rest, trail };
+}
+
 // ---- Lượt chính tả: lần lượt từ đầu đến cuối bài ----
 
 /**
