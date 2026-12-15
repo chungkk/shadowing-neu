@@ -19,6 +19,7 @@ import { LessonGridSkeleton } from "@/components/Skeleton";
 import { ButtonLink } from "@/components/ui/Button";
 
 const findChannel = (slug: string) => lessonChannels().find((c) => c.slug === slug) ?? null;
+const shortChannelName = (name: string) => name.split(/\s+[|｜]\s+/)[0]?.trim() || name;
 
 const levelRange = (levels: string[]) => (levels.length > 1 ? `${levels[0]}–${levels[levels.length - 1]}` : (levels[0] ?? ""));
 
@@ -26,9 +27,15 @@ export async function generateMetadata({ params }: PageProps<"/tieng-duc/kenh/[c
   const ch = findChannel((await params).channel);
   if (!ch) return { title: "Không tìm thấy kênh", robots: { index: false, follow: false } };
   const range = levelRange(ch.levels);
+  const isPodcast = ch.kind === "podcast";
+  const unit = isPodcast ? "tập" : "video";
   const meta = pageMeta({
-    title: `Học tiếng Đức với ${shortVideoTitle(ch.name, 28)} – ${ch.count} bài${range ? ` ${range}` : ""}`,
-    description: clip(`${ch.count} video của kênh ${ch.name} thành bài học tiếng Đức: phụ đề từng câu kèm dịch tiếng Việt, shadowing, ghi âm và chép chính tả${range ? `, trình độ ${range}` : ""}.`),
+    title: `Học tiếng Đức với ${shortVideoTitle(shortChannelName(ch.name), 28)} – ${ch.count} ${unit}${range ? ` ${range}` : ""}`,
+    description: clip(
+      isPodcast
+        ? `${ch.count} tập podcast ${ch.name} kèm phụ đề từng câu, dịch tiếng Việt, luyện nghe chép chính tả và shadowing${range ? `, trình độ ${range}` : ""}.`
+        : `${ch.count} video của kênh ${ch.name} thành bài học tiếng Đức: phụ đề từng câu kèm dịch tiếng Việt, shadowing, ghi âm và chép chính tả${range ? `, trình độ ${range}` : ""}.`,
+    ),
     path: channelPath(ch.name),
   });
   // Kênh mới có 1–2 bài: chưa cho index (nội dung mỏng), vẫn theo link để Google tìm thấy từng bài
@@ -52,8 +59,12 @@ async function ChannelView({ params }: PageProps<"/tieng-duc/kenh/[channel]">) {
   const resumeItem = user ? unfinished(user.id, 50).find((x) => x.lesson && byId.has(String(x.lesson.id))) : undefined;
   const resume = resumeItem?.lesson ? byId.get(String(resumeItem.lesson.id)) : undefined;
   const resumeHref = resume ? `${lessonPath(resume.slug)}?mode=dictation` : null;
-  const others = lessonChannels().filter((c) => c.slug !== ch.slug).slice(0, 12);
-  const avatar = lessons.find((l) => l.channelAvatar)?.channelAvatar ?? null;
+  const isPodcast = ch.kind === "podcast";
+  const others = lessonChannels()
+    .filter((c) => c.slug !== ch.slug && c.kind === ch.kind)
+    .slice(0, 12);
+  const rawAvatar = lessons.find((l) => l.channelAvatar)?.channelAvatar ?? null;
+  const avatar = isPodcast ? (rawAvatar ?? ch.cover ?? first?.coverUrl ?? null) : rawAvatar;
   const range = levelRange(ch.levels);
   const url = `${SITE_URL}${channelPath(ch.name)}`;
 
@@ -95,13 +106,13 @@ async function ChannelView({ params }: PageProps<"/tieng-duc/kenh/[channel]">) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
 
       <div className="flex flex-col gap-4 max-sm:gap-3">
-        {/* Điện thoại: chỉ giữ "‹ Tiếng Đức" để quay lại — tên kênh đã là tiêu đề ngay dưới */}
+        {/* Điện thoại: chỉ giữ "‹ Tiếng Đức" để quay lại đúng khu vực — tên kênh đã là tiêu đề ngay dưới */}
         <nav aria-label="Đường dẫn" className="flex items-center gap-1.5 text-sm text-muted">
-          <Link href="/tieng-duc" className="inline-flex items-center gap-1 font-bold hover:text-foreground">
-            <ChevronLeft className="size-4" /> Tiếng Đức
+          <Link href={isPodcast ? "/tieng-duc?nguon=podcast" : "/tieng-duc"} className="inline-flex items-center gap-1 font-bold hover:text-foreground">
+            <ChevronLeft className="size-4" /> {isPodcast ? "Podcast tiếng Đức" : "Tiếng Đức"}
           </Link>
           <span aria-hidden className="max-sm:hidden">/</span>
-          <span className="min-w-0 truncate font-semibold text-foreground max-sm:hidden">{ch.name}</span>
+          <span className="min-w-0 truncate font-semibold text-foreground max-sm:hidden">{shortChannelName(ch.name)}</span>
         </nav>
 
         <PageHeader
@@ -111,22 +122,32 @@ async function ChannelView({ params }: PageProps<"/tieng-duc/kenh/[channel]">) {
             <span className="flex items-center gap-3">
               {avatar && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={avatar} alt="" className="size-10 shrink-0 rounded-full border border-line bg-card-2 object-cover" />
+                <img
+                  src={avatar}
+                  alt=""
+                  className={`shrink-0 border border-line bg-card-2 object-cover ${isPodcast ? "size-11 rounded-xl" : "size-10 rounded-full"}`}
+                />
               )}
               <span className="min-w-0">
-                <span className="block text-xs font-semibold tracking-normal text-muted">Học tiếng Đức với</span>
-                {ch.name}
+                <span className="block text-xs font-semibold tracking-normal text-muted">
+                  {isPodcast ? "Podcast tiếng Đức" : "Kênh YouTube tiếng Đức"}
+                </span>
+                {shortChannelName(ch.name)}
               </span>
             </span>
           }
           sub={
             <span className="max-sm:line-clamp-2">
-              Các video của kênh YouTube {ch.name} đã thành bài học: nghe từng câu, nói theo (shadowing), ghi âm so sánh và chép chính tả cùng bản dịch tiếng Việt.
+              {isPodcast
+                ? `Các tập podcast ${shortChannelName(ch.name)} kèm phụ đề từng câu, bản dịch tiếng Việt, chép chính tả và luyện nói theo (shadowing).`
+                : `Các video của kênh YouTube ${ch.name} đã thành bài học: nghe từng câu, nói theo (shadowing), ghi âm so sánh và chép chính tả cùng bản dịch tiếng Việt.`}
             </span>
           }
           meta={
             <>
-              <span className="badge badge-accent tabular-nums">{lessons.length} bài</span>
+              <span className="badge badge-accent tabular-nums">
+                {lessons.length} {isPodcast ? "tập" : "video"}
+              </span>
               {range && <span className="badge badge-muted">{range}</span>}
             </>
           }
@@ -139,7 +160,7 @@ async function ChannelView({ params }: PageProps<"/tieng-duc/kenh/[channel]">) {
                   </>
                 ) : (
                   <>
-                    Học bài đầu tiên <ArrowRight className="size-4" />
+                    {isPodcast ? "Nghe tập đầu tiên" : "Học bài đầu tiên"} <ArrowRight className="size-4" />
                   </>
                 )}
               </ButtonLink>
@@ -147,12 +168,15 @@ async function ChannelView({ params }: PageProps<"/tieng-duc/kenh/[channel]">) {
           }
         >
           {others.length > 0 && (
-            // Điện thoại: 1 hàng cuộn ngang thay vì 4 hàng chip đẩy danh sách bài xuống
-            <nav aria-label="Kênh khác" className="scroll-row flex items-center gap-2 pt-1 max-sm:-mx-3 max-sm:px-3 sm:flex-wrap">
-              <span className="text-xs font-semibold whitespace-nowrap text-muted">Kênh khác:</span>
+            // Điện thoại: 1 hàng cuộn ngang cùng loại nguồn (chỉ gợi ý Podcast khác hoặc Kênh video khác)
+            <nav
+              aria-label={isPodcast ? "Podcast khác" : "Kênh video khác"}
+              className="scroll-row flex items-center gap-2 pt-1 max-sm:-mx-3 max-sm:px-3 sm:flex-wrap"
+            >
+              <span className="text-xs font-semibold whitespace-nowrap text-muted">{isPodcast ? "Podcast khác:" : "Kênh video khác:"}</span>
               {others.map((c) => (
                 <Link key={c.slug} href={channelPath(c.name)} className="chip hit-44 max-w-[14rem] text-xs">
-                  <span className="truncate">{c.name}</span>
+                  <span className="truncate">{shortChannelName(c.name)}</span>
                   <span className="tabular-nums opacity-75">{c.count}</span>
                 </Link>
               ))}

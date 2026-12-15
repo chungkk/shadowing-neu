@@ -4,6 +4,7 @@ import { getTranslations, listLessons, type LessonSummary, type NounGender } fro
 import { getDeck, listDecks, type Deck } from "./decks";
 import type { Phrase } from "./phrase-match";
 import { mergeIntoSentences, type Segment } from "./subtitles";
+import { isPodcastId } from "./media";
 import { channelSlug } from "./slug";
 
 export type CefrLevel = "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
@@ -198,17 +199,27 @@ export const INDEX_VIDEO_LESSONS = false;
 /** Trang kênh có ít hơn số bài này → noindex (chống nội dung mỏng), vẫn mở được và vẫn có trong nav */
 export const CHANNEL_MIN_INDEX = 3;
 
-export type LessonChannel = { slug: string; name: string; url: string | null; count: number; levels: string[] };
+export type LessonChannel = {
+  slug: string;
+  name: string;
+  url: string | null;
+  count: number;
+  levels: string[];
+  kind: "video" | "podcast";
+  cover: string | null;
+};
 
-/** Các kênh YouTube có bài học công khai, nhiều bài trước — bài chưa biết kênh không có trang riêng */
+/** Các kênh YouTube và chương trình Podcast có bài học công khai, nhiều bài trước — bài chưa biết kênh không có trang riêng */
 export function lessonChannels(): LessonChannel[] {
   const map = new Map<string, LessonChannel>();
   for (const l of listLessons()) {
     const name = l.channel?.trim();
     if (!name) continue;
     const slug = channelSlug(name);
-    const c = map.get(slug) ?? { slug, name, url: l.channelUrl || null, count: 0, levels: [] };
+    const kind: "video" | "podcast" = isPodcastId(l.videoId) ? "podcast" : "video";
+    const c = map.get(slug) ?? { slug, name, url: l.channelUrl || null, count: 0, levels: [], kind, cover: l.coverUrl || null };
     c.count++;
+    if (!c.cover && l.coverUrl) c.cover = l.coverUrl;
     if (!c.levels.includes(l.level)) c.levels.push(l.level);
     map.set(slug, c);
   }

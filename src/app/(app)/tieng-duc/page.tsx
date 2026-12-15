@@ -122,7 +122,7 @@ export default function DeutschPage() {
 
       <PageHeader
         sec="de"
-        title="Học tiếng Đức qua video"
+        title="Học tiếng Đức qua video & podcast"
         sub="Nghe từng câu, nói theo và chép chính tả, từ A1 đến C2."
       />
 

@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Keyboard, Lock, Play } from "lucide-react";
+import { ArrowRight, Headphones, Keyboard, Lock, Play } from "lucide-react";
 import { SectionHeader } from "./LessonGrid";
 import LevelBadge from "./LevelBadge";
 import { buttonVariants } from "@/components/ui/Button";
-import { lessonThumb } from "@/lib/media";
+import { isPodcastId, lessonThumb } from "@/lib/media";
 import { DICTATION_MAX_CONCURRENT, DICTATION_MIN_PERCENT } from "@/lib/lesson-lock";
 
 export type ContinueItem = {
@@ -61,6 +61,7 @@ export default function ContinueLearningCards({
         : `Đang luyện Chính tả ${activeDictCount}/${DICTATION_MAX_CONCURRENT} bài cùng lúc · còn mở thêm được ${DICTATION_MAX_CONCURRENT - activeDictCount} bài mới`;
 
   const [hero, ...rest] = visible;
+  const heroIsPodcast = isPodcastId(hero.videoId);
   const heroAgo = relativeTime(hero.updatedAt, renderedAt);
   const heroLeft = Math.max(0, hero.total - hero.done);
 
@@ -88,7 +89,11 @@ export default function ContinueLearningCards({
             href={hero.href}
             className="flex min-w-0 flex-col gap-3.5 p-3 focus-visible:outline-none after:absolute after:inset-0 after:z-0 sm:flex-row sm:items-stretch sm:gap-4"
           >
-            <div className="relative aspect-video w-full shrink-0 overflow-hidden rounded-lg bg-sidebar sm:w-56 sm:self-center">
+            <div
+              className={`relative shrink-0 overflow-hidden rounded-lg bg-sidebar ${
+                heroIsPodcast ? "aspect-square w-24 max-sm:self-start sm:w-36 sm:self-center" : "aspect-video w-full sm:w-56 sm:self-center"
+              }`}
+            >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={lessonThumb(hero)}
@@ -96,8 +101,8 @@ export default function ContinueLearningCards({
                 className="size-full object-cover transition duration-300 group-hover:scale-[1.04] motion-reduce:transition-none"
               />
               <span className="absolute inset-0 flex items-center justify-center bg-black/15 transition-colors group-hover:bg-black/30" aria-hidden>
-                <span className="flex size-11 items-center justify-center rounded-full bg-black/60 text-white ring-1 ring-white/25 backdrop-blur-xs transition-transform group-hover:scale-110 motion-reduce:transition-none">
-                  <Play className="size-4.5 translate-x-px fill-current" />
+                <span className="flex size-10 items-center justify-center rounded-full bg-black/60 text-white ring-1 ring-white/25 backdrop-blur-xs transition-transform group-hover:scale-110 motion-reduce:transition-none">
+                  <Play className="size-4 translate-x-px fill-current" />
                 </span>
               </span>
               {hero.level && <LevelBadge level={hero.level} className="absolute top-2 left-2 bg-card/95 text-[11px] shadow-xs backdrop-blur-xs" />}
@@ -105,8 +110,8 @@ export default function ContinueLearningCards({
 
             <div className="flex min-w-0 flex-1 flex-col gap-2.5 sm:py-0.5">
               <p className="flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-accent-text uppercase">
-                <Keyboard className="size-3.5" aria-hidden />
-                {hero.completedRounds > 0 ? "Chép lại lượt mới" : "Chính tả đang dở"}
+                {heroIsPodcast ? <Headphones className="size-3.5" aria-hidden /> : <Keyboard className="size-3.5" aria-hidden />}
+                {hero.completedRounds > 0 ? "Chép lại lượt mới" : heroIsPodcast ? "Podcast đang dở" : "Video đang dở"}
                 {heroAgo && <span className="font-medium tracking-normal text-muted normal-case">· {heroAgo}</span>}
               </p>
               <h3 className="line-clamp-2 font-display text-base leading-snug font-bold text-foreground transition-colors group-hover:text-accent-text sm:text-lg">
@@ -138,6 +143,7 @@ export default function ContinueLearningCards({
           <ul className="card flex min-w-0 flex-col gap-0.5 p-1.5" aria-label="Bài Chính tả khác đang dở">
             {rest.map((item) => {
               const ago = relativeTime(item.updatedAt, renderedAt);
+              const pod = isPodcastId(item.videoId);
               return (
                 <li
                   key={item.source}
@@ -147,7 +153,11 @@ export default function ContinueLearningCards({
                     href={item.href}
                     className="flex min-w-0 flex-1 items-center gap-3 p-2 focus-visible:outline-none after:absolute after:inset-0 after:z-0"
                   >
-                    <div className="relative aspect-video w-24 shrink-0 overflow-hidden rounded-md bg-sidebar">
+                    <div
+                      className={`relative shrink-0 overflow-hidden rounded-md bg-sidebar ${
+                        pod ? "size-13.5 border border-line" : "aspect-video w-24"
+                      }`}
+                    >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={lessonThumb(item)} alt="" loading="lazy" className="size-full object-cover" />
                     </div>
@@ -163,6 +173,7 @@ export default function ContinueLearningCards({
                       </div>
                       <p className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted tabular-nums">
                         {item.level && <LevelBadge level={item.level} className="px-1 py-0 text-[10px]" />}
+                        {pod && <Headphones className="size-3 shrink-0" aria-label="Podcast" />}
                         <span className="font-mono">{item.done}/{item.total} câu</span>
                         {ago && <span className="truncate">· {ago}</span>}
                       </p>
