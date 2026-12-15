@@ -30,7 +30,7 @@ export function LessonGridSkeleton({ count = 8 }: { count?: number }) {
 /** Trang luyện (bài học / video YouTube) — khớp 3 cột của ShadowPlayer */
 export function PlayerSkeleton({ children }: { children?: ReactNode }) {
   return (
-    <div className="mx-auto flex w-full max-w-[1800px] flex-col gap-3 p-3 sm:gap-4 sm:p-4 md:p-6" aria-busy="true">
+    <div className="lesson mx-auto flex w-full max-w-[1800px] flex-col gap-3 p-3 sm:gap-4 sm:p-4 md:p-6" aria-busy="true">
       <div className="flex flex-wrap items-center gap-2 sm:gap-3">
         <Bone className="h-9 w-10 rounded-xl sm:w-28" />
         <Bone className="h-6 min-w-0 flex-1 sm:max-w-md" />

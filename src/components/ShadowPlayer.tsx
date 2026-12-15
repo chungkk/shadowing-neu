@@ -1709,6 +1709,7 @@ export default function ShadowPlayer({
             </IconButton>
           )}
           <IconButton
+            className="max-md:hidden"
             title={focus ? "Thoát chế độ tập trung" : "Chế độ tập trung — ẩn menu, chỉ còn phần học"}
             aria-label="Chế độ tập trung"
             aria-pressed={focus}
