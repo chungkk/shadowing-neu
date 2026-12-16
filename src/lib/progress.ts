@@ -2,6 +2,7 @@ import "server-only";
 import { lessonsFor } from "./access";
 import { getLesson, getProgress, getUserById, listOwnLessons, listProgress, type Level, type Progress } from "./db";
 import {
+  DICTATION_LIMITS,
   DICTATION_MIN_PERCENT,
   calcDictationPercent,
   hasStartedDictation,
@@ -144,7 +145,7 @@ export function unfinishedDictation(userId: number, limit = 12, now = Date.now()
  */
 export function getDictationBlockers(userId: number): DictationBlocker[] {
   // Admin học không giới hạn: không bao giờ chiếm suất → không bị khoá Chính tả (web, API, app mobile)
-  if (getUserById(userId)?.role === "admin") return [];
+  if (!DICTATION_LIMITS || getUserById(userId)?.role === "admin") return [];
   const lessons = new Map(
     lessonsFor(userId)
       // Bài podcast không tính vào khoá (app mobile chưa phát được audio podcast → không bắt người học quay lại bài đó)

@@ -43,6 +43,7 @@ import { prefetchGerman } from "@/lib/speak";
 import { lessonPath } from "@/lib/slug";
 import {
   DICTATION_IDLE_DAYS,
+  DICTATION_LIMITS,
   DICTATION_MAX_CONCURRENT,
   DICTATION_MIN_PERCENT,
   calcDictationPercent,
@@ -88,7 +89,8 @@ type Settings = {
   autoNext: boolean;
   hideText: boolean;
   hideMedia: boolean; // thu gọn khung video (vẫn phát tiếng)
-  dictHideMedia: boolean; // như hideMedia nhưng riêng cho Chính tả (bật / tắt độc lập với Shadowing)
+  dictHideMedia: boolean; // như hideMedia nhưng riêng cho Chính tả bài podcast (bật / tắt độc lập với Shadowing)
+  dictHideVideo: boolean; // Chính tả bài video YouTube: ẩn video — mặc định bật (khoá mới, không lấy lựa chọn cũ của dictHideMedia)
   practice: "shadow" | "dictation"; // nói theo | nghe chép chính tả
   dictLevel: DictationLevel;
   showTranslation: boolean; // hiện bản dịch tiếng Việt dưới mỗi câu
@@ -102,6 +104,7 @@ const DEFAULTS: Settings = {
   hideText: false,
   hideMedia: false,
   dictHideMedia: false,
+  dictHideVideo: true,
   practice: "shadow",
   dictLevel: "easy",
   showTranslation: false,
@@ -437,12 +440,13 @@ export default function ShadowPlayer({
   const [shadowSkips, setShadowSkips] = useLocalStorage(SHADOW_SKIP_KEY, NO_SKIPS);
   const shadowSkipped = lessonId !== undefined && shadowSkips.includes(lessonId);
   const dictFinishedOnce = effectiveCompleted > 0 || effectiveDictPercent >= 100;
-  const dictFirst = allowDictation && !dictationLocked && !dictFinishedOnce && !shadowSkipped;
+  const dictFirst = DICTATION_LIMITS && allowDictation && !dictationLocked && !dictFinishedOnce && !shadowSkipped;
   const shadowGated = dictFirst && !peek;
   const practice: Settings["practice"] = peek ? "shadow" : shadowGated ? "dictation" : settings.practice;
   const dictationRequested = practice === "dictation";
   const dictation = dictationRequested && !dictationLocked;
-  const mediaHidden = dictation ? settings.dictHideMedia : settings.hideMedia;
+  const dictKey = podcast ? "dictHideMedia" : "dictHideVideo";
+  const mediaHidden = dictation ? settings[dictKey] : settings.hideMedia;
   const starredOnly = starFilter && loggedIn && !dictation; // Chính tả luôn theo lượt (lần lượt cả bài), không lọc câu ⭐
   // Chỉ câu ⭐: chuyển câu nhảy giữa các câu đã đánh dấu · Chính tả: chỉ các câu của lượt đang làm
   const starredIdx = useMemo(() => segments.flatMap((s, i) => (stars.has(s.text.toLowerCase()) ? [i] : [])), [segments, stars]);
@@ -1600,7 +1604,7 @@ export default function ShadowPlayer({
   const videoToggle = (iconOnly?: boolean) => (
     <ViewToggle
       on={mediaHidden}
-      onToggle={() => update(dictation ? { dictHideMedia: !mediaHidden } : { hideMedia: !mediaHidden })}
+      onToggle={() => update(dictation ? { [dictKey]: !mediaHidden } : { hideMedia: !mediaHidden })}
       icon={VideoOff}
       label="Ẩn video"
       title="Ẩn video — chỉ nghe tiếng"

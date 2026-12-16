@@ -32,6 +32,7 @@ import YoutubePlayer, { PLAYER_STATES, type YoutubeIframeRef } from "react-nativ
 import { comboGain, comboPoints, dictationWordCount, hasWords, hasWrongSlot, normalizeDictLevel, pickDictation, slotsFromInput, type DictationLevel } from "@shared/dictation";
 import { SHADOW_MIN_DURATION_MS } from "@shared/milestones";
 import {
+  DICTATION_LIMITS,
   DICTATION_MAX_CONCURRENT,
   DICTATION_MIN_PERCENT,
   calcDictationPercent,
@@ -94,6 +95,7 @@ type PlayerSettings = {
   dictTrOn: boolean;
   autoNext: boolean;
   hideMedia: boolean;
+  dictHideVideo: boolean; // Chính tả với video YouTube: ẩn video (mặc định bật) — riêng với Shadowing / podcast
   dictLevel: DictationLevel;
 };
 
@@ -105,6 +107,7 @@ const DEFAULT_SETTINGS: PlayerSettings = {
   dictTrOn: true,
   autoNext: false,
   hideMedia: false,
+  dictHideVideo: true,
   dictLevel: "easy",
 };
 
@@ -289,6 +292,7 @@ export default function Player({
   const [dictTrOn, setDictTrOn] = useState<boolean>(DEFAULT_SETTINGS.dictTrOn);
   const [autoNext, setAutoNext] = useState<boolean>(DEFAULT_SETTINGS.autoNext);
   const [hideMedia, setHideMedia] = useState<boolean>(DEFAULT_SETTINGS.hideMedia);
+  const [dictHideVideo, setDictHideVideo] = useState<boolean>(DEFAULT_SETTINGS.dictHideVideo);
   const [dictLevel, setDictLevel] = useState<DictationLevel>(DEFAULT_SETTINGS.dictLevel);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
@@ -305,6 +309,7 @@ export default function Player({
         if (typeof s.dictTrOn === "boolean") setDictTrOn(s.dictTrOn);
         if (typeof s.autoNext === "boolean") setAutoNext(s.autoNext);
         if (typeof s.hideMedia === "boolean") setHideMedia(s.hideMedia);
+        if (typeof s.dictHideVideo === "boolean") setDictHideVideo(s.dictHideVideo);
         if (s.dictLevel) setDictLevel(normalizeDictLevel(s.dictLevel));
       })
       .catch(() => {})
@@ -313,9 +318,9 @@ export default function Player({
 
   useEffect(() => {
     if (!settingsLoaded) return;
-    const payload: PlayerSettings = { rate, hideText, autoStop, trOn, dictTrOn, autoNext, hideMedia, dictLevel };
+    const payload: PlayerSettings = { rate, hideText, autoStop, trOn, dictTrOn, autoNext, hideMedia, dictHideVideo, dictLevel };
     SecureStore.setItemAsync(SETTINGS_KEY, JSON.stringify(payload)).catch(() => {});
-  }, [settingsLoaded, rate, hideText, autoStop, trOn, dictTrOn, autoNext, hideMedia, dictLevel]);
+  }, [settingsLoaded, rate, hideText, autoStop, trOn, dictTrOn, autoNext, hideMedia, dictHideVideo, dictLevel]);
 
   const [practice, setPractice] = useState<"shadow" | "dictation">(() =>
     allowDictation && initialMode === "dictation" ? "dictation" : "shadow",
@@ -475,13 +480,17 @@ export default function Player({
   }, []);
   const shadowSkipped = lessonId !== undefined && shadowSkips.includes(lessonId);
   const dictFinishedOnce = effectiveCompleted > 0 || effectiveDictPercent >= 100;
-  const dictFirst = allowDictation && !dictationLocked && !dictFinishedOnce && !shadowSkipped;
+  const dictFirst = DICTATION_LIMITS && allowDictation && !dictationLocked && !dictFinishedOnce && !shadowSkipped;
   const shadowGated = dictFirst && !peek;
   const curPractice: "shadow" | "dictation" = peek ? "shadow" : shadowGated ? "dictation" : practice;
   // Đang ở cổng Chính tả → giữ lựa chọn là Chính tả (chép xong câu cuối không tự nhảy sang Shadowing; người học tự bấm)
   if (shadowGated && practice !== "dictation") setPractice("dictation");
   const dictationRequested = allowDictation && curPractice === "dictation";
   const dictation = dictationRequested && !dictationLocked;
+  // Chính tả video YouTube: dùng cài đặt riêng (mặc định ẩn video) · Shadowing và podcast: cài đặt chung
+  const dictVideo = dictation && !podcast;
+  const mediaHidden = dictVideo ? dictHideVideo : hideMedia;
+  const toggleMedia = () => (dictVideo ? setDictHideVideo((v) => !v) : setHideMedia((v) => !v));
   const starredOnly = !!user && starFilter && !dictation;
   const videoWidth = Math.round(width * (split ? 0.58 : tablet && dictation ? 0.6 : 1));
   const [kbOpen, setKbOpen] = useState(false);
@@ -1596,12 +1605,12 @@ export default function Player({
       <Pressable
         onPress={() => {
           haptic.select();
-          setHideMedia((v) => !v);
+          toggleMedia();
         }}
         hitSlop={4}
         accessibilityRole="switch"
-        accessibilityLabel={hideMedia ? t("player.showMedia") : t("player.hideMedia")}
-        accessibilityState={{ checked: !hideMedia }}
+        accessibilityLabel={mediaHidden ? t("player.showMedia") : t("player.hideMedia")}
+        accessibilityState={{ checked: !mediaHidden }}
         style={({ pressed }) => ({
           height: 36,
           paddingHorizontal: 10,
@@ -1610,18 +1619,18 @@ export default function Player({
           flexDirection: "row",
           alignItems: "center",
           gap: 5,
-          backgroundColor: hideMedia ? C.card2 : isDark() ? C.raised : C.card,
-          borderColor: hideMedia ? C.line : C.border,
+          backgroundColor: mediaHidden ? C.card2 : isDark() ? C.raised : C.card,
+          borderColor: mediaHidden ? C.line : C.border,
           opacity: pressed ? 0.7 : 1,
         })}
       >
         <SymbolView
-          name={podcast ? (hideMedia ? "speaker.slash" : "waveform") : hideMedia ? "video.slash" : "video"}
+          name={podcast ? (mediaHidden ? "speaker.slash" : "waveform") : mediaHidden ? "video.slash" : "video"}
           size={13}
-          tintColor={hideMedia ? C.muted : C.text}
+          tintColor={mediaHidden ? C.muted : C.text}
           weight="semibold"
         />
-        <Text maxFontSizeMultiplier={1.2} style={{ color: hideMedia ? C.muted : C.text, fontSize: 13, fontWeight: "700" }}>
+        <Text maxFontSizeMultiplier={1.2} style={{ color: mediaHidden ? C.muted : C.text, fontSize: 13, fontWeight: "700" }}>
           {podcast ? t("player.mediaAudio") : t("player.mediaVideo")}
         </Text>
       </Pressable>
@@ -1660,7 +1669,7 @@ export default function Player({
           <Chip icon="star" iconOn="star.fill" on={starredOnly} label={t("player.chipStarred")} hint={t("player.starredOnly")} onPress={toggleStarredOnly} />
         )}
         <Chip icon="pause.circle" iconOn="pause.circle.fill" on={autoStop} label={t("player.chipAutoStop")} hint={t("player.autoStop")} onPress={toggleAutoStop} />
-        <Chip icon="rectangle.dashed" on={hideMedia} label={t("player.hideMedia")} hint={t("player.hideMedia")} onPress={() => setHideMedia((v) => !v)} />
+        <Chip icon="rectangle.dashed" on={mediaHidden} label={t("player.hideMedia")} hint={t("player.hideMedia")} onPress={toggleMedia} />
         <Chip
           icon="slider.horizontal.3"
           on={rate !== 1 || hideText || autoNext}
@@ -2068,7 +2077,7 @@ export default function Player({
     setYtErrState({ videoId, msg });
   };
 
-  const videoHeight = hideMedia ? 0 : podcast ? PODCAST_PLAYER_HEIGHT : (videoWidth * 9) / 16;
+  const videoHeight = mediaHidden ? 0 : podcast ? PODCAST_PLAYER_HEIGHT : (videoWidth * 9) / 16;
   const video = podcast ? (
     <View style={{ alignSelf: "center", width: videoWidth, height: videoHeight, overflow: "hidden" }}>
       <PodcastPlayer
@@ -2125,7 +2134,7 @@ export default function Player({
           else if (s === PLAYER_STATES.ENDED) onSegmentEnd();
         }}
       />
-      {!!ytErr && !hideMedia && (
+      {!!ytErr && !mediaHidden && (
         <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(9,9,11,0.92)", alignItems: "center", justifyContent: "center", padding: 16 }]}>
           <Text style={{ color: "#fafafa", fontSize: 13, textAlign: "center", lineHeight: 19 }}>{ytErr}</Text>
         </View>

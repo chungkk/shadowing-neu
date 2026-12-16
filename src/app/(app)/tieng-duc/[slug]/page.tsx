@@ -10,6 +10,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { canViewLesson } from "@/lib/access";
 import { hasWords } from "@/lib/dictation";
 import { getDictationBlockersSnapshot, getLessonDictationProgress } from "@/lib/progress";
+import { DICTATION_LIMITS } from "@/lib/lesson-lock";
 import { PlayerSkeleton } from "@/components/Skeleton";
 import { channelPath, lessonPath } from "@/lib/slug";
 import { SITE_URL } from "@/lib/site";
@@ -316,7 +317,7 @@ async function LessonView({ params, searchParams }: PageProps<"/tieng-duc/[slug]
   const own = !!lesson.ownerId; // bài học riêng người dùng tự tạo (chỉ chủ bài xem)
   const draft = !lesson.published && !own && user?.role === "admin";
   // Admin học không giới hạn → bỏ luật 3 bài / ≥ 90%
-  const enforceDictationLock = lesson.published && !own && lesson.dictation && user?.role !== "admin";
+  const enforceDictationLock = DICTATION_LIMITS && lesson.published && !own && lesson.dictation && user?.role !== "admin";
   // Tiến độ Chính tả SSR: dùng cho khoá 3 bài và cổng "Chính tả trước rồi mới Shadowing" (không nhấp nháy khi mở bài đã chép xong)
   const dictTotal = lesson.dictation
     ? mergeIntoSentences(lesson.segments).filter((s) => hasWords(s.text)).length

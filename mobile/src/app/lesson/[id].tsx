@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, Share, View } from "react-native";
-import { FREE_PICKS } from "@shared/lesson-lock";
+import { DICTATION_LIMITS, FREE_PICKS } from "@shared/lesson-lock";
 import { Text } from "@/components/Text";
 import { Image } from "expo-image";
 import { DownloadButton } from "@/components/DownloadButton";
@@ -233,7 +233,7 @@ export default function LessonScreen() {
         sourceUrl={`/lesson/${lesson.id}`}
         allowDictation={lesson.dictation}
         earnPoints={!isOwn}
-        enforceDictationLock={lesson.published && !isOwn && lesson.dictation}
+        enforceDictationLock={DICTATION_LIMITS && lesson.published && !isOwn && lesson.dictation}
         initialMode={mode === "dictation" ? "dictation" : undefined}
         topBanner={
           isOwn ? (

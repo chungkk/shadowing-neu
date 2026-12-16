@@ -9,6 +9,12 @@
 
 export const FREE_PICKS = 0;
 
+/**
+ * Công tắc tổng cho 2 giới hạn Chính tả: tối đa 3 bài dở cùng lúc / ≥ 90% mới mở bài mới,
+ * và "chép Chính tả xong mới vào Shadowing". false = học thoải mái (2026-12-16), web + server + app dùng chung.
+ */
+export const DICTATION_LIMITS = false;
+
 /** Tình trạng khoá bài cũ — giữ để tương thích ngược với API và ứng dụng di động */
 export type LockInfo = { enabled: boolean; loggedIn: boolean; picksLeft: number; price: number; points: number };
 
@@ -91,12 +97,12 @@ export function hasStartedDictation(doneCount: number, draftCount: number): bool
 
 /** Đã chạm trần số bài Chính tả học đồng thời (≥ 3 bài đang dở) chưa */
 export function isDictationPoolFull(blockers: readonly DictationBlocker[]): boolean {
-  return blockers.length >= DICTATION_MAX_CONCURRENT;
+  return DICTATION_LIMITS && blockers.length >= DICTATION_MAX_CONCURRENT;
 }
 
 /** Số bài đang dở cần đạt ≥ 90% để giải phóng ít nhất 1 suất mở bài mới (0 nếu chưa đầy; thông thường = 1 khi đủ 3 bài) */
 export function lessonsNeededToUnlock(blockers: readonly DictationBlocker[]): number {
-  return blockers.length >= DICTATION_MAX_CONCURRENT ? blockers.length - DICTATION_MAX_CONCURRENT + 1 : 0;
+  return DICTATION_LIMITS && blockers.length >= DICTATION_MAX_CONCURRENT ? blockers.length - DICTATION_MAX_CONCURRENT + 1 : 0;
 }
 
 /** Số câu còn thiếu của 1 bài đang dở để cán mốc 90% */
@@ -141,6 +147,7 @@ export function isDictationUnlocked(opts: {
   completed: number;
   blockers: readonly DictationBlocker[];
 }): boolean {
+  if (!DICTATION_LIMITS) return true;
   if (opts.completed > 0) return true;
   if (opts.dictPercent >= DICTATION_MIN_PERCENT) return true;
   if (opts.blockers.some((b) => b.lessonId === opts.lessonId)) return true;
@@ -149,6 +156,7 @@ export function isDictationUnlocked(opts: {
 
 /** Danh sách các bài Chính tả đang học dở (< 90%) của khách chưa đăng nhập, mới nhất trước */
 export function computeGuestDictationBlockers(map: Record<string, GuestDictSession>): DictationBlocker[] {
+  if (!DICTATION_LIMITS) return [];
   const entries = Object.values(map).sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0));
   const out: DictationBlocker[] = [];
   for (const s of entries) {
