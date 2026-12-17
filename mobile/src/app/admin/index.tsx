@@ -134,7 +134,7 @@ export default function AdminDashboard() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: t("admin.dashboard") }} />
+      <Stack.Screen options={{ title: t("admin.section") }} />
       <ScrollView
         style={{ width: "100%", maxWidth: CONTENT_MAX, alignSelf: "center" }}
         contentInsetAdjustmentBehavior="automatic"
@@ -252,6 +252,12 @@ export default function AdminDashboard() {
         <Section title={t("admin.manage")}>
           <Row
             first
+            icon="headphones"
+            title={t("admin.podcastPost")}
+            subtitle={t("admin.podcastPostSub")}
+            onPress={() => router.push("/admin/podcasts")}
+          />
+          <Row
             icon="play.rectangle.on.rectangle"
             title={t("admin.lessons")}
             value={s ? fmt(s.lessons.total) : undefined}

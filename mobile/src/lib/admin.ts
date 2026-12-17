@@ -44,3 +44,16 @@ export function useAdminGuard() {
   }, [ready, isAdmin]);
   return { user, isAdmin };
 }
+
+/** Kênh podcast đã lưu (GET /admin/podcasts) */
+export type AdminPodcastChannel = { id: number; title: string; avatar: string | null };
+/** Tập trong RSS của kênh (GET /admin/podcasts/<id>) — lesson: tập đã có bài */
+export type AdminPodcastEpisode = {
+  guid: string;
+  title: string;
+  image: string | null;
+  pubDate: number | null;
+  duration: number | null;
+  hasTranscript: boolean;
+  lesson: { id: number; published: boolean } | null;
+};

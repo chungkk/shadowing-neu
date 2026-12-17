@@ -443,11 +443,8 @@ export default function SettingsScreen() {
               {user && <ReminderSettings key={`remind-${user.id}`} />}
               <MoreSections />
               {user?.role === "admin" && (
-                <Section title={t("admin.section")} footer={t("admin.hint")}>
-                  <Row first icon="chart.bar.xaxis" title={t("admin.dashboard")} onPress={() => router.push("/admin")} />
-                  <Row icon="play.rectangle.on.rectangle" title={t("admin.lessons")} onPress={() => router.push("/admin/lessons")} />
-                  <Row icon="exclamationmark.bubble" title={t("admin.feedback")} onPress={() => router.push("/admin/feedback")} />
-                  <Row icon="person.2" title={t("admin.users")} onPress={() => router.push("/admin/users")} />
+                <Section footer={t("admin.hint")}>
+                  <Row first icon="gearshape.2" title={t("admin.section")} subtitle={t("admin.sectionSub")} onPress={() => router.push("/admin")} />
                 </Section>
               )}
             </>
