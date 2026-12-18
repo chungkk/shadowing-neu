@@ -4,6 +4,8 @@
 
 .theme-admin {
   color-scheme: light;
+  /* Tiêu đề giữ font chữ thường (Manrope), không dùng font tiêu đề của site */
+  --font-display: var(--font-body);
   /* Bề mặt */
   --background: #eef1f4;
   --sidebar: #ffffff;

@@ -4,6 +4,8 @@
 .theme-fahrschule,
 [data-theme="dark"] .theme-fahrschule {
   color-scheme: light;
+  /* Tiêu đề giữ font chữ thường (Manrope), không dùng font tiêu đề của site */
+  --font-display: var(--font-body);
   --background: #dff5e3;
   --sidebar: #d4edd9;
   --foreground: #091710;

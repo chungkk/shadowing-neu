@@ -70,6 +70,6 @@
   --radius-sheet: var(--radius-xl);
   --ease-spring: var(--ease-spring);
   --font-sans: var(--font-body);
-  --font-display: var(--font-body);
+  --font-display: var(--font-heading, var(--font-body));
   --font-mono: var(--font-geist-mono);
 }

@@ -1,9 +1,10 @@
 import { Suspense } from "react";
-import { ArrowRight, Keyboard, LogIn } from "lucide-react";
+import { ArrowRight, Keyboard, LogIn, TrendingDown, TrendingUp } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import type { Metadata } from "next";
 import { getCurrentUser } from "@/lib/auth";
-import { getLeaderboard } from "@/lib/db";
+import { getLeaderboard, weeklyPoints } from "@/lib/db";
+import { berlinOffset } from "@/lib/tz";
 import Avatar from "@/components/Avatar";
 import { LoginLink } from "@/components/auth/LoginDialog";
 import Mascot from "@/components/Mascot";
@@ -15,17 +16,73 @@ export const metadata: Metadata = { title: "Bảng xếp hạng", robots: { inde
 
 const fmt = (n: number) => n.toLocaleString("vi-VN");
 const PODIUM = ["g-rank-1", "g-rank-2", "g-rank-3"];
+/** Bảng chung chỉ mở khi có đủ người — ít hơn thì "xếp hạng" không có nghĩa, chỉ so với chính mình */
+const MIN_PLAYERS = 10;
+
+/** So với chính mình: Exp tuần này / tuần trước + 8 tuần gần nhất dạng cột */
+function WeekCard({ userId }: { userId: number }) {
+  const weeks = weeklyPoints(userId, berlinOffset(), 8);
+  const now = weeks[weeks.length - 1];
+  const prev = weeks[weeks.length - 2];
+  const max = Math.max(1, ...weeks);
+  const diff = now - prev;
+  return (
+    <section className="card flex flex-col gap-4 p-4 sm:p-5" aria-labelledby="lb-week">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h2 id="lb-week" className="text-sm font-semibold text-muted">
+            Tuần này của bạn
+          </h2>
+          <p className="font-display text-3xl leading-none font-bold tracking-[-0.03em] tabular-nums">{fmt(now)} Exp</p>
+        </div>
+        {prev > 0 || now > 0 ? (
+          <p className={`flex items-center gap-1.5 text-sm font-semibold ${diff >= 0 ? "text-ok-text" : "text-muted"}`}>
+            {diff >= 0 ? <TrendingUp className="size-4" aria-hidden /> : <TrendingDown className="size-4" aria-hidden />}
+            {diff === 0 ? "Bằng tuần trước" : `${diff > 0 ? "+" : "−"}${fmt(Math.abs(diff))} so với tuần trước`}
+          </p>
+        ) : (
+          <p className="text-sm text-muted">Chép chính tả hoặc làm bài ngữ pháp để có Exp đầu tiên.</p>
+        )}
+      </div>
+      {weeks.some((w) => w > 0) && (
+        <>
+          <div className="flex h-20 items-end gap-1.5" role="img" aria-label={`Exp 8 tuần gần nhất: ${weeks.join(", ")}`}>
+            {weeks.map((w, i) => (
+              <span
+                key={i}
+                className={`flex-1 rounded-t-md ${i === weeks.length - 1 ? "bg-accent" : "bg-[var(--card-2)]"}`}
+                style={{ height: `${Math.max(6, (Math.max(0, w) / max) * 100)}%` }}
+              />
+            ))}
+          </div>
+          <p className="-mt-2 flex justify-between text-xs text-muted">
+            <span>8 tuần trước</span>
+            <span>Tuần này</span>
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
 
 async function Board() {
   const user = await getCurrentUser();
   const { top, me, players } = getLeaderboard(user?.id ?? 0);
+  const open = players >= MIN_PLAYERS;
   return (
     <>
+      {user && <WeekCard userId={user.id} />}
+
       {user ? (
         <section className="card flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:p-5" aria-label="Hạng của bạn">
           <Avatar user={user} className="size-12 text-lg" />
           <div className="min-w-0 flex-1">
-            {me.rank === null ? (
+            {!open ? (
+              <>
+                <p className="text-lg leading-tight font-bold">Tổng Exp của bạn</p>
+                <p className="mt-0.5 text-sm text-muted">Bảng xếp hạng chung mở khi có đủ {MIN_PLAYERS} học viên.</p>
+              </>
+            ) : me.rank === null ? (
               <>
                 <p className="text-lg leading-tight font-bold">Chưa có hạng</p>
                 <p className="mt-0.5 text-sm text-muted">Chép chính tả đúng để tích Exp và lên bảng xếp hạng.</p>
@@ -55,7 +112,7 @@ async function Board() {
               Đăng nhập &amp; luyện chép chính tả để ghi tên lên bảng xếp hạng
             </p>
             <p className="mt-1 text-sm text-muted">
-              Tích Exp qua từng câu tiếng Đức và đua Top cùng {players > 0 ? `${fmt(players)} học viên` : "cộng đồng HalloVN"}.
+              Tích Exp qua từng câu tiếng Đức{open ? ` và đua Top cùng ${fmt(players)} học viên` : ""}.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
@@ -69,7 +126,13 @@ async function Board() {
         </section>
       )}
 
-      {top.length === 0 ? (
+      {!open ? (
+        <div className="card empty">
+          <Mascot className="size-16" />
+          <p className="text-base font-semibold text-foreground">Bảng xếp hạng chung sắp mở</p>
+          <p className="text-sm">Khi có đủ {MIN_PLAYERS} học viên tích Exp, bảng sẽ hiện ở đây. Trong lúc chờ, hãy vượt chính mình của tuần trước.</p>
+        </div>
+      ) : top.length === 0 ? (
         <div className="card empty">
           <Mascot className="size-16" />
           <p className="text-base font-semibold text-foreground">Chưa có ai trên bảng xếp hạng</p>

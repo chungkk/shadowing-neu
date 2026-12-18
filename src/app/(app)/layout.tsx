@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata, Viewport } from "next";
-import { Geist_Mono, Manrope } from "next/font/google";
+import { Bricolage_Grotesque, Geist_Mono, Manrope } from "next/font/google";
 import AdsenseScript from "@/components/AdsenseScript";
 import { HeaderNavFrame, SidebarSkeleton } from "@/components/Sidebar";
 import LoginDialogSlot from "@/components/auth/LoginDialogSlot";
@@ -23,6 +23,12 @@ const body = Manrope({
   variable: "--font-body",
   subsets: ["latin", "vietnamese"],
   weight: ["400", "500", "600", "700", "800"],
+});
+
+// Bricolage Grotesque: chỉ cho tiêu đề (--font-display) — nét có cá tính, ấm, đủ dấu tiếng Việt; font biến thiên nên chỉ 1 file
+const display = Bricolage_Grotesque({
+  variable: "--font-heading",
+  subsets: ["latin", "vietnamese"],
 });
 
 const geistMono = Geist_Mono({
@@ -80,7 +86,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="vi"
       data-season={SEASONAL_THEME ?? undefined}
       data-theme={FORCE_DARK ? "dark" : undefined}
-      className={`${body.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${body.variable} ${display.variable} ${geistMono.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>

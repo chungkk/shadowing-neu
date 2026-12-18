@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { AuthBusyError, changePassword, destroySession, envAdminEmail, getCurrentUser, logoutEverywhere, requireUser, verifyPassword } from "@/lib/auth";
 import { addWord, aiWordMeaning, confirmEmailChange, editProfile, removeAccount, sendEmailChangeCode } from "@/lib/account";
 import { AVATAR_MAX_BYTES, imageType, removeAvatar, saveAvatar } from "@/lib/avatar";
-import { deleteVocab, getUserWithHash, reviewVocab, streakInfo, updateVocabMeaning } from "@/lib/db";
+import { deleteVocab, getUserWithHash, reviewVocab, setDailyGoal, streakInfo, updateVocabMeaning } from "@/lib/db";
 import { addDeckEntries, getDeck } from "@/lib/decks";
 import { translateSentences, translationEnabled } from "@/lib/translate";
 import { translateWord } from "@/lib/word";
@@ -52,6 +52,14 @@ export async function updatePassword(_: FormResult, formData: FormData): Promise
 }
 
 /** Đăng xuất mọi thiết bị khác (máy đang dùng vẫn đăng nhập) */
+/** Mục tiêu Exp mỗi ngày (20 / 50 / 100) — khối "Hôm nay" ở trang chủ */
+export async function updateDailyGoal(goal: number) {
+  const user = await getCurrentUser();
+  if (!user) return;
+  setDailyGoal(user.id, goal);
+  refresh();
+}
+
 export async function logoutOtherDevices(): Promise<FormResult> {
   const user = await requireUser("/settings");
   await logoutEverywhere(user.id);

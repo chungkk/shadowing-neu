@@ -2223,6 +2223,30 @@ export function getPoints(userId: number, tzOffset = 0, now = Date.now()): Point
   return { total: r.total, today: r.today };
 }
 
+/**
+ * Exp theo tuần (thứ Hai → Chủ nhật, theo giờ máy người học) của `weeks` tuần gần nhất, cũ → mới; phần tử cuối = tuần này.
+ * Cùng nguồn điểm với getPoints (chính tả − xem từ + ngữ pháp).
+ */
+export function weeklyPoints(userId: number, tzOffset = 0, weeks = 8, now = Date.now()): number[] {
+  const local = new Date(now - tzOffset * 60_000);
+  const daysSinceMonday = (local.getUTCDay() + 6) % 7;
+  const thisWeek = Date.parse(local.toISOString().slice(0, 10)) - daysSinceMonday * 86_400_000 + tzOffset * 60_000;
+  const start = thisWeek - (weeks - 1) * 7 * 86_400_000;
+  const rows = conn()
+    .prepare(
+      `SELECT pts, at FROM dict_points WHERE user_id = ? AND at >= ?
+       UNION ALL SELECT -n * pts, at FROM dict_hints WHERE user_id = ? AND at >= ?
+       UNION ALL SELECT pts, pts_at FROM grammar_progress WHERE user_id = ? AND pts > 0 AND pts_at >= ?`,
+    )
+    .all(userId, start, userId, start, userId, start) as { pts: number; at: number }[];
+  const out = Array<number>(weeks).fill(0);
+  for (const r of rows) {
+    const i = Math.floor((r.at - start) / (7 * 86_400_000));
+    if (i >= 0 && i < weeks) out[i] += r.pts;
+  }
+  return out;
+}
+
 export type LeaderboardEntry = { rank: number; id: number; name: string; total: number };
 /** top: những người đứng đầu · me.rank: null = chưa có hạng (điểm ≤ 0) · players: số người có hạng */
 export type Leaderboard = { top: LeaderboardEntry[]; me: { rank: number | null; total: number }; players: number };
@@ -2715,6 +2739,23 @@ export function setQuizPref(userId: number, module: QuizModule, key: string, val
   conn()
     .prepare("INSERT INTO quiz_prefs (user_id, module, key, value, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (user_id, module, key) DO UPDATE SET value = excluded.value, at = excluded.at")
     .run(userId, module, key, value, Date.now());
+}
+
+/** Mục tiêu Exp mỗi ngày (khối "Hôm nay" ở trang chủ) — lưu trong quiz_prefs, module "home" */
+export const DAILY_GOALS = [20, 50, 100] as const;
+export const DEFAULT_DAILY_GOAL = 50;
+export function getDailyGoal(userId: number): number {
+  const r = conn().prepare("SELECT value FROM quiz_prefs WHERE user_id = ? AND module = 'home' AND key = 'goal_exp'").get(userId) as { value: string } | undefined;
+  const n = Number(r?.value);
+  return (DAILY_GOALS as readonly number[]).includes(n) ? n : DEFAULT_DAILY_GOAL;
+}
+export function setDailyGoal(userId: number, goal: number) {
+  if (!(DAILY_GOALS as readonly number[]).includes(goal)) return;
+  conn()
+    .prepare(
+      "INSERT INTO quiz_prefs (user_id, module, key, value, at) VALUES (?, 'home', 'goal_exp', ?, ?) ON CONFLICT (user_id, module, key) DO UPDATE SET value = excluded.value, at = excluded.at",
+    )
+    .run(userId, String(goal), Date.now());
 }
 
 /** Câu đã đánh dấu (mới nhất trước) */

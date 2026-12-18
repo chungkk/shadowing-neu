@@ -1,8 +1,10 @@
 import Link from "next/link";
-import { ArrowRight, Flame, Sparkles } from "lucide-react";
+import { ArrowRight, Flame } from "lucide-react";
 import Mascot from "@/components/Mascot";
 import { buttonVariants } from "@/components/ui/Button";
-import { getPoints, streakInfo, type User } from "@/lib/db";
+import { DAILY_GOALS, getDailyGoal, getPoints, streakInfo, type User } from "@/lib/db";
+import GoalRing from "./GoalRing";
+import { berlinOffset } from "@/lib/tz";
 import { listReminders, type Reminder, type ReminderSection } from "@/lib/reminders";
 
 const SECTION: Record<ReminderSection, string> = {
@@ -10,20 +12,6 @@ const SECTION: Record<ReminderSection, string> = {
   laixe: "Lái xe",
   lid: "Leben in DE",
 };
-
-/** Lệch giờ Đức so với UTC theo quy ước Date.getTimezoneOffset() (giờ đông: -60, giờ hè: -120) — người học ở Đức */
-function berlinOffset(now = new Date()): number {
-  const name = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Europe/Berlin",
-    timeZoneName: "shortOffset",
-  })
-    .formatToParts(now)
-    .find((p) => p.type === "timeZoneName")?.value;
-  const m = name?.match(/GMT([+-])(\d{1,2})(?::(\d{2}))?/);
-  if (!m) return 0;
-  const mins = Number(m[2]) * 60 + Number(m[3] ?? 0);
-  return m[1] === "+" ? -mins : mins;
-}
 
 /** Tên gọi: chữ cuối của họ tên (tên riêng trong tên tiếng Việt) */
 const callName = (name: string) => name.trim().split(/\s+/).pop() || name;
@@ -62,29 +50,33 @@ function TaskRow({ r }: { r: Task }) {
 }
 
 /**
- * Trang chủ của người đã đăng nhập: thay khối giới thiệu bằng "Hôm nay" — chuỗi ngày, Exp hôm nay,
+ * Trang chủ của người đã đăng nhập: thay khối giới thiệu bằng "Hôm nay" — vòng mục tiêu Exp ngày, chuỗi ngày, tổng Exp,
  * một nút Tiếp tục (việc gấp nhất trong danh sách nhắc) và tối đa 3 việc đang chờ. Linh vật đổi dáng theo trạng thái.
  */
 export default function TodayPanel({ user }: { user: User }) {
   const tz = berlinOffset();
   const { streak, studiedToday } = streakInfo(user.id, tz);
   const points = getPoints(user.id, tz);
+  const goal = getDailyGoal(user.id);
+  const reached = points.today >= goal;
   const { reminders, started } = listReminders(user.id, tz);
   const [next, ...rest] = reminders.filter((r) => r.kind !== "streak");
   const others: (Task & { id: string })[] = rest.slice(0, 3);
   const fresh = !others.length;
   const list = fresh ? STARTERS : others;
 
-  const sub = studiedToday
-    ? streak > 1
-      ? `Hôm nay bạn đã học, chuỗi ${streak} ngày vẫn giữ.`
-      : "Hôm nay bạn đã học rồi. Giỏi lắm!"
-    : streak > 0
-      ? `Học một chút để giữ chuỗi ${streak} ngày.`
-      : started
-        ? "Hôm nay học gì nào?"
-        : "Bắt đầu bài đầu tiên nhé.";
-  const mood = studiedToday ? "mascot-wow" : streak > 0 ? "mascot-think" : "";
+  const sub = reached
+    ? "Đạt mục tiêu hôm nay rồi. Tuyệt!"
+    : studiedToday
+      ? streak > 1
+        ? `Hôm nay bạn đã học, chuỗi ${streak} ngày vẫn giữ.`
+        : "Hôm nay bạn đã học rồi. Giỏi lắm!"
+      : streak > 0
+        ? `Học một chút để giữ chuỗi ${streak} ngày.`
+        : started
+          ? "Hôm nay học gì nào?"
+          : "Bắt đầu bài đầu tiên nhé.";
+  const mood = reached || studiedToday ? "mascot-wow" : streak > 0 ? "mascot-think" : "";
 
   return (
     <section aria-labelledby="sec-today" className="home-hero on-band relative isolate overflow-hidden">
@@ -100,15 +92,12 @@ export default function TodayPanel({ user }: { user: User }) {
             </div>
           </div>
 
+          <GoalRing today={points.today} goal={goal} goals={DAILY_GOALS} />
+
           <ul className="flex flex-wrap gap-2 text-sm font-semibold">
             {streak > 0 && (
               <li className="inline-flex items-center gap-1.5 rounded-full bg-[var(--card)] px-3 py-1.5 tabular-nums">
                 <Flame className="size-4 text-[var(--band-accent)]" aria-hidden /> {streak} ngày liên tiếp
-              </li>
-            )}
-            {points.today > 0 && (
-              <li className="inline-flex items-center gap-1.5 rounded-full bg-[var(--card)] px-3 py-1.5 tabular-nums">
-                <Sparkles className="size-4 text-[var(--band-accent)]" aria-hidden /> +{points.today} Exp hôm nay
               </li>
             )}
             {points.total > 0 && (
