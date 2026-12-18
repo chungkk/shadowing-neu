@@ -13,17 +13,52 @@
   border-radius: clamp(1.5rem, 1rem + 1.8vw, 2.5rem);
 }
 
-/* Linh vật + thẻ từ bên phải; điện thoại / máy tính bảng ẩn để chữ có đủ chỗ */
+/* Linh vật + thẻ từ bên phải. Điện thoại / máy tính bảng: chỉ linh vật nhỏ ở góc dưới phải, cạnh nút "Bắt đầu học" */
 .home-hero-art {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.5rem;
+  width: 7.5rem;
+  height: 7.5rem;
+  pointer-events: none;
+}
+
+.home-hero-art .home-hero-disc,
+.home-hero-art .home-hero-word {
   display: none;
+}
+
+.home-hero-art .home-hero-mascot {
+  width: 100%;
+  height: 100%;
+}
+
+@media (min-width: 40rem) and (max-width: 63.99rem) {
+  .home-hero-art {
+    right: 2rem;
+    bottom: 50%;
+    width: 11rem;
+    height: 11rem;
+    transform: translateY(50%);
+  }
 }
 
 @media (min-width: 64rem) {
   .home-hero-art {
-    display: block;
-    position: absolute;
     inset: 0 0 0 auto;
     width: 40%;
+    height: auto;
+    transform: none;
+  }
+
+  .home-hero-art .home-hero-disc,
+  .home-hero-art .home-hero-word {
+    display: block;
+  }
+
+  .home-hero-art .home-hero-mascot {
+    width: 19rem;
+    height: 19rem;
   }
 }
 

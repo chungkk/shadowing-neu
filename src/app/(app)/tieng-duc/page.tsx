@@ -121,6 +121,7 @@ export default function DeutschPage() {
       <JsonLd data={[faqLd(DEUTSCH_FAQ), breadcrumbLd([["Tiếng Đức", "/tieng-duc"]])]} />
 
       <PageHeader
+        mascot
         sec="de"
         title="Học tiếng Đức qua video & podcast"
         sub="Nghe từng câu, nói theo và chép chính tả, từ A1 đến C2."

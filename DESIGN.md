@@ -1,6 +1,6 @@
 # HalloVN · Design System (Nền kem phẳng + Emerald Green)
 
-Phong cách: **Phẳng, thoáng, ít chi tiết** — nền kem, thẻ trắng không đổ bóng, tiêu đề lớn, mỗi màn chỉ một khối màu đậm. Xanh lá Emerald dành cho thương hiệu và hành động.
+Phong cách: **Thoáng, ít chi tiết nhưng có sức sống** — nền kem, thẻ trắng bóng nghỉ rất mảnh, tiêu đề lớn, mỗi màn chỉ một khối màu đậm, linh vật có mặt ở mọi khu. Xanh lá Emerald dành cho thương hiệu và hành động.
 Người dùng là người Việt đang học tiếng Đức, ôn thi bằng lái (Führerschein) và ôn thi nhập tịch (Leben in Deutschland) — cần độ tương phản chữ cao nhất trên cả điện thoại và máy tính.
 
 Code thật: `src/app/(app)/styles/` (token · thành phần · từng màn — quy tắc sửa ở `styles/README.md`; `globals.css` chỉ import), `src/lib/theme.ts` (Sáng mặc định · Đổi Tối qua `ThemeToggle`), `src/components/PageHeader.tsx`, `src/components/Sidebar.tsx`.
@@ -22,7 +22,7 @@ Mặc định giao diện **Sáng (nền kem, chữ xanh đen)**, có nút chuy�
 | Chữ chính (Đen / Trắng) | `--foreground` | `#10291D` | `#EEF4F0` | tiêu đề, nội dung học, nút đen `.btn-ink` |
 | Chữ phụ | `--muted` | `#55655C` | `#9FB1A7` | mô tả, metadata, bản dịch phụ |
 | Nhấn chính (Xanh lá Emerald) | `--accent` · `-text` · `--on-accent` | `#16A34A` / `#15803D` / `#FFFFFF` | `#22C55E` / `#4ADE80` / `#052010` | thương hiệu `HalloVN`, tiến độ, link, focus, đúng; `.btn-primary` tô `--accent-dark` (riêng `.theme-fahrschule` tô `--accent`) |
-| Khối màu đậm | `--band` · `--band-deep` · `--band-accent` | `#0F3F2A` · nhấn `#86EFAC`; Lái xe `#FCD34D` / LiD `#FDBA74` | `#14382A` / `#0F2C21` | hero trang chủ, thẻ chính, footer; khu vực = `data-zone` trên `<html>`, tính từ đường dẫn (`zoneOf` + `ZoneSync`) |
+| Khối màu đậm | `--band` · `--band-deep` · `--band-accent` | Tiếng Đức `#0F3F2A` · nhấn `#86EFAC`; Lái xe than `#23282A` · nhấn `#FCD34D`; LiD đất nung `#4A2116` · nhấn `#FDBA74` | `#14382A` · Lái xe `#2A3033` · LiD `#4F261A` | hero trang chủ, thẻ chính, footer; khu vực = `data-zone` trên `<html>`, tính từ đường dẫn (`zoneOf` + `ZoneSync`) |
 | Cảnh báo / Hạng lái xe | `--gold` · `--amber` | `#D97706` / `#92400E` | `#FBBF24` / `#FCD34D` | nhãn hạng lái xe, cảnh báo nhẹ, chuỗi ngày |
 | Nhãn LiD / Ghi âm | `--coral` · `--coral-text` | `#EA580C` / `#C2410C` | `#FB923C` / `#FDBA74` | nhãn Leben in DE; nút ghi âm `.btn-record` tô `--coral-dark` |
 | Cao cấp (C1–C2) & Cách | `--grape` · `--grape-text` | `#7C3AED` / `#6D28D9` | `#A78BFA` / `#C4B5FD` | nhãn C1–C2, Akkusativ |
@@ -33,9 +33,9 @@ Mặc định giao diện **Sáng (nền kem, chữ xanh đen)**, có nút chuy�
 ## 2. Typography & Bề mặt
 
 - **UI & Tiêu đề:** **Manrope** (`--font-body`, hỗ trợ đầy đủ dấu tiếng Việt & tiếng Đức) + **Geist Mono** (`--font-geist-mono` + `tabular-nums`).
-- **Thẻ phẳng:** `.card`, `.tile`, `.sticker`, `.nhan`, `.cover` chỉ có viền mảnh `1px`, không bóng nghỉ (`--shadow-card` rỗng); thẻ bấm được (`.card-link`) khi rê chuột nhấc lên 2px với bóng mềm `--shadow-card-hover`. Chỉ lớp nổi thật sự (`.dialog`, `.popover`, `.toast`) dùng `--shadow-md`/`--shadow-lg`. Bo góc 10 / 14 / 20 / 24px.
-- **Đầu trang (`PageHeader`):** chỉ có chữ — tiêu đề lớn `.page-title` (trang con thêm `compact`) và một câu mô tả; không ô biểu tượng, không linh vật, không gạch chân.
-- **Linh vật (`Mascot`):** Tắc kè hoa đeo tai nghe (`src/components/Mascot.tsx`) giữ nguyên vai trò linh vật ở logo, trang chủ, popup mời đăng nhập, thông báo trống, loading, error và 404.
+- **Thẻ:** `.card`, `.tile`, `.sticker`, `.nhan`, `.cover` có viền mảnh `1px` + bóng nghỉ rất mảnh `--shadow-card` để tách khỏi nền kem (màn thi `.theme-fahrschule` giữ phẳng); thẻ bấm được (`.card-link`) khi rê chuột nhấc lên 2px với bóng mềm `--shadow-card-hover`, chạm trên điện thoại thì ấn xuống (`scale .985`). Chỉ lớp nổi thật sự (`.dialog`, `.popover`, `.toast`) dùng `--shadow-md`/`--shadow-lg`. Bo góc 10 / 14 / 20 / 24px.
+- **Đầu trang (`PageHeader`):** tiêu đề lớn `.page-title` (trang con thêm `compact`) và một câu mô tả; không ô biểu tượng, không gạch chân. Trang đầu của mỗi khu (Tiếng Đức, Lái xe, LiD) bật `mascot` để linh vật động đứng cạnh tiêu đề; trang con không bật.
+- **Linh vật (`Mascot`):** Tắc kè hoa đeo tai nghe (`src/components/Mascot.tsx`) ở logo, hero trang chủ (cả điện thoại: bản nhỏ góc dưới phải), đầu trang mỗi khu, popup mời đăng nhập, thông báo trống, loading, error và 404. Chỗ lớn dùng bản `animated`.
 
 ---
 
@@ -59,11 +59,11 @@ Mặc định giao diện **Sáng (nền kem, chữ xanh đen)**, có nút chuy�
 
 Header và nội dung chung một nền kem; màu đậm chỉ xuất hiện theo khối bo góc nằm trong trang.
 
-- **Một màu cho toàn site:** xanh lá. Lái xe và Leben in DE chỉ khác màu nhấn trên khối đậm (vàng / cam). Không dùng xanh dương.
+- **Màu thương hiệu:** xanh lá cho nút, link, tiến độ, đúng ở mọi khu. Riêng khối đậm (`--band`) đổi theo khu để nhận ra ngay đang ở đâu: Tiếng Đức xanh lá đậm, Lái xe than đường nhựa + vạch vàng, LiD đất nung + cam. Màu khu chỉ là bề mặt, không mang nghĩa trạng thái. Không dùng xanh dương.
 - **`.on-band`** (`styles/layout/shell.css`): khối luôn tối, dùng bộ token tối + bề mặt trắng trong suốt; `--accent` = `--band-accent`. Dùng cho hero trang chủ, thẻ chính, footer.
 - **Header** (`src/app/(app)/layout.tsx`): `.site-header` nền `--background`, không viền, cao 56px (`h-14`), sticky — thành phần sticky bên dưới dùng `top-14`. Menu chính chỉ chữ, nằm giữa, không mũi tên (rê chuột vẫn xổ menu con); mục đang mở chữ đậm + vạch 3px `--accent`. Khách thấy nút "Bắt đầu học" `variant="primary"`.
-- **Ít chữ:** mô tả đầu trang một câu ngắn; thẻ chỉ có tên + tối đa một dòng phụ, không nhắc lại số liệu đã có chỗ khác, không chữ “Mở / Xem chi tiết” cạnh mũi tên. Phần giải thích dài đặt trong `InfoList` (hỏi đáp thu gọn) ở cuối trang, không bày sẵn thành bài viết.
-- **Trang chủ** (`page.tsx`, `styles/pages/home.css`): hero `.home-hero` → chọn nội dung học (4 thẻ, hình minh hoạ là chính nội dung học thu nhỏ) → công cụ → câu hỏi thường gặp.
+- **Ít chữ:** mô tả đầu trang một câu ngắn; thẻ chỉ có tên + tối đa một dòng phụ, không nhắc lại số liệu đã có chỗ khác, không chữ “Mở / Xem chi tiết” cạnh mũi tên. Phần giải thích dài đặt trong `InfoList` (hỏi đáp thu gọn) ở cuối trang: hiện 3 câu, phần còn lại sau nút “Xem thêm n câu hỏi” (vẫn nằm trong HTML).
+- **Trang chủ** (`page.tsx`, `styles/pages/home.css`): dựng theo lượt xem. Khách: hero `.home-hero` → “Thử một câu thi thật” (`components/home/TryQuestion`: 1 câu LiD đổi theo ngày, có tiếng Việt + giải thích, tối đa 5 câu, linh vật vui/buồn theo đáp án) → chọn nội dung học. Đã đăng nhập: khối “Hôm nay” (`components/home/TodayPanel`, cùng hình khối hero: chào tên, chuỗi ngày, Exp hôm nay, nút Tiếp tục = việc đầu trong `listReminders`, cột “Đang chờ bạn” hoặc “Bắt đầu từ đây”) thay hero, không có câu hỏi thường gặp → chọn nội dung học (4 thẻ hiện so le bằng `.rise-in`, hình minh hoạ là chính nội dung học thu nhỏ) → công cụ → câu hỏi thường gặp.
 - **Ngữ pháp** (`components/grammar/`): mục lục = cột trái chọn trình độ / chương, bên phải chỉ danh sách tên bài của nhóm đang chọn (nhóm lưu ở neo địa chỉ `#a1`, `#chuong-verben`). Trang bài = một cột chữ, không đóng khung từng khối; bài tập hiện mỗi lần một câu. Cuối trang có danh sách chữ “Bài cùng chương”. Title trên Google nằm riêng ở `content/grammar/seo-titles.ts` (≤ 58 ký tự), không phải tên bài trên trang.
 - **Thẻ chính** (`BigCard primary`): nền `--band` đặc, chữ trắng — điểm nhấn duy nhất của trang tổng quan.
 - **Thanh dưới điện thoại**: nền `--card`, mục đang mở = chữ đậm + vạch `--accent` ở mép trên.

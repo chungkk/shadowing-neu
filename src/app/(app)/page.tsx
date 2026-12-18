@@ -2,16 +2,21 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { withFileOgImage } from "@/lib/company/productSeo";
 import { ArrowRight, ArrowUpRight, Check, ChevronDown } from "lucide-react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import Mascot from "@/components/Mascot";
 import { NoelHeroBeams } from "@/components/NoelAtmosphere";
 import { pageMeta } from "@/lib/page-meta";
 import { faqLd, JsonLd } from "@/lib/laixe/seo";
 import { APP_STORE_URL, CHROME_EXTENSION_URL } from "@/lib/site";
 import { buttonVariants } from "@/components/ui/Button";
+import { getCurrentUser } from "@/lib/auth";
+import { teaserQuestions } from "@/lib/lid";
+import TodayPanel from "@/components/home/TodayPanel";
+import TryQuestion from "@/components/home/TryQuestion";
 
-// Trang chủ TĨNH: không đọc DB / cookie → dựng sẵn lúc build.
-// 4 phần: khối giới thiệu → chọn nội dung học → công cụ (app, tiện ích YouTube) → câu hỏi thường gặp.
+// Trang chủ dựng theo từng lượt xem (đọc cookie đăng nhập):
+// · khách (cả Googlebot): khối giới thiệu → trả lời thử 1 câu LiD → chọn nội dung học → công cụ → câu hỏi thường gặp
+// · đã đăng nhập: khối "Hôm nay" (chuỗi ngày, Exp, Tiếp tục, việc đang chờ) → chọn nội dung học → công cụ
 
 // Ảnh OG: opengraph-image.tsx cùng thư mục (bỏ ảnh mặc định của helper để ảnh file được dùng)
 export const metadata: Metadata = withFileOgImage(pageMeta({
@@ -134,11 +139,22 @@ function AppleLogo({ className }: { className?: string }) {
   );
 }
 
-export default function Home() {
+export default async function Home() {
+  const user = await getCurrentUser();
   return (
     <main className={`${wrap} flex flex-col gap-14 pt-3 sm:gap-20 sm:pt-5`}>
       <JsonLd data={faqLd(HOME_FAQ)} />
 
+      {user ? <TodayPanel user={user} /> : <GuestIntro />}
+
+      <HomeRest showFaq={!user} />
+    </main>
+  );
+}
+
+function GuestIntro() {
+  return (
+    <>
       {/* ── 1. Khối giới thiệu ── */}
       <section className="home-hero noel-hero on-band relative isolate overflow-hidden">
         <NoelHeroBeams />
@@ -158,21 +174,30 @@ export default function Home() {
         </div>
         <div className="home-hero-art" aria-hidden>
           <span className="home-hero-disc" />
-          <Mascot className="home-hero-mascot" />
+          <Mascot animated className="home-hero-mascot" />
           <span className="home-hero-word" data-n="1">Hallo!</span>
           <span className="home-hero-word" data-n="2">Xin chào!</span>
           <span className="home-hero-word" data-n="3">der Apfel</span>
         </div>
       </section>
 
+      {/* ── 1b. Trả lời thử một câu thật ── */}
+      <TryQuestion questions={teaserQuestions(5)} />
+    </>
+  );
+}
+
+function HomeRest({ showFaq }: { showFaq: boolean }) {
+  return (
+    <>
       {/* ── 2. Chọn nội dung học ── */}
       <section aria-labelledby="sec-learn" className="flex flex-col gap-6">
         <h2 id="sec-learn" className="home-title">
           Chọn nội dung học
         </h2>
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {SECTIONS.map((s) => (
-            <li key={s.href} className="flex">
+          {SECTIONS.map((s, i) => (
+            <li key={s.href} className="rise-in flex" style={{ "--i": i } as CSSProperties}>
               <Link href={s.href} className="group card card-link flex w-full flex-col p-2.5">
                 <span className={`flex h-44 items-center justify-center overflow-hidden rounded-xl text-foreground ${s.tint}`} aria-hidden>
                   {s.art}
@@ -258,22 +283,24 @@ export default function Home() {
       </section>
 
       {/* ── 4. Câu hỏi thường gặp (kèm FAQ JSON-LD ở đầu trang) ── */}
-      <section aria-labelledby="sec-faq" className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-10">
-        <h2 id="sec-faq" className="home-title">
-          Câu hỏi thường gặp
-        </h2>
-        <div className="flex flex-col divide-y divide-line">
-          {HOME_FAQ.map((f) => (
-            <details key={f.q} className="faq-item group py-1.5">
-              <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-4 py-2 text-base font-semibold text-foreground">
-                <span>{f.q}</span>
-                <ChevronDown className="size-4 shrink-0 text-muted transition-transform duration-200 group-open:rotate-180" aria-hidden />
-              </summary>
-              <p className="max-w-[70ch] pb-4 text-[0.9375rem] leading-relaxed text-muted">{f.a}</p>
-            </details>
-          ))}
-        </div>
-      </section>
-    </main>
+      {showFaq && (
+        <section aria-labelledby="sec-faq" className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-10">
+          <h2 id="sec-faq" className="home-title">
+            Câu hỏi thường gặp
+          </h2>
+          <div className="flex flex-col divide-y divide-line">
+            {HOME_FAQ.map((f) => (
+              <details key={f.q} className="faq-item group py-1.5">
+                <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-4 py-2 text-base font-semibold text-foreground">
+                  <span>{f.q}</span>
+                  <ChevronDown className="size-4 shrink-0 text-muted transition-transform duration-200 group-open:rotate-180" aria-hidden />
+                </summary>
+                <p className="max-w-[70ch] pb-4 text-[0.9375rem] leading-relaxed text-muted">{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
+    </>
   );
 }

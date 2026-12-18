@@ -1,7 +1,7 @@
 /* NỀN TẢNG · Token màu, bo góc, chuyển động, bóng — sáng / tối / màu khu vực (data-sec). Chỉ khai báo biến, không style thành phần. */
 
 /* ═══════════════════ HalloVN · Nền kem · Mực xanh đậm · Emerald ═══════════════════
-   Phẳng và thoáng: nền kem, thẻ trắng không đổ bóng, chữ xanh đen; xanh lá chỉ dành cho thương hiệu và hành động.
+   Thoáng: nền kem, thẻ trắng bóng nghỉ rất mảnh, chữ xanh đen; xanh lá chỉ dành cho thương hiệu và hành động.
    Xem DESIGN.md để biết đầy đủ quy ước màu, chữ, bề mặt và thành phần.
 
    MÀU THEO NGHĨA — mỗi màu một việc, không trùng ngữ nghĩa:
@@ -208,12 +208,18 @@
   --shadow-sm: 0 1px 2px rgb(var(--shadow-color) / 0.04), 0 4px 12px -3px rgb(var(--shadow-color) / 0.07);
   --shadow-md: 0 2px 6px rgb(var(--shadow-color) / 0.05), 0 12px 28px -8px rgb(var(--shadow-color) / 0.14);
   --shadow-lg: 0 4px 14px rgb(var(--shadow-color) / 0.08), 0 24px 48px -14px rgb(var(--shadow-color) / 0.22);
-  /* Thẻ phẳng: không bóng nghỉ; rê chuột mới có bóng mềm rất nhẹ */
-  --shadow-card: 0 0 #0000;
+  /* Thẻ: bóng nghỉ rất mảnh để tách khỏi nền kem; rê chuột thì bóng mềm hơn */
+  --shadow-card: 0 1px 2px rgb(var(--shadow-color) / 0.04), 0 3px 10px -4px rgb(var(--shadow-color) / 0.08);
   --shadow-card-hover: 0 14px 32px -18px rgb(var(--shadow-color) / 0.22);
 }
 
+/* Màn làm bài Lái xe giữ phẳng như phần mềm thi thật */
+.theme-fahrschule {
+  --shadow-card: 0 0 #0000;
+}
+
 [data-theme="dark"] {
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
   --shadow-md: 0 6px 20px -4px rgb(0 0 0 / 0.55);
   --shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.72);
@@ -222,7 +228,8 @@
 
 /* ═══════════ Khối màu đậm (hero trang chủ · thẻ chính · footer) ═══════════
    Header cùng màu nền trang nên không dùng các biến này.
-   Một màu cho toàn site; Lái xe / LiD chỉ khác màu nhấn (vàng / cam).
+   Mỗi khu một màu khối đậm để nhận ra ngay đang ở đâu: Tiếng Đức xanh lá đậm, Lái xe than đường nhựa + vạch vàng,
+   LiD đất nung + cam. Chỉ là bề mặt nhận diện — đúng/sai/ghi âm vẫn dùng màu nghĩa ở trên.
    Khu vực = data-zone trên <html>, tính từ đường dẫn (src/lib/theme.ts · ZoneSync). */
 :root {
   --band: #0f3f2a;
@@ -236,9 +243,23 @@
 }
 
 :root[data-zone="laixe"] {
+  --band: #23282a;
+  --band-deep: #191d1f;
   --band-accent: #fcd34d;
 }
 
+:root[data-zone="laixe"][data-theme="dark"] {
+  --band: #2a3033;
+  --band-deep: #202528;
+}
+
 :root[data-zone="lid"] {
+  --band: #4a2116;
+  --band-deep: #3b1a11;
   --band-accent: #fdba74;
+}
+
+:root[data-zone="lid"][data-theme="dark"] {
+  --band: #4f261a;
+  --band-deep: #3f1e14;
 }

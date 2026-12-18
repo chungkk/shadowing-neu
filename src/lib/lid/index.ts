@@ -181,3 +181,25 @@ export const gradable = (ids: string[]) =>
     const x = ALL.get(id);
     return x ? [{ id, points: 1, options: x.q.options, answer: x.q.answer }] : [];
   });
+
+/** Câu cho khách trả lời thử ở trang chủ: chỉ chữ, 1 đáp án, có giải thích tiếng Việt */
+export type TeaserQ = {
+  id: string;
+  label: string;
+  q: string;
+  qVi: string;
+  options: { key: string; text: string; textVi: string }[];
+  answer: string;
+  explainVi: string;
+};
+const TEASER_POOL = GENERAL.filter(({ q }) => !q.image && q.answer.length === 1 && q.explainVi).map(({ q }) => q);
+
+/** `count` câu đổi theo ngày (seed = số ngày), cùng một ngày ai cũng thấy cùng bộ câu */
+export function teaserQuestions(count: number, seed = Math.floor(Date.now() / 86_400_000)): TeaserQ[] {
+  const n = TEASER_POOL.length;
+  if (!n) return [];
+  return Array.from({ length: Math.min(count, n) }, (_, k) => {
+    const q = TEASER_POOL[(seed * 7 + k * 37) % n];
+    return { id: q.id, label: questionLabel(q.id), q: q.q, qVi: q.qVi, options: q.options, answer: q.answer[0], explainVi: q.explainVi ?? "" };
+  });
+}

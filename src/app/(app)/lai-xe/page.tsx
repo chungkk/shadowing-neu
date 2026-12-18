@@ -92,6 +92,7 @@ async function Home() {
   return (
     <>
       <PageHeader
+        mascot
         sec="laixe"
         title="Lý thuyết lái xe Đức"
         sub={`${info.vi} · ${info.exam.questions} câu · ${info.exam.minutes} phút · tối đa ${info.exam.maxErrorPoints} điểm lỗi`}

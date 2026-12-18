@@ -94,6 +94,7 @@ async function Home() {
   return (
     <>
       <PageHeader
+        mascot
         sec="lid"
         title="Leben in Deutschland"
         sub={`${EXAM_TOTAL} câu · ${EXAM.minutes} phút · đậu từ ${EXAM.pass} câu`}
