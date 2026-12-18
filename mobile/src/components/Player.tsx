@@ -14,6 +14,7 @@ import * as SecureStore from "expo-secure-store";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Animated,
   FlatList,
@@ -47,7 +48,7 @@ import {
 import { tokenize, type Phrase } from "@shared/phrase-match";
 import { isSentence } from "@shared/review";
 import { formatTime, mergeIntoSentences, type Segment } from "@shared/subtitles";
-import { api, thumb, type DictResult, type Points, type VocabItem } from "@/lib/api";
+import { api, fileForm, thumb, type DictResult, type Points, type VocabItem } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { askLogin, micDenied, showError } from "@/lib/dialogs";
 import { haptic } from "@/lib/haptics";
@@ -70,6 +71,7 @@ import {
   useDictationBlockers,
 } from "@/lib/progress";
 import { prefetchGerman } from "@/lib/speak";
+import { compareSpeech, type SpeechCheck } from "@/lib/speech-check";
 import { C, R, alpha, isDark } from "@/lib/theme";
 import { DictationPanel, type DictDraft } from "./DictationPanel";
 import { KeyboardAvoid } from "./KeyboardAvoid";
@@ -202,6 +204,59 @@ function SettingsSection({ title, children }: { title: string; children: ReactNo
 
 const mask = (s: string) => s.replace(/[\p{L}\p{N}]/gu, "*");
 const cleanWord = (w: string) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+
+/** Bản ghi ngắn hơn mức này (lỡ tay bấm) thì không gửi đi chấm */
+const SPEECH_CHECK_MIN_MS = 800;
+
+/** Dưới câu Shadowing vừa ghi: % nói đúng, câu gốc tô xanh (đúng) / đỏ gạch chân (sai, thiếu), và câu máy nghe được */
+function SpeechResult({
+  check,
+  fs,
+  hidden,
+}: {
+  check: { loading: true } | { result: SpeechCheck } | { error: string };
+  fs: (n: number) => number;
+  hidden: boolean;
+}) {
+  const { t } = useI18n();
+  if ("loading" in check)
+    return (
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 4 }}>
+        <ActivityIndicator size="small" color={C.muted} />
+        <Text style={{ color: C.muted, fontSize: fs(13) }}>{t("player.speechChecking")}</Text>
+      </View>
+    );
+  if ("error" in check) return <Text style={{ color: C.muted, fontSize: fs(13), lineHeight: fs(18), paddingTop: 4 }}>⚠ {check.error}</Text>;
+  const { score, words, heard } = check.result;
+  const tone = score >= 90 ? C.okText : score >= 60 ? C.amber : C.redText;
+  const wrong = words.filter((w) => !w.ok).length;
+  return (
+    <View style={{ gap: 6, marginTop: 4, paddingTop: 8, borderTopWidth: 1, borderTopColor: C.line }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <SymbolView name="waveform" size={14} tintColor={tone} />
+        <Text style={{ color: tone, fontSize: fs(15), fontWeight: "800", fontVariant: ["tabular-nums"] }}>{score}%</Text>
+        <Text style={{ color: C.muted, fontSize: fs(13) }}>
+          {!heard ? t("player.speechNothing") : wrong ? t("player.speechWrong", { n: wrong }) : t("player.speechPerfect")}
+        </Text>
+      </View>
+      {!hidden && !!heard && wrong > 0 && (
+        <Text style={{ fontSize: fs(15), lineHeight: fs(22) }} accessibilityLabel={t("player.speechA11yWords", { n: wrong })}>
+          {words.map((w, k) => (
+            <Fragment key={k}>
+              <Text style={w.ok ? { color: C.okText } : { color: C.redText, fontWeight: "700", textDecorationLine: "underline" }}>{w.word}</Text>
+              {k < words.length - 1 && " "}
+            </Fragment>
+          ))}
+        </Text>
+      )}
+      {!!heard && (
+        <Text style={{ color: C.muted, fontSize: fs(13), lineHeight: fs(18) }}>
+          {t("player.speechHeard")} <Text style={{ color: C.text, fontStyle: "italic" }}>“{heard}”</Text>
+        </Text>
+      )}
+    </View>
+  );
+}
 
 export default function Player({
   lessonId,
@@ -395,6 +450,8 @@ export default function Player({
   const [earned, setEarned] = useState<Record<number, number>>({});
   const [recordings, setRecordings] = useState<Record<number, string>>({});
   const recordingsRef = useRef<Record<number, string>>({});
+  // Máy nghe lại câu vừa ghi (Whisper trên server) → so với câu gốc: đang chấm / kết quả / lỗi
+  const [checks, setChecks] = useState<Record<number, { loading: true } | { result: SpeechCheck } | { error: string }>>({});
   const [ytErrState, setYtErrState] = useState<{ videoId: string; msg: string } | null>(null);
   const ytErr = ytErrState?.videoId === videoId ? ytErrState.msg : "";
   const ytReadyRef = useRef(false);
@@ -731,8 +788,22 @@ export default function Player({
             new File(prevUri).delete();
           } catch {}
         }
-        recordingsRef.current = { ...recordingsRef.current, [i]: recorder.uri };
-        setRecordings((r) => ({ ...r, [i]: recorder.uri! }));
+        const uri = recorder.uri;
+        recordingsRef.current = { ...recordingsRef.current, [i]: uri };
+        setRecordings((r) => ({ ...r, [i]: uri }));
+        const target = segments[i]?.text;
+        if (user && target && durationMs >= SPEECH_CHECK_MIN_MS) {
+          setChecks((c) => ({ ...c, [i]: { loading: true } }));
+          api<{ text: string }>("/speech", { method: "POST", body: fileForm(uri), timeoutMs: 60_000 })
+            .then(({ text }) => {
+              // Ghi lại câu này trong lúc chờ → bỏ kết quả của bản ghi cũ
+              if (recordingsRef.current[i] !== uri) return;
+              setChecks((c) => ({ ...c, [i]: { result: compareSpeech(target, text) } }));
+            })
+            .catch((e: Error) => {
+              if (recordingsRef.current[i] === uri) setChecks((c) => ({ ...c, [i]: { error: e.message } }));
+            });
+        }
         if (user && durationMs >= SHADOW_MIN_DURATION_MS) {
           postQueued<{ dayStreak: number; studiedToday: boolean }>(user.id, "/progress/shadow", {
             source: sourceUrl,
@@ -2257,6 +2328,7 @@ export default function Player({
             ) : (
               <Text style={{ color: C.text, fontSize: fs(15), lineHeight: fs(22) }}>{item.text}</Text>
             )}
+            {!dictation && checks[index] && <SpeechResult check={checks[index]} fs={fs} hidden={hidden} />}
             {!hidden &&
               phrases.map((p, k) => (
                 <Text key={k} onPress={() => pickPhrase(p, item.text)} style={{ color: C.muted, fontSize: fs(13), lineHeight: fs(18) }}>

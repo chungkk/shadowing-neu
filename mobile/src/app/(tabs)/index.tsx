@@ -36,11 +36,11 @@ import {
   type ProgressSummary,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { setDueCount, useDueCount } from "@/lib/due";
+import { setDueCount } from "@/lib/due";
 import { haptic } from "@/lib/haptics";
 import { useI18n, type TFn } from "@/lib/i18n";
 import { useLayout } from "@/lib/layout";
-import { fmtSize, useOfflineLessons } from "@/lib/offline";
+import { useOfflineLessons } from "@/lib/offline";
 import { usePoints } from "@/lib/points";
 import { useGrammar } from "@/lib/useGrammar";
 import { flushStudy, localSummaries } from "@/lib/study-sync";
@@ -53,7 +53,7 @@ import {
   useLocalProgress,
   useMobileGuestDictMap,
 } from "@/lib/progress";
-import { C, LEVELS, STICKER, alpha, BAND, R } from "@/lib/theme";
+import { C, LEVELS, STICKER, alpha, R } from "@/lib/theme";
 
 const STALE_MS = 5 * 60_000;
 const CONTINUE_SHOWN = 2;
@@ -599,7 +599,6 @@ export default function LessonsScreen() {
   const points = usePoints(user?.id);
   const [server, setServer] = useState<{ user: number | null; list: ProgressSummary[] }>({ user: null, list: [] });
   const local = useLocalProgress();
-  const due = useDueCount();
   const hookBlockers = useDictationBlockers(me);
   const guestMap = useMobileGuestDictMap(me === null);
 
@@ -611,7 +610,6 @@ export default function LessonsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const listRef = useRef<FlatList<Item>>(null);
   const [showAll, setShowAll] = useState(false);
-  const [showAllOffline, setShowAllOffline] = useState(false);
   const loaded = useRef<{ user: number | null; version: number; at: number } | null>(null);
   const loadSeq = useRef(0);
 
@@ -665,10 +663,9 @@ export default function LessonsScreen() {
     () => mergeProgress(server.user === me ? server.list : [], me ?? undefined, local),
     [server, me, local],
   );
-  const progressOf = useMemo(() => new Map(progress.map((p) => [p.source, p])), [progress]);
   const offline = useOfflineLessons(me);
-  // Mở app lúc không có mạng: chưa có danh sách tiến độ từ server → lấy bản giữ trên máy
-  const offlineProgressOf = useMemo(
+  // Mở app lúc không có mạng: chưa có danh sách tiến độ từ server → thêm bản giữ trên máy
+  const progressOf = useMemo(
     () => new Map([...(me === null || server.user === me ? [] : localSummaries(me)), ...progress].map((p) => [p.source, p])),
     [me, server, progress],
   );
@@ -705,7 +702,8 @@ export default function LessonsScreen() {
     }, [load, me]),
   );
 
-  const all = useMemo(() => lessons ?? [], [lessons]);
+  // Mất mạng, chưa tải được thư viện → vẫn hiện các bài đã tải về máy (thẻ có dấu đã tải)
+  const all = useMemo(() => lessons ?? (error ? offline.lessons : []), [lessons, error, offline.lessons]);
   const computedBlockers = useMemo(
     () => (me !== null && lessons !== null ? computeBlockersFromProgress(all, progress) : EMPTY_BLOCKERS),
     [me, lessons, all, progress],
@@ -807,27 +805,6 @@ export default function LessonsScreen() {
         </View>
       )}
 
-      {/* Dải ưu tiên: ôn từ đến hạn */}
-      {me !== null && due > 0 && (
-        <Pressable
-          onPress={() => router.push("/review")}
-          accessibilityRole="button"
-          accessibilityLabel={t("lessons.dueTitle", { n: due })}
-          style={({ pressed }) => ({
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 12,
-            padding: 16,
-            borderRadius: R.lg,
-            backgroundColor: pressed ? BAND.deep : BAND.bg,
-          })}
-        >
-          <IconBubble name="rectangle.stack.fill" color="#ffffff" bg="rgba(255,255,255,0.12)" />
-          <Text style={{ flex: 1, color: "#ffffff", fontSize: 17, fontWeight: "700" }}>{t("lessons.dueTitle", { n: due })}</Text>
-          <SymbolView name="arrow.right" size={16} tintColor="#ffffff" weight="semibold" />
-        </Pressable>
-      )}
-
       <Shortcuts />
 
       {/* Tiếp tục học */}
@@ -869,46 +846,6 @@ export default function LessonsScreen() {
       {/* Bài học riêng của bạn */}
       {myOwnLessons.length > 0 && (
         <Shelf title={t("lessons.ownHeading")} lessons={myOwnLessons} cardWidth={shelfCard} pad={PAD} progressOf={progressOf} />
-      )}
-
-      {/* Bài đã tải về máy — mở được khi không có mạng: danh sách gọn cùng kiểu "Tiếp tục học" */}
-      {offline.lessons.length > 0 && (
-        <View style={{ gap: 10 }}>
-          <SectionTitle
-            right={
-              <Text style={{ color: C.muted, fontSize: 13, fontVariant: ["tabular-nums"] }}>
-                {t("offline.meta", { n: offline.lessons.length, size: fmtSize(offline.size) })}
-              </Text>
-            }
-          >
-            {t("offline.heading")}
-          </SectionTitle>
-          <View style={{ backgroundColor: C.card, borderRadius: 20, ...STICKER, overflow: "hidden", padding: 4 }}>
-            {(showAllOffline ? offline.lessons : offline.lessons.slice(0, CONTINUE_SHOWN)).map((l) => (
-              <LessonRow
-                key={l.id}
-                l={l}
-                p={offlineProgressOf.get(`/lesson/${l.id}`)}
-                blockers={activeBlockers}
-                slotInfo={blockerMap.get(l.id)}
-                guestSession={me === null ? guestMap[String(l.id)] : undefined}
-              />
-            ))}
-            {offline.lessons.length > CONTINUE_SHOWN && (
-              <Pressable
-                onPress={() => setShowAllOffline(!showAllOffline)}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: showAllOffline }}
-                style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 12, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: pressed ? C.card2 : "transparent" })}
-              >
-                <Text style={{ color: C.accentText, fontSize: 14, fontWeight: "700" }}>
-                  {showAllOffline ? t("lessons.showLess") : t("lessons.showAll", { n: offline.lessons.length })}
-                </Text>
-                <SymbolView name={showAllOffline ? "chevron.up" : "chevron.down"} size={12} tintColor={C.accentText} weight="semibold" />
-              </Pressable>
-            )}
-          </View>
-        </View>
       )}
 
       {/* Bộ lọc thư viện: 1 hàng cuộn ngang — Tất cả · Video · Podcast | A1 · A2 · B1 · B2 · Nhóm theo kênh */}
