@@ -110,34 +110,24 @@ function LearnSection() {
   );
 }
 
-/** Thiết lập: Lái xe & LiD · Tự lưu từ đã tra & Nhắc học (cần tài khoản) · Giao diện · Ngôn ngữ — mỗi dòng chỉ hiện giá trị, chạm để đổi */
-function PrefsSection({ user }: { user: User | null }) {
-  const { lang, t } = useI18n();
-  const { changeLang, setVocabAutoSave } = useAuth();
-  const scheme = useScheme();
-  const themePref = useThemePref();
-  const switchTheme = useSwitchTheme();
+/** Cài đặt của bạn (theo tài khoản / việc học): Tự lưu từ đã tra · Nhắc học (cần tài khoản) · Lái xe & LiD */
+function MineSection({ user }: { user: User | null }) {
+  const { t } = useI18n();
+  const { setVocabAutoSave } = useAuth();
   const [remind, setRemind] = useState<string | null>(null);
-  const [noVoice, setNoVoice] = useState(false);
 
-  // Tải lại mỗi lần mở tab: vừa đổi giờ nhắc / vừa tải giọng đọc trong Cài đặt máy
+  // Tải lại mỗi lần mở tab: vừa đổi giờ nhắc
   useFocusEffect(
     useCallback(() => {
       loadDailyPrefs().then((p) => setRemind(p.on ? `${String(p.hour).padStart(2, "0")}:00` : t("remind.off")));
-      germanVoices(true).then((v) => setNoVoice(v.length === 0));
     }, [t]),
   );
 
-  const themes = [
-    ["system", t("theme.system")],
-    ["light", t("theme.light")],
-    ["dark", t("theme.dark")],
-  ] as const;
   return (
-    <Section footer={noVoice ? t("voice.none") : undefined}>
-      <Row first icon="car" title={t("acc.learnPrefs")} onPress={() => router.push("/quiz/settings")} />
+    <Section title={t("set.sectionMine")}>
       {user && (
         <Row
+          first
           icon="bookmark"
           title={t("word.autoSave")}
           subtitle={t("word.autoSaveSub")}
@@ -153,7 +143,36 @@ function PrefsSection({ user }: { user: User | null }) {
         />
       )}
       {user && <Row icon="bell" title={t("remind.section")} value={remind ?? undefined} onPress={() => router.push("/reminders" as Href)} />}
+      <Row first={!user} icon="car" title={t("acc.learnPrefs")} onPress={() => router.push("/quiz/settings")} />
+    </Section>
+  );
+}
+
+/** Ứng dụng (thiết lập chung của app): Giao diện · Ngôn ngữ — mỗi dòng chỉ hiện giá trị, chạm để đổi */
+function AppSection() {
+  const { lang, t } = useI18n();
+  const { changeLang } = useAuth();
+  const scheme = useScheme();
+  const themePref = useThemePref();
+  const switchTheme = useSwitchTheme();
+  const [noVoice, setNoVoice] = useState(false);
+
+  // Tải lại mỗi lần mở tab: vừa tải giọng đọc trong Cài đặt máy
+  useFocusEffect(
+    useCallback(() => {
+      germanVoices(true).then((v) => setNoVoice(v.length === 0));
+    }, []),
+  );
+
+  const themes = [
+    ["system", t("theme.system")],
+    ["light", t("theme.light")],
+    ["dark", t("theme.dark")],
+  ] as const;
+  return (
+    <Section title={t("set.sectionApp")} footer={noVoice ? t("voice.none") : undefined}>
       <Row
+        first
         icon={scheme === "dark" ? "moon" : "sun.max"}
         title={t("theme.title")}
         value={themes.find(([v]) => v === themePref)?.[1]}
@@ -204,7 +223,8 @@ export default function SettingsScreen() {
           <>
             {user ? <ProfileCard key={user.id} user={user} /> : <SignInCard />}
             <LearnSection />
-            <PrefsSection user={user} />
+            <MineSection user={user} />
+            <AppSection />
             <HelpSection />
             {user?.role === "admin" && (
               <Section>

@@ -126,14 +126,16 @@ export function Segmented<T extends string>({
   value,
   onChange,
   shrink = false,
+  fill = false,
 }: {
   options: readonly (readonly [T, string, SFSymbol?])[];
   value: T;
   onChange: (v: T) => void;
   shrink?: boolean; // co lại (thu nhỏ chữ) khi chung hàng với nút khác trên màn hẹp
+  fill?: boolean; // giãn hết chỗ trống của hàng, các ô rộng bằng nhau (kiểu segmented control iOS)
 }) {
   return (
-    <View style={[styles.seg, shrink && { flexShrink: 1 }]} accessibilityRole="tablist">
+    <View style={[styles.seg, shrink && { flexShrink: 1 }, fill && { flex: 1, alignSelf: "stretch" }]} accessibilityRole="tablist">
       {options.map(([v, label, icon]) => {
         const on = value === v;
         return (
@@ -150,6 +152,7 @@ export function Segmented<T extends string>({
               styles.segItem,
               { flexDirection: "row", gap: 4 },
               shrink && { flexShrink: 1, paddingHorizontal: 10 },
+              fill && { flex: 1, paddingHorizontal: 6 },
               on && styles.segOn,
             ]}
           >

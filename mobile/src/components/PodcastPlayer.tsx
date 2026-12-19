@@ -1,6 +1,6 @@
-import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
+import { setIsAudioActiveAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { Image } from "expo-image";
-import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { View } from "react-native";
 import { formatTime } from "@shared/subtitles";
 import { api, thumb } from "@/lib/api";
@@ -41,7 +41,8 @@ export const PodcastPlayer = forwardRef<
   // Nguồn của hook giữ cố định (đổi nguồn = hook tạo player mới); đổi link sau này dùng player.replace
   const [initialSrc] = useState(audioUrl);
   const [src, setSrc] = useState(audioUrl);
-  const player = useAudioPlayer({ uri: initialSrc }, { updateInterval: 250 });
+  // keepAudioSessionActive: không để expo-audio hẹn 100ms tắt AVAudioSession sau mỗi lần dừng hết câu
+  const player = useAudioPlayer({ uri: initialSrc }, { updateInterval: 250, keepAudioSessionActive: true });
   const pendingSeek = useRef<number | null>(null);
   const status = useAudioPlayerStatus(player);
   const cb = useRef({ onReady, onChangeState, onError });
@@ -49,13 +50,42 @@ export const PodcastPlayer = forwardRef<
     cb.current = { onReady, onChangeState, onError };
   });
 
+  // Phát chắc chắn có tiếng: sau ghi âm / nhận dạng giọng nói / đọc từ, AVAudioSession có thể đã bị tắt hoặc
+  // player bị ngắt (prop play vẫn true) → play() im lặng. Kích hoạt lại phiên, phát, rồi thử lại 1 lần nếu vẫn đứng.
+  const wantPlay = useRef(play);
+  wantPlay.current = play;
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const ensurePlaying = useCallback(() => {
+    clearTimeout(retryTimer.current);
+    player.play();
+    void setIsAudioActiveAsync(true)
+      .catch(() => {})
+      .then(() => {
+        if (wantPlay.current && !player.playing) player.play();
+      });
+    retryTimer.current = setTimeout(() => {
+      if (wantPlay.current && !player.playing && player.isLoaded) {
+        void setIsAudioActiveAsync(true)
+          .catch(() => {})
+          .then(() => {
+            if (wantPlay.current && !player.playing) player.play();
+          });
+      }
+    }, 350);
+  }, [player]);
+  useEffect(() => () => clearTimeout(retryTimer.current), []);
+
   useImperativeHandle(
     ref,
     () => ({
-      seekTo: (t) => void player.seekTo(Math.max(0, t)).catch(() => {}),
+      seekTo: (t) => {
+        void player.seekTo(Math.max(0, t)).catch(() => {});
+        // Nghe lại câu khi player đã bị ngắt mà prop play không đổi (vẫn true) → effect bên dưới không chạy lại
+        if (wantPlay.current && !player.playing) ensurePlaying();
+      },
       getCurrentTime: async () => player.currentTime,
     }),
-    [player],
+    [player, ensurePlaying],
   );
 
   // Sẵn sàng (lần đầu / sau khi đổi sang link mới)
@@ -72,9 +102,12 @@ export const PodcastPlayer = forwardRef<
 
   // Phát / dừng theo prop play (như YoutubePlayer)
   useEffect(() => {
-    if (play) player.play();
-    else player.pause();
-  }, [play, player, src]);
+    if (play) ensurePlaying();
+    else {
+      clearTimeout(retryTimer.current);
+      player.pause();
+    }
+  }, [play, player, src, ensurePlaying]);
 
   useEffect(() => {
     player.setPlaybackRate(playbackRate, "high");

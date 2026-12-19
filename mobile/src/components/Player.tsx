@@ -1704,10 +1704,24 @@ export default function Player({
     </View>
   );
 
+  /** Nút vuông cùng chiều cao với khung chọn mức (40) — dùng cho Ẩn video / Cài đặt cạnh nhau, chỉ icon cho gọn */
+  const barBtn = (on: boolean) => ({ pressed }: { pressed: boolean }) => ({
+    height: 40,
+    minWidth: 40,
+    paddingHorizontal: 0,
+    borderRadius: R.md,
+    alignItems: "center" as const,
+    justifyContent: "center" as const,
+    flexDirection: "row" as const,
+    gap: 4,
+    backgroundColor: on ? alpha(C.accent, 0.16) : C.card2,
+    opacity: pressed ? 0.7 : 1,
+  });
+  // Chính tả: [ Điền từ | Dễ | Khó ] giãn đều cả hàng · nút ẩn video / chỉ nghe · nút cài đặt (hiện tốc độ khi khác 1×)
   const modeBar = dictation ? (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 4, backgroundColor: C.background }}>
       <Segmented
-        shrink
+        fill
         options={[
           ["cloze", t("player.cloze")],
           ["easy", t("player.easy")],
@@ -1719,7 +1733,6 @@ export default function Player({
           setDictLevel(l);
         }}
       />
-      <View style={{ flex: 1 }} />
       <Pressable
         onPress={() => {
           haptic.select();
@@ -1728,53 +1741,26 @@ export default function Player({
         hitSlop={4}
         accessibilityRole="switch"
         accessibilityLabel={mediaHidden ? t("player.showMedia") : t("player.hideMedia")}
-        accessibilityState={{ checked: !mediaHidden }}
-        style={({ pressed }) => ({
-          height: 36,
-          paddingHorizontal: 10,
-          borderRadius: R.md,
-          borderWidth: 1,
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 5,
-          backgroundColor: mediaHidden ? C.card2 : isDark() ? C.raised : C.card,
-          borderColor: mediaHidden ? C.line : C.border,
-          opacity: pressed ? 0.7 : 1,
-        })}
+        accessibilityState={{ checked: mediaHidden }}
+        style={barBtn(mediaHidden)}
       >
         <SymbolView
           name={podcast ? (mediaHidden ? "speaker.slash" : "waveform") : mediaHidden ? "video.slash" : "video"}
-          size={13}
-          tintColor={mediaHidden ? C.muted : C.text}
+          size={16}
+          tintColor={mediaHidden ? C.accentText : C.muted}
           weight="semibold"
         />
-        <Text maxFontSizeMultiplier={1.2} style={{ color: mediaHidden ? C.muted : C.text, fontSize: 13, fontWeight: "700" }}>
-          {podcast ? t("player.mediaAudio") : t("player.mediaVideo")}
-        </Text>
       </Pressable>
       <Pressable
         onPress={() => setSettingsOpen(true)}
         hitSlop={4}
         accessibilityRole="button"
         accessibilityLabel={t("player.settings")}
-        style={({ pressed }) => ({
-          height: 36,
-          minWidth: 38,
-          paddingHorizontal: rate !== 1 ? 10 : 0,
-          borderRadius: R.md,
-          borderWidth: 1,
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 4,
-          backgroundColor: rate !== 1 ? (isDark() ? C.raised : C.card) : C.card2,
-          borderColor: rate !== 1 ? alpha(C.text, 0.42) : C.line,
-          opacity: pressed ? 0.7 : 1,
-        })}
+        style={(st) => ({ ...barBtn(rate !== 1)(st), paddingHorizontal: rate !== 1 ? 10 : 0 })}
       >
-        <SymbolView name="slider.horizontal.3" size={14} tintColor={rate !== 1 ? C.text : C.muted} weight="semibold" />
+        <SymbolView name="slider.horizontal.3" size={16} tintColor={rate !== 1 ? C.accentText : C.muted} weight="semibold" />
         {rate !== 1 && (
-          <Text maxFontSizeMultiplier={1.2} style={{ color: C.text, fontSize: 12.5, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
+          <Text maxFontSizeMultiplier={1.2} style={{ color: C.accentText, fontSize: 12.5, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
             {rate}×
           </Text>
         )}

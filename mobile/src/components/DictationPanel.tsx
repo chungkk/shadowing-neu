@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, Pressable, View, type ViewStyle } from "react-native";
+import { Animated, Easing, Pressable, View } from "react-native";
 import { Image } from "expo-image";
 import { Text, TextInput } from "./Text";
 import { SymbolView } from "expo-symbols";
@@ -20,7 +20,6 @@ import {
 } from "@shared/dictation";
 import { AnimatedMascot } from "./Mascot";
 import { useReduceMotion } from "./Points";
-import { Button } from "./ui";
 import { C, R, STICKER, alpha, themed } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
 import { haptic } from "@/lib/haptics";
@@ -279,7 +278,6 @@ export function DictationPanel({
 
   const activeOpen = !result.done && !!result.words[activeSlot] && isOpenWord(result.words[activeSlot]);
   const showHeader = !compact || result.done || checked;
-  const btnCompact: ViewStyle | undefined = compact ? { minHeight: 42, paddingVertical: 9 } : undefined;
 
   const wordsContent = result.words.map((w, k) => {
     const { lead, core, trail } = splitDisplayPunct(w.text);
@@ -558,17 +556,31 @@ export function DictationPanel({
 
       {result.done && speak}
 
-      {/* Hàng nút chỉ hiện khi đang gõ; xong câu thì gọn — chuyển câu bằng thanh điều khiển dưới */}
+      {/* Đang gõ: chỉ một liên kết nhỏ "Hiện cả câu" — không có nút Kiểm tra (gõ đúng tự sang ô, Return trên bàn phím để kiểm tra) */}
       {!result.done && (
-        <View style={{ flexDirection: "row", gap: 10 }}>
-          <Button
-            title={t("dict.showAllShort")}
-            variant="plain"
-            onPress={() => reveal(result.words.map((_, k) => k))}
-            style={{ flex: 1, ...btnCompact }}
-          />
-          <Button title={t("dict.check")} variant="primary" onPress={submit} style={{ flex: 1.45, ...btnCompact }} />
-        </View>
+        <Pressable
+          onPress={() => {
+            haptic.tap();
+            reveal(result.words.map((_, k) => k));
+          }}
+          hitSlop={8}
+          accessibilityRole="button"
+          style={({ pressed }) => ({
+            alignSelf: "center",
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 6,
+            paddingHorizontal: 14,
+            paddingVertical: compact ? 6 : 10,
+            borderRadius: 18,
+            backgroundColor: pressed ? C.card2 : "transparent",
+          })}
+        >
+          <SymbolView name="eye" size={14} tintColor={C.muted} weight="semibold" />
+          <Text maxFontSizeMultiplier={1.3} style={{ color: C.muted, fontSize: 14, fontWeight: "600" }}>
+            {t("dict.showAllShort")}
+          </Text>
+        </Pressable>
       )}
     </View>
   );
