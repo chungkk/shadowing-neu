@@ -35,7 +35,6 @@ import YoutubePlayer, { PLAYER_STATES, type YoutubeIframeRef } from "react-nativ
 import { comboGain, comboMilestone, comboPoints, dictationWordCount, hasWords, hasWrongSlot, normalizeDictLevel, pickDictation, slotsFromInput, type DictationLevel } from "@shared/dictation";
 import { SHADOW_MIN_DURATION_MS } from "@shared/milestones";
 import {
-  DICTATION_LIMITS,
   DICTATION_MAX_CONCURRENT,
   DICTATION_MIN_PERCENT,
   calcDictationPercent,
@@ -134,8 +133,6 @@ const RATES = [0.5, 0.75, 0.85, 1, 1.25] as const;
 /** Sau khi bấm phát, bỏ qua tin "paused" đến trễ trong khoảng này */
 const START_GRACE_MS = 1500;
 const SETTINGS_KEY = "player-settings";
-/** Các bài người học đã bấm "Bỏ qua" để vào Shadowing khi chưa chép xong Chính tả */
-const SHADOW_SKIP_KEY = "shadow-skip";
 
 type PlayerSettings = {
   rate: number;
@@ -329,7 +326,6 @@ export default function Player({
   allowDictation = false,
   earnPoints = true,
   enforceDictationLock = false,
-  initialMode,
   peekAt,
   downloaded = false,
   offlineText = null,
@@ -375,11 +371,8 @@ export default function Player({
   );
   const initialGuestRound = useMemo(() => {
     if (user || !allowDictation) return [];
-    if (Object.keys(initialGuestDone).length || Object.keys(initialGuestDrafts).length || initialMode === "dictation") {
-      return pickDictation(texts, initialGuestDone);
-    }
-    return [];
-  }, [user, allowDictation, initialGuestDone, initialGuestDrafts, initialMode, texts]);
+    return pickDictation(texts, initialGuestDone);
+  }, [user, allowDictation, initialGuestDone, texts]);
 
   // Đang "xem câu": hiện chữ như Shadowing dù bài chưa chép Chính tả, không lưu tiến độ cho tới khi bấm học bài này
   const [peek, setPeek] = useState(peekAt !== undefined && peekAt < segments.length);
@@ -434,22 +427,6 @@ export default function Player({
     SecureStore.setItemAsync(SETTINGS_KEY, JSON.stringify(payload)).catch(() => {});
   }, [settingsLoaded, rate, hideText, autoStop, trOn, dictTrOn, autoNext, hideMedia, dictHideVideo, dictLevel]);
 
-  const [practice, setPractice] = useState<"shadow" | "dictation">(() =>
-    allowDictation && initialMode === "dictation" ? "dictation" : "shadow",
-  );
-  const [prevInitMode, setPrevInitMode] = useState(initialMode);
-  const forcedDictModeRef = useRef(allowDictation && initialMode === "dictation");
-  if (prevInitMode !== initialMode) {
-    setPrevInitMode(initialMode);
-    if (allowDictation && initialMode === "dictation") {
-      setPractice("dictation");
-    }
-  }
-  useEffect(() => {
-    if (allowDictation && initialMode === "dictation") {
-      forcedDictModeRef.current = true;
-    }
-  }, [allowDictation, initialMode]);
   const [dictDone, setDictDone] = useState<Record<number, DictResult>>(() => initialGuestDone);
   const [dictEpoch, setDictEpoch] = useState(0);
   const [dictDrafts, setDictDraftsState] = useState<Record<number, DictDraft>>(() => initialGuestDrafts);
@@ -485,7 +462,6 @@ export default function Player({
   const [dictPick, setDictPick] = useState<number[]>(() => initialGuestRound);
   const [localCompleted, setLocalCompleted] = useState(() => initialGuest?.completed ?? 0);
   const [unlockedToast, setUnlockedToast] = useState(false);
-  const [shadowLockBannerDismissed, setShadowLockBannerDismissed] = useState(false);
   const loadKey = `${sourceUrl}|${segments.length}`;
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const progressLoadedState = !user || loadedKey === loadKey;
@@ -587,24 +563,9 @@ export default function Player({
       completed: effectiveCompleted,
       blockers: activeBlockers,
     });
-  // Quy trình học: Chính tả trước (phụ đề hiện dần từng câu) → chép xong cả bài (sub hiện hết) mới sang Shadowing.
-  // Ai muốn vẫn bấm "Bỏ qua" để vào Shadowing ngay (nhớ theo bài). Chính tả đang bị khoá (đầy 3 bài) → Shadowing mở tự do.
-  const [shadowSkips, setShadowSkips] = useState<number[]>([]);
-  useEffect(() => {
-    SecureStore.getItemAsync(SHADOW_SKIP_KEY)
-      .then((raw) => {
-        const arr: unknown = raw ? JSON.parse(raw) : [];
-        if (Array.isArray(arr)) setShadowSkips(arr.filter((x): x is number => typeof x === "number"));
-      })
-      .catch(() => {});
-  }, []);
-  const shadowSkipped = lessonId !== undefined && shadowSkips.includes(lessonId);
-  const dictFinishedOnce = effectiveCompleted > 0 || effectiveDictPercent >= 100;
-  const dictFirst = DICTATION_LIMITS && allowDictation && !dictationLocked && !dictFinishedOnce && !shadowSkipped;
-  const shadowGated = dictFirst && !peek;
-  const curPractice: "shadow" | "dictation" = peek ? "shadow" : shadowGated ? "dictation" : practice;
-  // Đang ở cổng Chính tả → giữ lựa chọn là Chính tả (chép xong câu cuối không tự nhảy sang Shadowing; người học tự bấm)
-  if (shadowGated && practice !== "dictation") setPractice("dictation");
+  // Chỉ còn 1 chế độ: Chính tả. Câu chép xong hiện chữ + nút mic để luyện nói (Shadowing) ngay dưới câu.
+  // Màn nghe – nói cũ chỉ còn cho bài chưa bật Chính tả và lúc "xem câu"; bài đang khoá Chính tả chỉ hiện thẻ khoá
+  const curPractice: "shadow" | "dictation" = peek || !allowDictation ? "shadow" : "dictation";
   const dictationRequested = allowDictation && curPractice === "dictation";
   const dictation = dictationRequested && !dictationLocked;
   // Chính tả video YouTube: dùng cài đặt riêng (mặc định ẩn video) · Shadowing và podcast: cài đặt chung
@@ -757,12 +718,14 @@ export default function Player({
   }, [idx, dictation, split, segments.length, listCount]);
 
   const starredIdx = useMemo(() => segments.flatMap((s, i) => (stars.has(s.text.toLowerCase()) ? [i] : [])), [segments, stars]);
-  const queue = starredOnly ? starredIdx : dictation ? dictPick : null;
+  // Chính tả: mọi câu chép được (cả câu đã chép ở lượt trước — vuốt / bấm tới để nghe lại, luyện nói)
+  const dictAll = useMemo(() => texts.flatMap((x, i) => (hasWords(x) ? [i] : [])), [texts]);
+  const queue = starredOnly ? starredIdx : dictation ? dictAll : null;
   const inQueue = useMemo(() => queue && new Set(queue), [queue]);
   const nextIdx = queue ? queue.find((i) => i > idx) : idx < segments.length - 1 ? idx + 1 : undefined;
   const prevIdx = queue ? queue.findLast((i) => i < idx) : idx > 0 ? idx - 1 : undefined;
   const next = () => nextIdx !== undefined && playSegment(nextIdx);
-  const dictNextIdx = nextIdx ?? dictPick.find((k) => !dictDone[k] && k !== idx);
+  const dictNextIdx = nextIdx ?? dictAll.find((k) => !dictDone[k] && k !== idx);
   const prev = () => prevIdx !== undefined && playSegment(prevIdx);
 
   const nextIdxRef = useRef(nextIdx);
@@ -1237,7 +1200,7 @@ export default function Player({
         if (Array.isArray(res.dictationBlockers)) setServerDictationBlockers(user.id, res.dictationBlockers);
         const p = res.progress;
         if (!p) {
-          if (allowDictation && forcedDictModeRef.current && !peekRef.current) {
+          if (allowDictation && !peekRef.current) {
             const round = pickDictation(texts, {});
             setDictPick(round);
             if (round.length) setIdx(round[0]);
@@ -1246,7 +1209,7 @@ export default function Player({
         }
         setServerCompleted(Boolean(p.completed));
         const done = Object.fromEntries(Object.entries(p.dictDone).filter(([k]) => Number(k) < segments.length));
-        const dict = allowDictation && (forcedDictModeRef.current || p.mode === "dictation");
+        const dict = allowDictation;
         const pick = (p.dictPick ?? []).filter((k) => k < segments.length && hasWords(texts[k]));
         const round = pick.length || dict ? [...new Set([...pick, ...pickDictation(texts, done)])].sort((a, b) => a - b) : pick;
         let i = Math.min(p.idx, segments.length - 1);
@@ -1254,7 +1217,6 @@ export default function Player({
         resumeIdx.current = i;
         if (!peekRef.current) setIdx(i);
         setDictPick(round);
-        if (allowDictation && !forcedDictModeRef.current) setPractice(p.mode);
         if (p.dictLevel) setDictLevel(normalizeDictLevel(p.dictLevel));
         setDictDone(done);
         if (p.dictDrafts) {
@@ -1721,99 +1683,26 @@ export default function Player({
     </View>
   );
 
-  /** Thôi xem câu → vào học bài: về câu đang dở, chế độ `p` */
-  const leavePeek = (p: "shadow" | "dictation") => {
+  /** Thôi xem câu → vào học bài (Chính tả nếu bài có): về câu đang dở */
+  const leavePeek = () => {
     peekUnplayed.current = false;
     setPeek(false);
     let i = resumeIdx.current;
-    if (p === "dictation" && !dictationLocked) {
+    if (allowDictation && !dictationLocked) {
       const round = ensureRound();
       if (round.length && !round.includes(i)) i = round.find((k) => !dictDone[k]) ?? round[0];
     }
-    setPractice(p);
     select(i);
     if (i > 0) setResumed(i);
   };
   const peekBanner = peek && (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 16, marginTop: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: R.md, backgroundColor: C.card2, borderWidth: 1, borderColor: C.line }}>
       <Text style={{ flex: 1, color: C.text, fontSize: 14, fontWeight: "600" }}>{t("player.peek", { i: idx + 1, n: segments.length })}</Text>
-      <Pressable onPress={() => leavePeek(dictFirst ? "dictation" : practice)} hitSlop={8} accessibilityRole="button">
+      <Pressable onPress={leavePeek} hitSlop={8} accessibilityRole="button">
         <Text style={{ color: C.accentText, fontSize: 14, fontWeight: "700" }}>{t("player.peekStudy")}</Text>
       </Pressable>
     </View>
   );
-
-  const changePractice = (p: "shadow" | "dictation", skipGate = false) => {
-    if (p === curPractice) return;
-    if (peek) return leavePeek(p);
-    if (p === "shadow" && shadowGated && !skipGate) {
-      Alert.alert(t("player.shadowGateTitle"), t("player.shadowGateBody"), [
-        { text: t("player.shadowGateStay"), style: "cancel" },
-        { text: t("player.shadowGateSkip"), onPress: () => changePractice("shadow", true) },
-      ]);
-      return;
-    }
-    if (p === "shadow" && shadowGated && lessonId !== undefined) {
-      const next = [...shadowSkips.filter((id) => id !== lessonId), lessonId].slice(-100);
-      setShadowSkips(next);
-      SecureStore.setItemAsync(SHADOW_SKIP_KEY, JSON.stringify(next)).catch(() => {});
-    }
-    pause();
-    setPractice(p);
-    if (p !== "dictation") return starFilter && toNearestStarred();
-    if (dictationLocked) return;
-    const i = roundStart(ensureRound());
-    if (i !== undefined && i !== idx) select(i);
-  };
-
-  const shadowLockBanner =
-    !dictationRequested && dictationLocked && !shadowLockBannerDismissed && activeBlockers.length > 0 && (
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "flex-start",
-          gap: 10,
-          marginHorizontal: 12,
-          marginTop: 10,
-          paddingVertical: 10,
-          paddingHorizontal: 12,
-          borderRadius: R.md,
-          backgroundColor: C.card2,
-          borderWidth: 1,
-          borderColor: C.line,
-        }}
-      >
-        <SymbolView name="lock.fill" size={14} tintColor={C.accentText} style={{ marginTop: 2 }} />
-        <View style={{ flex: 1, gap: 6 }}>
-          <Text style={{ color: C.text, fontSize: 12, lineHeight: 18 }}>
-            {t("dict.shadowLockNote", {
-              count: activeBlockers.length,
-              max: DICTATION_MAX_CONCURRENT,
-              p: DICTATION_MIN_PERCENT,
-            })}
-          </Text>
-          <Pressable onPress={() => changePractice("dictation")} hitSlop={6} accessibilityRole="button" style={{ alignSelf: "flex-start" }}>
-            <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "800" }}>
-              {t("dict.shadowSeeBlockers", { n: activeBlockers.length })}
-            </Text>
-          </Pressable>
-        </View>
-        <Pressable onPress={() => setShadowLockBannerDismissed(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t("close")}>
-          <SymbolView name="xmark" size={13} tintColor={C.muted} />
-        </Pressable>
-      </View>
-    );
-  // Giống web: chưa chép xong Chính tả → chưa có Shadowing (ẩn công tắc); chép hết thì nút "Luyện Shadowing" hiện ở thẻ kết thúc
-  const practiceSwitch = allowDictation && !shadowGated ? (
-    <Segmented
-      options={[
-        ["shadow", t("player.shadowing")],
-        ["dictation", t("player.dictation"), dictationLocked ? "lock.fill" : undefined],
-      ]}
-      value={curPractice}
-      onChange={changePractice}
-    />
-  ) : null;
 
   const modeBar = dictation ? (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 4, backgroundColor: C.background }}>
@@ -1951,7 +1840,7 @@ export default function Player({
         <Button title={t("dict.newRound")} variant="primary" onPress={newRound} />
       ) : (
         <View style={{ flexDirection: "row", gap: 8 }}>
-          <Button title={t("player.goShadowing")} variant="primary" onPress={() => changePractice("shadow")} style={{ flex: 1 }} />
+          <Button title={t("player.goBack")} variant="primary" onPress={() => router.back()} style={{ flex: 1 }} />
           <Button title={t("player.restart")} onPress={restart} style={{ flex: 1 }} />
         </View>
       )}
@@ -1977,14 +1866,6 @@ export default function Player({
           : t("player.almostBody", { spoken: spokenCount, total: segments.length })}
       </Text>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        {allowDictation && (
-          <Button
-            title={dictationLocked ? t("player.goDictationLocked", { max: DICTATION_MAX_CONCURRENT }) : t("player.goDictation")}
-            variant="primary"
-            onPress={() => changePractice("dictation")}
-            style={{ flex: 1 }}
-          />
-        )}
         {!!user && <Button title={t("player.goVocab")} onPress={() => router.push("/review")} style={{ flex: 1 }} />}
         <Button title={t("player.goBack")} onPress={() => router.back()} style={{ flex: 1 }} />
       </View>
@@ -2085,11 +1966,6 @@ export default function Player({
           variant="primary"
           onPress={() => router.replace(`/lesson/${closestBlocker.lessonId}?mode=dictation`)}
         />
-        <Button
-          title={t("dict.lockSwitchShadow")}
-          variant="soft"
-          onPress={() => changePractice("shadow")}
-        />
       </View>
     </View>
   );
@@ -2108,6 +1984,72 @@ export default function Player({
   const curScored = pointIdx.has(idx) && !openPointIdx.has(idx);
   const curStarred = !!current && stars.has(current.text.toLowerCase());
   const comboBonus = earnPoints && user ? comboPoints(dictStreak) : 1;
+
+  // Câu Chính tả đã chép xong → luyện nói ngay dưới câu: mic (nhận dạng trực tiếp nếu máy hỗ trợ), nghe bản ghi, chấm % nói đúng
+  const speakCheck = checks[idx];
+  const speakBlock = dictation && current && (
+    <View
+      style={{
+        gap: 8,
+        padding: 12,
+        borderRadius: R.lg,
+        backgroundColor: C.card,
+        borderWidth: 1,
+        borderColor: recording ? alpha(C.red, 0.55) : C.line,
+      }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ color: C.text, fontSize: 14, fontWeight: "800" }}>{t("dict.speakTitle")}</Text>
+          <Text style={{ color: C.muted, fontSize: 12, lineHeight: 17 }}>{t("dict.speakHint")}</Text>
+        </View>
+        {recordings[idx] && !recording && (
+          <Pressable
+            onPress={() => playRecording(idx)}
+            hitSlop={6}
+            accessibilityRole="button"
+            accessibilityLabel={t("player.a11yPlayRecording")}
+            style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: C.card2, borderWidth: 1, borderColor: C.line, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.65 : 1 })}
+          >
+            <SymbolView name="speaker.wave.2.fill" size={16} tintColor={C.text} />
+          </Pressable>
+        )}
+        <Pressable
+          onPress={() => {
+            haptic.firm();
+            Keyboard.dismiss();
+            void toggleRecord();
+          }}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel={recording ? t("player.a11yStopRecord") : t("player.a11yRecord")}
+          style={({ pressed }) => ({
+            width: 52,
+            height: 52,
+            borderRadius: 26,
+            backgroundColor: recording ? (isDark() ? C.redDark : C.red) : C.coralBtn,
+            alignItems: "center",
+            justifyContent: "center",
+            transform: [{ scale: pressed ? 0.92 : 1 }],
+          })}
+        >
+          <SymbolView name={recording ? "stop.fill" : "mic.fill"} size={20} tintColor="#ffffff" />
+        </Pressable>
+      </View>
+      {liveHeard?.idx === idx && (recording || !speakCheck || "loading" in speakCheck) ? (
+        <LiveSpeech
+          target={current.text}
+          heard={liveHeard.text}
+          level={micLevel}
+          listening={recording}
+          checking={!!speakCheck && "loading" in speakCheck}
+          fs={fs}
+        />
+      ) : (
+        speakCheck && <SpeechResult check={speakCheck} fs={fs} hidden={false} />
+      )}
+    </View>
+  );
 
   const controls = (
     <View style={{ width: "100%", maxWidth: CONTENT_MAX, alignSelf: "center", paddingVertical: 14, gap: 14 }}>
@@ -2177,7 +2119,7 @@ export default function Player({
           </Pressable>
         </View>
       )}
-      {current && dictation && dictPick.length > 0 && (
+      {current && dictation && hasWords(current.text) && (dictPick.length > 0 || !!dictDone[idx]) && (
         <Animated.View {...swipe} onLayout={(e) => (dictPanelY.current.block = e.nativeEvent.layout.y)} style={{ gap: typing ? 10 : 12, transform: [{ translateX: swipeX }] }}>
           <View style={{ gap: 8 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8, overflow: "visible" }}>
@@ -2249,10 +2191,6 @@ export default function Player({
               level={dictLevel}
               onTogglePlay={togglePlay}
               onNext={() => dictNextIdx !== undefined && playSegment(dictNextIdx)}
-              onRetry={() => {
-                if (kbOpen) scrollToDictPanel();
-              }}
-              hasNext={dictNextIdx !== undefined}
               onDone={(correct, total) => dictFinished(idx, correct, total)}
               onEarn={(correct, total, input, revealedArr) => dictEarn(idx, correct, total, input, revealedArr)}
               onBreakStreak={dictBreakStreak}
@@ -2266,6 +2204,7 @@ export default function Player({
               draft={dictDrafts[idx]}
               saved={dictDone[idx]}
               onDraft={(d) => queueDraft(idx, d)}
+              speak={speakBlock}
             />
           </View>
         </Animated.View>
@@ -2588,7 +2527,6 @@ export default function Player({
       <Stack.Screen
         options={{
           title,
-          headerTitle: practiceSwitch ? () => practiceSwitch : undefined,
           headerRight: headerRight ? () => headerRight : undefined,
         }}
       />
@@ -2598,7 +2536,6 @@ export default function Player({
           {video}
           {peekBanner}
           {resumeBanner}
-          {shadowLockBanner}
           {!typing && !(dictationRequested && dictationLocked) && modeBar}
           {split ? (dictationRequested ? <View style={{ flex: 1 }} /> : null) : transcript}
           {dock}

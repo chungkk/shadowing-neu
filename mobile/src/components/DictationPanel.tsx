@@ -57,16 +57,15 @@ export type DictDraft = { input: string; revealed: number[] };
  * - Gõ đúng tự nhảy sang ô kế tiếp; phím cách phát / dừng video.
  * - Nút "Xem từ" ở góc phải chân thẻ: giữ 380ms hoặc chạm 2 nhịp xác nhận để chống trượt tay mất chuỗi Combo.
  * - Khi xong câu (`result.done`): mọi từ đều phẳng kèm vạch chân báo chạm tra từ (`WordSheet`), bản dịch nằm gọn trong chân thẻ,
- *   và phản hồi theo mức điểm (`dictationTier`: dưới 50% khuyên làm lại + đảo nút "Làm lại" lên chính).
+ *   và phản hồi theo mức điểm (`dictationTier`). Không có hàng nút sau khi xong — chuyển câu bằng thanh điều khiển dưới / phím Return.
+ * - `speak`: khối luyện nói (Shadowing) của câu — chỉ hiện khi câu đã xong, nằm ngay dưới thẻ câu.
  */
 export function DictationPanel({
   text,
   level,
   onTogglePlay,
   onNext,
-  onRetry,
   onDone,
-  hasNext,
   draft,
   saved,
   onDraft,
@@ -79,16 +78,15 @@ export function DictationPanel({
   onToggleTranslation,
   compact = false,
   autoFocus,
+  speak,
 }: {
   text: string;
   level: DictationLevel;
   onTogglePlay: () => void;
   onNext: () => void;
-  onRetry?: () => void;
   onDone: (correct: number, total: number) => void;
   onEarn?: (correct: number, total: number, input: string, revealed: number[]) => number;
   onBreakStreak?: () => void;
-  hasNext: boolean;
   draft?: DictDraft;
   saved?: { correct: number; total: number };
   onDraft: (d: DictDraft | null) => void;
@@ -99,6 +97,7 @@ export function DictationPanel({
   onToggleTranslation?: () => void;
   compact?: boolean;
   autoFocus?: boolean;
+  speak?: ReactNode;
 }) {
   const { t } = useI18n();
   const refWords = useMemo(() => splitWords(text), [text]);
@@ -230,23 +229,6 @@ export function DictationPanel({
       setActive(nextOpenSlot(r.words, at));
       justDone.current = raw;
     } else setActive(at);
-  };
-
-  /** Làm lại câu này từ đầu (kết quả mới sẽ ghi đè khi làm xong) */
-  const retry = () => {
-    const empty = refWords.map(() => "");
-    setSlots(empty);
-    moveTo(nextOpenSlot(checkSlots(text, empty, new Set(), level).words, refWords.length - 1));
-    setRevealed(new Set());
-    setChecked(false);
-    setReported(false);
-    setScore(undefined);
-    setGained(0);
-    setStuck(-1);
-    clearArm();
-    onDraft(null);
-    focusInput();
-    onRetry?.();
   };
 
   /** Mở xem các từ ks (bỏ qua từ đã gõ đúng / đã xem) → hiện từ, từ đó không được Exp */
@@ -574,44 +556,20 @@ export function DictationPanel({
         </View>
       </View>
 
-      {/* Hàng nút hành động ngang: khi điểm câu < 50% (lowScore) tự đảo "Làm lại" lên Primary để nhắc luyện lại câu khó */}
-      <View style={{ flexDirection: "row", gap: 10 }}>
-        {!result.done ? (
-          <>
-            <Button
-              title={t("dict.showAllShort")}
-              variant="plain"
-              onPress={() => reveal(result.words.map((_, k) => k))}
-              style={{ flex: 1, ...btnCompact }}
-            />
-            <Button title={t("dict.check")} variant="primary" onPress={submit} style={{ flex: 1.45, ...btnCompact }} />
-          </>
-        ) : lowScore ? (
-          <>
-            <Button
-              title={t("dict.retryShort")}
-              variant="primary"
-              icon={<SymbolView name="arrow.counterclockwise" size={14} tintColor={C.onAccent} weight="bold" />}
-              onPress={retry}
-              style={{ flex: 1.35, ...btnCompact }}
-            />
-            <Button title={t("dict.nextShort")} variant="plain" disabled={!hasNext} onPress={submit} style={{ flex: 1, ...btnCompact }} />
-          </>
-        ) : (
-          <>
-            {result.total > 0 && (
-              <Button
-                title={t("dict.retryShort")}
-                variant="plain"
-                icon={<SymbolView name="arrow.counterclockwise" size={14} tintColor={C.text} weight="semibold" />}
-                onPress={retry}
-                style={{ flex: 1, ...btnCompact }}
-              />
-            )}
-            <Button title={t("dict.nextShort")} variant="primary" disabled={!hasNext} onPress={submit} style={{ flex: 1.5, ...btnCompact }} />
-          </>
-        )}
-      </View>
+      {result.done && speak}
+
+      {/* Hàng nút chỉ hiện khi đang gõ; xong câu thì gọn — chuyển câu bằng thanh điều khiển dưới */}
+      {!result.done && (
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          <Button
+            title={t("dict.showAllShort")}
+            variant="plain"
+            onPress={() => reveal(result.words.map((_, k) => k))}
+            style={{ flex: 1, ...btnCompact }}
+          />
+          <Button title={t("dict.check")} variant="primary" onPress={submit} style={{ flex: 1.45, ...btnCompact }} />
+        </View>
+      )}
     </View>
   );
 }

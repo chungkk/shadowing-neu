@@ -275,7 +275,7 @@ function VideoCard({
               ) : (
                 <span
                   className="inline-flex items-center gap-1 rounded-md border border-line bg-sidebar px-1.5 py-0.5 text-muted opacity-75"
-                  title={`Đã mở tối đa ${DICTATION_MAX_CONCURRENT}/${DICTATION_MAX_CONCURRENT} bài Chính tả cùng lúc. Bạn vẫn xem được Shadowing; hoàn thành ≥ ${DICTATION_MIN_PERCENT}% 1 trong ${DICTATION_MAX_CONCURRENT} bài đang dở để mở Chính tả bài này.`}
+                  title={`Đã mở tối đa ${DICTATION_MAX_CONCURRENT}/${DICTATION_MAX_CONCURRENT} bài Chính tả cùng lúc. Hoàn thành ≥ ${DICTATION_MIN_PERCENT}% 1 trong ${DICTATION_MAX_CONCURRENT} bài đang dở để mở bài này.`}
                 >
                   <Lock className="size-3" aria-hidden /> Chính tả (đầy {DICTATION_MAX_CONCURRENT}/{DICTATION_MAX_CONCURRENT})
                 </span>
@@ -482,7 +482,7 @@ function PodcastEpisodeRow({
           ) : dictLocked ? (
             <span
               className="inline-flex items-center gap-0.5 opacity-75"
-              title={`Đã mở tối đa ${DICTATION_MAX_CONCURRENT}/${DICTATION_MAX_CONCURRENT} bài Chính tả cùng lúc. Shadowing vẫn mở tự do.`}
+              title={`Đã mở tối đa ${DICTATION_MAX_CONCURRENT}/${DICTATION_MAX_CONCURRENT} bài Chính tả cùng lúc — hoàn thành ≥ ${DICTATION_MIN_PERCENT}% 1 bài đang dở để mở bài này.`}
             >
               · <Lock className="size-3" aria-hidden />
             </span>
@@ -1032,7 +1032,7 @@ export default function LessonGrid({
               <Lock className="mt-0.5 size-3.5 shrink-0 text-accent-text" aria-hidden />
               <span>
                 Chính tả bài mới đang khoá — đạt ≥ {DICTATION_MIN_PERCENT}% ở{" "}
-                <b className="text-foreground">{needLessons === 1 ? "1 bài đang dở" : `${needLessons} bài đang dở`}</b> để mở. Shadowing vẫn mở mọi bài.
+                <b className="text-foreground">{needLessons === 1 ? "1 bài đang dở" : `${needLessons} bài đang dở`}</b> để mở.
               </span>
             </span>
             <Link

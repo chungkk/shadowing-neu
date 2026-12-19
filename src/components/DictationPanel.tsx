@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { ChevronRight, Eye, Flame, RotateCcw } from "lucide-react";
+import { ChevronRight, Eye, Flame, Mic, RotateCcw, Square, Volume2 } from "lucide-react";
 import { checkSlots, comboMilestone, comboPoints, dictationTier, dictationWordCount, givenWordIndices, hintFor, isOpenWord, nextOpenSlot, slotForTyped, slotsFromInput, splitWords, type DictationLevel, type WordState } from "@/lib/dictation";
 import { emitPoints } from "@/lib/points";
 import { cue } from "@/lib/cues";
 import { useIsTouchPhone, useKeyboardInset } from "@/hooks/useKeyboardInset";
 import Mascot from "./Mascot";
 import { ExpIcon } from "./PointsBadge";
-import { Button } from "@/components/ui/Button";
+import { Button, IconButton } from "@/components/ui/Button";
 
 type BoxState = WordState | "hint";
 const PRAISE = ["Tuyệt vời!", "Chính xác!", "Giỏi lắm!", "Xuất sắc!", "Quá chuẩn!"];
@@ -21,6 +21,8 @@ const NOPE: Keyframe[] = [{ transform: "none" }, { transform: "rotate(-9deg)" },
 
 /** Bản nháp 1 câu: chữ đã gõ + các từ đã bấm xem — giữ lại khi chuyển sang câu khác rồi quay về */
 export type DictDraft = { input: string; revealed: number[] };
+/** Luyện nói câu đã chép xong: đang ghi / đã có bản ghi / bấm ghi / nghe bản ghi */
+export type DictSpeak = { recording: boolean; hasRec: boolean; onToggle: () => void; onPlay: () => void };
 
 /**
  * Nghe chép chính tả 1 câu. Mỗi từ là 1 ô, gõ thẳng vào ô đang chọn (ô nhập thật ẩn đi); gõ đúng thì tự nhảy ô — không cần dấu cách,
@@ -30,7 +32,9 @@ export type DictDraft = { input: string; revealed: number[] };
  * `onEarn` gọi mỗi lần gõ, trả về số điểm vừa được (+1 mỗi từ đúng mới) → huy hiệu điểm trên thanh trên cùng hiện "+N".
  * Linh vật học cùng: bong bóng thoại báo tiến độ, gõ đúng 1 từ thì nhảy, kiểm tra còn sai thì lắc đầu, vừa xong câu thì bật cao + các ô từ nảy.
  * `onHint(n)`: vừa bấm xem n từ (mỗi từ −2 điểm) — chỉ truyền khi có tài khoản (được tính điểm).
+ * `speak`: câu đã xong → hiện hàng luyện nói (Shadowing): ghi âm nói theo, nghe lại bản ghi; phím R / P khi đang ở ô gõ.
  */
+
 export default function DictationPanel({
   text,
   level,
@@ -52,6 +56,7 @@ export default function DictationPanel({
   onWord,
   translation,
   onTyping,
+  speak,
 }: {
   text: string;
   level: DictationLevel;
@@ -73,6 +78,7 @@ export default function DictationPanel({
   onWord?: (word: string) => void; // câu đã xong: bấm vào từ → bảng tra từ
   translation?: string; // bản dịch câu (chỉ hiện khi đã xong)
   onTyping?: (on: boolean) => void; // điện thoại: đang gõ (bàn phím mở) → player thu video lại
+  speak?: DictSpeak; // luyện nói câu đã chép xong
 }) {
   const refWords = useMemo(() => splitWords(text), [text]);
   const targetTotal = useMemo(() => dictationWordCount(text, level), [text, level]);
@@ -345,7 +351,14 @@ export default function DictationPanel({
             }}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing) return;
-              if (e.key === "Enter" && e.shiftKey && !result.done) {
+              const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
+              if (result.done && speak && plain && (e.key === "r" || e.key === "R")) {
+                e.preventDefault(); // câu đã xong: R = ghi âm / dừng ghi
+                speak.onToggle();
+              } else if (result.done && speak && plain && (e.key === "p" || e.key === "P")) {
+                e.preventDefault(); // P = nghe bản ghi
+                if (speak.hasRec) speak.onPlay();
+              } else if (e.key === "Enter" && e.shiftKey && !result.done) {
                 e.preventDefault();
                 reveal([activeSlot]); // Shift+Enter = xem từ ở ô đang gõ (như bấm mắt)
               } else if (e.key === "Enter") {
@@ -448,6 +461,36 @@ export default function DictationPanel({
         </div>
       </div>
       {result.done && translation && <p className="text-[15px] leading-relaxed text-muted">{translation}</p>}
+      {/* Chép xong → luyện nói ngay câu này: nghe lại, ghi âm nói theo, nghe bản ghi để so */}
+      {result.done && speak && (
+        <div className="dict-speak surface flex flex-wrap items-center gap-2 p-2.5 sm:gap-3" data-rec={speak.recording || undefined}>
+          <p className="min-w-0 flex-1 basis-44 text-sm leading-snug text-muted">
+            <b className="text-foreground">Luyện nói</b> — nghe lại rồi ghi âm, nói theo câu này.
+          </p>
+          <div className="flex shrink-0 items-center gap-2 max-sm:w-full">
+            <Button
+              variant={speak.recording ? "recording" : speak.hasRec ? undefined : "record"}
+              className="max-sm:flex-1"
+              onMouseDown={keepFocus}
+              onClick={speak.onToggle}
+              title={speak.recording ? "Dừng ghi (R)" : "Ghi âm nói theo (R)"}
+            >
+              {speak.recording ? <Square className="size-5" /> : <Mic className="size-5" />}
+              {speak.recording ? "Dừng ghi" : speak.hasRec ? "Ghi lại" : "Ghi âm"}
+            </Button>
+            <IconButton
+              className="shrink-0"
+              disabled={!speak.hasRec}
+              onMouseDown={keepFocus}
+              onClick={speak.onPlay}
+              title="Nghe bản ghi (P)"
+              aria-label="Nghe bản ghi"
+            >
+              <Volume2 className="size-5" />
+            </IconButton>
+          </div>
+        </div>
+      )}
       <p className="text-xs text-muted">
         {gained > 0 && (
           <span className="badge badge-gem mr-1.5">
@@ -459,7 +502,7 @@ export default function DictationPanel({
         )}
         {checked
           ? result.done
-            ? onWord && "Bấm vào từ để tra nghĩa."
+            ? [onWord && "Bấm vào từ để tra nghĩa.", speak && !touch && "R ghi âm · P nghe bản ghi · Enter sang câu tiếp."].filter(Boolean).join(" ")
             : "Sửa lại các ô đỏ / vàng rồi Enter để kiểm tra lại."
           : touch
             ? `Gõ đúng tự sang ô sau (ae/oe/ue/ss thay ä/ö/ü/ß cũng được). Bấm ô để đổi ô, "Xem từ" để hiện từ đang chọn (${hintCost}).`
