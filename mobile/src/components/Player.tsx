@@ -18,6 +18,7 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
+  Easing,
   FlatList,
   type GestureResponderEvent,
   Keyboard,
@@ -31,7 +32,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import YoutubePlayer, { PLAYER_STATES, type YoutubeIframeRef } from "react-native-youtube-iframe";
-import { comboGain, comboPoints, dictationWordCount, hasWords, hasWrongSlot, normalizeDictLevel, pickDictation, slotsFromInput, type DictationLevel } from "@shared/dictation";
+import { comboGain, comboMilestone, comboPoints, dictationWordCount, hasWords, hasWrongSlot, normalizeDictLevel, pickDictation, slotsFromInput, type DictationLevel } from "@shared/dictation";
 import { SHADOW_MIN_DURATION_MS } from "@shared/milestones";
 import {
   DICTATION_LIMITS,
@@ -78,11 +79,56 @@ import { DictationPanel, type DictDraft } from "./DictationPanel";
 import { KeyboardAvoid } from "./KeyboardAvoid";
 import { Mascot } from "./Mascot";
 import { PODCAST_PLAYER_HEIGHT, PodcastPlayer, type MediaHandle } from "./PodcastPlayer";
-import { ExpIcon, PointsPill } from "./Points";
+import { ExpIcon, PointsPill, useReduceMotion } from "./Points";
 import LiveSpeech from "./LiveSpeech";
 import { Text } from "./Text";
 import { WordSheet } from "./WordSheet";
 import { Button, Label, LevelBadge, Segmented } from "./ui";
+
+/**
+ * Chip chuỗi Chính tả "🔥 n · +Exp" trên đầu màn. Vượt mốc 5 / 10 / 20 → chip nảy mạnh một nhịp + rung,
+ * ngay tại chỗ — không phủ khung nào lên câu đang làm.
+ */
+function StreakChip({ streak, bonus }: { streak: number; bonus: number }) {
+  const { t } = useI18n();
+  const reduce = useReduceMotion();
+  const [pop] = useState(() => new Animated.Value(1));
+  const prev = useRef(streak);
+  useEffect(() => {
+    const m = comboMilestone(prev.current, streak);
+    prev.current = streak;
+    if (!m) return;
+    haptic.success();
+    if (reduce) return;
+    pop.setValue(0.85);
+    Animated.sequence([
+      Animated.timing(pop, { toValue: 1.35, duration: 150, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+      Animated.spring(pop, { toValue: 1, friction: 4, tension: 160, useNativeDriver: true }),
+    ]).start();
+  }, [streak, pop, reduce]);
+  const tone = streak >= 10 ? C.gem : streak >= 5 ? C.coral : C.goldDark;
+  return (
+    <Animated.View
+      accessibilityLabel={t("dict.combo", { n: streak })}
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        borderRadius: 999,
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderWidth: 1,
+        borderColor: alpha(tone, 0.5),
+        backgroundColor: streak >= 5 ? alpha(tone, 0.12) : C.goldSoft,
+        transform: [{ scale: pop }],
+      }}
+    >
+      <Text style={{ fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"], color: streak >= 10 ? C.gem : streak >= 5 ? C.coralText : C.amber }}>
+        🔥 {streak}
+        {bonus > 0 ? ` · +${bonus}` : ""}
+      </Text>
+    </Animated.View>
+  );
+}
 
 const RATES = [0.5, 0.75, 0.85, 1, 1.25] as const;
 /** Sau khi bấm phát, bỏ qua tin "paused" đến trễ trong khoảng này */
@@ -2155,25 +2201,7 @@ export default function Player({
               <View style={{ flex: 1, minWidth: 44 }} />
 
               {earnPoints && points !== null && <PointsPill total={points} earned={pointsEarned} gain={pointsGain} />}
-              {dictStreak >= 2 && (
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    borderRadius: 999,
-                    paddingHorizontal: 8,
-                    paddingVertical: 4,
-                    borderWidth: 1,
-                    borderColor: dictStreak >= 10 ? alpha(C.gem, 0.5) : dictStreak >= 5 ? alpha(C.coral, 0.5) : alpha(C.goldDark, 0.5),
-                    backgroundColor: dictStreak >= 10 ? alpha(C.gem, 0.12) : dictStreak >= 5 ? alpha(C.coral, 0.12) : C.goldSoft,
-                  }}
-                >
-                  <Text style={{ fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"], color: dictStreak >= 10 ? C.gem : dictStreak >= 5 ? C.coralText : C.amber }}>
-                    🔥 {dictStreak}
-                    {comboBonus > 1 && !showDictTarget ? ` · +${comboBonus}` : ""}
-                  </Text>
-                </View>
-              )}
+              {dictStreak >= 2 && <StreakChip streak={dictStreak} bonus={comboBonus > 1 && !showDictTarget ? comboBonus : 0} />}
               {!!user && (
                 <Pressable
                   onPress={() => toggleStar(current.text)}
@@ -2227,7 +2255,6 @@ export default function Player({
               hasNext={dictNextIdx !== undefined}
               onDone={(correct, total) => dictFinished(idx, correct, total)}
               onEarn={(correct, total, input, revealedArr) => dictEarn(idx, correct, total, input, revealedArr)}
-              streak={dictStreak}
               onBreakStreak={dictBreakStreak}
               onHint={user && earnPoints ? (n) => dictHint(idx, n) : undefined}
               onWord={pickWord}

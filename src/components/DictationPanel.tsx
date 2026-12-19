@@ -97,16 +97,16 @@ export default function DictationPanel({
   const [brokeCombo, setBrokeCombo] = useState(false); // vừa làm đứt chuỗi ≥ 2 ở câu này
   const [won, setWon] = useState(false); // vừa làm xong câu ngay lúc này (mở lại câu đã xong thì không ăn mừng lại)
   const [stuck, setStuck] = useState(-1); // ô vừa gõ đúng → hiệu ứng dán sticker
-  // Chuỗi vừa vượt mốc 5 / 10 / 20 → chữ lớn "Combo n!" trong chốc lát + âm thanh. Mở câu với chuỗi sẵn có thì không báo lại
-  const [milestone, setMilestone] = useState<{ n: number; key: number } | null>(null);
+  // Chuỗi vừa vượt mốc 5 / 10 / 20 → chip 🔥 nảy mạnh một nhịp + âm thanh (không phủ lên câu). Mở câu với chuỗi sẵn có thì không báo lại
+  const [milestone, setMilestone] = useState(0);
   const prevStreak = useRef(streak);
   useEffect(() => {
     const m = comboMilestone(prevStreak.current, streak);
     prevStreak.current = streak;
     if (!m) return;
     cue("combo");
-    setMilestone({ n: m, key: Date.now() });
-    const t = setTimeout(() => setMilestone(null), 1800);
+    setMilestone(m);
+    const t = setTimeout(() => setMilestone(0), 900);
     return () => clearTimeout(t);
   }, [streak]);
   const mascotRef = useRef<HTMLSpanElement>(null);
@@ -284,13 +284,9 @@ export default function DictationPanel({
 
   return (
     <div data-dict={result.done ? "done" : checked ? "check" : "type"} className="relative flex flex-col gap-3">
-      {milestone && (
-        <p key={milestone.key} className="dict-milestone" data-n={milestone.n} role="status">
-          <Flame className="size-5 shrink-0" aria-hidden />
-          Combo {milestone.n}!
-          {onHint && <span className="text-sm font-semibold opacity-85">Mỗi từ đúng tiếp +{comboPoints(milestone.n)} Exp</span>}
-        </p>
-      )}
+      <p role="status" className="sr-only">
+        {milestone ? `Combo ${milestone}!${onHint ? ` Mỗi từ đúng tiếp +${comboPoints(milestone)} Exp` : ""}` : ""}
+      </p>
       <div className="flex flex-col gap-3">
         <div className="flex min-h-11 items-center gap-2">
           {/* Linh vật lật lại để nhìn và "nói" về phía bong bóng thoại */}
@@ -311,7 +307,7 @@ export default function DictationPanel({
             <span
               key={streak}
               title={`Chuỗi ${streak} từ đúng liên tiếp${onHint ? ` — từ đúng tiếp theo +${comboPoints(streak + 1)} Exp` : ""} (sai hoặc xem từ sẽ về 0)`}
-              className={`dict-combo shrink-0 ${streak >= 10 ? "dict-combo-max" : streak >= 5 ? "dict-combo-hot" : ""}`}
+              className={`dict-combo shrink-0 ${streak >= 10 ? "dict-combo-max" : streak >= 5 ? "dict-combo-hot" : ""} ${milestone ? "dict-combo-burst" : ""}`}
             >
               <Flame className="size-3.5 shrink-0" aria-hidden />
               {streak}

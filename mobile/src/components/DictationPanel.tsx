@@ -5,8 +5,6 @@ import { Text, TextInput } from "./Text";
 import { SymbolView } from "expo-symbols";
 import {
   checkSlots,
-  comboMilestone,
-  comboPoints,
   dictationTier,
   dictationWordCount,
   givenWordIndices,
@@ -74,7 +72,6 @@ export function DictationPanel({
   onDraft,
   onHint,
   onEarn,
-  streak = 0,
   onBreakStreak,
   onWord,
   translation,
@@ -90,7 +87,6 @@ export function DictationPanel({
   onRetry?: () => void;
   onDone: (correct: number, total: number) => void;
   onEarn?: (correct: number, total: number, input: string, revealed: number[]) => number;
-  streak?: number;
   onBreakStreak?: () => void;
   hasNext: boolean;
   draft?: DictDraft;
@@ -127,25 +123,7 @@ export function DictationPanel({
   const [gained, setGained] = useState(0);
   const [stuck, setStuck] = useState(-1);
 
-  // Chuỗi vừa vượt mốc 5 / 10 / 20 → khung "Combo n!" nổi lên trong chốc lát + rung
-  const [milestone, setMilestone] = useState(0);
-  const [pop] = useState(() => new Animated.Value(0));
-  const prevStreak = useRef(streak);
   const reduce = useReduceMotion();
-  useEffect(() => {
-    const m = comboMilestone(prevStreak.current, streak);
-    prevStreak.current = streak;
-    if (!m) return;
-    haptic.success();
-    setMilestone(m);
-    pop.setValue(0);
-    Animated.sequence([
-      Animated.spring(pop, { toValue: 1, friction: 5, tension: 140, useNativeDriver: true }),
-      Animated.delay(1100),
-      Animated.timing(pop, { toValue: 0, duration: 260, useNativeDriver: true }),
-    ]).start(({ finished }) => finished && setMilestone(0));
-  }, [streak, pop]);
-
   const [lift] = useState(() => new Animated.Value(0));
   const [turn] = useState(() => new Animated.Value(0));
   const hop = (h: number) => {
@@ -320,7 +298,6 @@ export function DictationPanel({
   const activeOpen = !result.done && !!result.words[activeSlot] && isOpenWord(result.words[activeSlot]);
   const showHeader = !compact || result.done || checked;
   const btnCompact: ViewStyle | undefined = compact ? { minHeight: 42, paddingVertical: 9 } : undefined;
-  const milestoneColor = milestone >= 10 ? C.gem : C.coralText;
 
   const wordsContent = result.words.map((w, k) => {
     const { lead, core, trail } = splitDisplayPunct(w.text);
@@ -421,33 +398,6 @@ export function DictationPanel({
 
   return (
     <View style={{ gap: compact ? 10 : 12 }}>
-      {milestone > 0 && (
-        <Animated.View
-          pointerEvents="none"
-          accessibilityLiveRegion="polite"
-          style={{
-            position: "absolute",
-            top: 6,
-            alignSelf: "center",
-            zIndex: 20,
-            opacity: pop,
-            transform: [{ scale: reduce ? 1 : pop.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }],
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 8,
-            borderRadius: 999,
-            paddingHorizontal: 16,
-            paddingVertical: 9,
-            borderWidth: 1,
-            borderColor: alpha(milestoneColor, 0.5),
-            backgroundColor: C.card,
-          }}
-        >
-          <Text style={{ fontSize: 17, fontWeight: "900", color: milestoneColor }}>🔥 {t("dict.combo", { n: milestone })}</Text>
-          {onHint && <Text style={{ fontSize: 12, fontWeight: "700", color: milestoneColor }}>{t("dict.comboNext", { n: comboPoints(milestone) })}</Text>}
-        </Animated.View>
-      )}
-
       <View style={{ ...STICKER, backgroundColor: C.card, borderRadius: R.lg, padding: compact ? 12 : 14, gap: compact ? 10 : 12 }}>
         {showHeader && (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>

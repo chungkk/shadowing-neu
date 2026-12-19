@@ -25,15 +25,6 @@
     background-color: var(--gem-soft);
     color: var(--gem);
   }
-  @keyframes milestone-fade {
-    0%,
-    80% {
-      opacity: 1;
-    }
-    100% {
-      opacity: 0;
-    }
-  }
   @keyframes combo-pop {
     0% {
       transform: scale(0.88);
@@ -45,45 +36,35 @@
       transform: scale(1);
     }
   }
-  /* Vượt mốc combo 5 / 10 / 20: chữ lớn nổi giữa khung chính tả rồi tự tắt (DictationPanel gỡ sau 1,8 giây) */
-  .dict-milestone {
-    @apply pointer-events-none absolute top-1 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-full px-4 py-2 font-display text-lg leading-none font-extrabold whitespace-nowrap shadow-[var(--shadow-md)] select-none;
-    border: 1px solid color-mix(in srgb, var(--coral) 60%, var(--line));
-    background-color: var(--coral-soft);
-    color: var(--coral-text);
-    animation: milestone-in 1.8s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  /* Vượt mốc combo 5 / 10 / 20: chip nảy mạnh + vòng sáng toả ra — tại chỗ, không phủ lên câu */
+  .dict-combo-burst {
+    animation:
+      combo-burst 620ms cubic-bezier(0.3, 1.4, 0.5, 1),
+      combo-ring 700ms ease-out;
   }
-  .dict-milestone[data-n="10"],
-  .dict-milestone[data-n="20"] {
-    border-color: color-mix(in srgb, var(--gem) 60%, var(--line));
-    background-color: var(--gem-soft);
-    color: var(--gem);
-  }
-  @keyframes milestone-in {
+  @keyframes combo-burst {
     0% {
-      opacity: 0;
-      scale: 0.6;
+      transform: scale(0.85);
     }
-    15% {
-      opacity: 1;
-      scale: 1.08;
-    }
-    25% {
-      scale: 1;
-    }
-    80% {
-      opacity: 1;
+    40% {
+      transform: scale(1.35);
     }
     100% {
-      opacity: 0;
+      transform: scale(1);
+    }
+  }
+  @keyframes combo-ring {
+    0% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 45%, transparent);
+    }
+    100% {
+      box-shadow: 0 0 0 10px transparent;
     }
   }
   @media (prefers-reduced-motion: reduce) {
-    .dict-combo {
+    .dict-combo,
+    .dict-combo-burst {
       animation: none;
-    }
-    .dict-milestone {
-      animation: milestone-fade 1.8s linear both;
     }
   }
 
