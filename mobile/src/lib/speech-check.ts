@@ -39,3 +39,28 @@ export function compareSpeech(target: string, heard: string): SpeechCheck {
     score: counted ? Math.round((right / counted) * 100) : 0,
   };
 }
+
+export type LiveSpeech = { words: CheckedWord[]; matched: number; total: number };
+
+/**
+ * Khi đang nói (nhận dạng trực tiếp trên máy): tô từng từ máy NGHE ĐƯỢC — khớp một từ của câu gốc (LCS) → ok.
+ * matched / total = số từ của câu gốc đã nói đúng tới lúc này.
+ */
+export function liveMatch(target: string, heard: string): LiveSpeech {
+  const t = target.replace(/\*\*/g, "").split(/\s+/).map(norm).filter(Boolean);
+  const shown = heard.split(/\s+/).filter((w) => norm(w));
+  const h = shown.map(norm);
+  const dp = Array.from({ length: t.length + 1 }, () => new Array<number>(h.length + 1).fill(0));
+  for (let i = t.length - 1; i >= 0; i--)
+    for (let j = h.length - 1; j >= 0; j--) dp[i][j] = t[i] === h[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const ok = new Array<boolean>(h.length).fill(false);
+  for (let i = 0, j = 0; i < t.length && j < h.length; ) {
+    if (t[i] === h[j]) {
+      ok[j] = true;
+      i++;
+      j++;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) i++;
+    else j++;
+  }
+  return { words: shown.map((word, j) => ({ word, ok: ok[j] })), matched: dp[0]?.[0] ?? 0, total: t.length };
+}

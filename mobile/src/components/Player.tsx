@@ -8,6 +8,7 @@ import {
 } from "expo-audio";
 import { File } from "expo-file-system";
 import { Image } from "expo-image";
+import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from "expo-speech-recognition";
 import { Stack, router, useFocusEffect } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import * as SecureStore from "expo-secure-store";
@@ -78,6 +79,7 @@ import { KeyboardAvoid } from "./KeyboardAvoid";
 import { Mascot } from "./Mascot";
 import { PODCAST_PLAYER_HEIGHT, PodcastPlayer, type MediaHandle } from "./PodcastPlayer";
 import { ExpIcon, PointsPill } from "./Points";
+import LiveSpeech from "./LiveSpeech";
 import { Text } from "./Text";
 import { WordSheet } from "./WordSheet";
 import { Button, Label, LevelBadge, Segmented } from "./ui";
@@ -154,28 +156,37 @@ function NavButton({ icon, onPress, disabled, label, size }: { icon: SFSymbol; o
   );
 }
 
-function Chip({ icon, iconOn, on, onPress, label, hint }: { icon: SFSymbol; iconOn?: SFSymbol; on: boolean; onPress: () => void; label: string; hint: string }) {
+/** Nút bật / tắt chỉ có biểu tượng (thanh công cụ Shadowing): tắt = biểu tượng mờ, bật = nền xanh nhạt + biểu tượng xanh */
+function ToolIcon({ icon, iconOn, on, onPress, hint, badge }: { icon: SFSymbol; iconOn?: SFSymbol; on: boolean; onPress: () => void; hint: string; badge?: string }) {
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        haptic.select();
+        onPress();
+      }}
+      hitSlop={4}
       accessibilityRole="switch"
       accessibilityLabel={hint}
       accessibilityState={{ checked: on }}
       style={({ pressed }) => ({
-        height: 34,
-        paddingHorizontal: 12,
-        gap: 6,
-        borderRadius: 17,
-        borderWidth: 1,
+        height: 36,
+        minWidth: 36,
+        paddingHorizontal: badge ? 10 : 0,
+        gap: 4,
+        borderRadius: 18,
         flexDirection: "row",
         alignItems: "center",
-        backgroundColor: on ? (isDark() ? C.raised : C.card) : C.card2,
-        borderColor: on ? alpha(C.text, 0.42) : C.line,
-        opacity: pressed ? 0.7 : 1,
+        justifyContent: "center",
+        backgroundColor: on ? alpha(C.accent, 0.16) : "transparent",
+        opacity: pressed ? 0.6 : 1,
       })}
     >
-      <SymbolView name={on && iconOn ? iconOn : icon} size={14} tintColor={on ? C.text : C.muted} weight="semibold" />
-      <Text style={{ color: on ? C.text : C.muted, fontSize: 13, fontWeight: "700" }}>{label}</Text>
+      <SymbolView name={on && iconOn ? iconOn : icon} size={17} tintColor={on ? C.accentText : C.muted} weight="semibold" />
+      {!!badge && (
+        <Text maxFontSizeMultiplier={1.2} style={{ color: C.accentText, fontSize: 12.5, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
+          {badge}
+        </Text>
+      )}
     </Pressable>
   );
 }
@@ -452,6 +463,11 @@ export default function Player({
   const recordingsRef = useRef<Record<number, string>>({});
   // Máy nghe lại câu vừa ghi (Whisper trên server) → so với câu gốc: đang chấm / kết quả / lỗi
   const [checks, setChecks] = useState<Record<number, { loading: true } | { result: SpeechCheck } | { error: string }>>({});
+  // Nhận dạng trực tiếp trên máy lúc đang ghi: chữ nghe được của câu đang ghi (hiện ngay từng từ)
+  const [liveHeard, setLiveHeard] = useState<{ idx: number; text: string } | null>(null);
+  const [srOn, setSrOn] = useState(false);
+  const srOnRef = useRef(false);
+  const [micLevel] = useState(() => new Animated.Value(0));
   const [ytErrState, setYtErrState] = useState<{ videoId: string; msg: string } | null>(null);
   const ytErr = ytErrState?.videoId === videoId ? ytErrState.msg : "";
   const ytReadyRef = useRef(false);
@@ -492,6 +508,7 @@ export default function Player({
 
   const recorder = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, directory: "cache" });
   const recState = useAudioRecorderState(recorder);
+  const recording = recState.isRecording || srOn;
   const playback = useAudioPlayer(null);
 
   const current = segments[idx];
@@ -772,49 +789,61 @@ export default function Player({
   const recIdx = useRef(0);
   const recStartedAt = useRef(0);
   const recBusy = useRef(false);
+  // Lưu bản ghi của câu i: thay bản cũ, gửi máy chấm (Whisper), tính tiến độ nói theo
+  const saveRecording = (i: number, uri: string, durationMs: number) => {
+    const prevUri = recordingsRef.current[i];
+    if (prevUri && prevUri !== uri) {
+      try {
+        new File(prevUri).delete();
+      } catch {}
+    }
+    recordingsRef.current = { ...recordingsRef.current, [i]: uri };
+    setRecordings((r) => ({ ...r, [i]: uri }));
+    const target = segments[i]?.text;
+    if (user && target && durationMs >= SPEECH_CHECK_MIN_MS) {
+      setChecks((c) => ({ ...c, [i]: { loading: true } }));
+      api<{ text: string }>("/speech", { method: "POST", body: fileForm(uri), timeoutMs: 60_000 })
+        .then(({ text }) => {
+          // Ghi lại câu này trong lúc chờ → bỏ kết quả của bản ghi cũ
+          if (recordingsRef.current[i] !== uri) return;
+          setChecks((c) => ({ ...c, [i]: { result: compareSpeech(target, text) } }));
+        })
+        .catch((e: Error) => {
+          if (recordingsRef.current[i] === uri) setChecks((c) => ({ ...c, [i]: { error: e.message } }));
+        });
+    } else
+      setChecks((c) => {
+        const { [i]: _old, ...rest } = c;
+        return rest;
+      });
+    if (user && durationMs >= SHADOW_MIN_DURATION_MS) {
+      postQueued<{ dayStreak: number; studiedToday: boolean }>(user.id, "/progress/shadow", {
+        source: sourceUrl,
+        idx: i,
+        durationMs,
+        tz: new Date().getTimezoneOffset(),
+      })
+        .then((r) => r && reportDayStreak(user.id, r.dayStreak, r.studiedToday))
+        .catch(() => {});
+    }
+  };
+  const saveRecordingRef = useRef(saveRecording);
   // Dừng ghi & lưu bản ghi của câu đang ghi
   const stopRecording = async () => {
+    // Nhận dạng trực tiếp: dừng → máy gửi nốt chữ cuối + file ghi ("audioend") → lưu ở đó
+    if (srOnRef.current) {
+      try {
+        ExpoSpeechRecognitionModule.stop();
+      } catch {}
+      return;
+    }
     if (recBusy.current || !recorder.isRecording) return;
     recBusy.current = true;
     try {
       await recorder.stop();
       const durationMs = Date.now() - recStartedAt.current;
       await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, interruptionMode: "mixWithOthers" });
-      const i = recIdx.current;
-      if (recorder.uri) {
-        const prevUri = recordingsRef.current[i];
-        if (prevUri && prevUri !== recorder.uri) {
-          try {
-            new File(prevUri).delete();
-          } catch {}
-        }
-        const uri = recorder.uri;
-        recordingsRef.current = { ...recordingsRef.current, [i]: uri };
-        setRecordings((r) => ({ ...r, [i]: uri }));
-        const target = segments[i]?.text;
-        if (user && target && durationMs >= SPEECH_CHECK_MIN_MS) {
-          setChecks((c) => ({ ...c, [i]: { loading: true } }));
-          api<{ text: string }>("/speech", { method: "POST", body: fileForm(uri), timeoutMs: 60_000 })
-            .then(({ text }) => {
-              // Ghi lại câu này trong lúc chờ → bỏ kết quả của bản ghi cũ
-              if (recordingsRef.current[i] !== uri) return;
-              setChecks((c) => ({ ...c, [i]: { result: compareSpeech(target, text) } }));
-            })
-            .catch((e: Error) => {
-              if (recordingsRef.current[i] === uri) setChecks((c) => ({ ...c, [i]: { error: e.message } }));
-            });
-        }
-        if (user && durationMs >= SHADOW_MIN_DURATION_MS) {
-          postQueued<{ dayStreak: number; studiedToday: boolean }>(user.id, "/progress/shadow", {
-            source: sourceUrl,
-            idx: i,
-            durationMs,
-            tz: new Date().getTimezoneOffset(),
-          })
-            .then((r) => r && reportDayStreak(user.id, r.dayStreak, r.studiedToday))
-            .catch(() => {});
-        }
-      }
+      if (recorder.uri) saveRecording(recIdx.current, recorder.uri, durationMs);
     } catch {
       setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, interruptionMode: "mixWithOthers" }).catch(() => {});
     } finally {
@@ -824,12 +853,84 @@ export default function Player({
   const stopRecordingRef = useRef(stopRecording);
   useEffect(() => {
     stopRecordingRef.current = stopRecording;
+    saveRecordingRef.current = saveRecording;
   });
+
+  // ---- Nhận dạng giọng nói trực tiếp (giống Google Dịch: nói tới đâu hiện chữ tới đó) ----
+  const srText = useRef(""); // phần đã chốt (các đoạn isFinal) của lượt ghi này
+  const srStartedAt = useRef(0);
+  const srAudioMode = () => setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, interruptionMode: "mixWithOthers" }).catch(() => {});
+  const srEnd = () => {
+    if (!srOnRef.current) return;
+    srOnRef.current = false;
+    setSrOn(false);
+    micLevel.setValue(0);
+    void srAudioMode();
+  };
+  useSpeechRecognitionEvent("result", (e) => {
+    if (!srOnRef.current) return;
+    const part = e.results[0]?.transcript?.trim() ?? "";
+    const text = [srText.current, part].filter(Boolean).join(" ");
+    if (e.isFinal) srText.current = text;
+    setLiveHeard({ idx: recIdx.current, text });
+  });
+  useSpeechRecognitionEvent("audiostart", (e) => {
+    if (srOnRef.current) srStartedAt.current = e.timestamp;
+  });
+  useSpeechRecognitionEvent("audioend", (e) => {
+    if (!srOnRef.current || !e.uri) return;
+    saveRecordingRef.current(recIdx.current, e.uri, Math.max(0, e.timestamp - srStartedAt.current));
+  });
+  useSpeechRecognitionEvent("volumechange", (e) => {
+    if (!srOnRef.current) return;
+    Animated.timing(micLevel, { toValue: Math.max(0, Math.min(1, e.value / 10)), duration: 90, useNativeDriver: true }).start();
+  });
+  useSpeechRecognitionEvent("error", (e) => {
+    if (e.error !== "aborted" && e.error !== "no-speech") console.warn("speech", e.error, e.message);
+  });
+  useSpeechRecognitionEvent("end", srEnd);
+  const liveSpeechReady = () => {
+    try {
+      return ExpoSpeechRecognitionModule.isRecognitionAvailable() && ExpoSpeechRecognitionModule.supportsRecording();
+    } catch {
+      return false;
+    }
+  };
+
   const toggleRecord = async () => {
-    if (recState.isRecording || recorder.isRecording) return stopRecording();
+    if (recState.isRecording || recorder.isRecording || srOnRef.current) return stopRecording();
     if (recBusy.current) return;
     recBusy.current = true;
     try {
+      // Máy có nhận dạng giọng nói + được phép → vừa ghi vừa hiện chữ; không thì ghi âm thường như cũ
+      if (liveSpeechReady()) {
+        const perm = await ExpoSpeechRecognitionModule.requestPermissionsAsync().catch(() => null);
+        if (perm?.granted) {
+          pause();
+          try {
+            playback.pause();
+          } catch {}
+          recIdx.current = idx;
+          srText.current = "";
+          srStartedAt.current = Date.now();
+          setLiveHeard({ idx, text: "" });
+          srOnRef.current = true;
+          setSrOn(true);
+          ExpoSpeechRecognitionModule.start({
+            lang: "de-DE",
+            interimResults: true,
+            continuous: true,
+            maxAlternatives: 1,
+            addsPunctuation: false,
+            iosTaskHint: "dictation",
+            iosCategory: { category: "playAndRecord", categoryOptions: ["defaultToSpeaker", "allowBluetooth"], mode: "default" },
+            androidAudioFocus: true,
+            recordingOptions: { persist: true, outputSampleRate: 16000, outputEncoding: "pcmFormatInt16" },
+            volumeChangeEventOptions: { enabled: true, intervalMillis: 100 },
+          });
+          return;
+        }
+      }
       const { granted } = await requestRecordingPermissionsAsync();
       if (!granted) return micDenied();
       // Chỉ một tiếng tại một thời điểm: dừng video và bản ghi đang nghe trước khi ghi
@@ -838,11 +939,13 @@ export default function Player({
         playback.pause();
       } catch {}
       recIdx.current = idx;
+      setLiveHeard(null);
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();
       recStartedAt.current = Date.now();
       recorder.record();
     } catch {
+      srEnd();
       setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, interruptionMode: "mixWithOthers" }).catch(() => {});
     } finally {
       recBusy.current = false;
@@ -854,6 +957,12 @@ export default function Player({
       try {
         if (recorder.isRecording) recorder.stop().catch(() => {});
       } catch {}
+      if (srOnRef.current) {
+        srOnRef.current = false;
+        try {
+          ExpoSpeechRecognitionModule.abort();
+        } catch {}
+      }
       for (const uri of Object.values(recordingsRef.current)) {
         try {
           new File(uri).delete();
@@ -871,13 +980,15 @@ export default function Player({
     try {
       playback.pause();
     } catch {}
-    if (recorder.isRecording) void stopRecordingRef.current();
+    if (recorder.isRecording || srOnRef.current) void stopRecordingRef.current();
   }, [playing, playback, recorder]);
 
   const playRecording = async (i: number) => {
     pause();
     // Đang ghi thì dừng ghi trước (lưu lại), rồi mới phát
     if (recorder.isRecording) await stopRecording();
+    // Đang nhận dạng trực tiếp: file ghi chỉ có sau khi máy chốt → lần này chỉ dừng ghi
+    if (srOnRef.current) return stopRecording();
     const uri = recordingsRef.current[i];
     if (!uri) return;
     try {
@@ -1444,6 +1555,7 @@ export default function Player({
             recorder.stop().catch(() => {});
             setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true, interruptionMode: "mixWithOthers" }).catch(() => {});
           }
+          if (srOnRef.current) ExpoSpeechRecognitionModule.stop();
         } catch {}
         flushProgress();
       };
@@ -1735,20 +1847,25 @@ export default function Player({
     </View>
   ) : (
     <View style={{ backgroundColor: C.background }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingVertical: 10, alignItems: "center" }}>
-        {!!user && (
-          <Chip icon="star" iconOn="star.fill" on={starredOnly} label={t("player.chipStarred")} hint={t("player.starredOnly")} onPress={toggleStarredOnly} />
-        )}
-        <Chip icon="pause.circle" iconOn="pause.circle.fill" on={autoStop} label={t("player.chipAutoStop")} hint={t("player.autoStop")} onPress={toggleAutoStop} />
-        <Chip icon="rectangle.dashed" on={mediaHidden} label={t("player.hideMedia")} hint={t("player.hideMedia")} onPress={toggleMedia} />
-        <Chip
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 6 }}>
+        {!!user && <ToolIcon icon="star" iconOn="star.fill" on={starredOnly} hint={t("player.starredOnly")} onPress={toggleStarredOnly} />}
+        <ToolIcon icon="pause.circle" iconOn="pause.circle.fill" on={autoStop} hint={t("player.autoStop")} onPress={toggleAutoStop} />
+        <ToolIcon
+          icon={podcast ? "waveform" : "video"}
+          iconOn={podcast ? "speaker.slash" : "video.slash"}
+          on={mediaHidden}
+          hint={mediaHidden ? t("player.showMedia") : t("player.hideMedia")}
+          onPress={toggleMedia}
+        />
+        <View style={{ flex: 1 }} />
+        <ToolIcon
           icon="slider.horizontal.3"
           on={rate !== 1 || hideText || autoNext}
-          label={rate !== 1 ? `${t("player.settings")} · ${rate}×` : t("player.settings")}
+          badge={rate !== 1 ? `${rate}×` : undefined}
           hint={t("player.settings")}
           onPress={() => setSettingsOpen(true)}
         />
-      </ScrollView>
+      </View>
     </View>
   );
 
@@ -2234,7 +2351,7 @@ export default function Player({
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ paddingHorizontal: tablet ? 20 : 16, paddingBottom: dictation ? 0 : 40 }}
       renderItem={({ item, index }) => {
-        const stage = dictation ? C.sun : recState.isRecording ? C.candy : recordings[idx] ? C.leaf : C.aqua;
+        const stage = dictation ? C.sun : recording ? C.candy : recordings[idx] ? C.leaf : C.aqua;
         const hidden = hideText && !revealed.has(index);
         const starred = stars.has(item.text.toLowerCase());
         if (inQueue && !inQueue.has(index)) return null;
@@ -2328,7 +2445,18 @@ export default function Player({
             ) : (
               <Text style={{ color: C.text, fontSize: fs(15), lineHeight: fs(22) }}>{item.text}</Text>
             )}
-            {!dictation && checks[index] && <SpeechResult check={checks[index]} fs={fs} hidden={hidden} />}
+            {!dictation && liveHeard?.idx === index && (recording || !checks[index] || "loading" in checks[index]) ? (
+              <LiveSpeech
+                target={item.text}
+                heard={liveHeard.text}
+                level={micLevel}
+                listening={recording && recIdx.current === index}
+                checking={!!checks[index] && "loading" in checks[index]}
+                fs={fs}
+              />
+            ) : (
+              !dictation && checks[index] && <SpeechResult check={checks[index]} fs={fs} hidden={hidden} />
+            )}
             {!hidden &&
               phrases.map((p, k) => (
                 <Text key={k} onPress={() => pickPhrase(p, item.text)} style={{ color: C.muted, fontSize: fs(13), lineHeight: fs(18) }}>
@@ -2400,11 +2528,11 @@ export default function Player({
               toggleRecord();
             }}
             accessibilityRole="button"
-            accessibilityLabel={recState.isRecording ? t("player.a11yStopRecord") : t("player.a11yRecord")}
-            style={({ pressed }) => ({ width: tablet ? 54 : 48, height: tablet ? 54 : 48, borderRadius: tablet ? 27 : 24, backgroundColor: recState.isRecording ? (isDark() ? C.redDark : C.red) : C.coralBtn, alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.92 : 1 }] })}
+            accessibilityLabel={recording ? t("player.a11yStopRecord") : t("player.a11yRecord")}
+            style={({ pressed }) => ({ width: tablet ? 54 : 48, height: tablet ? 54 : 48, borderRadius: tablet ? 27 : 24, backgroundColor: recording ? (isDark() ? C.redDark : C.red) : C.coralBtn, alignItems: "center", justifyContent: "center", transform: [{ scale: pressed ? 0.92 : 1 }] })}
           >
-            <SymbolView name={recState.isRecording ? "stop.fill" : "mic.fill"} size={tablet ? 22 : 19} tintColor="#ffffff" />
-            {recordings[idx] && !recState.isRecording && (
+            <SymbolView name={recording ? "stop.fill" : "mic.fill"} size={tablet ? 22 : 19} tintColor="#ffffff" />
+            {recordings[idx] && !recording && (
               <Pressable
                 onPress={() => playRecording(idx)}
                 hitSlop={8}

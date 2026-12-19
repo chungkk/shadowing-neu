@@ -201,6 +201,14 @@
           "enableBackgroundPlayback": false
         }
       ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Ứng dụng cần micro để bạn ghi âm giọng nói khi luyện nói tiếng Đức.",
+          "speechRecognitionPermission": "Ứng dụng nhận dạng giọng nói để hiện ngay từng chữ bạn nói khi luyện Shadowing tiếng Đức.",
+          "androidSpeechServicePackages": ["com.google.android.googlequicksearchbox", "com.google.android.tts"]
+        }
+      ],
       "expo-asset",
       "expo-image",
       "expo-apple-authentication",
