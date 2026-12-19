@@ -2774,6 +2774,7 @@ export default function Player({
         context={picked?.context ?? ""}
         marks={picked?.marks}
         saved={!!pickedItem}
+        autoSave={!!user?.vocabAutoSave}
         initialMeaning={pickedItem?.meaning}
         extraExamples={pickedItem?.examples}
         lessonId={lessonId}

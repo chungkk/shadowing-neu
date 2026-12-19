@@ -82,7 +82,7 @@ function useWordApi<T>(
 /**
  * Bảng trượt lên khi chạm vào một từ:
  * IPA, nghĩa trong câu, từ đồng nghĩa, tab Giải thích (mặc định) / Ví dụ (kèm ví dụ đã lưu từ bài khác) / Bài học (các bài có từ này),
- * nút tự động lưu & lưu/bỏ lưu vào sổ từ vựng.
+ * nút lưu/bỏ lưu vào sổ từ vựng; bật autoSave (cài đặt "Tự lưu từ đã tra") → có nghĩa là tự lưu.
  */
 export function WordSheet({
   word,
@@ -92,6 +92,7 @@ export function WordSheet({
   extraExamples,
   lessonId,
   saved,
+  autoSave,
   onSave,
   onRemove,
   onClose,
@@ -103,6 +104,7 @@ export function WordSheet({
   extraExamples?: VocabExample[];
   lessonId?: number; // bài đang mở → tab Bài học không gợi ý lại chính nó
   saved: boolean;
+  autoSave?: boolean; // cài đặt cá nhân "Tự lưu từ đã tra" (theo tài khoản)
   onSave: (meaning: string, silent?: boolean) => Promise<boolean | void>;
   onRemove: () => Promise<void>;
   onClose: () => void;
@@ -114,6 +116,7 @@ export function WordSheet({
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<"explain" | "examples" | "lessons">("explain");
+  const [justAutoSaved, setJustAutoSaved] = useState(false);
 
   const [shown, setShown] = useState({ word: word ?? "", context, marks, initialMeaning, extraExamples });
   const keyChanged = !!word && (word !== shown.word || context !== shown.context);
@@ -122,7 +125,10 @@ export function WordSheet({
     (keyChanged || initialMeaning !== shown.initialMeaning || extraExamples !== shown.extraExamples || marks !== shown.marks)
   ) {
     setShown({ word, context, marks, initialMeaning, extraExamples });
-    if (keyChanged) setTab("explain");
+    if (keyChanged) {
+      setTab("explain");
+      setJustAutoSaved(false);
+    }
   }
 
   const key = `${lang}|${word}|${context}`;
@@ -156,6 +162,27 @@ export function WordSheet({
   });
 
   const resolvedMeaning = initialMeaning || meaning.data?.meaning || "";
+
+  // Tự lưu từ vừa tra khi đã có nghĩa (nếu bật autoSave); đã lưu mà mở ở câu khác → lặng lẽ thêm câu ví dụ
+  const autoSavedRef = useRef<string>("");
+  const dismissedRef = useRef<string>(""); // bấm "Bỏ lưu" → không tự lưu lại trong lần mở này
+  const onSaveRef = useRef(onSave);
+  useEffect(() => {
+    onSaveRef.current = onSave;
+  });
+  useEffect(() => {
+    if (!word || !user || !autoSave || !resolvedMeaning) return;
+    const k = `${word.toLowerCase()}|${context}`;
+    if (dismissedRef.current === k || autoSavedRef.current === k) return;
+    if (saved && !context) return;
+    autoSavedRef.current = k;
+    const wasNew = !saved;
+    void Promise.resolve(onSaveRef.current(resolvedMeaning, true)).then((ok) => {
+      if (ok === false) {
+        if (autoSavedRef.current === k) autoSavedRef.current = ""; // lỗi mạng… → lần sau thử lại
+      } else if (wasNew) setJustAutoSaved(true);
+    });
+  }, [word, context, user, autoSave, saved, resolvedMeaning]);
 
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   useEffect(() => {
@@ -218,8 +245,11 @@ export function WordSheet({
     setSaving(true);
     try {
       if (saved && word) {
+        dismissedRef.current = `${word.toLowerCase()}|${context}`;
+        setJustAutoSaved(false);
         await onRemove();
       } else {
+        dismissedRef.current = "";
         await onSave(resolvedMeaning, false);
       }
     } finally {
@@ -274,7 +304,7 @@ export function WordSheet({
               </View>
               {saved && (
                 <View style={{ backgroundColor: alpha(C.gold, 0.15), borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 }}>
-                  <Text style={{ color: C.amber, fontSize: 12, fontWeight: "700" }}>{t("word.saved")}</Text>
+                  <Text style={{ color: C.amber, fontSize: 12, fontWeight: "700" }}>{justAutoSaved ? t("word.autoSaved") : t("word.saved")}</Text>
                 </View>
               )}
               <SpeakButton

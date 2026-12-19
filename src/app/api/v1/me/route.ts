@@ -1,5 +1,5 @@
 import { editProfile, removeAccount } from "@/lib/account";
-import { getUserById, getUserWithHash, setUserLang } from "@/lib/db";
+import { getUserById, getUserWithHash, setUserLang, setVocabAutoSave } from "@/lib/db";
 import { AuthBusyError, envAdminEmail, tokenForApp, verifyPassword } from "@/lib/auth";
 import { apiUser, appLang, body, fail, publicUser, str } from "@/lib/api";
 import { allow } from "@/lib/rate-limit";
@@ -11,11 +11,15 @@ export async function GET() {
   return Response.json({ user: publicUser(user), token: await tokenForApp(user.id) });
 }
 
-/** PATCH { name?, lang? } → sửa thông tin / ngôn ngữ giao diện (đổi email: /me/email/code rồi /me/email) */
+/** PATCH { name?, lang?, vocabAutoSave? } → sửa thông tin / ngôn ngữ giao diện / tự lưu từ đã tra (đổi email: /me/email/code rồi /me/email) */
 export async function PATCH(req: Request) {
   const user = await apiUser();
   if (user instanceof Response) return user;
-  const b = await body<{ name: string; email: string; lang: string }>(req);
+  const b = await body<{ name: string; email: string; lang: string; vocabAutoSave: boolean }>(req);
+  if (b.vocabAutoSave !== undefined) {
+    if (typeof b.vocabAutoSave !== "boolean") return fail("Giá trị không hợp lệ");
+    setVocabAutoSave(user.id, b.vocabAutoSave);
+  }
   if (b.lang !== undefined) {
     const lang = appLang(b.lang);
     if (!lang) return fail("Ngôn ngữ không hợp lệ");

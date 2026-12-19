@@ -1,5 +1,6 @@
 import "server-only";
 import { envAdminEmail, getCurrentUser, type User } from "./auth";
+import { getVocabAutoSave } from "./db";
 
 /** Tiện ích cho API JSON của app di động (/api/v1/…). Lỗi luôn có dạng { error: "…" }. */
 
@@ -64,6 +65,7 @@ export const publicUser = (u: User) => ({
   createdAt: u.createdAt,
   // Ảnh đại diện (cần đăng nhập để xem); ?v= đổi khi đổi ảnh → app không dùng ảnh cũ trong cache
   avatarUrl: u.avatarAt ? `/api/v1/avatar/${u.id}?v=${u.avatarAt}` : null,
+  vocabAutoSave: getVocabAutoSave(u.id), // cài đặt cá nhân: tự lưu từ vừa tra trong bài học vào sổ từ vựng
 });
 
 /** Ngôn ngữ giao diện app hỗ trợ */

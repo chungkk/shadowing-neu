@@ -547,7 +547,7 @@ export default function VocabList({
           <BookOpen className="size-8" />
         </span>
         <p className="font-display text-lg font-bold text-foreground">Chưa có từ nào</p>
-        <p className="max-w-sm">Khi học bài video, bấm vào bất kỳ từ nào để tra nghĩa — hệ thống sẽ tự động lưu vào đây để bạn ôn tập theo lịch SRS.</p>
+        <p className="max-w-sm">Khi học bài video, bấm vào một từ để tra nghĩa rồi bấm “Lưu vào sổ từ vựng” — từ sẽ nằm ở đây để bạn ôn theo lịch SRS. Muốn từ đã tra tự vào sổ, bật “Tự lưu từ đã tra” trong Hồ sơ &amp; cài đặt.</p>
         <Button variant="primary" size="lg" className="mt-1 max-sm:w-full" onClick={() => setAdding(true)}>
           <Plus className="size-4" /> Thêm từ
         </Button>

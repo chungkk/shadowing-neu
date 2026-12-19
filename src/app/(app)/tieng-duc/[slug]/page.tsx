@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { ArrowRight, BookOpen, ChevronDown, FileText, MessageSquareQuote } from "lucide-react";
 import ShadowPlayer from "@/components/ShadowPlayer";
 import LevelBadge from "@/components/LevelBadge";
-import { getLessonBySlug, type Lesson } from "@/lib/db";
+import { getLessonBySlug, getVocabAutoSave, type Lesson } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { canViewLesson } from "@/lib/access";
 import { hasWords } from "@/lib/dictation";
@@ -348,6 +348,7 @@ async function LessonView({ params, searchParams }: PageProps<"/tieng-duc/[slug]
         }
         segments={lesson.segments}
         loggedIn={!!user}
+        vocabAutoSave={!!user && getVocabAutoSave(user.id)}
         // Khoá tiến độ / nguồn từ vựng vẫn theo id (dữ liệu cũ + app dùng) — không đổi theo slug
         sourceUrl={`/lesson/${lesson.id}`}
         allowDictation={lesson.dictation}

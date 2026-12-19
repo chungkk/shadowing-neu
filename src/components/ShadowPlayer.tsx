@@ -267,6 +267,7 @@ export default function ShadowPlayer({
   segments: rawSegments,
   backHref: defaultBack = "/tieng-duc", // danh sách bài học (trang chủ "/" chỉ là trang giới thiệu)
   loggedIn = false,
+  vocabAutoSave = false,
   sourceUrl = null,
   allowDictation = false,
   earnPoints = true,
@@ -286,6 +287,7 @@ export default function ShadowPlayer({
   title: string;
   level?: string;
   loggedIn?: boolean; // đã đăng nhập → tra từ, cụm từ, lưu từ / đánh dấu câu, đồng bộ tiến độ
+  vocabAutoSave?: boolean; // cài đặt cá nhân: bấm tra từ là tự lưu vào sổ từ vựng
   sourceUrl?: string | null; // trang hiện tại (/lesson/1), lưu kèm từ vựng để mở lại
   allowDictation?: boolean; // bài admin bật Chính tả; video tự dán chỉ Shadowing
   earnPoints?: boolean; // false: bài riêng — chép chính tả không được / không mất Exp
@@ -2583,6 +2585,7 @@ export default function ShadowPlayer({
         lessonId={lessonId}
         loggedIn={loggedIn}
         saved={!!picked && saved.has(picked.word.toLowerCase())}
+        autoSave={vocabAutoSave}
         onSave={(meaning, opts) => (picked ? saveWord(picked.word, picked.context, meaning, opts) : Promise.resolve())}
         onRemove={() => (picked ? unsave(picked.word) : Promise.resolve())}
         onClose={closePicked}

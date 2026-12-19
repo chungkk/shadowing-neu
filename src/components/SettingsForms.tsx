@@ -2,6 +2,7 @@
 
 import { Children, startTransition, useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import {
+  BookmarkPlus,
   Camera,
   Car,
   ChevronRight,
@@ -11,6 +12,7 @@ import {
   Download,
   KeyRound,
   Landmark,
+  Languages,
   LogOut,
   Mail,
   ShieldAlert,
@@ -392,6 +394,7 @@ function ExportRow() {
 
 const SECTIONS = [
   { id: "ho-so", label: "Hồ sơ & tiến độ", icon: UserRound },
+  { id: "tieng-duc", label: "Tiếng Đức", icon: Languages },
   { id: "lai-xe", label: "Lái xe", icon: Car },
   { id: "lid", label: "Leben in DE", icon: Landmark },
   { id: "tai-khoan", label: "Tài khoản", icon: KeyRound },
@@ -442,9 +445,42 @@ function SectionNav({ ids }: { ids: string[] }) {
   );
 }
 
+/** Tự lưu từ vừa tra trong bài học vào sổ từ vựng — theo tài khoản (web + app), đổi là lưu ngay */
+function VocabAutoSaveRow({ initial }: { initial: boolean }) {
+  const [on, setOn] = useState(initial);
+  const [error, setError] = useState("");
+  const change = (next: boolean) => {
+    setOn(next);
+    setError("");
+    clientApi("/me", { method: "PATCH", body: { vocabAutoSave: next } }).catch((e: Error) => {
+      setOn(!next);
+      setError(e.message);
+    });
+  };
+  return (
+    <Row
+      icon={BookmarkPlus}
+      title="Tự lưu từ đã tra"
+      desc="Bấm vào một từ trong bài học để xem nghĩa là từ đó tự vào sổ từ vựng và lịch ôn. Áp dụng cho web và app."
+      action={
+        <label className="check min-h-11 cursor-pointer text-sm font-bold">
+          <input type="checkbox" checked={on} onChange={(e) => change(e.target.checked)} className="size-5" />
+          {on ? "Bật" : "Tắt"}
+        </label>
+      }
+    >
+      {error && (
+        <p role="alert" className="alert alert-err">
+          {error}
+        </p>
+      )}
+    </Row>
+  );
+}
+
 /**
- * Trang cài đặt: menu mục (trái) + 5 nhóm:
- * Hồ sơ & tiến độ (1 thẻ: ảnh, tên, vai trò + `progress`) · Lái xe (`driving`) · LiD (`lid`)
+ * Trang cài đặt: menu mục (trái) + các nhóm:
+ * Hồ sơ & tiến độ (1 thẻ: ảnh, tên, vai trò + `progress`) · Tiếng Đức (tự lưu từ) · Lái xe (`driving`) · LiD (`lid`)
  * · Tài khoản (tên, email, mật khẩu, đăng xuất) · Dữ liệu (bản sao, xoá tài khoản)
  */
 export default function SettingsForms({
@@ -454,7 +490,16 @@ export default function SettingsForms({
   driving,
   lid,
 }: {
-  user: { id: number; name: string; email: string; admin: boolean; createdAt: string; avatarAt: number | null; hasPassword: boolean };
+  user: {
+    id: number;
+    name: string;
+    email: string;
+    admin: boolean;
+    createdAt: string;
+    avatarAt: number | null;
+    hasPassword: boolean;
+    vocabAutoSave: boolean;
+  };
   fixedAdmin: boolean; // admin chính: email + mật khẩu lấy từ biến môi trường
   progress?: ReactNode; // khối Tiến độ & thành tích — nửa dưới thẻ Hồ sơ
   driving?: ReactNode; // các hàng cài đặt phần Lái xe (hạng bằng, đánh dấu, rung, tiến độ)
@@ -556,6 +601,10 @@ export default function SettingsForms({
           </div>
           {progress}
         </section>
+
+        <Group id="tieng-duc" title="Tiếng Đức" desc="Cách học bài video và sổ từ vựng.">
+          <VocabAutoSaveRow initial={user.vocabAutoSave} />
+        </Group>
 
         {driving && (
           <Group id="lai-xe" title="Lý thuyết lái xe" desc="Hạng bằng áp dụng cho web và app." link={{ href: "/lai-xe/cai-dat", label: "Trang cài đặt Lái xe" }}>

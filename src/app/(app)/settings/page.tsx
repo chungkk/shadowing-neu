@@ -10,6 +10,7 @@ import { DrivingSettings, QuizPrefRows } from "@/components/laixe/Settings";
 import { LidStateRow } from "@/components/lid/StatePicker";
 import { classGroups, prefs } from "@/lib/laixe";
 import { STATES, prefs as lidPrefs } from "@/lib/lid";
+import { getVocabAutoSave } from "@/lib/db";
 
 export const metadata: Metadata = {
   title: "Hồ sơ & cài đặt",
@@ -31,6 +32,7 @@ async function Settings() {
         createdAt: user.createdAt,
         avatarAt: user.avatarAt,
         hasPassword: user.hasPassword,
+        vocabAutoSave: getVocabAutoSave(user.id),
       }}
       fixedAdmin={user.email === envAdminEmail()}
       progress={<AccountStats stats={stats} />}

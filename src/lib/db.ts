@@ -2758,6 +2758,19 @@ export function setDailyGoal(userId: number, goal: number) {
     .run(userId, String(goal), Date.now());
 }
 
+/** Tự lưu từ vừa tra (bấm vào từ trong bài học) vào sổ từ vựng — cài đặt cá nhân, mặc định tắt; lưu trong quiz_prefs, module "vocab" */
+export function getVocabAutoSave(userId: number): boolean {
+  const r = conn().prepare("SELECT value FROM quiz_prefs WHERE user_id = ? AND module = 'vocab' AND key = 'auto_save'").get(userId) as { value: string } | undefined;
+  return r?.value === "1";
+}
+export function setVocabAutoSave(userId: number, on: boolean) {
+  conn()
+    .prepare(
+      "INSERT INTO quiz_prefs (user_id, module, key, value, at) VALUES (?, 'vocab', 'auto_save', ?, ?) ON CONFLICT (user_id, module, key) DO UPDATE SET value = excluded.value, at = excluded.at",
+    )
+    .run(userId, on ? "1" : "0", Date.now());
+}
+
 /** Câu đã đánh dấu (mới nhất trước) */
 export function quizBookmarks(userId: number, module: QuizModule): string[] {
   const rows = conn().prepare("SELECT qid FROM quiz_bookmarks WHERE user_id = ? AND module = ? ORDER BY at DESC").all(userId, module) as { qid: string }[];

@@ -3,7 +3,7 @@ import { router, useFocusEffect, type Href } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Image } from "expo-image";
 import Constants from "expo-constants";
-import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, View } from "react-native";
+import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, Switch, View } from "react-native";
 import { DISPLAY, Text } from "@/components/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { styles } from "@/components/ui";
@@ -19,6 +19,7 @@ import { LANGS, useI18n } from "@/lib/i18n";
 import { FORM_MAX, useLayout } from "@/lib/layout";
 import { germanVoices } from "@/lib/speak";
 import { loadDailyPrefs } from "@/lib/reminders";
+import { showError } from "@/lib/dialogs";
 
 /** Chọn 1 trong vài giá trị: action sheet gốc của iOS / hộp thoại trên Android */
 function pick<T extends string>(title: string, options: readonly (readonly [T, string])[], cancel: string, onPick: (v: T) => void) {
@@ -91,10 +92,10 @@ function SignInCard() {
   );
 }
 
-/** Thiết lập: Lái xe & LiD · Nhắc học (cần tài khoản) · Giao diện · Ngôn ngữ — mỗi dòng chỉ hiện giá trị, chạm để đổi */
+/** Thiết lập: Lái xe & LiD · Tự lưu từ đã tra & Nhắc học (cần tài khoản) · Giao diện · Ngôn ngữ — mỗi dòng chỉ hiện giá trị, chạm để đổi */
 function PrefsSection({ user }: { user: User | null }) {
   const { lang, t } = useI18n();
-  const { changeLang } = useAuth();
+  const { changeLang, setVocabAutoSave } = useAuth();
   const scheme = useScheme();
   const themePref = useThemePref();
   const switchTheme = useSwitchTheme();
@@ -117,6 +118,22 @@ function PrefsSection({ user }: { user: User | null }) {
   return (
     <Section footer={noVoice ? t("voice.none") : undefined}>
       <Row first icon="car" title={t("acc.learnPrefs")} onPress={() => router.push("/quiz/settings")} />
+      {user && (
+        <Row
+          icon="bookmark"
+          title={t("word.autoSave")}
+          subtitle={t("word.autoSaveSub")}
+          chevron={false}
+          trailing={
+            <Switch
+              value={!!user.vocabAutoSave}
+              onValueChange={(on) => setVocabAutoSave(on).catch((e) => showError(e, t("player.saveFailed")))}
+              accessibilityLabel={t("word.autoSave")}
+              style={{ alignSelf: "center" }}
+            />
+          }
+        />
+      )}
       {user && <Row icon="bell" title={t("remind.section")} value={remind ?? undefined} onPress={() => router.push("/reminders" as Href)} />}
       <Row
         icon={scheme === "dark" ? "moon" : "sun.max"}

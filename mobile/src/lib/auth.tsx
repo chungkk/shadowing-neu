@@ -73,6 +73,8 @@ type Auth = {
   setToken: (t: string) => Promise<void>;
   /** Đổi ngôn ngữ giao diện (đang đăng nhập → lưu vào tài khoản) */
   changeLang: (l: Lang) => void;
+  /** Bật / tắt "Tự lưu từ đã tra" (lưu vào tài khoản, dùng chung với web) — lỗi thì ném ra để màn hình báo */
+  setVocabAutoSave: (on: boolean) => Promise<void>;
 };
 
 const AuthContext = createContext<Auth | null>(null);
@@ -244,6 +246,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             },
             () => {},
           );
+        }
+      },
+      setVocabAutoSave: async (on) => {
+        if (!user) return;
+        const seq = authSeqRef.current;
+        remember({ ...user, vocabAutoSave: on }); // đổi ngay trên màn hình
+        try {
+          const r = await api<{ user: User }>("/me", { method: "PATCH", body: { vocabAutoSave: on } });
+          if (authSeqRef.current === seq) remember(r.user);
+        } catch (e) {
+          if (authSeqRef.current === seq) remember({ ...user, vocabAutoSave: !on });
+          throw e;
         }
       },
     }),

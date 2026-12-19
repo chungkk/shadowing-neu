@@ -17,6 +17,7 @@ export type User = {
   hasPassword?: boolean; // false = tài khoản Google / Apple chưa đặt mật khẩu (server cũ không gửi → coi như có)
   fixedAdmin?: boolean; // admin chính: không đổi email / mật khẩu, không xoá được tài khoản
   avatarUrl?: string | null; // "/api/v1/avatar/<id>?v=…" — xem cần token (dùng avatarSource)
+  vocabAutoSave?: boolean; // cài đặt cá nhân: chạm tra từ trong bài học là tự lưu vào sổ (server cũ không gửi → tắt)
   createdAt: string;
 };
 

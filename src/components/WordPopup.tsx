@@ -138,6 +138,7 @@ export default function WordPopup({
   lessonId,
   loggedIn,
   saved,
+  autoSave = false,
   onSave,
   onRemove,
   onClose,
@@ -150,6 +151,7 @@ export default function WordPopup({
   lessonId?: number; // bài đang mở → tab Bài học không gợi ý lại chính nó
   loggedIn: boolean;
   saved: boolean;
+  autoSave?: boolean; // cài đặt cá nhân "Tự lưu từ đã tra": có nghĩa là lưu luôn vào sổ từ + lịch ôn
   onSave: (meaning: string, opts?: { silent?: boolean }) => Promise<void>;
   onRemove: () => Promise<void>;
   onClose: () => void;
@@ -159,7 +161,14 @@ export default function WordPopup({
   const [saving, setSaving] = useState(false);
   const [tabState, setTabState] = useState<{ key: string; tab: TabKey }>({ key: "", tab: "explain" });
   const [speaking, setSpeaking] = useState<string | null>(null);
+  const [autoSavedKey, setAutoSavedKey] = useState<string | null>(null);
+  const autoSavedRef = useRef<string | null>(null);
+  const dismissedRef = useRef<string | null>(null); // bấm "Bỏ lưu" → không tự lưu lại từ này trong lần mở này
   const scrollRef = useRef<HTMLDivElement>(null);
+  const onSaveRef = useRef(onSave);
+  useEffect(() => {
+    onSaveRef.current = onSave;
+  }, [onSave]);
 
   const key = `${LANG}|${word}|${context}`;
   const tab: TabKey = tabState.key === key ? tabState.tab : "explain";
@@ -172,6 +181,23 @@ export default function WordPopup({
   const lessonQuery = enabled && (detail.data || detail.error) ? word : "";
   const inLessons = useLessonSearch(lessonQuery, { lemma: detail.data?.lemma, not: lessonId, attempt });
   const resolvedMeaning = initialMeaning || meaning.data?.meaning;
+
+  // Tự lưu từ vừa tra (đã lưu rồi mà mở ở câu khác → lặng lẽ thêm câu ví dụ)
+  useEffect(() => {
+    if (!enabled || !autoSave || !resolvedMeaning) return;
+    if (autoSavedRef.current === key || dismissedRef.current === key) return;
+    autoSavedRef.current = key;
+    const wasNew = !saved;
+    onSaveRef.current(resolvedMeaning, { silent: true }).then(
+      () => {
+        if (wasNew) setAutoSavedKey(key);
+      },
+      () => {
+        // Lỗi mạng… → lần chạy sau thử lại thay vì im lặng bỏ qua
+        if (autoSavedRef.current === key) autoSavedRef.current = null;
+      },
+    );
+  }, [enabled, autoSave, resolvedMeaning, key, saved]);
 
   // Cuộn về đầu khi mở từ mới hoặc chuyển tab
   useEffect(() => {
@@ -229,8 +255,11 @@ export default function WordPopup({
     setSaving(true);
     try {
       if (saved) {
+        dismissedRef.current = key;
+        setAutoSavedKey(null);
         await onRemove();
       } else {
+        dismissedRef.current = null;
         await onSave(resolvedMeaning ?? "");
       }
     } finally {
@@ -272,7 +301,7 @@ export default function WordPopup({
             </div>
             {saved && (
               <span className="badge badge-ok shrink-0">
-                <Bookmark className="size-3 fill-current" /> Đã lưu
+                <Bookmark className="size-3 fill-current" /> {autoSavedKey === key ? "Đã tự lưu" : "Đã lưu"}
               </span>
             )}
             <IconButton
