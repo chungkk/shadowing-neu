@@ -1038,7 +1038,7 @@ export default function ReviewScreen() {
         {!user ? (
           <View style={{ backgroundColor: C.card, borderRadius: 20, ...STICKER, padding: 18, gap: 12 }}>
             <Text style={styles.muted}>{t("vocab.loginHint")}</Text>
-            <Button title={t("login")} variant="primary" onPress={() => router.push("/settings")} />
+            <Button title={t("login")} variant="primary" onPress={() => router.push("/login")} />
           </View>
         ) : (
           <>

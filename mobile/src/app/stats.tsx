@@ -300,7 +300,7 @@ export default function StatsScreen() {
         {!user ? (
           <View style={{ backgroundColor: C.card, borderRadius: R.lg, ...STICKER, padding: 18, gap: 12 }}>
             <Text style={{ color: C.text, fontSize: 15, fontWeight: "700", lineHeight: 21 }}>{t("stats.guestTitle")}</Text>
-            <Button title={t("login")} variant="primary" onPress={() => router.push("/settings")} />
+            <Button title={t("login")} variant="primary" onPress={() => router.push("/login")} />
           </View>
         ) : (
           !s &&

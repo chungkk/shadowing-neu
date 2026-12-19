@@ -33,7 +33,7 @@ function NotebookBanner({ notebook, loggedIn, error }: { notebook: Notebook | nu
   const due = notebook?.due ?? 0;
   return (
     <Pressable
-      onPress={() => router.push(loggedIn ? "/notebook" : "/settings")}
+      onPress={() => router.push(loggedIn ? "/notebook" : "/login")}
       accessibilityRole="button"
       style={({ pressed }) => ({
         flexDirection: "row",

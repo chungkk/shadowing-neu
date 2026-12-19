@@ -716,7 +716,7 @@ export default function NotebookScreen() {
           <Text style={styles.h1}>{t("vocab.title")}</Text>
           <Card>
             <Text style={styles.muted}>{t("vocab.loginHint")}</Text>
-            <Button title={t("login")} variant="primary" onPress={() => router.push("/settings")} />
+            <Button title={t("login")} variant="primary" onPress={() => router.push("/login")} />
           </Card>
         </ScrollView>
       </SafeAreaView>

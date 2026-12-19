@@ -481,7 +481,7 @@ export default function DeckScreen() {
             {deck && !topics && (
               <>
                 {!user ? (
-                  <Button title={t("decks.loginToAdd")} variant="primary" onPress={() => router.push("/settings")} />
+                  <Button title={t("decks.loginToAdd")} variant="primary" onPress={() => router.push("/login")} />
                 ) : left > 0 ? (
                   <Button
                     title={t("decks.addAll", { n: left })}

@@ -74,7 +74,7 @@ function LockedView({ lesson, lock, onUnlocked }: Locked & { onUnlocked: () => P
       {!lock.loggedIn ? (
         <>
           <Text style={{ color: C.muted, fontSize: 15, lineHeight: 21 }}>{t("lock.guest", { n: FREE_PICKS })}</Text>
-          <Button title={t("loginOrRegister")} variant="primary" onPress={() => router.push("/settings")} />
+          <Button title={t("loginOrRegister")} variant="primary" onPress={() => router.push("/login")} />
         </>
       ) : lock.picksLeft > 0 ? (
         <>

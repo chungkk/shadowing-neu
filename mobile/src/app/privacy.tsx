@@ -46,7 +46,7 @@ function Hero() {
 }
 
 /**
- * Quyền riêng tư: cam kết dữ liệu · quyền micro (xem / cấp / mở Cài đặt máy) · tải bản sao dữ liệu (gửi về email) · chính sách.
+ * Quyền riêng tư & pháp lý: cam kết dữ liệu · quyền micro (xem / cấp / mở Cài đặt máy) · tải bản sao dữ liệu (gửi về email) · Chính sách · Điều khoản · Impressum · Giới thiệu.
  * Trạng thái quyền tải lại khi quay về app (người dùng vừa đổi trong Cài đặt của máy).
  */
 export default function PrivacyScreen() {
@@ -103,7 +103,7 @@ export default function PrivacyScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: t("set.privacy") }} />
+      <Stack.Screen options={{ title: t("set.sectionLegal") }} />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ width: "100%", maxWidth: FORM_MAX, alignSelf: "center", padding: 16, gap: 24, paddingBottom: 48 }}
@@ -136,8 +136,8 @@ export default function PrivacyScreen() {
           </Section>
         )}
 
-        <Section title={t("priv.sectionData")} footer={user ? t("priv.dataNote") : t("priv.guestNote")}>
-          {user && (
+        {user && (
+          <Section title={t("priv.sectionData")} footer={t("priv.dataNote")}>
             <Row
               first
               icon="arrow.down.doc"
@@ -148,8 +148,14 @@ export default function PrivacyScreen() {
               disabled={exporting}
               onPress={exportData}
             />
-          )}
-          <Row first={!user} icon="lock.shield" title={t("set.privacyPolicy")} external onPress={() => openLegal("privacy")} />
+          </Section>
+        )}
+
+        <Section title={t("set.sectionLegalDocs")} footer={user ? undefined : t("priv.guestNote")}>
+          <Row first icon="lock.shield" title={t("set.privacyPolicy")} external onPress={() => openLegal("privacy")} />
+          <Row icon="doc.text" title={t("set.terms")} external onPress={() => openLegal("terms")} />
+          <Row icon="building.2" title={t("legal.impressum")} external onPress={() => openLegal("impressum")} />
+          <Row icon="info.circle" title={t("legal.about")} external onPress={() => openLegal("about")} />
         </Section>
       </ScrollView>
     </View>

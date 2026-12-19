@@ -93,6 +93,8 @@ function AppStack() {
         <Stack.Screen name="grammar/[slug]" options={{ title: "" }} />
         <Stack.Screen name="grammar/quiz/[slug]" options={{ title: "" }} />
         <Stack.Screen name="feedback" options={{ title: "", presentation: "modal" }} />
+        <Stack.Screen name="login" options={{ title: "", presentation: "modal" }} />
+        <Stack.Screen name="reminders" options={{ title: "" }} />
       </Stack>
     </ThemeProvider>
   );

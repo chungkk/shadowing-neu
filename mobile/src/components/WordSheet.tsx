@@ -310,7 +310,7 @@ export function WordSheet({
               title={t("word.loginTitle")}
               body={t("word.loginBody")}
               action={t("loginOrRegister")}
-              onPress={() => close(() => router.push("/settings"))}
+              onPress={() => close(() => router.push("/login"))}
             />
           ) : (
             <>

@@ -403,7 +403,7 @@ export function StudySession({
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 10, marginTop: 6 }}>
           {!loggedIn && (
-            <Button title={t("login")} variant="primary" onPress={() => router.push("/settings")} />
+            <Button title={t("login")} variant="primary" onPress={() => router.push("/login")} />
           )}
           <Button
             title={t("study.practice")}
