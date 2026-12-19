@@ -1741,6 +1741,19 @@ export default function ShadowPlayer({
           <Button size="lg" className="flex-1" title={dictation ? "Nghe lại câu (Shift+Space)" : "Nghe lại câu"} onClick={() => go(idx)}>
             <RotateCcw className="size-5" /> Nghe lại
           </Button>
+          {/* Chính tả: nút chuyển câu nằm ở đây (khung chép không còn hàng nút sau khi xong câu) — sáng lên khi câu đã chép xong */}
+          {dictation && (
+            <Button
+              size="lg"
+              variant={dictDone[idx] ? "primary" : undefined}
+              className="flex-1"
+              title="Câu tiếp theo (Enter khi đã chép xong)"
+              disabled={dictNextIdx === undefined}
+              onClick={() => dictNextIdx !== undefined && go(dictNextIdx)}
+            >
+              Câu tiếp <ChevronRight className="size-5" />
+            </Button>
+          )}
           {/* ⚙ — điện thoại để cạnh nút Nghe lại; màn ≥ md nằm ở header cột Video */}
           {!dictation && (
             <Button

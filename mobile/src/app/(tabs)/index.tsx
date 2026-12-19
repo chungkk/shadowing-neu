@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
-import { SymbolView, type SFSymbol } from "expo-symbols";
+import { SymbolView } from "expo-symbols";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   FlatList,
@@ -11,21 +11,17 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
-  DICTATION_MAX_CONCURRENT,
   FREE_PICKS,
   calcDictationPercent,
-  hasStartedDictation,
   isDictationUnlocked,
-  remainingToUnlock,
   type DictationBlocker,
   type GuestDictSession,
 } from "@shared/lesson-lock";
-import { GRAMMAR_ROADMAP, ROADMAP_ORDER, nextInRoadmap } from "@content/grammar/roadmap";
 import { BrandBar } from "@/components/Brand";
 import { DownloadButton } from "@/components/DownloadButton";
 import { Mascot } from "@/components/Mascot";
 import { DISPLAY, Text } from "@/components/Text";
-import { Button, IconBubble, LevelBadge, PageHeader, SectionTitle, styles } from "@/components/ui";
+import { Button, LevelBadge, PageHeader, styles } from "@/components/ui";
 import {
   api,
   getLessonsVersion,
@@ -42,7 +38,6 @@ import { useI18n, type TFn } from "@/lib/i18n";
 import { useLayout } from "@/lib/layout";
 import { useOfflineLessons } from "@/lib/offline";
 import { usePoints } from "@/lib/points";
-import { useGrammar } from "@/lib/useGrammar";
 import { flushStudy, localSummaries } from "@/lib/study-sync";
 import {
   computeBlockersFromProgress,
@@ -53,11 +48,9 @@ import {
   useLocalProgress,
   useMobileGuestDictMap,
 } from "@/lib/progress";
-import { C, LEVELS, STICKER, alpha, R } from "@/lib/theme";
+import { C, LEVELS, STICKER, alpha } from "@/lib/theme";
 
 const STALE_MS = 5 * 60_000;
-const CONTINUE_SHOWN = 2;
-const CONTINUE_MAX = 20;
 const SHELF_MAX = 10;
 const EMPTY_BLOCKERS: DictationBlocker[] = [];
 type BlockerSlot = { blocker: DictationBlocker; slot: number };
@@ -112,71 +105,6 @@ function ProgressText({ p, dt }: { p?: ProgressSummary; dt?: number }) {
     );
   }
   return <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "700" }}>{n}%</Text>;
-}
-
-function ContinueRow({
-  p,
-  title,
-  dictation,
-  dictTotal,
-  videoId,
-  coverUrl,
-  unlockLeft,
-  onPress,
-  last,
-}: {
-  p: ProgressSummary;
-  title: string;
-  dictation: boolean;
-  dictTotal?: number;
-  videoId: string;
-  coverUrl?: string | null;
-  /** Hết suất Chính tả: còn bao nhiêu câu ở bài này thì được mở bài mới */
-  unlockLeft?: number;
-  onPress: () => void;
-  last: boolean;
-}) {
-  const { t } = useI18n();
-  const isDict = dictation; // "Tiếp tục học" chỉ còn bài Chính tả đang chép dở
-  const effectiveDictTotal = dictTotal ?? p.total;
-  const n = isDict ? calcDictationPercent(Math.min(effectiveDictTotal, p.dictCount), effectiveDictTotal) : percent(p, dictation ? dictTotal : undefined);
-  const at = isDict
-    ? t("lessons.progressDict", { d: Math.min(effectiveDictTotal, p.dictCount), n: effectiveDictTotal })
-    : t("lessons.progressAt", { i: p.idx + 1, n: p.total });
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={[title, at, n ? `${n}%` : ""].filter(Boolean).join(", ")}
-      style={({ pressed }) => ({
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 12,
-        padding: 12,
-        backgroundColor: pressed ? C.card2 : "transparent",
-        borderBottomWidth: last ? 0 : 1,
-        borderBottomColor: C.line,
-      })}
-    >
-      <View style={{ borderRadius: 8, overflow: "hidden" }}>
-        <Image source={thumb(videoId, "mq", coverUrl)} alt="" style={{ width: 96, aspectRatio: 16 / 9, backgroundColor: C.card2 }} contentFit="cover" transition={150} />
-        <ProgressBar p={p} dt={dictation ? dictTotal : undefined} />
-      </View>
-      <View style={{ flex: 1, gap: 4 }}>
-        <Text style={{ color: C.text, fontWeight: "600", fontSize: 15, lineHeight: 20 }} numberOfLines={2}>
-          {title}
-        </Text>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-          <Text style={{ color: C.muted, fontSize: 13 }}>{at}</Text>
-          {!!n && <Text style={{ color: C.accentText, fontSize: 13, fontWeight: "700" }}>{n}%</Text>}
-        </View>
-        {unlockLeft !== undefined && (
-          <Text style={{ color: C.muted, fontSize: 12 }}>{t("dict.continueSlotHint", { n: unlockLeft })}</Text>
-        )}
-      </View>
-      <SymbolView name="chevron.right" size={13} tintColor={C.muted} weight="semibold" />
-    </Pressable>
-  );
 }
 
 const isNew = (l: LessonSummary) => {
@@ -546,43 +474,6 @@ type Item = {
   row?: LessonSummary[];
 };
 
-/** Hai lối vào ngang hàng với bài nghe: Ngữ pháp · Từ vựng */
-function Shortcuts() {
-  const { t } = useI18n();
-  const { done } = useGrammar();
-  // Trình độ đang học dở theo lộ trình; xong hết thì đếm cả lộ trình
-  const next = nextInRoadmap(done);
-  const step = GRAMMAR_ROADMAP.find((s) => next && s.slugs.includes(next));
-  const slugs = step?.slugs ?? ROADMAP_ORDER;
-  const count = `${slugs.filter((s) => done.has(s)).length}/${slugs.length}`;
-  return (
-    <View style={{ flexDirection: "row", gap: 12 }}>
-      <Shortcut icon="text.book.closed.fill" title={t("lessons.grammar")} sub={step ? `${step.level} · ${count}` : count} onPress={() => router.push("/grammar")} />
-      <Shortcut icon="character.book.closed.fill" title={t("tabs.vocab")} sub={t("lessons.vocabSub")} onPress={() => router.push("/vocab")} />
-    </View>
-  );
-}
-
-function Shortcut({ icon, title, sub, onPress }: { icon: SFSymbol; title: string; sub: string; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={() => {
-        haptic.tap();
-        onPress();
-      }}
-      accessibilityRole="button"
-      accessibilityLabel={`${title}, ${sub}`}
-      style={({ pressed }) => ({ flex: 1, gap: 12, padding: 14, borderRadius: R.lg, ...STICKER, backgroundColor: pressed ? C.card2 : C.card, transform: [{ scale: pressed ? 0.98 : 1 }] })}
-    >
-      <IconBubble name={icon} size={36} />
-      <View style={{ gap: 2 }}>
-        <Text style={{ color: C.text, fontSize: 16, fontWeight: "700" }}>{title}</Text>
-        <Text style={{ color: C.muted, fontSize: 13, fontVariant: ["tabular-nums"] }}>{sub}</Text>
-      </View>
-    </Pressable>
-  );
-}
-
 export default function LessonsScreen() {
   const { width, tablet } = useLayout();
   const { t } = useI18n();
@@ -609,7 +500,6 @@ export default function LessonsScreen() {
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const listRef = useRef<FlatList<Item>>(null);
-  const [showAll, setShowAll] = useState(false);
   const loaded = useRef<{ user: number | null; version: number; at: number } | null>(null);
   const loadSeq = useRef(0);
 
@@ -669,32 +559,6 @@ export default function LessonsScreen() {
     () => new Map([...(me === null || server.user === me ? [] : localSummaries(me)), ...progress].map((p) => [p.source, p])),
     [me, server, progress],
   );
-  const lessonById = useMemo(
-    () => new Map([...(lessons ?? []), ...myOwnLessons].map((l) => [String(l.id), l])),
-    [lessons, myOwnLessons],
-  );
-
-  const continuing = useMemo(
-    () =>
-      progress
-        .filter((p) => !p.source.startsWith("/watch/"))
-        .map((p) => {
-          const [, kind, id] = p.source.split("/");
-          const lesson = kind === "lesson" ? lessonById.get(id) : undefined;
-          return { p, id, lesson, videoId: lesson?.videoId };
-        })
-        // Chỉ tính Chính tả (quy trình: Chính tả trước, Shadowing sau): bài bật Chính tả, đã chép ≥ 1 câu / có bản nháp, chưa chép hết
-        .filter(({ p, lesson }) => {
-          if (!lesson?.dictation) return false;
-          const total = lesson.dictSentenceCount ?? lesson.sentenceCount ?? p.total;
-          return total > 0 && hasStartedDictation(p.dictCount, p.dictDraftCount ?? 0) && p.dictCount < total;
-        })
-        .filter((x): x is typeof x & { videoId: string } => !!x.videoId && (!level || x.lesson?.level === level))
-        .sort((a, b) => (b.p.dictAt || b.p.updatedAt) - (a.p.dictAt || a.p.updatedAt))
-        .slice(0, CONTINUE_MAX),
-    [progress, lessonById, level],
-  );
-
   useFocusEffect(
     useCallback(() => {
       const l = loaded.current;
@@ -802,44 +666,6 @@ export default function LessonsScreen() {
           <Pressable onPress={load} hitSlop={8} accessibilityRole="button">
             <Text style={{ color: C.accentText, fontSize: 14, fontWeight: "700" }}>{t("retry")}</Text>
           </Pressable>
-        </View>
-      )}
-
-      <Shortcuts />
-
-      {/* Tiếp tục học */}
-      {continuing.length > 0 && (
-        <View style={{ gap: 10 }}>
-          <SectionTitle>{t("lessons.continueHeading")}</SectionTitle>
-          <View style={{ backgroundColor: C.card, borderRadius: 20, ...STICKER, overflow: "hidden" }}>
-            {(showAll ? continuing : continuing.slice(0, CONTINUE_SHOWN)).map(({ p, id, lesson, videoId }, i, arr) => (
-              <ContinueRow
-                key={p.source}
-                p={p}
-                title={lesson?.title ?? p.title}
-                dictation={!!lesson?.dictation}
-                dictTotal={lesson?.dictSentenceCount ?? lesson?.sentenceCount ?? p.total}
-                videoId={videoId}
-                coverUrl={lesson?.coverUrl}
-                unlockLeft={lesson && blockerMap.size >= DICTATION_MAX_CONCURRENT && blockerMap.has(lesson.id) ? remainingToUnlock(blockerMap.get(lesson.id)!.blocker) : undefined}
-                last={i === arr.length - 1 && continuing.length <= CONTINUE_SHOWN}
-                onPress={() => router.push(`/lesson/${id}?mode=dictation`)}
-              />
-            ))}
-            {continuing.length > CONTINUE_SHOWN && (
-              <Pressable
-                onPress={() => setShowAll(!showAll)}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: showAll }}
-                style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 12, backgroundColor: pressed ? C.card2 : "transparent" })}
-              >
-                <Text style={{ color: C.accentText, fontSize: 14, fontWeight: "700" }}>
-                  {showAll ? t("lessons.showLess") : t("lessons.showAll", { n: continuing.length })}
-                </Text>
-                <SymbolView name={showAll ? "chevron.up" : "chevron.down"} size={12} tintColor={C.accentText} weight="semibold" />
-              </Pressable>
-            )}
-          </View>
         </View>
       )}
 

@@ -246,31 +246,12 @@ export default function DictationPanel({
     onHint?.(fresh.length);
   };
   const revealAll = () => reveal(result.words.map((_, k) => k));
-  /** Làm lại câu này từ đầu (kết quả mới ghi đè khi làm xong) */
-  const retry = () => {
-    const empty = refWords.map(() => "");
-    setSlots(empty);
-    setActive(nextOpenSlot(checkSlots(text, empty, new Set(), level).words, refWords.length - 1));
-    setRevealed(new Set());
-    setChecked(false);
-    setReported(false);
-    setScore(undefined);
-    setGained(0);
-    setLastGain(0);
-    setBrokeCombo(false);
-    setWon(false);
-    setStuck(-1);
-    onDraft(null);
-    focusInput();
-  };
-
   const left = result.words.filter(isOpenWord).length;
   const scored = result.total - left; // số từ đã xong (đúng + đã xem)
   const shownScore = score ?? { correct: result.correct, total: result.total };
-  // Xong câu: lời nhắn, màu thanh và nút chính theo tỷ lệ đúng — điểm thấp thì khuyên làm lại thay vì chúc mừng
+  // Xong câu: lời nhắn và màu thanh theo tỷ lệ đúng — điểm thấp thì khuyên nghe lại thay vì chúc mừng
   const ratio = shownScore.total ? shownScore.correct / shownScore.total : 1;
   const tier = dictationTier(shownScore.correct, shownScore.total);
-  const lowScore = result.done && tier === "low";
   const tail = `${shownScore.correct}/${shownScore.total} từ${revealedCount ? ` · xem ${revealedCount} từ` : ""}`;
   const say = result.done
     ? shownScore.total === 0
@@ -281,7 +262,7 @@ export default function DictationPanel({
           ? `Tốt lắm! Đúng ${tail}`
           : tier === "ok"
             ? `Khá rồi! Đúng ${tail}`
-            : `Câu khó — đúng ${tail}. Làm lại nhé?`
+            : `Câu khó — đúng ${tail}. Nghe lại thêm lần nữa nhé.`
     : checked
       ? `Đúng ${result.correct}/${result.total} từ, cố lên!`
       : scored
@@ -513,7 +494,7 @@ export default function DictationPanel({
           — cùng một hàng để "Kiểm tra" không bị đẩy xuống dưới màn hình */}
       {typing && <div className="h-20" aria-hidden />}
       <div
-        className={`flex gap-2 sm:gap-3 ${typing ? "dict-dock fixed inset-x-0 z-40 px-3 py-2.5" : ""}`}
+        className={`flex gap-2 sm:gap-3 ${result.done ? "pointer-fine:hidden" : ""} ${typing ? "dict-dock fixed inset-x-0 z-40 px-3 py-2.5" : ""}`}
         style={typing ? { bottom: kbInset } : undefined}
       >
         {/* Cảm ứng, đang gõ: Enter trên bàn phím đã là "Kiểm tra" → nút chính thành "Nghe lại" cho dễ bấm */}
@@ -543,16 +524,11 @@ export default function DictationPanel({
             <RotateCcw className="size-4" /> Nghe lại
           </Button>
         )}
-        {/* Điểm thấp (< 50%): "Làm lại" thành nút chính đứng trước, "Câu tiếp theo" lùi xuống nút phụ (Enter vẫn sang câu) */}
-        {lowScore && (
-          <Button variant="primary" size="lg" className="min-w-0 flex-[2]" onClick={retry}>
-            <RotateCcw className="size-4" /> Làm lại
-          </Button>
-        )}
+        {/* Xong câu: màn có chuột chuyển câu bằng nút "Câu tiếp" dưới video (hoặc Enter); cảm ứng (hàng dưới video ẩn) giữ nút ở đây */}
         <Button
-          variant={lowScore ? undefined : "primary"}
+          variant="primary"
           size="lg"
-          className={`${lowScore ? "min-w-0 flex-1" : "flex-[2]"} ${result.done ? "" : "pointer-coarse:hidden"}`}
+          className={`flex-[2] ${result.done ? "pointer-fine:hidden" : "pointer-coarse:hidden"}`}
           onMouseDown={keepFocus}
           onClick={submit}
           disabled={result.done && !hasNext}
@@ -565,13 +541,7 @@ export default function DictationPanel({
             "Kiểm tra"
           )}
         </Button>
-        {result.done ? (
-          !lowScore && result.total > 0 && (
-            <Button size="lg" className="min-w-0 flex-1" onClick={retry}>
-              <RotateCcw className="size-4" /> Làm lại
-            </Button>
-          )
-        ) : (
+        {!result.done && (
           <>
           {/* Cảm ứng: mắt trên từng ô quá nhỏ và sát ô gõ (dễ bấm nhầm mất Exp của từ) → nút riêng xem từ đang chọn */}
           <Button size="lg" className="min-w-0 flex-1 whitespace-nowrap max-sm:gap-1.5 max-sm:px-2.5 pointer-fine:hidden" onMouseDown={keepFocus} onClick={() => reveal([activeSlot])} title={`Xem từ đang chọn (${hintCost})`}>

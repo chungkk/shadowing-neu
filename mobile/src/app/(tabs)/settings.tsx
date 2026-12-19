@@ -20,6 +20,8 @@ import { FORM_MAX, useLayout } from "@/lib/layout";
 import { germanVoices } from "@/lib/speak";
 import { loadDailyPrefs } from "@/lib/reminders";
 import { showError } from "@/lib/dialogs";
+import { useGrammar } from "@/lib/useGrammar";
+import { GRAMMAR_ROADMAP, ROADMAP_ORDER, nextInRoadmap } from "@content/grammar/roadmap";
 
 /** Chọn 1 trong vài giá trị: action sheet gốc của iOS / hộp thoại trên Android */
 function pick<T extends string>(title: string, options: readonly (readonly [T, string])[], cancel: string, onPick: (v: T) => void) {
@@ -89,6 +91,22 @@ function SignInCard() {
       </View>
       <SymbolView name="chevron.right" size={13} tintColor={C.muted} weight="semibold" />
     </Pressable>
+  );
+}
+
+/** Học của tôi: Ngữ pháp (tiến độ trình độ đang học dở theo lộ trình) · Từ vựng (sổ từ, bộ từ) — chuyển từ trang Tiếng Đức sang đây */
+function LearnSection() {
+  const { t } = useI18n();
+  const { done } = useGrammar();
+  const next = nextInRoadmap(done);
+  const step = GRAMMAR_ROADMAP.find((s) => next && s.slugs.includes(next));
+  const slugs = step?.slugs ?? ROADMAP_ORDER;
+  const count = `${slugs.filter((s) => done.has(s)).length}/${slugs.length}`;
+  return (
+    <Section>
+      <Row first icon="text.book.closed" title={t("lessons.grammar")} value={step ? `${step.level} · ${count}` : count} onPress={() => router.push("/grammar")} />
+      <Row icon="character.book.closed" title={t("tabs.vocab")} value={t("lessons.vocabSub")} onPress={() => router.push("/vocab")} />
+    </Section>
   );
 }
 
@@ -185,6 +203,7 @@ export default function SettingsScreen() {
         {ready && (
           <>
             {user ? <ProfileCard key={user.id} user={user} /> : <SignInCard />}
+            <LearnSection />
             <PrefsSection user={user} />
             <HelpSection />
             {user?.role === "admin" && (
