@@ -158,6 +158,13 @@ export function recentCorpusItems(channelId: number, limit = 12): CorpusItem[] {
   ).map(toItem);
 }
 
+/** Kênh YouTube (link kênh) / podcast (RSS) của các bài công khai — để tự lưu kênh chưa có vào danh sách kênh */
+export function lessonChannelSources(): { channelUrl: string | null; feedUrl: string | null }[] {
+  return db()
+    .prepare("SELECT DISTINCT channel_url AS channelUrl, feed_url AS feedUrl FROM lessons WHERE owner_id IS NULL AND published = 1 AND (channel_url IS NOT NULL OR feed_url IS NOT NULL)")
+    .all() as { channelUrl: string | null; feedUrl: string | null }[];
+}
+
 /** Kênh bật kho câu, kênh lâu chưa kiểm tra nhất trước (mỗi lượt chạy có hạn mức → các kênh được lần lượt) */
 export function listCorpusChannels(): YtChannel[] {
   const ids = db().prepare("SELECT id FROM yt_channels WHERE corpus = 1 ORDER BY corpus_checked_at IS NOT NULL, corpus_checked_at, id").all() as { id: number }[];

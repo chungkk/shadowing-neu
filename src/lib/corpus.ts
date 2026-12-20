@@ -1,21 +1,23 @@
 import "server-only";
-import { getChannel, lessonsByVideoIds, type YtChannel } from "./db";
+import { getChannel, lessonsByVideoIds, listChannels, saveChannel, type YtChannel } from "./db";
 import {
   corpusKnown,
+  lessonChannelSources,
   listCorpusChannels,
   saveCorpusItem,
   setChannelCorpusState,
   type CorpusItem,
   type CorpusSentence,
 } from "./corpus-db";
-import { channelIdVideosUrl, clearChannelCache, ytdlpChannel } from "./ytdlp";
+import { channelIdVideosUrl, ytdlpChannel, type ChannelListing } from "./ytdlp";
 import { getCorpusSubtitles } from "./youtube";
-import { fetchFeed, getPodcastTranscript, pickTranscriptRef, podcastVideoId } from "./podcast";
+import { fetchFeed, getPodcastTranscript, pickTranscriptRef, podcastChannelId, podcastVideoId } from "./podcast";
 import { mergeIntoSentences, type Segment } from "./subtitles";
 
 /**
- * Gom kho câu cho trang /tra-cau: kênh bật "Gom vào kho câu" (trang admin kênh) → lần lượt lấy phụ đề các video / tập
- * (mới nhất trước, tới LIST_LIMIT), gộp thành câu, lưu vào corpus_items. Không tạo bài học, không hiện trong thư viện.
+ * Gom kho câu cho trang /tra-cau: mọi kênh đã lưu (mặc định bật "Gom vào kho câu", tắt được ở trang admin kênh) → lần lượt
+ * lấy phụ đề các video / tập (mới nhất trước, tới LIST_LIMIT), gộp thành câu, lưu vào corpus_items. Không tạo bài học.
+ * Kênh của bài học mới mà chưa lưu (vd. thêm bài lẻ từ kênh lạ) → tự lưu kênh đó, lượt sau gom luôn.
  *
  * - YouTube: phụ đề tiếng Đức do người làm. Kênh bật "Nhận cả phụ đề tự động" → video chỉ có phụ đề tự động thì LLM thêm
  *   dấu câu rồi dùng (Easy German, tagesschau… chỉ có loại này); không bật → 'skip'.
@@ -25,8 +27,10 @@ import { mergeIntoSentences, type Segment } from "./subtitles";
  * - Chạy sau bộ tự đăng bài (cùng bộ hẹn giờ, route /api/v1/admin/auto-post) và khi admin bấm "Gom ngay".
  */
 
-const LIST_LIMIT = 300; // số video / tập mới nhất của mỗi kênh được gom
-const PER_RUN = Math.max(1, Number(process.env.CORPUS_PER_RUN) || 15);
+const LIST_LIMIT = 1000; // số video / tập mới nhất của mỗi kênh được gom
+const LIST_TTL = 6 * 3600_000; // danh sách video của kênh dùng lại 6 giờ (không liệt kê lại cả nghìn video mỗi 30 phút)
+const SYNC_RETRY_MS = 24 * 3600_000; // kênh của bài học không đọc được → để mai thử lại
+const PER_RUN = Math.max(1, Number(process.env.CORPUS_PER_RUN) || 25);
 const WHISPER_PER_RUN = Math.max(0, Number(process.env.CORPUS_WHISPER_PER_RUN ?? 1) || 0);
 const WHISPER_MAX_SEC = 45 * 60; // tập dài hơn không chạy Whisper (tốn hạn mức) — trừ khi RSS có sẵn transcript
 const PAUSE_MS = 3000;
@@ -36,7 +40,58 @@ const RETRY_AFTER_MS = 6 * 3600_000;
 /** Lý do bỏ qua khi video chỉ có phụ đề tự động — bật "Nhận cả phụ đề tự động" thì các video này được thử lại */
 export const NO_MANUAL = "Không có phụ đề tiếng Đức do người làm";
 
-const g = globalThis as unknown as { __corpusRunning?: Promise<CorpusSummary> };
+const g = globalThis as unknown as {
+  __corpusRunning?: Promise<CorpusSummary>;
+  __corpusLists?: Map<string, { at: number; data: ChannelListing }>;
+  __corpusSyncFailed?: Map<string, number>;
+};
+const lists = (g.__corpusLists ??= new Map());
+const syncFailed = (g.__corpusSyncFailed ??= new Map());
+
+async function channelVideos(ch: YtChannel): Promise<ChannelListing> {
+  const hit = lists.get(ch.channelId);
+  if (hit && Date.now() - hit.at < LIST_TTL) return hit.data;
+  const data = await ytdlpChannel(channelIdVideosUrl(ch.channelId), LIST_LIMIT);
+  lists.set(ch.channelId, { at: Date.now(), data });
+  return data;
+}
+
+/** Lưu kênh YouTube / podcast của các bài công khai mà danh sách kênh chưa có (kênh mới lưu tự bật kho câu) */
+async function syncLessonChannels(): Promise<number> {
+  const saved = listChannels();
+  const handles = new Set(saved.map((c) => c.handle.toLowerCase()).filter(Boolean));
+  const ids = new Set(saved.map((c) => c.channelId));
+  const feeds = new Set(saved.map((c) => c.feedUrl.trim()).filter(Boolean));
+  const now = Date.now();
+  let added = 0;
+  for (const { channelUrl, feedUrl } of lessonChannelSources()) {
+    const key = feedUrl || channelUrl || "";
+    if ((syncFailed.get(key) ?? 0) > now - SYNC_RETRY_MS) continue;
+    try {
+      if (feedUrl) {
+        if (feeds.has(feedUrl.trim()) || ids.has(podcastChannelId(feedUrl))) continue;
+        const feed = await fetchFeed(feedUrl);
+        saveChannel({ channelId: podcastChannelId(feedUrl), title: feed.title || feedUrl, handle: "", avatar: feed.image, kind: "podcast", feedUrl, siteUrl: feed.link });
+        feeds.add(feedUrl.trim());
+        added++;
+        continue;
+      }
+      const handle = channelUrl?.match(/youtube\.com\/(@[^/?#]+)/i)?.[1];
+      const uc = channelUrl?.match(/youtube\.com\/channel\/(UC[\w-]{22})/i)?.[1];
+      if ((!handle && !uc) || (handle && handles.has(handle.toLowerCase())) || (uc && ids.has(uc))) continue;
+      const listing = await ytdlpChannel(handle ? `https://www.youtube.com/${handle}/videos` : channelIdVideosUrl(uc!), 1);
+      if (ids.has(listing.channelId)) continue;
+      saveChannel(listing);
+      ids.add(listing.channelId);
+      if (listing.handle) handles.add(listing.handle.toLowerCase());
+      added++;
+    } catch (e) {
+      syncFailed.set(key, now);
+      console.error(`[corpus] không lưu được kênh ${key}:`, (e as Error).message);
+    }
+  }
+  return added;
+}
 
 export type CorpusSummary = { channels: number; added: number; skipped: number; errors: number };
 type Budget = { left: number; whisper: number; stop: boolean };
@@ -61,9 +116,7 @@ function due(prev: CorpusItem | undefined, now: number): boolean {
 const isBlocked = (msg: string) => /bot|429|too many|quá nhiều|bận|sign in|anmelden|403/i.test(msg);
 
 async function collectYouTube(ch: YtChannel, budget: Budget): Promise<{ added: number; skipped: number; error: string }> {
-  const url = channelIdVideosUrl(ch.channelId);
-  clearChannelCache(url);
-  const listing = await ytdlpChannel(url, LIST_LIMIT);
+  const listing = await channelVideos(ch);
   const now = Date.now();
   const videos = listing.videos.filter((v) => v.duration != null && v.duration >= 60); // bỏ video sắp công chiếu / quá ngắn
   const known = corpusKnown(videos.map((v) => v.id));
@@ -145,6 +198,7 @@ async function collectPodcast(ch: YtChannel, budget: Budget): Promise<{ added: n
 }
 
 async function run(channelIds?: number[]): Promise<CorpusSummary> {
+  if (!channelIds) await syncLessonChannels();
   const channels = channelIds ? channelIds.map((id) => getChannel(id)).filter((c): c is YtChannel => !!c?.corpus) : listCorpusChannels();
   const budget: Budget = { left: PER_RUN, whisper: WHISPER_PER_RUN, stop: false };
   const sum: CorpusSummary = { channels: channels.length, added: 0, skipped: 0, errors: 0 };

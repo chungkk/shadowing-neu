@@ -384,6 +384,10 @@ function open() {
   }
   // 1 = nhận cả phụ đề tự động của YouTube (LLM thêm dấu câu) — nhiều kênh hay (Easy German…) chỉ có phụ đề tự động
   if (!chCols.some((c) => c.name === "corpus_auto")) db.exec("ALTER TABLE yt_channels ADD COLUMN corpus_auto INTEGER NOT NULL DEFAULT 0");
+  // 2026-12-20: mọi kênh đều gom vào kho câu (kể cả phụ đề tự động) — bật 1 lần cho các kênh đã có; kênh mới tự bật (saveChannel)
+  if (!db.prepare("SELECT 1 FROM settings WHERE key = 'corpus_all_v1'").get()) {
+    db.exec("UPDATE yt_channels SET corpus = 1, corpus_auto = 1; INSERT INTO settings (key, value) VALUES ('corpus_all_v1', '1')");
+  }
   db.exec(`
     CREATE TABLE IF NOT EXISTS corpus_items (
       source_id TEXT PRIMARY KEY, -- mã video YouTube · "pod:…" (tập podcast)
@@ -1004,7 +1008,7 @@ export function saveChannel(c: {
 }): number {
   const db = conn();
   db.prepare(
-    `INSERT INTO yt_channels (channel_id, title, handle, avatar, created_at, kind, feed_url, site_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO yt_channels (channel_id, title, handle, avatar, created_at, kind, feed_url, site_url, corpus, corpus_auto) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 1)
      ON CONFLICT(channel_id) DO UPDATE SET title = excluded.title, handle = excluded.handle, avatar = excluded.avatar,
        feed_url = CASE WHEN excluded.feed_url != '' THEN excluded.feed_url ELSE feed_url END,
        site_url = CASE WHEN excluded.feed_url != '' THEN excluded.site_url ELSE site_url END`,

@@ -134,8 +134,8 @@ async function Corpus({ params }: PageProps<"/admin/channels/[id]">) {
       title="Kho câu (trang Tra câu)"
       description={
         podcast
-          ? "Gom transcript tiếng Đức của tới 300 tập mới nhất để người học tìm câu ở /tra-cau. Không tạo bài học. Tập không có transcript trong RSS thì tạo bằng Whisper, mỗi 30 phút 1 tập."
-          : "Gom phụ đề tiếng Đức của tới 300 video mới nhất để người học tìm câu ở /tra-cau. Không tạo bài học. Mặc định chỉ lấy phụ đề do người làm. Mỗi 30 phút gom khoảng 15 video."
+          ? "Mọi kênh tự gom transcript tiếng Đức (tới 300 tập mới nhất) để người học tìm câu ở /tra-cau, không tạo bài học. Tập không có transcript trong RSS thì tạo bằng Whisper, mỗi 30 phút 1 tập."
+          : "Mọi kênh tự gom phụ đề tiếng Đức (tới 1000 video mới nhất) để người học tìm câu ở /tra-cau, không tạo bài học. Mỗi 30 phút khoảng 25 video, chia lượt giữa các kênh."
       }
       aside={
         <>
@@ -148,7 +148,7 @@ async function Corpus({ params }: PageProps<"/admin/channels/[id]">) {
           )}
           <form action={toggleChannelCorpus.bind(null, channel.id, !channel.corpus)}>
             <button type="submit" className={buttonVariants({ size: "sm", variant: channel.corpus ? "ghost" : "primary" })}>
-              {channel.corpus ? "Tắt" : "Bật gom vào kho câu"}
+              {channel.corpus ? "Tắt gom" : "Bật lại gom"}
             </button>
           </form>
         </>
