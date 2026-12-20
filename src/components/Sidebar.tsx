@@ -11,6 +11,7 @@ import {
   ListChecks,
   LogOut,
   Megaphone,
+  TextSearch,
 } from "lucide-react";
 import {
   ChristmasAdminIcon as ShieldCheck,
@@ -67,6 +68,7 @@ const DEUTSCH_SUBMENU_GROUPS: SubmenuGroup[] = [
     items: [
       { href: "/ngu-phap", label: "Ngữ pháp A1–B2", desc: "58 bài giải thích tiếng Việt", icon: GraduationCap },
       { href: "/vocab", label: "Kho từ vựng", desc: "Bộ từ Goethe A1–C1 & chuyên đề", icon: BookMarked },
+      { href: "/tra-cau", label: "Tra câu", desc: "Từ bạn tìm trong câu thật, nghe ngay", icon: TextSearch },
     ],
   },
 ];
@@ -117,6 +119,7 @@ const LEARN_QUICK: Item[] = [
   REVIEW,
   { href: "/ngu-phap", label: "Ngữ pháp A1–B2", icon: GraduationCap },
   { href: "/vocab", label: "Kho từ vựng", icon: BookMarked },
+  { href: "/tra-cau", label: "Tra câu", icon: TextSearch },
 ];
 const GUIDE_QUICK: Item[] = [
   { href: "/cam-nang", label: "Cẩm nang tại Đức", icon: Compass },
@@ -194,6 +197,7 @@ function activeDeutschSub(pathname: string): string | undefined {
   if (pathname === "/ngu-phap" || pathname.startsWith("/ngu-phap/")) return "/ngu-phap";
   if (pathname === "/vocab/notebook" || pathname.startsWith("/vocab/notebook/")) return "/vocab/notebook";
   if (pathname === "/vocab" || pathname.startsWith("/vocab/")) return "/vocab";
+  if (pathname === "/tra-cau") return "/tra-cau";
   if (pathname === "/tieng-duc" || pathname.startsWith("/tieng-duc/")) return "/tieng-duc";
   return undefined;
 }

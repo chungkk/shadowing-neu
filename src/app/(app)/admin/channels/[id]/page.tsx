@@ -7,7 +7,8 @@ import { getChannel, LEVELS, lessonsByVideoIds, recentAutoPosts, saveChannel, ty
 import { fetchFeed, podcastVideoId } from "@/lib/podcast";
 import { isPodcastId, PODCAST_FALLBACK_THUMB } from "@/lib/media";
 import { channelIdVideosUrl, ytdlpChannel } from "@/lib/ytdlp";
-import { checkAutoPostNow, refreshChannelVideos, removeChannel, saveAutoPost } from "../../actions";
+import { checkAutoPostNow, collectCorpusNow, refreshChannelVideos, removeChannel, saveAutoPost, toggleChannelCorpus, toggleChannelCorpusAuto } from "../../actions";
+import { corpusChannelStats, recentCorpusItems, type CorpusStatus } from "@/lib/corpus-db";
 import AutoPostForm from "./AutoPostForm";
 import SectionCard from "../../_components/SectionCard";
 import QuickAdd from "./QuickAdd";
@@ -108,6 +109,93 @@ async function AutoPost({ params }: PageProps<"/admin/channels/[id]">) {
               <p className="text-xs text-muted">Chưa có {channel.kind === "podcast" ? "tập" : "video"} mới nào kể từ khi bật.</p>
             )}
           </div>
+        )}
+      </div>
+    </SectionCard>
+  );
+}
+
+const CORPUS_STATUS: Record<CorpusStatus, { label: string; cls: string }> = {
+  ok: { label: "Đã gom", cls: "badge-ok" },
+  skip: { label: "Bỏ qua", cls: "badge-muted" },
+  failed: { label: "Lỗi", cls: "badge-red" },
+};
+
+/** Thẻ "Kho câu": bật gom phụ đề mọi video / tập của kênh vào trang /tra-cau (không thành bài học) */
+async function Corpus({ params }: PageProps<"/admin/channels/[id]">) {
+  await requireAdmin();
+  const channel = getChannel(Number((await params).id));
+  if (!channel) notFound();
+  const podcast = channel.kind === "podcast";
+  const stats = corpusChannelStats(channel.id);
+  const log = channel.corpus ? recentCorpusItems(channel.id) : [];
+  return (
+    <SectionCard
+      title="Kho câu (trang Tra câu)"
+      description={
+        podcast
+          ? "Gom transcript tiếng Đức của tới 300 tập mới nhất để người học tìm câu ở /tra-cau. Không tạo bài học. Tập không có transcript trong RSS thì tạo bằng Whisper, mỗi 30 phút 1 tập."
+          : "Gom phụ đề tiếng Đức của tới 300 video mới nhất để người học tìm câu ở /tra-cau. Không tạo bài học. Mặc định chỉ lấy phụ đề do người làm. Mỗi 30 phút gom khoảng 15 video."
+      }
+      aside={
+        <>
+          {channel.corpus && (
+            <form action={collectCorpusNow.bind(null, channel.id)}>
+              <button type="submit" className={buttonVariants({ size: "sm", variant: "ghost" })} title="Gom một lượt ngay bây giờ">
+                <RefreshCw className="size-3.5" aria-hidden /> Gom ngay
+              </button>
+            </form>
+          )}
+          <form action={toggleChannelCorpus.bind(null, channel.id, !channel.corpus)}>
+            <button type="submit" className={buttonVariants({ size: "sm", variant: channel.corpus ? "ghost" : "primary" })}>
+              {channel.corpus ? "Tắt" : "Bật gom vào kho câu"}
+            </button>
+          </form>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3 text-sm">
+        {!podcast && channel.corpus && (
+          <form action={toggleChannelCorpusAuto.bind(null, channel.id, !channel.corpusAuto)} className="flex flex-wrap items-center gap-2 text-xs">
+            <span className={`badge ${channel.corpusAuto ? "badge-ok" : "badge-muted"}`}>{channel.corpusAuto ? "Nhận cả phụ đề tự động" : "Chỉ phụ đề người làm"}</span>
+            <span className="text-muted">
+              {channel.corpusAuto
+                ? "Video chỉ có phụ đề tự động được AI thêm dấu câu rồi gom."
+                : "Kênh chỉ có phụ đề tự động (Easy German, tagesschau…) thì bật để gom được."}
+            </span>
+            <button type="submit" className="font-bold text-link hover:underline">
+              {channel.corpusAuto ? "Chỉ lấy phụ đề người làm" : "Nhận cả phụ đề tự động"}
+            </button>
+          </form>
+        )}
+        <p className="text-xs text-muted tabular-nums">
+          {stats.ok.toLocaleString("vi-VN")} {podcast ? "tập" : "video"} đã gom · {stats.sentences.toLocaleString("vi-VN")} câu · {stats.skip.toLocaleString("vi-VN")} bỏ qua
+          {stats.failed ? ` · ${stats.failed} lỗi (thử lại sau)` : ""}
+          {channel.corpusCheckedAt ? ` · lần cuối ${fmtTime(channel.corpusCheckedAt)}` : ""}
+          {!channel.corpus && stats.ok ? " · đang tắt nên các câu này không hiện khi tìm" : ""}
+        </p>
+        {channel.corpusError && (
+          <p role="alert" className="alert alert-err text-xs">
+            {channel.corpusError}
+          </p>
+        )}
+        {log.length > 0 && (
+          <ul className="flex flex-col divide-y divide-line">
+            {log.map((v) => (
+              <li key={v.sourceId} className="flex items-center gap-2 py-1.5">
+                <span className={`badge ${CORPUS_STATUS[v.status].cls} shrink-0`}>{CORPUS_STATUS[v.status].label}</span>
+                <span className="min-w-0 flex-1 truncate" title={v.title}>
+                  {v.title}
+                </span>
+                {v.status === "ok" ? (
+                  <span className="shrink-0 text-xs text-muted tabular-nums">{v.sentenceCount} câu</span>
+                ) : (
+                  v.reason && <span className="hidden max-w-[40%] truncate text-xs text-muted md:inline" title={v.reason}>{v.reason}</span>
+                )}
+                <span className="shrink-0 font-mono text-xs text-muted tabular-nums">{fmtTime(v.updatedAt)}</span>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
     </SectionCard>
@@ -415,6 +503,9 @@ export default function ChannelPage({ section = "channels", ...props }: PageProp
       </Suspense>
       <Suspense fallback={null}>
         <AutoPost {...props} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <Corpus {...props} />
       </Suspense>
       <Suspense fallback={<LessonGridSkeleton count={6} />}>
         <Videos {...props} />

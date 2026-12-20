@@ -63,6 +63,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
     })),
     { url: `${SITE_URL}/vocab`, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${SITE_URL}/tra-cau`, changeFrequency: "weekly", priority: 0.7 },
     ...listDecks().map((d) => ({ url: `${SITE_URL}/vocab/decks/${d.slug}`, changeFrequency: "monthly" as const, priority: 0.75 })),
     { url: `${SITE_URL}/lai-xe`, changeFrequency: "monthly", priority: 0.9 },
     { url: `${SITE_URL}/lai-xe/hoc`, changeFrequency: "monthly", priority: 0.75 },

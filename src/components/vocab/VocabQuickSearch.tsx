@@ -189,6 +189,9 @@ export default function VocabQuickSearch() {
               Trong video · {inLessons.word} · {inLessons.sentences} câu, {inLessons.lessons} bài
             </h3>
             <LessonMatchList key={inLessons.word} matches={inLessons} first={4} />
+            <Link href={`/tra-cau?q=${encodeURIComponent(trimmed)}`} className="inline-flex min-h-9 items-center gap-1 self-start text-xs font-bold text-link hover:underline">
+              Xem mọi câu, kể cả video & podcast ngoài bài học <ArrowRight className="size-3.5" aria-hidden />
+            </Link>
           </div>
         )}
       </div>

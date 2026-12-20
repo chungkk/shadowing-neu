@@ -373,6 +373,32 @@ function open() {
       ALTER TABLE yt_channels ADD COLUMN site_url TEXT NOT NULL DEFAULT '';
     `);
   }
+  // Kho câu (trang /tra-cau): kênh bật "Gom vào kho câu" → phụ đề mọi video / tập của kênh được lưu thành câu để tra,
+  // không thành bài học (lib/corpus.ts). Mỗi video / tập 1 dòng: đã lấy được câu / bỏ qua (không có phụ đề người làm) / lỗi
+  if (!chCols.some((c) => c.name === "corpus")) {
+    db.exec(`
+      ALTER TABLE yt_channels ADD COLUMN corpus INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE yt_channels ADD COLUMN corpus_checked_at INTEGER;
+      ALTER TABLE yt_channels ADD COLUMN corpus_error TEXT NOT NULL DEFAULT '';
+    `);
+  }
+  // 1 = nhận cả phụ đề tự động của YouTube (LLM thêm dấu câu) — nhiều kênh hay (Easy German…) chỉ có phụ đề tự động
+  if (!chCols.some((c) => c.name === "corpus_auto")) db.exec("ALTER TABLE yt_channels ADD COLUMN corpus_auto INTEGER NOT NULL DEFAULT 0");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS corpus_items (
+      source_id TEXT PRIMARY KEY, -- mã video YouTube · "pod:…" (tập podcast)
+      channel_id INTEGER NOT NULL, -- yt_channels.id
+      title TEXT NOT NULL DEFAULT '',
+      audio_url TEXT, -- tập podcast: link file audio để phát
+      status TEXT NOT NULL, -- 'ok' | 'skip' | 'failed'
+      reason TEXT NOT NULL DEFAULT '',
+      sentences TEXT, -- JSON [[start, end, "câu"], …] (đã gộp thành câu như màn học)
+      sentence_count INTEGER NOT NULL DEFAULT 0,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      updated_at INTEGER NOT NULL -- ms
+    );
+    CREATE INDEX IF NOT EXISTS corpus_items_channel ON corpus_items (channel_id, status);
+  `);
   // Phụ đề YouTube trước đây chỉ lưu 7 ngày → giờ lưu vĩnh viễn
   db.exec("UPDATE transcript_cache SET expires_at = NULL WHERE key LIKE 'ytp:%' AND expires_at IS NOT NULL");
   // Cột thời điểm lưu (cho trang admin "Phụ đề đã lưu")
@@ -862,6 +888,10 @@ export type YtChannel = {
   autoBaselineAt: number | null; // lúc chốt danh sách video có sẵn (chỉ video đăng sau mới tự làm bài)
   autoCheckedAt: number | null;
   autoError: string;
+  corpus: boolean; // gom phụ đề mọi video / tập vào kho câu (/tra-cau)
+  corpusAuto: boolean; // kho câu nhận cả phụ đề tự động của YouTube (thêm dấu câu bằng LLM)
+  corpusCheckedAt: number | null;
+  corpusError: string;
 };
 type ChannelRow = {
   id: number;
@@ -883,6 +913,10 @@ type ChannelRow = {
   kind: string;
   feed_url: string;
   site_url: string;
+  corpus: number;
+  corpus_auto: number;
+  corpus_checked_at: number | null;
+  corpus_error: string;
 };
 const toChannel = (r: ChannelRow): YtChannel => ({
   id: r.id,
@@ -906,6 +940,10 @@ const toChannel = (r: ChannelRow): YtChannel => ({
   autoBaselineAt: r.auto_baseline_at,
   autoCheckedAt: r.auto_checked_at,
   autoError: r.auto_error,
+  corpus: !!r.corpus,
+  corpusAuto: !!r.corpus_auto,
+  corpusCheckedAt: r.corpus_checked_at,
+  corpusError: r.corpus_error ?? "",
 });
 
 export function listChannels(): YtChannel[] {
@@ -978,7 +1016,14 @@ export function deleteChannel(id: number) {
   const db = conn();
   db.prepare("DELETE FROM yt_channels WHERE id = ?").run(id);
   db.prepare("DELETE FROM auto_post_videos WHERE channel_id = ?").run(id);
+  if (db.prepare("DELETE FROM corpus_items WHERE channel_id = ? AND status = 'ok'").run(id).changes) bumpCorpusRevision();
+  db.prepare("DELETE FROM corpus_items WHERE channel_id = ?").run(id);
 }
+
+/** Tăng mỗi lần kho câu đổi → chỉ mục tìm câu (lib/lesson-search.ts) dựng lại */
+const corpusRev = ((globalThis as unknown as { __corpusRev?: { n: number } }).__corpusRev ??= { n: 0 });
+export const corpusRevision = () => corpusRev.n;
+export const bumpCorpusRevision = () => void corpusRev.n++;
 
 /** Lưu cấu hình tự đăng. Bật lại từ trạng thái tắt → chốt lại mốc: video đã có lúc bật không bị đăng hàng loạt */
 export function setChannelAutoPost(id: number, c: AutoPostConfig) {

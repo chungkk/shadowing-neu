@@ -1,5 +1,6 @@
 import "server-only";
-import { lessonsRevision, publishedLessonSegments } from "./db";
+import { corpusRevision, lessonsRevision, publishedLessonSegments } from "./db";
+import { corpusSources } from "./corpus-db";
 import { allDeckWords } from "./decks";
 import {
   adjFormList,
@@ -18,20 +19,24 @@ import {
 import { mergeIntoSentences } from "./subtitles";
 
 /**
- * Tìm một từ trong lời thoại của mọi bài công khai ("Có trong bài học" ở bảng tra từ + ô tra từ vựng).
- * Chỉ mục nằm trong RAM: dựng lần đầu có người tìm, dựng lại khi bài học đổi. Không gọi AI.
+ * Tìm một từ / cụm từ trong lời thoại của mọi bài công khai ("Có trong bài học" ở bảng tra từ + ô tra từ vựng)
+ * và trong kho câu (video / tập podcast chỉ để tra — lib/corpus.ts) cho trang /tra-cau.
+ * Chỉ mục nằm trong RAM: dựng lần đầu có người tìm, dựng lại khi bài học / kho câu đổi. Không gọi AI.
  */
 
-type Unit = { lesson: number; idx: number; text: string; opens: boolean }; // opens = mở đầu câu mới (từ đầu viết hoa không hẳn là danh từ)
-type LessonMeta = { id: number; title: string; slug: string; level: string };
+// src = vị trí nguồn (bài học / video kho câu) trong chỉ mục · opens = mở đầu câu mới (từ đầu viết hoa không hẳn là danh từ)
+// start / end: giây trong video / tập (chỉ câu của kho câu cần — bài học mở bằng số thứ tự câu)
+type Unit = { src: number; idx: number; text: string; opens: boolean; start?: number; end?: number };
+type LessonMeta = { type: "lesson"; id: number; title: string; slug: string; level: string };
+type CorpusMeta = { type: "youtube" | "podcast"; sourceId: string; title: string; channel: string; audioUrl: string | null };
 type Index = {
-  rev: number;
-  lessons: LessonMeta[];
+  rev: string;
+  sources: (LessonMeta | CorpusMeta)[];
   units: Unit[];
   postings: Map<string, number[]>; // từ (chữ thường) → các câu chứa nó, tăng dần
   verbs: string[]; // mọi nguyên mẫu đã biết — tra ngược dạng chia chưa có trong bảng
   reverse: Map<string, string>; // dạng chia → dạng từ điển ("auftaucht" → "auftauchen")
-  results: Map<string, LessonSearch>;
+  results: Map<string, SentenceSearch>;
 };
 
 /** `de` = câu, từ tìm được bọc **…**; `idx` = số thứ tự câu trong màn học (từ 0) */
@@ -39,6 +44,12 @@ type SentenceHit = { idx: number; de: string };
 /** Một bài có từ cần tìm: câu tiêu biểu (dễ đọc nhất) + `more` = các câu khác theo thứ tự trong bài; `count` = tổng số câu */
 export type LessonHit = { lessonId: number; slug: string; title: string; level: string; count: number; more: SentenceHit[] } & SentenceHit;
 export type LessonSearch = { word: string; lessons: number; sentences: number; items: LessonHit[] };
+
+/** Câu trong video / tập của kho câu: `start` / `end` = giây để phát đúng đoạn */
+type TimedHit = { start: number; end: number; de: string };
+export type CorpusHit = { type: "youtube" | "podcast"; sourceId: string; title: string; channel: string; audioUrl: string | null; count: number; more: TimedHit[] } & TimedHit;
+/** Kết quả trang /tra-cau: bài học lẫn kho câu, xếp chung theo câu dễ đọc. `sources` = tổng số bài + video / tập */
+export type SentenceSearch = { word: string; sources: number; sentences: number; items: ((LessonHit & { type: "lesson" }) | CorpusHit)[] };
 
 /** Số bài mỗi lần tải; còn nữa thì gọi tiếp với `offset` */
 const PAGE = 20;
@@ -50,18 +61,17 @@ const SENTENCE_END = /[.!?…]["»«“”'’)]*$/;
 const g = globalThis as unknown as { __lessonSearch?: Index };
 
 function index(): Index {
-  const rev = lessonsRevision();
+  const rev = `${lessonsRevision()}:${corpusRevision()}`;
   if (g.__lessonSearch?.rev === rev) return g.__lessonSearch;
 
-  const lessons: LessonMeta[] = [];
+  const sources: Index["sources"] = [];
   const units: Unit[] = [];
   const postings: Index["postings"] = new Map();
   const infinitives = new Set<string>();
-  for (const { segments, ...meta } of publishedLessonSegments()) {
-    const at = lessons.push(meta) - 1;
+  const add = (src: number, list: { text: string; start?: number; end?: number }[]) => {
     let opens = true;
-    mergeIntoSentences(segments).forEach((s, idx) => {
-      const u = units.push({ lesson: at, idx, text: s.text, opens }) - 1;
+    list.forEach((s, idx) => {
+      const u = units.push({ src, idx, text: s.text, opens, start: s.start, end: s.end }) - 1;
       opens = SENTENCE_END.test(s.text);
       for (const t of tokenizeDe(s.text)) {
         const w = t.w.toLowerCase();
@@ -71,8 +81,15 @@ function index(): Index {
         if (looksLikeVerb(t.w)) infinitives.add(t.w);
       }
     });
+  };
+  for (const { segments, ...meta } of publishedLessonSegments()) {
+    // Bài học mở bằng số thứ tự câu → không cần giữ thời gian
+    add(sources.push({ type: "lesson", ...meta }) - 1, mergeIntoSentences(segments).map((s) => ({ text: s.text })));
   }
-  g.__lessonSearch = { rev, lessons, units, postings, ...reverseForms(postings, infinitives), results: new Map() };
+  for (const { sentences, sourceId, kind, title, channel, audioUrl } of corpusSources()) {
+    add(sources.push({ type: kind, sourceId, title, channel, audioUrl }) - 1, sentences.map(([start, end, text]) => ({ start, end, text })));
+  }
+  g.__lessonSearch = { rev, sources, units, postings, ...reverseForms(postings, infinitives), results: new Map() };
   return g.__lessonSearch;
 }
 
@@ -175,7 +192,19 @@ function awkward(unit: Unit, words: number, whole: boolean): number {
 
 /** `not` = bài đang mở (không gợi ý lại chính nó) */
 export function searchLessons(q: string, { lemma = "", not = 0, offset = 0 }: { lemma?: string; not?: number; offset?: number } = {}): LessonSearch {
-  const all = searchAll(q, lemma, not);
+  const { word, sources, sentences, items } = searchAll(q, lemma, not, false);
+  const lessons = items as (LessonHit & { type: "lesson" })[]; // chỉ bài học → bỏ trường type cho đúng API cũ
+  return {
+    word,
+    lessons: sources,
+    sentences,
+    items: lessons.slice(offset, offset + PAGE).map(({ lessonId, slug, title, level, idx, de, count, more }) => ({ lessonId, slug, title, level, idx, de, count, more })),
+  };
+}
+
+/** Trang /tra-cau: mọi câu có từ / cụm từ trong bài học lẫn kho câu, `PAGE` nguồn mỗi lần */
+export function searchSentences(q: string, { offset = 0 }: { offset?: number } = {}): SentenceSearch {
+  const all = searchAll(q, "", 0, true);
   return { ...all, items: all.items.slice(offset, offset + PAGE) };
 }
 
@@ -184,14 +213,14 @@ export function dictionaryForm(q: string): string {
   return resolve(index(), q, "")?.word ?? q;
 }
 
-function searchAll(q: string, lemma: string, not: number): LessonSearch {
+function searchAll(q: string, lemma: string, not: number, corpus: boolean): SentenceSearch {
   const ix = index();
-  const cacheKey = `${q}|${lemma}|${not}`;
+  const cacheKey = `${q}|${lemma}|${not}|${corpus ? 1 : 0}`;
   const cached = ix.results.get(cacheKey);
   if (cached) return cached;
 
   const query = resolve(ix, q, lemma);
-  if (!query) return { word: q, lessons: 0, sentences: 0, items: [] };
+  if (!query) return { word: q, sources: 0, sentences: 0, items: [] };
 
   // Các câu có thể khớp, lấy từ chỉ mục
   const candidates = new Set<number>();
@@ -203,13 +232,15 @@ function searchAll(q: string, lemma: string, not: number): LessonSearch {
     for (const f of query.forms.split?.verbs ?? []) for (const u of ix.postings.get(f) ?? []) candidates.add(u);
   }
 
-  const byLesson = new Map<number, (SentenceHit & { score: number })[]>(); // vị trí bài trong chỉ mục → các câu
+  type Hit = SentenceHit & { score: number; start?: number; end?: number };
+  const bySource = new Map<number, Hit[]>(); // vị trí nguồn trong chỉ mục → các câu
   let sentences = 0;
   for (const u of candidates) {
     const unit = ix.units[u];
-    const lesson = ix.lessons[unit.lesson];
-    if (lesson.id === not) continue;
+    const source = ix.sources[unit.src];
+    if (source.type === "lesson" ? source.id === not : !corpus) continue;
     let text = unit.text;
+    let end = unit.end;
     let toks = tokenizeDe(text);
     if (!toks.length) continue;
     toks[0].first = unit.opens;
@@ -217,39 +248,48 @@ function searchAll(q: string, lemma: string, not: number): LessonSearch {
     let hits = "phrase" in query ? phraseHits(toks, query.phrase) : matchForms(toks, query.forms).map((h) => h.parts);
     // Câu dài bị cắt đôi để luyện nói: tiền tố tách có thể nằm ở nửa sau → xem cả nửa sau
     const next = ix.units[u + 1];
-    if (!hits.length && !("phrase" in query) && query.forms.split && next?.lesson === unit.lesson && !next.opens && !toks[own - 1].stop) {
+    if (!hits.length && !("phrase" in query) && query.forms.split && next?.src === unit.src && !next.opens && !toks[own - 1].stop) {
       const joined = `${text} ${next.text}`;
       const more = tokenizeDe(joined);
       more[0].first = unit.opens;
       hits = matchForms(more, query.forms).filter((h) => h.split && h.from < own).map((h) => h.parts);
-      if (hits.length) [text, toks] = [joined, more];
+      if (hits.length) {
+        [text, toks] = [joined, more];
+        end = next.end;
+      }
     }
     if (!hits.length) continue;
     sentences++;
     const score = awkward(unit, toks.length, SENTENCE_END.test(text));
-    const hit = { idx: unit.idx, de: bold(text, toks, hits.flat()), score };
-    const list = byLesson.get(unit.lesson);
+    const hit: Hit = { idx: unit.idx, de: bold(text, toks, hits.flat()), score, start: unit.start, end };
+    const list = bySource.get(unit.src);
     if (list) list.push(hit);
-    else byLesson.set(unit.lesson, [hit]);
+    else bySource.set(unit.src, [hit]);
   }
 
-  // Bài dễ trước; cùng trình độ thì câu dễ đọc trước
-  const items = [...byLesson]
-    .map(([at, list]) => {
-      const best = list.reduce((a, b) => (b.score < a.score || (b.score === a.score && b.idx < a.idx) ? b : a));
-      const more = list.filter((h) => h !== best).sort((a, b) => a.idx - b.idx);
-      return { lesson: ix.lessons[at], best, more };
-    })
-    .sort((a, b) => (LEVEL_RANK[a.lesson.level] ?? 9) - (LEVEL_RANK[b.lesson.level] ?? 9) || a.best.score - b.best.score || b.lesson.id - a.lesson.id)
-    .map(({ lesson: { id, ...meta }, best, more }) => ({
-      lessonId: id,
-      ...meta,
-      idx: best.idx,
-      de: best.de,
-      count: more.length + 1,
-      more: more.slice(0, MAX_MORE).map(({ idx, de }) => ({ idx, de })),
-    }));
-  const result = { word: query.word, lessons: items.length, sentences, items };
+  const rank = (m: LessonMeta | CorpusMeta) => (m.type === "lesson" ? (LEVEL_RANK[m.level] ?? 9) : 9);
+  const grouped = [...bySource].map(([at, list]) => {
+    const best = list.reduce((a, b) => (b.score < a.score || (b.score === a.score && b.idx < a.idx) ? b : a));
+    const more = list.filter((h) => h !== best).sort((a, b) => a.idx - b.idx);
+    return { meta: ix.sources[at], at, best, more };
+  });
+  // Chỉ bài học: bài dễ trước, cùng trình độ thì câu dễ đọc trước.
+  // Có kho câu (/tra-cau): câu dễ đọc trước, ngang nhau thì bài học (có bản dịch, luyện được) trước video kho câu
+  grouped.sort((a, b) =>
+    corpus
+      ? a.best.score - b.best.score || rank(a.meta) - rank(b.meta) || a.at - b.at
+      : rank(a.meta) - rank(b.meta) || a.best.score - b.best.score || a.at - b.at,
+  );
+  const items: SentenceSearch["items"] = grouped.map(({ meta, best, more }) => {
+    const count = more.length + 1;
+    if (meta.type === "lesson") {
+      const { id, type, title, slug, level } = meta;
+      return { type, lessonId: id, slug, title, level, idx: best.idx, de: best.de, count, more: more.slice(0, MAX_MORE).map(({ idx, de }) => ({ idx, de })) };
+    }
+    const timed = (h: Hit): TimedHit => ({ start: h.start ?? 0, end: h.end ?? h.start ?? 0, de: h.de });
+    return { ...meta, ...timed(best), count, more: more.slice(0, MAX_MORE).map(timed) };
+  });
+  const result = { word: query.word, sources: items.length, sentences, items };
   if (ix.results.size >= MAX_RESULTS) ix.results.delete(ix.results.keys().next().value!);
   ix.results.set(cacheKey, result);
   return result;

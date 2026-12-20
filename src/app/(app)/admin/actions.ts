@@ -14,6 +14,8 @@ import { lessonFormBack } from "@/lib/channel-back";
 import { lessonPath, slugify } from "@/lib/slug";
 import { saveChannel, deleteChannel, getChannel, setChannelAutoPost } from "@/lib/db";
 import { runAutoPost } from "@/lib/auto-post";
+import { NO_MANUAL, runCorpus } from "@/lib/corpus";
+import { setChannelCorpus, setChannelCorpusAuto } from "@/lib/corpus-db";
 import { channelIdVideosUrl, channelVideosUrl, clearChannelCache, ytdlpChannel, YtdlpMissingError } from "@/lib/ytdlp";
 import { fetchFeed, findEpisode, getPodcastTranscript, lookupPodcast, podcastChannelId, podcastVideoId, type PodcastEpisode, type PodcastFeed } from "@/lib/podcast";
 
@@ -504,6 +506,31 @@ export async function saveAutoPost(id: number, _: AutoPostState, formData: FormD
 export async function checkAutoPostNow(id: number) {
   await requireAdmin();
   await runAutoPost([id]);
+  refresh();
+}
+
+/** Bật / tắt "Gom vào kho câu" của kênh. Vừa bật → gom ngay một lượt (chạy nền) */
+export async function toggleChannelCorpus(id: number, on: boolean) {
+  await requireAdmin();
+  const channel = getChannel(id);
+  if (!channel) return;
+  setChannelCorpus(id, on);
+  if (on && !channel.corpus) void runCorpus([id]).catch(() => {});
+  refresh();
+}
+
+/** Kho câu nhận cả phụ đề tự động (LLM thêm dấu câu). Bật → các video đã bỏ qua vì lý do này được gom lại */
+export async function toggleChannelCorpusAuto(id: number, on: boolean) {
+  await requireAdmin();
+  if (!getChannel(id)) return;
+  setChannelCorpusAuto(id, on, NO_MANUAL);
+  refresh();
+}
+
+/** Nút "Gom ngay": gom một lượt cho kênh này (có hạn mức mỗi lượt), chờ xong rồi tải lại trang */
+export async function collectCorpusNow(id: number) {
+  await requireAdmin();
+  await runCorpus([id]);
   refresh();
 }
 

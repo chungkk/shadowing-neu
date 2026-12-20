@@ -558,6 +558,28 @@ async function fetchTranscript(
   return runWhisper(lang === WHISPER ? "v1" : lang === WHISPER_V2 ? "v2" : whisperVersion());
 }
 
+/**
+ * Kho câu (lib/corpus.ts): phụ đề tiếng Đức do NGƯỜI làm. Không Whisper, không ghi cache phụ đề.
+ * `auto`: không có thì nhận cả phụ đề tự động — LLM thêm dấu câu (như khi tạo bài); chưa bật LLM thì bỏ qua.
+ * Đã có phụ đề lưu sẵn (vd. video từng mở) → dùng luôn. Không có phụ đề dùng được → null.
+ */
+export async function getCorpusSubtitles(videoId: string, { auto = false } = {}): Promise<{ title: string; segments: Segment[]; auto: boolean } | null> {
+  const saved = germanOnly(getCached<Transcript>(`ytp:${videoId}:default`));
+  if (saved?.segments.length && !isWhisper(saved.track.languageCode) && (auto || !saved.track.auto)) return { title: saved.title, segments: saved.segments, auto: saved.track.auto };
+  const { title, tracks } = await orYtdlp(
+    () => fromInnertube(videoId),
+    () => fromYtdlp(videoId),
+  );
+  const de = tracks.filter((t) => isGerman(t.track));
+  const manual = de.find((t) => !t.track.auto);
+  if (manual) return { title, segments: await manual.load(), auto: false };
+  const asr = auto && punctuationEnabled() ? de.find((t) => t.track.auto) : undefined;
+  if (!asr) return null;
+  let segments = await asr.load();
+  if (lacksPunctuation(segments)) segments = await addPunctuation(segments);
+  return { title, segments, auto: true };
+}
+
 /** Phụ đề đã lưu (không gọi YouTube) */
 export async function getSavedTranscript(videoId: string, { background = false } = {}): Promise<Transcript | null> {
   if (!background) await connection();
