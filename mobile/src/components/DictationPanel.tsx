@@ -61,7 +61,7 @@ export type DictDraft = { input: string; revealed: number[] };
  * - `speak`: khối luyện nói (Shadowing) của câu — chỉ hiện khi câu đã xong, nằm ngay dưới thẻ câu.
  * - `speech`: kết quả chấm nói của câu (từng từ theo khoảng trắng) → từ nói sai / bỏ sót được gạch đỏ ngay trên ô từ,
  *   để câu chỉ hiện một lần và lỗi viết lẫn lỗi nói của cùng một từ nằm cùng chỗ.
- * - Ô từ khi xong câu: chỉ làm nổi lỗi — từ viết đúng là chữ thường (vạch mảnh báo chạm tra từ), từ đã xem chữ vàng.
+ * - Ô từ khi xong câu: chữ thường (chạm để tra từ), từ đã xem chữ vàng; đã nói thì đúng chữ xanh, sai nền đỏ nhạt.
  */
 export function DictationPanel({
   text,
@@ -310,9 +310,9 @@ export function DictationPanel({
 
     if (result.done) {
       const isRevealed = w.state === "revealed";
+      // Đã nói: tô thẳng lên chữ — đúng chữ xanh, sai nền đỏ nhạt chữ đỏ · chưa nói: chữ thường (từ đã xem chữ vàng)
       const saidWrong = !!speechBad?.has(k);
-      const fg = isRevealed ? C.amber : C.text;
-      const line = saidWrong ? C.red : isRevealed ? alpha(C.gold, 0.65) : C.border;
+      const fg = speechBad ? (saidWrong ? C.redText : C.okText) : isRevealed ? C.amber : C.text;
       return (
         <View key={k} style={{ flexDirection: "row", alignItems: "center", minHeight: 34 }}>
           {!!lead && <Text style={{ color: C.muted, fontSize: 16, lineHeight: 21 }}>{lead}</Text>}
@@ -326,15 +326,14 @@ export function DictationPanel({
             accessibilityLabel={saidWrong ? `${w.text}, ${t("dict.a11ySaidWrong")}` : w.text}
             style={({ pressed }) => ({
               minHeight: 32,
-              paddingHorizontal: 2,
+              paddingHorizontal: saidWrong ? 6 : 2,
               paddingVertical: 3,
               borderRadius: 7,
               justifyContent: "center",
-              backgroundColor: pressed ? C.card2 : "transparent",
+              backgroundColor: pressed ? C.card2 : saidWrong ? C.redSoft : "transparent",
             })}
           >
-            <Text style={{ color: fg, fontSize: 16, lineHeight: 21, fontWeight: isRevealed ? "700" : "600" }}>{core}</Text>
-            <View style={{ height: saidWrong ? 2.5 : 1, borderRadius: 1, marginTop: 1, backgroundColor: line }} />
+            <Text style={{ color: fg, fontSize: 16, lineHeight: 21, fontWeight: saidWrong || isRevealed ? "700" : "600" }}>{core}</Text>
           </Pressable>
           {!!trail && <Text style={{ color: C.muted, fontSize: 16, lineHeight: 21 }}>{trail}</Text>}
         </View>

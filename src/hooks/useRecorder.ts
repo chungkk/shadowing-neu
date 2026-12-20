@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-/** Ghi âm giọng người học, lưu theo chỉ số câu. `onRecorded(idx, durationMs)` gọi khi bản ghi kết thúc. */
-export function useRecorder(onRecorded?: (key: number, durationMs: number) => void) {
+/** Ghi âm giọng người học, lưu theo chỉ số câu. `onRecorded(idx, durationMs, blob)` gọi khi bản ghi kết thúc. */
+export function useRecorder(onRecorded?: (key: number, durationMs: number, blob: Blob) => void) {
   const [recordingKey, setRecordingKey] = useState<number | null>(null);
   const [recordings, setRecordings] = useState<Record<number, string>>({});
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -49,12 +49,13 @@ export function useRecorder(onRecorded?: (key: number, durationMs: number) => vo
         if (recorderRef.current === rec) recorderRef.current = null;
         if (!mountedRef.current) return;
         const durationMs = Date.now() - startedAt;
-        const url = URL.createObjectURL(new Blob(chunks, { type: rec.mimeType }));
+        const blob = new Blob(chunks, { type: rec.mimeType });
+        const url = URL.createObjectURL(blob);
         if (urlsRef.current[key]) URL.revokeObjectURL(urlsRef.current[key]);
         urlsRef.current[key] = url;
         setRecordings((r) => ({ ...r, [key]: url }));
         setRecordingKey(null);
-        onRecordedRef.current?.(key, durationMs);
+        onRecordedRef.current?.(key, durationMs, blob);
       };
       recorderRef.current = rec;
       rec.start();

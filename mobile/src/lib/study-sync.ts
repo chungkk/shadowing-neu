@@ -1,6 +1,6 @@
 import { File, Paths } from "expo-file-system";
 import type { DictationBlocker } from "@shared/lesson-lock";
-import { ApiError, api, type Progress, type ProgressSummary } from "./api";
+import { ApiError, api, dictCompleteCount, type Progress, type ProgressSummary } from "./api";
 import { setPointsTotal } from "./points";
 
 /**
@@ -14,6 +14,7 @@ import { setPointsTotal } from "./points";
 export type ProgressBody = Pick<Progress, "source" | "title" | "idx" | "total" | "mode" | "dictLevel"> & {
   dictDone: Progress["dictDone"];
   seen: number[];
+  spoken?: number[];
   dictPick: number[];
   dictDrafts: NonNullable<Progress["dictDrafts"]>;
 };
@@ -134,6 +135,7 @@ async function sendEntry(key: string): Promise<boolean> {
         dictLevel: p.dictLevel,
         dictDone: p.dictDone,
         seen: p.seen ?? [],
+        ...(p.spoken && { spoken: p.spoken }),
         dictPick: p.dictPick ?? [],
         dictDrafts: p.dictDrafts ?? {},
       };
@@ -178,7 +180,7 @@ export async function resetProgress(user: number, source: string, finished: bool
   const e = entryOf(user, source);
   const completed = (e.p?.completed ?? 0) + (finished ? 1 : 0);
   // Giữ dấu "đã học xong" để lúc offline không khoá lại phần Shadowing
-  e.p = e.p && completed ? { ...e.p, idx: 0, dictDone: {}, seen: [], dictPick: [], dictDrafts: {}, dictRoundPts: {}, completed } : null;
+  e.p = e.p && completed ? { ...e.p, idx: 0, dictDone: {}, seen: [], spoken: [], dictPick: [], dictDrafts: {}, dictRoundPts: {}, completed } : null;
   e.dirty = false;
   e.reset = finished || e.reset === "done" ? "done" : "plain";
   persist();
@@ -292,8 +294,8 @@ export function forgetStudy(user: number, source: string) {
 export function localSummaries(user: number): ProgressSummary[] {
   return Object.values(data.entries).flatMap((e) => {
     if (e.user !== user || !e.p) return [];
-    const { dictDone, seen, dictPick: _pick, dictDrafts, ...p } = e.p;
-    return [{ ...p, dictCount: Object.keys(dictDone).length, dictDraftCount: Object.keys(dictDrafts ?? {}).length, seenCount: seen?.length ?? 0 }];
+    const { dictDone, seen, spoken, dictPick: _pick, dictDrafts, ...p } = e.p;
+    return [{ ...p, dictCount: dictCompleteCount(dictDone, spoken), dictWrittenCount: Object.keys(dictDone).length, dictDraftCount: Object.keys(dictDrafts ?? {}).length, seenCount: seen?.length ?? 0 }];
   });
 }
 

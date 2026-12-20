@@ -168,7 +168,7 @@ export function computeBlockersFromProgress(lessons: LessonSummary[], progress: 
     const total = lesson.dictSentenceCount ?? lesson.sentenceCount ?? p.total;
     if (total <= 0) continue;
     const done = Math.min(total, p.dictCount);
-    if (!hasStartedDictation(done, p.dictDraftCount ?? 0)) continue;
+    if (!hasStartedDictation(p.dictWrittenCount ?? p.dictCount, p.dictDraftCount ?? 0)) continue;
     const pct = calcDictationPercent(done, total);
     if (pct < DICTATION_MIN_PERCENT) {
       out.push({

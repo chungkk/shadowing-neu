@@ -53,6 +53,13 @@ export type Lesson = Omit<LessonSummary, "segmentCount"> & { segments: Segment[]
 
 /** Tiến độ học 1 bài (GET/PUT /progress) — source: "/lesson/3" */
 export type DictResult = { correct: number; total: number };
+
+/** Số câu Chính tả đã xong: đã chép và đã luyện nói đạt. Chưa có `spoken` (server / bản lưu cũ) → mọi câu đã chép tính là xong */
+export const dictCompleteCount = (dictDone: Record<string, DictResult>, spoken?: number[]) => {
+  if (!spoken) return Object.keys(dictDone).length;
+  const s = new Set(spoken);
+  return Object.keys(dictDone).filter((k) => s.has(Number(k))).length;
+};
 export type Progress = {
   source: string;
   title: string;
@@ -62,6 +69,7 @@ export type Progress = {
   dictLevel: string;
   dictDone: Record<string, DictResult>;
   seen?: number[]; // các câu đã thực sự nghe (server cũ không gửi)
+  spoken?: number[]; // Chính tả: các câu đã luyện nói đạt — câu xong = đã chép + đã nói (server cũ không gửi → coi mọi câu đã chép là xong)
   dictPick?: number[]; // Chính tả: các câu của lượt đang làm (server cũ không gửi)
   dictRoundPts?: Record<number, number>; // điểm được của từng câu trong lượt đang làm (server cũ không gửi)
   dictRoundSpent?: Record<number, number>; // số từ đã xem của từng câu trong lượt đang làm (server cũ không gửi)
@@ -71,8 +79,9 @@ export type Progress = {
   updatedAt: number;
 };
 /** Mục trong danh sách tiến độ (GET /progress không có source) */
-export type ProgressSummary = Omit<Progress, "dictDone" | "seen" | "dictPick" | "dictDrafts"> & {
-  dictCount: number;
+export type ProgressSummary = Omit<Progress, "dictDone" | "seen" | "spoken" | "dictPick" | "dictDrafts"> & {
+  dictCount: number; // số câu Chính tả đã xong (chép + nói đạt)
+  dictWrittenCount?: number; // số câu đã chép (server cũ không gửi → dictCount)
   dictDraftCount?: number;
   seenCount?: number;
 };

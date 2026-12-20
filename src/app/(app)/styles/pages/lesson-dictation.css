@@ -118,6 +118,12 @@
     background-color: var(--card-2);
     color: var(--foreground);
   }
+  /* Luyện nói: từ nói sai / bỏ sót → ô đỏ (thay màu ô của phần chép) */
+  .dict-box[data-said="bad"] {
+    border: 1.5px solid var(--red);
+    background-color: var(--red-soft);
+    color: var(--red-400);
+  }
   .dict-box[data-active] {
     border-style: solid;
     border-color: var(--accent);

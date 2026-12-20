@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { getProgress, getRoundPoints, listProgress, resetProgress, saveProgress, type DictDraft, type DictResult } from "@/lib/db";
+import { dictCompleteCount, getProgress, getRoundPoints, listProgress, resetProgress, saveProgress, type DictDraft, type DictResult } from "@/lib/db";
 import { normalizeDictLevel } from "@/lib/dictation";
 import { apiUser, body, fail, str } from "@/lib/api";
 import { isDictationPoolFull, pickClosestBlocker } from "@/lib/lesson-lock";
@@ -32,12 +32,13 @@ export async function GET(req: NextRequest) {
       ...dictationLockFields(user.id),
     });
   }
-  // Danh sách: bỏ chi tiết từng câu, chỉ trả số câu chính tả đã làm / bản nháp / số câu đã nghe
+  // Danh sách: bỏ chi tiết từng câu, chỉ trả số câu chính tả đã xong (chép + nói đạt) / đã chép / bản nháp / số câu đã nghe
   return Response.json({
-    progress: listProgress(user.id).map(({ dictDone, dictDrafts, seen, ...p }) => ({
+    progress: listProgress(user.id).map(({ dictDone, dictDrafts, seen, spoken, ...p }) => ({
       ...p,
       dictDrafts: undefined,
-      dictCount: Object.keys(dictDone).length,
+      dictCount: dictCompleteCount({ dictDone, spoken }),
+      dictWrittenCount: Object.keys(dictDone).length,
       dictDraftCount: Object.keys(dictDrafts).length,
       seenCount: seen.length,
     })),
@@ -46,7 +47,8 @@ export async function GET(req: NextRequest) {
 }
 
 /**
- * PUT { source, title, idx, total, mode, dictLevel, dictDone, seen?, dictPick? } → lưu.
+ * PUT { source, title, idx, total, mode, dictLevel, dictDone, seen?, spoken?, dictPick? } → lưu.
+ * spoken (Chính tả: các câu đã luyện nói đạt ≥ SPEAK_PASS_SCORE) GỘP như seen — câu xong = đã chép + đã nói.
  * dictDone được GỘP với bản đã lưu (học trên 2 máy cùng lúc không mất câu nào); kết quả mới ghi đè câu trùng.
  * seen (các câu đã nghe) cũng GỘP, kèm câu đang học khi ở Shadowing — client cũ / web không gửi seen thì vẫn tăng dần.
  * dictPick (lượt chính tả đang làm) GHI ĐÈ — lượt mới thay lượt cũ; không gửi thì giữ lượt đã lưu. Đổi lượt → ghi lại lúc bắt đầu lượt.
@@ -55,7 +57,7 @@ export async function GET(req: NextRequest) {
 export async function PUT(req: Request) {
   const user = await apiUser();
   if (user instanceof Response) return user;
-  const b = await body<{ source: string; title: string; idx: number; total: number; mode: string; dictLevel: string; dictDone: unknown; seen: unknown; dictPick: unknown; dictDrafts: unknown }>(req);
+  const b = await body<{ source: string; title: string; idx: number; total: number; mode: string; dictLevel: string; dictDone: unknown; seen: unknown; spoken: unknown; dictPick: unknown; dictDrafts: unknown }>(req);
   const source = str(b.source);
   if (!SOURCE_RE.test(source)) return fail("source không hợp lệ");
   const total = int(b.total);
@@ -80,6 +82,8 @@ export async function PUT(req: Request) {
   const seen = new Set((prev?.seen ?? []).filter((i) => i < total));
   if (Array.isArray(b.seen)) for (const v of b.seen.slice(0, 10000)) if (int(v) !== null && v < total) seen.add(v);
   if (mode === "shadow") seen.add(at); // Chính tả tính riêng bằng dictDone
+  const spoken = new Set((prev?.spoken ?? []).filter((i) => i < total));
+  if (Array.isArray(b.spoken)) for (const v of b.spoken.slice(0, 10000)) if (int(v) !== null && v < total) spoken.add(v);
   const dictPick = Array.isArray(b.dictPick)
     ? [...new Set(b.dictPick.slice(0, 10000).filter((v) => int(v) !== null && v < total) as number[])].sort((x, y) => x - y)
     : (prev?.dictPick ?? []).filter((i) => i < total);
@@ -103,6 +107,7 @@ export async function PUT(req: Request) {
     dictLevel: normalizeDictLevel(b.dictLevel),
     dictDone: { ...prev?.dictDone, ...incoming },
     seen: [...seen].sort((x, y) => x - y),
+    spoken: [...spoken].sort((x, y) => x - y),
     dictPick,
     dictRoundAt: sameRound ? prev.dictRoundAt : Date.now(),
     dictDrafts,

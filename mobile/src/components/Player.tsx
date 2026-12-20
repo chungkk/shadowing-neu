@@ -73,7 +73,7 @@ import {
   useDictationBlockers,
 } from "@/lib/progress";
 import { prefetchGerman } from "@/lib/speak";
-import { compareSpeech, type SpeechCheck } from "@/lib/speech-check";
+import { SPEAK_PASS_SCORE, compareSpeech, liveMatch, type SpeechCheck } from "@/lib/speech-check";
 import { C, R, alpha, isDark } from "@/lib/theme";
 import { DictationPanel, type DictDraft } from "./DictationPanel";
 import { KeyboardAvoid } from "./KeyboardAvoid";
@@ -271,11 +271,13 @@ function SpeechResult({
   fs,
   hidden,
   inline = false,
+  target = "",
 }: {
   check: { loading: true } | { result: SpeechCheck } | { error: string };
   fs: (n: number) => number;
   hidden: boolean;
   inline?: boolean;
+  target?: string; // câu gốc — để tô từ máy nghe được (inline)
 }) {
   const { t } = useI18n();
   if ("loading" in check)
@@ -287,7 +289,7 @@ function SpeechResult({
     );
   if ("error" in check) return <Text style={{ color: C.muted, fontSize: fs(13), lineHeight: fs(18), paddingTop: 4 }}>⚠ {check.error}</Text>;
   const { score, words, heard } = check.result;
-  const tone = score >= 90 ? C.okText : score >= 60 ? C.amber : C.redText;
+  const tone = score >= (inline ? SPEAK_PASS_SCORE : 90) ? C.okText : score >= 60 ? C.amber : C.redText;
   const wrong = words.filter((w) => !w.ok).length;
   if (inline) {
     const counted = words.filter((w) => /[\p{L}\p{N}]/u.test(w.word));
@@ -298,11 +300,23 @@ function SpeechResult({
           <Text style={{ color: tone, fontSize: fs(14), fontWeight: "800", fontVariant: ["tabular-nums"] }}>
             {!heard ? t("player.speechNothing") : t("player.speechScore", { c: right, n: counted.length })}
           </Text>
-          {!!heard && wrong > 0 && <Text style={{ color: C.muted, fontSize: fs(12.5) }}>{t("player.speechMarked")}</Text>}
+          {!!heard &&
+            (score < SPEAK_PASS_SCORE ? (
+              <Text style={{ color: C.muted, fontSize: fs(12.5), flexShrink: 1 }}>{t("player.speechRetry", { n: SPEAK_PASS_SCORE })}</Text>
+            ) : (
+              wrong > 0 && <Text style={{ color: C.muted, fontSize: fs(12.5), flexShrink: 1 }}>{t("player.speechMarked")}</Text>
+            ))}
         </View>
-        {!!heard && score < 60 && (
-          <Text style={{ color: C.muted, fontSize: fs(12.5), lineHeight: fs(17) }}>
-            {t("player.speechHeard")} <Text style={{ color: C.text, fontStyle: "italic" }}>“{heard}”</Text>
+        {/* "Bạn nói": câu máy nghe được, đặt ngay dưới để so với câu gốc — từ không khớp câu gốc tô đỏ */}
+        {!!heard && (
+          <Text style={{ color: C.muted, fontSize: fs(14), lineHeight: fs(20) }}>
+            {t("player.speechYou")}{" "}
+            {liveMatch(target, heard).words.map((w, k) => (
+              <Fragment key={k}>
+                <Text style={w.ok ? { color: C.text } : { color: C.redText, fontWeight: "700" }}>{w.word}</Text>
+                {" "}
+              </Fragment>
+            ))}
           </Text>
         )}
       </View>
@@ -451,6 +465,14 @@ export default function Player({
   }, [settingsLoaded, rate, hideText, autoStop, trOn, dictTrOn, autoNext, hideMedia, dictLevel]);
 
   const [dictDone, setDictDone] = useState<Record<number, DictResult>>(() => initialGuestDone);
+  // Chính tả: các câu đã luyện nói đạt (≥ SPEAK_PASS_SCORE %) — câu chỉ XONG khi đã chép và đã nói.
+  // null = không xét phần nói (khách: không chấm nói được; tiến độ cũ chưa có spoken) → câu đã chép là xong
+  const [spoken, setSpoken] = useState<number[] | null>(() => (user ? [] : null));
+  const dictComplete = useMemo(() => {
+    if (!spoken) return dictDone;
+    const s = new Set(spoken);
+    return Object.fromEntries(Object.entries(dictDone).filter(([k]) => s.has(Number(k)))) as Record<number, DictResult>;
+  }, [dictDone, spoken]);
   const [dictEpoch, setDictEpoch] = useState(0);
   const [dictDrafts, setDictDraftsState] = useState<Record<number, DictDraft>>(() => initialGuestDrafts);
   // Nháp câu đang gõ: mỗi phím chỉ ghi vào ref, gom lại rồi mới đẩy lên state (đẩy state từng phím → cả màn Player vẽ lại + lưu tiến độ → gõ bị trễ)
@@ -558,11 +580,12 @@ export default function Player({
 
   const current = segments[idx];
   const activeBlockers = useDictationBlockers(user?.id ?? null);
-  const doneCount = Object.keys(dictDone).length;
+  const writtenCount = Object.keys(dictDone).length; // câu đã chép (có thể chưa nói)
+  const doneCount = Object.keys(dictComplete).length; // câu đã xong (chép + nói đạt) — % bài tính theo số này
   // Bài Chính tả tạm gác (> 7 ngày) mở lại mà chưa chép thêm gì → chưa chiếm lại suất (giống server, tính theo dictAt)
   const [idleSnap, setIdleSnap] = useState<{ done: number; drafts: string } | null>(null);
-  const dictPaused = !!idleSnap && idleSnap.done === doneCount && idleSnap.drafts === JSON.stringify(dictDrafts);
-  const dictStartedNow = hasStartedDictation(doneCount, Object.keys(dictDrafts).length);
+  const dictPaused = !!idleSnap && idleSnap.done === writtenCount && idleSnap.drafts === JSON.stringify(dictDrafts);
+  const dictStartedNow = hasStartedDictation(writtenCount, Object.keys(dictDrafts).length);
   const localDictPercent = calcDictationPercent(doneCount, dictTotal);
   const known = useMemo(
     () => (user && lessonId !== undefined ? getKnownLessonDictProgress(user.id, lessonId, dictTotal) : null),
@@ -746,7 +769,7 @@ export default function Player({
   const inQueue = useMemo(() => queue && new Set(queue), [queue]);
   const nextIdx = queue ? queue.find((i) => i > idx) : idx < segments.length - 1 ? idx + 1 : undefined;
   const prevIdx = queue ? queue.findLast((i) => i < idx) : idx > 0 ? idx - 1 : undefined;
-  const dictNextIdx = nextIdx ?? dictAll.find((k) => !dictDone[k] && k !== idx);
+  const dictNextIdx = nextIdx ?? dictAll.find((k) => !dictComplete[k] && k !== idx);
   // Chính tả: ⏭ / vuốt đi giống Return trong thẻ — hết bài thì quay về câu chưa làm gần nhất
   const goNextIdx = dictation ? dictNextIdx : nextIdx;
   const next = () => goNextIdx !== undefined && playSegment(goNextIdx);
@@ -839,7 +862,9 @@ export default function Player({
         .then(({ text }) => {
           // Ghi lại câu này trong lúc chờ → bỏ kết quả của bản ghi cũ
           if (recordingsRef.current[i] !== uri) return;
-          setChecks((c) => ({ ...c, [i]: { result: compareSpeech(target, text) } }));
+          const result = compareSpeech(target, text);
+          setChecks((c) => ({ ...c, [i]: { result } }));
+          if (result.score >= SPEAK_PASS_SCORE) setSpoken((s) => (s && !s.includes(i) ? [...s, i] : s));
         })
         .catch((e: Error) => {
           if (recordingsRef.current[i] === uri) setChecks((c) => ({ ...c, [i]: { error: e.message } }));
@@ -1153,23 +1178,23 @@ export default function Player({
     setIdx(i);
     ytRef.current?.seekTo(segments[i].start, true);
   };
-  const roundStart = (round: number[]) => (round.includes(idx) ? idx : (round.find((k) => !dictDone[k]) ?? round[0]));
+  const roundStart = (round: number[]) => (round.includes(idx) ? idx : (round.find((k) => !dictComplete[k]) ?? round[0]));
   const ensureRound = () => {
     if (dictPick.length) return dictPick;
-    const round = pickDictation(texts, dictDone);
+    const round = pickDictation(texts, dictComplete);
     setDictPick(round);
     return round;
   };
   // Vào thẳng Chính tả mà chưa có lượt (bài chưa học lần nào, hoặc lần trước ở Shadowing rồi bị cổng Chính tả đưa về) → tự tạo lượt, không bắt bấm "Lượt mới"
   if (dictation && progressLoadedState && !dictPick.length) {
-    const round = pickDictation(texts, dictDone);
+    const round = pickDictation(texts, dictComplete);
     if (round.length) {
       setDictPick(round);
       setIdx(roundStart(round));
     }
   }
   const newRound = () => {
-    const round = pickDictation(texts, dictDone);
+    const round = pickDictation(texts, dictComplete);
     setDictPick(round);
     setDictDrafts({});
     setEarned({});
@@ -1203,7 +1228,7 @@ export default function Player({
     },
     onResponderTerminate: swipeBack,
   };
-  const roundDone = dictation && dictPick.length > 0 && dictPick.every((k) => dictDone[k]);
+  const roundDone = dictation && dictPick.length > 0 && dictPick.every((k) => dictComplete[k]);
 
   // ---- Tiến độ học ----
   const keepRef = useRef(downloaded);
@@ -1233,16 +1258,20 @@ export default function Player({
         }
         setServerCompleted(Boolean(p.completed));
         const done = Object.fromEntries(Object.entries(p.dictDone).filter(([k]) => Number(k) < segments.length));
+        const said = p.spoken ? p.spoken.filter((k) => k < segments.length) : null;
+        const saidSet = said && new Set(said);
+        const complete = saidSet ? Object.fromEntries(Object.entries(done).filter(([k]) => saidSet.has(Number(k)))) : done;
         const dict = allowDictation;
         const pick = (p.dictPick ?? []).filter((k) => k < segments.length && hasWords(texts[k]));
-        const round = pick.length || dict ? [...new Set([...pick, ...pickDictation(texts, done)])].sort((a, b) => a - b) : pick;
+        const round = pick.length || dict ? [...new Set([...pick, ...pickDictation(texts, complete)])].sort((a, b) => a - b) : pick;
         let i = Math.min(p.idx, segments.length - 1);
-        if (dict && round.length && !round.includes(i)) i = round.find((k) => !done[k]) ?? round[0];
+        if (dict && round.length && !round.includes(i)) i = round.find((k) => !complete[k]) ?? round[0];
         resumeIdx.current = i;
         if (!peekRef.current) setIdx(i);
         setDictPick(round);
         if (p.dictLevel) setDictLevel(normalizeDictLevel(p.dictLevel));
         setDictDone(done);
+        setSpoken(said);
         if (p.dictDrafts) {
           const restored: Record<number, DictDraft> = {};
           for (const [k, v] of Object.entries(p.dictDrafts)) {
@@ -1451,7 +1480,8 @@ export default function Player({
       total,
       mode,
       dictLevel,
-      dictCount: Object.keys(dictDone).length,
+      dictCount: doneCount,
+      dictWrittenCount: writtenCount,
       dictDraftCount: Object.keys(dictDrafts).length,
       seenCount: mode === "shadow" ? new Set(seen).add(idx).size : seen.size,
       completed: serverCompleted || lessonEnded || roundDone ? 1 : 0,
@@ -1460,7 +1490,7 @@ export default function Player({
     pendingSave.current = {
       user: user.id,
       seq,
-      body: { source: sourceUrl, title, idx, total, mode, dictLevel, dictDone, seen: [...seen], dictPick, dictDrafts },
+      body: { source: sourceUrl, title, idx, total, mode, dictLevel, dictDone, seen: [...seen], ...(spoken && { spoken }), dictPick, dictDrafts },
     };
 
     const prev = prevDictMilestoneRef.current;
@@ -1508,6 +1538,8 @@ export default function Player({
     dictationLocked,
     dictLevel,
     dictDone,
+    spoken,
+    writtenCount,
     seen,
     dictPick,
     dictDrafts,
@@ -1604,8 +1636,7 @@ export default function Player({
     pause();
     stopAt.current = null;
     pendingSave.current = null;
-    const doneN = Object.keys(dictDone).length;
-    const finished = dictation ? dictTotal > 0 && doneN >= dictTotal : new Set(seen).add(idx).size >= segments.length;
+    const finished = dictation ? dictTotal > 0 && doneCount >= dictTotal : new Set(seen).add(idx).size >= segments.length;
     if (user) {
       const seq = noteProgress(user.id, sourceUrl, null);
       resetProgress(user.id, sourceUrl, finished)
@@ -1625,6 +1656,7 @@ export default function Player({
     ytRef.current?.seekTo(segments[target]?.start ?? 0, true);
     setSeen(new Set());
     setDictDone({});
+    setSpoken((s) => (s ? [] : s));
     setDictPick(round);
     setDictDrafts({});
     setEarned({});
@@ -1714,7 +1746,7 @@ export default function Player({
     let i = resumeIdx.current;
     if (allowDictation && !dictationLocked) {
       const round = ensureRound();
-      if (round.length && !round.includes(i)) i = round.find((k) => !dictDone[k]) ?? round[0];
+      if (round.length && !round.includes(i)) i = round.find((k) => !dictComplete[k]) ?? round[0];
     }
     select(i);
     if (i > 0) setResumed(i);
@@ -1981,7 +2013,7 @@ export default function Player({
   );
 
   const inDictQueue = !!queue?.includes(idx);
-  const doneInQueue = queue ? queue.filter((k) => dictDone[k]).length : 0;
+  const doneInQueue = queue ? queue.filter((k) => dictComplete[k]).length : 0;
   const dictPct = calcDictationPercent(doneCount, dictTotal);
   // Chỉ nhắc mốc mở khoá khi đã dùng hết suất Chính tả (còn suất thì vẫn mở bài mới được)
   const showDictTarget =
@@ -2010,8 +2042,13 @@ export default function Player({
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={{ color: C.text, fontSize: 14, fontWeight: "800" }}>{t("dict.speakTitle")}</Text>
-          {!speakCheck && !recordings[idx] && !recording && <Text style={{ color: C.muted, fontSize: 12, lineHeight: 17 }}>{t("dict.speakHint")}</Text>}
+          <Text style={{ color: C.text, fontSize: 14, fontWeight: "800" }}>
+            {t("dict.speakTitle")}
+            {spoken?.includes(idx) && <Text style={{ color: C.okText, fontSize: 12.5, fontWeight: "700" }}>{`  ✓ ${t("dict.speakPassed")}`}</Text>}
+          </Text>
+          {!!spoken && !spoken.includes(idx) && !speakCheck && !recording && (
+            <Text style={{ color: C.muted, fontSize: 12, lineHeight: 17 }}>{t("dict.speakHint", { n: SPEAK_PASS_SCORE })}</Text>
+          )}
         </View>
         {recordings[idx] && !recording && (
           <Pressable
@@ -2059,7 +2096,7 @@ export default function Player({
           fs={fs}
         />
       ) : (
-        speakCheck && <SpeechResult check={speakCheck} fs={fs} hidden={false} inline />
+        speakCheck && <SpeechResult check={speakCheck} fs={fs} hidden={false} inline target={current.text} />
       )}
     </View>
   );

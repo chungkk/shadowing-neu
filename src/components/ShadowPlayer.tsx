@@ -71,7 +71,8 @@ import YouTubePlayer, { type YouTubePlayState } from "./YouTubePlayer";
 import PodcastAudioPlayer from "./PodcastAudioPlayer";
 import { lessonThumb } from "@/lib/media";
 import LevelBadge from "./LevelBadge";
-import DictationPanel, { type DictDraft } from "./DictationPanel";
+import DictationPanel, { type DictDraft, type SpeakCheck } from "./DictationPanel";
+import { SPEAK_PASS_SCORE, compareSpeech } from "@/lib/speech-check";
 import Mascot from "./Mascot";
 import StudyTimer from "./StudyTimer";
 import { GuestTrialNote, GuestWall, useGuestQuota } from "./GuestQuota";
@@ -121,6 +122,7 @@ type Progress = {
   dictLevel: string;
   dictDone: Record<string, DictResult>;
   seen?: number[];
+  spoken?: number[]; // Chính tả: các câu đã luyện nói đạt (server cũ không gửi → câu đã chép là xong)
   dictPick?: number[];
   dictRoundPts?: Record<number, number>;
   dictRoundSpent?: Record<number, number>;
@@ -340,7 +342,16 @@ export default function ShadowPlayer({
   const [starFilter, setStarFilter] = useState(false); // Shadowing: chỉ hiện các câu ⭐
   const [revealed, setRevealed] = useState<Set<number>>(new Set()); // câu đã bấm 👁 xem chữ khi đang ẩn
   const [seen, setSeen] = useState<Set<number>>(new Set()); // câu đã thực sự nghe (Shadowing) — % tiến độ tính theo số này
-  const [dictDone, setDictDone] = useState<Record<number, DictResult>>({}); // câu chính tả đã xong
+  const [dictDone, setDictDone] = useState<Record<number, DictResult>>({}); // câu chính tả đã chép
+  // Các câu đã luyện nói đạt (≥ SPEAK_PASS_SCORE %) — câu chỉ XONG khi đã chép và đã nói.
+  // null = không xét phần nói (khách: không chấm nói được; server cũ) → câu đã chép là xong
+  const [spoken, setSpoken] = useState<number[] | null>(() => (loggedIn ? [] : null));
+  const dictComplete = useMemo(() => {
+    if (!spoken) return dictDone;
+    const set = new Set(spoken);
+    return Object.fromEntries(Object.entries(dictDone).filter(([k]) => set.has(Number(k)))) as Record<number, DictResult>;
+  }, [dictDone, spoken]);
+  const [speakChecks, setSpeakChecks] = useState<Record<number, SpeakCheck>>({});
   const [dictDrafts, setDictDrafts] = useState<Record<number, DictDraft>>({}); // chữ đã gõ / từ đã xem của từng câu (quay lại vẫn còn)
   const [localCompleted, setLocalCompleted] = useState(initialCompleted);
   const [unlockedToast, setUnlockedToast] = useState(false); // vừa vượt mốc 90% trong phiên này
@@ -368,7 +379,26 @@ export default function ShadowPlayer({
   const [phr, setPhr] = useState<Record<string, Phrase[]>>({}); // câu → cụm từ trong câu
   const [phrError, setPhrError] = useState("");
   const phrPending = useRef<Set<string>>(new Set());
-  const recorder = useRecorder((recKey, durationMs) => {
+  const recorder = useRecorder((recKey, durationMs, blob) => {
+    // Chính tả: chấm câu vừa nói (Whisper nghe → so với câu gốc); đạt ≥ SPEAK_PASS_SCORE thì câu tính là đã nói
+    const target = segments[recKey]?.text;
+    if (loggedIn && dictation && target && durationMs >= 800) {
+      setSpeakChecks((c) => ({ ...c, [recKey]: { loading: true } }));
+      const form = new FormData();
+      form.append("file", blob, `recording.${/mp4|m4a|aac/.test(blob.type) ? "mp4" : /ogg/.test(blob.type) ? "ogg" : "webm"}`);
+      fetch("/api/v1/speech", { method: "POST", body: form })
+        .then(async (res) => {
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error ?? `Lỗi máy chủ (${res.status})`);
+          return data as { text: string };
+        })
+        .then(({ text }) => {
+          const result = compareSpeech(target, text);
+          setSpeakChecks((c) => ({ ...c, [recKey]: { result } }));
+          if (result.score >= SPEAK_PASS_SCORE) setSpoken((sp) => (sp && !sp.includes(recKey) ? [...sp, recKey] : sp));
+        })
+        .catch((e: Error) => setSpeakChecks((c) => ({ ...c, [recKey]: { error: e.message || "Không chấm được" } })));
+    }
     if (!loggedIn || !sourceUrl || durationMs < SHADOW_MIN_DURATION_MS) return;
     clientApi<{ dayStreak: number; studiedToday: boolean }>("/progress/shadow", {
       method: "POST",
@@ -395,11 +425,12 @@ export default function ShadowPlayer({
   });
   const activeBlockersRef = useRef(activeBlockers);
   const peekRef = useRef(peek);
-  const doneCount = Object.keys(dictDone).length;
+  const writtenCount = Object.keys(dictDone).length; // câu đã chép (có thể chưa nói)
+  const doneCount = Object.keys(dictComplete).length; // câu đã xong (chép + nói đạt) — % bài tính theo số này
   // Bài Chính tả tạm gác (> 7 ngày) mở lại mà chưa chép thêm gì → chưa chiếm lại suất (giống server, tính theo dict_at)
   const [idleSnap, setIdleSnap] = useState<{ done: number; drafts: string } | null>(null);
-  const dictPaused = !!idleSnap && idleSnap.done === doneCount && idleSnap.drafts === JSON.stringify(dictDrafts);
-  const dictStartedNow = hasStartedDictation(doneCount, Object.keys(dictDrafts).length);
+  const dictPaused = !!idleSnap && idleSnap.done === writtenCount && idleSnap.drafts === JSON.stringify(dictDrafts);
+  const dictStartedNow = hasStartedDictation(writtenCount, Object.keys(dictDrafts).length);
   const localDictPercent = calcDictationPercent(doneCount, dictTotal);
   const effectiveCompleted = Math.max(initialCompleted, localCompleted);
   const syncProgress = loggedIn && !!sourceUrl;
@@ -948,7 +979,7 @@ export default function ShadowPlayer({
   const prev = () => prevIdx !== undefined && go(prevIdx);
   const next = () => nextIdx !== undefined && go(nextIdx);
   // Chính tả: hết câu phía sau mà bài còn câu chưa chép (đã bỏ qua) → quay lại câu đó
-  const dictNextIdx = nextIdx ?? dictAll.find((k) => !dictDone[k] && k !== idx);
+  const dictNextIdx = nextIdx ?? dictAll.find((k) => !dictComplete[k] && k !== idx);
   /** Câu đang chọn không có sao → về câu ⭐ gần nhất */
   const toNearestStarred = () => {
     const i = starredIdx.find((k) => k >= idx) ?? starredIdx.at(-1);
@@ -963,12 +994,12 @@ export default function ShadowPlayer({
   /** Lượt chính tả đang làm; chưa có → chọn lượt mới */
   const ensureRound = () => {
     if (dictPick.length) return dictPick;
-    const round = pickDictation(texts, dictDone);
+    const round = pickDictation(texts, dictComplete);
     setDictPick(round);
     return round;
   };
   const newRound = () => {
-    const round = pickDictation(texts, dictDone);
+    const round = pickDictation(texts, dictComplete);
     setDictPick(round);
     setDictDrafts({});
     setEarned({});
@@ -980,7 +1011,7 @@ export default function ShadowPlayer({
     let i = resumeIdx.current;
     if (allowDictation && !dictationLocked) {
       const round = ensureRound();
-      if (round.length && !round.includes(i)) i = round.find((k) => !dictDone[k]) ?? round[0];
+      if (round.length && !round.includes(i)) i = round.find((k) => !dictComplete[k]) ?? round[0];
     }
     select(i);
     if (i > 0) setResumed(i);
@@ -1030,13 +1061,16 @@ export default function ShadowPlayer({
         const p = res.progress;
         if (!p) return;
         const done = Object.fromEntries(Object.entries(p.dictDone).filter(([k]) => Number(k) < segments.length));
+        const said = p.spoken ? p.spoken.filter((k) => k < segments.length) : null;
+        const saidSet = said && new Set(said);
+        const complete = saidSet ? Object.fromEntries(Object.entries(done).filter(([k]) => saidSet.has(Number(k)))) : done;
         const dict = allowDictation;
         // Lượt chính tả đã lưu (chưa có mà đang ở Chính tả → chọn lượt mới)
         const pick = (p.dictPick ?? []).filter((k) => k < segments.length && hasWords(texts[k]));
         // Lượt cũ (5–10 câu ngẫu nhiên) → nối thêm mọi câu chưa chép để làm lần lượt tới cuối bài
-        const round = pick.length || dict ? [...new Set([...pick, ...pickDictation(texts, done)])].sort((a, b) => a - b) : pick;
+        const round = pick.length || dict ? [...new Set([...pick, ...pickDictation(texts, complete)])].sort((a, b) => a - b) : pick;
         let i = Math.min(p.idx, segments.length - 1);
-        if (dict && round.length && !round.includes(i)) i = round.find((k) => !done[k]) ?? round[0];
+        if (dict && round.length && !round.includes(i)) i = round.find((k) => !complete[k]) ?? round[0];
         resumeIdx.current = i;
         if (!peekRef.current) setIdx(i);
         setDictPick(round);
@@ -1044,6 +1078,7 @@ export default function ShadowPlayer({
         // Mức chính tả học lần trước (trên web hay app)
         if (p.dictLevel) update({ dictLevel: normalizeDictLevel(p.dictLevel, DEFAULTS.dictLevel) });
         setDictDone(done);
+        setSpoken(said);
         setEarned(p.dictRoundPts ?? {});
         // Chữ đã gõ dở của lượt này (F5 / vào lại không phải gõ lại) → dựng lại ô chính tả đang mở
         const drafts = Object.fromEntries(Object.entries(p.dictDrafts ?? {}).filter(([k]) => Number(k) < segments.length && round.includes(Number(k))));
@@ -1201,12 +1236,12 @@ export default function ShadowPlayer({
   useEffect(() => {
     if (!dictation || !ready || roundInit.current || dictPick.length) return;
     roundInit.current = true;
-    const round = pickDictation(texts, dictDone);
+    const round = pickDictation(texts, dictComplete);
     /* eslint-disable react-hooks/set-state-in-effect -- chọn lượt 1 lần khi mở bài ở chế độ Chính tả */
     setDictPick(round);
-    if (round.length && !round.includes(idx)) setIdx(round.find((k) => !dictDone[k]) ?? round[0]);
+    if (round.length && !round.includes(idx)) setIdx(round.find((k) => !dictComplete[k]) ?? round[0]);
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [dictation, ready, dictPick.length, texts, dictDone, idx]);
+  }, [dictation, ready, dictPick.length, texts, dictComplete, idx]);
 
   const flushProgress = useCallback(() => {
     const b = pendingSave.current;
@@ -1240,6 +1275,7 @@ export default function ShadowPlayer({
       dictLevel: settings.dictLevel,
       dictDone,
       seen: [...seen],
+      ...(spoken && { spoken }),
       dictPick,
       dictDrafts,
     };
@@ -1295,6 +1331,8 @@ export default function ShadowPlayer({
     dictationLocked,
     settings.dictLevel,
     dictDone,
+    spoken,
+    writtenCount,
     seen,
     dictPick,
     dictDrafts,
@@ -1394,6 +1432,8 @@ export default function ShadowPlayer({
     setIdx(round.length ? round[0] : 0);
     setSeen(new Set());
     setDictDone({});
+    setSpoken((sp) => (sp ? [] : sp));
+    setSpeakChecks({});
     setDictPick(round);
     setDictDrafts({});
     setEarned({});
@@ -1427,7 +1467,7 @@ export default function ShadowPlayer({
     );
 
   // Xong lượt chính tả (hoặc đã chép hết bài) → điểm của lượt + chọn lượt mới
-  const roundDone = dictation && dictPick.length > 0 && dictPick.every((k) => dictDone[k]);
+  const roundDone = dictation && dictPick.length > 0 && dictPick.every((k) => dictComplete[k]);
   const roundScore = dictPick.reduce((a, k) => ({ c: a.c + (dictDone[k]?.correct ?? 0), n: a.n + (dictDone[k]?.total ?? 0) }), { c: 0, n: 0 });
   const roundPoints = dictPick.reduce((p, k) => p + (earned[k] ?? 0), 0);
   const left = dictTotal - doneCount;
@@ -2072,7 +2112,14 @@ export default function ShadowPlayer({
               onWord={(w) => pickWord(w)}
               onTyping={setTyping}
               translation={settings.showTranslation ? trText(current.text) : undefined}
-              speak={{ recording: isRecording, hasRec, onToggle: toggleRecord, onPlay: () => playRecording(idx) }}
+              speak={{
+                recording: isRecording,
+                hasRec,
+                onToggle: toggleRecord,
+                onPlay: () => playRecording(idx),
+                check: speakChecks[idx],
+                passed: spoken ? spoken.includes(idx) : undefined,
+              }}
               onDraft={(d) =>
                 setDictDrafts((prev) => {
                   const drafts = { ...prev };
@@ -2314,7 +2361,7 @@ export default function ShadowPlayer({
               // Chính tả: câu đang chép dở → hiện ngay các từ đã gõ đúng / đã xem / cho sẵn, từ chưa có để "···"
               const partial = dictation && hidden && dictDrafts[i] ? draftWords(s.text, dictDrafts[i], settings.dictLevel) : null;
               const phrases = showPhr && !hidden ? (phr[s.text] ?? []) : [];
-              const passed = dictation ? !!dictDone[i] : seen.has(i);
+              const passed = dictation ? !!dictComplete[i] : seen.has(i);
               return (
                 // Bàn phím: Tab tới dòng, Enter / Space để phát câu đó
                 <div

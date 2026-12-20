@@ -20,8 +20,8 @@ const GAP_MS = 600; // nghỉ giữa hai câu khi tự chuyển
 const RATES = [1, 0.75, 0.5];
 const PAD = 16;
 
-function Ctl({ icon, label, onPress, disabled, primary }: { icon: SFSymbol; label: string; onPress: () => void; disabled?: boolean; primary?: boolean }) {
-  const size = primary ? 52 : 42;
+/** Nút tròn ở thanh dưới đáy — cùng cỡ với thanh điều khiển màn học (⏮ 44 · ↺ 48 · ▶ 56) */
+function Ctl({ icon, label, onPress, disabled, primary, size = 44 }: { icon: SFSymbol; label: string; onPress: () => void; disabled?: boolean; primary?: boolean; size?: number }) {
   return (
     <Pressable
       onPress={() => {
@@ -43,7 +43,7 @@ function Ctl({ icon, label, onPress, disabled, primary }: { icon: SFSymbol; labe
         opacity: disabled ? 0.35 : pressed ? 0.7 : 1,
       })}
     >
-      <SymbolView name={icon} size={primary ? 22 : 17} tintColor={primary ? C.onAccent : C.text} weight="semibold" />
+      <SymbolView name={icon} size={primary ? 23 : 18} tintColor={primary ? C.onAccent : C.text} weight="semibold" />
     </Pressable>
   );
 }
@@ -96,7 +96,7 @@ export default function SentencesScreen() {
   const [status, setStatus] = useState<"playing" | "paused" | "ended">("playing");
   const [round, setRound] = useState(0);
   const [rate, setRate] = useState(1);
-  const [auto, setAuto] = useState(true);
+  const [auto, setAuto] = useState(false); // mặc định: đọc xong câu thì dừng, bấm ⏭ / bật "Tự chuyển câu" để đi tiếp
   const [trOn, setTrOn] = useState(true);
   const [ytHidden, setYtHidden] = useYtHidden(); // chung cả app, mặc định ẩn video YouTube (vẫn phát tiếng)
   const next = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -225,24 +225,8 @@ export default function SentencesScreen() {
                   </Text>
                 )}
               </View>
-              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 14 }}>
-                <Ctl icon="backward.end.fill" label={t("sent.prev")} onPress={() => go(Math.max(0, at - 1))} disabled={at === 0} />
-                <Ctl icon="arrow.counterclockwise" label={t("sent.again")} onPress={() => go(at)} />
-                <Ctl
-                  icon={status === "playing" ? "pause.fill" : "play.fill"}
-                  label={status === "playing" ? t("sent.pause") : t("sent.play")}
-                  primary
-                  onPress={() => {
-                    clearTimeout(next.current);
-                    if (status === "ended") go(at);
-                    else setStatus(status === "playing" ? "paused" : "playing");
-                  }}
-                />
-                <Ctl icon="forward.end.fill" label={t("sent.next")} onPress={() => go(at + 1)} disabled={at + 1 >= lines.length} />
-              </View>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <Chip label={`${rate}×`} a11y={t("sent.rate")} onPress={() => setRate((r) => RATES[(RATES.indexOf(r) + 1) % RATES.length])} />
-                <Chip label={t("sent.auto")} on={auto} onPress={() => setAuto((a) => !a)} />
                 <Chip label={t("sent.translate")} on={trOn} onPress={() => setTrOn((v) => !v)} />
                 {!!track.yt && <Chip label={t("sent.video")} on={!ytHidden} onPress={() => setYtHidden((v) => !v)} />}
                 <View style={{ flex: 1 }} />
@@ -320,6 +304,53 @@ export default function SentencesScreen() {
               );
             }}
           />
+
+          {/* Thanh dưới đáy (như màn học): tự chuyển câu · ⏮ ↺ ▶ ⏭ */}
+          {track && (
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-evenly", paddingHorizontal: 12, paddingTop: 8, paddingBottom: 6, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.background }}>
+              <Pressable
+                onPress={() => {
+                  haptic.select();
+                  setAuto((a) => !a);
+                }}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: auto }}
+                accessibilityLabel={t("sent.auto")}
+                hitSlop={4}
+                style={({ pressed }) => ({
+                  height: 36,
+                  paddingHorizontal: 10,
+                  borderRadius: 18,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 5,
+                  borderWidth: 1,
+                  borderColor: auto ? C.accent : C.border,
+                  backgroundColor: auto ? C.accentSoft : "transparent",
+                  opacity: pressed ? 0.7 : 1,
+                })}
+              >
+                <SymbolView name="arrow.right.to.line" size={13} tintColor={auto ? C.accentText : C.muted} weight="semibold" />
+                <Text maxFontSizeMultiplier={1.2} style={{ color: auto ? C.accentText : C.muted, fontSize: 12.5, fontWeight: "700" }}>
+                  {t("sent.autoShort")}
+                </Text>
+              </Pressable>
+              <Ctl icon="backward.end.fill" label={t("sent.prev")} onPress={() => go(Math.max(0, at - 1))} disabled={at <= 0} />
+              <Ctl icon="arrow.counterclockwise" label={t("sent.again")} onPress={() => go(at)} size={48} />
+              <Ctl
+                icon={status === "playing" ? "pause.fill" : "play.fill"}
+                label={status === "playing" ? t("sent.pause") : t("sent.play")}
+                primary
+                size={56}
+                onPress={() => {
+                  clearTimeout(next.current);
+                  if (status === "ended") go(at);
+                  else setStatus(status === "playing" ? "paused" : "playing");
+                }}
+              />
+              <Ctl icon="forward.end.fill" label={t("sent.next")} onPress={() => go(at + 1)} disabled={at + 1 >= lines.length} />
+            </View>
+          )}
         </View>
       )}
     </SafeAreaView>

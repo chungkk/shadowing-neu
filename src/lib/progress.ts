@@ -1,6 +1,6 @@
 import "server-only";
 import { lessonsFor } from "./access";
-import { getLesson, getProgress, getUserById, listOwnLessons, listProgress, type Level, type Progress } from "./db";
+import { dictCompleteCount, getLesson, getProgress, getUserById, listOwnLessons, listProgress, type Level, type Progress } from "./db";
 import {
   DICTATION_LIMITS,
   DICTATION_MIN_PERCENT,
@@ -22,15 +22,15 @@ export const STALE_PROGRESS_MS = 30 * 86_400_000;
 
 /** Số câu đã hoàn thành của lượt đang học — đồng bộ công thức với `percent(p)` */
 export const doneCount = (p: Progress) =>
-  p.total ? Math.min(p.total, Math.max(p.seen.length, Object.keys(p.dictDone).length)) : 0;
+  p.total ? Math.min(p.total, Math.max(p.seen.length, dictCompleteCount(p))) : 0;
 
 /**
- * % đã học. Quy trình là Chính tả trước rồi mới Shadowing → bài bật Chính tả (có dictTotal) chỉ tính số câu đã chép /
+ * % đã học. Quy trình là Chính tả trước rồi mới Shadowing → bài bật Chính tả (có dictTotal) chỉ tính số câu đã xong (chép + nói đạt) /
  * số câu chép được (bỏ câu chỉ có ♪ / [Musik]); bài không có Chính tả mới tính số câu đã nghe.
  * Làm tròn xuống (199/200 câu chưa là "xong"); đã học ít nhất 1 câu thì tối thiểu 1%
  */
 export const percent = (p: Progress, dictTotal?: number) => {
-  if (dictTotal && dictTotal > 0) return calcDictationPercent(Math.min(dictTotal, Object.keys(p.dictDone).length), dictTotal);
+  if (dictTotal && dictTotal > 0) return calcDictationPercent(Math.min(dictTotal, dictCompleteCount(p)), dictTotal);
   const done = doneCount(p);
   return done ? Math.max(1, Math.floor((done * 100) / p.total)) : 0;
 };
@@ -55,8 +55,8 @@ export function unfinished(userId: number, limit = 4, now = Date.now()) {
       if (!lesson?.dictation || !lesson.videoId) return [];
       const dictTotal = lesson.dictSentenceCount ?? lesson.sentenceCount ?? p.total;
       if (dictTotal <= 0) return [];
-      const dictDone = Math.min(dictTotal, Object.keys(p.dictDone).length);
-      if (!hasStartedDictation(dictDone, Object.keys(p.dictDrafts).length) || dictDone >= dictTotal) return [];
+      const dictDone = Math.min(dictTotal, dictCompleteCount(p));
+      if (!hasStartedDictation(Object.keys(p.dictDone).length, Object.keys(p.dictDrafts).length) || dictDone >= dictTotal) return [];
       const at = p.dictAt || p.updatedAt;
       if (at && now - at >= STALE_PROGRESS_MS) return [];
       return [
@@ -105,8 +105,8 @@ export function unfinishedDictation(userId: number, limit = 12, now = Date.now()
     if (!lesson || !lesson.dictation || !lesson.videoId) continue;
     const dictTotal = lesson.dictSentenceCount ?? lesson.sentenceCount ?? p.total;
     if (dictTotal <= 0) continue;
-    const dictDone = Math.min(dictTotal, Object.keys(p.dictDone).length);
-    if (!hasStartedDictation(dictDone, Object.keys(p.dictDrafts).length)) continue;
+    const dictDone = Math.min(dictTotal, dictCompleteCount(p));
+    if (!hasStartedDictation(Object.keys(p.dictDone).length, Object.keys(p.dictDrafts).length)) continue;
     const dictPercent = calcDictationPercent(dictDone, dictTotal);
     if (dictPercent >= 100) continue;
     const blocker = blockerById.get(lesson.id);
@@ -162,8 +162,8 @@ export function getDictationBlockers(userId: number): DictationBlocker[] {
     if (!lesson || p.completed > 0 || isIdleDictation(p.dictAt, now)) continue;
     const total = lesson.dictSentenceCount ?? lesson.sentenceCount ?? p.total;
     if (total <= 0) continue;
-    const done = Math.min(total, Object.keys(p.dictDone).length);
-    if (!hasStartedDictation(done, Object.keys(p.dictDrafts).length)) continue;
+    const done = Math.min(total, dictCompleteCount(p));
+    if (!hasStartedDictation(Object.keys(p.dictDone).length, Object.keys(p.dictDrafts).length)) continue;
     const pct = calcDictationPercent(done, total);
     if (pct < DICTATION_MIN_PERCENT) {
       out.push({
@@ -206,7 +206,7 @@ export function isDictationLockedFor(
     // học tiếp bài tạm gác = chiếm thêm suất → khoá như client (isDictationUnlocked)
     if (!isIdleDictation(prev.dictAt)) return false;
     const total = mergeIntoSentences(lesson.segments).filter((x) => hasWords(x.text)).length;
-    const done = Math.min(total, Object.keys(prev.dictDone).length);
+    const done = Math.min(total, dictCompleteCount(prev));
     return total > 0 && calcDictationPercent(done, total) < DICTATION_MIN_PERCENT;
   }
   return true;
@@ -237,7 +237,7 @@ export function getLessonDictationProgress(
 ): { dictPercent: number; completed: number } {
   const p = getProgress(userId, `/lesson/${lessonId}`);
   if (!p) return { dictPercent: 0, completed: 0 };
-  const done = Math.min(dictTotal, Object.keys(p.dictDone).length);
+  const done = Math.min(dictTotal, dictCompleteCount(p));
   return {
     dictPercent: calcDictationPercent(done, dictTotal),
     completed: p.completed,

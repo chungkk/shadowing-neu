@@ -72,6 +72,14 @@ function YtClip({ vid, track, preloadAt, round, paused, rate, width, onDone, onP
   const [held, setHeld] = useState(""); // lượt đã phát xong → giữ dừng trong lúc chờ chuyển câu
   const [warmed, setWarmed] = useState(false);
   const play = track ? !paused && held !== gen : !warmed;
+  // Thư viện chỉ gửi playVideo / pauseVideo khi prop `play` ĐỔI → video tự chạy lại lúc đang dừng (sự kiện đến muộn,
+  // seek trên video chưa phát…) sẽ không bị dừng. `kick` bật `play` thoáng qua rồi tắt → gửi lại pauseVideo.
+  const [kick, setKick] = useState(false);
+  useEffect(() => {
+    if (!kick) return;
+    const id = setTimeout(() => setKick(false), 50);
+    return () => clearTimeout(id);
+  }, [kick]);
   const done = useRef(false);
   const startedAt = useRef(0);
   const asking = useRef(0); // lúc gửi lệnh hỏi vị trí đang chờ trả lời (0 = không có)
@@ -105,12 +113,33 @@ function YtClip({ vid, track, preloadAt, round, paused, rate, width, onDone, onP
     return () => clearTimeout(stop);
   }, [track, warmed, ready]);
 
-  // Hỏi vị trí — chỉ trình phát đang dùng, đang phát; câu trả lời của lượt cũ bị bỏ
+  // Hỏi vị trí — trình phát đang dùng, đang phát: canh hết câu; câu trả lời của lượt cũ bị bỏ.
+  // Đang dừng (hết câu / bấm dừng / ô chờ): vẫn hỏi thưa (~0,6 giây) — vị trí còn tăng tức video vẫn chạy mà
+  // không báo "đang phát" (pauseVideo bị lỡ) → gửi lại pauseVideo, không để video phát trôi sang câu sau.
+  const idlePos = useRef<number | null>(null);
+  const idleAt = useRef(0);
   useEffect(() => {
     if (!ready) return;
     const timer = setInterval(() => {
       const { track: t, gen: g, play: p } = live.current;
-      if (!t || !p || done.current || (asking.current && Date.now() - asking.current < 1000)) return;
+      if (asking.current && Date.now() - asking.current < 1000) return;
+      if (!p) {
+        if (Date.now() - idleAt.current < 600) return;
+        idleAt.current = Date.now();
+        asking.current = Date.now();
+        ref.current
+          ?.getCurrentTime()
+          .then((pos) => {
+            const last = idlePos.current;
+            idlePos.current = pos;
+            if (!live.current.play && last !== null && pos - last > 0.25) setKick(true);
+          })
+          .catch(() => {})
+          .finally(() => (asking.current = 0));
+        return;
+      }
+      idlePos.current = null;
+      if (!t || done.current) return;
       asking.current = Date.now();
       const s = span(t);
       ref.current
@@ -133,13 +162,19 @@ function YtClip({ vid, track, preloadAt, round, paused, rate, width, onDone, onP
       width={width}
       height={(width * 9) / 16}
       videoId={vid}
-      play={play}
+      play={play || kick}
       mute={!track}
       playbackRate={rate}
       initialPlayerParams={{ start: Math.floor(track ? span(track).from : preloadAt), controls: false, rel: false, modestbranding: true, iv_load_policy: 3, preventFullScreen: true }}
       webViewProps={{ allowsInlineMediaPlayback: true, mediaPlaybackRequiresUserAction: false }}
       onReady={() => setReady(true)}
       onChangeState={(s: PLAYER_STATES) => {
+        // Đang muốn dừng mà video lại chạy → dừng lại (khung video không nhận chạm, nên "đang phát" lúc này không phải do người dùng)
+        if (s === PLAYER_STATES.PLAYING && !live.current.play) {
+          setWarmed(true); // video đã nạp → ô chờ không cần phát chớp nữa
+          setKick(true);
+          return;
+        }
         if (!live.current.track) {
           if (s === PLAYER_STATES.PLAYING) setWarmed(true); // đã tải tới đầu câu kế tiếp → dừng chờ
           return;
@@ -195,7 +230,7 @@ function YtPair(props: Props) {
         return (
           <View
             key={i}
-            pointerEvents={isAct ? "auto" : "none"}
+            pointerEvents="none" // điều khiển chỉ qua nút của app (chạm khung YouTube sẽ tự phát / mở lớp nút của YouTube)
             style={{ position: "absolute", top: 0, left: 0, width: props.width, height: h, opacity: isAct ? 1 : 0, zIndex: isAct ? 1 : 0 }}
           >
             <YtClip

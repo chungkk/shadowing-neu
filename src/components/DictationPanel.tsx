@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { ChevronRight, Eye, Flame, Mic, RotateCcw, Square, Volume2 } from "lucide-react";
 import { checkSlots, comboMilestone, comboPoints, dictationTier, dictationWordCount, givenWordIndices, hintFor, isOpenWord, nextOpenSlot, slotForTyped, slotsFromInput, splitWords, type DictationLevel, type WordState } from "@/lib/dictation";
 import { emitPoints } from "@/lib/points";
+import { SPEAK_PASS_SCORE, liveMatch, type SpeechCheck } from "@/lib/speech-check";
 import { cue } from "@/lib/cues";
 import { useIsTouchPhone, useKeyboardInset } from "@/hooks/useKeyboardInset";
 import Mascot from "./Mascot";
@@ -21,8 +22,13 @@ const NOPE: Keyframe[] = [{ transform: "none" }, { transform: "rotate(-9deg)" },
 
 /** Bản nháp 1 câu: chữ đã gõ + các từ đã bấm xem — giữ lại khi chuyển sang câu khác rồi quay về */
 export type DictDraft = { input: string; revealed: number[] };
-/** Luyện nói câu đã chép xong: đang ghi / đã có bản ghi / bấm ghi / nghe bản ghi */
-export type DictSpeak = { recording: boolean; hasRec: boolean; onToggle: () => void; onPlay: () => void };
+/** Kết quả chấm nói 1 bản ghi (Whisper nghe → so với câu gốc) */
+export type SpeakCheck = { loading: true } | { result: SpeechCheck } | { error: string };
+/**
+ * Luyện nói câu đã chép xong: đang ghi / đã có bản ghi / bấm ghi / nghe bản ghi · `check` kết quả chấm lần ghi gần nhất ·
+ * `passed` câu đã từng nói đạt (≥ SPEAK_PASS_SCORE) — câu chỉ XONG khi đã chép và đã nói đạt (undefined = không xét, vd. khách)
+ */
+export type DictSpeak = { recording: boolean; hasRec: boolean; onToggle: () => void; onPlay: () => void; check?: SpeakCheck; passed?: boolean };
 
 /**
  * Nghe chép chính tả 1 câu. Mỗi từ là 1 ô, gõ thẳng vào ô đang chọn (ô nhập thật ẩn đi); gõ đúng thì tự nhảy ô — không cần dấu cách,
@@ -253,6 +259,27 @@ export default function DictationPanel({
   const ratio = shownScore.total ? shownScore.correct / shownScore.total : 1;
   const tier = dictationTier(shownScore.correct, shownScore.total);
   const tail = `${shownScore.correct}/${shownScore.total} từ${revealedCount ? ` · xem ${revealedCount} từ` : ""}`;
+  // Kết quả nói (tách theo khoảng trắng) ↔ các ô từ (tách thêm ở gạch nối): gộp ô tới khi đủ từ → từ nói sai / bỏ sót gạch đỏ trên ô
+  const said = speak?.check && "result" in speak.check && speak.check.result.heard ? speak.check.result.words : null;
+  const speechBad = useMemo(() => {
+    if (!said) return null;
+    const nrm = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+    const list = said.filter((w) => nrm(w.word));
+    const bad = new Set<number>();
+    let j = 0;
+    let acc = "";
+    result.words.forEach((w, k) => {
+      const cur = list[j];
+      if (!cur) return;
+      if (!cur.ok) bad.add(k);
+      acc += nrm(w.text);
+      if (acc.length >= nrm(cur.word).length) {
+        j++;
+        acc = "";
+      }
+    });
+    return bad;
+  }, [said, result.words]);
   const say = result.done
     ? shownScore.total === 0
       ? "Đã hiện sẵn tên riêng — bấm tiếp nhé!"
@@ -383,12 +410,13 @@ export default function DictationPanel({
             autoComplete="off"
           />
           {result.words.map((w, k) => {
+            const saidBad = result.done && !!speechBad?.has(k);
             const shown = w.state === "correct" || w.state === "revealed" || w.state === "given";
             const state: BoxState = shown || checked ? w.state : "hint";
             const isActive = k === activeSlot && !result.done;
             const typedNow = !!slots[k] && state === "hint";
             const box = `dict-box ${won ? "dict-win" : k === stuck ? "dict-stick" : ""} ${checked && !result.done && (w.state === "wrong" || w.state === "close") ? "shake" : ""}`;
-            const boxAttrs = { "data-state": state, "data-typed": typedNow || undefined, "data-active": isActive || undefined };
+            const boxAttrs = { "data-state": state, "data-typed": typedNow || undefined, "data-active": isActive || undefined, "data-said": saidBad ? "bad" : undefined };
             if (result.done && onWord)
               return (
                 <button
@@ -397,7 +425,7 @@ export default function DictationPanel({
                   data-tap
                   className={`${box} cursor-pointer`}
                   style={{ "--i": k } as CSSProperties}
-                  title="Tra nghĩa từ này"
+                  title={saidBad ? "Nói chưa đúng từ này · bấm để tra nghĩa" : "Tra nghĩa từ này"}
                   onClick={(e) => {
                     e.stopPropagation();
                     onWord(w.text);
@@ -446,7 +474,14 @@ export default function DictationPanel({
       {result.done && speak && (
         <div className="dict-speak surface flex flex-wrap items-center gap-2 p-2.5 sm:gap-3" data-rec={speak.recording || undefined}>
           <p className="min-w-0 flex-1 basis-44 text-sm leading-snug text-muted">
-            <b className="text-foreground">Luyện nói</b> — nghe lại rồi ghi âm, nói theo câu này.
+            <b className="text-foreground">Luyện nói</b>
+            {speak.passed ? (
+              <span className="ml-1.5 font-bold text-ok-text">✓ Đạt</span>
+            ) : speak.passed === false ? (
+              <> — nói theo câu này, đạt {SPEAK_PASS_SCORE}% là xong câu.</>
+            ) : (
+              <> — nghe lại rồi ghi âm, nói theo câu này.</>
+            )}
           </p>
           <div className="flex shrink-0 items-center gap-2 max-sm:w-full">
             <Button
@@ -470,6 +505,7 @@ export default function DictationPanel({
               <Volume2 className="size-5" />
             </IconButton>
           </div>
+          {speak.check && <SpeakResult check={speak.check} target={text} />}
         </div>
       )}
       <p className="text-xs text-muted">
@@ -565,6 +601,37 @@ export default function DictationPanel({
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+/** Kết quả chấm nói: "Nói đúng c/n từ" (cùng kiểu điểm viết) — từ sai đã tô đỏ trên ô từ; "Bạn nói" để so với câu gốc (từ không khớp tô đỏ) */
+function SpeakResult({ check, target }: { check: SpeakCheck; target: string }) {
+  if ("loading" in check) return <p className="w-full text-sm text-muted">Đang nghe lại bạn nói…</p>;
+  if ("error" in check) return <p className="w-full text-sm text-muted">⚠ {check.error}</p>;
+  const { score, words, heard } = check.result;
+  if (!heard) return <p className="w-full text-sm font-bold text-red-400">Không nghe ra câu nào, thử nói to và rõ hơn</p>;
+  const counted = words.filter((w) => /[\p{L}\p{N}]/u.test(w.word));
+  const right = counted.filter((w) => w.ok).length;
+  const pass = score >= SPEAK_PASS_SCORE;
+  return (
+    <div className="flex w-full flex-col gap-1 text-sm">
+      <p>
+        <b className={`tabular-nums ${pass ? "text-ok-text" : score >= 60 ? "text-amber" : "text-red-400"}`}>
+          Nói đúng {right}/{counted.length} từ
+        </b>
+        <span className="text-muted">
+          {pass ? (right < counted.length ? " · từ đỏ là nói chưa đúng" : "") : ` · chưa đạt ${SPEAK_PASS_SCORE}%, nói lại nhé`}
+        </span>
+      </p>
+      <p className="text-muted">
+        Bạn nói:{" "}
+        {liveMatch(target, heard).words.map((w, k) => (
+          <span key={k} className={w.ok ? "text-foreground" : "font-bold text-red-400"}>
+            {w.word}{" "}
+          </span>
+        ))}
+      </p>
     </div>
   );
 }

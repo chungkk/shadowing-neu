@@ -479,6 +479,14 @@ function open() {
   // Lần cuối thực sự chép Chính tả (câu xong / bản nháp đổi) — luật tạm gác 7 ngày tính theo mốc này, không theo updated_at
   // (mở lại bài cũ để nghe Shadowing không làm bài Chính tả tạm gác chiếm lại suất) · 0 = chưa có → dùng updated_at
   if (!progressCols.some((c) => c.name === "dict_at")) db.exec("ALTER TABLE progress ADD COLUMN dict_at INTEGER NOT NULL DEFAULT 0");
+  // Chính tả: các câu đã luyện nói đạt (≥ SPEAK_PASS_SCORE %) — câu chỉ "xong" khi đã chép VÀ đã nói.
+  // Tiến độ cũ (trước khi có luật này): mọi câu đã chép coi như đã nói, để % đang hiện không bị tụt
+  if (!progressCols.some((c) => c.name === "spoken")) {
+    db.exec("BEGIN");
+    db.exec("ALTER TABLE progress ADD COLUMN spoken TEXT NOT NULL DEFAULT '[]'"); // [0, 3, 4, …]
+    db.exec("UPDATE progress SET spoken = (SELECT COALESCE(json_group_array(CAST(key AS INTEGER)), '[]') FROM json_each(progress.dict_done))");
+    db.exec("COMMIT");
+  }
   // Lịch ôn từ vựng (lặp lại ngắt quãng): mức nhớ, hạn ôn tiếp, số lần quên
   const vocabCols = db.prepare("PRAGMA table_info(vocab)").all() as { name: string }[];
   if (!vocabCols.some((c) => c.name === "srs_stage")) {
@@ -2111,6 +2119,7 @@ export type Progress = {
   dictLevel: string;
   dictDone: Record<string, DictResult>;
   seen: number[]; // các câu đã thực sự nghe (Shadowing) — % tiến độ tính theo số này
+  spoken: number[]; // Chính tả: các câu đã luyện nói đạt — câu xong = có trong dictDone VÀ trong spoken
   dictPick: number[]; // Chính tả: các câu của lượt đang làm ([] = chưa chọn)
   dictRoundAt: number; // lúc bắt đầu lượt đang làm (ms, 0 = chưa biết)
   dictDrafts: Record<string, DictDraft>; // Chính tả: chữ đã gõ dở / từ đã xem của từng câu trong lượt
@@ -2119,6 +2128,12 @@ export type Progress = {
   updatedAt: number;
 };
 export type DictDraft = { input: string; revealed: number[] };
+
+/** Số câu Chính tả đã XONG: đã chép (dictDone) và đã luyện nói đạt (spoken) — mọi % / mốc 90% / hoàn thành tính theo số này */
+export function dictCompleteCount(p: Pick<Progress, "dictDone" | "spoken">): number {
+  const spoken = new Set(p.spoken);
+  return Object.keys(p.dictDone).filter((k) => spoken.has(Number(k))).length;
+}
 
 type ProgressRow = {
   source: string;
@@ -2129,6 +2144,7 @@ type ProgressRow = {
   dict_level: string;
   dict_done: string;
   seen: string;
+  spoken: string;
   dict_pick: string;
   dict_round_at: number;
   dict_drafts: string;
@@ -2146,6 +2162,7 @@ const toProgress = (r: ProgressRow): Progress => ({
   dictLevel: r.dict_level,
   dictDone: JSON.parse(r.dict_done),
   seen: JSON.parse(r.seen ?? "[]"),
+  spoken: JSON.parse(r.spoken ?? "[]"),
   dictPick: JSON.parse(r.dict_pick ?? "[]"),
   dictRoundAt: r.dict_round_at ?? 0,
   dictDrafts: JSON.parse(r.dict_drafts ?? "{}"),
@@ -2174,20 +2191,20 @@ export function saveProgress(userId: number, p: Omit<Progress, "updatedAt" | "co
   // dict_at chỉ đổi khi phần Chính tả thực sự đổi; không đổi thì giữ mốc cũ (hàng cũ chưa có mốc → lấy updated_at cũ)
   conn()
     .prepare(
-      `INSERT INTO progress (user_id, source, title, idx, total, mode, dict_level, dict_done, seen, dict_pick, dict_round_at, dict_drafts, dict_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO progress (user_id, source, title, idx, total, mode, dict_level, dict_done, seen, spoken, dict_pick, dict_round_at, dict_drafts, dict_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(user_id, source) DO UPDATE SET title = excluded.title, idx = excluded.idx, total = excluded.total,
-         mode = excluded.mode, dict_level = excluded.dict_level, dict_done = excluded.dict_done, seen = excluded.seen,
+         mode = excluded.mode, dict_level = excluded.dict_level, dict_done = excluded.dict_done, seen = excluded.seen, spoken = excluded.spoken,
          dict_pick = excluded.dict_pick, dict_round_at = excluded.dict_round_at,
          dict_drafts = excluded.dict_drafts,
          dict_at = CASE
-           WHEN excluded.dict_done != progress.dict_done OR excluded.dict_drafts != progress.dict_drafts THEN ?
+           WHEN excluded.dict_done != progress.dict_done OR excluded.dict_drafts != progress.dict_drafts OR excluded.spoken != progress.spoken THEN ?
            WHEN progress.dict_at > 0 THEN progress.dict_at
            ELSE progress.updated_at END,
          updated_at = excluded.updated_at`,
     )
     .run(
-      userId, p.source, p.title, p.idx, p.total, p.mode, p.dictLevel, dictDone, JSON.stringify(p.seen), JSON.stringify(p.dictPick),
+      userId, p.source, p.title, p.idx, p.total, p.mode, p.dictLevel, dictDone, JSON.stringify(p.seen), JSON.stringify(p.spoken), JSON.stringify(p.dictPick),
       p.dictRoundAt, dictDrafts, dictDone !== "{}" || dictDrafts !== "{}" ? now : 0, now, now,
     );
   // Chỉ giữ MAX_PROGRESS bài học gần nhất / người (không giới hạn thì DB phình mãi)
@@ -2227,7 +2244,7 @@ export function resetProgress(userId: number, source: string, finished: boolean)
   if (!prev || !completed) return deleteProgress(userId, source);
   conn()
     .prepare(
-      `UPDATE progress SET idx = 0, dict_done = '{}', seen = '[]', dict_pick = '[]', dict_round_at = 0, dict_drafts = '{}',
+      `UPDATE progress SET idx = 0, dict_done = '{}', seen = '[]', spoken = '[]', dict_pick = '[]', dict_round_at = 0, dict_drafts = '{}',
          completed = ?, updated_at = ? WHERE user_id = ? AND source = ?`,
     )
     .run(completed, Date.now(), userId, source);
