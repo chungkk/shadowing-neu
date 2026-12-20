@@ -120,37 +120,53 @@ export default function SentencesScreen() {
     list.current?.scrollToIndex({ index: at, viewPosition: 0.3, animated: true });
   }, [at]);
 
-  const more = async (): Promise<boolean> => {
-    if (busy || !canMore) return false;
+  // Một lượt tải trang sau tại một thời điểm (cuộn tới cuối + hết câu khi tự chuyển dùng chung lượt đang chạy)
+  const loading = useRef<Promise<boolean> | null>(null);
+  const more = (): Promise<boolean> => {
+    if (loading.current) return loading.current;
+    if (!canMore) return Promise.resolve(false);
     setBusy(true);
     setMoreError("");
-    try {
-      const r = await fetchSentencePage(q, items.length);
-      setExtra((x) => [...x, ...r.items]);
-      return r.items.length > 0;
-    } catch (e) {
-      setMoreError((e as Error).message);
-      return false;
-    } finally {
-      setBusy(false);
-    }
+    loading.current = fetchSentencePage(q, items.length)
+      .then((r) => {
+        setExtra((x) => [...x, ...r.items]);
+        return r.items.length > 0;
+      })
+      .catch((e: Error) => {
+        setMoreError(e.message);
+        return false;
+      })
+      .finally(() => {
+        loading.current = null;
+        setBusy(false);
+      });
+    return loading.current;
   };
 
+  // Mỗi lần chọn câu = một lượt mới; việc hẹn giờ / tải trang của lượt cũ không được đổi câu nữa
+  const gen = useRef(0);
   const go = (i: number) => {
     clearTimeout(next.current);
+    gen.current++;
     setAt(i);
     setStatus("playing");
     setRound((n) => n + 1);
   };
 
-  const done = () => {
+  const done = (key: string) => {
+    if (key !== line?.key) return; // báo xong của câu cũ (đã chuyển câu) → bỏ
     if (!auto) return setStatus("ended");
-    if (at + 1 < lines.length) {
-      next.current = setTimeout(() => go(at + 1), GAP_MS);
-      return;
-    }
-    // Hết các câu đã tải → tải trang sau rồi phát tiếp
-    void more().then((ok) => (ok ? (next.current = setTimeout(() => go(at + 1), GAP_MS)) : setStatus("ended")));
+    const g = gen.current;
+    const step = () => {
+      if (g === gen.current) next.current = setTimeout(() => g === gen.current && go(at + 1), GAP_MS);
+    };
+    if (at + 1 < lines.length) return step();
+    // Hết các câu đã tải → tải trang sau rồi phát tiếp (trừ khi người dùng đã chọn câu khác trong lúc tải)
+    void more().then((ok) => {
+      if (g !== gen.current) return;
+      if (ok) step();
+      else setStatus("ended");
+    });
   };
 
   const tr = useLineTranslation(lines, at, trOn);
@@ -165,7 +181,7 @@ export default function SentencesScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.background, paddingTop: headerHeight }} edges={["bottom"]}>
-      <Stack.Screen options={{ title: q || t("sent.title") }} />
+      <Stack.Screen options={{ title: data ? `${data.word} · ${t("sent.n", { n: data.sentences })}` : q || t("sent.title") }} />
       {!data ? (
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: PAD }}>
           {error ? <ErrorText>{error}</ErrorText> : <ActivityIndicator color={C.accentText} />}
@@ -177,15 +193,14 @@ export default function SentencesScreen() {
           {/* Trình phát cố định */}
           {track && line && src && (
             <View style={{ paddingHorizontal: PAD, paddingTop: 8, paddingBottom: 10, gap: 9, borderBottomWidth: 1, borderBottomColor: C.line }}>
-              {/* Ẩn video: player vẫn chạy trong khung cao 0 (lấy tiếng), bù khoảng gap của cột */}
-              <View style={track.yt && ytHidden ? { height: 0, overflow: "hidden", marginBottom: -9 } : undefined}>
+              {/* Không có khung (podcast / ẩn video): player vẫn chạy trong khung cao 0, bù khoảng gap của cột */}
+              <View style={!track.yt || ytHidden ? { height: 0, overflow: "hidden", marginBottom: -9 } : undefined}>
                 <SentencePlayer
                   track={track}
                   round={round}
                   paused={status !== "playing"}
                   rate={rate}
                   width={mediaWidth}
-                  title={src.title}
                   next={nextYt}
                   onDone={done}
                   onPaused={(p) => setStatus((s) => (s === "ended" ? s : p ? "paused" : "playing"))}
@@ -268,11 +283,6 @@ export default function SentencesScreen() {
               list.current?.scrollToOffset({ offset: index * averageItemLength, animated: true });
               setTimeout(() => list.current?.scrollToIndex({ index, viewPosition: 0.3, animated: true }), 250);
             }}
-            ListHeaderComponent={
-              <Text style={{ color: C.muted, fontSize: 12, paddingHorizontal: PAD, paddingTop: 12, paddingBottom: 4 }}>
-                {t("sent.count", { word: data.word, s: data.sentences, n: data.sources })}
-              </Text>
-            }
             ListFooterComponent={
               <View style={{ padding: 12, gap: 8 }}>
                 {busy && <ActivityIndicator color={C.accentText} />}

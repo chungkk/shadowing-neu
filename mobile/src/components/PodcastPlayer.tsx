@@ -16,7 +16,7 @@ export type MediaHandle = {
 export type PodcastState = "playing" | "paused" | "ended";
 
 /** Chiều cao thẻ podcast (Player tính chỗ cho khung media) */
-export const PODCAST_PLAYER_HEIGHT = 96;
+export const PODCAST_PLAYER_HEIGHT = 60;
 
 /**
  * Trình phát bài podcast trong app: expo-audio phát thẳng file gốc từ máy chủ podcast (như web, không qua server HalloVN).
@@ -28,7 +28,6 @@ export const PodcastPlayer = forwardRef<
   {
     audioUrl: string;
     coverUrl?: string | null;
-    title: string;
     width: number;
     play: boolean;
     playbackRate: number;
@@ -37,7 +36,7 @@ export const PodcastPlayer = forwardRef<
     onChangeState: (s: PodcastState) => void;
     onError: (msg: string) => void;
   }
->(function PodcastPlayer({ audioUrl, coverUrl, title, width, play, playbackRate, lessonId, onReady, onChangeState, onError }, ref) {
+>(function PodcastPlayer({ audioUrl, coverUrl, width, play, playbackRate, lessonId, onReady, onChangeState, onError }, ref) {
   // Nguồn của hook giữ cố định (đổi nguồn = hook tạo player mới); đổi link sau này dùng player.replace
   const [initialSrc] = useState(audioUrl);
   const [src, setSrc] = useState(audioUrl);
@@ -151,11 +150,9 @@ export const PodcastPlayer = forwardRef<
 
   return (
     <View style={{ width, height: PODCAST_PLAYER_HEIGHT, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, backgroundColor: C.background }}>
-      <Image source={thumb("pod:", "mq", coverUrl)} alt="" style={{ width: 68, height: 68, borderRadius: R.md, backgroundColor: C.card2 }} contentFit="cover" />
-      <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
-        <Text numberOfLines={2} style={{ color: C.text, fontSize: 15, lineHeight: 20, fontWeight: "700" }}>
-          {title}
-        </Text>
+      {/* Tên bài đã có trên thanh đầu màn → ở đây chỉ ảnh bìa nhỏ + tiến độ */}
+      <Image source={thumb("pod:", "mq", coverUrl)} alt="" style={{ width: 44, height: 44, borderRadius: R.sm, backgroundColor: C.card2 }} contentFit="cover" />
+      <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Text style={{ color: C.muted, fontSize: 11, fontVariant: ["tabular-nums"] }}>{formatTime(status.currentTime || 0)}</Text>
           <View style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: C.card2, overflow: "hidden" }}>

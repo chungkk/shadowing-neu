@@ -23,6 +23,7 @@ import { useReduceMotion } from "./Points";
 import { C, R, STICKER, alpha, themed } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
 import { haptic } from "@/lib/haptics";
+import { useOnceHint } from "@/lib/onceHint";
 
 const BOX = themed((): Record<WordState | "hint", { border: string; bg: string; fg: string }> => ({
   correct: { border: alpha(C.ok, 0.55), bg: C.okSoft, fg: C.okText },
@@ -58,6 +59,9 @@ export type DictDraft = { input: string; revealed: number[] };
  * - Khi xong câu (`result.done`): mọi từ đều phẳng kèm vạch chân báo chạm tra từ (`WordSheet`), bản dịch nằm gọn trong chân thẻ,
  *   và phản hồi theo mức điểm (`dictationTier`). Không có hàng nút sau khi xong — chuyển câu bằng thanh điều khiển dưới / phím Return.
  * - `speak`: khối luyện nói (Shadowing) của câu — chỉ hiện khi câu đã xong, nằm ngay dưới thẻ câu.
+ * - `speech`: kết quả chấm nói của câu (từng từ theo khoảng trắng) → từ nói sai / bỏ sót được gạch đỏ ngay trên ô từ,
+ *   để câu chỉ hiện một lần và lỗi viết lẫn lỗi nói của cùng một từ nằm cùng chỗ.
+ * - Ô từ khi xong câu: chỉ làm nổi lỗi — từ viết đúng là chữ thường (vạch mảnh báo chạm tra từ), từ đã xem chữ vàng.
  */
 export function DictationPanel({
   text,
@@ -78,6 +82,7 @@ export function DictationPanel({
   compact = false,
   autoFocus,
   speak,
+  speech,
 }: {
   text: string;
   level: DictationLevel;
@@ -97,6 +102,7 @@ export function DictationPanel({
   compact?: boolean;
   autoFocus?: boolean;
   speak?: ReactNode;
+  speech?: { word: string; ok: boolean }[];
 }) {
   const { t } = useI18n();
   const refWords = useMemo(() => splitWords(text), [text]);
@@ -118,7 +124,6 @@ export function DictationPanel({
   const activeSlot = !result.done && result.words[active] && !isOpenWord(result.words[active]) ? nextOpenSlot(result.words, active) : active;
   const [reported, setReported] = useState(!!savedForLevel);
   const [score, setScore] = useState(savedForLevel);
-  const [gained, setGained] = useState(0);
   const [stuck, setStuck] = useState(-1);
 
   const reduce = useReduceMotion();
@@ -193,8 +198,7 @@ export function DictationPanel({
     setRevealed(nextRevealed);
     onDraft({ input: nextInput, revealed: [...nextRevealed] });
     const r = checkSlots(text, nextSlots, nextRevealed, level);
-    const gain = onEarn?.(r.correct, r.total, nextInput, r.words.flatMap((w, k) => (w.state === "revealed" ? [k] : []))) ?? 0;
-    if (gain > 0) setGained((g) => g + gain);
+    if (onEarn) onEarn(r.correct, r.total, nextInput, r.words.flatMap((w, k) => (w.state === "revealed" ? [k] : [])));
     setChecked(r.done);
     if (r.done) finish(r, nextSlots);
     return r;
@@ -276,6 +280,28 @@ export function DictationPanel({
         ? t("dict.sayLeft", { n: left })
         : t("dict.sayIdle");
 
+  // Căn kết quả nói (tách theo khoảng trắng, còn dấu câu đứng riêng) với các ô từ (tách thêm ở gạch nối): gộp ô tới khi đủ từ
+  const speechBad = useMemo(() => {
+    if (!speech) return null;
+    const nrm = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+    const said = speech.filter((w) => nrm(w.word));
+    const bad = new Set<number>();
+    let j = 0;
+    let acc = "";
+    result.words.forEach((w, k) => {
+      const cur = said[j];
+      if (!cur) return;
+      if (!cur.ok) bad.add(k);
+      acc += nrm(w.text);
+      if (acc.length >= nrm(cur.word).length) {
+        j++;
+        acc = "";
+      }
+    });
+    return bad;
+  }, [speech, result.words]);
+  const [tapHint, tapHintDone] = useOnceHint("dict-tap-word");
+
   const activeOpen = !result.done && !!result.words[activeSlot] && isOpenWord(result.words[activeSlot]);
   const showHeader = !compact || result.done || checked;
 
@@ -283,30 +309,32 @@ export function DictationPanel({
     const { lead, core, trail } = splitDisplayPunct(w.text);
 
     if (result.done) {
-      const isGiven = w.state === "given";
       const isRevealed = w.state === "revealed";
-      const bg = isRevealed ? C.goldSoft : isGiven ? "transparent" : alpha(C.ok, 0.1);
-      const fg = isRevealed ? C.amber : isGiven ? C.text : C.okText;
-      const line = isRevealed ? alpha(C.gold, 0.65) : isGiven ? C.border : alpha(C.ok, 0.5);
+      const saidWrong = !!speechBad?.has(k);
+      const fg = isRevealed ? C.amber : C.text;
+      const line = saidWrong ? C.red : isRevealed ? alpha(C.gold, 0.65) : C.border;
       return (
         <View key={k} style={{ flexDirection: "row", alignItems: "center", minHeight: 34 }}>
           {!!lead && <Text style={{ color: C.muted, fontSize: 16, lineHeight: 21 }}>{lead}</Text>}
           <Pressable
-            onPress={() => onWord(w.text)}
+            onPress={() => {
+              tapHintDone();
+              onWord(w.text);
+            }}
             hitSlop={{ top: 5, bottom: 5, left: 2, right: 2 }}
             accessibilityRole="button"
-            accessibilityLabel={w.text}
+            accessibilityLabel={saidWrong ? `${w.text}, ${t("dict.a11ySaidWrong")}` : w.text}
             style={({ pressed }) => ({
               minHeight: 32,
-              paddingHorizontal: isGiven ? 2 : 6,
+              paddingHorizontal: 2,
               paddingVertical: 3,
               borderRadius: 7,
               justifyContent: "center",
-              backgroundColor: pressed ? C.card2 : bg,
+              backgroundColor: pressed ? C.card2 : "transparent",
             })}
           >
-            <Text style={{ color: fg, fontSize: 16, lineHeight: 21, fontWeight: isGiven ? "600" : "700" }}>{core}</Text>
-            <View style={{ height: 1.5, borderRadius: 1, marginTop: 1, backgroundColor: line }} />
+            <Text style={{ color: fg, fontSize: 16, lineHeight: 21, fontWeight: isRevealed ? "700" : "600" }}>{core}</Text>
+            <View style={{ height: saidWrong ? 2.5 : 1, borderRadius: 1, marginTop: 1, backgroundColor: line }} />
           </Pressable>
           {!!trail && <Text style={{ color: C.muted, fontSize: 16, lineHeight: 21 }}>{trail}</Text>}
         </View>
@@ -397,7 +425,6 @@ export function DictationPanel({
             )}
             <Text accessibilityLiveRegion="polite" style={{ flex: 1, color: lowScore || (checked && !result.done) ? C.amber : C.text, fontWeight: "700", fontSize: 14, lineHeight: 20 }}>
               {say}
-              {gained > 0 && <Text style={{ color: C.gem, fontWeight: "800" }}>{` · ${t("dict.point", { n: gained })}`}</Text>}
             </Text>
           </View>
         )}
@@ -444,7 +471,7 @@ export function DictationPanel({
               {showTranslation && !!translation && <Text style={{ color: C.muted, fontSize: 14.5, lineHeight: 21 }}>{translation}</Text>}
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                 <Text style={{ flex: 1, color: C.muted, fontSize: 12 }} numberOfLines={1}>
-                  {t("dict.tapWord")}
+                  {tapHint ? t("dict.tapWord") : ""}
                 </Text>
                 {!!onToggleTranslation && (
                   <Pressable

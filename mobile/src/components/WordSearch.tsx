@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, View } from "react-native";
 import { Sentence } from "./LessonMatchList";
 import { SourceLine } from "./SentenceSource";
 import { Text } from "./Text";
-import { Button, Input, Label } from "./ui";
+import { Input, Label } from "./ui";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { speakGerman } from "@/lib/speak";
@@ -14,21 +14,38 @@ import { lineKey, useSentenceSearch, type SentenceResult } from "@/lib/useSenten
 
 type DeckHit = { word: string; gender: string; plural: string; meaning: string; deckLevel: string };
 
-const FIRST = 4; // số bài học / video hiện ngay dưới ô tra; còn lại xem ở màn Tra câu
+const FIRST = 4; // số bài học / video hiện ngay dưới ô tra (mỗi nguồn một câu tiêu biểu); đủ cả ở màn Tra câu
 
-/** Câu thật có từ này (bài học + video / podcast kho câu): chạm câu → màn Tra câu phát đúng câu đó, rồi lần lượt các câu sau */
+/**
+ * Câu thật có từ này (bài học + video / podcast kho câu), mỗi nguồn một câu tiêu biểu — nguồn có nhiều câu ghi "+N câu".
+ * Chạm câu → màn Tra câu phát đúng câu đó rồi lần lượt các câu sau; "Phát lần lượt" = phát từ câu đầu.
+ */
 function SentenceMatches({ q, data }: { q: string; data: SentenceResult }) {
   const { t } = useI18n();
   const open = (at?: string) => router.push({ pathname: "/sentences", params: at ? { q, at } : { q } });
   return (
     <View style={{ gap: 8 }}>
-      <Label>{t("sent.inVideos", { n: data.sources, s: data.sentences, word: data.word })}</Label>
-      <Button
-        title={t("sent.playAll", { n: data.sentences })}
-        variant="soft"
-        icon={<SymbolView name="play.fill" size={14} tintColor={C.accentText} />}
-        onPress={() => open()}
-      />
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+        <Label>{t("sent.inVideos", { s: data.sentences })}</Label>
+        <Pressable
+          onPress={() => open()}
+          accessibilityRole="button"
+          hitSlop={8}
+          style={({ pressed }) => ({
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 6,
+            paddingHorizontal: 12,
+            height: 30,
+            borderRadius: 99,
+            backgroundColor: C.accentSoft,
+            opacity: pressed ? 0.7 : 1,
+          })}
+        >
+          <SymbolView name="play.fill" size={11} tintColor={C.accentText} />
+          <Text style={{ color: C.accentText, fontSize: 13, fontWeight: "700" }}>{t("sent.playAll")}</Text>
+        </Pressable>
+      </View>
       <View style={{ borderRadius: R.md, borderWidth: 1, borderColor: C.border, overflow: "hidden" }}>
         {data.items.slice(0, FIRST).map((s, i) => (
           <Pressable
@@ -36,31 +53,26 @@ function SentenceMatches({ q, data }: { q: string; data: SentenceResult }) {
             onPress={() => open(lineKey(s, s))}
             accessibilityRole="button"
             style={({ pressed }) => ({
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 10,
+              gap: 5,
               paddingHorizontal: 14,
-              paddingVertical: 12,
+              paddingVertical: 11,
               borderTopWidth: i ? 1 : 0,
               borderTopColor: C.border,
               backgroundColor: pressed ? C.card2 : C.card,
             })}
           >
-            <SymbolView name="play.circle" size={20} tintColor={C.accentText} />
-            <View style={{ flex: 1, gap: 5 }}>
-              <View style={{ flexDirection: "row" }}>
-                <Sentence de={s.de} />
+            <View style={{ flexDirection: "row" }}>
+              <Sentence de={s.de} />
+            </View>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <View style={{ flex: 1 }}>
+                <SourceLine source={s} />
               </View>
-              <SourceLine source={s} />
+              {s.count > 1 && <Text style={{ color: C.muted, fontSize: 12, fontVariant: ["tabular-nums"] }}>{t("sent.moreHere", { n: s.count - 1 })}</Text>}
             </View>
           </Pressable>
         ))}
       </View>
-      {data.sources > FIRST && (
-        <Pressable onPress={() => open()} accessibilityRole="button" hitSlop={8} style={{ alignSelf: "center", paddingVertical: 6 }}>
-          <Text style={{ color: C.accentText, fontSize: 14, fontWeight: "700" }}>{t("sent.seeAll", { n: data.sources })}</Text>
-        </Pressable>
-      )}
     </View>
   );
 }

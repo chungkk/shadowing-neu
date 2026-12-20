@@ -371,8 +371,10 @@ export function SentenceList({ q, data, limit }: { q: string; data: Result; limi
     }
   };
 
+  const gen = useRef(0); // mỗi lần chọn câu = một lượt; tải trang xong mà người dùng đã chọn câu khác thì không tự chuyển nữa
   const go = (i: number) => {
     window.clearTimeout(next.current);
+    gen.current++;
     setAt(i);
     setStatus("playing");
     setRound((n) => n + 1);
@@ -392,7 +394,12 @@ export function SentenceList({ q, data, limit }: { q: string; data: Result; limi
     }
     if (!canMore) return setStatus("ended");
     // Hết trang này → tải trang sau rồi phát tiếp
-    void more().then((ok) => (ok ? (next.current = window.setTimeout(() => go(at + 1), GAP_MS)) : setStatus("ended")));
+    const g = gen.current;
+    void more().then((ok) => {
+      if (g !== gen.current) return;
+      if (ok) next.current = window.setTimeout(() => go(at + 1), GAP_MS);
+      else setStatus("ended");
+    });
   };
 
   return (

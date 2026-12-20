@@ -261,15 +261,21 @@ const cleanWord = (w: string) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, 
 /** Bản ghi ngắn hơn mức này (lỡ tay bấm) thì không gửi đi chấm */
 const SPEECH_CHECK_MIN_MS = 800;
 
-/** Dưới câu Shadowing vừa ghi: % nói đúng, câu gốc tô xanh (đúng) / đỏ gạch chân (sai, thiếu), và câu máy nghe được */
+/**
+ * Dưới câu Shadowing vừa ghi: % nói đúng, câu gốc tô xanh (đúng) / đỏ gạch chân (sai, thiếu), và câu máy nghe được.
+ * `inline` (Chính tả): từ nói sai đã gạch đỏ ngay trên các ô từ của thẻ câu → chỉ còn "Nói đúng c/n từ" (cùng kiểu với điểm viết),
+ * không in lại câu; "Máy nghe được" chỉ hiện khi điểm thấp (máy hay "sửa" thành từ có thật nên dễ gây hiểu nhầm).
+ */
 function SpeechResult({
   check,
   fs,
   hidden,
+  inline = false,
 }: {
   check: { loading: true } | { result: SpeechCheck } | { error: string };
   fs: (n: number) => number;
   hidden: boolean;
+  inline?: boolean;
 }) {
   const { t } = useI18n();
   if ("loading" in check)
@@ -283,6 +289,25 @@ function SpeechResult({
   const { score, words, heard } = check.result;
   const tone = score >= 90 ? C.okText : score >= 60 ? C.amber : C.redText;
   const wrong = words.filter((w) => !w.ok).length;
+  if (inline) {
+    const counted = words.filter((w) => /[\p{L}\p{N}]/u.test(w.word));
+    const right = counted.filter((w) => w.ok).length;
+    return (
+      <View style={{ gap: 4 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Text style={{ color: tone, fontSize: fs(14), fontWeight: "800", fontVariant: ["tabular-nums"] }}>
+            {!heard ? t("player.speechNothing") : t("player.speechScore", { c: right, n: counted.length })}
+          </Text>
+          {!!heard && wrong > 0 && <Text style={{ color: C.muted, fontSize: fs(12.5) }}>{t("player.speechMarked")}</Text>}
+        </View>
+        {!!heard && score < 60 && (
+          <Text style={{ color: C.muted, fontSize: fs(12.5), lineHeight: fs(17) }}>
+            {t("player.speechHeard")} <Text style={{ color: C.text, fontStyle: "italic" }}>“{heard}”</Text>
+          </Text>
+        )}
+      </View>
+    );
+  }
   return (
     <View style={{ gap: 6, marginTop: 4, paddingTop: 8, borderTopWidth: 1, borderTopColor: C.line }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -721,8 +746,10 @@ export default function Player({
   const inQueue = useMemo(() => queue && new Set(queue), [queue]);
   const nextIdx = queue ? queue.find((i) => i > idx) : idx < segments.length - 1 ? idx + 1 : undefined;
   const prevIdx = queue ? queue.findLast((i) => i < idx) : idx > 0 ? idx - 1 : undefined;
-  const next = () => nextIdx !== undefined && playSegment(nextIdx);
   const dictNextIdx = nextIdx ?? dictAll.find((k) => !dictDone[k] && k !== idx);
+  // Chính tả: ⏭ / vuốt đi giống Return trong thẻ — hết bài thì quay về câu chưa làm gần nhất
+  const goNextIdx = dictation ? dictNextIdx : nextIdx;
+  const next = () => goNextIdx !== undefined && playSegment(goNextIdx);
   const prev = () => prevIdx !== undefined && playSegment(prevIdx);
 
   const nextIdxRef = useRef(nextIdx);
@@ -1737,12 +1764,12 @@ export default function Player({
         }}
         hitSlop={4}
         accessibilityRole="switch"
-        accessibilityLabel={mediaHidden ? t("player.showMedia") : t("player.hideMedia")}
+        accessibilityLabel={podcast ? (mediaHidden ? t("player.showPlayer") : t("player.hidePlayer")) : mediaHidden ? t("player.showMedia") : t("player.hideMedia")}
         accessibilityState={{ checked: mediaHidden }}
         style={barBtn(mediaHidden)}
       >
         <SymbolView
-          name={podcast ? (mediaHidden ? "speaker.slash" : "waveform") : mediaHidden ? "video.slash" : "video"}
+          name={podcast ? (mediaHidden ? "eye.slash" : "eye") : mediaHidden ? "video.slash" : "video"}
           size={16}
           tintColor={mediaHidden ? C.accentText : C.muted}
           weight="semibold"
@@ -1769,10 +1796,10 @@ export default function Player({
         {!!user && <ToolIcon icon="star" iconOn="star.fill" on={starredOnly} hint={t("player.starredOnly")} onPress={toggleStarredOnly} />}
         <ToolIcon icon="pause.circle" iconOn="pause.circle.fill" on={autoStop} hint={t("player.autoStop")} onPress={toggleAutoStop} />
         <ToolIcon
-          icon={podcast ? "waveform" : "video"}
-          iconOn={podcast ? "speaker.slash" : "video.slash"}
+          icon={podcast ? "eye" : "video"}
+          iconOn={podcast ? "eye.slash" : "video.slash"}
           on={mediaHidden}
-          hint={mediaHidden ? t("player.showMedia") : t("player.hideMedia")}
+          hint={podcast ? (mediaHidden ? t("player.showPlayer") : t("player.hidePlayer")) : mediaHidden ? t("player.showMedia") : t("player.hideMedia")}
           onPress={toggleMedia}
         />
         <View style={{ flex: 1 }} />
@@ -1984,7 +2011,7 @@ export default function Player({
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ color: C.text, fontSize: 14, fontWeight: "800" }}>{t("dict.speakTitle")}</Text>
-          <Text style={{ color: C.muted, fontSize: 12, lineHeight: 17 }}>{t("dict.speakHint")}</Text>
+          {!speakCheck && !recordings[idx] && !recording && <Text style={{ color: C.muted, fontSize: 12, lineHeight: 17 }}>{t("dict.speakHint")}</Text>}
         </View>
         {recordings[idx] && !recording && (
           <Pressable
@@ -1992,9 +2019,12 @@ export default function Player({
             hitSlop={6}
             accessibilityRole="button"
             accessibilityLabel={t("player.a11yPlayRecording")}
-            style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: C.card2, borderWidth: 1, borderColor: C.line, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.65 : 1 })}
+            style={({ pressed }) => ({ height: 36, paddingHorizontal: 12, borderRadius: 18, flexDirection: "row", gap: 6, backgroundColor: C.card2, borderWidth: 1, borderColor: C.line, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.65 : 1 })}
           >
-            <SymbolView name="speaker.wave.2.fill" size={16} tintColor={C.text} />
+            <SymbolView name="play.fill" size={11} tintColor={C.text} />
+            <Text maxFontSizeMultiplier={1.2} style={{ color: C.text, fontSize: 12.5, fontWeight: "700" }}>
+              {t("dict.myVoice")}
+            </Text>
           </Pressable>
         )}
         <Pressable
@@ -2029,7 +2059,7 @@ export default function Player({
           fs={fs}
         />
       ) : (
-        speakCheck && <SpeechResult check={speakCheck} fs={fs} hidden={false} />
+        speakCheck && <SpeechResult check={speakCheck} fs={fs} hidden={false} inline />
       )}
     </View>
   );
@@ -2188,6 +2218,7 @@ export default function Player({
               saved={dictDone[idx]}
               onDraft={(d) => queueDraft(idx, d)}
               speak={speakBlock}
+              speech={speakCheck && "result" in speakCheck && speakCheck.result.heard ? speakCheck.result.words : undefined}
             />
           </View>
         </Animated.View>
@@ -2221,7 +2252,6 @@ export default function Player({
         ref={ytRef as React.Ref<MediaHandle>}
         audioUrl={podcast.audioUrl}
         coverUrl={podcast.coverUrl}
-        title={title}
         width={videoWidth}
         play={playing}
         playbackRate={rate}
@@ -2494,7 +2524,7 @@ export default function Player({
             )}
           </Pressable>
         )}
-        <NavButton icon="forward.end.fill" label={t("player.a11yNext")} onPress={next} disabled={nextIdx === undefined} size={navSize} />
+        <NavButton icon="forward.end.fill" label={t("player.a11yNext")} onPress={next} disabled={goNextIdx === undefined} size={navSize} />
       </View>
     </View>
   );

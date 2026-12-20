@@ -6,14 +6,14 @@ import { useI18n } from "@/lib/i18n";
 import { C } from "@/lib/theme";
 import type { SentenceSource } from "@/lib/useSentenceSearch";
 
-/** Dòng nguồn của câu: "A2 · Bài học · tên bài" hoặc "▶ Kênh · tên video" / "🎧 Podcast · tên tập" */
+/** Dòng nguồn của câu: "📖 A2 tên bài" hoặc "▶ Kênh · tên video" / "🎧 Podcast · tên tập" */
 export function SourceLine({ source }: { source: SentenceSource }) {
   const { t } = useI18n();
   if (source.type === "lesson") {
     return (
       <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+        <SymbolView name="book" size={13} tintColor={C.okText} accessibilityLabel={t("sent.lesson")} />
         <LevelBadge level={source.level} />
-        <Text style={{ color: C.okText, fontSize: 13, fontWeight: "700" }}>{t("sent.lesson")}</Text>
         <Text style={{ flex: 1, color: C.muted, fontSize: 13 }} numberOfLines={1}>
           {source.title}
         </Text>
