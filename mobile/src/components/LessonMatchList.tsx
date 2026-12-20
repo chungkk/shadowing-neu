@@ -12,7 +12,7 @@ import type { LessonMatch, LessonMatches } from "@/lib/useLessonSearch";
 type Open = (go: () => void) => void;
 
 /** Câu có từ tìm được bọc **…** → tô đậm */
-function Sentence({ de, size = 15 }: { de: string; size?: number }) {
+export function Sentence({ de, size = 15 }: { de: string; size?: number }) {
   return (
     <Text style={{ flex: 1, color: C.text, fontSize: size, lineHeight: size + 7, fontWeight: size > 14 ? "600" : "400" }}>
       {de.split(/\*\*(.+?)\*\*/g).map((part, k) =>

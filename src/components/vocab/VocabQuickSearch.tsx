@@ -3,8 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Loader2, Search, Square, Volume2, X } from "lucide-react";
-import LessonMatchList from "@/components/LessonMatchList";
-import { useLessonSearch } from "@/hooks/useLessonSearch";
+import { SentenceList, useSentenceSearch } from "@/components/SentenceSearch";
 import { speakGerman, stopSpeaking } from "@/lib/speak";
 
 type SearchResult = {
@@ -37,8 +36,9 @@ export default function VocabQuickSearch() {
   const items = matched ? result.items : [];
   const loading = active && !matched;
   const searched = matched;
-  const { data: inLessons, error: lessonsError } = useLessonSearch(active ? trimmed : "", { delay: 250 });
-  const lessonsDone = !!inLessons || !!lessonsError;
+  // Câu thật chứa từ này (bài học + video / podcast kho câu, tính cả dạng chia: aufmachen → macht … auf, aufgemacht)
+  const { data: inSentences, error: sentencesError } = useSentenceSearch(active ? trimmed : "", 250);
+  const sentencesDone = !!inSentences || !!sentencesError;
 
   useEffect(() => {
     if (!active) return;
@@ -107,7 +107,7 @@ export default function VocabQuickSearch() {
 
       {/* Kết quả tra cứu */}
       <div aria-live="polite">
-        {searched && items.length === 0 && !loading && lessonsDone && !inLessons?.items.length && (
+        {searched && items.length === 0 && !loading && sentencesDone && !inSentences?.items.length && (
           <div className="surface flex flex-col gap-2 p-4 text-sm">
             <p className="font-semibold text-foreground">
               Không tìm thấy mục nào khớp “{query.trim()}”.
@@ -182,16 +182,14 @@ export default function VocabQuickSearch() {
           </ul>
         )}
 
-        {/* Các bài có từ này trong lời thoại (tính cả dạng chia: auftaucht, tauchen … auf) */}
-        {!!inLessons?.items.length && (
+        {/* Câu thật có từ này: bài học (bấm mở đúng câu) + video / podcast (bấm nghe đúng đoạn) */}
+        {!!inSentences?.items.length && (
           <div className="mt-4 flex flex-col gap-2">
             <h3 className="label">
-              Trong video · {inLessons.word} · {inLessons.sentences} câu, {inLessons.lessons} bài
+              Trong video · <span lang="de">{inSentences.word}</span> · {inSentences.sentences.toLocaleString("vi-VN")} câu,{" "}
+              {inSentences.sources.toLocaleString("vi-VN")} bài học / video
             </h3>
-            <LessonMatchList key={inLessons.word} matches={inLessons} first={4} />
-            <Link href={`/tra-cau?q=${encodeURIComponent(trimmed)}`} className="inline-flex min-h-9 items-center gap-1 self-start text-xs font-bold text-link hover:underline">
-              Xem mọi câu, kể cả video & podcast ngoài bài học <ArrowRight className="size-3.5" aria-hidden />
-            </Link>
+            <SentenceList key={trimmed} q={trimmed} data={inSentences} limit={5} />
           </div>
         )}
       </div>

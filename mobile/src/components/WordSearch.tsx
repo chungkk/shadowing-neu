@@ -1,24 +1,77 @@
+import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
-import { LessonMatchList } from "./LessonMatchList";
+import { Sentence } from "./LessonMatchList";
+import { SourceLine } from "./SentenceSource";
 import { Text } from "./Text";
-import { Input, Label } from "./ui";
+import { Button, Input, Label } from "./ui";
 import { api } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { speakGerman } from "@/lib/speak";
 import { C, R } from "@/lib/theme";
-import { useLessonSearch } from "@/lib/useLessonSearch";
+import { lineKey, useSentenceSearch, type SentenceResult } from "@/lib/useSentenceSearch";
 
 type DeckHit = { word: string; gender: string; plural: string; meaning: string; deckLevel: string };
 
-/** Ô tra từ đầu màn Từ vựng: nghĩa trong các bộ từ (chạm để nghe) + các bài học có từ này trong lời thoại */
+const FIRST = 4; // số bài học / video hiện ngay dưới ô tra; còn lại xem ở màn Tra câu
+
+/** Câu thật có từ này (bài học + video / podcast kho câu): chạm câu → màn Tra câu phát đúng câu đó, rồi lần lượt các câu sau */
+function SentenceMatches({ q, data }: { q: string; data: SentenceResult }) {
+  const { t } = useI18n();
+  const open = (at?: string) => router.push({ pathname: "/sentences", params: at ? { q, at } : { q } });
+  return (
+    <View style={{ gap: 8 }}>
+      <Label>{t("sent.inVideos", { n: data.sources, s: data.sentences, word: data.word })}</Label>
+      <Button
+        title={t("sent.playAll", { n: data.sentences })}
+        variant="soft"
+        icon={<SymbolView name="play.fill" size={14} tintColor={C.accentText} />}
+        onPress={() => open()}
+      />
+      <View style={{ borderRadius: R.md, borderWidth: 1, borderColor: C.border, overflow: "hidden" }}>
+        {data.items.slice(0, FIRST).map((s, i) => (
+          <Pressable
+            key={lineKey(s, s)}
+            onPress={() => open(lineKey(s, s))}
+            accessibilityRole="button"
+            style={({ pressed }) => ({
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 10,
+              paddingHorizontal: 14,
+              paddingVertical: 12,
+              borderTopWidth: i ? 1 : 0,
+              borderTopColor: C.border,
+              backgroundColor: pressed ? C.card2 : C.card,
+            })}
+          >
+            <SymbolView name="play.circle" size={20} tintColor={C.accentText} />
+            <View style={{ flex: 1, gap: 5 }}>
+              <View style={{ flexDirection: "row" }}>
+                <Sentence de={s.de} />
+              </View>
+              <SourceLine source={s} />
+            </View>
+          </Pressable>
+        ))}
+      </View>
+      {data.sources > FIRST && (
+        <Pressable onPress={() => open()} accessibilityRole="button" hitSlop={8} style={{ alignSelf: "center", paddingVertical: 6 }}>
+          <Text style={{ color: C.accentText, fontSize: 14, fontWeight: "700" }}>{t("sent.seeAll", { n: data.sources })}</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+/** Ô tra từ đầu màn Từ vựng: nghĩa trong các bộ từ (chạm để nghe) + câu thật có từ này trong bài học / video / podcast */
 export function WordSearch() {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
   const [decks, setDecks] = useState<{ q: string; items: DeckHit[] } | null>(null);
   const q = query.trim().length >= 2 ? query.trim() : "";
-  const lessons = useLessonSearch(q, { delay: 300 });
+  const lessons = useSentenceSearch(q, 300);
 
   useEffect(() => {
     if (!q) return;
@@ -83,12 +136,7 @@ export function WordSearch() {
           })}
         </View>
       )}
-      {!!matches?.items.length && (
-        <View style={{ gap: 8 }}>
-          <Label>{t("word.lessonsTitle", { n: matches.lessons, s: matches.sentences, word: matches.word })}</Label>
-          <LessonMatchList key={matches.word} matches={matches} first={4} />
-        </View>
-      )}
+      {!!matches?.items.length && <SentenceMatches q={q} data={matches} />}
       {!!q && !loading && !words.length && !matches?.items.length && (
         <Text style={{ color: lessons.error ? C.redText : C.muted, fontSize: 14, textAlign: "center" }}>{lessons.error ?? t("vocab.notFound", { q })}</Text>
       )}

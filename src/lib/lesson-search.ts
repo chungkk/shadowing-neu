@@ -25,9 +25,9 @@ import { mergeIntoSentences } from "./subtitles";
  */
 
 // src = vị trí nguồn (bài học / video kho câu) trong chỉ mục · opens = mở đầu câu mới (từ đầu viết hoa không hẳn là danh từ)
-// start / end: giây trong video / tập (chỉ câu của kho câu cần — bài học mở bằng số thứ tự câu)
+// start / end: giây trong video / tập (trình phát lần lượt trên /tra-cau; bài học còn mở được bằng số thứ tự câu)
 type Unit = { src: number; idx: number; text: string; opens: boolean; start?: number; end?: number };
-type LessonMeta = { type: "lesson"; id: number; title: string; slug: string; level: string };
+type LessonMeta = { type: "lesson"; id: number; title: string; slug: string; level: string; videoId: string; audioUrl: string | null };
 type CorpusMeta = { type: "youtube" | "podcast"; sourceId: string; title: string; channel: string; audioUrl: string | null };
 type Index = {
   rev: string;
@@ -48,8 +48,11 @@ export type LessonSearch = { word: string; lessons: number; sentences: number; i
 /** Câu trong video / tập của kho câu: `start` / `end` = giây để phát đúng đoạn */
 type TimedHit = { start: number; end: number; de: string };
 export type CorpusHit = { type: "youtube" | "podcast"; sourceId: string; title: string; channel: string; audioUrl: string | null; count: number; more: TimedHit[] } & TimedHit;
+/** Câu bài học trên /tra-cau: thêm mốc giây + nguồn phát (YouTube `videoId`, bài podcast có `audioUrl`) cho trình phát lần lượt */
+type TimedLessonHit = { type: "lesson"; lessonId: number; slug: string; title: string; level: string; videoId: string; audioUrl: string | null; count: number; more: (SentenceHit & TimedHit)[] } & SentenceHit &
+  TimedHit;
 /** Kết quả trang /tra-cau: bài học lẫn kho câu, xếp chung theo câu dễ đọc. `sources` = tổng số bài + video / tập */
-export type SentenceSearch = { word: string; sources: number; sentences: number; items: ((LessonHit & { type: "lesson" }) | CorpusHit)[] };
+export type SentenceSearch = { word: string; sources: number; sentences: number; items: (TimedLessonHit | CorpusHit)[] };
 
 /** Số bài mỗi lần tải; còn nữa thì gọi tiếp với `offset` */
 const PAGE = 20;
@@ -58,10 +61,12 @@ const MAX_RESULTS = 100;
 const LEVEL_RANK: Record<string, number> = { A1: 1, A2: 2, B1: 3, B2: 4, C1: 5, C2: 6 };
 const SENTENCE_END = /[.!?…]["»«“”'’)]*$/;
 
+/** Tăng khi đổi cấu trúc chỉ mục: chỉ mục cũ còn trên globalThis (dev nạp lại code) thì bị dựng lại */
+const SHAPE = 2;
 const g = globalThis as unknown as { __lessonSearch?: Index };
 
 function index(): Index {
-  const rev = `${lessonsRevision()}:${corpusRevision()}`;
+  const rev = `${SHAPE}:${lessonsRevision()}:${corpusRevision()}`;
   if (g.__lessonSearch?.rev === rev) return g.__lessonSearch;
 
   const sources: Index["sources"] = [];
@@ -83,8 +88,7 @@ function index(): Index {
     });
   };
   for (const { segments, ...meta } of publishedLessonSegments()) {
-    // Bài học mở bằng số thứ tự câu → không cần giữ thời gian
-    add(sources.push({ type: "lesson", ...meta }) - 1, mergeIntoSentences(segments).map((s) => ({ text: s.text })));
+    add(sources.push({ type: "lesson", ...meta }) - 1, mergeIntoSentences(segments).map(({ text, start, end }) => ({ text, start, end })));
   }
   for (const { sentences, sourceId, kind, title, channel, audioUrl } of corpusSources()) {
     add(sources.push({ type: kind, sourceId, title, channel, audioUrl }) - 1, sentences.map(([start, end, text]) => ({ start, end, text })));
@@ -193,7 +197,7 @@ function awkward(unit: Unit, words: number, whole: boolean): number {
 /** `not` = bài đang mở (không gợi ý lại chính nó) */
 export function searchLessons(q: string, { lemma = "", not = 0, offset = 0 }: { lemma?: string; not?: number; offset?: number } = {}): LessonSearch {
   const { word, sources, sentences, items } = searchAll(q, lemma, not, false);
-  const lessons = items as (LessonHit & { type: "lesson" })[]; // chỉ bài học → bỏ trường type cho đúng API cũ
+  const lessons = items as TimedLessonHit[]; // chỉ bài học → chỉ giữ các trường của API cũ
   return {
     word,
     lessons: sources,
@@ -282,11 +286,12 @@ function searchAll(q: string, lemma: string, not: number, corpus: boolean): Sent
   );
   const items: SentenceSearch["items"] = grouped.map(({ meta, best, more }) => {
     const count = more.length + 1;
-    if (meta.type === "lesson") {
-      const { id, type, title, slug, level } = meta;
-      return { type, lessonId: id, slug, title, level, idx: best.idx, de: best.de, count, more: more.slice(0, MAX_MORE).map(({ idx, de }) => ({ idx, de })) };
-    }
     const timed = (h: Hit): TimedHit => ({ start: h.start ?? 0, end: h.end ?? h.start ?? 0, de: h.de });
+    if (meta.type === "lesson") {
+      const { id, type, title, slug, level, videoId, audioUrl } = meta;
+      const at = (h: Hit) => ({ idx: h.idx, ...timed(h) });
+      return { type, lessonId: id, slug, title, level, videoId, audioUrl, ...at(best), count, more: more.slice(0, MAX_MORE).map(at) };
+    }
     return { ...meta, ...timed(best), count, more: more.slice(0, MAX_MORE).map(timed) };
   });
   const result = { word: query.word, sources: items.length, sentences, items };

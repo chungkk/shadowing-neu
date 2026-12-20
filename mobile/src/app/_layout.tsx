@@ -76,6 +76,7 @@ function AppStack() {
         <Stack.Screen name="stats" options={{ title: "" }} />
         <Stack.Screen name="vocab-add" options={{ title: "", presentation: "modal" }} />
         <Stack.Screen name="vocab" options={{ title: "" }} />
+        <Stack.Screen name="sentences" options={{ title: "" }} />
         <Stack.Screen name="notebook" options={{ title: "" }} />
         <Stack.Screen name="deck/[slug]/index" options={{ title: "" }} />
         <Stack.Screen name="deck/[slug]/[topic]" options={{ title: "" }} />
