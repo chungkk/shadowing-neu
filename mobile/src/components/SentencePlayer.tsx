@@ -2,10 +2,11 @@ import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import YoutubePlayer, { PLAYER_STATES, type YoutubeIframeRef } from "react-native-youtube-iframe";
+import { speakGerman, stopSpeaking } from "@/lib/speak";
 import { R } from "@/lib/theme";
 
-/** Một câu để phát: YouTube (`yt`) hoặc file audio (`audio`), từ `start` tới `end` giây */
-export type Track = { key: string; yt?: string; audio?: string; start: number; end: number };
+/** Một câu để phát: YouTube (`yt`), file audio (`audio`) từ `start` tới `end` giây, hoặc giọng đọc của máy (`tts` = câu cần đọc) */
+export type Track = { key: string; yt?: string; audio?: string; tts?: string; start: number; end: number };
 
 type Props = {
   track: Track;
@@ -313,14 +314,39 @@ function AudioClip({ track, round, paused, rate, onDone, onPaused }: Props) {
   return null;
 }
 
+/** Giọng đọc của máy: đọc cả câu mỗi lượt; dừng rồi phát tiếp = đọc lại từ đầu câu (giọng máy không dừng giữa chừng được) */
+function TtsClip({ track, round, paused, rate, onDone }: Props) {
+  const gen = `${track.key}#${round}`;
+  const [held, setHeld] = useState("");
+  const play = !paused && held !== gen;
+  useEffect(() => {
+    if (!play) return;
+    let alive = true;
+    void speakGerman(track.tts!, {
+      speed: rate,
+      onEnd: () => {
+        if (!alive) return; // bị dừng / sang câu khác
+        setHeld(gen);
+        onDone(track.key);
+      },
+    });
+    return () => {
+      alive = false;
+      void stopSpeaking();
+    };
+  }, [play, gen, rate]); // eslint-disable-line react-hooks/exhaustive-deps -- chỉ đọc lại khi sang lượt / dừng / đổi tốc độ
+  return null;
+}
+
 /**
- * Phát đúng đoạn của một câu rồi báo `onDone(key)`. Video: khung 16:9 rộng `width`; podcast: không có khung.
+ * Phát đúng đoạn của một câu rồi báo `onDone(key)`. Không có file audio → `tts` đọc bằng giọng máy. Video: khung 16:9 rộng `width`; podcast: không có khung.
  * Câu podcast vẫn giữ ô YouTube (cao 0) để video của câu kế tiếp được nạp sẵn.
  */
 export function SentencePlayer(props: Props) {
   return (
     <View style={{ width: props.width, borderRadius: R.md, overflow: "hidden", backgroundColor: "#000" }}>
       {props.track.audio && <AudioClip key={props.track.audio} {...props} />}
+      {props.track.tts && <TtsClip {...props} />}
       {(props.track.yt || props.next) && <YtPair {...props} />}
     </View>
   );

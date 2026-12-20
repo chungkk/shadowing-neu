@@ -13,10 +13,8 @@ import { haptic } from "@/lib/haptics";
 import { useI18n } from "@/lib/i18n";
 import { CONTENT_MAX, useLayout } from "@/lib/layout";
 import { C, R } from "@/lib/theme";
-import { useYtHidden } from "@/lib/videoPref";
 import { fetchSentencePage, linesOf, useLineTranslation, useSentenceSearch, type SentenceLine, type SentenceSource } from "@/lib/useSentenceSearch";
 
-const GAP_MS = 600; // nghỉ giữa hai câu khi tự chuyển
 const RATES = [1, 0.75, 0.5];
 const PAD = 16;
 
@@ -73,7 +71,7 @@ function Chip({ label, on, onPress, a11y }: { label: string; on?: boolean; onPre
 }
 
 /**
- * Tra câu + phát lần lượt (như /tra-cau trên web, kiểu YouGlish): video / podcast cố định trên đầu, câu đang phát + điều khiển,
+ * Tra câu (như /tra-cau trên web, kiểu YouGlish): câu podcast phát từ file audio, câu YouTube đọc bằng giọng máy; câu đang phát + điều khiển ở trên,
  * dưới là mọi câu có từ này (bài học lẫn kho câu) — chạm câu nào phát câu đó, câu đang phát tự cuộn vào giữa.
  * Mở từ ô tra ở tab Từ vựng: `q` = từ khoá, `at` = câu chạm vào (không có thì phát từ câu đầu).
  */
@@ -96,10 +94,7 @@ export default function SentencesScreen() {
   const [status, setStatus] = useState<"playing" | "paused" | "ended">("playing");
   const [round, setRound] = useState(0);
   const [rate, setRate] = useState(1);
-  const [auto, setAuto] = useState(false); // mặc định: đọc xong câu thì dừng, bấm ⏭ / bật "Tự chuyển câu" để đi tiếp
   const [trOn, setTrOn] = useState(true);
-  const [ytHidden, setYtHidden] = useYtHidden(); // chung cả app, mặc định ẩn video YouTube (vẫn phát tiếng)
-  const next = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const list = useRef<FlatList<SentenceLine>>(null);
   const line = at >= 0 ? lines[at] : undefined;
   const mediaWidth = Math.min(width, CONTENT_MAX) - PAD * 2;
@@ -112,7 +107,6 @@ export default function SentencesScreen() {
     const i = params.at ? lines.findIndex((l) => l.key === params.at) : 0;
     setAt(Math.max(0, i));
   }, [lines, params.at]);
-  useEffect(() => () => clearTimeout(next.current), []);
 
   // Câu đang phát luôn nằm trong tầm nhìn của danh sách
   useEffect(() => {
@@ -120,7 +114,7 @@ export default function SentencesScreen() {
     list.current?.scrollToIndex({ index: at, viewPosition: 0.3, animated: true });
   }, [at]);
 
-  // Một lượt tải trang sau tại một thời điểm (cuộn tới cuối + hết câu khi tự chuyển dùng chung lượt đang chạy)
+  // Một lượt tải trang sau tại một thời điểm (cuộn tới cuối danh sách)
   const loading = useRef<Promise<boolean> | null>(null);
   const more = (): Promise<boolean> => {
     if (loading.current) return loading.current;
@@ -143,42 +137,25 @@ export default function SentencesScreen() {
     return loading.current;
   };
 
-  // Mỗi lần chọn câu = một lượt mới; việc hẹn giờ / tải trang của lượt cũ không được đổi câu nữa
-  const gen = useRef(0);
+  // Mỗi lần chọn câu = một lượt phát mới (round đổi → phát lại kể cả cùng câu)
   const go = (i: number) => {
-    clearTimeout(next.current);
-    gen.current++;
     setAt(i);
     setStatus("playing");
     setRound((n) => n + 1);
   };
 
+  // Đọc xong câu thì dừng; bấm ⏭ để sang câu tiếp
   const done = (key: string) => {
-    if (key !== line?.key) return; // báo xong của câu cũ (đã chuyển câu) → bỏ
-    if (!auto) return setStatus("ended");
-    const g = gen.current;
-    const step = () => {
-      if (g === gen.current) next.current = setTimeout(() => g === gen.current && go(at + 1), GAP_MS);
-    };
-    if (at + 1 < lines.length) return step();
-    // Hết các câu đã tải → tải trang sau rồi phát tiếp (trừ khi người dùng đã chọn câu khác trong lúc tải)
-    void more().then((ok) => {
-      if (g !== gen.current) return;
-      if (ok) step();
-      else setStatus("ended");
-    });
+    if (key === line?.key) setStatus("ended"); // báo xong của câu cũ (đã chuyển câu) → bỏ
   };
 
   const tr = useLineTranslation(lines, at, trOn);
-  const track = useMemo<Track | null>(() => (line ? { key: line.key, yt: line.yt, audio: line.audio, start: line.start, end: line.end } : null), [line]);
+  // Câu có file audio (podcast) phát đúng đoạn trong file; câu YouTube đọc bằng giọng máy — không phải chờ nạp video
+  const track = useMemo<Track | null>(
+    () => (line ? { key: line.key, ...(line.audio ? { audio: line.audio } : { tts: line.de.replace(/\*\*/g, "") }), start: line.start, end: line.end } : null),
+    [line],
+  );
   const src = line?.source;
-  // Câu kế tiếp nằm ở video YouTube khác → trình phát thứ hai nạp sẵn video đó (chuyển câu không phải chờ tải)
-  const nextYt = useMemo(() => {
-    if (at < 0) return undefined;
-    const n = lines.slice(at + 1).find((l) => l.yt && l.yt !== lines[at]?.yt);
-    return n?.yt ? { yt: n.yt, start: n.start } : undefined;
-  }, [lines, at]);
-
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.background, paddingTop: headerHeight }} edges={["bottom"]}>
       <Stack.Screen options={{ title: data ? `${data.word} · ${t("sent.n", { n: data.sentences })}` : q || t("sent.title") }} />
@@ -193,15 +170,14 @@ export default function SentencesScreen() {
           {/* Trình phát cố định */}
           {track && line && src && (
             <View style={{ paddingHorizontal: PAD, paddingTop: 8, paddingBottom: 10, gap: 9, borderBottomWidth: 1, borderBottomColor: C.line }}>
-              {/* Không có khung (podcast / ẩn video): player vẫn chạy trong khung cao 0, bù khoảng gap của cột */}
-              <View style={!track.yt || ytHidden ? { height: 0, overflow: "hidden", marginBottom: -9 } : undefined}>
+              {/* Không có khung (podcast / giọng máy): player chạy trong khung cao 0, bù khoảng gap của cột */}
+              <View style={{ height: 0, overflow: "hidden", marginBottom: -9 }}>
                 <SentencePlayer
                   track={track}
                   round={round}
                   paused={status !== "playing"}
                   rate={rate}
                   width={mediaWidth}
-                  next={nextYt}
                   onDone={done}
                   onPaused={(p) => setStatus((s) => (s === "ended" ? s : p ? "paused" : "playing"))}
                 />
@@ -228,7 +204,6 @@ export default function SentencesScreen() {
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <Chip label={`${rate}×`} a11y={t("sent.rate")} onPress={() => setRate((r) => RATES[(RATES.indexOf(r) + 1) % RATES.length])} />
                 <Chip label={t("sent.translate")} on={trOn} onPress={() => setTrOn((v) => !v)} />
-                {!!track.yt && <Chip label={t("sent.video")} on={!ytHidden} onPress={() => setYtHidden((v) => !v)} />}
                 <View style={{ flex: 1 }} />
                 {src.type === "lesson" ? (
                   <Pressable
@@ -305,36 +280,9 @@ export default function SentencesScreen() {
             }}
           />
 
-          {/* Thanh dưới đáy (như màn học): tự chuyển câu · ⏮ ↺ ▶ ⏭ */}
+          {/* Thanh dưới đáy (như màn học): ⏮ ↺ ▶ ⏭ */}
           {track && (
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-evenly", paddingHorizontal: 12, paddingTop: 8, paddingBottom: 6, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.background }}>
-              <Pressable
-                onPress={() => {
-                  haptic.select();
-                  setAuto((a) => !a);
-                }}
-                accessibilityRole="switch"
-                accessibilityState={{ checked: auto }}
-                accessibilityLabel={t("sent.auto")}
-                hitSlop={4}
-                style={({ pressed }) => ({
-                  height: 36,
-                  paddingHorizontal: 10,
-                  borderRadius: 18,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 5,
-                  borderWidth: 1,
-                  borderColor: auto ? C.accent : C.border,
-                  backgroundColor: auto ? C.accentSoft : "transparent",
-                  opacity: pressed ? 0.7 : 1,
-                })}
-              >
-                <SymbolView name="arrow.right.to.line" size={13} tintColor={auto ? C.accentText : C.muted} weight="semibold" />
-                <Text maxFontSizeMultiplier={1.2} style={{ color: auto ? C.accentText : C.muted, fontSize: 12.5, fontWeight: "700" }}>
-                  {t("sent.autoShort")}
-                </Text>
-              </Pressable>
               <Ctl icon="backward.end.fill" label={t("sent.prev")} onPress={() => go(Math.max(0, at - 1))} disabled={at <= 0} />
               <Ctl icon="arrow.counterclockwise" label={t("sent.again")} onPress={() => go(at)} size={48} />
               <Ctl
@@ -343,7 +291,6 @@ export default function SentencesScreen() {
                 primary
                 size={56}
                 onPress={() => {
-                  clearTimeout(next.current);
                   if (status === "ended") go(at);
                   else setStatus(status === "playing" ? "paused" : "playing");
                 }}
