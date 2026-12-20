@@ -13,6 +13,7 @@ import { haptic } from "@/lib/haptics";
 import { useI18n } from "@/lib/i18n";
 import { CONTENT_MAX, useLayout } from "@/lib/layout";
 import { C, R } from "@/lib/theme";
+import { useYtHidden } from "@/lib/videoPref";
 import { fetchSentencePage, linesOf, useLineTranslation, useSentenceSearch, type SentenceLine, type SentenceSource } from "@/lib/useSentenceSearch";
 
 const GAP_MS = 600; // nghỉ giữa hai câu khi tự chuyển
@@ -97,6 +98,7 @@ export default function SentencesScreen() {
   const [rate, setRate] = useState(1);
   const [auto, setAuto] = useState(true);
   const [trOn, setTrOn] = useState(true);
+  const [ytHidden, setYtHidden] = useYtHidden(); // chung cả app, mặc định ẩn video YouTube (vẫn phát tiếng)
   const next = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const list = useRef<FlatList<SentenceLine>>(null);
   const line = at >= 0 ? lines[at] : undefined;
@@ -154,6 +156,12 @@ export default function SentencesScreen() {
   const tr = useLineTranslation(lines, at, trOn);
   const track = useMemo<Track | null>(() => (line ? { key: line.key, yt: line.yt, audio: line.audio, start: line.start, end: line.end } : null), [line]);
   const src = line?.source;
+  // Câu kế tiếp nằm ở video YouTube khác → trình phát thứ hai nạp sẵn video đó (chuyển câu không phải chờ tải)
+  const nextYt = useMemo(() => {
+    if (at < 0) return undefined;
+    const n = lines.slice(at + 1).find((l) => l.yt && l.yt !== lines[at]?.yt);
+    return n?.yt ? { yt: n.yt, start: n.start } : undefined;
+  }, [lines, at]);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.background, paddingTop: headerHeight }} edges={["bottom"]}>
@@ -169,16 +177,20 @@ export default function SentencesScreen() {
           {/* Trình phát cố định */}
           {track && line && src && (
             <View style={{ paddingHorizontal: PAD, paddingTop: 8, paddingBottom: 10, gap: 9, borderBottomWidth: 1, borderBottomColor: C.line }}>
-              <SentencePlayer
-                track={track}
-                round={round}
-                paused={status !== "playing"}
-                rate={rate}
-                width={mediaWidth}
-                title={src.title}
-                onDone={done}
-                onPaused={(p) => setStatus((s) => (s === "ended" ? s : p ? "paused" : "playing"))}
-              />
+              {/* Ẩn video: player vẫn chạy trong khung cao 0 (lấy tiếng), bù khoảng gap của cột */}
+              <View style={track.yt && ytHidden ? { height: 0, overflow: "hidden", marginBottom: -9 } : undefined}>
+                <SentencePlayer
+                  track={track}
+                  round={round}
+                  paused={status !== "playing"}
+                  rate={rate}
+                  width={mediaWidth}
+                  title={src.title}
+                  next={nextYt}
+                  onDone={done}
+                  onPaused={(p) => setStatus((s) => (s === "ended" ? s : p ? "paused" : "playing"))}
+                />
+              </View>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                 <View style={{ flex: 1 }}>
                   <SourceLine source={src} />
@@ -217,6 +229,7 @@ export default function SentencesScreen() {
                 <Chip label={`${rate}×`} a11y={t("sent.rate")} onPress={() => setRate((r) => RATES[(RATES.indexOf(r) + 1) % RATES.length])} />
                 <Chip label={t("sent.auto")} on={auto} onPress={() => setAuto((a) => !a)} />
                 <Chip label={t("sent.translate")} on={trOn} onPress={() => setTrOn((v) => !v)} />
+                {!!track.yt && <Chip label={t("sent.video")} on={!ytHidden} onPress={() => setYtHidden((v) => !v)} />}
                 <View style={{ flex: 1 }} />
                 {src.type === "lesson" ? (
                   <Pressable
