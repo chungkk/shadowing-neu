@@ -1,4 +1,5 @@
 import { Stack, router, useLocalSearchParams } from "expo-router";
+import { useHeaderHeight } from "expo-router/react-navigation";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Linking, Pressable, View } from "react-native";
@@ -12,14 +13,14 @@ import { haptic } from "@/lib/haptics";
 import { useI18n } from "@/lib/i18n";
 import { CONTENT_MAX, useLayout } from "@/lib/layout";
 import { C, R } from "@/lib/theme";
-import { fetchSentencePage, linesOf, useSentenceSearch, type SentenceLine, type SentenceSource } from "@/lib/useSentenceSearch";
+import { fetchSentencePage, linesOf, useLineTranslation, useSentenceSearch, type SentenceLine, type SentenceSource } from "@/lib/useSentenceSearch";
 
 const GAP_MS = 600; // nghỉ giữa hai câu khi tự chuyển
 const RATES = [1, 0.75, 0.5];
 const PAD = 16;
 
 function Ctl({ icon, label, onPress, disabled, primary }: { icon: SFSymbol; label: string; onPress: () => void; disabled?: boolean; primary?: boolean }) {
-  const size = primary ? 56 : 44;
+  const size = primary ? 52 : 42;
   return (
     <Pressable
       onPress={() => {
@@ -78,6 +79,7 @@ function Chip({ label, on, onPress, a11y }: { label: string; on?: boolean; onPre
 export default function SentencesScreen() {
   const { t } = useI18n();
   const { width } = useLayout();
+  const headerHeight = useHeaderHeight(); // header trong suốt (iOS) nằm đè lên màn → chừa chỗ
   const params = useLocalSearchParams<{ q: string; at?: string }>();
   const q = (params.q ?? "").trim();
   const { data, error } = useSentenceSearch(q);
@@ -94,6 +96,7 @@ export default function SentencesScreen() {
   const [round, setRound] = useState(0);
   const [rate, setRate] = useState(1);
   const [auto, setAuto] = useState(true);
+  const [trOn, setTrOn] = useState(true);
   const next = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const list = useRef<FlatList<SentenceLine>>(null);
   const line = at >= 0 ? lines[at] : undefined;
@@ -148,11 +151,12 @@ export default function SentencesScreen() {
     void more().then((ok) => (ok ? (next.current = setTimeout(() => go(at + 1), GAP_MS)) : setStatus("ended")));
   };
 
+  const tr = useLineTranslation(lines, at, trOn);
   const track = useMemo<Track | null>(() => (line ? { key: line.key, yt: line.yt, audio: line.audio, start: line.start, end: line.end } : null), [line]);
   const src = line?.source;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.background }} edges={["bottom"]}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: C.background, paddingTop: headerHeight }} edges={["bottom"]}>
       <Stack.Screen options={{ title: q || t("sent.title") }} />
       {!data ? (
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: PAD }}>
@@ -164,13 +168,14 @@ export default function SentencesScreen() {
         <View style={{ flex: 1, width: "100%", maxWidth: CONTENT_MAX, alignSelf: "center" }}>
           {/* Trình phát cố định */}
           {track && line && src && (
-            <View style={{ paddingHorizontal: PAD, paddingTop: 10, paddingBottom: 12, gap: 10, borderBottomWidth: 1, borderBottomColor: C.line }}>
+            <View style={{ paddingHorizontal: PAD, paddingTop: 8, paddingBottom: 10, gap: 9, borderBottomWidth: 1, borderBottomColor: C.line }}>
               <SentencePlayer
                 track={track}
                 round={round}
                 paused={status !== "playing"}
                 rate={rate}
                 width={mediaWidth}
+                title={src.title}
                 onDone={done}
                 onPaused={(p) => setStatus((s) => (s === "ended" ? s : p ? "paused" : "playing"))}
               />
@@ -183,8 +188,15 @@ export default function SentencesScreen() {
                   {canMore ? "+" : ""}
                 </Text>
               </View>
-              <View style={{ flexDirection: "row", minHeight: 50 }}>
-                <Sentence de={line.de} size={17} />
+              <View style={{ gap: 4 }}>
+                <View style={{ flexDirection: "row" }}>
+                  <Sentence de={line.de} size={17} />
+                </View>
+                {trOn && (
+                  <Text style={{ color: tr.error ? C.redText : C.muted, fontSize: 15, lineHeight: 21, minHeight: 21 }}>
+                    {tr.error ?? tr.text ?? "…"}
+                  </Text>
+                )}
               </View>
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 14 }}>
                 <Ctl icon="backward.end.fill" label={t("sent.prev")} onPress={() => go(Math.max(0, at - 1))} disabled={at === 0} />
@@ -204,6 +216,7 @@ export default function SentencesScreen() {
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <Chip label={`${rate}×`} a11y={t("sent.rate")} onPress={() => setRate((r) => RATES[(RATES.indexOf(r) + 1) % RATES.length])} />
                 <Chip label={t("sent.auto")} on={auto} onPress={() => setAuto((a) => !a)} />
+                <Chip label={t("sent.translate")} on={trOn} onPress={() => setTrOn((v) => !v)} />
                 <View style={{ flex: 1 }} />
                 {src.type === "lesson" ? (
                   <Pressable

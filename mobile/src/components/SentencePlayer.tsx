@@ -15,6 +15,7 @@ type Props = {
   paused: boolean;
   rate: number;
   width: number;
+  title: string; // tên tập (thẻ podcast)
   onDone: () => void; // phát hết câu (đã tự dừng)
   onPaused: (paused: boolean) => void; // người dùng chạm dừng / phát ngay trên video
 };
@@ -22,6 +23,10 @@ type Props = {
 const LEAD = 0.25; // bắt đầu sớm một chút: phụ đề hay lệch muộn, tránh mất âm đầu
 const TAIL = 0.45; // nghe hết hơi cuối câu rồi mới dừng
 const span = (t: Track) => ({ from: Math.max(0, t.start - LEAD), until: t.end + TAIL });
+/** iOS báo "paused" trễ khi đang nạp / tua → bỏ qua trong khoảng này sau mỗi lần phát (như màn học) */
+const GRACE_MS = 1500;
+/** Thẻ podcast thấp hơn khung video (không có hình) */
+export const PODCAST_HEIGHT = 76;
 
 /**
  * YouTube: một WebView dùng suốt; đổi video thì react-native-youtube-iframe gọi loadVideoById (luôn từ 0:00)
@@ -35,6 +40,7 @@ function YtClip({ track, round, paused, rate, width, onDone, onPaused }: Props) 
   const ready = useRef(false);
   const shown = useRef(track.yt);
   const done = useRef(false);
+  const startedAt = useRef(0); // đặt khi bắt đầu câu (effect bên dưới)
   const live = useRef({ track, cur, onDone, onPaused });
   useEffect(() => {
     live.current = { track, cur, onDone, onPaused };
@@ -50,6 +56,7 @@ function YtClip({ track, round, paused, rate, width, onDone, onPaused }: Props) 
   // Câu mới / nghe lại
   useEffect(() => {
     done.current = false;
+    startedAt.current = Date.now();
     const { from } = span(track);
     if (ready.current && shown.current === track.yt) {
       pending.current = null;
@@ -80,7 +87,7 @@ function YtClip({ track, round, paused, rate, width, onDone, onPaused }: Props) 
       videoId={track.yt}
       play={!paused && held !== cur}
       playbackRate={rate}
-      initialPlayerParams={{ start: Math.floor(span(track).from), rel: false, modestbranding: true, iv_load_policy: 3, preventFullScreen: true }}
+      initialPlayerParams={{ start: Math.floor(span(track).from), controls: false, rel: false, modestbranding: true, iv_load_policy: 3, preventFullScreen: true }}
       webViewProps={{ allowsInlineMediaPlayback: true, mediaPlaybackRequiresUserAction: false }}
       onReady={() => {
         ready.current = true;
@@ -92,7 +99,7 @@ function YtClip({ track, round, paused, rate, width, onDone, onPaused }: Props) 
         }
         if (done.current) return;
         if (s === PLAYER_STATES.PLAYING) live.current.onPaused(false);
-        else if (s === PLAYER_STATES.PAUSED) live.current.onPaused(true);
+        else if (s === PLAYER_STATES.PAUSED && Date.now() - startedAt.current > GRACE_MS) live.current.onPaused(true);
         else if (s === PLAYER_STATES.ENDED) finish();
       }}
     />
@@ -100,7 +107,7 @@ function YtClip({ track, round, paused, rate, width, onDone, onPaused }: Props) 
 }
 
 /** Podcast: mỗi file audio một player (key = link) — nạp xong thì tua tới câu rồi phát */
-function AudioClip({ track, round, paused, rate, width, onDone, onPaused }: Props) {
+function AudioClip({ track, round, paused, rate, title, onDone, onPaused }: Props) {
   const player = useAudioPlayer({ uri: track.audio! }, { updateInterval: 150, keepAudioSessionActive: true });
   const status = useAudioPlayerStatus(player);
   const cur = `${track.key}#${round}`;
@@ -109,9 +116,11 @@ function AudioClip({ track, round, paused, rate, width, onDone, onPaused }: Prop
   const play = !paused && held !== cur;
   const { from, until } = span(track);
 
+  const startedAt = useRef(0); // đặt khi bắt đầu câu (effect bên dưới)
   useEffect(() => {
     if (!status.isLoaded) return;
     done.current = false;
+    startedAt.current = Date.now();
     void player.seekTo(from).catch(() => {});
   }, [track.key, round, status.isLoaded]); // eslint-disable-line react-hooks/exhaustive-deps -- chỉ khi đổi câu / nghe lại / vừa nạp
 
@@ -138,22 +147,32 @@ function AudioClip({ track, round, paused, rate, width, onDone, onPaused }: Prop
   useEffect(() => {
     if (status.playing === was.current) return;
     was.current = status.playing;
-    if (!done.current && status.isLoaded) onPaused(!status.playing);
+    if (done.current || !status.isLoaded) return;
+    if (status.playing) onPaused(false);
+    else if (Date.now() - startedAt.current > GRACE_MS) onPaused(true);
   }, [status.playing]); // eslint-disable-line react-hooks/exhaustive-deps -- chỉ khi trạng thái phát đổi
 
   return (
-    <View style={{ width, height: (width * 9) / 16, alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: C.card2 }}>
-      <SymbolView name="headphones" size={40} tintColor={C.muted} />
-      <Text style={{ color: C.muted, fontSize: 13, fontWeight: "700" }}>Podcast</Text>
-      {!status.isLoaded && <Text style={{ color: C.muted, fontSize: 12 }}>…</Text>}
+    <View style={{ height: PODCAST_HEIGHT, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 16, backgroundColor: C.card2 }}>
+      <SymbolView name="headphones" size={30} tintColor={C.accentText} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ color: C.text, fontSize: 14, fontWeight: "700" }} numberOfLines={2}>
+          {title}
+        </Text>
+        <Text style={{ color: C.muted, fontSize: 12, fontVariant: ["tabular-nums"] }}>
+          {status.isLoaded ? `Podcast · ${fmt(status.currentTime)}` : "Podcast · …"}
+        </Text>
+      </View>
     </View>
   );
 }
 
-/** Phát đúng đoạn của một câu rồi báo `onDone`; khung 16:9 rộng `width` */
+const fmt = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+
+/** Phát đúng đoạn của một câu rồi báo `onDone`; video: khung 16:9 rộng `width`, podcast: thẻ thấp PODCAST_HEIGHT */
 export function SentencePlayer(props: Props) {
   return (
-    <View style={{ width: props.width, borderRadius: R.md, overflow: "hidden", backgroundColor: "#000" }}>
+    <View style={{ width: props.width, borderRadius: R.md, overflow: "hidden", backgroundColor: props.track.audio ? C.card2 : "#000" }}>
       {props.track.audio ? <AudioClip key={props.track.audio} {...props} /> : <YtClip {...props} />}
     </View>
   );

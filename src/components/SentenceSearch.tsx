@@ -35,6 +35,30 @@ type Result = { word: string; sources: number; sentences: number; items: Item[] 
 /** Một câu trong danh sách phát lần lượt: câu tiêu biểu của nguồn trước, rồi các câu khác cùng nguồn */
 type Line = Track & { item: Item; s: Timed & { idx?: number } };
 
+const AHEAD = 6; // dịch sẵn câu đang phát + vài câu sau (một lần gọi; server lưu bản dịch theo câu)
+const plain = (de: string) => de.replace(/\*\*/g, "");
+
+/** Bản dịch tiếng Việt của câu `at` (POST /translate — câu đã dịch rồi server trả ngay, không tính hạn mức) */
+function useLineTranslation(lines: Line[], at: number | null, on: boolean): { text?: string; error?: string } {
+  const [tr, setTr] = useState<Record<string, string>>({});
+  const [failed, setFailed] = useState<Record<string, string>>({});
+  const asked = useRef(new Set<string>());
+  useEffect(() => {
+    if (!on || at === null) return;
+    const want = [...new Set(lines.slice(at, at + AHEAD).map((l) => plain(l.s.de)))].filter((x) => !asked.current.has(x));
+    if (!want.length) return;
+    want.forEach((x) => asked.current.add(x));
+    clientApi<{ translations: string[] }>("/translate", { method: "POST", body: { sentences: want } })
+      .then((r) => setTr((prev) => ({ ...prev, ...Object.fromEntries(want.map((x, k) => [x, r.translations[k] ?? ""])) })))
+      .catch((e: Error) => {
+        want.forEach((x) => asked.current.delete(x)); // lần chuyển câu sau thử lại
+        setFailed((prev) => ({ ...prev, ...Object.fromEntries(want.map((x) => [x, e.message])) }));
+      });
+  }, [lines, at, on]);
+  const key = at !== null && lines[at] ? plain(lines[at].s.de) : "";
+  return { text: tr[key], error: tr[key] === undefined ? failed[key] : undefined };
+}
+
 const SAMPLES = ["eigentlich", "Bescheid", "aufpassen", "Feierabend", "auf jeden Fall", "zum Beispiel"];
 const GAP_MS = 600; // nghỉ giữa hai câu khi tự chuyển
 const itemKey = (it: Item) => (it.type === "lesson" ? `l${it.lessonId}` : it.sourceId);
@@ -112,6 +136,8 @@ function NowPlaying({
   round,
   rate,
   auto,
+  trOn,
+  tr,
   hasPrev,
   hasNext,
   set,
@@ -123,6 +149,8 @@ function NowPlaying({
   round: number;
   rate: number;
   auto: boolean;
+  trOn: boolean;
+  tr: { text?: string; error?: string };
   hasPrev: boolean;
   hasNext: boolean;
   set: {
@@ -133,6 +161,7 @@ function NowPlaying({
     step: (d: 1 | -1) => void;
     rate: () => void;
     auto: () => void;
+    tr: () => void;
     close: () => void;
   };
 }) {
@@ -140,7 +169,7 @@ function NowPlaying({
   const track = useMemo<Track>(() => ({ key: line.key, yt: line.yt, audio: line.audio, start: line.start, end: line.end }), [line]);
   return (
     <section aria-label="Phát lần lượt các câu" className="sticky top-14 z-30 -mx-1 flex flex-col gap-2.5 bg-background px-1 pt-1 pb-3">
-      <SentencePlayer track={track} round={round} paused={status !== "playing"} rate={rate} onDone={set.done} onPaused={set.paused} />
+      <SentencePlayer track={track} round={round} paused={status !== "playing"} rate={rate} title={item.title} onDone={set.done} onPaused={set.paused} />
       <div className="flex items-center gap-3">
         <span className="min-w-0 flex-1">
           <Source item={item} />
@@ -152,9 +181,12 @@ function NowPlaying({
           <X className="size-4" />
         </button>
       </div>
-      <p lang="de" aria-live="polite" className="min-h-[3em] text-[17px] leading-[26px] font-semibold text-foreground">
-        <Sentence de={s.de} />
-      </p>
+      <div aria-live="polite" className="flex flex-col gap-1">
+        <p lang="de" className="text-[17px] leading-[26px] font-semibold text-foreground">
+          <Sentence de={s.de} />
+        </p>
+        {trOn && <p className={`min-h-5 text-sm leading-5 ${tr.error ? "text-red-dark" : "text-muted"}`}>{tr.error ?? tr.text ?? "…"}</p>}
+      </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex items-center gap-2">
           <Ctl label="Câu trước" onClick={() => set.step(-1)} disabled={!hasPrev}>
@@ -176,6 +208,9 @@ function NowPlaying({
           </button>
           <button type="button" role="switch" aria-checked={auto} onClick={set.auto} className={`chip min-h-9 cursor-pointer px-2.5 ${auto ? "border-accent text-accent-text" : ""}`}>
             Tự chuyển câu {auto ? "✓" : ""}
+          </button>
+          <button type="button" role="switch" aria-checked={trOn} onClick={set.tr} className={`chip min-h-9 cursor-pointer px-2.5 ${trOn ? "border-accent text-accent-text" : ""}`}>
+            Dịch {trOn ? "✓" : ""}
           </button>
         </div>
       </div>
@@ -317,8 +352,10 @@ export function SentenceList({ q, data, limit }: { q: string; data: Result; limi
   const [round, setRound] = useState(0);
   const [rate, setRate] = useState(1);
   const [auto, setAuto] = useState(true);
+  const [trOn, setTrOn] = useState(true);
   const next = useRef(0); // hẹn giờ chuyển câu
   const line = at === null ? null : lines[at];
+  const tr = useLineTranslation(lines, at, trOn);
 
   const more = async () => {
     if (busy) return false;
@@ -369,6 +406,8 @@ export function SentenceList({ q, data, limit }: { q: string; data: Result; limi
           round={round}
           rate={rate}
           auto={auto}
+          trOn={trOn}
+          tr={tr}
           hasPrev={at > 0}
           hasNext={at + 1 < lines.length}
           set={{
@@ -383,6 +422,7 @@ export function SentenceList({ q, data, limit }: { q: string; data: Result; limi
             step: (d) => go(Math.min(lines.length - 1, Math.max(0, at + d))),
             rate: () => setRate((r) => RATES[(RATES.indexOf(r) + 1) % RATES.length]),
             auto: () => setAuto((a) => !a),
+            tr: () => setTrOn((v) => !v),
             close: () => {
               window.clearTimeout(next.current);
               setAt(null);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 
 /**
@@ -68,3 +68,27 @@ export function useSentenceSearch(q: string, delay = 0): { data?: SentenceResult
 
 /** Trang sau (`offset` = số nguồn đã có) */
 export const fetchSentencePage = (q: string, offset: number) => api<SentenceResult>(`/sentences/search?q=${encodeURIComponent(q)}&offset=${offset}`);
+
+const AHEAD = 6; // dịch sẵn câu đang phát + vài câu sau (một lần gọi, server lưu bản dịch theo câu)
+const plain = (de: string) => de.replace(/\*\*/g, "");
+
+/** Bản dịch tiếng Việt của câu `at` (POST /translate — câu đã dịch rồi server trả ngay, không tính hạn mức). `on` = false thì không gọi */
+export function useLineTranslation(lines: SentenceLine[], at: number, on: boolean): { text?: string; error?: string } {
+  const [tr, setTr] = useState<Record<string, string>>({});
+  const [failed, setFailed] = useState<Record<string, string>>({});
+  const asked = useRef(new Set<string>());
+  useEffect(() => {
+    if (!on || at < 0) return;
+    const want = [...new Set(lines.slice(at, at + AHEAD).map((l) => plain(l.de)))].filter((x) => !asked.current.has(x));
+    if (!want.length) return;
+    want.forEach((x) => asked.current.add(x));
+    api<{ translations: string[] }>("/translate", { method: "POST", body: { sentences: want } })
+      .then((r) => setTr((prev) => ({ ...prev, ...Object.fromEntries(want.map((x, k) => [x, r.translations[k] ?? ""])) })))
+      .catch((e: Error) => {
+        want.forEach((x) => asked.current.delete(x)); // để lần chuyển câu sau thử lại
+        setFailed((prev) => ({ ...prev, ...Object.fromEntries(want.map((x) => [x, e.message])) }));
+      });
+  }, [lines, at, on]);
+  const key = at >= 0 && lines[at] ? plain(lines[at].de) : "";
+  return { text: tr[key], error: tr[key] === undefined ? failed[key] : undefined };
+}

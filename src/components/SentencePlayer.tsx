@@ -57,10 +57,12 @@ export default function SentencePlayer({
   round,
   paused,
   rate,
+  title,
   onDone,
   onPaused,
 }: {
   track: Track;
+  title?: string; // tên tập (thẻ podcast)
   round: number;
   paused: boolean;
   rate: number;
@@ -218,14 +220,18 @@ export default function SentencePlayer({
   );
 
   return (
-    // Giới hạn theo bề ngang (≈ 34vh / 42vh chiều cao) để video không chiếm hết màn khi dính trên đầu
-    <div className="relative mx-auto aspect-video w-full max-w-[60vh] overflow-hidden rounded-[var(--radius)] border border-line bg-black sm:max-w-[75vh]">
+    // Video: giới hạn theo bề ngang (≈ 34vh / 42vh chiều cao) để không chiếm hết màn khi dính trên đầu. Podcast: thẻ thấp
+    <div
+      className={`relative mx-auto w-full overflow-hidden rounded-[var(--radius)] border border-line ${
+        track.audio ? "h-16 bg-card-2" : "aspect-video max-w-[60vh] bg-black sm:max-w-[75vh]"
+      }`}
+    >
       <div ref={host} className={`absolute inset-0 [&_iframe]:h-full [&_iframe]:w-full ${track.audio ? "invisible" : ""}`} />
       <audio ref={audio} preload="metadata" className="hidden" />
       {track.audio && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-card-2 text-muted">
-          <Headphones className="size-10" aria-hidden />
-          <span className="text-xs font-semibold">Podcast</span>
+        <div className="absolute inset-0 flex items-center gap-3 px-4">
+          <Headphones className="size-6 shrink-0 text-accent-text" aria-hidden />
+          <span className="min-w-0 truncate text-sm font-semibold text-foreground">{title || "Podcast"}</span>
         </div>
       )}
       {error && <p className="absolute inset-x-0 bottom-0 bg-black/80 px-3 py-2 text-xs text-white">{error}</p>}
