@@ -18,7 +18,8 @@ const FIRST = 4; // số bài học / video hiện ngay dưới ô tra (mỗi ng
 
 /**
  * Câu thật có từ này (bài học + video / podcast kho câu), mỗi nguồn một câu tiêu biểu — nguồn có nhiều câu ghi "+N câu".
- * Chạm câu → màn Tra câu phát đúng câu đó rồi lần lượt các câu sau; "Phát lần lượt" = phát từ câu đầu.
+ * Chạm câu của bài học → vào thẳng bài, ở đúng câu đó (học được ngay); câu video / podcast kho câu (không có bài) → màn Tra câu phát câu đó.
+ * "Phát lần lượt" = màn Tra câu phát từ câu đầu.
  */
 function SentenceMatches({ q, data }: { q: string; data: SentenceResult }) {
   const { t } = useI18n();
@@ -50,8 +51,12 @@ function SentenceMatches({ q, data }: { q: string; data: SentenceResult }) {
         {data.items.slice(0, FIRST).map((s, i) => (
           <Pressable
             key={lineKey(s, s)}
-            onPress={() => open(lineKey(s, s))}
-            accessibilityRole="button"
+            onPress={() =>
+              s.type === "lesson"
+                ? router.push({ pathname: "/lesson/[id]", params: { id: String(s.lessonId), cau: String(s.idx + 1) } })
+                : open(lineKey(s, s))
+            }
+            accessibilityRole={s.type === "lesson" ? "link" : "button"}
             style={({ pressed }) => ({
               gap: 5,
               paddingHorizontal: 14,
