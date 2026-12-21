@@ -1059,14 +1059,19 @@ export default function Player({
 
   // ---- Chạm vào từ ----
   const [picked, setPicked] = useState<{ word: string; context: string; marks?: string[] } | null>(null);
+  // Bảng tra từ đọc to và có micro riêng → dừng lượt ghi đang chạy (vẫn lưu) để không lẫn tiếng
+  const quiet = () => {
+    pause();
+    if (recorder.isRecording || srOnRef.current) void stopRecording();
+  };
   const pickWord = (w: string) => {
     const word = cleanWord(w);
     if (!word || !current) return;
-    pause();
+    quiet();
     setPicked({ word, context: current.text });
   };
   const pickPhrase = (p: Phrase, context: string) => {
-    pause();
+    quiet();
     setPicked({ word: p.base, context, marks: p.parts });
   };
 

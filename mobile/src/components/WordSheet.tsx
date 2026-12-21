@@ -1,6 +1,6 @@
 import { router } from "expo-router";
-import { SymbolView } from "expo-symbols";
-import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { SymbolView, type SFSymbol } from "expo-symbols";
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { ActivityIndicator, Animated, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { LessonMatchList } from "./LessonMatchList";
 import { Text } from "./Text";
@@ -11,10 +11,12 @@ import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import { useLayout } from "@/lib/layout";
 import { speakGerman, stopSpeaking } from "@/lib/speak";
+import { usePronounce, type PronounceResult } from "@/lib/usePronounce";
 import { C, alpha, themed } from "@/lib/theme";
 import { useLessonSearch } from "@/lib/useLessonSearch";
 
 const MAX_CACHE = 200;
+const FIRST_SENSES = 2; // số nghĩa hiện ngay, còn lại sau nút "Xem thêm" (chỉ dư 1 thì hiện luôn)
 const meanings = new Map<string, WordInfo>();
 const details = new Map<string, WordDetail>();
 const inflightMeanings = new Map<string, Promise<WordInfo>>();
@@ -81,8 +83,9 @@ function useWordApi<T>(
 
 /**
  * Bảng trượt lên khi chạm vào một từ:
- * IPA, nghĩa trong câu, từ đồng nghĩa, tab Giải thích (mặc định) / Ví dụ (kèm ví dụ đã lưu từ bài khác) / Bài học (các bài có từ này),
- * nút lưu/bỏ lưu vào sổ từ vựng; bật autoSave (cài đặt "Tự lưu từ đã tra") → có nghĩa là tự lưu.
+ * - Đầu bảng: từ, IPA · từ loại, nghĩa trong câu; dấu trang = lưu / bỏ lưu vào sổ từ; hai nút Nghe và Phát âm (đọc thử, máy chấm)
+ * - Tab Giải thích (mặc định) / Ví dụ (kèm ví dụ đã lưu từ bài khác) / Bài học (các bài có từ này)
+ * Bật autoSave (cài đặt "Tự lưu từ đã tra") → có nghĩa là tự lưu.
  */
 export function WordSheet({
   word,
@@ -116,7 +119,8 @@ export function WordSheet({
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState<"explain" | "examples" | "lessons">("explain");
-  const [justAutoSaved, setJustAutoSaved] = useState(false);
+  const [allSenses, setAllSenses] = useState(false);
+  const pron = usePronounce(word);
 
   const [shown, setShown] = useState({ word: word ?? "", context, marks, initialMeaning, extraExamples });
   const keyChanged = !!word && (word !== shown.word || context !== shown.context);
@@ -127,7 +131,7 @@ export function WordSheet({
     setShown({ word, context, marks, initialMeaning, extraExamples });
     if (keyChanged) {
       setTab("explain");
-      setJustAutoSaved(false);
+      setAllSenses(false);
     }
   }
 
@@ -176,11 +180,8 @@ export function WordSheet({
     if (dismissedRef.current === k || autoSavedRef.current === k) return;
     if (saved && !context) return;
     autoSavedRef.current = k;
-    const wasNew = !saved;
     void Promise.resolve(onSaveRef.current(resolvedMeaning, true)).then((ok) => {
-      if (ok === false) {
-        if (autoSavedRef.current === k) autoSavedRef.current = ""; // lỗi mạng… → lần sau thử lại
-      } else if (wasNew) setJustAutoSaved(true);
+      if (ok === false && autoSavedRef.current === k) autoSavedRef.current = ""; // lỗi mạng… → lần sau thử lại
     });
   }, [word, context, user, autoSave, saved, resolvedMeaning]);
 
@@ -200,9 +201,11 @@ export function WordSheet({
 
   const speakSeq = useRef(0);
   const [speaking, setSpeaking] = useState<string | null>(null);
-  const speak = (text: string, slow = false) => {
+  const speak = async (text: string, slow = false) => {
     const seq = ++speakSeq.current;
     setSpeaking(text);
+    await pron.cancel(); // đang thu thì nhả micro trước, không thì tiếng phát ra bị nuốt
+    if (speakSeq.current !== seq) return;
     void speakGerman(text, {
       slow,
       onEnd: () => {
@@ -232,6 +235,7 @@ export function WordSheet({
     closingRef.current = true;
     speakSeq.current++;
     setSpeaking(null);
+    void pron.cancel();
     void stopSpeaking();
     Animated.timing(slide, { toValue: 1, duration: 180, useNativeDriver: true }).start(({ finished }) => {
       closingRef.current = false;
@@ -241,12 +245,18 @@ export function WordSheet({
     });
   };
 
+  const pronounce = () => {
+    if (pron.phase !== "idle") return pron.stop();
+    speakSeq.current++;
+    setSpeaking(null);
+    void pron.start();
+  };
+
   const save = async () => {
     setSaving(true);
     try {
       if (saved && word) {
         dismissedRef.current = `${word.toLowerCase()}|${context}`;
-        setJustAutoSaved(false);
         await onRemove();
       } else {
         dismissedRef.current = "";
@@ -258,6 +268,8 @@ export function WordSheet({
   };
 
   const retry = () => setAttempt((a) => a + 1);
+  const senses = detail.data?.senses ?? [];
+  const shownSenses = allSenses || senses.length <= FIRST_SENSES + 1 ? senses : senses.slice(0, FIRST_SENSES);
   const exampleCount =
     (shown.context ? 1 : 0) + (shown.extraExamples?.length ?? 0) + (detail.data?.examples.length ?? 0);
 
@@ -291,41 +303,32 @@ export function WordSheet({
         >
           <View style={{ alignSelf: "center", width: 36, height: 5, borderRadius: 3, backgroundColor: C.border, marginTop: 8 }} />
 
-          {/* Đầu bảng: Từ + IPA + loa + đóng */}
-          <View style={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: 14, gap: 6, borderBottomWidth: 1, borderBottomColor: C.border }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={{ color: C.amber, fontSize: 26, fontWeight: "800", letterSpacing: -0.3 }} numberOfLines={1} adjustsFontSizeToFit>
+          {/* Đầu bảng: từ · nghĩa · lưu, đóng */}
+          <View style={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 14, gap: 14 }}>
+            <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text style={{ color: C.text, fontSize: 28, fontWeight: "800", letterSpacing: -0.4 }} numberOfLines={1} adjustsFontSizeToFit>
                   {shown.word}
                 </Text>
-                {!!detail.data?.ipa && (
-                  <Text style={{ color: C.muted, fontSize: 13, fontFamily: "Menlo" }}>{detail.data.ipa}</Text>
+                {!!(detail.data?.ipa || detail.data?.pos) && (
+                  <Text style={{ color: C.muted, fontSize: 14 }}>{[detail.data.ipa, detail.data.pos].filter(Boolean).join("  ·  ")}</Text>
                 )}
               </View>
-              {saved && (
-                <View style={{ backgroundColor: alpha(C.gold, 0.15), borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 }}>
-                  <Text style={{ color: C.amber, fontSize: 12, fontWeight: "700" }}>{justAutoSaved ? t("word.autoSaved") : t("word.saved")}</Text>
-                </View>
+              {!!user && (
+                <IconButton
+                  icon={saved ? "bookmark.fill" : "bookmark"}
+                  color={saved ? C.accentText : C.text}
+                  busy={saving}
+                  selected={saved}
+                  label={saved ? t("word.unsave") : t("word.saveToVocab")}
+                  onPress={save}
+                />
               )}
-              <SpeakButton
-                active={speaking === shown.word}
-                onPress={() => speak(shown.word)}
-                onLongPress={() => speak(shown.word, true)}
-                label={t("word.listen")}
-              />
-              <Pressable
-                onPress={() => close()}
-                hitSlop={{ top: 10, bottom: 10, left: 4, right: 12 }}
-                accessibilityRole="button"
-                accessibilityLabel={t("close")}
-                style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: C.card2 }}
-              >
-                <SymbolView name="xmark" size={12} tintColor={C.muted} weight="bold" />
-              </Pressable>
+              <IconButton icon="xmark" color={C.muted} label={t("close")} onPress={() => close()} />
             </View>
             {user &&
               (resolvedMeaning ? (
-                <Text style={{ color: C.text, fontSize: 18, fontWeight: "600", lineHeight: 24 }} selectable>
+                <Text style={{ color: C.text, fontSize: 18, fontWeight: "600", lineHeight: 25 }} selectable>
                   {resolvedMeaning}
                 </Text>
               ) : meaning.error ? (
@@ -333,6 +336,26 @@ export function WordSheet({
               ) : (
                 <Skeleton widths={["55%"]} height={18} />
               ))}
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              <ActionButton
+                icon={speaking === shown.word ? "speaker.wave.3.fill" : "speaker.wave.2.fill"}
+                title={t("word.listenShort")}
+                label={t("word.listen")}
+                active={speaking === shown.word}
+                onPress={() => void speak(shown.word)}
+                onLongPress={() => void speak(shown.word, true)}
+              />
+              <ActionButton
+                icon={pron.phase === "listening" ? "stop.fill" : "mic.fill"}
+                title={t(pron.phase === "listening" ? "word.sayListening" : pron.phase === "checking" ? "word.sayChecking" : "word.say")}
+                label={t(pron.phase === "listening" ? "word.sayStop" : "word.sayA11y")}
+                recording={pron.phase === "listening"}
+                busy={pron.phase === "starting" || pron.phase === "checking"}
+                level={pron.level}
+                onPress={pronounce}
+              />
+            </View>
+            {pron.result && <PronounceLine result={pron.result} />}
           </View>
 
           {!user ? (
@@ -345,7 +368,7 @@ export function WordSheet({
           ) : (
             <>
               {/* Tab Giải thích (mặc định) · Ví dụ */}
-              <View style={{ flexDirection: "row", gap: 22, paddingHorizontal: 20, borderBottomWidth: 1, borderBottomColor: C.border }}>
+              <View style={{ flexDirection: "row", gap: 22, paddingHorizontal: 20, borderBottomWidth: 1, borderBottomColor: C.line }}>
                 {(
                   [
                     ["explain", t("word.tabExplain")],
@@ -356,6 +379,8 @@ export function WordSheet({
                   <Pressable
                     key={k}
                     onPress={() => setTab(k)}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: tab === k }}
                     style={{
                       paddingVertical: 11,
                       borderBottomWidth: 2,
@@ -368,7 +393,7 @@ export function WordSheet({
                 ))}
               </View>
 
-              <ScrollView ref={scrollRef} style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 14, gap: 14 }}>
+              <ScrollView ref={scrollRef} style={{ flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 16, gap: 16 }}>
                 {tab === "examples" ? (
                   <>
                     {!!shown.context && (
@@ -376,13 +401,13 @@ export function WordSheet({
                         label={t("word.inVideo")}
                         de={markWord(shown.context, shown.word, shown.marks)}
                         playing={speaking === shown.context}
-                        onPress={() => speak(shown.context)}
-                        onLongPress={() => speak(shown.context, true)}
+                        onPress={() => void speak(shown.context)}
+                        onLongPress={() => void speak(shown.context, true)}
                       />
                     )}
                     {!!shown.extraExamples?.length && (
                       <View style={{ gap: 10 }}>
-                        <Text style={sectionLabel}>{t("word.extraExamples")}</Text>
+                        <Text style={{ ...sectionLabel }}>{t("word.extraExamples")}</Text>
                         {shown.extraExamples.map((ex) => {
                           const srcMatch = ex.sourceUrl?.match(/^\/lesson\/([\w-]+)$/);
                           return (
@@ -391,8 +416,8 @@ export function WordSheet({
                               label={ex.sourceTitle || (srcMatch ? t("vocab.openLesson") : undefined)}
                               de={markWord(ex.context, shown.word)}
                               playing={speaking === ex.context}
-                              onPress={() => speak(ex.context)}
-                              onLongPress={() => speak(ex.context, true)}
+                              onPress={() => void speak(ex.context)}
+                              onLongPress={() => void speak(ex.context, true)}
                               onOpenSource={
                                 srcMatch
                                   ? () => close(() => router.push(`/lesson/${srcMatch[1]}`))
@@ -410,8 +435,8 @@ export function WordSheet({
                           de={ex.de}
                           tr={ex.tr}
                           playing={speaking === plain(ex.de)}
-                          onPress={() => speak(plain(ex.de))}
-                          onLongPress={() => speak(plain(ex.de), true)}
+                          onPress={() => void speak(plain(ex.de))}
+                          onLongPress={() => void speak(plain(ex.de), true)}
                         />
                       ))
                     ) : detail.error ? (
@@ -435,203 +460,126 @@ export function WordSheet({
                     <Skeleton widths={["90%", "60%", "80%", "50%"]} height={14} />
                   )
                 ) : detail.data ? (
-                  <View style={{ gap: 12 }}>
-                    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-                      {!!detail.data.lemma.trim() && (detail.data.lemma.toLowerCase() !== shown.word.toLowerCase() ? (
+                  <>
+                    <View style={{ gap: 8 }}>
+                      {!!detail.data.lemma.trim() && detail.data.lemma.toLowerCase() !== shown.word.toLowerCase() && (
                         <Pressable
-                          onPress={() => speak(detail.data!.lemma)}
-                          onLongPress={() => speak(detail.data!.lemma, true)}
-                          style={{
-                            flexDirection: "row",
-                            alignItems: "center",
-                            gap: 5,
-                            paddingHorizontal: 8,
-                            paddingVertical: 3,
-                            borderRadius: 8,
-                            backgroundColor: C.card2,
-                            borderWidth: 1,
-                            borderColor: speaking === detail.data.lemma ? C.accent : "transparent",
-                          }}
+                          onPress={() => void speak(detail.data!.lemma)}
+                          onLongPress={() => void speak(detail.data!.lemma, true)}
+                          accessibilityRole="button"
+                          hitSlop={8}
+                          style={{ flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start" }}
                         >
-                          <SymbolView name="speaker.wave.2.fill" size={13} tintColor={C.accentText} />
-                          <Text style={{ color: C.text, fontSize: 17, fontWeight: "800" }}>{detail.data.lemma}</Text>
+                          <Text style={{ color: C.muted, fontSize: 15 }}>
+                            {t("word.lemma")}: <Text style={{ color: C.text, fontWeight: "700" }}>{detail.data.lemma}</Text>
+                          </Text>
+                          <SymbolView name={speaking === detail.data.lemma ? "speaker.wave.3.fill" : "speaker.wave.2.fill"} size={13} tintColor={C.accentText} />
                         </Pressable>
-                      ) : (
-                        <Text style={{ color: C.text, fontSize: 18, fontWeight: "800" }}>{detail.data.lemma}</Text>
-                      ))}
-                      {!!detail.data.pos && (
-                        <View style={{ backgroundColor: C.card2, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 }}>
-                          <Text style={{ color: C.muted, fontSize: 12, fontWeight: "700" }}>{detail.data.pos}</Text>
-                        </View>
                       )}
+                      {!!detail.data.explanation && <Rich text={detail.data.explanation} style={{ color: C.text, fontSize: 15, lineHeight: 23 }} />}
+                      {!!detail.data.grammar && <Text style={{ color: C.muted, fontSize: 14, lineHeight: 21 }}>{detail.data.grammar}</Text>}
                     </View>
 
-                    {!!detail.data.explanation && (
-                      <Rich text={detail.data.explanation} style={{ color: C.text, fontSize: 15, lineHeight: 23 }} />
-                    )}
-
-                    {!!detail.data.grammar && (
-                      <Text style={{ color: C.amber, fontSize: 14, lineHeight: 20, backgroundColor: C.background, padding: 10, borderRadius: 10, overflow: "hidden" }}>
-                        {detail.data.grammar}
-                      </Text>
-                    )}
-
-                    {!!detail.data.senses?.length && (
-                      <View style={{ gap: 10 }}>
-                        <Text style={sectionLabel}>{t(detail.data.senses.length > 1 ? "word.senses" : "word.sense")}</Text>
-                        {detail.data.senses.map((s, i) => (
-                          <View
+                    {!!senses.length && (
+                      <Section title={t(senses.length > 1 ? "word.senses" : "word.sense")}>
+                        {shownSenses.map((s, i) => (
+                          <Pressable
                             key={i}
-                            style={{
-                              gap: 4,
-                              padding: 12,
-                              borderRadius: 12,
-                              backgroundColor: s.current ? alpha(C.accent, 0.1) : C.background,
-                              borderWidth: 1,
-                              borderColor: s.current ? alpha(C.accent, 0.4) : C.border,
-                            }}
+                            onPress={() => void speak(plain(s.de))}
+                            onLongPress={() => void speak(plain(s.de), true)}
+                            accessibilityRole="button"
+                            style={({ pressed }) => ({ flexDirection: "row", gap: 10, paddingVertical: 4, opacity: pressed ? 0.6 : 1 })}
                           >
-                            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                              <Text style={{ flex: 1, color: C.text, fontSize: 16, fontWeight: "700" }}>
-                                {i + 1}. {s.meaning}
+                            <Text style={{ width: 16, color: C.muted, fontSize: 16, lineHeight: 23, fontWeight: "700" }}>{i + 1}</Text>
+                            <View style={{ flex: 1, gap: 2 }}>
+                              <Text style={{ color: C.text, fontSize: 16, lineHeight: 23, fontWeight: "700" }}>
+                                {s.meaning}
+                                {s.current && senses.length > 1 && (
+                                  <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "700" }}>{`   ${t("word.inThisSentence")}`}</Text>
+                                )}
                               </Text>
-                              {s.current && detail.data!.senses!.length > 1 && <Text style={{ color: C.accentText, fontSize: 11, fontWeight: "700" }}>{t("word.inThisSentence")}</Text>}
+                              {!!s.use && <Text style={{ color: C.muted, fontSize: 14, lineHeight: 20 }}>{plain(s.use)}</Text>}
+                              <Rich text={s.de} style={{ color: C.text, fontSize: 15, lineHeight: 22, marginTop: 2 }} />
+                              {!!s.tr && <Text style={{ color: C.muted, fontSize: 14, lineHeight: 20 }}>{s.tr}</Text>}
                             </View>
-                            {!!s.use && <Rich text={s.use} style={{ color: C.amber, fontSize: 14, fontWeight: "600" }} />}
-                            <Pressable
-                              onPress={() => speak(plain(s.de))}
-                              onLongPress={() => speak(plain(s.de), true)}
-                              accessibilityRole="button"
-                              style={{ flexDirection: "row", alignItems: "flex-start", gap: 8, marginTop: 2 }}
-                            >
-                              <SymbolView
-                                name={speaking === plain(s.de) ? "speaker.wave.2.fill" : "play.fill"}
-                                size={12}
-                                tintColor={C.accentText}
-                                style={{ marginTop: 5 }}
-                              />
-                              <View style={{ flex: 1 }}>
-                                <Rich text={s.de} style={{ color: C.text, fontSize: 15, lineHeight: 22 }} />
-                                {!!s.tr && <Text style={{ color: C.muted, fontSize: 14, lineHeight: 20 }}>{s.tr}</Text>}
-                              </View>
-                            </Pressable>
-                          </View>
+                            <SymbolView
+                              name={speaking === plain(s.de) ? "speaker.wave.3.fill" : "speaker.wave.2"}
+                              size={15}
+                              tintColor={C.accentText}
+                              style={{ marginTop: 4 }}
+                            />
+                          </Pressable>
                         ))}
-                      </View>
+                        {shownSenses.length < senses.length && (
+                          <Pressable onPress={() => setAllSenses(true)} accessibilityRole="button" hitSlop={8} style={{ alignSelf: "flex-start", paddingVertical: 4, paddingLeft: 26 }}>
+                            <Text style={{ color: C.accentText, fontSize: 14, fontWeight: "700" }}>{t("word.moreSenses", { n: senses.length - shownSenses.length })}</Text>
+                          </Pressable>
+                        )}
+                      </Section>
                     )}
 
                     {!!detail.data.synonyms?.length && (
-                      <View style={{ gap: 8 }}>
-                        <Text style={sectionLabel}>{t("word.synonyms")}</Text>
+                      <Section title={t("word.synonyms")}>
                         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                           {detail.data.synonyms.map((syn, i) => (
                             <Pressable
                               key={i}
-                              onPress={() => speak(syn.word)}
-                              onLongPress={() => speak(syn.word, true)}
-                              style={{
-                                flexDirection: "row",
-                                alignItems: "center",
-                                gap: 5,
-                                paddingHorizontal: 10,
-                                paddingVertical: 6,
-                                borderRadius: 10,
-                                backgroundColor: C.background,
-                                borderWidth: 1,
-                                borderColor: speaking === syn.word ? C.accent : C.border,
-                              }}
+                              onPress={() => void speak(syn.word)}
+                              onLongPress={() => void speak(syn.word, true)}
+                              accessibilityRole="button"
+                              style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10, backgroundColor: speaking === syn.word ? C.accentSoft : C.card2 }}
                             >
-                              <SymbolView name="speaker.wave.2" size={12} tintColor={C.accentText} />
-                              <Text style={{ color: C.text, fontSize: 14, fontWeight: "700" }}>{syn.word}</Text>
-                              {!!syn.note && <Text style={{ color: C.muted, fontSize: 12 }}>({syn.note})</Text>}
+                              <Text style={{ color: C.text, fontSize: 14, fontWeight: "700" }}>
+                                {syn.word}
+                                {!!syn.note && <Text style={{ color: C.muted, fontWeight: "500" }}> ({syn.note})</Text>}
+                              </Text>
                             </Pressable>
                           ))}
                         </View>
-                      </View>
+                      </Section>
                     )}
 
                     {!!detail.data.forms?.length && (
-                      <View style={{ gap: 8 }}>
-                        <Text style={sectionLabel}>{t("word.forms")}</Text>
+                      <Section title={t("word.forms")}>
                         {detail.data.forms.map((f, i) => (
-                          <View key={i} style={{ flexDirection: "row", gap: 8 }}>
-                            <Text style={{ color: C.muted, fontSize: 15, lineHeight: 22 }}>•</Text>
-                            <Text style={{ flex: 1, color: C.text, fontSize: 15, lineHeight: 22 }}>
-                              <Text style={{ fontWeight: "700" }}>{f.form}</Text>
-                              {!!f.note && <Text style={{ color: C.muted }}>: {f.note}</Text>}
-                            </Text>
-                          </View>
+                          <Text key={i} style={{ color: C.text, fontSize: 15, lineHeight: 22 }}>
+                            <Text style={{ fontWeight: "700" }}>{f.form}</Text>
+                            {!!f.note && <Text style={{ color: C.muted }}>: {f.note}</Text>}
+                          </Text>
                         ))}
-                      </View>
+                      </Section>
                     )}
 
                     {(!!detail.data.tip || !!detail.data.cues?.length) && (
-                      <View style={{ gap: 8, padding: 12, borderRadius: 12, backgroundColor: alpha(C.gold, 0.08), borderWidth: 1, borderColor: alpha(C.gold, 0.3) }}>
-                        <Text style={{ color: C.amber, fontSize: 14, fontWeight: "700" }}>💡 {t("word.tip")}</Text>
+                      <Section title={t("word.tip")}>
                         {!!detail.data.tip && <Text style={{ color: C.text, fontSize: 15, lineHeight: 22 }}>{detail.data.tip}</Text>}
                         {detail.data.cues?.map((c, i) => (
                           <Text key={i} style={{ color: C.text, fontSize: 15, lineHeight: 22 }}>
-                            <Text style={{ fontStyle: "italic", fontWeight: "600" }}>{c.cue}</Text>
-                            <Text style={{ color: C.muted }}> → {c.meaning}</Text>
+                            <Text style={{ fontWeight: "700" }}>{c.cue}</Text>
+                            <Text style={{ color: C.muted }}>: {c.meaning}</Text>
                           </Text>
                         ))}
-                      </View>
+                      </Section>
                     )}
 
                     {!!detail.data.idiom && (
-                      <Pressable
-                        onPress={() => speak(detail.data!.idiom!.de)}
-                        onLongPress={() => speak(detail.data!.idiom!.de, true)}
-                        accessibilityRole="button"
-                        style={{ gap: 4, padding: 12, borderRadius: 12, backgroundColor: C.background, borderWidth: 1, borderColor: speaking === detail.data.idiom.de ? C.accent : C.border }}
-                      >
-                        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-                          <Text style={sectionLabel}>{t("word.idiom")}</Text>
-                          <SymbolView name="speaker.wave.2" size={13} tintColor={C.accentText} />
-                        </View>
-                        <Text style={{ color: C.text, fontSize: 16, fontWeight: "700" }}>„{detail.data.idiom.de}“</Text>
-                        {!!detail.data.idiom.note && <Text style={{ color: C.muted, fontSize: 14, lineHeight: 20 }}>{detail.data.idiom.note}</Text>}
-                      </Pressable>
+                      <Section title={t("word.idiom")}>
+                        <ExampleRow
+                          de={detail.data.idiom.de}
+                          tr={detail.data.idiom.note}
+                          playing={speaking === detail.data.idiom.de}
+                          onPress={() => void speak(detail.data!.idiom!.de)}
+                          onLongPress={() => void speak(detail.data!.idiom!.de, true)}
+                        />
+                      </Section>
                     )}
-                  </View>
+                  </>
                 ) : detail.error ? (
                   <ErrorRow text={detail.error} onRetry={retry} retryLabel={t("retry")} />
                 ) : (
                   <Skeleton widths={["40%", "95%", "85%", "70%"]} height={14} />
                 )}
               </ScrollView>
-
-              {/* Nút lưu từ */}
-              <View style={{ paddingHorizontal: 20, paddingTop: 6, gap: 10 }}>
-                <Pressable
-                  onPress={save}
-                  disabled={saving}
-                  accessibilityRole="button"
-                  accessibilityLabel={saved ? t("word.unsave") : t("word.saveToVocab")}
-                  style={({ pressed }) => ({
-                    height: 50,
-                    borderRadius: 16,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 8,
-                    backgroundColor: saved ? C.card2 : C.buttonBg,
-                    borderWidth: saved ? 1 : 0,
-                    borderColor: C.border,
-                    opacity: pressed ? 0.85 : 1,
-                    transform: [{ scale: pressed ? 0.98 : 1 }],
-                  })}
-                >
-                  {saving ? (
-                    <ActivityIndicator color={saved ? C.text : C.onAccent} />
-                  ) : (
-                    <SymbolView name={saved ? "bookmark.slash" : "bookmark.fill"} size={17} tintColor={saved ? C.text : C.onAccent} />
-                  )}
-                  <Text style={{ color: saved ? C.text : C.onAccent, fontWeight: "700", fontSize: 16 }}>
-                    {saved ? t("word.unsave") : t("word.saveToVocab")}
-                  </Text>
-                </Pressable>
-              </View>
             </>
           )}
         </Animated.View>
@@ -721,25 +669,119 @@ function ExampleRow({
   );
 }
 
-function SpeakButton({ active, onPress, onLongPress, label }: { active: boolean; onPress: () => void; onLongPress: () => void; label: string }) {
+/** Nhóm nội dung trong tab Giải thích: ngăn nhau bằng một đường kẻ mảnh, không đóng khung */
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={{ gap: 8, paddingTop: 16, borderTopWidth: 1, borderTopColor: C.line }}>
+      <Text style={{ ...sectionLabel }}>{title}</Text>
+      {children}
+    </View>
+  );
+}
+
+function IconButton({
+  icon,
+  color,
+  label,
+  busy,
+  selected,
+  onPress,
+}: {
+  icon: SFSymbol;
+  color: string;
+  label: string;
+  busy?: boolean;
+  selected?: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={busy}
+      hitSlop={4}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected, busy }}
+      style={({ pressed }) => ({ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: pressed ? C.card2 : "transparent" })}
+    >
+      {busy ? <ActivityIndicator size="small" color={C.muted} /> : <SymbolView name={icon} size={18} tintColor={color} weight="semibold" />}
+    </Pressable>
+  );
+}
+
+/** Nút Nghe / Phát âm. Đang thu: nền đỏ, vệt nền phồng theo âm lượng giọng nói */
+function ActionButton({
+  icon,
+  title,
+  label,
+  active,
+  recording,
+  busy,
+  level,
+  onPress,
+  onLongPress,
+}: {
+  icon: SFSymbol;
+  title: string;
+  label: string;
+  active?: boolean;
+  recording?: boolean;
+  busy?: boolean;
+  level?: Animated.Value;
+  onPress: () => void;
+  onLongPress?: () => void;
+}) {
+  const color = recording ? C.redText : C.accentText;
   return (
     <Pressable
       onPress={onPress}
       onLongPress={onLongPress}
-      hitSlop={{ top: 8, bottom: 8, left: 8, right: 4 }}
+      disabled={busy}
+      accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ busy }}
       style={({ pressed }) => ({
-        width: 38,
-        height: 38,
-        borderRadius: 19,
+        flex: 1,
+        height: 48,
+        borderRadius: 14,
+        flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: active ? C.buttonBg : C.accentSoft,
-        transform: [{ scale: pressed ? 0.92 : 1 }],
+        gap: 8,
+        overflow: "hidden",
+        backgroundColor: recording ? C.redSoft : active ? C.accentSoft : C.card2,
+        opacity: pressed ? 0.7 : 1,
       })}
     >
-      <SymbolView name={active ? "speaker.wave.3.fill" : "speaker.wave.2.fill"} size={16} tintColor={active ? C.onAccent : C.accentText} />
+      {recording && level && (
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: alpha(C.redText, 0.22), transform: [{ scaleX: level }] }]} />
+      )}
+      {busy ? <ActivityIndicator size="small" color={C.muted} /> : <SymbolView name={icon} size={17} tintColor={color} />}
+      <Text style={{ color: recording ? C.redText : C.text, fontSize: 15, fontWeight: "700" }} numberOfLines={1}>
+        {title}
+      </Text>
     </Pressable>
+  );
+}
+
+/** Kết quả đọc thử */
+function PronounceLine({ result }: { result: PronounceResult }) {
+  const { t } = useI18n();
+  const { verdict } = result;
+  const heard = "heard" in result ? result.heard : "";
+  const [icon, color, text] = {
+    right: ["checkmark.circle.fill", C.okText, t("word.sayRight")] as const,
+    near: ["exclamationmark.circle.fill", C.amber, t("word.sayNear", { heard })] as const,
+    wrong: ["xmark.circle.fill", C.redText, t("word.sayWrong", { heard })] as const,
+    none: ["mic.slash.fill", C.muted, t("word.sayNone")] as const,
+    error: ["wifi.exclamationmark", C.muted, t("word.sayError")] as const,
+    unavailable: ["mic.slash.fill", C.muted, t("word.sayUnavailable")] as const,
+  }[verdict];
+  return (
+    <View accessibilityLiveRegion="polite" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <SymbolView name={icon} size={18} tintColor={color} />
+      <Text style={{ flex: 1, color, fontSize: 15, lineHeight: 21, fontWeight: "600" }}>{text}</Text>
+    </View>
   );
 }
 

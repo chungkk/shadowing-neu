@@ -10,6 +10,9 @@ type Module = typeof RealModule;
 
 const native = requireOptionalNativeModule("ExpoSpeechRecognition");
 
+/** Bản app có module nhận dạng (isRecognitionAvailable của thư viện lại xét theo ngôn ngữ máy, không phải tiếng Đức) */
+export const hasSpeechRecognition = !!native;
+
 const stub = Object.assign(new EventEmitter(), {
   isRecognitionAvailable: () => false,
   supportsRecording: () => false,

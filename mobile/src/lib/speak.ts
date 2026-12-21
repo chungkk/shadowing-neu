@@ -31,8 +31,12 @@ const NORMAL_RATE = 0.95;
 /** Đọc chậm: giọng máy / giọng neural (neural vốn đọc tự nhiên nên chỉ hãm vừa phải) */
 const SLOW_RATE = 0.6;
 const SLOW_NEURAL = 0.7;
-/** Tải giọng neural quá lâu (mạng yếu) → đọc bằng giọng máy cho khỏi chờ */
-const FETCH_TIMEOUT_MS = 6000;
+/** Chờ giọng neural tải về tối đa chừng này rồi đọc bằng giọng máy (từ / cụm ngắn: bấm là phải có tiếng ngay) */
+const WAIT_MS = 6000;
+const WAIT_SHORT_MS = 1500;
+const SHORT_CHARS = 40;
+/** Quá giờ chờ thì việc tải vẫn chạy tiếp → lần bấm sau có sẵn giọng neural */
+const FETCH_TIMEOUT_MS = 20_000;
 
 // ---- Giọng neural: file mp3 cache trên máy ----
 
@@ -56,12 +60,25 @@ function hash(s: string) {
 
 const clean = (text: string) => text.replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
 
+/** Thư mục mp3 trên máy. "tts" (bản cũ) có lẫn file câm do server từng tạo hỏng → bỏ cả thư mục, tải lại dần */
+const CACHE_DIR = "tts2";
+let oldCacheCleared = false;
+function clearOldCache() {
+  if (oldCacheCleared) return;
+  oldCacheCleared = true;
+  try {
+    const old = new Directory(Paths.cache, "tts");
+    if (old.exists) old.delete();
+  } catch {}
+}
+
 /** File mp3 giọng neural của `text` (tải về nếu chưa có); null = không lấy được → dùng giọng máy */
 function neuralFile(text: string): Promise<File | null> {
   text = clean(text);
   const headers = authHeaders();
   if (neuralOff || !headers || !text) return Promise.resolve(null);
-  const dir = new Directory(Paths.cache, "tts");
+  clearOldCache();
+  const dir = new Directory(Paths.cache, CACHE_DIR);
   const file = new File(dir, `${hash(text)}.mp3`);
   if (file.exists && file.size > 0) return Promise.resolve(file);
   let job = pending.get(file.uri);
@@ -71,7 +88,7 @@ function neuralFile(text: string): Promise<File | null> {
       const timer = setTimeout(() => abort.abort(), FETCH_TIMEOUT_MS);
       try {
         dir.create({ idempotent: true, intermediates: true });
-        await File.downloadFileAsync(`${API_URL}/api/v1/tts?text=${encodeURIComponent(text)}`, file, {
+        await File.downloadFileAsync(`${API_URL}/api/v1/tts?v=2&text=${encodeURIComponent(text)}`, file, {
           headers,
           idempotent: true,
           signal: abort.signal,
@@ -91,6 +108,19 @@ function neuralFile(text: string): Promise<File | null> {
   return job;
 }
 
+/** Như neuralFile nhưng không chờ quá lâu: hết giờ → null (đọc bằng giọng máy), file vẫn tải nốt cho lần sau */
+async function neuralInTime(text: string): Promise<File | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((resolve) => {
+    timer = setTimeout(() => resolve(null), text.length <= SHORT_CHARS ? WAIT_SHORT_MS : WAIT_MS);
+  });
+  try {
+    return await Promise.race([neuralFile(text), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Tải sẵn giọng neural (vd. câu sắp ôn) để lúc bấm nghe là phát ngay */
 export const prefetchGerman = (text: string) => void neuralFile(text);
 
@@ -100,18 +130,14 @@ let loadedUri: string | null = null;
 let playing: (() => void) | undefined;
 let activeNeural = false;
 let activeSpeech = false;
-let playRetry: ReturnType<typeof setTimeout> | undefined;
-let playWatchdog: ReturnType<typeof setTimeout> | undefined;
+let watch: ReturnType<typeof setInterval> | undefined;
 let playFallback: (() => void) | undefined;
+const unwatch = () => {
+  clearInterval(watch);
+  watch = undefined;
+};
 const finish = () => {
-  if (playRetry) {
-    clearTimeout(playRetry);
-    playRetry = undefined;
-  }
-  if (playWatchdog) {
-    clearTimeout(playWatchdog);
-    playWatchdog = undefined;
-  }
+  unwatch();
   playFallback = undefined;
   activeNeural = false;
   const cb = playing;
@@ -168,6 +194,9 @@ async function halt() {
   }
 }
 
+const WATCH_MS = 200;
+const STUCK_LIMIT = 6; // ~1,2 giây không nhúc nhích
+
 /** Mỗi lần đọc / dừng tăng 1 → lần đọc đang chờ (await) mà đã bị dừng hoặc bị lần sau thay thì không phát nữa */
 let gen = 0;
 
@@ -187,7 +216,7 @@ export async function speakGerman(text: string, opts: { slow?: boolean; speed?: 
     if (my !== gen) return opts.onEnd?.();
     activeSpeech = true;
     const done = () => {
-      activeSpeech = false;
+      if (my === gen) activeSpeech = false; // câu cũ báo dừng muộn không được xoá cờ của câu mới
       opts.onEnd?.();
     };
     Speech.speak(cleaned, {
@@ -202,7 +231,7 @@ export async function speakGerman(text: string, opts: { slow?: boolean; speed?: 
   };
 
   // Chọn giọng máy cụ thể (opts.voice) → không dùng neural
-  const file = opts.voice ? null : await neuralFile(cleaned);
+  const file = opts.voice ? null : await neuralInTime(cleaned);
   // Bị dừng giữa lúc chuẩn bị (vd. bấm thu âm) → không phát chồng lên lượt thu
   if (my !== gen) return opts.onEnd?.();
   if (file) {
@@ -228,61 +257,46 @@ export async function speakGerman(text: string, opts: { slow?: boolean; speed?: 
       p.setPlaybackRate(opts.slow ? SLOW_NEURAL : (opts.speed ?? 1), "high");
       playing = opts.onEnd;
       activeNeural = true;
-      playFallback = () => {
+      const toDevice = (dropFile: boolean) => {
         if (my !== gen) return;
-        if (playRetry) {
-          clearTimeout(playRetry);
-          playRetry = undefined;
-        }
-        if (playWatchdog) {
-          clearTimeout(playWatchdog);
-          playWatchdog = undefined;
-        }
+        unwatch();
+        p.pause();
         loadedUri = null;
         activeNeural = false;
         playing = undefined;
-        try { file.delete(); } catch {}
+        playFallback = undefined;
+        if (dropFile) {
+          try { file.delete(); } catch {}
+        }
         void speakDevice();
       };
+      playFallback = () => toDevice(true);
       p.play();
-      // Nếu WebView YouTube vừa dừng và ngắt nhẹ AVAudioSession ngay lúc bấm → kích hoạt lại và phát tiếp
-      playRetry = setTimeout(() => {
-        if (!p.playing && p.currentTime === 0 && activeNeural && my === gen && p.isLoaded) {
-          void setIsAudioActiveAsync(true)
-            .catch(() => {})
-            .then(() => {
-              if (!p.playing && p.currentTime === 0 && activeNeural && my === gen) p.play();
-            });
+      // Canh xem tiếng có thật sự chạy: YouTube / micro vừa nhả AVAudioSession có thể làm play() bị ngắt, kể cả khi đã nhích được
+      // một chút. Đứng im → bật lại phiên âm thanh và phát tiếp; vẫn im → giọng máy (đã đọc được một đoạn thì thôi)
+      let at = 0;
+      let stuck = 0;
+      watch = setInterval(() => {
+        if (my !== gen || !activeNeural) return unwatch();
+        const now = p.currentTime;
+        if (now > at + 0.01) {
+          at = now;
+          stuck = 0;
+          return;
         }
-      }, 220);
-      // Phòng hờ nếu quá 1.5s vẫn chưa phát được → chuyển sang giọng máy (chỉ xoá file nếu player báo lỗi giải mã)
-      playWatchdog = setTimeout(() => {
-        if (!p.playing && activeNeural && my === gen) {
-          if (p.currentTime > 0) {
-            finish();
-            return;
-          }
-          const hadError = !!p.currentStatus.error;
-          loadedUri = null;
-          activeNeural = false;
-          playing = undefined;
-          playFallback = undefined;
-          if (hadError) {
-            try { file.delete(); } catch {}
-          }
-          void speakDevice();
-        }
-      }, 1500);
+        if (p.duration > 0 && now >= p.duration - 0.05) return finish();
+        stuck++;
+        if (stuck >= STUCK_LIMIT) return at > 0.3 ? finish() : toDevice(!!p.currentStatus.error);
+        if (p.playing) return;
+        void setIsAudioActiveAsync(true)
+          .catch(() => {})
+          .then(() => {
+            if (my === gen && activeNeural && !p.playing) p.play();
+          });
+      }, WATCH_MS);
       return;
     } catch {
-      if (playRetry) {
-        clearTimeout(playRetry);
-        playRetry = undefined;
-      }
-      if (playWatchdog) {
-        clearTimeout(playWatchdog);
-        playWatchdog = undefined;
-      }
+      unwatch();
       loadedUri = null;
       playFallback = undefined;
       playing = undefined;

@@ -1,4 +1,5 @@
 import "server-only";
+import { spawn } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -91,6 +92,45 @@ async function synthesize(text: string): Promise<Buffer> {
   return Buffer.from(await res.arrayBuffer());
 }
 
+/**
+ * AI thỉnh thoảng trả mp3 câm với từ đơn ("wir", "Frau", "Stadt"…) — lưu lại là từ đó không bao giờ có tiếng.
+ * File câm đo được đỉnh ≤ -49 dB, file có tiếng ≥ -16 dB → ngưỡng -40 dB. Không có ffmpeg / đo lỗi → coi như có tiếng.
+ */
+const SILENT_DB = -40;
+const CHECK_TIMEOUT_MS = 5000;
+function isSilent(audio: Buffer): Promise<boolean> {
+  if (!audio.length) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const ff = spawn(process.env.FFMPEG_PATH || "ffmpeg", ["-hide_banner", "-nostats", "-i", "pipe:0", "-af", "volumedetect", "-f", "null", "-"], {
+      stdio: ["pipe", "ignore", "pipe"],
+      timeout: CHECK_TIMEOUT_MS,
+    });
+    let log = "";
+    ff.stderr.on("data", (d) => (log += d));
+    ff.stdin.on("error", () => {});
+    ff.on("error", () => resolve(false));
+    ff.on("close", () => {
+      const peak = log.match(/max_volume: (-?[\d.]+|-inf) dB/)?.[1];
+      resolve(peak === "-inf" || (peak !== undefined && Number(peak) < SILENT_DB));
+    });
+    ff.stdin.end(audio);
+  });
+}
+
+const MAX_TRIES = 3;
+/** Tạo giọng, gặp file câm thì tạo lại (thêm dấu chấm cho AI hiểu là một câu trọn); vẫn câm → lỗi, app dùng giọng máy */
+async function audibleSpeech(text: string): Promise<Buffer> {
+  for (let i = 0; i < MAX_TRIES; i++) {
+    const audio = await synthesize(i > 0 && /[\p{L}\p{N}]$/u.test(text) ? `${text}.` : text);
+    if (!(await isSilent(audio))) return audio;
+  }
+  throw new Error("Giọng đọc tạo ra không có tiếng");
+}
+
+/** File câm đã lưu từ trước đều ngắn (≤ 31 KB) → chỉ đo lại file nhỏ, mỗi file 1 lần từ lúc server chạy */
+const RECHECK_MAX_BYTES = 48 * 1024;
+const audible = new Set<string>();
+
 /** File cache của 1 câu — đổi nhà cung cấp / giọng thì tạo lại */
 const fileFor = (text: string) =>
   path.join(TTS_DIR, createHash("sha1").update(`${provider}|${MODEL}|${VOICE}|${text}`).digest("hex") + ".mp3");
@@ -150,11 +190,16 @@ const pending = new Map<string, Promise<Buffer>>();
 export async function germanSpeech(text: string): Promise<Buffer> {
   const file = fileFor(text);
   try {
-    return await fs.promises.readFile(file);
+    const saved = await fs.promises.readFile(file);
+    if (audible.has(file) || saved.length > RECHECK_MAX_BYTES) return saved;
+    if (!(await isSilent(saved))) {
+      audible.add(file);
+      return saved;
+    }
   } catch {}
   let job = pending.get(file);
   if (!job) {
-    job = synthesize(text)
+    job = audibleSpeech(text)
       .then(async (audio) => {
         await fs.promises.mkdir(TTS_DIR, { recursive: true });
         const tmp = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
