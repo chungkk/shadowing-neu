@@ -4,7 +4,6 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { lessonGridItems } from "@/lib/lesson-items";
-import { getDictationBlockersSnapshot } from "@/lib/progress";
 import { fillLessonChannels } from "@/lib/channels";
 import { JsonLd, breadcrumbLd, faqLd } from "@/lib/laixe/seo";
 import LessonGrid from "@/components/LessonGrid";
@@ -90,7 +89,6 @@ async function DeutschContent() {
   const admin = user?.role === "admin";
   fillLessonChannels();
   const allLessons = lessonGridItems(user);
-  const { blockers: dictationBlockers, at: renderedAt } = getDictationBlockersSnapshot(user?.id ?? null);
 
   return (
     <>
@@ -107,9 +105,6 @@ async function DeutschContent() {
         lessons={allLessons}
         admin={admin}
         userId={user?.id ?? null}
-        dictationBlockers={dictationBlockers}
-        renderedAt={renderedAt}
-        hideDictationNotice
       />
     </>
   );

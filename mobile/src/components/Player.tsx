@@ -7,7 +7,6 @@ import {
   useAudioRecorderState,
 } from "expo-audio";
 import { File } from "expo-file-system";
-import { Image } from "expo-image";
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from "@/lib/speech-recognition";
 import { Stack, router, useFocusEffect } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
@@ -35,22 +34,11 @@ import { useYtHidden } from "@/lib/videoPref";
 import YoutubePlayer, { PLAYER_STATES, type YoutubeIframeRef } from "react-native-youtube-iframe";
 import { comboGain, comboMilestone, comboPoints, dictationWordCount, hasWords, hasWrongSlot, normalizeDictLevel, pickDictation, slotsFromInput, type DictationLevel } from "@shared/dictation";
 import { SHADOW_MIN_DURATION_MS } from "@shared/milestones";
-import {
-  DICTATION_MAX_CONCURRENT,
-  DICTATION_MIN_PERCENT,
-  calcDictationPercent,
-  hasStartedDictation,
-  isDictationUnlocked,
-  isIdleDictation,
-  lessonsNeededToUnlock,
-  minDictationSentences,
-  pickClosestBlocker,
-  remainingToUnlock,
-} from "@shared/lesson-lock";
+import { calcDictationPercent, hasStartedDictation } from "@shared/dictation-progress";
 import { tokenize, type Phrase } from "@shared/phrase-match";
 import { isSentence } from "@shared/review";
 import { formatTime, mergeIntoSentences, type Segment } from "@shared/subtitles";
-import { api, fileForm, thumb, type DictResult, type Points, type VocabItem } from "@/lib/api";
+import { api, fileForm, type DictResult, type Points, type VocabItem } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { askLogin, micDenied, showError } from "@/lib/dialogs";
 import { haptic } from "@/lib/haptics";
@@ -59,18 +47,7 @@ import { CONTENT_MAX, useLayout } from "@/lib/layout";
 import { addPoints, reportDayStreak, setPointsTotal, syncDayStreak, usePoints } from "@/lib/points";
 import type { OfflineText } from "@/lib/offline";
 import { loadPoints, loadProgress, postQueued, rememberPoints, resetProgress, saveProgress, type PointsSnapshot, type ProgressBody } from "@/lib/study-sync";
-import {
-  getKnownLessonDictProgress,
-  noteProgress,
-  progressSaved,
-  readMobileGuestDictSession,
-  removeLocalUserDictationBlocker,
-  resetMobileGuestDictSession,
-  saveMobileGuestDictSession,
-  setServerDictationBlockers,
-  upsertLocalUserDictationBlocker,
-  useDictationBlockers,
-} from "@/lib/progress";
+import { noteProgress, progressSaved, readMobileGuestDictSession, resetMobileGuestDictSession, saveMobileGuestDictSession } from "@/lib/progress";
 import { prefetchGerman } from "@/lib/speak";
 import { SPEAK_PASS_SCORE, compareSpeech, liveMatch, type SpeechCheck } from "@/lib/speech-check";
 import { C, R, alpha, isDark } from "@/lib/theme";
@@ -82,7 +59,7 @@ import { ExpIcon, PointsPill, useReduceMotion } from "./Points";
 import LiveSpeech from "./LiveSpeech";
 import { Text } from "./Text";
 import { WordSheet } from "./WordSheet";
-import { Button, Label, LevelBadge, Segmented } from "./ui";
+import { Button, Label, Segmented } from "./ui";
 
 /**
  * Chip chuỗi Chính tả "🔥 n · +Exp" trên đầu màn. Vượt mốc 5 / 10 / 20 → chip nảy mạnh một nhịp + rung,
@@ -362,7 +339,6 @@ export default function Player({
   topBanner,
   allowDictation = false,
   earnPoints = true,
-  enforceDictationLock = false,
   peekAt,
   downloaded = false,
   offlineText = null,
@@ -379,7 +355,6 @@ export default function Player({
   topBanner?: ReactNode;
   allowDictation?: boolean;
   earnPoints?: boolean;
-  enforceDictationLock?: boolean;
   initialMode?: "shadow" | "dictation";
   peekAt?: number; // mở từ kết quả tra từ / Tra câu: vào thẳng câu này (số thứ tự từ 0) và học được nó ngay — câu được thêm vào lượt Chính tả
   downloaded?: boolean; // bài đã tải về máy → giữ tiến độ + Exp trên máy để mở lại khi không có mạng
@@ -508,7 +483,6 @@ export default function Player({
   useEffect(() => commitDraft, [commitDraft]);
   const [dictPick, setDictPick] = useState<number[]>(() => initialGuestRound);
   const [localCompleted, setLocalCompleted] = useState(() => initialGuest?.completed ?? 0);
-  const [unlockedToast, setUnlockedToast] = useState(false);
   const loadKey = `${sourceUrl}|${segments.length}`;
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const progressLoadedState = !user || loadedKey === loadKey;
@@ -581,41 +555,13 @@ export default function Player({
   const playback = useAudioPlayer(null);
 
   const current = segments[idx];
-  const activeBlockers = useDictationBlockers(user?.id ?? null);
   const writtenCount = Object.keys(dictDone).length; // câu đã chép (có thể chưa nói)
   const doneCount = Object.keys(dictComplete).length; // câu đã xong (chép + nói đạt) — % bài tính theo số này
-  // Bài Chính tả tạm gác (> 7 ngày) mở lại mà chưa chép thêm gì → chưa chiếm lại suất (giống server, tính theo dictAt)
-  const [idleSnap, setIdleSnap] = useState<{ done: number; drafts: string } | null>(null);
-  const dictPaused = !!idleSnap && idleSnap.done === writtenCount && idleSnap.drafts === JSON.stringify(dictDrafts);
   const dictStartedNow = hasStartedDictation(writtenCount, Object.keys(dictDrafts).length);
-  const localDictPercent = calcDictationPercent(doneCount, dictTotal);
-  const known = useMemo(
-    () => (user && lessonId !== undefined ? getKnownLessonDictProgress(user.id, lessonId, dictTotal) : null),
-    [user, lessonId, dictTotal],
-  );
-  const effectiveDictPercent = progressLoadedState ? localDictPercent : Math.max(known?.dictPercent ?? 0, localDictPercent);
-  const effectiveCompleted = Math.max(serverCompleted ? 1 : 0, localCompleted, progressLoadedState ? 0 : (known?.completed ?? 0));
-  const otherBlockers = useMemo(
-    () => activeBlockers.filter((b) => b.lessonId !== lessonId),
-    [activeBlockers, lessonId],
-  );
-  const closestBlocker = useMemo(() => pickClosestBlocker(activeBlockers), [activeBlockers]);
-  const needLessons = lessonsNeededToUnlock(activeBlockers);
-  const dictationLocked =
-    !!enforceDictationLock &&
-    lessonId !== undefined &&
-    (progressLoadedState || !user || !!known?.known) &&
-    !isDictationUnlocked({
-      lessonId,
-      dictPercent: effectiveDictPercent,
-      completed: effectiveCompleted,
-      blockers: activeBlockers,
-    });
   // Chỉ còn 1 chế độ: Chính tả. Câu chép xong hiện chữ + nút mic để luyện nói (Shadowing) ngay dưới câu.
-  // Màn nghe – nói cũ chỉ còn cho bài chưa bật Chính tả; bài đang khoá Chính tả chỉ hiện thẻ khoá
+  // Màn nghe – nói cũ chỉ còn cho bài chưa bật Chính tả
   const curPractice: "shadow" | "dictation" = !allowDictation ? "shadow" : "dictation";
-  const dictationRequested = allowDictation && curPractice === "dictation";
-  const dictation = dictationRequested && !dictationLocked;
+  const dictation = curPractice === "dictation";
   // Video YouTube: cài đặt chung cả app (mặc định ẩn — khung video nạp chậm) · podcast: cài đặt riêng (mặc định hiện)
   const mediaHidden = podcast ? hideMedia : ytHidden;
   const toggleMedia = () => (podcast ? setHideMedia((v) => !v) : setYtHidden((v) => !v));
@@ -624,7 +570,7 @@ export default function Player({
   const [kbOpen, setKbOpen] = useState(false);
   const playingRef = useRef(false);
   // Số câu đang có trong danh sách: đang ở Chính tả — kể cả khi bị khoá — thì danh sách rỗng, scrollToIndex sẽ ném lỗi làm hỏng cả màn
-  const listCount = dictationRequested ? 0 : segments.length;
+  const listCount = dictation ? 0 : segments.length;
   const live = useRef({ dictation, autoStop, starredOnly, split, autoNext, rate, idx, kbOpen, listCount });
   useEffect(() => {
     playingRef.current = playing;
@@ -1246,7 +1192,6 @@ export default function Player({
     loadProgress(user.id, sourceUrl, keepRef.current)
       .then((res) => {
         if (!alive) return;
-        if (Array.isArray(res.dictationBlockers)) setServerDictationBlockers(user.id, res.dictationBlockers);
         const p = res.progress;
         if (!p) {
           if (allowDictation) {
@@ -1282,11 +1227,6 @@ export default function Player({
           setDictEpoch((e) => e + 1);
         }
         setEarned(p.dictRoundPts ?? {});
-        if (isIdleDictation(p.dictAt ?? p.updatedAt)) {
-          const drafts: Record<number, DictDraft> = {};
-          for (const [k, v] of Object.entries(p.dictDrafts ?? {})) if (Number.isInteger(Number(k)) && Number(k) < segments.length) drafts[Number(k)] = v;
-          setIdleSnap({ done: Object.keys(done).length, drafts: JSON.stringify(drafts) });
-        } else setIdleSnap(null);
         setSeen((s) => new Set([...s, ...(p.seen ?? []).filter((k) => k < segments.length)]));
         if (focus === undefined && (i > 0 || Object.keys(done).length)) setResumed(i);
       })
@@ -1461,16 +1401,12 @@ export default function Player({
         .then((r) => {
           if (!r) return; // chưa có mạng: đã ghi trên máy, tự gửi sau
           progressSaved(b.user, b.body.source, b.seq, r.progress?.updatedAt ?? 0);
-          if (Array.isArray(r.dictationBlockers)) setServerDictationBlockers(b.user, r.dictationBlockers);
         })
         .catch(() => {});
   }, []);
 
-  const prevDictMilestoneRef = useRef<{ started: boolean; pct: number } | null>(null);
-
   useEffect(() => {
     if (!user || !progressLoaded.current || !segments.length) return;
-    if (dictationRequested && dictationLocked) return;
     const mode = dictation ? "dictation" : "shadow";
     const total = segments.length;
     const seq = noteProgress(user.id, sourceUrl, {
@@ -1493,38 +1429,6 @@ export default function Player({
       body: { source: sourceUrl, title, idx, total, mode, dictLevel, dictDone, seen: [...seen], ...(spoken && { spoken }), dictPick, dictDrafts },
     };
 
-    const prev = prevDictMilestoneRef.current;
-    const hitStart = !!prev && !prev.started && dictStartedNow;
-    const crossedMinPct = !!prev && prev.pct < DICTATION_MIN_PERCENT && localDictPercent >= DICTATION_MIN_PERCENT;
-    prevDictMilestoneRef.current = { started: dictStartedNow, pct: localDictPercent };
-
-    if (enforceDictationLock && lessonId !== undefined) {
-      if (effectiveCompleted === 0 && dictStartedNow && !dictPaused && localDictPercent < DICTATION_MIN_PERCENT && dictTotal > 0) {
-        upsertLocalUserDictationBlocker(user.id, {
-          lessonId,
-          slug: lessonSlug ?? String(lessonId),
-          title,
-          level: lessonLevel ?? "",
-          videoId,
-          done: Math.min(dictTotal, doneCount),
-          total: dictTotal,
-          need: minDictationSentences(dictTotal),
-          percent: localDictPercent,
-        });
-      } else if (crossedMinPct || effectiveCompleted > 0 || !dictStartedNow) {
-        removeLocalUserDictationBlocker(user.id, lessonId);
-      }
-    }
-
-    if (crossedMinPct && effectiveCompleted === 0) {
-      setUnlockedToast(true);
-    }
-
-    if (hitStart || crossedMinPct) {
-      flushProgress();
-      return;
-    }
-
     const id = setTimeout(flushProgress, 1500);
     return () => clearTimeout(id);
   }, [
@@ -1534,8 +1438,6 @@ export default function Player({
     idx,
     segments.length,
     dictation,
-    dictationRequested,
-    dictationLocked,
     dictLevel,
     dictDone,
     spoken,
@@ -1547,30 +1449,13 @@ export default function Player({
     serverCompleted,
     lessonEnded,
     roundDone,
-    dictStartedNow,
-    dictPaused,
-    localDictPercent,
-    enforceDictationLock,
-    lessonId,
-    lessonSlug,
-    lessonLevel,
-    videoId,
     doneCount,
-    dictTotal,
-    effectiveCompleted,
   ]);
 
   // Khách chưa đăng nhập: lưu tiến độ Chính tả vào file cục bộ
   useEffect(() => {
-    if (user || !allowDictation || !enforceDictationLock || lessonId === undefined) return;
-    if (dictationLocked) return;
-    const prev = prevDictMilestoneRef.current;
-    const crossedMinPct = !!prev && prev.pct < DICTATION_MIN_PERCENT && localDictPercent >= DICTATION_MIN_PERCENT;
-    prevDictMilestoneRef.current = { started: dictStartedNow, pct: localDictPercent };
-    if (crossedMinPct && effectiveCompleted === 0) {
-      setUnlockedToast(true);
-    }
-    if (!dictStartedNow && effectiveCompleted === 0) return;
+    if (user || !allowDictation || lessonId === undefined) return;
+    if (!dictStartedNow && localCompleted === 0) return;
     saveMobileGuestDictSession({
       lessonId,
       slug: lessonSlug ?? String(lessonId),
@@ -1582,16 +1467,14 @@ export default function Player({
       dictLevel,
       done: dictDone,
       drafts: dictDrafts,
-      completed: effectiveCompleted,
+      completed: localCompleted,
     });
   }, [
     user,
     allowDictation,
-    enforceDictationLock,
     lessonId,
     lessonSlug,
     lessonLevel,
-    dictationLocked,
     title,
     videoId,
     dictTotal,
@@ -1599,9 +1482,8 @@ export default function Player({
     dictLevel,
     dictDone,
     dictDrafts,
-    effectiveCompleted,
+    localCompleted,
     dictStartedNow,
-    localDictPercent,
   ]);
 
   useEffect(() => flushProgress, [flushProgress]);
@@ -1641,7 +1523,6 @@ export default function Player({
         .then((r) => {
           if (!r) return; // chưa có mạng: tự báo server sau
           progressSaved(user.id, sourceUrl, seq, r.at ?? 0);
-          if (Array.isArray(r.dictationBlockers)) setServerDictationBlockers(user.id, r.dictationBlockers);
         })
         .catch(() => {});
     } else if (lessonId !== undefined) {
@@ -1726,14 +1607,12 @@ export default function Player({
     };
   }, [showPhr, idx, phrasesFrom]);
 
-  const resumeBanner = !dictationRequested && resumed !== null && (
+  const resumeBanner = !dictation && resumed !== null && (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 16, marginTop: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: R.md, backgroundColor: C.card2, borderWidth: 1, borderColor: C.line }}>
       <Text style={{ flex: 1, color: C.text, fontSize: 14, fontWeight: "600" }}>{t("player.resumed", { i: resumed + 1, n: segments.length })}</Text>
-      {!(enforceDictationLock && dictStartedNow && localDictPercent < DICTATION_MIN_PERCENT && effectiveCompleted === 0) && (
-        <Pressable onPress={restart} hitSlop={8}>
-          <Text style={{ color: C.accentText, fontSize: 14, fontWeight: "700" }}>{t("player.restart")}</Text>
-        </Pressable>
-      )}
+      <Pressable onPress={restart} hitSlop={8}>
+        <Text style={{ color: C.accentText, fontSize: 14, fontWeight: "700" }}>{t("player.restart")}</Text>
+      </Pressable>
     </View>
   );
 
@@ -1823,7 +1702,6 @@ export default function Player({
     </View>
   );
 
-  const dictNeedCount = minDictationSentences(dictTotal);
   const roundScore = dictPick.reduce((a, k) => ({ c: a.c + (dictDone[k]?.correct ?? 0), n: a.n + (dictDone[k]?.total ?? 0) }), { c: 0, n: 0 });
   const roundPoints = dictPick.reduce((p, k) => p + (earned[k] ?? 0), 0);
   const left = dictTotal - doneCount;
@@ -1839,20 +1717,6 @@ export default function Player({
           <ExpIcon size={22} />
           <Text style={{ color: C.gem, fontSize: 15, fontWeight: "800" }}>{t("dict.roundPoints", { n: roundPoints > 0 ? `+${roundPoints}` : `−${-roundPoints}` })}</Text>
         </View>
-      )}
-      {enforceDictationLock && effectiveCompleted === 0 && dictTotal > 0 && (
-        <Text
-          style={{
-            color: localDictPercent < DICTATION_MIN_PERCENT ? C.accentText : C.okText,
-            fontSize: 14,
-            fontWeight: "700",
-            fontVariant: ["tabular-nums"],
-          }}
-        >
-          {localDictPercent < DICTATION_MIN_PERCENT
-            ? t("dict.unlockProgress", { pct: localDictPercent, n: Math.max(1, dictNeedCount - doneCount), min: DICTATION_MIN_PERCENT })
-            : t("dict.unlockedAt", { pct: localDictPercent, min: DICTATION_MIN_PERCENT })}
-        </Text>
       )}
       <Text style={{ color: C.muted, fontSize: 14 }}>{left > 0 ? t("dict.lessonLeft", { d: doneCount, n: dictTotal }) : t("dict.lessonAllShadow", { n: dictTotal })}</Text>
       {left > 0 ? (
@@ -1885,115 +1749,9 @@ export default function Player({
     </View>
   );
 
-  const lockedDictCard = dictationRequested && dictationLocked && activeBlockers.length > 0 && closestBlocker && (
-    <View
-      style={{
-        gap: 14,
-        padding: 18,
-        borderRadius: R.lg,
-        backgroundColor: C.card,
-        borderWidth: 1,
-        borderColor: C.line,
-        alignItems: "center",
-      }}
-    >
-      <Mascot size={76} animated />
-      <Text style={{ color: C.text, fontSize: 18, fontWeight: "800", textAlign: "center", lineHeight: 24 }}>
-        {t("dict.lockTitle", { p: DICTATION_MIN_PERCENT, need: needLessons, count: activeBlockers.length })}
-      </Text>
-      <Text style={{ color: C.muted, fontSize: 14, lineHeight: 20, textAlign: "center" }}>
-        {t("dict.lockBody", { max: DICTATION_MAX_CONCURRENT, p: DICTATION_MIN_PERCENT, need: needLessons })}
-      </Text>
-
-      <View style={{ width: "100%", gap: 10 }}>
-        {activeBlockers.map((b) => {
-          const remain = remainingToUnlock(b);
-          const isClosest = closestBlocker.lessonId === b.lessonId;
-          return (
-            <Pressable
-              key={b.lessonId}
-              onPress={() => router.replace(`/lesson/${b.lessonId}?mode=dictation`)}
-              accessibilityRole="button"
-              style={({ pressed }) => ({
-                width: "100%",
-                gap: 10,
-                padding: 12,
-                borderRadius: 14,
-                backgroundColor: pressed ? C.card : C.card2,
-                borderWidth: 1,
-                borderColor: isClosest ? alpha(C.accent, 0.5) : C.line,
-              })}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                <Image
-                  source={thumb(b.videoId)}
-                  alt=""
-                  style={{ width: 80, aspectRatio: 16 / 9, borderRadius: 8, backgroundColor: C.card }}
-                  contentFit="cover"
-                />
-                <View style={{ flex: 1, gap: 4 }}>
-                  {!!b.level && <LevelBadge level={b.level} style={{ alignSelf: "flex-start" }} />}
-                  <Text style={{ color: C.text, fontSize: 14, fontWeight: "700", lineHeight: 19 }} numberOfLines={2}>
-                    {b.title}
-                  </Text>
-                </View>
-              </View>
-
-              <View style={{ gap: 6 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <View style={{ flex: 1, height: 7, borderRadius: 4, backgroundColor: C.card, overflow: "hidden" }}>
-                    <View style={{ width: `${b.percent}%`, height: "100%", backgroundColor: C.accent }} />
-                    <View
-                      style={{
-                        position: "absolute",
-                        top: 0,
-                        bottom: 0,
-                        left: `${DICTATION_MIN_PERCENT}%`,
-                        width: 2,
-                        backgroundColor: alpha(C.text, 0.45),
-                      }}
-                    />
-                  </View>
-                  <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "800", fontVariant: ["tabular-nums"] }}>
-                    {b.percent}%
-                  </Text>
-                </View>
-                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                  <Text style={{ flex: 1, color: C.muted, fontSize: 12, lineHeight: 17, fontVariant: ["tabular-nums"] }}>
-                    {t("dict.lockNeed", { n: remain })}
-                  </Text>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
-                    <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "800" }}>{t("dict.lockContinueItem")}</Text>
-                    <SymbolView name="chevron.right" size={11} tintColor={C.accentText} weight="semibold" />
-                  </View>
-                </View>
-              </View>
-            </Pressable>
-          );
-        })}
-      </View>
-
-      <View style={{ width: "100%", gap: 8 }}>
-        <Button
-          title={t("dict.lockContinueClosest")}
-          variant="primary"
-          onPress={() => router.replace(`/lesson/${closestBlocker.lessonId}?mode=dictation`)}
-        />
-      </View>
-    </View>
-  );
-
   const inDictQueue = !!queue?.includes(idx);
   const doneInQueue = queue ? queue.filter((k) => dictComplete[k]).length : 0;
   const dictPct = calcDictationPercent(doneCount, dictTotal);
-  // Chỉ nhắc mốc mở khoá khi đã dùng hết suất Chính tả (còn suất thì vẫn mở bài mới được)
-  const showDictTarget =
-    inDictQueue &&
-    enforceDictationLock &&
-    effectiveCompleted === 0 &&
-    dictPct < DICTATION_MIN_PERCENT &&
-    dictNeedCount > 0 &&
-    otherBlockers.length >= DICTATION_MAX_CONCURRENT - 1;
   const curScored = pointIdx.has(idx) && !openPointIdx.has(idx);
   const curStarred = !!current && stars.has(current.text.toLowerCase());
   const comboBonus = earnPoints && user ? comboPoints(dictStreak) : 1;
@@ -2074,72 +1832,6 @@ export default function Player({
 
   const controls = (
     <View style={{ width: "100%", maxWidth: CONTENT_MAX, alignSelf: "center", paddingVertical: 14, gap: 14 }}>
-      {lockedDictCard}
-      {dictation &&
-        enforceDictationLock &&
-        effectiveCompleted === 0 &&
-        !dictStartedNow &&
-        localDictPercent < DICTATION_MIN_PERCENT &&
-        otherBlockers.length === DICTATION_MAX_CONCURRENT - 1 && (
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "flex-start",
-              gap: 10,
-              paddingVertical: 10,
-              paddingHorizontal: 12,
-              borderRadius: R.md,
-              backgroundColor: C.card2,
-              borderWidth: 1,
-              borderColor: C.line,
-            }}
-          >
-            <SymbolView name="pencil" size={14} tintColor={C.accentText} style={{ marginTop: 2 }} />
-            <Text style={{ flex: 1, color: C.text, fontSize: 12, lineHeight: 18 }}>
-              {t("dict.lastSlotWarn", {
-                max: DICTATION_MAX_CONCURRENT,
-                other: otherBlockers.length,
-                p: DICTATION_MIN_PERCENT,
-              })}
-            </Text>
-          </View>
-        )}
-      {unlockedToast && dictation && (
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 10,
-            paddingVertical: 10,
-            paddingHorizontal: 14,
-            borderRadius: R.md,
-            backgroundColor: C.okSoft,
-          }}
-        >
-          <Text style={{ flex: 1, color: C.okText, fontSize: 13, fontWeight: "700", lineHeight: 19 }}>
-            {otherBlockers.length < DICTATION_MAX_CONCURRENT
-              ? t("dict.unlockedToast", {
-                  pct: localDictPercent,
-                  done: doneCount,
-                  total: dictTotal,
-                  min: DICTATION_MIN_PERCENT,
-                  other: otherBlockers.length,
-                  max: DICTATION_MAX_CONCURRENT,
-                })
-              : t("dict.unlockedToastMore", {
-                  pct: localDictPercent,
-                  done: doneCount,
-                  total: dictTotal,
-                  min: DICTATION_MIN_PERCENT,
-                  other: otherBlockers.length,
-                  needMore: otherBlockers.length - DICTATION_MAX_CONCURRENT + 1,
-                })}
-          </Text>
-          <Pressable onPress={() => setUnlockedToast(false)} hitSlop={8}>
-            <SymbolView name="xmark" size={14} tintColor={C.okText} />
-          </Pressable>
-        </View>
-      )}
       {current && dictation && hasWords(current.text) && (dictPick.length > 0 || !!dictDone[idx]) && (
         <Animated.View {...swipe} onLayout={(e) => (dictPanelY.current.block = e.nativeEvent.layout.y)} style={{ gap: typing ? 10 : 12, transform: [{ translateX: swipeX }] }}>
           <View style={{ gap: 8 }}>
@@ -2153,18 +1845,13 @@ export default function Player({
                     <SymbolView name="checkmark.circle.fill" size={13} tintColor={C.muted} />
                   </View>
                 )}
-                {showDictTarget && (
-                  <Text numberOfLines={1} style={{ flexShrink: 1, color: C.muted, fontSize: 12, fontVariant: ["tabular-nums"] }}>
-                    {`· ${t("dict.targetInline", { left: Math.max(1, dictNeedCount - doneCount), min: DICTATION_MIN_PERCENT })}`}
-                  </Text>
-                )}
               </View>
 
               {/* Khoảng đệm tối thiểu 44pt để chữ "+gain" bay bên trái PointsPill không bao giờ đè lên chữ */}
               <View style={{ flex: 1, minWidth: 44 }} />
 
               {earnPoints && points !== null && <PointsPill total={points} earned={pointsEarned} gain={pointsGain} />}
-              {dictStreak >= 2 && <StreakChip streak={dictStreak} bonus={comboBonus > 1 && !showDictTarget ? comboBonus : 0} />}
+              {dictStreak >= 2 && <StreakChip streak={dictStreak} bonus={comboBonus > 1 ? comboBonus : 0} />}
               {!!user && (
                 <Pressable
                   onPress={() => toggleStar(current.text)}
@@ -2187,18 +1874,6 @@ export default function Player({
                 accessibilityValue={{ min: 0, max: 100, now: dictPct }}
               >
                 <View style={{ width: `${dictPct}%`, height: "100%", borderRadius: 2, backgroundColor: doneInQueue === queue!.length ? C.ok : C.accent }} />
-                {showDictTarget && (
-                  <View
-                    style={{
-                      position: "absolute",
-                      top: 0,
-                      bottom: 0,
-                      left: `${DICTATION_MIN_PERCENT}%`,
-                      width: 2,
-                      backgroundColor: alpha(C.text, 0.45),
-                    }}
-                  />
-                )}
               </View>
             )}
           </View>
@@ -2232,7 +1907,7 @@ export default function Player({
         </Animated.View>
       )}
       {roundCard}
-      {!split && !dictationRequested && <Label>{t("player.transcript")}</Label>}
+      {!split && !dictation && <Label>{t("player.transcript")}</Label>}
     </View>
   );
 
@@ -2320,7 +1995,7 @@ export default function Player({
   const transcript = (
     <FlatList
       ref={listRef}
-      data={dictationRequested ? [] : segments}
+      data={dictation ? [] : segments}
       onScrollToIndexFailed={({ index, averageItemLength }) => {
         listRef.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
         setTimeout(() => {
@@ -2538,8 +2213,6 @@ export default function Player({
   );
 
   const hasProgressToRestart = dictation ? doneCount > 0 || Object.keys(dictDrafts).length > 0 : seen.size > 0 || idx > 0;
-  const restartLockedByGate =
-    dictation && enforceDictationLock && dictStartedNow && localDictPercent < DICTATION_MIN_PERCENT && effectiveCompleted === 0;
 
   const pickedItem = picked ? saved.get(picked.word.toLowerCase()) : undefined;
 
@@ -2556,13 +2229,13 @@ export default function Player({
           {topBanner}
           {video}
           {resumeBanner}
-          {!typing && !(dictationRequested && dictationLocked) && modeBar}
-          {split ? (dictationRequested ? <View style={{ flex: 1 }} /> : null) : transcript}
+          {!typing && modeBar}
+          {split ? (dictation ? <View style={{ flex: 1 }} /> : null) : transcript}
           {dock}
         </View>
         {split && (
           <View style={{ flex: 1 }}>
-            {dictationRequested ? (
+            {dictation ? (
               <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
                 {controls}
               </ScrollView>
@@ -2684,7 +2357,6 @@ export default function Player({
               {hasProgressToRestart && (
                 <SettingsSection title={t("player.secLesson")}>
                   <Pressable
-                    disabled={restartLockedByGate}
                     onPress={() => {
                       setSettingsOpen(false);
                       setTimeout(() => {
@@ -2695,29 +2367,21 @@ export default function Player({
                       }, 220);
                     }}
                     accessibilityRole="button"
-                    accessibilityState={{ disabled: restartLockedByGate }}
                     style={({ pressed }) => ({
                       flexDirection: "row",
                       alignItems: "center",
                       gap: 10,
                       minHeight: 36,
-                      opacity: restartLockedByGate ? 0.55 : pressed ? 0.7 : 1,
+                      opacity: pressed ? 0.7 : 1,
                     })}
                   >
                     <SymbolView
-                      name={restartLockedByGate ? "lock.fill" : "arrow.counterclockwise"}
+                      name="arrow.counterclockwise"
                       size={15}
-                      tintColor={restartLockedByGate ? C.muted : C.text}
+                      tintColor={C.text}
                       weight="semibold"
                     />
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={{ color: C.text, fontSize: 15, fontWeight: "600" }}>{t("player.restart")}</Text>
-                      {restartLockedByGate && (
-                        <Text style={{ color: C.muted, fontSize: 12 }}>
-                          {t("player.restartLockedHint", { min: DICTATION_MIN_PERCENT })}
-                        </Text>
-                      )}
-                    </View>
+                    <Text style={{ flex: 1, color: C.text, fontSize: 15, fontWeight: "600" }}>{t("player.restart")}</Text>
                   </Pressable>
                 </SettingsSection>
               )}

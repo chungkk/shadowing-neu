@@ -25,10 +25,10 @@ const MAIN_HOST = "hallovn.de";
 const OLD_HOSTS = new Set(["www.hallovn.de", "ckk.pro", "www.ckk.pro"]);
 const CKK_BIZ = "ckk.biz";
 const CKK_BIZ_HOSTS = new Set([CKK_BIZ, "www.ckk.biz"]);
-/** Trang của 2 app riêng (đã chuyển sang ckk.biz) */
 /** Trang pháp lý cũ của app HalloVN (/deutsch-shadowing/privacy|terms[/de]) → trang chung /privacy, /terms đúng ngôn ngữ.
  *  Làm ở proxy để có 308 thật (redirect trong page chạy sau khi layout đã gửi 200). */
 const OLD_APP_LEGAL = /^\/deutsch-shadowing\/(privacy|terms)(\/de)?\/?$/;
+/** Trang của 2 app riêng (đã chuyển sang ckk.biz) */
 const MOVED_TO_CKK_BIZ = /^\/(?:(?:fuehrerschein|lid)(?:\/(?:privacy|support))?|delete-account)\/?$/;
 const OLD_LEGAL = /^\/(privacy|terms)(\/de)?\/?$/;
 

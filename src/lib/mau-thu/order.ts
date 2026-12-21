@@ -1,15 +1,3 @@
-/**
- * Thứ tự khoa học cho 5 nhóm và 38 mẫu thư & tờ khai theo trình tự thực tế tại Đức.
- * Module thuần không phụ thuộc alias `@/` để `node --test` có thể import trực tiếp.
- */
-export const MAU_THU_CATEGORY_ORDER: readonly string[] = [
-  "co-quan-nha-nuoc",
-  "viec-lam-hoc-nghe",
-  "nha-o",
-  "hop-dong-tien",
-  "to-khai",
-] as const;
-
 export const MAU_THU_TEMPLATE_ORDER: readonly string[] = [
   // 1. Cơ quan nhà nước & Cư trú (5): Xin lịch hẹn → Nộp bổ sung → Xin gia hạn hạn chót → Hỏi tiến độ → Khiếu nại giữ hạn
   "xin-lich-gia-han-the",

@@ -2,7 +2,7 @@ import "server-only";
 import { lessonsFor } from "./access";
 import type { User } from "./auth";
 import { channelAvatarLookup, dictCompleteCount, listProgress, type LessonSummary } from "./db";
-import { calcDictationPercent, hasStartedDictation } from "./lesson-lock";
+import { calcDictationPercent, hasStartedDictation } from "./dictation-progress";
 import { lessonDictTotal, percent } from "./progress";
 
 const NEW_MS = 3 * 86_400_000;

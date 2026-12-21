@@ -81,7 +81,7 @@ function findKey(id: number, user: number | null): string | null {
   return state.items[guest] ? guest : null;
 }
 
-export const canDownload = (l: Pick<LessonSummary, "audioUrl" | "access">) => !!l.audioUrl && l.access !== "locked";
+export const canDownload = (l: Pick<LessonSummary, "audioUrl">) => !!l.audioUrl;
 
 const withLocalMedia = <T extends LessonSummary | Lesson>(l: T, key: string, it: Item): T => ({
   ...l,
@@ -281,6 +281,3 @@ export function useOfflineLessons(user: number | null): { lessons: LessonSummary
     };
   }, [items, user]);
 }
-
-/** 45_000_000 → "45 MB" */
-export const fmtSize = (bytes: number) => `${Math.max(1, Math.round(bytes / 1_000_000))} MB`;

@@ -13,7 +13,7 @@ import { Text } from "./Text";
  * Nút tải bài podcast về máy: mũi tên = tải · % = đang tải (chạm để huỷ) · dấu tích = đã tải (chạm để xoá khỏi máy).
  * `card`: nút tròn nền tối nằm trên ảnh bài; mặc định: icon trên thanh tiêu đề màn học.
  */
-export function DownloadButton({ lesson, card = false }: { lesson: Pick<LessonSummary, "id" | "title" | "audioUrl" | "access">; card?: boolean }) {
+export function DownloadButton({ lesson, card = false }: { lesson: Pick<LessonSummary, "id" | "title" | "audioUrl">; card?: boolean }) {
   const { t } = useI18n();
   const { user } = useAuth();
   const me = user?.id ?? null;

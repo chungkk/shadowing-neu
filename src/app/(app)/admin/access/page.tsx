@@ -4,7 +4,7 @@ import { Coins, LockOpen, Sparkles, Trophy, Users } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { earnableFreePoints } from "@/lib/access";
 import { POINTS_CORRECT } from "@/lib/dictation";
-import { getLeaderboard, lessonUnlockStats, listLessons } from "@/lib/db";
+import { getLeaderboard, listLessons, ownLessonCount } from "@/lib/db";
 import LevelBadge from "@/components/LevelBadge";
 import { ListSkeleton } from "@/components/Skeleton";
 import AdminPageHeader from "../_components/AdminPageHeader";
@@ -21,7 +21,6 @@ async function AccessContent() {
   const earnable = earnableFreePoints();
   const dictLessons = lessons.filter((l) => l.dictation).length;
   const board = getLeaderboard(admin.id, 10);
-  const stats = lessonUnlockStats();
 
   const sorted = [...lessons].sort(
     (a, b) => (b.dictation ? b.wordCount ?? 0 : 0) - (a.dictation ? a.wordCount ?? 0 : 0),
@@ -32,7 +31,7 @@ async function AccessContent() {
       <AdminPageHeader
         crumbs={[{ label: "Vận hành & Hệ thống" }, { label: "Exp & Xếp hạng" }]}
         title="Exp & Bảng xếp hạng"
-        description="Bài học là Chính tả (câu chép xong thì luyện nói Shadowing ngay trong câu), giới hạn học đồng thời tối đa 3 bài — cần đạt ≥ 90% ở 1 trong 3 bài đang dở mới mở bài tiếp theo. Exp chỉ tích điểm cho bảng xếp hạng."
+        description="Mọi bài đã đăng đều mở, học không giới hạn số bài. Exp chỉ tích điểm cho bảng xếp hạng."
         actions={
           <ButtonLink href="/leaderboard" size="sm">
             <Trophy className="size-4" aria-hidden /> Xem bảng xếp hạng
@@ -42,11 +41,11 @@ async function AccessContent() {
 
       <SectionCard
         title="Chế độ truy cập bài học"
-        description="Chính tả (kèm luyện nói câu đã chép) cho phép học đồng thời tối đa 3 bài cùng lúc và cần hoàn thành tối thiểu 90% ở 1 trong 3 bài đang dở trước khi mở bài tiếp theo. Exp: đúng 1 từ +1, chuỗi đúng liên tiếp thưởng tới +4/từ (3–4: +2, 5–9: +3, 10+: +4), sai hoặc bấm xem từ sẽ reset chuỗi, từ đã xem không được Exp."
+        description="Học thoải mái mọi bài: chép xong câu nào thì luyện nói ngay câu đó. Exp: đúng 1 từ +1, chuỗi đúng liên tiếp thưởng tới +4/từ (3–4: +2, 5–9: +3, 10+: +4), sai hoặc bấm xem từ sẽ reset chuỗi, từ đã xem không được Exp."
       >
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="badge badge-ok gap-1.5">
-            <LockOpen className="size-3.5" aria-hidden /> Chính tả tối đa 3 bài cùng lúc (mở bài mới ở ≥ 90%)
+            <LockOpen className="size-3.5" aria-hidden /> Mọi bài đều mở
           </span>
           <span className="badge badge-gem">{fmt(dictLessons)} bài có tính điểm Dictation</span>
         </div>
@@ -56,7 +55,7 @@ async function AccessContent() {
         <KpiCard tone="gem" label="Tổng Exp cơ bản thư viện" value={earnable} sub={`Từ ${fmt(dictLessons)} bài bật Dictation`} icon={<Coins className="size-4" aria-hidden />} />
         <KpiCard tone="de" label="Học viên có hạng" value={board.players} sub="Có điểm chính tả > 0" icon={<Users className="size-4" aria-hidden />} href="/leaderboard" />
         <KpiCard tone="ink" label="Dẫn đầu hiện tại" value={board.top[0]?.total ?? 0} sub={board.top[0] ? board.top[0].name : "Chưa có ai"} icon={<Trophy className="size-4" aria-hidden />} href="/leaderboard" />
-        <KpiCard tone="laixe" label="Bài riêng tự tạo" value={stats.own} sub="Không tính điểm xếp hạng" icon={<Sparkles className="size-4" aria-hidden />} />
+        <KpiCard tone="laixe" label="Bài riêng tự tạo" value={ownLessonCount()} sub="Không tính điểm xếp hạng" icon={<Sparkles className="size-4" aria-hidden />} />
       </div>
 
       <SectionCard

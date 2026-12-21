@@ -25,12 +25,10 @@ import {
   Mic,
   MonitorPlay,
   Newspaper,
-  PencilLine,
   RotateCcw,
   Server,
   Settings,
   ShieldCheck,
-  Smartphone,
   Sparkles,
   Star,
   Trophy,
@@ -347,31 +345,6 @@ export function ChristmasMicIcon({ className = "size-5", strokeWidth = 1.85, ...
       <path d="M12 18v3M9 21h6" />
       {/* Nơ đỏ nhỏ dưới micro */}
       <path d="M9.5 17.5 12 18.8l2.5-1.3v2.6L12 18.8l-2.5 1.3z" fill="#EF4444" stroke="none" />
-    </svg>
-  );
-}
-
-/** 22. Chép chính tả — Bút viết tỏa sao Giáng Sinh */
-export function ChristmasPencilIcon({ className = "size-5", strokeWidth = 1.85, ...p }: FestiveIconProps) {
-  if (SEASONAL_THEME !== "noel") return <PencilLine className={className} strokeWidth={strokeWidth} aria-hidden {...p} />;
-  return (
-    <svg {...base(strokeWidth)} className={className} aria-hidden {...p}>
-      <path d="M4 20h4.5L19 9.5a2.1 2.1 0 0 0-3-3L5.5 17 4 20z" />
-      <path d="M14 8.5 17 11.5" />
-      <path d="M7.5 4 8.1 5.4 9.5 6l-1.4.6-.6 1.4-.6-1.4L5.5 6l1.4-.6z" fill="#FBBF24" stroke="none" />
-    </svg>
-  );
-}
-
-/** 23. App di động — Điện thoại hiện cây thông Noel nhỏ */
-export function ChristmasSmartphoneIcon({ className = "size-5", strokeWidth = 1.85, ...p }: FestiveIconProps) {
-  if (SEASONAL_THEME !== "noel") return <Smartphone className={className} strokeWidth={strokeWidth} aria-hidden {...p} />;
-  return (
-    <svg {...base(strokeWidth)} className={className} aria-hidden {...p}>
-      <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
-      <path d="M10.5 18.5h3" />
-      <path d="M12 7.5 9.2 12h1.6l-1.8 3h6l-1.8-3h1.6z" fill="#22C55E" stroke="none" />
-      <circle cx="12" cy="6.6" r="0.9" fill="#FBBF24" stroke="none" />
     </svg>
   );
 }

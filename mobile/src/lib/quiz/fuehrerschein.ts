@@ -42,7 +42,6 @@ function classMap(): Map<ClassId, Raw[]> {
   return classIdsCache;
 }
 
-export const hasQuestion = (id: string) => byId().has(id);
 export const isGrund = (id: string) => id.startsWith("1.");
 export const classQuestions = (cls: ClassId) => classMap().get(cls)!;
 export const classQuestionIds = (cls: ClassId) => classQuestions(cls).map((q) => q.id);

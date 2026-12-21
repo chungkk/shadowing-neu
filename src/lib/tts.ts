@@ -7,30 +7,13 @@ import { TTS_DIR } from "./db";
 
 /**
  * Giọng đọc tiếng Đức tự nhiên (neural, như người Đức thật) cho app — thay giọng máy của expo-speech.
- * - Mặc định OpenAI gpt-4o-mini-tts (chung OPENAI_API_KEY), dặn đọc chuẩn hochdeutsch, không lơ lớ.
- * - Có AZURE_SPEECH_KEY + AZURE_SPEECH_REGION → dùng Azure (giọng de-DE bản xứ, rẻ, rất tự nhiên).
- * - Có ELEVENLABS_API_KEYS (nhiều key cách nhau dấu phẩy) → ưu tiên ElevenLabs, key hết quota thì chuyển key sau.
- * - TTS_VOICE đổi giọng (OpenAI: marin, cedar, coral…; Azure: de-DE-SeraphinaMultilingualNeural, de-DE-ConradNeural…;
- *   ElevenLabs: voice ID).
+ * OpenAI gpt-4o-mini-tts (chung OPENAI_API_KEY), dặn đọc chuẩn hochdeutsch, không lơ lớ. TTS_VOICE đổi giọng (marin, cedar, coral…).
  * File mp3 lưu trong TTS_DIR (cạnh DB, trên volume VPS) → mỗi câu chỉ trả tiền tạo 1 lần.
  */
 
-const AZURE_KEY = process.env.AZURE_SPEECH_KEY;
-const AZURE_REGION = process.env.AZURE_SPEECH_REGION;
 const OPENAI_KEY = process.env.OPENAI_API_KEY;
-const OPENAI_MODEL = process.env.OPENAI_TTS_MODEL ?? "gpt-4o-mini-tts";
-const ELEVEN_KEYS = (process.env.ELEVENLABS_API_KEYS ?? process.env.ELEVENLABS_API_KEY ?? "")
-  .split(",")
-  .map((k) => k.trim())
-  .filter(Boolean);
-const ELEVEN_MODEL = process.env.ELEVENLABS_MODEL ?? "eleven_multilingual_v2";
-
-const provider = ELEVEN_KEYS.length ? "elevenlabs" : AZURE_KEY && AZURE_REGION ? "azure" : OPENAI_KEY ? "openai" : null;
-const VOICE =
-  process.env.TTS_VOICE ??
-  // ElevenLabs: Matilda (nữ, ấm, đọc tiếng Đức tự nhiên với multilingual v2)
-  (provider === "elevenlabs" ? "XrExE9yKIg1WjnnlVkGX" : provider === "azure" ? "de-DE-SeraphinaMultilingualNeural" : "marin");
-const MODEL = provider === "elevenlabs" ? ELEVEN_MODEL : OPENAI_MODEL;
+const MODEL = process.env.OPENAI_TTS_MODEL ?? "gpt-4o-mini-tts";
+const VOICE = process.env.TTS_VOICE ?? "marin";
 
 const INSTRUCTIONS =
   "Sprich wie eine Muttersprachlerin aus Deutschland: reines Hochdeutsch ohne fremden Akzent, " +
@@ -39,55 +22,14 @@ const INSTRUCTIONS =
 /** Câu dài nhất được đọc (ký tự) — câu học chỉ 1–2 dòng */
 export const TTS_MAX_CHARS = 400;
 
-export const ttsEnabled = () => provider !== null;
-
-const escapeXml = (s: string) => s.replace(/[<>&'"]/g, (c) => `&#${c.charCodeAt(0)};`);
-
-// Key ElevenLabs hết quota / bị khoá / quá tải → bỏ qua 1 giờ rồi thử lại
-const KEY_COOLDOWN_MS = 60 * 60 * 1000;
-const keyBlockedUntil = new Map<string, number>();
-let nextKey = 0;
-
-async function elevenSpeech(text: string): Promise<Buffer> {
-  let lastError = "Mọi key ElevenLabs đều hết quota";
-  for (let i = 0; i < ELEVEN_KEYS.length; i++) {
-    const key = ELEVEN_KEYS[(nextKey + i) % ELEVEN_KEYS.length];
-    if ((keyBlockedUntil.get(key) ?? 0) > Date.now()) continue;
-    const res = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${VOICE}?output_format=mp3_44100_128`, {
-      method: "POST",
-      headers: { "xi-api-key": key, "Content-Type": "application/json" },
-      body: JSON.stringify({ text, model_id: ELEVEN_MODEL }),
-    });
-    if (res.ok) {
-      nextKey = (nextKey + i) % ELEVEN_KEYS.length;
-      return Buffer.from(await res.arrayBuffer());
-    }
-    lastError = `Lỗi tạo giọng đọc (${res.status}): ${(await res.text()).slice(0, 200)}`;
-    // 401 sai key / hết quota, 402 hết tiền, 429 quá tải → đổi key; lỗi khác (vd. câu không hợp lệ) thì dừng
-    if (![401, 402, 429].includes(res.status)) throw new Error(lastError);
-    keyBlockedUntil.set(key, Date.now() + KEY_COOLDOWN_MS);
-  }
-  throw new Error(lastError);
-}
+export const ttsEnabled = () => !!OPENAI_KEY;
 
 async function synthesize(text: string): Promise<Buffer> {
-  if (provider === "elevenlabs") return elevenSpeech(text);
-  const res =
-    provider === "azure"
-      ? await fetch(`https://${AZURE_REGION}.tts.speech.microsoft.com/cognitiveservices/v1`, {
-          method: "POST",
-          headers: {
-            "Ocp-Apim-Subscription-Key": AZURE_KEY!,
-            "Content-Type": "application/ssml+xml",
-            "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3",
-          },
-          body: `<speak version="1.0" xml:lang="de-DE"><voice name="${VOICE}"><lang xml:lang="de-DE">${escapeXml(text)}</lang></voice></speak>`,
-        })
-      : await fetch("https://api.openai.com/v1/audio/speech", {
-          method: "POST",
-          headers: { Authorization: `Bearer ${OPENAI_KEY}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ model: OPENAI_MODEL, voice: VOICE, input: text, instructions: INSTRUCTIONS, response_format: "mp3" }),
-        });
+  const res = await fetch("https://api.openai.com/v1/audio/speech", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${OPENAI_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ model: MODEL, voice: VOICE, input: text, instructions: INSTRUCTIONS, response_format: "mp3" }),
+  });
   if (!res.ok) throw new Error(`Lỗi tạo giọng đọc (${res.status}): ${(await res.text()).slice(0, 200)}`);
   return Buffer.from(await res.arrayBuffer());
 }
@@ -131,9 +73,9 @@ async function audibleSpeech(text: string): Promise<Buffer> {
 const RECHECK_MAX_BYTES = 48 * 1024;
 const audible = new Set<string>();
 
-/** File cache của 1 câu — đổi nhà cung cấp / giọng thì tạo lại */
+/** File cache của 1 câu — đổi model / giọng thì tạo lại. Giữ tiền tố "openai|": đổi là mất toàn bộ cache đã trả tiền */
 const fileFor = (text: string) =>
-  path.join(TTS_DIR, createHash("sha1").update(`${provider}|${MODEL}|${VOICE}|${text}`).digest("hex") + ".mp3");
+  path.join(TTS_DIR, createHash("sha1").update(`openai|${MODEL}|${VOICE}|${text}`).digest("hex") + ".mp3");
 
 /** Đã có file sẵn (đọc lại không tốn tiền API → không tính vào giới hạn lượt) */
 export async function hasSpeech(text: string): Promise<boolean> {

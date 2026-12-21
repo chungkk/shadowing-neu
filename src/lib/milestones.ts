@@ -34,8 +34,6 @@ export function milestones(values: Record<MilestoneKey, number>): Milestone[] {
 
 /** Ngưỡng tính ngày học cho Shadowing: ghi âm tối thiểu 3 câu khác nhau trong ngày, mỗi bản ghi ≥ 1,5 giây */
 export const SHADOW_MIN_DURATION_MS = 1500;
-export const SHADOW_DAILY_MIN_SENTENCES = 3;
-
 /** Mức đậm của 1 ô trên lịch ngày đã học (0: không học · 1–4: nhạt → đậm), theo Exp + lượt ôn + câu nói theo của ngày đó */
 export function activityLevel(exp: number, reviews: number, spoken = 0): 0 | 1 | 2 | 3 | 4 {
   const n = Math.max(0, exp) + reviews + spoken;

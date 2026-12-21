@@ -261,8 +261,6 @@ function audioFilename(url: string, contentType: string): string {
   return "audio.mp3";
 }
 
-export type PodcastTranscript = Transcript;
-
 const gp = globalThis as unknown as { __podInflight?: Map<string, Promise<Transcript>> };
 const inflight = (gp.__podInflight ??= new Map());
 

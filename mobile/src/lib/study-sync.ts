@@ -1,5 +1,4 @@
 import { File, Paths } from "expo-file-system";
-import type { DictationBlocker } from "@shared/lesson-lock";
 import { ApiError, api, dictCompleteCount, type Progress, type ProgressSummary } from "./api";
 import { setPointsTotal } from "./points";
 
@@ -18,8 +17,8 @@ export type ProgressBody = Pick<Progress, "source" | "title" | "idx" | "total" |
   dictPick: number[];
   dictDrafts: NonNullable<Progress["dictDrafts"]>;
 };
-type ProgressReply = { progress: Progress | null; dictationBlockers?: DictationBlocker[] };
-type ResetReply = { at?: number; dictationBlockers?: DictationBlocker[] };
+type ProgressReply = { progress: Progress | null };
+type ResetReply = { at?: number };
 export type PointsSnapshot = { idx: number[]; openWords: Record<number, number>; hinted: Record<number, number> };
 
 type Entry = {
@@ -32,7 +31,7 @@ type Entry = {
   points: PointsSnapshot | null;
 };
 type Queued = { id: number; user: number; path: "/points" | "/progress/shadow"; body: Record<string, unknown> };
-type Data = { v: 1; entries: Record<string, Entry>; blockers: Record<string, DictationBlocker[]>; outbox: Queued[]; lastId: number };
+type Data = { v: 1; entries: Record<string, Entry>; outbox: Queued[]; lastId: number };
 
 const FILE = new File(Paths.document, "study-sync.json");
 const SEND_TIMEOUT_MS = 10_000;
@@ -43,12 +42,12 @@ function load(): Data {
   try {
     if (FILE.exists) {
       const d = JSON.parse(FILE.textSync()) as Partial<Data>;
-      return { v: 1, entries: d.entries ?? {}, blockers: d.blockers ?? {}, outbox: Array.isArray(d.outbox) ? d.outbox : [], lastId: d.lastId ?? 0 };
+      return { v: 1, entries: d.entries ?? {}, outbox: Array.isArray(d.outbox) ? d.outbox : [], lastId: d.lastId ?? 0 };
     }
   } catch {
     // File hỏng → bắt đầu lại
   }
-  return { v: 1, entries: {}, blockers: {}, outbox: [], lastId: 0 };
+  return { v: 1, entries: {}, outbox: [], lastId: 0 };
 }
 
 const data = load();
@@ -104,10 +103,6 @@ function failed() {
 const lastReply = new Map<string, ProgressReply>();
 const lastReset = new Map<string, ResetReply>();
 
-function keepBlockers(user: number, r: { dictationBlockers?: DictationBlocker[] }) {
-  if (Array.isArray(r.dictationBlockers)) data.blockers[user] = r.dictationBlockers;
-}
-
 /** Gửi bản tiến độ mới nhất của 1 bài → false khi chưa gửi được */
 async function sendEntry(key: string): Promise<boolean> {
   const e = data.entries[key];
@@ -121,7 +116,6 @@ async function sendEntry(key: string): Promise<boolean> {
         timeoutMs: SEND_TIMEOUT_MS,
       });
       e.reset = "";
-      keepBlockers(e.user, r);
       lastReset.set(key, r);
     }
     const p = e.p;
@@ -141,7 +135,6 @@ async function sendEntry(key: string): Promise<boolean> {
       };
       const r = await api<ProgressReply>("/progress", { method: "PUT", body, timeoutMs: SEND_TIMEOUT_MS });
       lastReply.set(key, r);
-      keepBlockers(e.user, r);
       if (e.p === p) {
         e.dirty = false; // trong lúc gửi không có bản mới hơn
         if (r.progress) e.p = { ...r.progress, dictRoundPts: r.progress.dictRoundPts ?? p.dictRoundPts };
@@ -193,11 +186,10 @@ export async function resetProgress(user: number, source: string, finished: bool
 export async function loadProgress(user: number, source: string, keep: boolean): Promise<ProgressReply> {
   const key = keyOf(user, source);
   const synced = await run(() => sendEntry(key));
-  const local = (): ProgressReply => ({ progress: data.entries[key]?.p ?? null, dictationBlockers: data.blockers[user] });
+  const local = (): ProgressReply => ({ progress: data.entries[key]?.p ?? null });
   if (!synced) return local();
   try {
     const r = await api<ProgressReply>(`/progress?source=${encodeURIComponent(source)}`, keep ? { timeoutMs: SEND_TIMEOUT_MS } : {});
-    keepBlockers(user, r);
     const cur = data.entries[key];
     if (keep || cur) {
       const e = entryOf(user, source);
@@ -318,7 +310,6 @@ export function setStudyUser(user: number | null) {
 export function purgeStudy(user: number) {
   for (const [key, e] of Object.entries(data.entries)) if (e.user === user) delete data.entries[key];
   data.outbox = data.outbox.filter((x) => x.user !== user);
-  delete data.blockers[user];
   persist();
   persistStudy();
 }

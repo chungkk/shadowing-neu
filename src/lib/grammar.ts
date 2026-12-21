@@ -11,7 +11,6 @@ import {
   type GrammarCategory,
   type GrammarCategoryId,
   type GrammarLesson,
-  type GrammarLevel,
 } from "@/content/grammar/types";
 import { VERBEN_LESSONS } from "@/content/grammar/verben";
 import { ZEITFORMEN_LESSONS } from "@/content/grammar/zeitformen";
@@ -30,8 +29,6 @@ export type {
 
 /** Ngày sửa nội dung các bài gần nhất (sitemap + dữ liệu có cấu trúc) — đổi khi sửa src/content/grammar */
 export const GRAMMAR_UPDATED = "2026-12-12";
-
-export const GRAMMAR_LEVELS: readonly GrammarLevel[] = ["A1", "A2", "B1", "B2"] as const;
 
 const CATEGORY_ORDER = new Map<GrammarCategoryId, number>(
   GRAMMAR_CATEGORIES.map((c) => [c.id, c.order]),

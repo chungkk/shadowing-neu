@@ -5,7 +5,7 @@ import { fillChannelNow } from "@/lib/channels";
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { adminSetPassword, envAdminEmail, requireAdmin } from "@/lib/auth";
-import { bulkPatchLessons, createLesson, type PodcastSource, deleteFeedback, deleteLesson, deleteLessons, getLesson, getUserById, LEVELS, listLessons, deleteSavedTranscripts, getCached, savedTranscriptKeys, setCached, setFeedbackStatus, setLessonPublished, setUserRole, updateLesson, bumpSessionVersion, emailTaken, resetQuiz, setUserEmailVerified, setVerifiedEmail, updateUserName, QUIZ_MODULES, type FeedbackStatus, type Level, type QuizModule, type Role } from "@/lib/db";
+import { bulkPatchLessons, createLesson, type PodcastSource, deleteFeedback, deleteLessons, getLesson, getUserById, LEVELS, listLessons, deleteSavedTranscripts, getCached, savedTranscriptKeys, setCached, setFeedbackStatus, setUserRole, updateLesson, bumpSessionVersion, emailTaken, resetQuiz, setUserEmailVerified, setVerifiedEmail, updateUserName, QUIZ_MODULES, type FeedbackStatus, type Level, type QuizModule, type Role } from "@/lib/db";
 import { extractVideoId, getYouTubeTranscript, type Transcript } from "@/lib/youtube";
 import { keepWordTimings, parseFixedSrt, parseSubtitleFile, toSrt, type Segment } from "@/lib/subtitles";
 import { prewarmPhrases } from "@/lib/phrases";
@@ -278,12 +278,6 @@ export async function saveLesson(_: FormState, formData: FormData): Promise<Form
   redirect(saved ? lessonPath(saved.slug) : (back ?? "/admin/lessons"));
 }
 
-export async function removeLesson(id: number) {
-  await requireAdmin();
-  deleteLesson(id);
-  refresh();
-}
-
 /** Không cho sửa chính mình hoặc tài khoản admin cố định (ADMIN_EMAIL) */
 async function editableUser(id: number) {
   const me = await requireAdmin();
@@ -304,11 +298,6 @@ export async function resetUserPassword(id: number, _: FormState & { ok?: string
   if (!target) return { error: "Không thể đổi mật khẩu tài khoản này" };
   const error = await adminSetPassword(target.id, String(formData.get("password") ?? ""));
   return error ? { error } : { ok: `Đã đổi mật khẩu cho ${target.email}. Người này đã bị đăng xuất trên mọi thiết bị.` };
-}
-
-export async function removeUser(id: number) {
-  if (await editableUser(id)) await removeAccount(id);
-  refresh();
 }
 
 /** Xoá tài khoản từ trang chi tiết → quay về danh sách */
@@ -362,12 +351,6 @@ export async function toggleFeedbackStatus(id: number, status: FeedbackStatus) {
 export async function removeFeedback(id: number) {
   await requireAdmin();
   deleteFeedback(id);
-  refresh();
-}
-
-export async function toggleLessonPublished(id: number, published: boolean) {
-  await requireAdmin();
-  setLessonPublished(id, published);
   refresh();
 }
 

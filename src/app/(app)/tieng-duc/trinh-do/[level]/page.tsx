@@ -6,7 +6,6 @@ import { ArrowRight, BookOpen, CheckCircle2, ChevronLeft, GraduationCap } from "
 import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { lessonGridItems } from "@/lib/lesson-items";
-import { getDictationBlockersSnapshot } from "@/lib/progress";
 import {
   LEVEL_CATALOG,
   activeLessonLevels,
@@ -46,7 +45,6 @@ async function LevelCatalogView({ params }: PageProps<"/tieng-duc/trinh-do/[leve
   const user = await getCurrentUser();
   const admin = user?.role === "admin";
   const lessons = lessonGridItems(user, (l) => l.level === lv);
-  const { blockers: dictationBlockers, at: renderedAt } = getDictationBlockersSnapshot(user?.id ?? null);
   const active = activeLessonLevels();
   const deck = deckForLevel(lv);
   const first = lessons[0];
@@ -153,8 +151,6 @@ async function LevelCatalogView({ params }: PageProps<"/tieng-duc/trinh-do/[leve
         admin={admin}
         flat
         userId={user?.id ?? null}
-        dictationBlockers={dictationBlockers}
-        renderedAt={renderedAt}
       />
 
       {/* Hướng dẫn trọng tâm trình độ & liên kết sang các bài ngữ pháp cốt lõi */}

@@ -581,4 +581,3 @@ const CHILDREN: Record<Locale, LegalSection> = {
 export const hallovnPrivacy: Localized<LegalSection[]> = perLocale((l) => [controller(l, 'HalloVN'), ...body[l], rights(l), CHILDREN[l], changes(l)]);
 
 /** Gleicher Inhalt; der alte Name bleibt für bestehende Importe erhalten. */
-export const websitePrivacy = hallovnPrivacy;

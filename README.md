@@ -1,7 +1,7 @@
 # HalloVN (hallovn.de)
 
-Tên miền chính thức là **hallovn.de**. ckk.biz và ckk.pro (tên cũ) không dùng nữa, chỉ còn chuyển hướng về hallovn.de
-(và phục vụ `/api/*` cho app di động bản cũ — xem `src/proxy.ts`).
+Tên miền chính thức là **hallovn.de**. ckk.pro (tên cũ) chỉ còn chuyển hướng về hallovn.de và phục vụ `/api/*` cho app di động
+bản cũ. ckk.biz là dự án riêng của 2 app Führerschein / Leben in Deutschland — xem `src/proxy.ts`.
 
 Một app Next.js cho cả hallovn.de: đăng ký / đăng nhập một lần rồi học theo tab **Tiếng Đức · Lái xe · Leben in DE**,
 cộng các trang doanh nghiệp / pháp lý của HalloVN (trước ở repo `ckk-biz`, nay đã gộp hẳn vào đây).
@@ -31,7 +31,7 @@ hallovn.de/                    # repo (GitHub: chungkk/shadowing-neu), máy Mac:
 ├── mobile/                    # app React Native HalloVN (dùng chung ../src/lib qua @shared, ../src/content qua @content)
 ├── content/laixe/             # catalog câu hỏi phục vụ /api/fuehrerschein/* (không sửa tay)
 ├── tools/laixe-catalog/       # tạo / dịch / publish catalog lái xe (trước nằm ở repo ckk-biz) — xem README trong đó
-├── tools/tro-ly/              # Trợ lý HalloVN: chatbot thủ tục giấy tờ (server + widget), kho kiến thức ở content/tro-ly/ — xem README trong đó
+├── tools/tro-ly/              # tải luật + viết nháp bài cho Cẩm nang (content/tro-ly/) — xem README trong đó
 ├── scripts/                   # nhập dữ liệu Lái xe/LiD, backup, tiện ích
 ├── e2e/                       # Playwright
 └── public/                    # /ckk = media câu hỏi lái xe, /lid, /apps… (đường dẫn công khai, không đổi tên)
@@ -39,8 +39,8 @@ hallovn.de/                    # repo (GitHub: chungkk/shadowing-neu), máy Mac:
 
 - Route group `(app)` / `(info)` không ảnh hưởng URL. Các URL app iOS/Android đang dùng → **không đổi đường dẫn**.
 - 404 chung: `app/global-not-found.tsx`. Link bài học cũ `/<slug>` → 308 về `/tieng-duc/<slug>` (`app/(app)/[slug]/route.ts`).
-- `src/proxy.ts` — `www.hallovn.de/*`, `ckk.biz/*`, `www.ckk.biz/*`, `ckk.pro/*` → 308 về `hallovn.de` (trừ `/api/*`: app di động
-  đã phát hành gọi thẳng `ckk.pro/api/v1` hoặc `ckk.biz/api/v1` kèm Bearer token). Link pháp lý cũ `ckk.pro/privacy|terms` → `/deutsch-shadowing/privacy|terms`.
+- `src/proxy.ts` — `www.hallovn.de/*`, `ckk.pro/*` → 308 về `hallovn.de` (trừ `/api/*`: app di động đã phát hành gọi thẳng
+  `ckk.pro/api/v1` kèm Bearer token, chuyển hướng là mất token). Trang cũ của 2 app riêng → `ckk.biz`.
 
 ## Dữ liệu Lái xe / LiD
 
@@ -124,6 +124,6 @@ Phụ đề được cache trong SQLite: Whisper chỉ chạy **1 lần** cho m�
 | Ghi âm | Ghi lại giọng bạn cho từng câu, nghe lại để so sánh; có thể tự ghi âm trong lúc nghỉ |
 | Ẩn chữ | Luyện nghe không nhìn phụ đề (di chuột để xem) |
 | Gộp thành câu | Gộp các dòng sub ngắn thành câu hoàn chỉnh |
-| Tra từ | Bấm vào từ → mở dict.cc; "Dịch câu này" → Google Dịch (de → vi) |
+| Tra từ | Bấm vào từ → nghĩa, ví dụ, giọng đọc và nút phát âm chấm từ (AI, lưu lại dùng chung) |
 
 Phím tắt: `Space` phát/dừng · `←` `→` câu trước/sau · `R` ghi âm · `P` nghe lại · `H` ẩn chữ.

@@ -1,12 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Headphones, Keyboard, Lock, Play } from "lucide-react";
+import { ArrowRight, Headphones, Keyboard, Play } from "lucide-react";
 import { SectionHeader } from "./LessonGrid";
 import LevelBadge from "./LevelBadge";
 import { buttonVariants } from "@/components/ui/Button";
 import { isPodcastId, lessonThumb } from "@/lib/media";
-import { DICTATION_MAX_CONCURRENT, DICTATION_MIN_PERCENT } from "@/lib/lesson-lock";
 
 export type ContinueItem = {
   source: string;
@@ -20,8 +19,6 @@ export type ContinueItem = {
   total: number;
   percent: number;
   updatedAt: number;
-  dictBlocking?: boolean;
-  dictNeedMore?: number;
 };
 
 const SHOWN = 4;
@@ -38,48 +35,25 @@ function relativeTime(at: number, now: number): string | null {
   return `${days} ngày trước`;
 }
 
-/** "Tiếp tục học": bài Chính tả chép gần nhất là thẻ lớn (tiến độ rõ + nút Học tiếp), các bài dở khác là danh sách gọn; có nút bỏ từng bài */
+/** "Tiếp tục học": bài Chính tả chép gần nhất là thẻ lớn (tiến độ rõ + nút Học tiếp), các bài dở khác là danh sách gọn */
 export default function ContinueLearningCards({
   items,
-  activeDictCount = 0,
   renderedAt,
 }: {
   items: ContinueItem[];
-  activeDictCount?: number;
   renderedAt: number;
 }) {
   const visible = items.slice(0, SHOWN);
   if (!visible.length) return null;
-
-  const needFinishLessons =
-    activeDictCount >= DICTATION_MAX_CONCURRENT ? activeDictCount - DICTATION_MAX_CONCURRENT + 1 : 0;
-  const dictSub =
-    activeDictCount <= 0
-      ? undefined
-      : activeDictCount >= DICTATION_MAX_CONCURRENT
-        ? `${activeDictCount > DICTATION_MAX_CONCURRENT ? `Đang dở ${activeDictCount} bài Chính tả (tối đa ${DICTATION_MAX_CONCURRENT})` : `Đang mở tối đa ${DICTATION_MAX_CONCURRENT}/${DICTATION_MAX_CONCURRENT} bài Chính tả cùng lúc`} — đạt ≥ ${DICTATION_MIN_PERCENT}% ở ${needFinishLessons === 1 ? `1 trong ${DICTATION_MAX_CONCURRENT} bài` : `${needFinishLessons} bài`} để mở Chính tả bài mới`
-        : `Đang luyện Chính tả ${activeDictCount}/${DICTATION_MAX_CONCURRENT} bài cùng lúc · còn mở thêm được ${DICTATION_MAX_CONCURRENT - activeDictCount} bài mới`;
 
   const [hero, ...rest] = visible;
   const heroIsPodcast = isPodcastId(hero.videoId);
   const heroAgo = relativeTime(hero.updatedAt, renderedAt);
   const heroLeft = Math.max(0, hero.total - hero.done);
 
-  /** Dòng "giữ suất": bài đang chiếm 1 trong 3 suất Chính tả, còn bao nhiêu câu tới 90% */
-  const slotNote = (item: ContinueItem) =>
-    item.dictBlocking && (
-      <p
-        className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent-text tabular-nums"
-        title={`Bài đang chiếm 1 suất Chính tả (tối đa ${DICTATION_MAX_CONCURRENT}) — đạt ${DICTATION_MIN_PERCENT}% để nhả suất`}
-      >
-        <Lock className="size-3 shrink-0" aria-hidden />
-        Giữ suất · còn {item.dictNeedMore} câu tới {DICTATION_MIN_PERCENT}%
-      </p>
-    );
-
   return (
     <section className="flex flex-col gap-4" aria-label="Tiếp tục học" data-sec="de">
-      <SectionHeader title="Tiếp tục học" sub={dictSub} />
+      <SectionHeader title="Tiếp tục học" />
       {/* Bài chép gần nhất = thẻ lớn có nút "Học tiếp" (việc cần làm ngay) · các bài dở khác = danh sách gọn bên cạnh */}
       <div className={`grid gap-3 ${rest.length ? "lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]" : ""}`}>
         <article
@@ -129,7 +103,6 @@ export default function ContinueLearningCards({
                   Đã chép <b className="font-semibold text-foreground">{hero.done}/{hero.total}</b> câu
                   {heroLeft > 0 && <> · còn {heroLeft} câu</>}
                 </p>
-                {slotNote(hero)}
               </div>
 
               <span className={`${buttonVariants({ variant: "primary", size: "sm" })} mt-auto self-start`} aria-hidden>
@@ -177,14 +150,10 @@ export default function ContinueLearningCards({
                         <span className="font-mono">{item.done}/{item.total} câu</span>
                         {ago && <span className="truncate">· {ago}</span>}
                       </p>
-                      {slotNote(item)}
                     </div>
                   </Link>
                   <ArrowRight
-                    className={`pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted transition group-hover:text-accent-text motion-reduce:transition-none ${
-                      // Có nút bỏ (×) cùng chỗ: điện thoại luôn hiện × nên ẩn mũi tên; màn rộng rê chuột thì × thay chỗ mũi tên
-                      item.dictBlocking ? "group-hover:translate-x-0.5" : "max-sm:hidden sm:group-focus-within:opacity-0 sm:group-hover:opacity-0"
-                    }`}
+                    className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted transition group-hover:translate-x-0.5 group-hover:text-accent-text motion-reduce:transition-none"
                     aria-hidden
                   />
                 </li>

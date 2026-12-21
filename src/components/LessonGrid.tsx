@@ -11,8 +11,6 @@ import {
   CircleCheck,
   Clock,
   Headphones,
-  Keyboard,
-  Lock,
   Play,
   Video,
   X,
@@ -28,19 +26,8 @@ import {
 } from "./FestiveIcons";
 import type { ComponentType } from "react";
 import { channelPath, lessonPath } from "@/lib/slug";
-import {
-  DICTATION_MAX_CONCURRENT,
-  DICTATION_MIN_PERCENT,
-  calcDictationPercent,
-  isDictationPoolFull,
-  isDictationUnlocked,
-  lessonsNeededToUnlock,
-  pickClosestBlocker,
-  remainingToUnlock,
-  type DictationBlocker,
-  type GuestDictSession,
-} from "@/lib/lesson-lock";
-import { useActiveDictationBlockers, useGuestDictMap } from "@/hooks/useDictationLock";
+import { calcDictationPercent, type GuestDictSession } from "@/lib/dictation-progress";
+import { useGuestDictMap } from "@/hooks/useGuestDictMap";
 import LevelBadge from "./LevelBadge";
 import Mascot from "./Mascot";
 import { Button, IconButton } from "@/components/ui/Button";
@@ -185,50 +172,32 @@ function formatDuration(total: number) {
   return s >= 3600 ? `${Math.floor(s / 3600)}:${mmss}` : mmss;
 }
 
-function resolveLessonState(
-  l: Item,
-  blockers: readonly DictationBlocker[],
-  slotInfo: { blocker: DictationBlocker; slot: number } | null,
-  guestSession: GuestDictSession | null,
-) {
+function resolveLessonState(l: Item, guestSession: GuestDictSession | null) {
   const guestDone = guestSession ? Math.min(guestSession.total, Object.keys(guestSession.done ?? {}).length) : 0;
   const guestDictPct = guestSession ? calcDictationPercent(guestDone, guestSession.total) : 0;
   const effectiveDictPercent = Math.max(l.dictPercent ?? 0, guestDictPct);
   const effectiveCompleted = Math.max(l.completed, guestSession?.completed ?? 0);
   const effectivePercent = Math.max(l.percent, effectiveDictPercent);
   const isDone = effectivePercent >= 100 || effectiveCompleted > 0;
-  const dictLocked =
-    l.dictation &&
-    !slotInfo &&
-    !isDictationUnlocked({
-      lessonId: l.id,
-      dictPercent: effectiveDictPercent,
-      completed: effectiveCompleted,
-      blockers,
-    });
-  return { effectiveDictPercent, effectiveCompleted, effectivePercent, isDone, dictLocked };
+  return { effectivePercent, isDone };
 }
 
 /** Thẻ 16:9 dành riêng cho khu vực Video YouTube */
 function VideoCard({
   l,
   className = "",
-  blockers = [],
-  slotInfo = null,
   guestSession = null,
 }: {
   l: Item;
   className?: string;
-  blockers?: readonly DictationBlocker[];
-  slotInfo?: { blocker: DictationBlocker; slot: number } | null;
   guestSession?: GuestDictSession | null;
 }) {
-  const { effectivePercent, isDone, dictLocked } = resolveLessonState(l, blockers, slotInfo, guestSession);
+  const { effectivePercent, isDone } = resolveLessonState(l, guestSession);
 
   return (
     <Link
       href={lessonPath(l.slug)}
-      className={`group card card-link flex flex-col overflow-hidden p-0 ${slotInfo ? "border-accent/55" : ""} ${className}`}
+      className={`group card card-link flex flex-col overflow-hidden p-0 ${className}`}
     >
       <div className="relative aspect-video overflow-hidden bg-sidebar">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -259,27 +228,11 @@ function VideoCard({
         </div>
 
         <div className="mt-auto flex flex-col gap-2 pt-1">
-          {(!l.dictation || slotInfo || dictLocked) && (
+          {!l.dictation && (
             <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-muted">
-              {!l.dictation ? (
-                <span className="inline-flex items-center gap-1 rounded-md border border-line bg-sidebar px-1.5 py-0.5 text-foreground/85">
-                  <Mic className="size-3 text-accent-text" aria-hidden /> Chỉ Shadowing
-                </span>
-              ) : slotInfo ? (
-                <span
-                  className="inline-flex items-center gap-1 rounded-md border border-accent/40 bg-accent-soft px-1.5 py-0.5 font-semibold text-accent-text tabular-nums"
-                  title={`Bài Chính tả đang học (${slotInfo.slot}/${DICTATION_MAX_CONCURRENT}) — đã chép ${slotInfo.blocker.done}/${slotInfo.blocker.total} câu, cần thêm ${remainingToUnlock(slotInfo.blocker)} câu để đạt ${DICTATION_MIN_PERCENT}%`}
-                >
-                  <Keyboard className="size-3" aria-hidden /> Chính tả ({slotInfo.slot}/{DICTATION_MAX_CONCURRENT}) · {slotInfo.blocker.percent}%/{DICTATION_MIN_PERCENT}%
-                </span>
-              ) : (
-                <span
-                  className="inline-flex items-center gap-1 rounded-md border border-line bg-sidebar px-1.5 py-0.5 text-muted opacity-75"
-                  title={`Đã mở tối đa ${DICTATION_MAX_CONCURRENT}/${DICTATION_MAX_CONCURRENT} bài Chính tả cùng lúc. Hoàn thành ≥ ${DICTATION_MIN_PERCENT}% 1 trong ${DICTATION_MAX_CONCURRENT} bài đang dở để mở bài này.`}
-                >
-                  <Lock className="size-3" aria-hidden /> Chính tả (đầy {DICTATION_MAX_CONCURRENT}/{DICTATION_MAX_CONCURRENT})
-                </span>
-              )}
+              <span className="inline-flex items-center gap-1 rounded-md border border-line bg-sidebar px-1.5 py-0.5 text-foreground/85">
+                <Mic className="size-3 text-accent-text" aria-hidden /> Chỉ Shadowing
+              </span>
             </div>
           )}
 
@@ -394,8 +347,6 @@ function PodcastEpisodeRow({
   showThumb,
   showChannel = false,
   cardSurface = false,
-  blockers = [],
-  slotInfo = null,
   guestSession = null,
 }: {
   l: Item;
@@ -404,11 +355,9 @@ function PodcastEpisodeRow({
   showChannel?: boolean;
   /** Bọc thành thẻ độc lập khi hiển thị ở lưới phẳng 2 cột */
   cardSurface?: boolean;
-  blockers?: readonly DictationBlocker[];
-  slotInfo?: { blocker: DictationBlocker; slot: number } | null;
   guestSession?: GuestDictSession | null;
 }) {
-  const { effectivePercent, isDone, dictLocked } = resolveLessonState(l, blockers, slotInfo, guestSession);
+  const { effectivePercent, isDone } = resolveLessonState(l, guestSession);
   const thumbSrc = showThumb && l.coverUrl ? l.coverUrl : null;
 
   return (
@@ -416,8 +365,8 @@ function PodcastEpisodeRow({
       href={lessonPath(l.slug)}
       className={`group/ep flex min-h-15 items-center gap-3 text-left transition-colors ${
         cardSurface
-          ? `card card-link p-3 ${slotInfo ? "border-accent/55" : ""}`
-          : `rounded-xl px-2.5 py-2 hover:bg-card-2 ${slotInfo ? "bg-accent-soft/35" : ""}`
+          ? "card card-link p-3"
+          : "rounded-xl px-2.5 py-2 hover:bg-card-2"
       }`}
     >
       {thumbSrc ? (
@@ -435,9 +384,7 @@ function PodcastEpisodeRow({
           className={`flex size-9 shrink-0 items-center justify-center rounded-full border transition-colors ${
             isDone
               ? "border-ok/30 bg-ok-soft text-ok-text"
-              : slotInfo
-                ? "border-accent/40 bg-accent-soft text-accent-text"
-                : "border-line bg-card-2 text-foreground/80 group-hover/ep:border-accent/40 group-hover/ep:bg-accent-soft group-hover/ep:text-accent-text"
+              : "border-line bg-card-2 text-foreground/80 group-hover/ep:border-accent/40 group-hover/ep:bg-accent-soft group-hover/ep:text-accent-text"
           }`}
           aria-hidden
         >
@@ -472,20 +419,6 @@ function PodcastEpisodeRow({
             <span className="inline-flex items-center gap-0.5 text-foreground/80">
               · <Mic className="size-3 text-accent-text" aria-hidden /> Shadowing
             </span>
-          ) : slotInfo ? (
-            <span
-              className="font-semibold text-accent-text"
-              title={`Bài Chính tả đang học (${slotInfo.slot}/${DICTATION_MAX_CONCURRENT}) — cần đạt ${DICTATION_MIN_PERCENT}%`}
-            >
-              · {slotInfo.blocker.percent}%/{DICTATION_MIN_PERCENT}%
-            </span>
-          ) : dictLocked ? (
-            <span
-              className="inline-flex items-center gap-0.5 opacity-75"
-              title={`Đã mở tối đa ${DICTATION_MAX_CONCURRENT}/${DICTATION_MAX_CONCURRENT} bài Chính tả cùng lúc — hoàn thành ≥ ${DICTATION_MIN_PERCENT}% 1 bài đang dở để mở bài này.`}
-            >
-              · <Lock className="size-3" aria-hidden />
-            </span>
           ) : isDone ? (
             <span className="font-semibold text-ok-text">
               · {effectivePercent > 0 && effectivePercent < 100 ? `Học lại ${effectivePercent}%` : "Đã xong"}
@@ -511,14 +444,10 @@ function PodcastEpisodeRow({
 function VideoChannelSection({
   g,
   href,
-  blockers,
-  blockerMap,
   guestMap,
 }: {
   g: Group;
   href: string | null;
-  blockers: readonly DictationBlocker[];
-  blockerMap: Map<number, { blocker: DictationBlocker; slot: number }>;
   guestMap: Record<string, GuestDictSession>;
 }) {
   const rowRef = useRef<HTMLDivElement>(null);
@@ -601,8 +530,6 @@ function VideoChannelSection({
           <VideoCard
             key={l.id}
             l={l}
-            blockers={blockers}
-            slotInfo={blockerMap.get(l.id) ?? null}
             guestSession={guestMap[String(l.id)] ?? null}
             className={`snap-start ${g.lessons.length > 1 ? "w-[78vw] max-w-[272px] sm:w-[256px] lg:w-[268px]" : "w-full sm:w-[268px]"}`}
           />
@@ -617,15 +544,11 @@ function PodcastShowSection({
   g,
   href,
   idSuffix = "",
-  blockers,
-  blockerMap,
   guestMap,
 }: {
   g: Group;
   href: string | null;
   idSuffix?: string;
-  blockers: readonly DictationBlocker[];
-  blockerMap: Map<number, { blocker: DictationBlocker; slot: number }>;
   guestMap: Record<string, GuestDictSession>;
 }) {
   const rowRef = useRef<HTMLDivElement>(null);
@@ -720,8 +643,6 @@ function PodcastShowSection({
                 key={l.id}
                 l={l}
                 showThumb={distinctCovers}
-                blockers={blockers}
-                slotInfo={blockerMap.get(l.id) ?? null}
                 guestSession={guestMap[String(l.id)] ?? null}
               />
             ))}
@@ -744,9 +665,6 @@ export default function LessonGrid({
   flat: flatProp = false,
   showExplore = false,
   userId = null,
-  dictationBlockers = [],
-  renderedAt = 0,
-  hideDictationNotice = false,
 }: {
   lessons: Item[];
   admin?: boolean;
@@ -754,10 +672,6 @@ export default function LessonGrid({
   flat?: boolean;
   showExplore?: boolean;
   userId?: number | null;
-  dictationBlockers?: DictationBlocker[];
-  renderedAt?: number;
-  /** Trang có khối "Tiếp tục học" đã giải thích luật Chính tả → không nhắc lại */
-  hideDictationNotice?: boolean;
 }) {
   const searchParams = useSearchParams();
   const [topicId, setTopicId] = useState<string | null>(null);
@@ -772,16 +686,7 @@ export default function LessonGrid({
   const [expandVideos, setExpandVideos] = useState(false);
   const [expandPodcasts, setExpandPodcasts] = useState(false);
 
-  const activeBlockers = useActiveDictationBlockers({
-    userId,
-    serverBlockers: dictationBlockers,
-    serverAt: renderedAt,
-  });
   const guestMap = useGuestDictMap(userId === null);
-  const blockerMap = new Map(activeBlockers.map((b, i) => [b.lessonId, { blocker: b, slot: i + 1 }]));
-  const poolFull = isDictationPoolFull(activeBlockers);
-  const closestBlocker = pickClosestBlocker(activeBlockers);
-  const needLessons = lessonsNeededToUnlock(activeBlockers);
 
   if (!lessons.length)
     return (
@@ -1025,25 +930,6 @@ export default function LessonGrid({
           </div>
         )}
 
-        {/* Luật Chính tả: chỉ 1 dòng nhắc khi hết suất (trang /tieng-duc đã có ở Tiếp tục học nên ẩn) */}
-        {!hideDictationNotice && poolFull && closestBlocker && (
-          <div className="surface flex flex-wrap items-center gap-x-3 gap-y-1.5 p-3 text-xs text-muted" role="status">
-            <span className="inline-flex min-w-0 flex-1 basis-60 items-start gap-1.5">
-              <Lock className="mt-0.5 size-3.5 shrink-0 text-accent-text" aria-hidden />
-              <span>
-                Chính tả bài mới đang khoá — đạt ≥ {DICTATION_MIN_PERCENT}% ở{" "}
-                <b className="text-foreground">{needLessons === 1 ? "1 bài đang dở" : `${needLessons} bài đang dở`}</b> để mở.
-              </span>
-            </span>
-            <Link
-              href={`${lessonPath(closestBlocker.slug)}?mode=dictation`}
-              className="inline-flex shrink-0 items-center gap-1 font-semibold text-accent-text hover:underline"
-            >
-              Học tiếp bài gần xong <ArrowRight className="size-3.5" aria-hidden />
-            </Link>
-          </div>
-        )}
-
         {visibleCount === 0 ? (
           <div className="card empty">
             <p className="font-semibold text-foreground">Không tìm thấy bài học phù hợp</p>
@@ -1084,8 +970,6 @@ export default function LessonGrid({
                       <VideoCard
                         key={l.id}
                         l={l}
-                        blockers={activeBlockers}
-                        slotInfo={blockerMap.get(l.id) ?? null}
                         guestSession={guestMap[String(l.id)] ?? null}
                       />
                     ))}
@@ -1097,8 +981,6 @@ export default function LessonGrid({
                         key={`vid-${level}-${g.key}`}
                         g={g}
                         href={channelHref(g, OTHER_VIDEO)}
-                        blockers={activeBlockers}
-                        blockerMap={blockerMap}
                         guestMap={guestMap}
                       />
                     ))}
@@ -1142,8 +1024,6 @@ export default function LessonGrid({
                         cardSurface
                         showThumb={flatPodcastDistinctCovers}
                         showChannel={!channel && podcastGroups.length > 1}
-                        blockers={activeBlockers}
-                        slotInfo={blockerMap.get(l.id) ?? null}
                         guestSession={guestMap[String(l.id)] ?? null}
                       />
                     ))}
@@ -1156,8 +1036,6 @@ export default function LessonGrid({
                         g={g}
                         href={channelHref(g, OTHER_PODCAST)}
                         idSuffix={videoKeySet.has(g.key) ? "-podcast" : ""}
-                        blockers={activeBlockers}
-                        blockerMap={blockerMap}
                         guestMap={guestMap}
                       />
                     ))}

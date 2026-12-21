@@ -3,11 +3,11 @@ import ContinueLearningCards, { type ContinueItem } from "./ContinueLearningCard
 
 const QUEUE_LIMIT = 12;
 
-function loadContinueItems(userId: number): { items: ContinueItem[]; activeDictCount: number; renderedAt: number } {
+function loadContinueItems(userId: number): { items: ContinueItem[]; renderedAt: number } {
   const renderedAt = Date.now();
-  const { items: raw, activeDictCount } = unfinishedDictation(userId, QUEUE_LIMIT, renderedAt);
+  const raw = unfinishedDictation(userId, QUEUE_LIMIT, renderedAt);
   const items: ContinueItem[] = raw.map(
-    ({ p, href, title, videoId, coverUrl, level, dictDone, dictTotal, dictPercent, dictBlocking, dictNeedMore, dictAt }) => ({
+    ({ p, href, title, videoId, coverUrl, level, dictDone, dictTotal, dictPercent, dictAt }) => ({
       source: p.source,
       href: `${href}?mode=dictation`,
       title,
@@ -19,17 +19,15 @@ function loadContinueItems(userId: number): { items: ContinueItem[]; activeDictC
       total: dictTotal,
       percent: dictPercent,
       updatedAt: dictAt,
-      dictBlocking,
-      dictNeedMore,
     }),
   );
-  return { items, activeDictCount, renderedAt };
+  return { items, renderedAt };
 }
 
 /** Các bài Chính tả đang làm dở của người đang đăng nhập, mới nhất trước */
 export default function ContinueLearning({ userId }: { userId: number }) {
-  const { items, activeDictCount, renderedAt } = loadContinueItems(userId);
+  const { items, renderedAt } = loadContinueItems(userId);
   if (!items.length) return null;
 
-  return <ContinueLearningCards items={items} activeDictCount={activeDictCount} renderedAt={renderedAt} />;
+  return <ContinueLearningCards items={items} renderedAt={renderedAt} />;
 }

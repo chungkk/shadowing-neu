@@ -200,7 +200,7 @@ export default function DubClient() {
         });
         setUrl("");
       } else {
-        // Server-side MP3/MP4 job (Edge TTS / ElevenLabs / VieNeu Lạc Phi)
+        // Server-side MP3/MP4 job (Edge TTS / VieNeu Lạc Phi)
         const res = await fetch("/api/v1/admin/dub/jobs", {
           method: "POST",
           headers: { "Content-Type": "application/json" },

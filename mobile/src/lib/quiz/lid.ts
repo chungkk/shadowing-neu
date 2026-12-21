@@ -61,8 +61,6 @@ export const CATEGORIES: { key: Topic; de: string; vi: string }[] = [
 
 export const generalIds = () => lidIndex().general.map((x) => x.q.id);
 export const stateIds = (code: string) => (lidIndex().stateQs[code] ?? []).map((x) => x.q.id);
-export const hasQuestion = (id: string) => lidIndex().all.has(id);
-
 /** Bộ luyện 30 câu theo số câu chính thức: 1 → câu 1–30, 2 → 31–60, … */
 export function listSets() {
   const general = lidIndex().general;

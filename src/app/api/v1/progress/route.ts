@@ -2,16 +2,10 @@ import type { NextRequest } from "next/server";
 import { dictCompleteCount, getProgress, getRoundPoints, listProgress, resetProgress, saveProgress, type DictDraft, type DictResult } from "@/lib/db";
 import { normalizeDictLevel } from "@/lib/dictation";
 import { apiUser, body, fail, str } from "@/lib/api";
-import { isDictationPoolFull, pickClosestBlocker } from "@/lib/lesson-lock";
-import { getDictationBlockers, isDictationLockedFor, percent } from "@/lib/progress";
+import { percent } from "@/lib/progress";
 
-const dictationLockFields = (userId: number) => {
-  const dictationBlockers = getDictationBlockers(userId);
-  return {
-    dictationBlockers,
-    dictationBlocker: isDictationPoolFull(dictationBlockers) ? pickClosestBlocker(dictationBlockers) : null,
-  };
-};
+/** Luật "tối đa 3 bài Chính tả" đã bỏ — app bản cũ trên App Store vẫn đọc 2 trường này nên giữ, luôn rỗng */
+const LEGACY_LOCK_FIELDS = { dictationBlockers: [], dictationBlocker: null };
 
 /**
  * Tiến độ học của người đang đăng nhập — đồng bộ giữa web và app.
@@ -29,7 +23,7 @@ export async function GET(req: NextRequest) {
     const p = SOURCE_RE.test(source) ? getProgress(user.id, source) : null;
     return Response.json({
       progress: p && { ...p, ...getRoundPoints(user.id, source, p) },
-      ...dictationLockFields(user.id),
+      ...LEGACY_LOCK_FIELDS,
     });
   }
   // Danh sách: bỏ chi tiết từng câu, chỉ trả số câu chính tả đã xong (chép + nói đạt) / đã chép / bản nháp / số câu đã nghe
@@ -42,7 +36,7 @@ export async function GET(req: NextRequest) {
       dictDraftCount: Object.keys(dictDrafts).length,
       seenCount: seen.length,
     })),
-    ...dictationLockFields(user.id),
+    ...LEGACY_LOCK_FIELDS,
   });
 }
 
@@ -75,10 +69,7 @@ export async function PUT(req: Request) {
   }
   const at = Math.min(idx, Math.max(0, total - 1));
   const prev = getProgress(user.id, source);
-  // Đủ 3 bài Chính tả đang dở < 90% mà bài này chưa bắt đầu → bỏ phần Chính tả, chỉ lưu tiến độ Shadowing
-  const dictLocked = isDictationLockedFor(user.id, source, prev);
-  if (dictLocked) for (const k of Object.keys(incoming)) delete incoming[k];
-  const mode = b.mode === "dictation" && !dictLocked ? "dictation" : "shadow";
+  const mode = b.mode === "dictation" ? "dictation" : "shadow";
   const seen = new Set((prev?.seen ?? []).filter((i) => i < total));
   if (Array.isArray(b.seen)) for (const v of b.seen.slice(0, 10000)) if (int(v) !== null && v < total) seen.add(v);
   if (mode === "shadow") seen.add(at); // Chính tả tính riêng bằng dictDone
@@ -89,7 +80,7 @@ export async function PUT(req: Request) {
     : (prev?.dictPick ?? []).filter((i) => i < total);
   const sameRound = !!prev && JSON.stringify(prev.dictPick) === JSON.stringify(dictPick);
   let dictDrafts: Record<string, DictDraft> = sameRound ? prev.dictDrafts : {};
-  if (b.dictDrafts && typeof b.dictDrafts === "object" && !dictLocked) {
+  if (b.dictDrafts && typeof b.dictDrafts === "object") {
     dictDrafts = {};
     for (const [k, v] of Object.entries(b.dictDrafts as Record<string, DictDraft>).slice(0, 2000)) {
       const i = Number(k);
@@ -114,8 +105,7 @@ export async function PUT(req: Request) {
   });
   return Response.json({
     progress: getProgress(user.id, source),
-    ...(dictLocked && { dictationLocked: true }),
-    ...dictationLockFields(user.id),
+    ...LEGACY_LOCK_FIELDS,
   });
 }
 
@@ -130,5 +120,5 @@ export async function DELETE(req: NextRequest) {
   if (!SOURCE_RE.test(source)) return fail("source không hợp lệ");
   const prev = getProgress(user.id, source);
   resetProgress(user.id, source, !!prev && (percent(prev) >= 100 || req.nextUrl.searchParams.get("done") === "1"));
-  return Response.json({ ok: true, at: Date.now(), ...dictationLockFields(user.id) });
+  return Response.json({ ok: true, at: Date.now(), ...LEGACY_LOCK_FIELDS });
 }

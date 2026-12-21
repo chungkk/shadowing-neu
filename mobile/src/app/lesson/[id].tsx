@@ -1,107 +1,18 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, Share, View } from "react-native";
-import { DICTATION_LIMITS, FREE_PICKS } from "@shared/lesson-lock";
+import { ActivityIndicator, Platform, Pressable, Share, View } from "react-native";
 import { Text } from "@/components/Text";
-import { Image } from "expo-image";
 import { DownloadButton } from "@/components/DownloadButton";
 import { LessonSheet } from "@/components/LessonSheet";
 import Player from "@/components/Player";
-import { ExpIcon } from "@/components/Points";
-import { ActionSheetModal, Button, LevelBadge } from "@/components/ui";
-import { api, ApiError, thumb, type Lesson, type LessonSummary, type LockInfo } from "@/lib/api";
+import { ActionSheetModal, Button } from "@/components/ui";
+import { api, type Lesson } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { confirmDestructive, showError } from "@/lib/dialogs";
 import { useI18n } from "@/lib/i18n";
-import { FORM_MAX } from "@/lib/layout";
 import { readOffline, refreshOffline, useOffline } from "@/lib/offline";
 import { C } from "@/lib/theme";
-
-type Locked = { lesson: LessonSummary; lock: LockInfo };
-const fmt = (n: number) => n.toLocaleString("vi-VN");
-
-function LockedView({ lesson, lock, onUnlocked }: Locked & { onUnlocked: () => Promise<unknown> }) {
-  const { t } = useI18n();
-  const [busy, setBusy] = useState(false);
-  const short = lock.points < lock.price;
-
-  const unlock = () => {
-    if (busy) return;
-    Alert.alert(
-      lesson.title,
-      lock.picksLeft > 0 ? t("lock.pickConfirm", { n: lock.picksLeft }) : t("lock.buyConfirm", { price: fmt(lock.price), points: fmt(lock.points) }),
-      [
-        { text: t("cancel"), style: "cancel" },
-        {
-          text: t("lock.unlock"),
-          onPress: () => {
-            setBusy(true);
-            api(`/lessons/${lesson.id}/unlock`, { method: "POST", body: { expected: lock.picksLeft > 0 ? "pick" : "buy" } }).then(
-              () => void Promise.resolve(onUnlocked()).finally(() => setBusy(false)),
-              (e: Error) => {
-                showError(e);
-                if (e instanceof ApiError && e.status === 409) {
-                  void Promise.resolve(onUnlocked()).finally(() => setBusy(false));
-                } else {
-                  setBusy(false);
-                }
-              },
-            );
-          },
-        },
-      ],
-    );
-  };
-
-  return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{ width: "100%", maxWidth: FORM_MAX, alignSelf: "center", padding: 20, gap: 14 }}
-    >
-      <View style={{ borderRadius: 16, overflow: "hidden" }}>
-        <Image source={thumb(lesson.videoId, "hq", lesson.coverUrl)} alt="" style={{ width: "100%", aspectRatio: 16 / 9, opacity: 0.4 }} contentFit="cover" />
-        <View style={{ position: "absolute", inset: 0, alignItems: "center", justifyContent: "center" }}>
-          <SymbolView name="lock.fill" size={40} tintColor="#fff" />
-        </View>
-      </View>
-      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
-        <Text style={{ flex: 1, color: C.text, fontSize: 20, fontWeight: "800" }}>{lesson.title}</Text>
-        <LevelBadge level={lesson.level} />
-      </View>
-      {!!lesson.description && <Text style={{ color: C.muted, fontSize: 14, lineHeight: 20 }}>{lesson.description}</Text>}
-      <Text style={{ color: C.text, fontSize: 16, fontWeight: "800" }}>{t("lock.title")}</Text>
-      {!lock.loggedIn ? (
-        <>
-          <Text style={{ color: C.muted, fontSize: 15, lineHeight: 21 }}>{t("lock.guest", { n: FREE_PICKS })}</Text>
-          <Button title={t("loginOrRegister")} variant="primary" onPress={() => router.push("/login")} />
-        </>
-      ) : lock.picksLeft > 0 ? (
-        <>
-          <Text style={{ color: C.muted, fontSize: 15, lineHeight: 21 }}>{t("lock.picks", { n: lock.picksLeft })}</Text>
-          <Button title={t("lock.pickAction")} variant="primary" loading={busy} onPress={unlock} />
-        </>
-      ) : (
-        <>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <ExpIcon size={18} />
-            <Text style={{ flex: 1, color: C.muted, fontSize: 15, lineHeight: 21 }}>
-              {t("lock.price", { price: fmt(lock.price), points: fmt(lock.points) })}
-            </Text>
-          </View>
-          {short && <Text style={{ color: C.muted, fontSize: 14, lineHeight: 20 }}>{t("lock.short")}</Text>}
-          <Button
-            title={short ? t("lock.needMore", { n: fmt(lock.price - lock.points) }) : t("lock.buyAction", { price: fmt(lock.price) })}
-            variant="primary"
-            disabled={short}
-            loading={busy}
-            onPress={unlock}
-          />
-        </>
-      )}
-    </ScrollView>
-  );
-}
 
 export default function LessonScreen() {
   const { id, mode, cau } = useLocalSearchParams<{ id: string; mode?: string; cau?: string }>();
@@ -113,7 +24,6 @@ export default function LessonScreen() {
   const [offline, setOffline] = useState(() => readOffline(Number(id), me));
   const [lesson, setLesson] = useState<Lesson | null>(offline?.lesson ?? null);
   const downloaded = useOffline(Number(id), me) === true;
-  const [locked, setLocked] = useState<Locked | null>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -125,7 +35,6 @@ export default function LessonScreen() {
     const off = readOffline(Number(id), me);
     setOffline(off);
     setLesson(off?.lesson ?? null);
-    setLocked(null);
     setError("");
     setEditing(false);
     setMenuOpen(false);
@@ -137,7 +46,6 @@ export default function LessonScreen() {
     return api<{ lesson: Lesson }>(`/lessons/${id}?podcast=1`).then(
       (r) => {
         if (seq !== reqSeqRef.current) return;
-        setLocked(null);
         setError("");
         // Đang học bản trên máy → chỉ cập nhật file cho lần mở sau, không thay bài giữa chừng
         if (offline) refreshOffline(r.lesson, me);
@@ -146,13 +54,7 @@ export default function LessonScreen() {
       (e: Error) => {
         if (seq !== reqSeqRef.current || offline) return;
         setLesson(null);
-        if (e instanceof ApiError && e.data.locked) {
-          setLocked(e.data as unknown as Locked);
-          setError("");
-        } else {
-          setLocked(null);
-          setError(e.message);
-        }
+        setError(e.message);
       },
     );
   }, [id, me, offline]);
@@ -163,8 +65,6 @@ export default function LessonScreen() {
       reqSeqRef.current += 1;
     };
   }, [load, user?.id]);
-
-  if (locked && !lesson) return <LockedView {...locked} onUnlocked={load} />;
 
   if (!lesson) {
     return (
@@ -233,7 +133,6 @@ export default function LessonScreen() {
         sourceUrl={`/lesson/${lesson.id}`}
         allowDictation={lesson.dictation}
         earnPoints={!isOwn}
-        enforceDictationLock={DICTATION_LIMITS && lesson.published && !isOwn && lesson.dictation}
         initialMode={mode === "dictation" ? "dictation" : undefined}
         topBanner={
           isOwn ? (

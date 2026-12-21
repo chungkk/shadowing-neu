@@ -44,11 +44,7 @@ export type LessonSummary = {
   dictSentenceCount?: number; // số câu có chữ chép được chính tả
   wordCount?: number;
   duration?: number;
-  // Khoá bài học (admin bật trên web): open = không khoá · free = bài miễn phí · unlocked = đã mở · locked (server cũ không gửi)
-  access?: "open" | "free" | "unlocked" | "locked";
 };
-/** Tình trạng khoá bài của người đang dùng (GET /lessons, 403 của GET /lessons/<id>, POST /lessons/<id>/unlock) */
-export type LockInfo = { enabled: boolean; loggedIn: boolean; picksLeft: number; price: number; points: number };
 export type Lesson = Omit<LessonSummary, "segmentCount"> & { segments: Segment[] };
 
 /** Tiến độ học 1 bài (GET/PUT /progress) — source: "/lesson/3" */

@@ -1309,10 +1309,6 @@ export function saveEmailCode(email: string, codeHash: string, expiresAt: number
   conn().prepare("DELETE FROM email_codes WHERE expires_at < ?").run(Date.now() - 24 * 3600 * 1000);
 }
 
-export function bumpEmailCodeAttempts(email: string) {
-  conn().prepare("UPDATE email_codes SET attempts = attempts + 1 WHERE email = ?").run(email);
-}
-
 export function deleteEmailCode(email: string) {
   conn().prepare("DELETE FROM email_codes WHERE email = ?").run(email);
 }
@@ -2031,15 +2027,9 @@ export function paidLessonIds(userId: number): Set<number> {
   );
 }
 
-/** Thống kê cho trang admin Khoá bài học: số lượt mở theo loại, số người đã mở, tổng điểm đã tiêu */
-export function lessonUnlockStats(): { pick: number; buy: number; legacy: number; own: number; users: number; spent: number } {
-  return conn()
-    .prepare(
-      `SELECT COALESCE(SUM(kind = 'pick'), 0) AS pick, COALESCE(SUM(kind = 'buy'), 0) AS buy, COALESCE(SUM(kind = 'legacy'), 0) AS legacy,
-              COALESCE(SUM(kind = 'own'), 0) AS own,
-              COUNT(DISTINCT user_id) AS users, COALESCE(SUM(cost), 0) AS spent FROM lesson_unlocks`,
-    )
-    .get() as { pick: number; buy: number; legacy: number; own: number; users: number; spent: number };
+/** Số bài học riêng người dùng tự tạo */
+export function ownLessonCount(): number {
+  return (conn().prepare("SELECT COUNT(*) AS n FROM lessons WHERE owner_id IS NOT NULL").get() as { n: number }).n;
 }
 
 export function setLessonPublished(id: number, published: boolean) {

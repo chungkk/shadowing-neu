@@ -8,9 +8,6 @@ import LevelBadge from "@/components/LevelBadge";
 import { getLessonBySlug, getVocabAutoSave, type Lesson } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { canViewLesson } from "@/lib/access";
-import { hasWords } from "@/lib/dictation";
-import { getDictationBlockersSnapshot, getLessonDictationProgress } from "@/lib/progress";
-import { DICTATION_LIMITS } from "@/lib/lesson-lock";
 import { PlayerSkeleton } from "@/components/Skeleton";
 import { channelPath, lessonPath } from "@/lib/slug";
 import { SITE_URL } from "@/lib/site";
@@ -26,7 +23,7 @@ import {
   parseCefrLevel,
   relatedLessons,
 } from "@/lib/lesson-seo";
-import { formatTime, mergeIntoSentences } from "@/lib/subtitles";
+import { formatTime } from "@/lib/subtitles";
 
 /** Mô tả SEO: mô tả admin viết (gọn một dòng, ≤160 ký tự) hoặc câu mặc định theo tên bài + trình độ */
 function lessonDescription(lesson: Lesson) {
@@ -316,19 +313,6 @@ async function LessonView({ params, searchParams }: PageProps<"/tieng-duc/[slug]
 
   const own = !!lesson.ownerId; // bài học riêng người dùng tự tạo (chỉ chủ bài xem)
   const draft = !lesson.published && !own && user?.role === "admin";
-  // Admin học không giới hạn → bỏ luật 3 bài / ≥ 90%
-  const enforceDictationLock = DICTATION_LIMITS && lesson.published && !own && lesson.dictation && user?.role !== "admin";
-  // Tiến độ Chính tả SSR: dùng cho khoá 3 bài và cổng "Chính tả trước rồi mới Shadowing" (không nhấp nháy khi mở bài đã chép xong)
-  const dictTotal = lesson.dictation
-    ? mergeIntoSentences(lesson.segments).filter((s) => hasWords(s.text)).length
-    : 0;
-  const { blockers: serverBlockers, at: serverAt } = enforceDictationLock
-    ? getDictationBlockersSnapshot(user?.id ?? null)
-    : { blockers: [], at: 0 };
-  const initialDict =
-    user && lesson.dictation
-      ? getLessonDictationProgress(user.id, lesson.id, dictTotal)
-      : { dictPercent: 0, completed: 0 };
   return (
     <>
       {lesson.published && <LessonJsonLd lesson={lesson} />}
@@ -337,7 +321,6 @@ async function LessonView({ params, searchParams }: PageProps<"/tieng-duc/[slug]
         lessonId={lesson.id}
         peekAt={Number.isInteger(cau) && cau > 0 ? cau - 1 : undefined}
         lessonSlug={lesson.slug}
-        userId={user?.id ?? null}
         title={lesson.title}
         level={own ? undefined : lesson.level}
         videoId={lesson.videoId}
@@ -353,11 +336,6 @@ async function LessonView({ params, searchParams }: PageProps<"/tieng-duc/[slug]
         sourceUrl={`/lesson/${lesson.id}`}
         allowDictation={lesson.dictation}
         earnPoints={!own}
-        enforceDictationLock={enforceDictationLock}
-        serverBlockers={serverBlockers}
-        serverAt={serverAt}
-        initialDictPercent={initialDict.dictPercent}
-        initialCompleted={initialDict.completed}
         editHref={user?.role === "admin" && !own ? `/admin/${lesson.id}?back=${encodeURIComponent(`/tieng-duc/${lesson.slug}`)}` : undefined}
       >
         {(draft || own) && (

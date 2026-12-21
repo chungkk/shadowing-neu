@@ -106,20 +106,6 @@ export async function deleteAccount(_: FormResult, formData: FormData): Promise<
 
 // ---- Sổ từ vựng ----
 
-/** Lưu từ đang học. Chưa đăng nhập → trả lỗi để giao diện mời đăng nhập. */
-export async function saveWord(input: {
-  word: string;
-  context: string;
-  sourceUrl: string | null;
-  sourceTitle: string;
-}): Promise<FormResult> {
-  const user = await getCurrentUser();
-  if (!user) return { error: "login" };
-  const res = addWord(user, input);
-  if (typeof res === "string") return { error: res };
-  return { ok: "Đã lưu" };
-}
-
 export async function setWordMeaning(id: number, meaning: string) {
   const user = await requireUser("/vocab/notebook");
   updateVocabMeaning(user.id, id, meaning.trim().slice(0, 500));

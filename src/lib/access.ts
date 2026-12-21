@@ -8,7 +8,6 @@ import {
 } from "./db";
 import { POINTS_CORRECT } from "./dictation";
 import { mergeIntoSentences } from "./subtitles";
-import type { LockInfo } from "./lesson-lock";
 
 /** Quyền học bài: mọi bài đã đăng đều mở tự do; Exp chỉ tích điểm cho bảng xếp hạng */
 
@@ -47,6 +46,8 @@ export function sourceEarnsPoints(source: string): boolean {
   const l = getLesson(Number(id));
   return !!l?.dictation && !l.ownerId;
 }
+
+type LockInfo = { enabled: boolean; loggedIn: boolean; picksLeft: number; price: number; points: number };
 
 /** Giữ cho app mobile bản cũ (đọc `lock` trong /lessons và /lessons/<id>/unlock) */
 export function lockInfo(user: User | null): LockInfo {
