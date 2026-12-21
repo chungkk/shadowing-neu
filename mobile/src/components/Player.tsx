@@ -57,7 +57,6 @@ import { haptic } from "@/lib/haptics";
 import { useI18n } from "@/lib/i18n";
 import { CONTENT_MAX, useLayout } from "@/lib/layout";
 import { addPoints, reportDayStreak, setPointsTotal, syncDayStreak, usePoints } from "@/lib/points";
-import { promptDailyReminderOnce } from "@/lib/reminders";
 import type { OfflineText } from "@/lib/offline";
 import { loadPoints, loadProgress, postQueued, rememberPoints, resetProgress, saveProgress, type PointsSnapshot, type ProgressBody } from "@/lib/study-sync";
 import {
@@ -1869,12 +1868,6 @@ export default function Player({
 
   const spokenCount = Object.keys(recordings).length;
   const shadowDoneEnough = spokenCount >= Math.ceil(segments.length / 2);
-  const completedSession = dictation ? roundDone && dictPick.length > 0 : !starredOnly && lessonEnded && segments.length > 0 && shadowDoneEnough;
-  useEffect(() => {
-    if (!completedSession || !user) return;
-    const timer = setTimeout(() => void promptDailyReminderOnce(true), 650);
-    return () => clearTimeout(timer);
-  }, [completedSession, user]);
   const completionCard = !dictation && !starredOnly && lessonEnded && segments.length > 0 && (
     <View style={{ marginTop: 10, gap: 10, padding: 16, borderRadius: R.lg, backgroundColor: shadowDoneEnough ? C.okSoft : C.goldSoft }}>
       <Text style={{ color: C.text, fontSize: 17, fontWeight: "800" }}>

@@ -3,6 +3,7 @@ import { SymbolView, type SFSymbol } from "expo-symbols";
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import { ActivityIndicator, Animated, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { LessonMatchList } from "./LessonMatchList";
+import { Dots, LiveWord, MicPulse } from "./LiveSpeech";
 import { Text } from "./Text";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { locatePhrase } from "@shared/phrase-match";
@@ -13,6 +14,7 @@ import { useLayout } from "@/lib/layout";
 import { speakGerman, stopSpeaking } from "@/lib/speak";
 import { usePronounce, type PronounceResult } from "@/lib/usePronounce";
 import { C, alpha, themed } from "@/lib/theme";
+import { liveMatch } from "@/lib/speech-check";
 import { useLessonSearch } from "@/lib/useLessonSearch";
 
 const MAX_CACHE = 200;
@@ -268,6 +270,8 @@ export function WordSheet({
   };
 
   const retry = () => setAttempt((a) => a + 1);
+  // Ngữ pháp chỉ ghi lại dạng gốc ("Grundform: elektrisch") thì bỏ, đã có dòng Dạng gốc
+  const grammar = /^\s*(Grundform|Infinitiv)\s*:\s*[\p{L}-]+\.?\s*$/iu.test(detail.data?.grammar ?? "") ? "" : detail.data?.grammar;
   const senses = detail.data?.senses ?? [];
   const shownSenses = allSenses || senses.length <= FIRST_SENSES + 1 ? senses : senses.slice(0, FIRST_SENSES);
   const exampleCount =
@@ -304,16 +308,11 @@ export function WordSheet({
           <View style={{ alignSelf: "center", width: 36, height: 5, borderRadius: 3, backgroundColor: C.border, marginTop: 8 }} />
 
           {/* Đầu bảng: từ · nghĩa · lưu, đóng */}
-          <View style={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: 14, gap: 14 }}>
-            <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
-              <View style={{ flex: 1, gap: 3 }}>
-                <Text style={{ color: C.text, fontSize: 28, fontWeight: "800", letterSpacing: -0.4 }} numberOfLines={1} adjustsFontSizeToFit>
-                  {shown.word}
-                </Text>
-                {!!(detail.data?.ipa || detail.data?.pos) && (
-                  <Text style={{ color: C.muted, fontSize: 14 }}>{[detail.data.ipa, detail.data.pos].filter(Boolean).join("  ·  ")}</Text>
-                )}
-              </View>
+          <View style={{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 8, gap: 6 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+              <Text style={{ flex: 1, color: C.text, fontSize: 26, fontWeight: "800", letterSpacing: -0.4 }} numberOfLines={1} adjustsFontSizeToFit>
+                {shown.word}
+              </Text>
               {!!user && (
                 <IconButton
                   icon={saved ? "bookmark.fill" : "bookmark"}
@@ -326,36 +325,40 @@ export function WordSheet({
               )}
               <IconButton icon="xmark" color={C.muted} label={t("close")} onPress={() => close()} />
             </View>
-            {user &&
-              (resolvedMeaning ? (
-                <Text style={{ color: C.text, fontSize: 18, fontWeight: "600", lineHeight: 25 }} selectable>
-                  {resolvedMeaning}
-                </Text>
-              ) : meaning.error ? (
-                <ErrorRow text={meaning.error} onRetry={retry} retryLabel={t("retry")} />
-              ) : (
-                <Skeleton widths={["55%"]} height={18} />
-              ))}
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              <ActionButton
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <View style={{ flex: 1, gap: 4 }}>
+                {!!(detail.data?.ipa || detail.data?.pos) && (
+                  <Text style={{ color: C.muted, fontSize: 14 }}>{[detail.data.ipa, detail.data.pos].filter(Boolean).join("  ·  ")}</Text>
+                )}
+                {user &&
+                  (resolvedMeaning ? (
+                    <Text style={{ color: C.text, fontSize: 17, fontWeight: "600", lineHeight: 24 }} selectable>
+                      {resolvedMeaning}
+                    </Text>
+                  ) : meaning.error ? (
+                    <ErrorRow text={meaning.error} onRetry={retry} retryLabel={t("retry")} />
+                  ) : (
+                    <Skeleton widths={["55%"]} height={18} />
+                  ))}
+              </View>
+              <RoundButton
                 icon={speaking === shown.word ? "speaker.wave.3.fill" : "speaker.wave.2.fill"}
-                title={t("word.listenShort")}
                 label={t("word.listen")}
                 active={speaking === shown.word}
                 onPress={() => void speak(shown.word)}
                 onLongPress={() => void speak(shown.word, true)}
               />
-              <ActionButton
+              <RoundButton
                 icon={pron.phase === "listening" ? "stop.fill" : "mic.fill"}
-                title={t(pron.phase === "listening" ? "word.sayListening" : pron.phase === "checking" ? "word.sayChecking" : "word.say")}
                 label={t(pron.phase === "listening" ? "word.sayStop" : "word.sayA11y")}
                 recording={pron.phase === "listening"}
                 busy={pron.phase === "starting" || pron.phase === "checking"}
-                level={pron.level}
                 onPress={pronounce}
               />
             </View>
-            {pron.result && <PronounceLine result={pron.result} />}
+            {(pron.phase !== "idle" || pron.result) && (
+              <PronounceLine target={shown.word} live={pron.live} listening={pron.phase === "listening"} result={pron.result} level={pron.level} />
+            )}
           </View>
 
           {!user ? (
@@ -477,7 +480,7 @@ export function WordSheet({
                         </Pressable>
                       )}
                       {!!detail.data.explanation && <Rich text={detail.data.explanation} style={{ color: C.text, fontSize: 15, lineHeight: 23 }} />}
-                      {!!detail.data.grammar && <Text style={{ color: C.muted, fontSize: 14, lineHeight: 21 }}>{detail.data.grammar}</Text>}
+                      {!!grammar && <Text style={{ color: C.muted, fontSize: 14, lineHeight: 21 }}>{grammar}</Text>}
                     </View>
 
                     {!!senses.length && (
@@ -490,7 +493,7 @@ export function WordSheet({
                             accessibilityRole="button"
                             style={({ pressed }) => ({ flexDirection: "row", gap: 10, paddingVertical: 4, opacity: pressed ? 0.6 : 1 })}
                           >
-                            <Text style={{ width: 16, color: C.muted, fontSize: 16, lineHeight: 23, fontWeight: "700" }}>{i + 1}</Text>
+                            {senses.length > 1 && <Text style={{ width: 16, color: C.muted, fontSize: 16, lineHeight: 23, fontWeight: "700" }}>{i + 1}</Text>}
                             <View style={{ flex: 1, gap: 2 }}>
                               <Text style={{ color: C.text, fontSize: 16, lineHeight: 23, fontWeight: "700" }}>
                                 {s.meaning}
@@ -498,7 +501,7 @@ export function WordSheet({
                                   <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "700" }}>{`   ${t("word.inThisSentence")}`}</Text>
                                 )}
                               </Text>
-                              {!!s.use && <Text style={{ color: C.muted, fontSize: 14, lineHeight: 20 }}>{plain(s.use)}</Text>}
+                              {!!s.use && plain(s.use) !== plain(s.de) && <Text style={{ color: C.muted, fontSize: 14, lineHeight: 20 }}>{plain(s.use)}</Text>}
                               <Rich text={s.de} style={{ color: C.text, fontSize: 15, lineHeight: 22, marginTop: 2 }} />
                               {!!s.tr && <Text style={{ color: C.muted, fontSize: 14, lineHeight: 20 }}>{s.tr}</Text>}
                             </View>
@@ -709,29 +712,24 @@ function IconButton({
   );
 }
 
-/** Nút Nghe / Phát âm. Đang thu: nền đỏ, vệt nền phồng theo âm lượng giọng nói */
-function ActionButton({
+/** Nút tròn Nghe / Phát âm; đang thu thì đỏ */
+function RoundButton({
   icon,
-  title,
   label,
   active,
   recording,
   busy,
-  level,
   onPress,
   onLongPress,
 }: {
   icon: SFSymbol;
-  title: string;
   label: string;
   active?: boolean;
   recording?: boolean;
   busy?: boolean;
-  level?: Animated.Value;
   onPress: () => void;
   onLongPress?: () => void;
 }) {
-  const color = recording ? C.redText : C.accentText;
   return (
     <Pressable
       onPress={onPress}
@@ -741,46 +739,71 @@ function ActionButton({
       accessibilityLabel={label}
       accessibilityState={{ busy }}
       style={({ pressed }) => ({
-        flex: 1,
-        height: 48,
-        borderRadius: 14,
-        flexDirection: "row",
+        width: 44,
+        height: 44,
+        borderRadius: 22,
         alignItems: "center",
         justifyContent: "center",
-        gap: 8,
-        overflow: "hidden",
         backgroundColor: recording ? C.redSoft : active ? C.accentSoft : C.card2,
-        opacity: pressed ? 0.7 : 1,
+        transform: [{ scale: pressed ? 0.92 : 1 }],
       })}
     >
-      {recording && level && (
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: alpha(C.redText, 0.22), transform: [{ scaleX: level }] }]} />
-      )}
-      {busy ? <ActivityIndicator size="small" color={C.muted} /> : <SymbolView name={icon} size={17} tintColor={color} />}
-      <Text style={{ color: recording ? C.redText : C.text, fontSize: 15, fontWeight: "700" }} numberOfLines={1}>
-        {title}
-      </Text>
+      {busy ? <ActivityIndicator size="small" color={C.muted} /> : <SymbolView name={icon} size={18} tintColor={recording ? C.redText : C.accentText} />}
     </Pressable>
   );
 }
 
-/** Kết quả đọc thử */
-function PronounceLine({ result }: { result: PronounceResult }) {
+/**
+ * Dòng đọc thử (kiểu Google Dịch): đang nói thì chữ máy nghe được hiện ngay từng từ, từ khớp tô xanh;
+ * nói xong chữ giữ nguyên chỗ, đổi màu theo kết quả.
+ */
+function PronounceLine({
+  target,
+  live,
+  listening,
+  result,
+  level,
+}: {
+  target: string;
+  live: string;
+  listening: boolean;
+  result: PronounceResult | null;
+  level: Animated.Value;
+}) {
   const { t } = useI18n();
+  const row = { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 30 } as const;
+  if (!result)
+    return (
+      <View style={row}>
+        <MicPulse level={level} />
+        {live ? (
+          <View style={{ flex: 1, flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 5 }}>
+            {liveMatch(target, live).words.map((w, i) => (
+              <LiveWord key={i} word={w.word} ok={w.ok} size={18} />
+            ))}
+            {listening && <Dots />}
+          </View>
+        ) : (
+          <Text style={{ flex: 1, color: C.muted, fontSize: 15 }}>{t("word.sayListening")}</Text>
+        )}
+      </View>
+    );
   const { verdict } = result;
-  const heard = "heard" in result ? result.heard : "";
   const [icon, color, text] = {
     right: ["checkmark.circle.fill", C.okText, t("word.sayRight")] as const,
-    near: ["exclamationmark.circle.fill", C.amber, t("word.sayNear", { heard })] as const,
-    wrong: ["xmark.circle.fill", C.redText, t("word.sayWrong", { heard })] as const,
+    near: ["exclamationmark.circle.fill", C.amber, t("word.sayNear")] as const,
+    wrong: ["xmark.circle.fill", C.redText, t("word.sayWrong")] as const,
     none: ["mic.slash.fill", C.muted, t("word.sayNone")] as const,
     error: ["wifi.exclamationmark", C.muted, t("word.sayError")] as const,
     unavailable: ["mic.slash.fill", C.muted, t("word.sayUnavailable")] as const,
   }[verdict];
   return (
-    <View accessibilityLiveRegion="polite" style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+    <View accessible accessibilityLiveRegion="polite" style={row}>
       <SymbolView name={icon} size={18} tintColor={color} />
-      <Text style={{ flex: 1, color, fontSize: 15, lineHeight: 21, fontWeight: "600" }}>{text}</Text>
+      <Text style={{ flex: 1, color: C.muted, fontSize: 15, lineHeight: 26 }}>
+        {"heard" in result && <Text style={{ color, fontSize: 18, fontWeight: "700" }}>{result.heard}  </Text>}
+        {text}
+      </Text>
     </View>
   );
 }

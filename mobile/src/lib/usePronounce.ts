@@ -28,12 +28,14 @@ const playbackMode = () =>
 export function usePronounce(word: string | null) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [result, setResult] = useState<PronounceResult | null>(null);
+  const [live, setLive] = useState(""); // chữ máy nghe được tới lúc này, hiện ngay khi đang nói
   const [level] = useState(() => new Animated.Value(0));
   const [prevWord, setPrevWord] = useState(word);
   if (word !== prevWord) {
     setPrevWord(word);
     setPhase("idle");
     setResult(null);
+    setLive("");
   }
 
   const on = useRef(false); // đang có lượt thu của bảng này (màn học cũng dùng chung bộ nhận dạng)
@@ -113,6 +115,7 @@ export function usePronounce(word: string | null) {
     if (!word || phase !== "idle" || on.current) return;
     const my = ++run.current;
     setResult(null);
+    setLive("");
     setPhase("starting");
     await stopSpeaking();
     try {
@@ -167,6 +170,7 @@ export function usePronounce(word: string | null) {
     const said = e.results.map((r) => [settled.current, r.transcript.trim()].filter(Boolean).join(" ")).filter(Boolean);
     if (!said.length) return;
     heard.current = said;
+    setLive(said[0]);
     if (e.isFinal) settled.current = said[0];
     if (phase === "checking") return; // đã dừng, chỉ chờ "end"
     // Nghe ra đúng từ rồi → chấm luôn, khỏi chờ khoảng lặng
@@ -192,5 +196,5 @@ export function usePronounce(word: string | null) {
   });
   useEffect(() => () => void cancelRef.current(), [word]);
 
-  return { phase, result, level, start, stop, cancel };
+  return { phase, result, live, level, start, stop, cancel };
 }

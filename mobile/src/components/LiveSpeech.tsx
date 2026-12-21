@@ -6,7 +6,7 @@ import { C, alpha } from "@/lib/theme";
 import { Text } from "./Text";
 
 /** Một từ vừa nghe được: trồi lên + hiện dần; lúc vừa khớp câu gốc thì nảy nhẹ và chuyển xanh */
-function LiveWord({ word, ok, size }: { word: string; ok: boolean; size: number }) {
+export function LiveWord({ word, ok, size }: { word: string; ok: boolean; size: number }) {
   const [show] = useState(() => new Animated.Value(0));
   const [pop] = useState(() => new Animated.Value(1));
   const wasOk = useRef(ok);
@@ -34,7 +34,7 @@ function LiveWord({ word, ok, size }: { word: string; ok: boolean; size: number 
 }
 
 /** Chấm micro đập theo âm lượng giọng nói (level 0–1) */
-function MicPulse({ level }: { level: Animated.Value }) {
+export function MicPulse({ level }: { level: Animated.Value }) {
   const [ring] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const loop = Animated.loop(Animated.timing(ring, { toValue: 1, duration: 1200, easing: Easing.out(Easing.quad), useNativeDriver: true }));
@@ -68,7 +68,7 @@ function MicPulse({ level }: { level: Animated.Value }) {
 }
 
 /** Ba chấm nhấp nháy cuối dòng khi máy còn đang nghe (giống ô "nói" của Google Dịch) */
-function Dots() {
+export function Dots() {
   const [v] = useState(() => new Animated.Value(0));
   useEffect(() => {
     const loop = Animated.loop(Animated.timing(v, { toValue: 3, duration: 1100, easing: Easing.linear, useNativeDriver: true }));

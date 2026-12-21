@@ -41,7 +41,6 @@ import { speakGerman, stopSpeaking } from "@/lib/speak";
 import { useLookup } from "@/lib/useLookup";
 import { groupBySaved } from "@/lib/vocabGroups";
 import { reportDayStreak } from "@/lib/points";
-import { promptDailyReminderOnce } from "@/lib/reminders";
 import { C, STICKER, alpha, themed } from "@/lib/theme";
 
 /** Mục sổ từ kèm lịch ôn (server cũ không gửi → từ mới) */
@@ -423,7 +422,6 @@ function Session({ items, pool, onClose }: { items: Word[]; pool: Word[]; onClos
           .then(() => api<Stats>(`/stats?tz=${new Date().getTimezoneOffset()}`))
           .then((st) => setStreak(st.streak))
           .catch(() => {});
-        if (user) setTimeout(() => void promptDailyReminderOnce(true), 650);
       }
     }
     setPos(n);
