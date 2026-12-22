@@ -30,6 +30,7 @@ const fsData = read(path.join(web, "src/content/fuehrerschein/questions.json"));
 const urls = new Set();
 for (const q of fsData.questions) for (const u of [...q.images, q.poster]) if (u) urls.add(u);
 
+const LAIXE_MAX_WIDTH = 1280;
 const laixeDir = path.join(app, "assets/quiz/laixe");
 const hasExternalLaixe = fs.existsSync(srcWebp);
 if (hasExternalLaixe) fresh(laixeDir);
@@ -40,7 +41,10 @@ for (const url of [...urls].sort()) {
   if (hasExternalLaixe) {
     const from = path.join(srcWebp, name);
     if (!fs.existsSync(from)) continue;
-    fs.copyFileSync(from, dest);
+    // Ảnh gốc rộng tới 2400px: thu về 1280px (đủ nét khi phóng to toàn màn hình), giảm ~8 MB dung lượng app
+    const { width = 0 } = await sharp(from).metadata();
+    if (width > LAIXE_MAX_WIDTH) await sharp(from).resize({ width: LAIXE_MAX_WIDTH }).webp({ quality: 80 }).toFile(dest);
+    else fs.copyFileSync(from, dest);
   } else if (!fs.existsSync(dest)) {
     continue;
   }
