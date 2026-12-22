@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { adminSetPassword, envAdminEmail, requireAdmin } from "@/lib/auth";
 import { bulkPatchLessons, createLesson, type PodcastSource, deleteFeedback, deleteLessons, getLesson, getUserById, LEVELS, listLessons, deleteSavedTranscripts, getCached, savedTranscriptKeys, setCached, setFeedbackStatus, setUserRole, updateLesson, bumpSessionVersion, emailTaken, resetQuiz, setUserEmailVerified, setVerifiedEmail, updateUserName, QUIZ_MODULES, type FeedbackStatus, type Level, type QuizModule, type Role } from "@/lib/db";
+import { trackKey } from "@/lib/track-key";
 import { extractVideoId, getYouTubeTranscript, type Transcript } from "@/lib/youtube";
 import { keepWordTimings, parseFixedSrt, parseSubtitleFile, toSrt, type Segment } from "@/lib/subtitles";
 import { prewarmPhrases } from "@/lib/phrases";
@@ -185,7 +186,7 @@ export async function fetchSubtitles(url: string, lang?: string): Promise<FetchR
     return {
       title: d.title,
       videoId: d.videoId,
-      lang: d.track.languageCode,
+      lang: trackKey(d.track),
       auto: d.track.auto,
       tracks: d.tracks,
       // Dòng gốc (không gộp sẵn): người học thấy bản gộp câu của đúng các dòng này,
@@ -225,8 +226,8 @@ export async function saveLesson(_: FormState, formData: FormData): Promise<Form
   const cached = savedTranscriptKeys(videoId)
     .map((k) => getCached<Transcript>(k))
     .filter((t): t is Transcript => !!t);
-  const picked = track ? cached.filter((t) => t.track.languageCode === track) : [];
-  const rest = track ? cached.filter((t) => t.track.languageCode !== track) : cached;
+  const picked = track ? cached.filter((t) => trackKey(t.track) === track) : [];
+  const rest = track ? cached.filter((t) => trackKey(t.track) !== track) : cached;
   let segments = keepWordTimings(
     parseSubtitleFile(srt),
     ...picked.map((t) => t.segments),

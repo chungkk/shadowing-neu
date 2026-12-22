@@ -7,6 +7,7 @@ import { maxSourceBytes, transcribeLongAudio } from "./audio-prep";
 import { isPodcastId } from "./media";
 import { addPunctuation, lacksPunctuation, punctuationEnabled } from "./punctuate";
 import { MIN_MATCH, transferPunctuation } from "./punct-transfer";
+import { trackKey } from "./track-key";
 import { YtdlpMissingError, ytdlpAudio, ytdlpCaptions, ytdlpVideo } from "./ytdlp";
 import { allow } from "./rate-limit";
 
@@ -382,9 +383,9 @@ async function fromYtdlp(videoId: string): Promise<Source> {
 
 /**
  * Lấy phụ đề cho video:
- * - `lang` = mã ngôn ngữ → track YouTube đó
+ * - `lang` = khoá track (trackKey: "de" = thủ công, "a.de" = tự động) → track YouTube đó
  * - `lang` = "whisper" / "whisper-v2" → tạo bằng Whisper v1 / v2
- * - không truyền         → ưu tiên phụ đề tiếng Đức có sẵn trên YouTube (thủ công > tự động);
+ * - không truyền         → ưu tiên phụ đề tiếng Đức có sẵn trên YouTube (tự động > thủ công, xem pickDefault);
  *                          không có tiếng Đức / tải phụ đề lỗi → tự dùng Whisper (Groq) nếu được phép
  * Chỉ dùng phụ đề tiếng Đức. Kết quả lưu vĩnh viễn trong SQLite (cả YouTube lẫn Whisper):
  * ai lấy phụ đề video nào thì người sau mở cùng video có ngay.
@@ -517,9 +518,8 @@ async function fetchTranscript(
   let picked: (typeof de)[number] | undefined;
   if (!isWhisper(lang)) {
     picked =
-      (lang && de.find((t) => t.track.languageCode === lang)) ||
-      de.find((t) => !t.track.auto) || // ưu tiên phụ đề do người làm
-      de[0]; // không có tiếng Đức → Whisper (bên dưới)
+      (lang && (de.find((t) => trackKey(t.track) === lang) || de.find((t) => t.track.languageCode === lang))) ||
+      pickDefault(de); // không có tiếng Đức → Whisper (bên dưới)
   }
   if (picked) {
     let ytError: Error;
@@ -556,6 +556,17 @@ async function fetchTranscript(
     );
   }
   return runWhisper(lang === WHISPER ? "v1" : lang === WHISPER_V2 ? "v2" : whisperVersion());
+}
+
+/**
+ * Track tiếng Đức mặc định: phụ đề tự động (ASR của Google) trước — nghe sát lời nói, đúng thời gian từng từ;
+ * phụ đề kênh tự đăng hay bị rút gọn / diễn đạt lại / lệch giờ. Bản tự động không có dấu câu → cần LLM thêm
+ * dấu câu để chia câu; chưa bật LLM thì dùng bản thủ công (nếu có).
+ */
+function pickDefault<T extends { track: Track }>(de: T[]): T | undefined {
+  const asr = de.find((t) => t.track.auto);
+  const manual = de.find((t) => !t.track.auto);
+  return (punctuationEnabled() ? asr ?? manual : manual ?? asr) ?? de[0];
 }
 
 /**

@@ -11,6 +11,7 @@ import { PODCAST_FALLBACK_THUMB } from "@/lib/media";
 import { LessonPreviewPanel, useLessonPreview } from "./LessonPreview";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import SrtTimingEditor from "./SrtTimingEditor";
+import { trackKey } from "@/lib/track-key";
 
 const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
 
@@ -249,8 +250,9 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
             {info.tracks.length > 1 && (
               <select className="input py-1.5 text-foreground" value={info.lang} onChange={(e) => load(e.target.value)}>
                 {info.tracks.map((t) => (
-                  <option key={t.languageCode + t.auto} value={t.languageCode}>
+                  <option key={trackKey(t)} value={trackKey(t)}>
                     {t.name}
+                    {t.auto && !/auto|tự động/i.test(t.name) ? " (tự động)" : ""}
                   </option>
                 ))}
               </select>
