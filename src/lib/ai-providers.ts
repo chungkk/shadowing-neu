@@ -1,7 +1,7 @@
 import "server-only";
 
 /**
- * Điều phối nhà cung cấp LLM tương thích OpenAI (Groq, Cloudflare Workers AI, OpenAI):
+ * Điều phối nhà cung cấp LLM tương thích OpenAI (Groq, Cloudflare Workers AI, Google Gemini, OpenAI):
  * - Mặc định chia tải luân phiên đều (round-robin) giữa các nhà cung cấp
  *   miễn phí đang bật, kèm tự động dự phòng (failover) khi 1 bên gặp lỗi / chạm giới hạn 429 / 503.
  * - Hỗ trợ nhiều key cách nhau dấu phẩy (vd. GROQ_API_KEYS=gsk_...,gsk_...) hoặc nhiều tài khoản Cloudflare
@@ -12,6 +12,7 @@ import "server-only";
 
 export const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
 export const OPENAI_CHAT_URL = "https://api.openai.com/v1/chat/completions";
+export const GEMINI_CHAT_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
 export const GROQ_WHISPER_URL = "https://api.groq.com/openai/v1/audio/transcriptions";
 export const OPENAI_WHISPER_URL = "https://api.openai.com/v1/audio/transcriptions";
 export const cloudflareChatUrl = (accountId: string) =>
@@ -23,8 +24,12 @@ export const DEFAULT_GROQ_WHISPER_MODELS = ["whisper-large-v3", "whisper-large-v
 export const DEFAULT_CLOUDFLARE_SMALL_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 export const DEFAULT_CLOUDFLARE_LARGE_MODEL = "@cf/aisingapore/gemma-sea-lion-v4-27b-it";
 export const DEFAULT_OPENAI_MODEL = "gpt-5.4-mini"; // gpt-5-mini đã bị OpenAI gỡ (404)
+// Gói miễn phí AI Studio: flash-lite tắt suy nghĩ trả lời ~1 s; gemini-3.5-flash hay quá tải (503) hoặc chậm 30 s+
+// Chỉ cho nội dung bài học (dịch phụ đề, dấu câu, thuyết minh) — KHÔNG cho chatJson (từ điển: từng dịch sai chính tả;
+// luyện câu / trợ lý / thư: dữ liệu người dùng, chính sách bảo mật không nêu Gemini)
+export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 
-export type ProviderVendor = "groq" | "cloudflare" | "openai";
+export type ProviderVendor = "groq" | "cloudflare" | "gemini" | "openai";
 
 export type LlmProvider = {
   /** Tên lưu vào cột `translations.provider` và hiển thị ở `/admin/system` */
@@ -157,6 +162,11 @@ function cloudflareConfig(env: EnvLike): { endpoints: { url: string; key: string
   return endpoints.length ? { endpoints } : null;
 }
 
+function geminiConfig(env: EnvLike): { url: string; keys: string[] } | null {
+  const keys = dedupeKeys([env.GEMINI_API_KEYS, env.GEMINI_API_KEY]);
+  return keys.length ? { url: GEMINI_CHAT_URL, keys } : null;
+}
+
 function openaiConfig(env: EnvLike): { url: string; keys: string[] } | null {
   const keys = parseKeyList(env.OPENAI_API_KEY);
   if (!keys.length) return null;
@@ -182,7 +192,10 @@ export function rateLimitWaitMs(retryAfterHeader: string | null | undefined, err
 
 /** Key không dùng được (tổ chức bị khoá / key sai) — khác lỗi tạm thời: thử key khác, không đáng chờ */
 export const isKeyDisabled = (status: number, errorBody?: string) =>
-  status === 401 || (status === 400 && !!errorBody && /organization has been restricted|invalid api key/i.test(errorBody));
+  status === 401 ||
+  (status === 400 && !!errorBody && /organization has been restricted|invalid api key|api key not valid/i.test(errorBody)) ||
+  // Gemini: dự án trả trước hết tiền ("prepayment credits are depleted")
+  (status === 402 && !!errorBody && /credits are depleted|billing/i.test(errorBody));
 
 /** Hạn mức ngày của Cloudflare (10.000 Neurons) đặt lại lúc 00:00 UTC */
 export const isCloudflareDailyExhausted = (errorBody?: string) => !!errorBody && /10,?000\s*neurons|daily free allocation|\b(3036|4006)\b/i.test(errorBody);
@@ -359,6 +372,25 @@ function buildCloudflareProviders(
   }));
 }
 
+function buildGeminiProviders(
+  cfg: { url: string; keys: string[] } | null,
+  model: string,
+  tier: "small" | "large",
+  temperature: number,
+): LlmProvider[] {
+  if (!cfg) return [];
+  // reasoning_effort "none" tắt thinking: nhanh ~8× và không tốn hạn mức token cho phần suy nghĩ
+  return cfg.keys.map((key) => ({
+    name: `gemini:${model}`,
+    vendor: "gemini",
+    tier,
+    url: cfg.url,
+    key,
+    model,
+    extra: { reasoning_effort: "none", temperature },
+  }));
+}
+
 function buildOpenAIProviders(
   cfg: { url: string; keys: string[] } | null,
   model: string,
@@ -378,14 +410,16 @@ function buildOpenAIProviders(
 
 /** Kiểm tra thuần túy (KHÔNG tăng bộ đếm round-robin) xem server đã cấu hình ít nhất 1 AI dịch chưa. */
 export function hasAnyTranslateProvider(env: EnvLike = process.env): boolean {
-  return Boolean(groqTranslateConfig(env) || cloudflareConfig(env) || openaiConfig(env));
+  return Boolean(groqTranslateConfig(env) || cloudflareConfig(env) || geminiConfig(env) || openaiConfig(env));
 }
 
 /** Chuỗi mô tả trạng thái dịch vụ AI cho `/admin/system` (tuyệt đối không lộ API key hay account ID). */
 export function describeActiveTranslateProviders(env: EnvLike = process.env): string {
   const groq = groqTranslateConfig(env);
   const cf = cloudflareConfig(env);
+  const gemini = geminiConfig(env);
   const openai = openaiConfig(env);
+  const backups = [gemini && "Gemini", openai && "OpenAI"].filter(Boolean).join(" → ");
 
   const groqLabel = groq ? (groq.keys.length > 1 ? `Groq (${groq.keys.length} key)` : "Groq") : "";
   const cfLabel = cf
@@ -403,12 +437,12 @@ export function describeActiveTranslateProviders(env: EnvLike = process.env): st
         : prefer === "cloudflare"
           ? "ưu tiên Cloudflare"
           : "luân phiên 50/50";
-    return `Đang bật: ${freeLabels.join(" + ")} (${mode})${openai ? " · dự phòng OpenAI" : ""}`;
+    return `Đang bật: ${freeLabels.join(" + ")} (${mode})${backups ? ` · dự phòng ${backups}` : ""}`;
   }
-  const active = [...freeLabels, openai && "OpenAI"].filter(Boolean) as string[];
+  const active = [...freeLabels, gemini && "Gemini", openai && "OpenAI"].filter(Boolean) as string[];
   return active.length
     ? `Đang bật: ${active.join(" + ")}`
-    : "Groq · Cloudflare Workers AI · OpenAI";
+    : "Groq · Cloudflare Workers AI · Gemini · OpenAI";
 }
 
 /**
@@ -429,6 +463,7 @@ export function nextTranslateProviders(env: EnvLike = process.env, now = Date.no
   const cfSmallModel = env.CLOUDFLARE_TRANSLATE_MODEL ?? DEFAULT_CLOUDFLARE_SMALL_MODEL;
   const cfLargeModel = env.CLOUDFLARE_RETRY_MODEL ?? DEFAULT_CLOUDFLARE_LARGE_MODEL;
   const openaiModel = env.OPENAI_TRANSLATE_MODEL ?? DEFAULT_OPENAI_MODEL;
+  const geminiModel = env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL;
 
   const extra = { reasoning_effort: "low", temperature: 0.2 };
 
@@ -463,7 +498,9 @@ export function nextTranslateProviders(env: EnvLike = process.env, now = Date.no
     /^(gpt-5|o\d)/.test(openaiModel) ? { reasoning_effort: "low" } : undefined,
   );
 
-  return demoteCoolingDown([...smallTier, ...largeTier, ...openaiList], now);
+  const geminiList = buildGeminiProviders(geminiConfig(env), geminiModel, "large", 0.2);
+
+  return demoteCoolingDown([...smallTier, ...largeTier, ...geminiList, ...openaiList], now);
 }
 
 /**
@@ -548,7 +585,9 @@ export function nextDubProviders(env: EnvLike = process.env, now = Date.now()): 
   const cfDubModel = env.CLOUDFLARE_DUB_MODEL ?? env.CLOUDFLARE_RETRY_MODEL ?? DEFAULT_CLOUDFLARE_LARGE_MODEL;
   const cfSmallModel = env.CLOUDFLARE_TRANSLATE_MODEL ?? DEFAULT_CLOUDFLARE_SMALL_MODEL;
   const openaiModel = env.OPENAI_TRANSLATE_MODEL ?? DEFAULT_OPENAI_MODEL;
+  const geminiModel = env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL;
 
+  const geminiList = buildGeminiProviders(geminiConfig(env), geminiModel, "large", 0.45);
   const groqDub = buildGroqProviders(groq, groqDubModel, "large", { reasoning_effort: "low", temperature: 0.45 });
   const cfDub = buildCloudflareProviders(cf, cfDubModel, "large", cloudflareExtra(cfDubModel, 0.45));
 
@@ -581,8 +620,8 @@ export function nextDubProviders(env: EnvLike = process.env, now = Date.now()): 
 
   const ordered =
     dubPrefer === "openai"
-      ? [...openaiList, ...freePrimary, ...freeFallback]
-      : [...freePrimary, ...freeFallback, ...openaiList];
+      ? [...openaiList, ...freePrimary, ...freeFallback, ...geminiList]
+      : [...freePrimary, ...freeFallback, ...geminiList, ...openaiList];
 
   return demoteCoolingDown(ordered, now);
 }
@@ -592,7 +631,7 @@ export function hasAnyPunctuateProvider(env: EnvLike = process.env): boolean {
   if (env.PUNCTUATE_MODEL === "off") return false;
   const hasGroq = Boolean(groqPunctuateConfig(env));
   const hasCf = env.CLOUDFLARE_PUNCTUATE_MODEL !== "off" && Boolean(cloudflareConfig(env));
-  return hasGroq || hasCf;
+  return hasGroq || hasCf || Boolean(geminiConfig(env));
 }
 
 /** Danh sách nhà cung cấp cho 1 khúc thêm dấu câu (`punctuate.ts`): luân phiên đều Groq ↔ Cloudflare. */
@@ -614,7 +653,8 @@ export function nextPunctuateProviders(env: EnvLike = process.env, now = Date.no
     seq,
     preferVendor,
   );
-  return demoteCoolingDown(ordered, now);
+  const gemini = buildGeminiProviders(geminiConfig(env), env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL, "small", 0);
+  return demoteCoolingDown([...ordered, ...gemini], now);
 }
 
 // ---- Whisper nhận dạng giọng nói (xoay vòng 2 model Groq; Cloudflare Whisper đã bỏ 2026-12-22) ----
