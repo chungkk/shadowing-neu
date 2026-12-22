@@ -54,3 +54,4 @@ data/
 # Trợ lý HalloVN (tools/tro-ly): thư viện riêng, trang chính thức tải về (của bên thứ ba, tải lại bằng `npm run fetch`)
 /tools/tro-ly/node_modules/
 /content/tro-ly/official/
+__pycache__/
