@@ -27,7 +27,7 @@ jobs, todo, ready = {}, queue.Queue(MAX_QUEUE), threading.Event()
 
 
 def worker():
-    torch.set_num_threads(int(os.environ.get("ALIGN_THREADS", "2")))
+    torch.set_num_threads(int(os.environ.get("ALIGN_THREADS", "1")))
     aligner = Aligner(path=os.environ.get("ALIGN_MODEL_PATH") or "/model")
     ready.set()
     while True:

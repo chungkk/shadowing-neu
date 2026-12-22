@@ -18,7 +18,7 @@ export const MIN_GOOD = 0.45;
 /** Audio itag 139 (HE-AAC) giải mã trễ hơn bản người học nghe trên YouTube (opus / AAC) */
 const HE_AAC_DELAY = 0.096;
 const POLL_MS = 5_000;
-const JOB_TIMEOUT_MS = 60 * 60_000;
+const JOB_TIMEOUT_MS = 3 * 60 * 60_000; // VPS (1 nhân ARM) cần ~35–40 phút cho 1 giờ audio
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
