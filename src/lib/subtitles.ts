@@ -281,31 +281,24 @@ const MIN_SEC = 1.5; // ngắn hơn → ghép với câu bên cạnh
 const MIN_WORDS = 3;
 const LONG_SEC = 12; // dài thế này mà không có dấu phẩy → tách ở chỗ ngừng hơi dài nhất
 const SILENCE = 2; // im lặng lâu hơn → luôn ngắt câu
-const END_PAD = 0.15; // đệm sau thời điểm hết từ (Whisper hay báo hơi sớm → khỏi cụt âm cuối)
+const END_PAD = 0.25; // đệm sau thời điểm hết từ (Whisper hay báo hơi sớm → khỏi cụt âm cuối)
 const END_GAP = 0.06; // đệm đó không được chạm tới từ kế tiếp (trình phát dừng trễ vài chục ms)
-// Mốc từ của Whisper trễ hơn lúc có tiếng thật: đo trên audio (scripts/eval-timing.mts), phụ đề tự động YouTube khớp lúc có
-// tiếng ±0,04 s còn Whisper trễ ~0,15 s (cả v3 lẫn turbo, đều suốt bài). Bù lúc dựng câu → áp luôn cho bài cũ, không phải chạy lại.
-// Từ đầu câu sau khoảng lặng đã được canh theo audio (snapToSilences) thì sớm thêm 0,2 s — chỉ là phần im lặng.
-const WHISPER_START_LAG = 0.2;
-const WHISPER_END_LAG = 0.05;
+// Phụ đề không có mốc hết từ (YouTube): câu trước kết thúc đúng lúc câu sau bắt đầu → playFrom không phát sớm được, nghe mất âm
+// đầu. Dời cả dòng sớm 0,05 s. Đo bằng forced alignment (mốc độc lập) trên 26 bài, 2026-12-22. Whisper KHÔNG dời: mốc đầu từ của
+// nó đã đúng (±0,04 s trên podcast); từng dời 0,2 s theo mốc phụ đề YouTube thì podcast phát quá sớm và cụt từ cuối.
+const ASR_LAG = 0.05;
 
 export type Tok = { t: number; end: number; w: string };
 
 /** Trải mọi dòng phụ đề thành từng từ có thời gian (không có thời gian từng từ → chia theo số ký tự) */
 export function tokenize(segs: Segment[]): Tok[] {
   const toks: Tok[] = [];
-  for (const seg of segs) {
+  for (const [si, seg] of segs.entries()) {
     let s = seg;
-    // Segment của Whisper (từ có mốc hết từ; phụ đề YouTube không có) → bù độ trễ của Whisper
-    if (s.words?.some((w) => w[2] !== undefined)) {
-      s = {
-        ...s,
-        end: s.end - WHISPER_END_LAG,
-        words: s.words.map(([t, w, e]): Word => {
-          const t2 = Math.max(0, t - WHISPER_START_LAG);
-          return e === undefined ? [t2, w] : [t2, w, Math.max(t2, e - WHISPER_END_LAG)];
-        }),
-      };
+    const timed = s.words?.some((w) => w[2] !== undefined); // Whisper: từ có mốc hết từ; phụ đề YouTube thì không
+    if (!timed) {
+      const early = (t: number) => Math.max(0, t - ASR_LAG);
+      s = { ...s, start: early(s.start), end: early(s.end), ...(s.words ? { words: s.words.map(([t, w]): Word => [early(t), w]) } : {}) };
     }
     let words = s.words;
     if (!words) {
@@ -319,7 +312,12 @@ export function tokenize(segs: Segment[]): Tok[] {
       });
     }
     words.forEach(([t, w, e], i) => {
-      const next = i < words.length - 1 ? words[i + 1][0] : s.end;
+      let next = i < words.length - 1 ? words[i + 1][0] : s.end;
+      // Từ cuối dòng: s.end chính là lúc hết từ này → END_PAD mất tác dụng, cụt âm cuối. Giới hạn thật là lúc dòng SAU bắt đầu
+      if (timed && e !== undefined && i === words.length - 1) {
+        const after = segs[si + 1];
+        next = after ? Math.max(t, after.words?.[0]?.[0] ?? after.start) : Infinity;
+      }
       // Có thời điểm hết từ → câu dừng đúng lúc dứt lời, không kéo theo khoảng lặng phía sau
       // …nhưng không dính sát từ kế tiếp (chừa END_GAP) để dừng kịp trước khi câu sau bắt đầu
       toks.push({ t, end: e === undefined ? next : Math.max(t, Math.min(e + END_PAD, Math.max(next - END_GAP, Math.min(e, next)))), w });

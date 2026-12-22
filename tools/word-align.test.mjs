@@ -129,12 +129,20 @@ test("planChunksAtSilences: không có khoảng lặng → chia đều, ngắn �
   assert.ok(plan.every((c) => c.length <= 1500));
 });
 
-test("tokenize bù độ trễ Whisper (chỉ segment có mốc hết từ), playFrom phát sớm nhưng không lấn câu trước", async () => {
+test("tokenize: Whisper giữ mốc đầu từ, đệm cuối câu; YouTube dời sớm; playFrom phát sớm nhưng không lấn câu trước", async () => {
   const { tokenize, playFrom } = await import(new URL("../src/lib/subtitles.ts", import.meta.url).href);
-  const [a] = tokenize([{ start: 1, end: 2, text: "Hallo", words: [[1, "Hallo", 1.5]] }]);
-  assert.equal(a.t, 0.8);
-  const [b] = tokenize([{ start: 1, end: 2, text: "Hallo", words: [[1, "Hallo"]] }]); // phụ đề YouTube: giữ nguyên
-  assert.equal(b.t, 1);
+  const wh = (start, w, end) => ({ start, end, text: w, words: [[start, w, end]] });
+  // Từ cuối dòng vẫn được đệm 0,25 s (trước đây bị chặn ở s.end → cụt âm cuối), dòng cuối bài cũng vậy
+  const [a, b] = tokenize([wh(1, "Hallo", 1.5), wh(3, "Welt", 3.5)]);
+  assert.deepEqual([a.t, a.end, b.t, b.end], [1, 1.75, 3, 3.75]);
+  // …nhưng không chạm từ đầu dòng sau
+  assert.ok(Math.abs(tokenize([wh(1, "Hallo", 1.5), wh(1.6, "Welt", 2)])[0].end - 1.54) < 1e-9);
+  // Từ cuối thiếu mốc hết từ → lấy cuối dòng, không thành vô hạn
+  assert.equal(tokenize([{ start: 1, end: 2, text: "Hallo Welt", words: [[1, "Hallo", 1.4], [1.5, "Welt"]] }])[1].end, 2);
+  // Phụ đề YouTube (không có mốc hết từ): cả dòng sớm 0,05 s, không âm
+  const [y] = tokenize([{ start: 1, end: 2, text: "Hallo", words: [[1, "Hallo"]] }]);
+  assert.deepEqual([y.t, y.end], [0.95, 1.95]);
+  assert.equal(tokenize([{ start: 0, end: 1, text: "Hallo", words: [[0, "Hallo"]] }])[0].t, 0);
   assert.equal(playFrom([{ start: 0, end: 1 }, { start: 1.05, end: 2 }], 1), 1);
   assert.equal(playFrom([{ start: 0, end: 1 }, { start: 3, end: 4 }], 1), 2.9);
 });

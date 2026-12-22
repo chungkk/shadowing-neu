@@ -1,4 +1,7 @@
 /**
+ * ⚠ KHÔNG dùng để chỉnh mức bù thời gian: mốc chuẩn ở đây là phụ đề tự động YouTube, lệch khác nhau theo từng video, và audio
+ * itag 139 trễ hơn bản trình duyệt phát ~0,1 s → từng dẫn tới bù sai 0,2 s cho podcast. Mốc độc lập: forced alignment (wav2vec2).
+ *
  * Đo độ khớp giữa câu luyện và audio — KHÔNG gọi API nào (chạy lại thoải mái sau mỗi lần sửa).
  *
  * Dữ liệu: data/eval/timing-fixture.json = [{ videoId, whisper: Segment[], youtube: Segment[] }]
