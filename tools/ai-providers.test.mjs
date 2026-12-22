@@ -14,6 +14,7 @@ import {
   hasAnyWhisperProvider,
   isProviderCoolingDown,
   markProviderFailure,
+  openaiAttachmentProviders,
   nextChatJsonProviders,
   nextDubProviders,
   nextPunctuateProviders,
@@ -29,6 +30,7 @@ const FULL_ENV = {
   CLOUDFLARE_AI_TOKEN: "cf_tok_123",
   GEMINI_API_KEY: "AIza_test", // dự phòng cho nội dung bài học, đứng trước OpenAI; không dùng cho chatJson
   OPENAI_API_KEY: "sk_test",
+  OPENAI_TEXT_FALLBACK: "1", // mặc định tắt OpenAI cho chữ; bật ở đây để kiểm tra thứ tự đầy đủ
 };
 
 test("hasAnyTranslateProvider and hasAnyPunctuateProvider do not advance round-robin counters", () => {
@@ -222,6 +224,16 @@ test("describeActiveTranslateProviders summarizes active setup and key counts wi
 
   assert.equal(describeActiveTranslateProviders({ GROQ_API_KEYS: "gsk_1,gsk_2,gsk_3" }), "Đang bật: Groq (3 key)");
   assert.equal(describeActiveTranslateProviders({}), "Groq · Cloudflare Workers AI · Gemini · OpenAI");
+});
+
+test("OpenAI is off for text by default but still serves attachments (letter OCR)", () => {
+  resetProviderStateForTests();
+  const env = { GROQ_API_KEYS: "gsk_a", OPENAI_API_KEY: "sk_test" };
+  for (const list of [nextTranslateProviders(env), nextChatJsonProviders(undefined, env), nextChatJsonProviders("large", env), nextDubProviders(env)])
+    assert.equal(list.some((p) => p.vendor === "openai"), false);
+  assert.equal(hasAnyTranslateProvider({ OPENAI_API_KEY: "sk_test" }), false);
+  assert.deepEqual(openaiAttachmentProviders(env).map((p) => p.name), ["openai"]);
+  assert.deepEqual(openaiAttachmentProviders({ GROQ_API_KEYS: "gsk_a" }), []);
 });
 
 test("Gemini: lesson content only (translate, dub, punctuate), never chatJson; reasoning off; depleted key benched", () => {

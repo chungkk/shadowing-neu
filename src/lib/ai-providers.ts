@@ -173,6 +173,16 @@ function openaiConfig(env: EnvLike): { url: string; keys: string[] } | null {
   return { url: OPENAI_CHAT_URL, keys };
 }
 
+/**
+ * OpenAI cho việc chữ (dịch, thuyết minh, từ điển…) — trả phí nên mặc định TẮT (đã có Groq, Cloudflare, Gemini);
+ * OPENAI_API_KEY vẫn dùng cho giọng đọc (tts.ts) và đọc thư từ ảnh / PDF (openaiAttachmentProviders).
+ * Bật lại bằng OPENAI_TEXT_FALLBACK=1.
+ */
+function openaiTextConfig(env: EnvLike): { url: string; keys: string[] } | null {
+  const on = env.OPENAI_TEXT_FALLBACK === "1" || env.OPENAI_TEXT_FALLBACK === "true";
+  return on ? openaiConfig(env) : null;
+}
+
 // ---- Trạng thái cooldown dùng chung giữa translate.ts và punctuate.ts ----
 
 // Trên globalThis: Next nạp module thành nhiều bản (mỗi route / API một bản) — cooldown phải dùng chung, không thì
@@ -410,7 +420,7 @@ function buildOpenAIProviders(
 
 /** Kiểm tra thuần túy (KHÔNG tăng bộ đếm round-robin) xem server đã cấu hình ít nhất 1 AI dịch chưa. */
 export function hasAnyTranslateProvider(env: EnvLike = process.env): boolean {
-  return Boolean(groqTranslateConfig(env) || cloudflareConfig(env) || geminiConfig(env) || openaiConfig(env));
+  return Boolean(groqTranslateConfig(env) || cloudflareConfig(env) || geminiConfig(env) || openaiTextConfig(env));
 }
 
 /** Chuỗi mô tả trạng thái dịch vụ AI cho `/admin/system` (tuyệt đối không lộ API key hay account ID). */
@@ -418,7 +428,7 @@ export function describeActiveTranslateProviders(env: EnvLike = process.env): st
   const groq = groqTranslateConfig(env);
   const cf = cloudflareConfig(env);
   const gemini = geminiConfig(env);
-  const openai = openaiConfig(env);
+  const openai = openaiTextConfig(env);
   const backups = [gemini && "Gemini", openai && "OpenAI"].filter(Boolean).join(" → ");
 
   const groqLabel = groq ? (groq.keys.length > 1 ? `Groq (${groq.keys.length} key)` : "Groq") : "";
@@ -456,7 +466,7 @@ export function nextTranslateProviders(env: EnvLike = process.env, now = Date.no
   const preferVendor = env.TRANSLATE_PREFER?.toLowerCase();
   const groq = groqTranslateConfig(env);
   const cf = cloudflareConfig(env);
-  const openai = openaiConfig(env);
+  const openai = openaiTextConfig(env);
 
   const groqSmallModel = env.TRANSLATE_MODEL ?? DEFAULT_GROQ_SMALL_MODEL;
   const groqLargeModel = env.TRANSLATE_RETRY_MODEL ?? DEFAULT_GROQ_LARGE_MODEL;
@@ -520,7 +530,7 @@ export function nextChatJsonProviders(
   // Bỏ nguồn không dùng trước khi luân phiên để các nguồn / key còn lại chia đều
   const only = prefer === "groq";
   const cf = only ? null : cloudflareConfig(env);
-  const openai = only ? null : openaiConfig(env);
+  const openai = only ? null : openaiTextConfig(env);
 
   const groqSmallModel = env.TRANSLATE_MODEL ?? DEFAULT_GROQ_SMALL_MODEL;
   const groqLargeModel = env.TRANSLATE_RETRY_MODEL ?? DEFAULT_GROQ_LARGE_MODEL;
@@ -579,7 +589,7 @@ export function nextDubProviders(env: EnvLike = process.env, now = Date.now()): 
   const dubPrefer = (env.DUB_TRANSLATE_PREFER ?? env.TRANSLATE_PREFER)?.toLowerCase();
   const groq = groqTranslateConfig(env);
   const cf = cloudflareConfig(env);
-  const openai = openaiConfig(env);
+  const openai = openaiTextConfig(env);
 
   const groqDubModel = env.DUB_TRANSLATE_MODEL ?? env.TRANSLATE_RETRY_MODEL ?? DEFAULT_GROQ_LARGE_MODEL;
   const cfDubModel = env.CLOUDFLARE_DUB_MODEL ?? env.CLOUDFLARE_RETRY_MODEL ?? DEFAULT_CLOUDFLARE_LARGE_MODEL;
@@ -624,6 +634,15 @@ export function nextDubProviders(env: EnvLike = process.env, now = Date.now()): 
       : [...freePrimary, ...freeFallback, ...geminiList, ...openaiList];
 
   return demoteCoolingDown(ordered, now);
+}
+
+/** Chỉ OpenAI đọc được ảnh / PDF đính kèm (trợ lý đọc thư) — luôn bật khi có OPENAI_API_KEY, kể cả khi tắt OpenAI cho chữ. */
+export function openaiAttachmentProviders(env: EnvLike = process.env, now = Date.now()): LlmProvider[] {
+  const model = env.OPENAI_TRANSLATE_MODEL ?? DEFAULT_OPENAI_MODEL;
+  return demoteCoolingDown(
+    buildOpenAIProviders(openaiConfig(env), model, /^(gpt-5|o\d)/.test(model) ? { reasoning_effort: "low" } : undefined),
+    now,
+  );
 }
 
 /** Kiểm tra thuần túy (KHÔNG tăng bộ đếm round-robin) xem có bật thêm dấu câu tự động không. */

@@ -6,6 +6,7 @@ import {
   nextChatJsonProviders,
   nextDubProviders,
   nextTranslateProviders,
+  openaiAttachmentProviders,
   type LlmProvider,
 } from "./ai-providers";
 import { getTranslations, saveTranslations } from "./db";
@@ -15,7 +16,7 @@ import { getTranslations, saveTranslations } from "./db";
  *   1. Kho bản dịch trong SQLite (mỗi câu chỉ dịch 1 lần, dùng chung mọi bài / người học)
  *   2. Tầng mô hình nhỏ luân phiên 50/50 giữa Groq và Cloudflare Workers AI (Gemma 4), lỗi/429 tự chuyển sang bên kia
  *   3. Câu nào tầng nhỏ chưa dịch (trả lại nguyên tiếng Đức) → tầng lớn luân phiên 50/50 (Groq 120b ↔ Cloudflare Sea-Lion)
- *   4. ChatGPT (OpenAI) làm dự phòng cuối (nếu cấu hình OPENAI_API_KEY)
+ *   4. ChatGPT (OpenAI) làm dự phòng cuối — chỉ khi OPENAI_TEXT_FALLBACK=1 (mặc định tắt; Gemini đứng trước)
  * Tất cả đều lỗi → ném lỗi; giao diện vẫn còn link Google Translate.
  *
  * Biến môi trường (tuỳ chọn):
@@ -28,7 +29,7 @@ import { getTranslations, saveTranslations } from "./db";
  * - TRANSLATE_PREFER                           "round-robin" (mặc định chia đều) | "groq" | "cloudflare"
  * - DUB_TRANSLATE_PREFER                       đặt "openai" | "groq" | "cloudflare" nếu muốn cố định ưu tiên thuyết minh
  * - TRANSLATE_API_URL/KEY                      endpoint chat completions Groq chính (mặc định suy ra từ TRANSCRIBE_API_URL/KEY)
- * - OPENAI_API_KEY                             bật ChatGPT dự phòng cuối
+ * - OPENAI_API_KEY                             đọc thư từ ảnh / PDF (+ dự phòng cuối nếu OPENAI_TEXT_FALLBACK=1)
  * - OPENAI_TRANSLATE_MODEL                     mô hình ChatGPT (mặc định "gpt-5.4-mini")
  */
 
@@ -1137,8 +1138,9 @@ export async function chatJson<T>(
   } = {},
 ): Promise<T & { provider: string }> {
   const files = opts.attachments ?? [];
-  let list = opts.providersList ?? nextChatJsonProviders(opts.prefer);
-  if (files.length) list = list.filter((p) => p.vendor === "openai");
+  const list = files.length
+    ? (opts.providersList ?? openaiAttachmentProviders()).filter((p) => p.vendor === "openai")
+    : (opts.providersList ?? nextChatJsonProviders(opts.prefer));
   if (!list.length) throw new Error("Server chưa cấu hình AI để dịch.");
   for (const p of list) {
     if (opts.signal?.aborted) break;
