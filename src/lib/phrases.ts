@@ -71,7 +71,7 @@ export async function findPhrases(sentences: string[], lang: WordLang): Promise<
 
   for (let i = 0; i < missing.length; i += BATCH) {
     const chunk = missing.slice(i, i + BATCH);
-    const { r, provider } = await chatJson(prompt(lang), { s: chunk }, isRaw, { prefer: "large" });
+    const { r, provider } = await chatJson(prompt(lang), { s: chunk }, isRaw, { prefer: "large", geminiFallback: true });
     const rows = chunk.map((text, k) => {
       const items = r.filter((x) => (x as { i?: unknown })?.i === k);
       const phrases = clean(text, items);

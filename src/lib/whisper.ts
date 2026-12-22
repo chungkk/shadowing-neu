@@ -84,7 +84,7 @@ export async function transcribeAudio(
   const cleanPrompt = prompt?.replace(/\s+/g, " ").trim().slice(0, 200) || undefined;
   let lastErr: Error = new Error("Không nhận dạng được giọng nói lúc này.");
 
-  // Mọi nhà cung cấp đều báo hết hạn mức tạm thời (vd. Groq: 2 giờ audio / giờ / model, "try again in 1m51s")
+  // Mọi nhà cung cấp đều báo hết hạn mức tạm thời (vd. Groq: 30 phút audio / giờ / model / key, "try again in 1m51s")
   // → chờ đúng khoảng đó rồi thử lại thay vì báo lỗi; chờ quá lâu (hết hạn mức ngày) thì báo lỗi như cũ
   for (let round = 0; ; round++) {
     const providers = round ? nextWhisperProviders() : list;
@@ -117,7 +117,7 @@ export async function transcribeAudio(
     if (!onlyRateLimits || round >= RATE_LIMIT_ROUNDS || shortestWait > RATE_LIMIT_MAX_WAIT_MS) {
       if (onlyRateLimits && shortestWait !== Infinity) {
         const min = Math.ceil(shortestWait / 60_000);
-        throw new Error(`Whisper đang hết hạn mức miễn phí (Groq: 2 giờ audio mỗi giờ) — thử lại sau khoảng ${min} phút. Chi tiết: ${lastErr.message}`);
+        throw new Error(`Whisper đang hết hạn mức miễn phí (Groq: 30 phút audio mỗi giờ cho mỗi model và mỗi key) — thử lại sau khoảng ${min} phút. Chi tiết: ${lastErr.message}`);
       }
       throw lastErr;
     }

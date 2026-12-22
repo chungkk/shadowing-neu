@@ -1,17 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  DEFAULT_CLOUDFLARE_LARGE_MODEL,
   DEFAULT_GEMINI_MODEL,
-  DEFAULT_CLOUDFLARE_SMALL_MODEL,
   DEFAULT_GROQ_LARGE_MODEL,
   DEFAULT_GROQ_SMALL_MODEL,
-  cloudflareChatUrl,
   describeActiveTranslateProviders,
   describeActiveWhisperProviders,
+  geminiFallbackProviders,
   hasAnyPunctuateProvider,
   hasAnyTranslateProvider,
   hasAnyWhisperProvider,
+  isDailyQuota,
   isProviderCoolingDown,
   markProviderFailure,
   openaiAttachmentProviders,
@@ -24,67 +23,44 @@ import {
 } from "../src/lib/ai-providers.ts";
 
 const FULL_ENV = {
-  TRANSCRIBE_API_KEY: "gsk_test",
+  GROQ_API_KEYS: "gsk_a,gsk_b",
   TRANSCRIBE_API_URL: "https://api.groq.com/openai/v1/audio/transcriptions",
-  CLOUDFLARE_ACCOUNT_ID: "acc_123",
+  CLOUDFLARE_ACCOUNT_ID: "acc_123", // Cloudflare đã bỏ: biến còn sót không được dùng
   CLOUDFLARE_AI_TOKEN: "cf_tok_123",
-  GEMINI_API_KEY: "AIza_test", // dự phòng cho nội dung bài học, đứng trước OpenAI; không dùng cho chatJson
+  GEMINI_API_KEY: "AIza_test",
   OPENAI_API_KEY: "sk_test",
   OPENAI_TEXT_FALLBACK: "1", // mặc định tắt OpenAI cho chữ; bật ở đây để kiểm tra thứ tự đầy đủ
 };
+const G_SMALL = `groq:${DEFAULT_GROQ_SMALL_MODEL}`;
+const G_LARGE = `groq:${DEFAULT_GROQ_LARGE_MODEL}`;
+const GEMINI = `gemini:${DEFAULT_GEMINI_MODEL}`;
 
-test("hasAnyTranslateProvider and hasAnyPunctuateProvider do not advance round-robin counters", () => {
+test("Cloudflare is gone everywhere, leftover CLOUDFLARE_* env is ignored", () => {
+  resetProviderStateForTests();
+  const cfOnly = { CLOUDFLARE_ACCOUNT_ID: "acc", CLOUDFLARE_AI_TOKEN: "tok", CLOUDFLARE_AI_ACCOUNTS: "a:b" };
+  assert.equal(hasAnyTranslateProvider(cfOnly), false);
+  assert.equal(hasAnyPunctuateProvider(cfOnly), false);
+  for (const list of [nextTranslateProviders(FULL_ENV), nextChatJsonProviders("large", FULL_ENV), nextDubProviders(FULL_ENV), nextPunctuateProviders(FULL_ENV)])
+    assert.equal(list.some((p) => p.vendor === "cloudflare" || p.url.includes("cloudflare")), false);
+});
+
+test("hasAny* checks do not advance round-robin counters; Groq keys rotate evenly", () => {
   resetProviderStateForTests();
   for (let i = 0; i < 5; i++) {
     assert.equal(hasAnyTranslateProvider(FULL_ENV), true);
     assert.equal(hasAnyPunctuateProvider(FULL_ENV), true);
   }
-  const first = nextTranslateProviders(FULL_ENV);
-  const second = nextTranslateProviders(FULL_ENV);
-  const third = nextTranslateProviders(FULL_ENV);
-  const fourth = nextTranslateProviders(FULL_ENV);
-
-  assert.equal(first[0].vendor, "groq");
-  assert.equal(second[0].vendor, "cloudflare");
-  assert.equal(third[0].vendor, "groq");
-  assert.equal(fourth[0].vendor, "cloudflare");
+  assert.deepEqual([0, 1, 2, 3].map(() => nextTranslateProviders(FULL_ENV)[0].key), ["gsk_a", "gsk_b", "gsk_a", "gsk_b"]);
 });
 
-test("nextTranslateProviders alternates 50/50 per tier and keeps OpenAI last", () => {
+test("nextTranslateProviders: Groq 20b → Groq 120b → Gemini → OpenAI", () => {
   resetProviderStateForTests();
-  const c1 = nextTranslateProviders(FULL_ENV);
-  const c2 = nextTranslateProviders(FULL_ENV);
-
-  assert.deepEqual(
-    c1.map((p) => p.name),
-    [
-      `groq:${DEFAULT_GROQ_SMALL_MODEL}`,
-      `cloudflare:${DEFAULT_CLOUDFLARE_SMALL_MODEL}`,
-      `groq:${DEFAULT_GROQ_LARGE_MODEL}`,
-      `cloudflare:${DEFAULT_CLOUDFLARE_LARGE_MODEL}`,
-      `gemini:${DEFAULT_GEMINI_MODEL}`,
-      "openai",
-    ],
-  );
-  assert.deepEqual(
-    c2.map((p) => p.name),
-    [
-      `cloudflare:${DEFAULT_CLOUDFLARE_SMALL_MODEL}`,
-      `groq:${DEFAULT_GROQ_SMALL_MODEL}`,
-      `cloudflare:${DEFAULT_CLOUDFLARE_LARGE_MODEL}`,
-      `groq:${DEFAULT_GROQ_LARGE_MODEL}`,
-      `gemini:${DEFAULT_GEMINI_MODEL}`,
-      "openai",
-    ],
-  );
-  // Cloudflare: URL theo tài khoản, không gửi reasoning_effort
-  assert.equal(c2[0].url, cloudflareChatUrl("acc_123"));
-  assert.equal("reasoning_effort" in (c2[0].extra ?? {}), false);
+  assert.deepEqual(nextTranslateProviders(FULL_ENV).map((p) => p.name), [G_SMALL, G_SMALL, G_LARGE, G_LARGE, GEMINI, "openai"]);
 });
 
-test("nextChatJsonProviders prefer=groq uses only Groq and rotates keys evenly", () => {
+test("nextChatJsonProviders: Groq only (+ OpenAI if enabled), never Gemini by itself", () => {
   resetProviderStateForTests();
-  const env = { GROQ_API_KEYS: "gsk_a,gsk_b,gsk_c", GEMINI_API_KEY: "AIza_test", OPENAI_API_KEY: "sk-test" };
+  const env = { GROQ_API_KEYS: "gsk_a,gsk_b,gsk_c", GEMINI_API_KEY: "AIza_test", OPENAI_API_KEY: "sk-test", OPENAI_TEXT_FALLBACK: "1" };
   const first = [];
   for (let i = 0; i < 6; i++) {
     const list = nextChatJsonProviders("groq", env);
@@ -93,63 +69,23 @@ test("nextChatJsonProviders prefer=groq uses only Groq and rotates keys evenly",
     first.push(list[0].key);
   }
   assert.deepEqual(first, ["gsk_a", "gsk_b", "gsk_c", "gsk_a", "gsk_b", "gsk_c"]);
+
+  resetProviderStateForTests();
+  assert.deepEqual(nextChatJsonProviders("large", FULL_ENV).map((p) => p.name), [G_LARGE, G_LARGE, "openai", G_SMALL, G_SMALL]);
+  assert.deepEqual(nextChatJsonProviders(undefined, FULL_ENV).map((p) => p.name), [G_SMALL, G_SMALL, G_LARGE, G_LARGE, "openai"]);
+  // Gemini chỉ thêm khi chatJson được gọi với geminiFallback (tra từ)
+  assert.deepEqual(geminiFallbackProviders(FULL_ENV).map((p) => p.name), [GEMINI]);
+  assert.deepEqual(geminiFallbackProviders({ GROQ_API_KEYS: "gsk_a" }), []);
 });
 
-test("nextChatJsonProviders prefer=large alternates 50/50 Groq/Cloudflare", () => {
+test("nextDubProviders and nextPunctuateProviders: Groq → Gemini (→ OpenAI), overrides honored", () => {
   resetProviderStateForTests();
-  const l1 = nextChatJsonProviders("large", FULL_ENV);
-  const l2 = nextChatJsonProviders("large", FULL_ENV);
-  assert.equal(l1[0].name, `groq:${DEFAULT_GROQ_LARGE_MODEL}`);
-  assert.equal(l1[1].name, `cloudflare:${DEFAULT_CLOUDFLARE_LARGE_MODEL}`);
-  assert.equal(l1[2].name, "openai");
-  assert.equal(l2[0].name, `cloudflare:${DEFAULT_CLOUDFLARE_LARGE_MODEL}`);
-  assert.equal(l2[1].name, `groq:${DEFAULT_GROQ_LARGE_MODEL}`);
-  assert.equal(l2[2].name, "openai");
-});
-
-test("nextDubProviders and nextPunctuateProviders alternate 50/50 and honor overrides", () => {
-  resetProviderStateForTests();
-  const d1 = nextDubProviders(FULL_ENV);
-  const d2 = nextDubProviders(FULL_ENV);
-  assert.deepEqual(
-    d1.map((p) => p.name),
-    [
-      `groq:${DEFAULT_GROQ_LARGE_MODEL}`,
-      `cloudflare:${DEFAULT_CLOUDFLARE_LARGE_MODEL}`,
-      `cloudflare:${DEFAULT_CLOUDFLARE_SMALL_MODEL}`,
-      `gemini:${DEFAULT_GEMINI_MODEL}`,
-      "openai",
-    ],
-  );
-  assert.deepEqual(
-    d2.map((p) => p.name),
-    [
-      `cloudflare:${DEFAULT_CLOUDFLARE_LARGE_MODEL}`,
-      `groq:${DEFAULT_GROQ_LARGE_MODEL}`,
-      `cloudflare:${DEFAULT_CLOUDFLARE_SMALL_MODEL}`,
-      `gemini:${DEFAULT_GEMINI_MODEL}`,
-      "openai",
-    ],
-  );
-
-  const dubPreferOpenAI = nextDubProviders({ ...FULL_ENV, DUB_TRANSLATE_PREFER: "openai" });
-  assert.equal(dubPreferOpenAI[0].name, "openai");
-
-  const dubPreferCf = nextDubProviders({ ...FULL_ENV, DUB_TRANSLATE_PREFER: "cloudflare" });
-  assert.equal(dubPreferCf[0].vendor, "cloudflare");
+  assert.deepEqual(nextDubProviders(FULL_ENV).map((p) => p.name), [G_LARGE, G_LARGE, GEMINI, "openai"]);
+  assert.equal(nextDubProviders({ ...FULL_ENV, DUB_TRANSLATE_PREFER: "openai" })[0].name, "openai");
+  assert.equal(nextDubProviders(FULL_ENV)[0].extra.temperature, 0.45);
 
   resetProviderStateForTests();
-  const p1 = nextPunctuateProviders(FULL_ENV);
-  const p2 = nextPunctuateProviders(FULL_ENV);
-  assert.deepEqual(
-    p1.map((p) => p.name),
-    [`groq:${DEFAULT_GROQ_SMALL_MODEL}`, `cloudflare:${DEFAULT_CLOUDFLARE_SMALL_MODEL}`, `gemini:${DEFAULT_GEMINI_MODEL}`],
-  );
-  assert.deepEqual(
-    p2.map((p) => p.name),
-    [`cloudflare:${DEFAULT_CLOUDFLARE_SMALL_MODEL}`, `groq:${DEFAULT_GROQ_SMALL_MODEL}`, `gemini:${DEFAULT_GEMINI_MODEL}`],
-  );
-
+  assert.deepEqual(nextPunctuateProviders(FULL_ENV).map((p) => p.name), [G_SMALL, G_SMALL, GEMINI]);
   assert.equal(hasAnyPunctuateProvider({ ...FULL_ENV, PUNCTUATE_MODEL: "off" }), false);
   assert.deepEqual(nextPunctuateProviders({ ...FULL_ENV, PUNCTUATE_MODEL: "off" }), []);
 });
@@ -174,56 +110,46 @@ test("comma-separated GROQ_API_KEYS rotates keys and preserves fallback keys", (
   );
 });
 
-test("429 and 401/403 cooldown demotes failing provider while keeping it as last-resort fallback", () => {
+test("429 and 401/403/503 cooldowns demote failing providers while keeping them as last resort", () => {
   resetProviderStateForTests();
   const now = 1_000_000;
-  const env = { TRANSCRIBE_API_KEY: "gsk_test", CLOUDFLARE_ACCOUNT_ID: "acc", CLOUDFLARE_AI_TOKEN: "tok" };
+  const env = { GROQ_API_KEYS: "gsk_test", GEMINI_API_KEY: "AIza_test" };
   const initial = nextTranslateProviders(env, now);
-  assert.equal(initial[0].name, `groq:${DEFAULT_GROQ_SMALL_MODEL}`);
+  assert.equal(initial[0].name, G_SMALL);
 
-  // Mark groq small as 429 for 30s
   markProviderFailure(initial[0], 429, "30", now);
   assert.equal(isProviderCoolingDown(initial[0], now + 5_000), true);
   assert.equal(isProviderCoolingDown(initial[0], now + 31_000), false);
-
-  // Even when round-robin would normally pick groq first, groq:20b is demoted behind healthy providers
-  resetProviderStateForTests();
-  markProviderFailure(initial[0], 429, "30", now);
   const after429 = nextTranslateProviders(env, now + 1_000);
-  assert.equal(after429[0].name, `cloudflare:${DEFAULT_CLOUDFLARE_SMALL_MODEL}`);
-  assert.equal(after429[after429.length - 1].name, `groq:${DEFAULT_GROQ_SMALL_MODEL}`);
+  assert.equal(after429[0].name, G_LARGE);
+  assert.equal(after429.at(-1).name, G_SMALL);
 
-  // 401 key failure demotes ALL models on that vendor+key
-  markProviderFailure({ vendor: "groq", key: "gsk_test", model: DEFAULT_GROQ_SMALL_MODEL }, 401, null, now);
-  assert.equal(
-    isProviderCoolingDown({ vendor: "groq", key: "gsk_test", model: DEFAULT_GROQ_LARGE_MODEL }, now + 1_000),
-    true,
-  );
+  // 401 key failure demotes ALL models on that vendor+key → Gemini lên đầu
+  markProviderFailure(initial[0], 401, null, now);
+  assert.equal(isProviderCoolingDown({ ...initial[0], model: DEFAULT_GROQ_LARGE_MODEL }, now + 1_000), true);
+  assert.equal(nextTranslateProviders(env, now + 1_000)[0].name, GEMINI);
 
-  // 503 overload demotes that model across ALL keys of the same vendor, while keeping the small model healthy
+  // 503 overload demotes that model across ALL keys of the same vendor, small model stays healthy
   resetProviderStateForTests();
-  const multiEnv = { GROQ_API_KEYS: "gsk_1,gsk_2", CLOUDFLARE_ACCOUNT_ID: "acc", CLOUDFLARE_AI_TOKEN: "tok" };
+  const multiEnv = { GROQ_API_KEYS: "gsk_1,gsk_2", GEMINI_API_KEY: "AIza_test" };
   markProviderFailure({ vendor: "groq", key: "gsk_1", model: DEFAULT_GROQ_LARGE_MODEL }, 503, null, now);
   assert.equal(isProviderCoolingDown({ vendor: "groq", key: "gsk_2", model: DEFAULT_GROQ_LARGE_MODEL }, now + 10_000), true);
   assert.equal(isProviderCoolingDown({ vendor: "groq", key: "gsk_2", model: DEFAULT_GROQ_SMALL_MODEL }, now + 10_000), false);
   const dubAfter503 = nextDubProviders(multiEnv, now + 10_000);
-  assert.equal(dubAfter503[0].name, `cloudflare:${DEFAULT_CLOUDFLARE_LARGE_MODEL}`);
-  assert.equal(dubAfter503[dubAfter503.length - 1].name, `groq:${DEFAULT_GROQ_LARGE_MODEL}`);
+  assert.equal(dubAfter503[0].name, GEMINI);
+
+  // Hết hạn mức NGÀY: không chờ lại, chuyển ngay
+  assert.equal(isDailyQuota("Rate limit reached ... on requests per day (RPD): Limit 100"), true);
+  assert.equal(isDailyQuota('"quotaId": "GenerateRequestsPerDayPerProjectPerModel-FreeTier"'), true);
+  assert.equal(isDailyQuota("on tokens per minute (TPM): Limit 8000"), false);
 });
 
-test("describeActiveTranslateProviders summarizes active setup and key counts without exposing keys", () => {
-  const descBoth = describeActiveTranslateProviders(FULL_ENV);
-  assert.match(descBoth, /Groq \+ Cloudflare Workers AI \(luân phiên 50\/50\)/);
-  assert.match(descBoth, /OpenAI/);
-  assert.equal(descBoth.includes("gsk_test"), false);
-  assert.equal(descBoth.includes("AIza_test"), false);
-  assert.equal(descBoth.includes("sk_test"), false);
-
-  assert.equal(descBoth.includes("acc_123"), false);
-  assert.equal(descBoth.includes("cf_tok_123"), false);
-
+test("describeActiveTranslateProviders summarizes setup without exposing keys", () => {
+  const desc = describeActiveTranslateProviders(FULL_ENV);
+  assert.equal(desc, "Đang bật: Groq (2 key) · Gemini dự phòng cho dịch / dấu câu / thuyết minh · OpenAI dự phòng cuối");
+  for (const secret of ["gsk_a", "AIza_test", "sk_test", "acc_123", "cf_tok_123"]) assert.equal(desc.includes(secret), false);
   assert.equal(describeActiveTranslateProviders({ GROQ_API_KEYS: "gsk_1,gsk_2,gsk_3" }), "Đang bật: Groq (3 key)");
-  assert.equal(describeActiveTranslateProviders({}), "Groq · Cloudflare Workers AI · Gemini · OpenAI");
+  assert.equal(describeActiveTranslateProviders({}), "Groq · Gemini · OpenAI");
 });
 
 test("OpenAI is off for text by default but still serves attachments (letter OCR)", () => {
@@ -236,7 +162,7 @@ test("OpenAI is off for text by default but still serves attachments (letter OCR
   assert.deepEqual(openaiAttachmentProviders({ GROQ_API_KEYS: "gsk_a" }), []);
 });
 
-test("Gemini: lesson content only (translate, dub, punctuate), never chatJson; reasoning off; depleted key benched", () => {
+test("Gemini: lesson content (translate, dub, punctuate), not plain chatJson; reasoning off; depleted key benched", () => {
   resetProviderStateForTests();
   const env = { GEMINI_API_KEYS: "AIza_1,AIza_2" };
   assert.equal(hasAnyTranslateProvider(env), true);
@@ -253,49 +179,6 @@ test("Gemini: lesson content only (translate, dub, punctuate), never chatJson; r
   markProviderFailure(k1, 402, null, now, "Your prepayment credits are depleted.");
   assert.equal(isProviderCoolingDown(k1, now + 60 * 60_000), true);
   assert.equal(nextTranslateProviders(env, now + 1).at(-1).key, k1.key);
-});
-
-test("Cloudflare multi-account daily 10k-neuron exhaustion and 5035 paid-model cooldowns are scoped accurately", () => {
-  resetProviderStateForTests();
-  const now = 2_000_000;
-  const cfMultiEnv = {
-    CLOUDFLARE_AI_ACCOUNTS: "acc1:tok1, acc2:tok2",
-  };
-  const list = nextPunctuateProviders(cfMultiEnv, now);
-  assert.equal(list.length, 2);
-  assert.equal(list[0].url, cloudflareChatUrl("acc1"));
-  assert.equal(list[1].url, cloudflareChatUrl("acc2"));
-
-  // Exhausting 10,000 daily neurons on acc1 cools down acc1 for 30 min, keeping acc2 healthy
-  markProviderFailure(
-    list[0],
-    429,
-    null,
-    now,
-    '{"errors":[{"code":3036,"message":"You have used up your daily free allocation of 10,000 neurons."}]}',
-  );
-  assert.equal(isProviderCoolingDown(list[0], now + 20 * 60_000), true);
-  assert.equal(isProviderCoolingDown(list[1], now + 1_000), false);
-  const afterCap = nextPunctuateProviders(cfMultiEnv, now + 1_000);
-  assert.equal(afterCap[0].url, cloudflareChatUrl("acc2"));
-
-  // 5035 Workers Paid restriction cools down only that model, keeping Gemma 4 small active
-  resetProviderStateForTests();
-  const cfLarge = {
-    vendor: "cloudflare",
-    url: cloudflareChatUrl("acc1"),
-    key: "tok1",
-    model: DEFAULT_CLOUDFLARE_LARGE_MODEL,
-  };
-  const cfSmall = {
-    vendor: "cloudflare",
-    url: cloudflareChatUrl("acc1"),
-    key: "tok1",
-    model: DEFAULT_CLOUDFLARE_SMALL_MODEL,
-  };
-  markProviderFailure(cfLarge, 403, null, now, '{"errors":[{"code":5035,"message":"Requires Workers Paid"}]}');
-  assert.equal(isProviderCoolingDown(cfLarge, now + 10 * 60_000), true);
-  assert.equal(isProviderCoolingDown(cfSmall, now + 10 * 60_000), false);
 });
 
 test("nextWhisperProviders rotates Groq v3 <-> turbo, never uses Cloudflare, and excludes paid OpenAI by default", () => {

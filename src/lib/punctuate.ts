@@ -1,16 +1,15 @@
 import "server-only";
-import { hasAnyPunctuateProvider, markProviderFailure, nextPunctuateProviders } from "./ai-providers";
+import { hasAnyPunctuateProvider, isDailyQuota, markProviderFailure, nextPunctuateProviders } from "./ai-providers";
 import type { Segment, Word } from "./subtitles";
 
 /**
  * Thêm dấu câu cho phụ đề tự động của YouTube (nhiều video không có dấu chấm, phẩy nào
  * → không chia được thành câu). Gửi phần CHỮ (không gửi audio) cho một mô hình ngôn ngữ
- * tương thích OpenAI (luân phiên đều Groq ↔ Cloudflare Workers AI, lỗi/429 tự dự phòng),
+ * tương thích OpenAI (Groq luân phiên đều các key → Gemini, lỗi/429 tự dự phòng),
  * rồi ráp dấu câu / chữ hoa trở lại đúng từng từ gốc — chữ và thời gian từng từ giữ nguyên như YouTube.
  *
  * Biến môi trường (tuỳ chọn):
  * - PUNCTUATE_MODEL         mô hình Groq (mặc định "openai/gpt-oss-20b"; đặt "off" để tắt hẳn)
- * - CLOUDFLARE_PUNCTUATE_MODEL mô hình Cloudflare (mặc định CLOUDFLARE_TRANSLATE_MODEL; đặt "off" để tắt Cloudflare)
  * - PUNCTUATE_API_URL/KEY   endpoint chat completions tuỳ chỉnh (mặc định suy ra từ TRANSCRIBE_API_URL/KEY)
  */
 const CHUNK = 450; // số từ mỗi lần gửi (tăng để giảm số vòng gọi LLM khi khôi phục dấu câu)
@@ -96,7 +95,7 @@ async function callModel(text: string, systemPrompt: string): Promise<string> {
         if (res.status === 429) {
           const errText = await res.text();
           markProviderFailure(p, 429, res.headers.get("retry-after"), Date.now(), errText);
-          const isDailyCap = /10,?000\s*neurons|daily free allocation|\b(3036|4006)\b/i.test(errText);
+          const isDailyCap = isDailyQuota(errText);
           if (!isLast || isDailyCap) {
             lastErr = new Error(`Lỗi API thêm dấu câu (${p.name} 429)`);
             break;
@@ -127,30 +126,35 @@ async function callModel(text: string, systemPrompt: string): Promise<string> {
   throw lastErr;
 }
 
-/** Trả về bản phụ đề có dấu câu (giữ nguyên số từ + thời gian). Lỗi → trả về bản gốc. */
+/** Trả về bản phụ đề có dấu câu (giữ nguyên số từ + thời gian). Khúc nào lỗi thì giữ nguyên khúc đó; mọi khúc lỗi → bản gốc. */
 export async function addPunctuation(segs: Segment[], lang = "de"): Promise<Segment[]> {
   const words = segs.flatMap((s) => s.words?.map(([, w]) => w) ?? s.text.split(" "));
   const fixed = [...words];
   const starts = Array.from({ length: Math.ceil(words.length / CHUNK) }, (_, k) => k * CHUNK);
   const systemPrompt = lang.toLowerCase().startsWith("de") ? PROMPT_DE : PROMPT_MULTI(lang || "source");
 
-  try {
-    let next = 0;
-    await Promise.all(
-      Array.from({ length: Math.min(PARALLEL, starts.length) }, async () => {
-        while (next < starts.length) {
-          const s = starts[next++];
-          const input = words.slice(s, s + CHUNK + OVERLAP);
+  let next = 0;
+  let failed = 0;
+  let lastErr = "";
+  await Promise.all(
+    Array.from({ length: Math.min(PARALLEL, starts.length) }, async () => {
+      while (next < starts.length) {
+        const s = starts[next++];
+        const input = words.slice(s, s + CHUNK + OVERLAP);
+        try {
           const aligned = align(input, (await callModel(input.join(" "), systemPrompt)).split(/\s+/));
           // Chỉ nhận phần chính của khúc; phần OVERLAP do khúc sau xử lý
           for (let k = 0; k < Math.min(CHUNK, input.length); k++) fixed[s + k] = aligned[k];
+        } catch (e) {
+          // Một khúc lỗi (mọi nhà cung cấp đều hết lượt) không được làm mất dấu câu của cả bài
+          failed++;
+          lastErr = (e as Error).message;
         }
-      }),
-    );
-  } catch (e) {
-    console.error("[punctuate]", (e as Error).message);
-    return segs;
-  }
+      }
+    }),
+  );
+  if (failed) console.error(`[punctuate] ${failed}/${starts.length} khúc giữ nguyên (lỗi): ${lastErr}`);
+  if (failed === starts.length) return segs;
 
   // Trả từng từ về đúng dòng / đúng mốc thời gian cũ
   let k = 0;

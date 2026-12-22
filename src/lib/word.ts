@@ -53,7 +53,7 @@ export async function translateWord(rawWord: string, sentence: string, lang: Wor
   const cached = getTranslations([key]).get(key);
   if (cached) return { word, meaning: cached };
 
-  const { meaning, provider } = await chatJson(prompt(lang), { word, sentence }, isMeaning, { prefer: "groq", timeoutMs: 4_000 });
+  const { meaning, provider } = await chatJson(prompt(lang), { word, sentence }, isMeaning, { prefer: "groq", timeoutMs: 4_000, geminiFallback: true });
   const m = meaning.trim();
   saveTranslations([{ key, text: `${word} | ${sentence}`, translation: m, provider }]);
   return { word, meaning: m };
@@ -133,7 +133,7 @@ export async function wordDetail(rawWord: string, sentence: string, lang: WordLa
       }
     } catch {}
   }
-  const { provider, ...r } = await chatJson(detailPrompt(lang), { word, sentence }, isDetail, { prefer: "groq", timeoutMs: 12_000 });
+  const { provider, ...r } = await chatJson(detailPrompt(lang), { word, sentence }, isDetail, { prefer: "groq", timeoutMs: 12_000, geminiFallback: true });
   const d: WordDetail = {
     lemma: r.lemma.trim(),
     ipa: txt((r as Record<string, unknown>).ipa).slice(0, 120),
@@ -238,7 +238,7 @@ export async function nounInfo(items: { word: string; sentence: string }[]): Pro
       nounPrompt,
       { items: missing.map(({ it }) => ({ word: it.word, sentence: it.sentence || it.word })) },
       isNounReply(missing.length),
-      { prefer: "large" },
+      { prefer: "large", geminiFallback: true },
     );
     const save: { key: string; text: string; translation: string; provider: string }[] = [];
     missing.forEach(({ it, k }, j) => {
