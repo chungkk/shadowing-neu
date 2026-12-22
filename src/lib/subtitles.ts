@@ -282,13 +282,31 @@ const MIN_WORDS = 3;
 const LONG_SEC = 12; // dài thế này mà không có dấu phẩy → tách ở chỗ ngừng hơi dài nhất
 const SILENCE = 2; // im lặng lâu hơn → luôn ngắt câu
 const END_PAD = 0.15; // đệm sau thời điểm hết từ (Whisper hay báo hơi sớm → khỏi cụt âm cuối)
+const END_GAP = 0.06; // đệm đó không được chạm tới từ kế tiếp (trình phát dừng trễ vài chục ms)
+// Mốc từ của Whisper trễ hơn lúc có tiếng thật: đo trên audio (scripts/eval-timing.mts), phụ đề tự động YouTube khớp lúc có
+// tiếng ±0,04 s còn Whisper trễ ~0,15 s (cả v3 lẫn turbo, đều suốt bài). Bù lúc dựng câu → áp luôn cho bài cũ, không phải chạy lại.
+// Từ đầu câu sau khoảng lặng đã được canh theo audio (snapToSilences) thì sớm thêm 0,2 s — chỉ là phần im lặng.
+const WHISPER_START_LAG = 0.2;
+const WHISPER_END_LAG = 0.05;
 
 export type Tok = { t: number; end: number; w: string };
 
 /** Trải mọi dòng phụ đề thành từng từ có thời gian (không có thời gian từng từ → chia theo số ký tự) */
 export function tokenize(segs: Segment[]): Tok[] {
   const toks: Tok[] = [];
-  for (const s of segs) {
+  for (const seg of segs) {
+    let s = seg;
+    // Segment của Whisper (từ có mốc hết từ; phụ đề YouTube không có) → bù độ trễ của Whisper
+    if (s.words?.some((w) => w[2] !== undefined)) {
+      s = {
+        ...s,
+        end: s.end - WHISPER_END_LAG,
+        words: s.words.map(([t, w, e]): Word => {
+          const t2 = Math.max(0, t - WHISPER_START_LAG);
+          return e === undefined ? [t2, w] : [t2, w, Math.max(t2, e - WHISPER_END_LAG)];
+        }),
+      };
+    }
     let words = s.words;
     if (!words) {
       const ws = s.text.split(/\s+/).filter(Boolean);
@@ -303,7 +321,8 @@ export function tokenize(segs: Segment[]): Tok[] {
     words.forEach(([t, w, e], i) => {
       const next = i < words.length - 1 ? words[i + 1][0] : s.end;
       // Có thời điểm hết từ → câu dừng đúng lúc dứt lời, không kéo theo khoảng lặng phía sau
-      toks.push({ t, end: e === undefined ? next : Math.max(t, Math.min(e + END_PAD, next)), w });
+      // …nhưng không dính sát từ kế tiếp (chừa END_GAP) để dừng kịp trước khi câu sau bắt đầu
+      toks.push({ t, end: e === undefined ? next : Math.max(t, Math.min(e + END_PAD, Math.max(next - END_GAP, Math.min(e, next)))), w });
     });
   }
   return toks;
@@ -341,6 +360,16 @@ function mergeShort(groups: Tok[][]): Tok[][] {
     else out.push(g);
   }
   return out;
+}
+
+/** Phát sớm hơn mốc đầu câu chừng này giây (khỏi mất phụ âm đầu), nhưng không lấn vào câu trước */
+export const PLAY_LEAD = 0.1;
+
+/** Thời điểm bắt đầu phát câu i: sớm PLAY_LEAD giây, không sớm hơn lúc câu trước kết thúc */
+export function playFrom(sentences: { start: number; end: number }[], i: number): number {
+  const s = sentences[i];
+  const prev = sentences[i - 1];
+  return Math.max(0, s.start - PLAY_LEAD, prev ? Math.min(prev.end, s.start) : 0);
 }
 
 /**

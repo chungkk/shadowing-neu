@@ -29,7 +29,7 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
-import { formatTime, mergeIntoSentences, type Segment } from "@/lib/subtitles";
+import { formatTime, mergeIntoSentences, playFrom, type Segment } from "@/lib/subtitles";
 import { checkSlots, comboGain, dictationWordCount, hasWords, hasWrongSlot, normalizeDictLevel, pickDictation, slotsFromInput, type DictationLevel } from "@/lib/dictation";
 import { tokenize, type Phrase } from "@/lib/phrase-match";
 import type { PlayerHandle } from "@/lib/player";
@@ -474,8 +474,9 @@ export default function ShadowPlayer({
       markSeen(i);
       live.current.idx = i;
       h.setRate(settings.rate);
-      h.seek(s.start);
-      armAtRef.current = { start: s.start, since: Date.now() };
+      const from = playFrom(segments, i);
+      h.seek(from);
+      armAtRef.current = { start: from, since: Date.now() };
       seekTargetRef.current = null;
       // Chính tả luôn dừng sau mỗi câu
       stopAtRef.current = settings.mode === "free" && !live.current.dictation ? null : s.end;
@@ -588,7 +589,8 @@ export default function ShadowPlayer({
         else return;
       }
       if (stopAtRef.current !== null) {
-        if (t >= stopAtRef.current - 0.03) {
+        // Kiểm tra 40 ms/lần → trung bình trễ nửa nhịp: dừng sớm nửa nhịp (theo tốc độ phát) để khỏi lấn sang câu sau
+        if (t >= stopAtRef.current - 0.03 - 0.02 * settings.rate) {
           h.pause();
           stopAtRef.current = null;
           playingRef.current = false;
@@ -898,7 +900,7 @@ export default function ShadowPlayer({
     if (i !== idx && dictation) checkLeaveDraft(idx);
     pause();
     setIdx(i);
-    if (segments[i]) handleRef.current?.seek(segments[i].start);
+    if (segments[i]) handleRef.current?.seek(playFrom(segments, i));
   };
   const prev = () => prevIdx !== undefined && go(prevIdx);
   const next = () => nextIdx !== undefined && go(nextIdx);

@@ -287,7 +287,8 @@ async function captions(videoId: string, track: { languageCode: string; auto: bo
       "--sub-langs",
       `^${t.key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
       "--sub-format",
-      "srv1/srv3/vtt/best",
+      // srv3 trước: phụ đề tự động có mốc từng từ (srv1 không có → câu bị chia theo số ký tự)
+      "srv3/srv1/vtt/best",
     ],
     90_000,
   );

@@ -82,3 +82,59 @@ test("insertGap: ghép đúng chỗ, bỏ câu bịa ngắn", () => {
   assert.ok(r.every((s, i) => !i || r[i - 1].end <= s.start));
   assert.equal(insertGap(segs, [6.8, 30], [{ start: 10, end: 11, text: "Vielen Dank." }]), segs);
 });
+
+// ---- Canh cuối từ, kẹp từ dài, cắt khúc ở khoảng lặng (2026-12-22, đo bằng scripts/eval-timing.mts) ----
+const wa = await import(new URL("../src/lib/word-align.ts", import.meta.url).href);
+
+test("từ cuối trước khoảng lặng bị kéo qua khoảng lặng → cắt cuối từ về lúc hết tiếng", () => {
+  const segs = [
+    { start: 10, end: 16.72, text: "Ich habe.", words: [[10, "Ich", 10.4], [10.6, "habe.", 16.72]] },
+    { start: 16.8, end: 18, text: "Gut.", words: [[16.8, "Gut.", 17.5]] },
+  ];
+  const out = wa.snapToSilences(segs, [[11.2, 16.75]]);
+  assert.equal(out[0].words[1][2], 11.28);
+  assert.equal(out[0].end, 11.28);
+});
+
+test("khoảng lặng ngắn (< 0,3 s) không cắt cuối từ", () => {
+  const segs = [{ start: 0, end: 2, text: "Hallo Welt", words: [[0, "Hallo", 0.9], [1.2, "Welt", 2]] }];
+  const out = wa.snapToSilences(segs, [[0.75, 1.0]]);
+  assert.equal(out[0].words[0][2], 0.9);
+});
+
+test("clampLongWords: giữ phía sát lời nói kế bên", () => {
+  const segs = [
+    { start: 0, end: 8, text: "Ja habe", words: [[0, "Ja", 0.3], [0.35, "habe", 6.5]] },
+    { start: 20, end: 26, text: "Ich bin", words: [[20, "Ich", 25], [25.05, "bin", 25.4]] },
+  ];
+  const out = wa.clampLongWords(segs);
+  assert.equal(out[0].words[1][0], 0.35);
+  assert.ok(out[0].words[1][2] < 2); // cắt cuối (trống phía sau dài hơn)
+  assert.ok(out[1].words[0][0] > 23); // từ đầu sau nhạc: giữ cuối, dời đầu
+  assert.equal(out[1].start, out[1].words[0][0]);
+});
+
+test("planChunksAtSilences: cắt ở khoảng lặng dài gần điểm chia, mọi khúc ≤ maxSec", () => {
+  const plan = wa.planChunksAtSilences(4138, 1500, [[1370, 1370.2], [1381, 1382.4], [1395, 1395.5], [2760, 2761]]);
+  assert.ok(plan.every((c) => c.length <= 1500));
+  assert.equal(plan.length, 3);
+  assert.equal(plan[1].start, 1381.7);
+  assert.equal(plan[2].start, 2760.5);
+  assert.equal(Math.round(plan.reduce((n, c) => n + c.length, 0)), 4138);
+});
+
+test("planChunksAtSilences: không có khoảng lặng → chia đều, ngắn → 1 khúc", () => {
+  assert.deepEqual(wa.planChunksAtSilences(900, 1500, []), [{ start: 0, length: 900 }]);
+  const plan = wa.planChunksAtSilences(3000, 1500, []);
+  assert.ok(plan.every((c) => c.length <= 1500));
+});
+
+test("tokenize bù độ trễ Whisper (chỉ segment có mốc hết từ), playFrom phát sớm nhưng không lấn câu trước", async () => {
+  const { tokenize, playFrom } = await import(new URL("../src/lib/subtitles.ts", import.meta.url).href);
+  const [a] = tokenize([{ start: 1, end: 2, text: "Hallo", words: [[1, "Hallo", 1.5]] }]);
+  assert.equal(a.t, 0.8);
+  const [b] = tokenize([{ start: 1, end: 2, text: "Hallo", words: [[1, "Hallo"]] }]); // phụ đề YouTube: giữ nguyên
+  assert.equal(b.t, 1);
+  assert.equal(playFrom([{ start: 0, end: 1 }, { start: 1.05, end: 2 }], 1), 1);
+  assert.equal(playFrom([{ start: 0, end: 1 }, { start: 3, end: 4 }], 1), 2.9);
+});

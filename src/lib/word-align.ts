@@ -103,11 +103,14 @@ export type Silence = [start: number, end: number];
 const ONSET_PAD = 0.05; // phát sớm hơn lúc có tiếng một chút, khỏi cụt phụ âm đầu
 const LATE_MAX = 0.6; // từ báo trễ hơn lúc có tiếng tới mức này vẫn coi là chính từ đó
 const EDGE = 0.15; // tiếng còn nghe được trước khoảng lặng ngắn hơn thế này → từ thật ra nằm sau khoảng lặng
+const TAIL_SIL_MIN = 0.3; // chỉ cắt cuối từ ở khoảng lặng đủ dài (khoảng ngắn hơn có thể chỉ là phụ âm tắc)
+const TAIL_PAD = 0.08; // giữ chút đuôi sau lúc hết tiếng (âm cuối nhỏ dần dưới ngưỡng -35 dB)
 
 /**
- * Mốc từ của Whisper hay lệch 0,2–0,8 giây quanh chỗ ngừng → canh từ đầu tiên sau khoảng lặng theo lúc có tiếng trở lại.
+ * Mốc từ của Whisper hay lệch 0,2–0,8 giây quanh chỗ ngừng → canh theo khoảng lặng thật của audio:
  * - Từ bắt đầu TRONG khoảng lặng → dời tới lúc có tiếng.
  * - Từ bắt đầu SAU lúc có tiếng, từ trước đó nói xong trước khoảng lặng → tiếng đó chính là từ này, kéo mốc về.
+ * - Từ cuối trước khoảng lặng kéo dài vào / qua khoảng lặng → cắt cuối từ về lúc hết tiếng.
  */
 export function snapToSilences(segs: Segment[], silences: Silence[]): Segment[] {
   const out = segs.map((s) => (s.words ? { ...s, words: s.words.map((w): Word => [...w]) } : { ...s }));
@@ -124,10 +127,25 @@ export function snapToSilences(segs: Segment[], silences: Silence[]): Segment[] 
     // Whisper đôi khi trả 2 từ chồng giờ nhau → không dời vượt qua từ kế tiếp
     if ((early || late) && onset <= (flat[i + 1]?.[0] ?? Infinity)) w[0] = onset;
   }
+  // Cuối từ: từ nói ngay trước khoảng lặng mà Whisper kéo dài vào trong / qua khoảng lặng → cắt về lúc hết tiếng
+  let k = 0;
+  for (const [a, b] of silences) {
+    if (b - a < TAIL_SIL_MIN) continue;
+    while (k + 1 < flat.length && flat[k + 1][0] < a - EDGE) k++;
+    const w = flat[k];
+    if (!w || w[0] >= a - EDGE) continue;
+    const nextStart = flat[k + 1]?.[0] ?? Infinity;
+    if (nextStart < a) continue; // từ kế tiếp nằm trước khoảng lặng → không phải từ cuối trước khoảng lặng
+    const end = w[2] ?? nextStart;
+    const cutTo = a + TAIL_PAD;
+    if (end > cutTo + 0.05 && cutTo > w[0] + 0.05) w[2] = cutTo;
+  }
   for (const s of out) {
     if (!s.words?.length) continue;
     s.start = s.words[0][0];
-    s.end = Math.max(s.end, s.start + 0.1);
+    const last = s.words[s.words.length - 1];
+    // Segment kết thúc theo từ cuối (đã cắt) nếu từ cuối có mốc hết — khỏi kéo câu qua khoảng lặng
+    s.end = Math.max(s.start + 0.1, last[2] !== undefined ? Math.min(s.end, Math.max(last[2], last[0] + 0.1)) : s.end);
   }
   return out.map((s, k) => (out[k + 1] && s.end > out[k + 1].start ? { ...s, end: Math.max(s.start, out[k + 1].start) } : s));
 }
@@ -185,4 +203,70 @@ export function insertGap(segs: Segment[], [from, to]: [number, number], found: 
   const before = segs.filter((s) => s.start < fill[0].start).map((s) => (s.end > fill[0].start ? { ...s, end: fill[0].start } : s));
   const after = segs.filter((s) => s.start >= fill[0].start);
   return [...before, ...fill.map((s) => ({ ...s, end: Math.max(s.start + 0.1, Math.min(s.end, to)) })), ...after];
+}
+
+/** Độ dài tối đa hợp lý của 1 từ (giây), kể cả nói chậm — dài hơn là Whisper đã nuốt nhạc / khoảng lặng vào từ */
+export const maxWordDur = (w: string) => Math.max(1, 0.4 + 0.18 * norm(w).length);
+
+/**
+ * Từ dài bất thường (vd "habe." 6 giây vì có nhạc nền, không bắt được khoảng lặng) → thu về độ dài hợp lý.
+ * Lời nói thật nằm ở phía sát từ bên cạnh hơn: khoảng trống phía trước ngắn hơn → giữ đầu, cắt cuối; ngược lại giữ cuối.
+ */
+export function clampLongWords(segs: Segment[]): Segment[] {
+  const out = segs.map((s) => (s.words ? { ...s, words: s.words.map((w): Word => [...w]) } : { ...s }));
+  const flat = out.flatMap((s) => s.words ?? []);
+  flat.forEach((w, i) => {
+    const [t, word, e] = w;
+    if (e === undefined) return;
+    const max = maxWordDur(word);
+    if (e - t <= max) return;
+    const prev = flat[i - 1];
+    const before = prev ? t - (prev[2] ?? prev[0]) : Infinity;
+    const after = flat[i + 1] ? flat[i + 1][0] - e : Infinity;
+    if (before <= after) w[2] = t + max;
+    else w[0] = e - max;
+  });
+  for (const s of out) {
+    if (!s.words?.length) continue;
+    s.start = s.words[0][0];
+    const last = s.words[s.words.length - 1];
+    if (last[2] !== undefined) s.end = Math.max(s.start + 0.1, Math.min(s.end, Math.max(last[2], last[0] + 0.1)));
+  }
+  return out;
+}
+
+/**
+ * Chia audio dài thành các khúc ≤ maxSec, cắt ở khoảng lặng gần điểm chia đều nhất (khỏi cắt giữa từ → mất / sai chữ ở chỗ nối).
+ * Không tìm được khoảng lặng thích hợp → cắt ở điểm chia đều như cũ. Thuần tính toán.
+ */
+export function planChunksAtSilences(duration: number, maxSec: number, silences: Silence[]): { start: number; length: number }[] {
+  if (duration <= maxSec) return [{ start: 0, length: duration }];
+  const plan = (n: number) => {
+    const cuts: number[] = [0];
+    for (let k = 1; k < n; k++) {
+      const prev = cuts[cuts.length - 1];
+      const target = prev + (duration - prev) / (n - k + 1);
+      const lo = Math.max(prev + maxSec * 0.5, target - maxSec * 0.08);
+      const hi = Math.min(prev + maxSec - 1, target + maxSec * 0.08);
+      let best: number | null = null;
+      let bestScore = -Infinity;
+      for (const [a, b] of silences) {
+        const mid = (a + b) / 2;
+        if (b - a < 0.3 || mid < lo || mid > hi) continue;
+        // Ưu tiên khoảng lặng dài (chỗ ngắt câu), rồi tới gần điểm chia đều
+        const score = Math.min(b - a, 1.5) - Math.abs(mid - target) / 120;
+        if (score > bestScore) [best, bestScore] = [mid, score];
+      }
+      cuts.push(best ?? Math.min(target, prev + maxSec));
+    }
+    return cuts.map((c, i) => ({ start: c, length: (cuts[i + 1] ?? duration) - c }));
+  };
+  // Ít khúc nhất có thể (đỡ tốn lượt gọi); dời điểm cắt làm khúc cuối vượt maxSec → thêm 1 khúc
+  const n = Math.ceil(duration / maxSec);
+  for (const m of [n, n + 1]) {
+    const p = plan(m);
+    if (p.every((c) => c.length > 0 && c.length <= maxSec)) return p;
+  }
+  const len = duration / (n + 1);
+  return Array.from({ length: n + 1 }, (_, i) => ({ start: i * len, length: i === n ? duration - i * len : len }));
 }

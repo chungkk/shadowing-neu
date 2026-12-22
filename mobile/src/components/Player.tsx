@@ -37,7 +37,7 @@ import { SHADOW_MIN_DURATION_MS } from "@shared/milestones";
 import { calcDictationPercent, hasStartedDictation } from "@shared/dictation-progress";
 import { tokenize, type Phrase } from "@shared/phrase-match";
 import { isSentence } from "@shared/review";
-import { formatTime, mergeIntoSentences, type Segment } from "@shared/subtitles";
+import { formatTime, mergeIntoSentences, playFrom, type Segment } from "@shared/subtitles";
 import { api, fileForm, type DictResult, type Points, type VocabItem } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { askLogin, micDenied, showError } from "@/lib/dialogs";
@@ -652,7 +652,7 @@ export default function Player({
       armDelay.current = Math.min(900, Math.max(200, durMs * 0.45));
       // Đang dừng: chờ trình phát chạy thật rồi mới xét hết câu — trước đó giờ đọc được còn là mốc cũ ở cuối câu
       armAtRef.current = Date.now() + (playingRef.current ? armDelay.current : 4000);
-      ytRef.current?.seekTo(s.start, true);
+      ytRef.current?.seekTo(playFrom(segments, i), true);
       stopAt.current = stop ? s.end : null;
       startPlaying();
     },
@@ -1128,7 +1128,7 @@ export default function Player({
     if (i !== idx) checkLeaveDraft(idx);
     stopAt.current = null;
     setIdx(i);
-    ytRef.current?.seekTo(segments[i].start, true);
+    ytRef.current?.seekTo(playFrom(segments, i), true);
   };
   const roundStart = (round: number[]) => (round.includes(idx) ? idx : (round.find((k) => !dictComplete[k]) ?? round[0]));
   // Vào thẳng Chính tả mà chưa có lượt (bài chưa học lần nào, hoặc lần trước ở Shadowing rồi bị cổng Chính tả đưa về) → tự tạo lượt, không bắt bấm "Lượt mới"
@@ -1532,7 +1532,7 @@ export default function Player({
     const round = dictation ? pickDictation(texts, {}) : [];
     const target = round.length ? round[0] : 0;
     setIdx(target);
-    ytRef.current?.seekTo(segments[target]?.start ?? 0, true);
+    ytRef.current?.seekTo(segments[target] ? playFrom(segments, target) : 0, true);
     setSeen(new Set());
     setDictDone({});
     setSpoken((s) => (s ? [] : s));

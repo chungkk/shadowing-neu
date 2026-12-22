@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import { whisperSafeMaxBytes } from "./ai-providers";
 import { transcribeAudio, WHISPER_MAX_BYTES, type WhisperVersion } from "./whisper";
 import type { Segment } from "./subtitles";
-import { findGaps, insertGap, parseSilences, snapToSilences, type Silence } from "./word-align";
+import { clampLongWords, findGaps, insertGap, parseSilences, planChunksAtSilences, snapToSilences, type Silence } from "./word-align";
 
 /**
  * Chuẩn bị audio dài cho Whisper (dùng chung cho podcast và video YouTube):
@@ -62,13 +62,6 @@ export type AudioChunk = { blob: Blob; filename: string; offset: number };
 export function parseFfmpegDuration(stderr: string): number | null {
   const m = stderr.match(/Duration:\s*(\d+):(\d{2}):(\d{2}(?:\.\d+)?)/);
   return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : null;
-}
-
-/** Chia [0, duration) thành các đoạn dài ≤ maxSec, đều nhau */
-export function planChunks(duration: number, maxSec: number): { start: number; length: number }[] {
-  const n = Math.max(1, Math.ceil(duration / maxSec));
-  const len = duration / n;
-  return Array.from({ length: n }, (_, i) => ({ start: i * len, length: i === n - 1 ? duration - i * len : len }));
 }
 
 async function probeDuration(file: string): Promise<number | null> {
@@ -167,8 +160,13 @@ export async function prepareAudio(audio: Blob, filename: string): Promise<Audio
     // Đủ nhỏ và đủ ngắn → gửi nguyên file gốc, không nén lại
     if (audio.size <= limit && duration <= maxSec) return [{ blob: audio, filename, offset: 0 }];
 
-    // Ước lượng trước: nén cả bài vừa giới hạn → 1 file; không thì cắt sẵn theo thời lượng (khỏi nén 2 lần)
-    const plan = duration <= maxSec ? [{ start: 0, length: duration }] : planChunks(duration, maxSec);
+    // Ước lượng trước: nén cả bài vừa giới hạn → 1 file; không thì cắt sẵn theo thời lượng (khỏi nén 2 lần),
+    // ở khoảng lặng gần điểm chia đều nhất để khỏi cắt giữa từ (từng thấy cụt / mất chữ đúng chỗ nối)
+    let plan = [{ start: 0, length: duration }];
+    if (duration > maxSec) {
+      const silences = await detectSilences(input).then((r) => r.silences).catch(() => [] as Silence[]);
+      plan = planChunksAtSilences(duration, maxSec, silences);
+    }
     const chunks: AudioChunk[] = [];
     for (const [i, c] of plan.entries()) {
       const out = path.join(dir, `part${i}.mp3`);
@@ -200,5 +198,6 @@ export async function transcribeLongAudio(
     segments.push(...r.segments);
   }
   if (chunks.length > 1) segments.sort((a, b) => a.start - b.start);
-  return { segments: version === "v2" ? await refineWithAudio(audio, segments, opts) : segments, version };
+  // Kẹp từ dài bất thường (Whisper nuốt nhạc nền vào từ) sau khi đã canh theo khoảng lặng
+  return { segments: version === "v2" ? clampLongWords(await refineWithAudio(audio, segments, opts)) : segments, version };
 }
