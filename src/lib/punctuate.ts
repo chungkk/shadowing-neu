@@ -1,11 +1,11 @@
 import "server-only";
-import { hasAnyPunctuateProvider, isDailyQuota, markProviderFailure, nextPunctuateProviders } from "./ai-providers";
+import { hasAnyPunctuateProvider, isDailyQuota, markProviderFailure, nextPunctuateProviders, noteQuota } from "./ai-providers";
 import type { Segment, Word } from "./subtitles";
 
 /**
  * Thêm dấu câu cho phụ đề tự động của YouTube (nhiều video không có dấu chấm, phẩy nào
  * → không chia được thành câu). Gửi phần CHỮ (không gửi audio) cho một mô hình ngôn ngữ
- * tương thích OpenAI (Groq luân phiên đều các key → Gemini, lỗi/429 tự dự phòng),
+ * tương thích OpenAI (Groq 20b luân phiên đều các key → Gemini → Groq 120b; lỗi / 429 / trả về mà vẫn thiếu dấu câu → tự dự phòng),
  * rồi ráp dấu câu / chữ hoa trở lại đúng từng từ gốc — chữ và thời gian từng từ giữ nguyên như YouTube.
  *
  * Biến môi trường (tuỳ chọn):
@@ -39,6 +39,34 @@ export function lacksPunctuation(segs: Segment[]): boolean {
   return words.filter((w) => /[.!?…]["»“”']?$/.test(w)).length < words.length / 40;
 }
 
+const wordsOf = (segs: Segment[]) => segs.flatMap((s) => s.words?.map(([, w]) => w) ?? s.text.split(" "));
+const isEnd = (w: string) => /[.!?…]["»“”']?$/.test(w);
+/** Đoạn dài hơn chừng này từ mà không có dấu kết thúc câu = bị bỏ sót (người nói thật hiếm khi tới 60 từ) */
+const MAX_RUN = 100;
+
+/** Các đoạn [đầu, cuối) dài hơn MAX_RUN từ mà không có dấu kết thúc câu nào */
+export function unpunctuatedRuns(words: string[], maxRun = MAX_RUN): [number, number][] {
+  const runs: [number, number][] = [];
+  let from = 0;
+  for (let i = 0; i <= words.length; i++) {
+    if (i < words.length && !isEnd(words[i])) continue;
+    if (i - from > maxRun) runs.push([from, Math.min(i + 1, words.length)]);
+    from = i + 1;
+  }
+  return runs;
+}
+
+/** Còn đoạn dài thiếu dấu câu → đừng lưu vĩnh viễn, để lần sau thử lại */
+export const punctuationIncomplete = (segs: Segment[]) =>
+  !CJK_RE.test(segs.slice(0, 20).map((s) => s.text).join(" ")) && unpunctuatedRuns(wordsOf(segs)).length > 0;
+
+/**
+ * Mô hình có thật sự thêm dấu câu không? gpt-oss-20b đôi khi trả HTTP 200 nhưng chép lại y nguyên chữ, không một dấu nào.
+ * Khúc ngắn (< 60 từ) không đủ để kết luận → chấp nhận.
+ */
+export const punctuatedEnough = (words: string[]) =>
+  words.length < 60 || (words.filter(isEnd).length >= words.length / 40 && !unpunctuatedRuns(words).length);
+
 /**
  * Ghép kết quả của mô hình vào từ gốc bằng LCS (mô hình đôi khi bỏ / gộp / sửa 1 từ):
  * từ khớp → lấy bản có dấu câu + chữ hoa; không khớp → giữ nguyên từ gốc.
@@ -68,14 +96,20 @@ function align(original: string[], output: string[]): string[] {
   return result;
 }
 
-async function callModel(text: string, systemPrompt: string): Promise<string> {
+/** `main` = số từ đầu khúc sẽ được dùng (phần sau chỉ là ngữ cảnh). Trả về từng từ gốc kèm dấu câu. */
+async function punctuateChunk(input: string[], main: number, systemPrompt: string): Promise<string[]> {
+  const text = input.join(" ");
   const list = nextPunctuateProviders();
   if (!list.length) throw new Error("Chưa cấu hình AI thêm dấu câu.");
 
   let lastErr: Error = new Error("Không thêm được dấu câu lúc này.");
+  let best: string[] | null = null; // kết quả thiếu dấu câu nhưng đỡ hơn không có
+  const weak = new Set<string>(); // model vừa trả về thiếu dấu câu → key khác cùng model cũng vậy, bỏ qua
+  const ends = (ws: string[]) => ws.filter(isEnd).length;
   for (let idx = 0; idx < list.length; idx++) {
     const p = list[idx];
     const isLast = idx === list.length - 1;
+    if (weak.has(p.name)) continue;
     try {
       for (let attempt = 0; ; attempt++) {
         const res = await fetch(p.url, {
@@ -91,6 +125,7 @@ async function callModel(text: string, systemPrompt: string): Promise<string> {
           }),
           signal: AbortSignal.timeout(30_000),
         });
+        noteQuota(p, res.headers);
         // Gặp 429: nếu còn provider dự phòng → chuyển ngay; nếu là provider cuối → chờ rồi thử lại
         if (res.status === 429) {
           const errText = await res.text();
@@ -114,8 +149,13 @@ async function callModel(text: string, systemPrompt: string): Promise<string> {
         }
         const data: { choices?: { message?: { content?: string } }[] } = await res.json();
         const content = (data.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
-        if (content || !text.trim()) return content;
-        lastErr = new Error(`Lỗi API thêm dấu câu (${p.name}): trả về rỗng`);
+        if (content) {
+          const aligned = align(input, content.split(/\s+/)).slice(0, main);
+          if (punctuatedEnough(aligned)) return aligned;
+          if (!best || ends(aligned) > ends(best)) best = aligned;
+          weak.add(p.name);
+        }
+        lastErr = new Error(`Lỗi API thêm dấu câu (${p.name}): trả về ${content ? "nhưng vẫn thiếu dấu câu" : "rỗng"}`);
         break;
       }
     } catch (e) {
@@ -123,14 +163,31 @@ async function callModel(text: string, systemPrompt: string): Promise<string> {
     }
     if (!isLast) console.error("[punctuate] chuyển provider dự phòng:", lastErr.message);
   }
+  if (best) return best;
   throw lastErr;
 }
 
 /** Trả về bản phụ đề có dấu câu (giữ nguyên số từ + thời gian). Khúc nào lỗi thì giữ nguyên khúc đó; mọi khúc lỗi → bản gốc. */
 export async function addPunctuation(segs: Segment[], lang = "de"): Promise<Segment[]> {
-  const words = segs.flatMap((s) => s.words?.map(([, w]) => w) ?? s.text.split(" "));
+  return punctuateRanges(segs, [[0, wordsOf(segs).length]], lang);
+}
+
+/**
+ * Bảo đảm phụ đề tiếng Đức có dấu câu: thiếu gần hết → thêm cho cả bài; chỉ thiếu vài đoạn (AI lỗi giữa chừng,
+ * Whisper bỏ dấu một quãng) → chỉ gửi các đoạn đó. Đủ rồi → không gọi AI.
+ */
+export async function ensurePunctuation(segs: Segment[]): Promise<Segment[]> {
+  if (!punctuationEnabled()) return segs;
+  if (lacksPunctuation(segs)) return addPunctuation(segs);
+  return punctuationIncomplete(segs) ? punctuateRanges(segs, unpunctuatedRuns(wordsOf(segs)), "de") : segs;
+}
+
+async function punctuateRanges(segs: Segment[], ranges: [number, number][], lang: string): Promise<Segment[]> {
+  const words = wordsOf(segs);
   const fixed = [...words];
-  const starts = Array.from({ length: Math.ceil(words.length / CHUNK) }, (_, k) => k * CHUNK);
+  const starts = ranges.flatMap(([a, b]) =>
+    Array.from({ length: Math.ceil((b - a) / CHUNK) }, (_, k) => ({ s: a + k * CHUNK, n: Math.min(CHUNK, b - a - k * CHUNK) })),
+  );
   const systemPrompt = lang.toLowerCase().startsWith("de") ? PROMPT_DE : PROMPT_MULTI(lang || "source");
 
   let next = 0;
@@ -139,12 +196,11 @@ export async function addPunctuation(segs: Segment[], lang = "de"): Promise<Segm
   await Promise.all(
     Array.from({ length: Math.min(PARALLEL, starts.length) }, async () => {
       while (next < starts.length) {
-        const s = starts[next++];
-        const input = words.slice(s, s + CHUNK + OVERLAP);
+        const { s, n } = starts[next++];
         try {
-          const aligned = align(input, (await callModel(input.join(" "), systemPrompt)).split(/\s+/));
-          // Chỉ nhận phần chính của khúc; phần OVERLAP do khúc sau xử lý
-          for (let k = 0; k < Math.min(CHUNK, input.length); k++) fixed[s + k] = aligned[k];
+          // Chỉ nhận phần chính của khúc (n từ); phần OVERLAP chỉ là ngữ cảnh
+          const aligned = await punctuateChunk(words.slice(s, s + n + OVERLAP), n, systemPrompt);
+          for (let k = 0; k < n; k++) fixed[s + k] = aligned[k];
         } catch (e) {
           // Một khúc lỗi (mọi nhà cung cấp đều hết lượt) không được làm mất dấu câu của cả bài
           failed++;

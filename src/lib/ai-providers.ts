@@ -151,6 +151,33 @@ export function rateLimitWaitMs(retryAfterHeader: string | null | undefined, err
 export const isDailyQuota = (errorBody?: string) =>
   !!errorBody && /requests per day|tokens per day|\b(RPD|TPD)\b|PerDay/i.test(errorBody);
 
+// ---- Hạn mức ngày còn lại (Groq trả trong header mỗi lần gọi) ----
+
+type Quota = { left: number; limit: number; at: number };
+const quotaLeft = ((globalThis as unknown as { __aiQuota?: Map<string, Quota> }).__aiQuota ??= new Map());
+
+/** Ghi lại số request còn lại trong ngày của key + model (header x-ratelimit-*-requests của Groq) */
+export function noteQuota(p: Pick<LlmProvider, "vendor" | "key" | "model">, headers: Headers, now = Date.now()): void {
+  const [left, limit] = ["remaining", "limit"].map((k) => headers.get(`x-ratelimit-${k}-requests`));
+  if (p.vendor !== "groq" || left === null || !Number(limit)) return;
+  quotaLeft.set(`${p.model}|${p.key}`, { left: Number(left), limit: Number(limit), at: now });
+}
+
+/**
+ * Phần hạn mức ngày còn lại (0–1) của model thêm dấu câu, tính trên mọi key Groq. Hạn mức trượt: hồi dần đều trong 24 giờ.
+ * Key chưa gọi lần nào kể từ khi khởi động → coi như còn đủ. Việc chạy nền (kho câu) dùng để nhường lượt cho bài học.
+ */
+export function punctuateQuotaLeft(env: EnvLike = process.env, now = Date.now()): number {
+  const keys = groqPunctuateConfig(env)?.keys ?? [];
+  if (!keys.length) return 1;
+  const model = env.PUNCTUATE_MODEL ?? DEFAULT_GROQ_SMALL_MODEL;
+  const share = keys.map((k) => {
+    const q = quotaLeft.get(`${model}|${k}`);
+    return q ? Math.min(1, q.left / q.limit + (now - q.at) / 86_400_000) : 1;
+  });
+  return share.reduce((a, b) => a + b, 0) / keys.length;
+}
+
 /** Key không dùng được (tổ chức bị khoá / key sai) — khác lỗi tạm thời: thử key khác, không đáng chờ */
 export const isKeyDisabled = (status: number, errorBody?: string) =>
   status === 401 ||
@@ -238,6 +265,8 @@ const rr = ((globalThis as unknown as { __aiRoundRobin?: RrCounters }).__aiRound
 
 export function resetProviderStateForTests(): void {
   cooldownUntil.clear();
+  quotaLeft.clear();
+  geminiSeq = 0;
   rr.translate = 0;
   rr.chatJson = 0;
   rr.dub = 0;
@@ -269,6 +298,8 @@ function buildGroqProviders(
   }));
 }
 
+let geminiSeq = 0; // luân phiên key Gemini, không dồn hết vào key đầu
+
 function buildGeminiProviders(
   cfg: { url: string; keys: string[] } | null,
   model: string,
@@ -277,7 +308,7 @@ function buildGeminiProviders(
 ): LlmProvider[] {
   if (!cfg) return [];
   // reasoning_effort "none" tắt thinking: nhanh ~8× và không tốn hạn mức token cho phần suy nghĩ
-  return cfg.keys.map((key) => ({
+  return rotateItems(cfg.keys, geminiSeq++).map((key) => ({
     name: `gemini:${model}`,
     vendor: "gemini",
     tier,
@@ -425,7 +456,7 @@ export function hasAnyPunctuateProvider(env: EnvLike = process.env): boolean {
   return Boolean(groqPunctuateConfig(env) || geminiConfig(env));
 }
 
-/** Danh sách nhà cung cấp cho 1 khúc thêm dấu câu (`punctuate.ts`): Groq (luân phiên đều các key) → Gemini. */
+/** Danh sách nhà cung cấp cho 1 khúc thêm dấu câu (`punctuate.ts`): Groq 20b (luân phiên đều các key) → Gemini → Groq 120b. */
 export function nextPunctuateProviders(env: EnvLike = process.env, now = Date.now()): LlmProvider[] {
   if (env.PUNCTUATE_MODEL === "off") return [];
   const seq = rr.punctuate++;
@@ -435,7 +466,12 @@ export function nextPunctuateProviders(env: EnvLike = process.env, now = Date.no
     seq,
   );
   const gemini = buildGeminiProviders(geminiConfig(env), env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL, "small", 0);
-  return demoteCoolingDown([...groqList, ...gemini], now);
+  const large = env.TRANSLATE_RETRY_MODEL ?? DEFAULT_GROQ_LARGE_MODEL;
+  const groqLarge =
+    large === groqModel
+      ? []
+      : rotateItems(buildGroqProviders(groqPunctuateConfig(env), large, "large", { reasoning_effort: "low", temperature: 0 }), seq);
+  return demoteCoolingDown([...groqList, ...gemini, ...groqLarge], now);
 }
 
 // ---- Whisper nhận dạng giọng nói (xoay vòng 2 model Groq; Cloudflare Whisper đã bỏ 2026-12-22) ----

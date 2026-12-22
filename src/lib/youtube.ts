@@ -5,7 +5,7 @@ import { getCached, setCached } from "./db";
 import { whisperEnabled, whisperVersion, type WhisperVersion } from "./whisper";
 import { maxSourceBytes, transcribeLongAudio } from "./audio-prep";
 import { isPodcastId } from "./media";
-import { addPunctuation, lacksPunctuation, punctuationEnabled } from "./punctuate";
+import { addPunctuation, ensurePunctuation, lacksPunctuation, punctuationEnabled, punctuationIncomplete } from "./punctuate";
 import { MIN_MATCH, transferPunctuation } from "./punct-transfer";
 import { trackKey } from "./track-key";
 import { YtdlpMissingError, ytdlpAudio, ytdlpCaptions, ytdlpVideo } from "./ytdlp";
@@ -488,7 +488,7 @@ async function fetchTranscript(
     let { segments } = r;
     // v2: Whisper đôi khi viết liền một mạch, ít dấu chấm → không cắt được câu. Thêm dấu câu bằng LLM
     // (giữ nguyên chữ + thời gian từng từ), giống phụ đề tự động của YouTube. v1 giữ nguyên như cũ.
-    if (version === "v2" && punctuationEnabled() && lacksPunctuation(segments)) segments = await addPunctuation(segments);
+    if (version === "v2") segments = await ensurePunctuation(segments);
     if (!segments.length) throw new Error("Whisper không nhận dạng được câu nào.");
     const result = { videoId, title, track: WHISPER_TRACKS[version], tracks, segments };
     setCached(`yt:${videoId}:${whisperCode(version)}`, result, null);
@@ -526,14 +526,14 @@ async function fetchTranscript(
     try {
       let segments = await picked.load();
       // Phụ đề tự động không có dấu câu → nhờ mô hình ngôn ngữ thêm vào (để chia được thành câu)
-      if (picked.track.auto && punctuationEnabled() && lacksPunctuation(segments)) {
-        segments = await addPunctuation(segments);
-      }
+      if (picked.track.auto) segments = await ensurePunctuation(segments);
       if (segments.length) {
         const result = { videoId, title, track: picked.track, tracks, segments };
-        // Lưu vĩnh viễn: người sau mở cùng video có phụ đề ngay (cả theo mã track cụ thể)
-        setCached(cacheKey, result, null);
-        if (!lang) setCached(`ytp:${videoId}:${picked.track.languageCode}`, result, null);
+        // Lưu vĩnh viễn: người sau mở cùng video có phụ đề ngay (cả theo mã track cụ thể).
+        // Còn đoạn thiếu dấu câu (AI hết lượt) → chỉ giữ tạm, lần sau lấy lại
+        const ttl = picked.track.auto && punctuationIncomplete(segments) ? INCOMPLETE_TTL : null;
+        setCached(cacheKey, result, ttl);
+        if (!lang) setCached(`ytp:${videoId}:${picked.track.languageCode}`, result, ttl);
         return result;
       }
       ytError = new Error("Phụ đề rỗng hoặc không đọc được.");
@@ -557,6 +557,8 @@ async function fetchTranscript(
   }
   return runWhisper(lang === WHISPER ? "v1" : lang === WHISPER_V2 ? "v2" : whisperVersion());
 }
+
+const INCOMPLETE_TTL = 3600_000; // phụ đề còn thiếu dấu câu: giữ 1 giờ rồi làm lại
 
 /**
  * Track tiếng Đức mặc định: phụ đề tự động (ASR của Google) trước — nghe sát lời nói, đúng thời gian từng từ;
@@ -587,7 +589,7 @@ export async function getCorpusSubtitles(videoId: string, { auto = false } = {})
   const asr = auto && punctuationEnabled() ? de.find((t) => t.track.auto) : undefined;
   if (!asr) return null;
   let segments = await asr.load();
-  if (lacksPunctuation(segments)) segments = await addPunctuation(segments);
+  segments = await ensurePunctuation(segments);
   return { title, segments, auto: true };
 }
 

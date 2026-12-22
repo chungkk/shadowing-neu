@@ -11,6 +11,8 @@ import {
 } from "./corpus-db";
 import { channelIdVideosUrl, ytdlpChannel, type ChannelListing } from "./ytdlp";
 import { getCorpusSubtitles } from "./youtube";
+import { punctuateQuotaLeft } from "./ai-providers";
+import { punctuationIncomplete } from "./punctuate";
 import { fetchFeed, getPodcastTranscript, pickTranscriptRef, podcastChannelId, podcastVideoId } from "./podcast";
 import { mergeIntoSentences, type Segment } from "./subtitles";
 
@@ -34,6 +36,8 @@ const PER_RUN = Math.max(1, Number(process.env.CORPUS_PER_RUN) || 25);
 const WHISPER_PER_RUN = Math.max(0, Number(process.env.CORPUS_WHISPER_PER_RUN ?? 1) || 0);
 const WHISPER_MAX_SEC = 45 * 60; // tập dài hơn không chạy Whisper (tốn hạn mức) — trừ khi RSS có sẵn transcript
 const PAUSE_MS = 3000;
+/** Hạn mức thêm dấu câu trong ngày còn dưới mức này → kênh nhận phụ đề tự động chờ lượt sau, nhường cho bài học */
+const MIN_QUOTA = 0.5;
 const MAX_ATTEMPTS = 3;
 const RETRY_AFTER_MS = 6 * 3600_000;
 
@@ -126,12 +130,15 @@ async function collectYouTube(ch: YtChannel, budget: Budget): Promise<{ added: n
   let error = "";
   for (const v of videos) {
     if (budget.left <= 0 || budget.stop) break;
+    if (ch.corpusAuto && punctuateQuotaLeft() < MIN_QUOTA) break;
     const prev = known.get(v.id);
     if (lessons.has(v.id) || !due(prev, now)) continue; // đã là bài học → tìm được qua bài học rồi
     budget.left--;
     const base = { sourceId: v.id, channelId: ch.id, title: v.title, attempts: (prev?.attempts ?? 0) + 1 };
     try {
       const subs = await getCorpusSubtitles(v.id, { auto: ch.corpusAuto });
+      // AI hết lượt giữa chừng → thử lại lượt sau (lần cuối thì nhận bản đang có)
+      if (subs?.auto && base.attempts < MAX_ATTEMPTS && punctuationIncomplete(subs.segments)) throw new Error("Chưa thêm đủ dấu câu");
       const sentences = subs ? toCorpusSentences(subs.segments) : [];
       if (sentences.length) {
         saveCorpusItem({ ...base, status: "ok", sentences });

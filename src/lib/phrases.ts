@@ -83,7 +83,7 @@ export async function findPhrases(sentences: string[], lang: WordLang): Promise<
   return keys.map((k) => found.get(k) ?? []);
 }
 
-const PREWARM_LANGS: WordLang[] = ["vi", "de"]; // ngôn ngữ giao diện của app
+const PREWARM_LANGS: WordLang[] = ["vi"]; // bản tiếng Đức (giao diện "de" trên app) làm khi có người mở — đỡ nửa hạn mức mỗi bài
 const prewarming = new Set<string>();
 const prewarmDone = new Set<string>();
 const MAX_PREWARM_DONE = 2000;

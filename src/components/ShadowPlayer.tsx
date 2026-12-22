@@ -618,11 +618,11 @@ export default function ShadowPlayer({
   /** Dịch câu i và ~20 câu kế tiếp (chỉ những câu chưa có / chưa đang dịch); server có kho bản dịch dùng chung */
   const translateFrom = useCallback(
     async (i: number) => {
-      const list = segments
-        .slice(i, i + 20)
-        .map((s) => s.text)
-        .filter((t) => !(t in tr) && !trPending.current.has(t));
-      if (!list.length) return;
+      const missing = (n: number) =>
+        segments.slice(i, i + n).map((s) => s.text).filter((t) => !(t in tr) && !trPending.current.has(t));
+      // Còn đủ bản dịch cho 5 câu tới → chưa gọi; gọi thì lấy cả lô (không gọi 1 câu mỗi lần sang câu mới)
+      if (!missing(6).length) return;
+      const list = missing(20);
       list.forEach((t) => trPending.current.add(t));
       try {
         const data = await clientApi<{ translations: string[] }>("/translate", { method: "POST", body: { sentences: list } });
@@ -646,11 +646,10 @@ export default function ShadowPlayer({
   /** Tìm cụm từ cố định cho câu i và ~30 câu kế tiếp (server phân tích 1 lần mỗi câu, dùng chung mọi người) */
   const phrasesFrom = useCallback(
     async (i: number) => {
-      const list = segments
-        .slice(i, i + 30)
-        .map((s) => s.text)
-        .filter((x) => !(x in phr) && !phrPending.current.has(x));
-      if (!list.length) return;
+      const missing = (n: number) =>
+        segments.slice(i, i + n).map((s) => s.text).filter((x) => !(x in phr) && !phrPending.current.has(x));
+      if (!missing(8).length) return;
+      const list = missing(30);
       list.forEach((x) => phrPending.current.add(x));
       try {
         const r = await clientApi<{ phrases: Phrase[][] }>("/phrases", { method: "POST", body: { sentences: list, lang: LANG } });

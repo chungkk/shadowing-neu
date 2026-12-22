@@ -1547,10 +1547,11 @@ export default function Player({
   /** Dịch câu i (hoặc batch 20 câu) — hoạt động cho cả khách */
   const translateFrom = useCallback(
     async (i: number, singleOnly = false) => {
-      const list = (singleOnly ? segments.slice(i, i + 1) : segments.slice(i, i + 20))
-        .map((s) => s.text)
-        .filter((x) => !(x in tr) && !trPending.current.has(x));
-      if (!list.length) return;
+      const missing = (from: number, n: number) =>
+        segments.slice(from, from + n).map((s) => s.text).filter((x) => !(x in tr) && !trPending.current.has(x));
+      // Còn đủ bản dịch cho 5 câu tới → chưa gọi; gọi thì lấy cả lô (không gọi 1 câu mỗi lần sang câu mới)
+      if (!missing(i, singleOnly ? 1 : 6).length) return;
+      const list = missing(i, 20);
       list.forEach((x) => trPending.current.add(x));
       try {
         const r = await api<{ translations: string[] }>("/translate", { method: "POST", body: { sentences: list } });
@@ -1578,11 +1579,10 @@ export default function Player({
 
   const phrasesFrom = useCallback(
     async (i: number) => {
-      const list = segments
-        .slice(i, i + 30)
-        .map((s) => s.text)
-        .filter((x) => !(`${lang}|${x}` in phr) && !phrPending.current.has(`${lang}|${x}`));
-      if (!list.length) return;
+      const missing = (n: number) =>
+        segments.slice(i, i + n).map((s) => s.text).filter((x) => !(`${lang}|${x}` in phr) && !phrPending.current.has(`${lang}|${x}`));
+      if (!missing(8).length) return;
+      const list = missing(30);
       list.forEach((x) => phrPending.current.add(`${lang}|${x}`));
       try {
         const r = await api<{ phrases: Phrase[][] }>("/phrases", { method: "POST", body: { sentences: list, lang } });

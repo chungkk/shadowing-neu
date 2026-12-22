@@ -19,6 +19,8 @@ import {
   nextPunctuateProviders,
   nextTranslateProviders,
   nextWhisperProviders,
+  noteQuota,
+  punctuateQuotaLeft,
   resetProviderStateForTests,
 } from "../src/lib/ai-providers.ts";
 
@@ -85,29 +87,35 @@ test("nextDubProviders and nextPunctuateProviders: Groq → Gemini (→ OpenAI),
   assert.equal(nextDubProviders(FULL_ENV)[0].extra.temperature, 0.45);
 
   resetProviderStateForTests();
-  assert.deepEqual(nextPunctuateProviders(FULL_ENV).map((p) => p.name), [G_SMALL, G_SMALL, GEMINI]);
+  assert.deepEqual(nextPunctuateProviders(FULL_ENV).map((p) => p.name), [G_SMALL, G_SMALL, GEMINI, G_LARGE, G_LARGE]);
   assert.equal(hasAnyPunctuateProvider({ ...FULL_ENV, PUNCTUATE_MODEL: "off" }), false);
   assert.deepEqual(nextPunctuateProviders({ ...FULL_ENV, PUNCTUATE_MODEL: "off" }), []);
 });
 
-test("comma-separated GROQ_API_KEYS rotates keys and preserves fallback keys", () => {
+test("comma-separated GROQ_API_KEYS and GEMINI_API_KEYS rotate evenly and keep the other keys as fallback", () => {
   resetProviderStateForTests();
   const env = { GROQ_API_KEYS: "gsk_one, gsk_two" };
-  const c0 = nextPunctuateProviders(env); // active=1 → keyStep 0
-  const c1 = nextPunctuateProviders(env); // active=1 → keyStep 1
-  const c2 = nextPunctuateProviders(env); // active=1 → keyStep 2
-  assert.deepEqual(
-    c0.map((p) => p.key),
-    ["gsk_one", "gsk_two"],
-  );
-  assert.deepEqual(
-    c1.map((p) => p.key),
-    ["gsk_two", "gsk_one"],
-  );
-  assert.deepEqual(
-    c2.map((p) => p.key),
-    ["gsk_one", "gsk_two"],
-  );
+  const small = () => nextPunctuateProviders(env).filter((p) => p.tier === "small").map((p) => p.key);
+  assert.deepEqual(small(), ["gsk_one", "gsk_two"]);
+  assert.deepEqual(small(), ["gsk_two", "gsk_one"]);
+  assert.deepEqual(small(), ["gsk_one", "gsk_two"]);
+  const gem = { GEMINI_API_KEYS: "g1,g2,g3" };
+  assert.deepEqual([0, 1, 2, 3].map(() => nextTranslateProviders(gem)[0].key), ["g1", "g2", "g3", "g1"]);
+});
+
+test("punctuateQuotaLeft: from Groq headers, unknown keys count as full, recovers over the day", () => {
+  resetProviderStateForTests();
+  const env = { GROQ_API_KEYS: "a,b" };
+  const now = 1_000_000_000;
+  assert.equal(punctuateQuotaLeft(env, now), 1);
+  const h = (left) => new Headers({ "x-ratelimit-remaining-requests": String(left), "x-ratelimit-limit-requests": "100" });
+  noteQuota({ vendor: "groq", key: "a", model: DEFAULT_GROQ_SMALL_MODEL }, h(0), now);
+  assert.equal(punctuateQuotaLeft(env, now), 0.5);
+  noteQuota({ vendor: "groq", key: "b", model: DEFAULT_GROQ_SMALL_MODEL }, h(20), now);
+  assert.equal(punctuateQuotaLeft(env, now), 0.1);
+  assert.ok(Math.abs(punctuateQuotaLeft(env, now + 43_200_000) - 0.6) < 1e-9);
+  noteQuota({ vendor: "gemini", key: "a", model: DEFAULT_GROQ_SMALL_MODEL }, h(100), now); // không phải Groq → bỏ qua
+  assert.equal(punctuateQuotaLeft(env, now), 0.1);
 });
 
 test("429 and 401/403/503 cooldowns demote failing providers while keeping them as last resort", () => {

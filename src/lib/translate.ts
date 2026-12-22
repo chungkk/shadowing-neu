@@ -6,6 +6,7 @@ import {
   hasAnyTranslateProvider,
   isDailyQuota,
   markProviderFailure,
+  noteQuota,
   nextChatJsonProviders,
   nextDubProviders,
   nextTranslateProviders,
@@ -213,15 +214,21 @@ async function fetchChatCompletion(
   bodyObj: Record<string, unknown>,
   signal: AbortSignal,
 ): Promise<Response> {
-  return fetch(p.url, {
+  const res = await fetch(p.url, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${p.key}` },
     body: JSON.stringify(bodyObj),
     signal,
   });
+  noteQuota(p, res.headers);
+  return res;
 }
 
-function extractTranslations(providerName: string, rawContent: string, expectedCount: number): string[] {
+/**
+ * `partial`: chấp nhận thiếu vài câu ("" ở chỗ thiếu) nếu mô hình giữ đúng số thứ tự tới câu CUỐI. Thiếu câu cuối = có thể đã gộp
+ * câu rồi đánh số lại (mọi câu sau bị lệch) → vẫn coi là sai định dạng.
+ */
+export function extractTranslations(providerName: string, rawContent: string, expectedCount: number, partial = false): string[] {
   let parsed: unknown;
   try {
     parsed = parseJsonLoose(rawContent);
@@ -241,9 +248,11 @@ function extractTranslations(providerName: string, rawContent: string, expectedC
     if (typeof x === "number" && Number.isFinite(x)) return String(x);
     return undefined;
   });
-  if (!out.every((x) => x !== undefined)) {
+  const got = out.filter((x) => x !== undefined).length;
+  if (partial && !Array.isArray(t) && out.at(-1) !== undefined && got >= expectedCount / 2) return out.map((x) => x ?? "");
+  if (got < expectedCount) {
     throw new FormatError(
-      `${providerName}: trả về sai định dạng (${out.filter((x) => x !== undefined).length}/${expectedCount} câu)`,
+      `${providerName}: trả về sai định dạng (${got}/${expectedCount} câu)`,
     );
   }
   return out as string[];
@@ -285,8 +294,8 @@ async function callProvider(
       throw new Error(`${p.name} ${res.status}: ${errText.slice(0, 200)}`);
     }
     const data: { choices?: { message?: { content?: string } }[] } = await res.json();
-    // Thiếu câu nào hoặc JSON lỗi = ném FormatError để chia đôi lô dịch lại
-    return extractTranslations(p.name, data.choices?.[0]?.message?.content ?? "{}", sentences.length);
+    // Thiếu vài câu giữa chừng → giữ câu đã có, câu thiếu hỏi tiếp; JSON lỗi / nghi lệch số thứ tự → FormatError, chia đôi lô
+    return extractTranslations(p.name, data.choices?.[0]?.message?.content ?? "{}", sentences.length, true);
   }
 }
 

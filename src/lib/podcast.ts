@@ -3,7 +3,7 @@ import { lookup } from "node:dns/promises";
 import { getCached, setCached } from "./db";
 import { maxSourceBytes, transcribeLongAudio } from "./audio-prep";
 import { whisperEnabled, whisperVersion, type WhisperVersion } from "./whisper";
-import { addPunctuation, lacksPunctuation, punctuationEnabled } from "./punctuate";
+import { ensurePunctuation } from "./punctuate";
 import { parseSubtitleFile, type Segment } from "./subtitles";
 import { WHISPER, WHISPER_V2, isWhisper, type Track, type Transcript } from "./youtube";
 import {
@@ -247,7 +247,7 @@ async function loadRssTranscript(ref: PodcastTranscriptRef): Promise<Segment[]> 
   const { data } = await safeFetch(ref.url, { maxBytes: TRANSCRIPT_MAX_BYTES });
   const text = decoder.decode(data);
   let segments = /json/.test(ref.type) ? parseJsonTranscript(text) : parseSubtitleFile(text);
-  if (segments.length && punctuationEnabled() && lacksPunctuation(segments)) segments = await addPunctuation(segments);
+  if (segments.length) segments = await ensurePunctuation(segments);
   return segments;
 }
 
@@ -318,7 +318,7 @@ export async function getPodcastTranscript(
     const blob = new Blob([data.buffer as ArrayBuffer], { type: contentType.split(";")[0] || "audio/mpeg" });
     const r = await transcribeLongAudio(blob, filename, { version: wanted });
     let { segments } = r;
-    if (r.version === "v2" && punctuationEnabled() && lacksPunctuation(segments)) segments = await addPunctuation(segments);
+    if (r.version === "v2") segments = await ensurePunctuation(segments);
     if (!segments.length) throw new PodcastError("Whisper không nhận dạng được câu nào.");
     const result: Transcript = { videoId, title: ep.title, track: WHISPER_TRACKS[r.version], tracks, segments };
     setCached(whisperKey(r.version), result, null);
