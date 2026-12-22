@@ -1,7 +1,6 @@
-import { timingSafeEqual } from "node:crypto";
 import { runAutoPost } from "@/lib/auto-post";
 import { runCorpus } from "@/lib/corpus";
-import { apiAdmin } from "@/lib/api";
+import { internalOrAdmin } from "@/lib/api";
 
 /**
  * POST → kiểm tra các kênh bật "Tự động đăng" và tạo bài cho video mới (lib/auto-post.ts).
@@ -10,13 +9,8 @@ import { apiAdmin } from "@/lib/api";
  * để hai việc không cùng lúc gọi YouTube.
  */
 export async function POST(req: Request) {
-  const token = (globalThis as unknown as { __autoPostToken?: string }).__autoPostToken;
-  const sent = req.headers.get("x-auto-post-token") ?? "";
-  const internal = !!token && sent.length === token.length && timingSafeEqual(Buffer.from(sent), Buffer.from(token));
-  if (!internal) {
-    const admin = await apiAdmin();
-    if (admin instanceof Response) return admin;
-  }
+  const denied = await internalOrAdmin(req);
+  if (denied) return denied;
   void runAutoPost()
     .catch((e) => console.error("[auto-post]", e))
     .then(() => runCorpus())

@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import "server-only";
 import { envAdminEmail, getCurrentUser, type User } from "./auth";
 import { getVocabAutoSave } from "./db";
@@ -54,6 +55,15 @@ export async function apiAdmin(): Promise<User | Response> {
 }
 
 /** Dữ liệu người dùng trả cho app (không bao giờ có mật khẩu) */
+/** Route chạy nền: bộ hẹn giờ trong instrumentation.ts (mã ngẫu nhiên tạo lúc khởi động) hoặc admin. Trả Response = từ chối */
+export async function internalOrAdmin(req: Request): Promise<Response | null> {
+  const token = (globalThis as unknown as { __autoPostToken?: string }).__autoPostToken;
+  const sent = Buffer.from(req.headers.get("x-auto-post-token") ?? "");
+  if (token && sent.length === token.length && timingSafeEqual(sent, Buffer.from(token))) return null;
+  const admin = await apiAdmin();
+  return admin instanceof Response ? admin : null;
+}
+
 export const publicUser = (u: User) => ({
   id: u.id,
   name: u.name,

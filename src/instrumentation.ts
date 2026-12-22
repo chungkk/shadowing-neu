@@ -15,14 +15,17 @@ export async function register() {
   g.__autoPostToken = randomBytes(24).toString("hex");
   const minutes = Math.max(5, Number(process.env.AUTO_POST_MINUTES) || 30);
   const port = process.env.PORT || "3000";
-  const tick = () =>
-    fetch(`http://127.0.0.1:${port}/api/v1/admin/auto-post`, { method: "POST", headers: { "x-auto-post-token": g.__autoPostToken! } })
+  const call = (name: string) =>
+    fetch(`http://127.0.0.1:${port}/api/v1/admin/${name}`, { method: "POST", headers: { "x-auto-post-token": g.__autoPostToken! } })
       .then((r) => {
-        if (!r.ok) console.error(`[auto-post] gọi route lỗi HTTP ${r.status}`);
+        if (!r.ok) console.error(`[${name}] gọi route lỗi HTTP ${r.status}`);
       })
-      .catch((e) => console.error("[auto-post] không gọi được route:", (e as Error).message));
+      .catch((e) => console.error(`[${name}] không gọi được route:`, (e as Error).message));
+  const tick = () => call("auto-post");
   g.__autoPostTimer = setInterval(tick, minutes * 60_000);
   setTimeout(tick, 2 * 60_000); // lần đầu: 2 phút sau khi server lên
+  // Canh chữ theo audio cho bài mới / vừa sửa phụ đề (lib/lesson-align.ts) — không có bài chờ thì chỉ tốn 1 câu SQL
+  if (process.env.ALIGN_URL) setInterval(() => call("align"), 2 * 60_000);
 }
 
 /**

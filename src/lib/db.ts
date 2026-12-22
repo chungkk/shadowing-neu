@@ -348,6 +348,19 @@ function open() {
       updated_at INTEGER NOT NULL -- ms
     );
     CREATE INDEX IF NOT EXISTS auto_post_videos_channel ON auto_post_videos (channel_id, updated_at);
+    -- Bài đã canh chữ theo audio (lib/lesson-align.ts). Không có dòng = chưa canh; phụ đề của bài đổi → trigger xoá dòng → canh lại
+    CREATE TABLE IF NOT EXISTS lesson_align (
+      lesson_id INTEGER PRIMARY KEY,
+      status TEXT NOT NULL, -- 'done' | 'skipped' (audio không khớp chữ, câu admin tự chỉnh giờ) | 'error' (thử lại sau)
+      good REAL, -- tỉ lệ từ canh chắc chắn
+      reason TEXT NOT NULL DEFAULT '',
+      attempts INTEGER NOT NULL DEFAULT 0,
+      updated_at INTEGER NOT NULL -- ms
+    );
+    CREATE TRIGGER IF NOT EXISTS lesson_align_reset AFTER UPDATE OF segments ON lessons WHEN old.segments IS NOT new.segments
+      BEGIN DELETE FROM lesson_align WHERE lesson_id = old.id; END;
+    CREATE TRIGGER IF NOT EXISTS lesson_align_gone AFTER DELETE ON lessons
+      BEGIN DELETE FROM lesson_align WHERE lesson_id = old.id; END;
   `);
   // Cấu hình tự động đăng bài theo từng kênh (trang admin kênh)
   const chCols = db.prepare("PRAGMA table_info(yt_channels)").all() as { name: string }[];
@@ -817,6 +830,49 @@ export function videosMissingChannel(limit: number): string[] {
       .prepare("SELECT DISTINCT video_id FROM lessons WHERE channel_title IS NULL AND owner_id IS NULL AND video_id NOT LIKE 'pod:%' LIMIT ?")
       .all(limit) as { video_id: string }[]
   ).map((r) => r.video_id);
+}
+
+const ALIGN_ATTEMPTS = 4;
+
+/** Bài kế tiếp cần canh chữ theo audio: bài mới trước, rồi bài lỗi đã chờ đủ lâu (1, 2, 3 giờ) */
+export function nextLessonToAlign(): { id: number; title: string; videoId: string; audioUrl: string | null; segments: string } | null {
+  return (
+    (conn()
+      .prepare(
+        `SELECT l.id, l.title, l.video_id AS videoId, l.audio_url AS audioUrl, l.segments FROM lessons l LEFT JOIN lesson_align a ON a.lesson_id = l.id
+         WHERE a.lesson_id IS NULL OR (a.status = 'error' AND a.attempts < ? AND a.updated_at < ? - a.attempts * 3600000)
+         ORDER BY a.lesson_id IS NOT NULL, l.id DESC LIMIT 1`,
+      )
+      .get(ALIGN_ATTEMPTS, Date.now()) as { id: number; title: string; videoId: string; audioUrl: string | null; segments: string } | undefined) ?? null
+  );
+}
+
+/** Ghi giờ đã canh. Phụ đề đã bị sửa trong lúc canh (khác `before`) → không ghi, trả false */
+export function saveAlignedLesson(id: number, before: string, segments: Segment[], good: number): boolean {
+  const db = conn();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const ok = db.prepare("UPDATE lessons SET segments = ? WHERE id = ? AND segments = ?").run(JSON.stringify(segments), id, before).changes === 1;
+    if (ok) db.prepare("INSERT OR REPLACE INTO lesson_align (lesson_id, status, good, updated_at) VALUES (?, 'done', ?, ?)").run(id, good, Date.now());
+    db.exec("COMMIT");
+    if (ok) {
+      statsCache.delete(id);
+      invalidateLessonsCache();
+    }
+    return ok;
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}
+
+export function markLessonAlign(id: number, status: "skipped" | "error", reason: string, good: number | null = null) {
+  conn()
+    .prepare(
+      `INSERT INTO lesson_align (lesson_id, status, good, reason, attempts, updated_at) SELECT id, ?, ?, ?, 1, ? FROM lessons WHERE id = ?
+       ON CONFLICT (lesson_id) DO UPDATE SET status = excluded.status, good = excluded.good, reason = excluded.reason, attempts = attempts + 1, updated_at = excluded.updated_at`,
+    )
+    .run(status, good, reason.slice(0, 300), Date.now(), id);
 }
 
 /** Link audio mới của bài podcast (link cũ trong RSS đã đổi / hết hạn) */

@@ -261,6 +261,15 @@ function audioFilename(url: string, contentType: string): string {
   return "audio.mp3";
 }
 
+/** Tải audio của 1 tập */
+export async function downloadEpisodeAudio(audioUrl: string, audioType = ""): Promise<{ blob: Blob; filename: string }> {
+  const { data, contentType, url } = await safeFetch(audioUrl, { maxBytes: await maxSourceBytes(), timeoutMs: 10 * 60_000 });
+  return {
+    blob: new Blob([data.buffer as ArrayBuffer], { type: contentType.split(";")[0] || "audio/mpeg" }),
+    filename: audioFilename(url, contentType || audioType),
+  };
+}
+
 const gp = globalThis as unknown as { __podInflight?: Map<string, Promise<Transcript>> };
 const inflight = (gp.__podInflight ??= new Map());
 
@@ -313,9 +322,7 @@ export async function getPodcastTranscript(
     if (!canWhisper) {
       throw new PodcastError(whisper ? "Tập này không có transcript tiếng Đức, và Whisper chưa được bật." : "Tập này chưa có transcript tiếng Đức.");
     }
-    const { data, contentType, url } = await safeFetch(ep.audioUrl, { maxBytes: await maxSourceBytes(), timeoutMs: 10 * 60_000 });
-    const filename = audioFilename(url, contentType || ep.audioType);
-    const blob = new Blob([data.buffer as ArrayBuffer], { type: contentType.split(";")[0] || "audio/mpeg" });
+    const { blob, filename } = await downloadEpisodeAudio(ep.audioUrl, ep.audioType);
     const r = await transcribeLongAudio(blob, filename, { version: wanted });
     let { segments } = r;
     if (r.version === "v2") segments = await ensurePunctuation(segments);

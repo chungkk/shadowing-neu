@@ -146,3 +146,29 @@ test("tokenize: Whisper giữ mốc đầu từ, đệm cuối câu; YouTube d�
   assert.equal(playFrom([{ start: 0, end: 1 }, { start: 1.05, end: 2 }], 1), 1);
   assert.equal(playFrom([{ start: 0, end: 1 }, { start: 3, end: 4 }], 1), 2.9);
 });
+
+const { alignInput, applyAlignment, mergeIntoSentences } = await import(new URL("../src/lib/subtitles.ts", import.meta.url).href);
+
+test("canh chữ theo audio: gửi đủ từ, ghép lại giữ nguyên chữ + dòng, có mốc hết từ", () => {
+  const segs = [
+    { start: 1, end: 3, text: "Guten Tag.", words: [[1, "Guten"], [2, "Tag."]] },
+    { start: 3, end: 6, text: "Wie geht es?", turn: true }, // phụ đề kênh: không có giờ từng từ
+  ];
+  const { words, breaks } = alignInput(segs);
+  assert.deepEqual(words.map((x) => x[1]), ["Guten", "Tag.", "Wie", "geht", "es?"]);
+  assert.deepEqual(breaks, [0, 2]);
+  assert.ok(words.every((x) => x[2] === null));
+  const out = applyAlignment(segs, [[1.2, 1.5], [1.6, 2], [3.3, 3.5], [3.5, 3.8], [3.8, 4.1]], -0.1);
+  assert.deepEqual(out.map((s) => s.text), segs.map((s) => s.text));
+  assert.equal(out[1].turn, true);
+  assert.deepEqual(out[1].words, [[3.2, "Wie", 3.4], [3.4, "geht", 3.7], [3.7, "es?", 4]]);
+  assert.equal(out[0].start, 1.1);
+  assert.equal(out[1].end, 4);
+  assert.ok(mergeIntoSentences(out).at(-1).end < 4.3); // dừng khi dứt lời, không kéo tới 6 s
+});
+
+test("canh chữ theo audio: số từ lệch → báo lỗi, không ghi bậy", () => {
+  const segs = [{ start: 0, end: 2, text: "Ja genau." }];
+  assert.throws(() => applyAlignment(segs, [[0, 1]]));
+  assert.throws(() => applyAlignment(segs, [[0, 1], [1, 2], [2, 3]]));
+});

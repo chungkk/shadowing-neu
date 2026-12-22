@@ -416,6 +416,30 @@ export function keepWordTimings(edited: Segment[], ...originals: Segment[][]): S
   return edited.map((s) => byKey.get(key(s)) ?? s);
 }
 
+/** Dữ liệu gửi dịch vụ canh chữ (services/align): mọi từ kèm giờ hiện có, và chỉ số từ mở đầu mỗi câu */
+export function alignInput(segs: Segment[]): { words: [start: number, text: string, end: number | null][]; breaks: number[] } {
+  const ends = segs.flatMap((s) => (s.words ? s.words.map((w) => w[2] ?? null) : s.text.split(/\s+/).filter(Boolean).map(() => null)));
+  const toks = tokenize(segs);
+  const breaks = toks.flatMap((k, i) => (!i || endsSentence(toks[i - 1].w) || k.t - toks[i - 1].t > SILENCE + 1 ? [i] : []));
+  return { words: toks.map((k, i) => [k.t, k.w, ends[i]]), breaks };
+}
+
+/** Ghép giờ đã canh vào phụ đề: chữ và cách chia dòng giữ nguyên. `offset`: bù độ trễ của file audio đã canh (giây) */
+export function applyAlignment(segs: Segment[], times: [start: number, end: number][], offset = 0): Segment[] {
+  const at = (t: number) => Math.round(Math.max(0, t + offset) * 1000) / 1000;
+  let k = 0;
+  const out = segs.flatMap((s) => {
+    const texts = s.words?.map((w) => w[1]) ?? s.text.split(/\s+/).filter(Boolean);
+    const words = texts.map((w): Word => {
+      const [a, b] = times[k++] ?? [NaN, NaN];
+      return [at(a), w, Math.max(at(b), at(a) + 0.02)];
+    });
+    return words.length ? [{ ...s, start: words[0][0], end: words[words.length - 1][2]!, words }] : [];
+  });
+  if (k !== times.length || times.some((t) => !Number.isFinite(t[0]) || !Number.isFinite(t[1]))) throw new Error(`Số từ không khớp (${k} / ${times.length}).`);
+  return out;
+}
+
 export function formatTime(t: number): string {
   const m = Math.floor(t / 60);
   const s = Math.floor(t % 60);
