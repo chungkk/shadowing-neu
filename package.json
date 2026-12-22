@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test:ui": "playwright test",
     "test:ai": "node --test --conditions=react-server tools/ai-providers.test.mjs",
+    "test:tts": "node --test --conditions=react-server tools/tts-providers.test.mjs",
     "test:security": "node --test --conditions=react-server tools/security-concurrency.test.mjs",
     "test:streak": "node --test --conditions=react-server tools/shadow-streak.test.mjs",
     "test:grammar": "node --test --conditions=react-server tools/grammar.test.mjs",
