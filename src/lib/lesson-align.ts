@@ -45,6 +45,8 @@ async function call<T>(path: string, init: RequestInit & { timeoutMs?: number } 
   throw res.status === 400 ? new Error(msg) : new ServiceDownError(msg);
 }
 
+export const alignHealthy = () => call<{ ok?: boolean }>("/health", { timeoutMs: 8_000 }).then((r) => r.ok === true);
+
 async function requestAlignment(segments: Segment[], audio: Blob): Promise<Result> {
   const meta = new Blob([JSON.stringify(alignInput(segments))]);
   const { id } = await call<{ id: string }>("/jobs", {

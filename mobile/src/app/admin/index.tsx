@@ -271,6 +271,7 @@ export default function AdminDashboard() {
             onPress={() => router.push("/admin/feedback")}
           />
           <Row icon="person.2" title={t("admin.users")} value={s ? fmt(s.users.total) : undefined} onPress={() => router.push("/admin/users")} />
+          <Row icon="waveform.path.ecg" title={t("admin.health")} subtitle={t("admin.healthSub")} onPress={() => router.push("/admin/health")} />
           <Row
             icon="safari"
             title={t("admin.openWeb")}

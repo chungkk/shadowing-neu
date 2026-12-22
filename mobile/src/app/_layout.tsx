@@ -70,6 +70,7 @@ function AppStack() {
         <Stack.Screen name="admin/users" options={{ title: "" }} />
         <Stack.Screen name="admin/lessons" options={{ title: "" }} />
         <Stack.Screen name="admin/feedback" options={{ title: "" }} />
+        <Stack.Screen name="admin/health" options={{ title: "" }} />
         <Stack.Screen name="admin/podcasts/index" options={{ title: "" }} />
         <Stack.Screen name="admin/podcasts/[id]" options={{ title: "" }} />
         <Stack.Screen name="review" options={{ title: "" }} />

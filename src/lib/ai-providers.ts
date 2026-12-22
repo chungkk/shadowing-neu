@@ -450,6 +450,21 @@ export function openaiAttachmentProviders(env: EnvLike = process.env, now = Date
   return demoteCoolingDown(buildOpenAIProviders(openaiConfig(env), model, openaiExtra(model)), now);
 }
 
+/** Mọi key + model đang cấu hình, để trang Sức khoẻ AI gọi thử từng cái (KHÔNG tăng bộ đếm round-robin của Groq / Whisper) */
+export function healthTargets(env: EnvLike = process.env): Record<"groqSmall" | "groqLarge" | "gemini" | "openai", LlmProvider[]> & { whisper: WhisperProvider[] } {
+  const m = textModels(env);
+  const groq = groqTranslateConfig(env);
+  const gemini = geminiConfig(env);
+  const extra = { reasoning_effort: "low" };
+  return {
+    groqSmall: buildGroqProviders(groq, m.groqSmall, "small", extra),
+    groqLarge: m.groqLarge === m.groqSmall ? [] : buildGroqProviders(groq, m.groqLarge, "large", extra),
+    gemini: (gemini?.keys ?? []).map((key) => ({ name: `gemini:${m.gemini}`, vendor: "gemini", tier: "large", url: gemini!.url, key, model: m.gemini, extra: { reasoning_effort: "none" } })),
+    openai: buildOpenAIProviders(openaiConfig(env), m.openai, openaiExtra(m.openai)),
+    whisper: buildWhisperCandidates(env, 0),
+  };
+}
+
 /** Kiểm tra thuần túy (KHÔNG tăng bộ đếm round-robin) xem có bật thêm dấu câu tự động không. */
 export function hasAnyPunctuateProvider(env: EnvLike = process.env): boolean {
   if (env.PUNCTUATE_MODEL === "off") return false;

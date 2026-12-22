@@ -10,6 +10,7 @@
     "test:ui": "playwright test",
     "test:ai": "node --test --conditions=react-server tools/ai-providers.test.mjs",
     "test:punctuate": "node --test --conditions=react-server tools/punctuate.test.mjs",
+    "test:health": "node --test --conditions=react-server tools/health.test.mjs",
     "test:tts": "node --test --conditions=react-server tools/tts-providers.test.mjs",
     "test:security": "node --test --conditions=react-server tools/security-concurrency.test.mjs",
     "test:streak": "node --test --conditions=react-server tools/shadow-streak.test.mjs",
