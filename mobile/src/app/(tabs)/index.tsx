@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { calcDictationPercent } from "@shared/dictation-progress";
+import { studyOrder } from "@shared/lesson-order";
 import { BrandBar } from "@/components/Brand";
 import { DownloadButton } from "@/components/DownloadButton";
 import { Mascot } from "@/components/Mascot";
@@ -49,6 +50,16 @@ const percent = (p?: ProgressSummary, dictTotal?: number) => {
 };
 /** Số câu chép được Chính tả của bài; undefined khi bài không bật Chính tả */
 const dictTotalOf = (l?: LessonSummary) => (l?.dictation ? (l.dictSentenceCount ?? l.sentenceCount ?? l.segmentCount) : undefined);
+
+/** Bài đang dở (mới học nhất trước) → chưa học → đã học xong ở cuối; học lại bài đã xong thì tính là đang dở */
+function orderForStudy(list: LessonSummary[], progressOf: Map<string, ProgressSummary>): LessonSummary[] {
+  const recency = new Map([...progressOf.keys()].map((source, i) => [source, i])); // progressOf xếp mới học nhất trước
+  return studyOrder(list, (l) => {
+    const source = `/lesson/${l.id}`;
+    const p = progressOf.get(source);
+    return { percent: percent(p, dictTotalOf(l)), completed: !!p?.completed, recency: recency.get(source) ?? 0 };
+  });
+}
 
 const sentences = (l: LessonSummary) => l.sentenceCount ?? l.segmentCount;
 
@@ -460,8 +471,8 @@ export default function LessonsScreen() {
   );
 
   const shown = useMemo(
-    () => baseMatching.filter((l) => !level || l.level === level),
-    [baseMatching, level],
+    () => orderForStudy(baseMatching.filter((l) => !level || l.level === level), progressOf),
+    [baseMatching, level, progressOf],
   );
 
   const items = useMemo((): Item[] => {
@@ -530,7 +541,7 @@ export default function LessonsScreen() {
 
       {/* Bài học riêng của bạn */}
       {myOwnLessons.length > 0 && (
-        <Shelf title={t("lessons.ownHeading")} lessons={myOwnLessons} cardWidth={shelfCard} pad={PAD} progressOf={progressOf} />
+        <Shelf title={t("lessons.ownHeading")} lessons={orderForStudy(myOwnLessons, progressOf)} cardWidth={shelfCard} pad={PAD} progressOf={progressOf} />
       )}
 
       {/* Bộ lọc thư viện: 1 hàng cuộn ngang — Tất cả · Video · Podcast | A1 · A2 · B1 · B2 · Nhóm theo kênh */}
