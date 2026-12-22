@@ -1,20 +1,19 @@
 import "server-only";
-import { hasAnyWhisperProvider, isCloudflareDailyExhausted, isKeyDisabled, markProviderFailure, nextWhisperProviders, rateLimitWaitMs, type WhisperProvider } from "./ai-providers";
+import { hasAnyWhisperProvider, isKeyDisabled, markProviderFailure, nextWhisperProviders, rateLimitWaitMs, type WhisperProvider } from "./ai-providers";
 import type { Segment, Word } from "./subtitles";
 import { alignSegments, type RawWord } from "./word-align";
 
 /**
  * Nhận dạng giọng nói (Whisper):
  * - Mặc định xoay vòng 50/50 giữa 2 model độc lập trên Groq (whisper-large-v3 ↔ whisper-large-v3-turbo)
- *   để gấp đôi hạn mức miễn phí, và tự động chuyển dự phòng sang Cloudflare Workers AI (@cf/openai/whisper-large-v3-turbo)
- *   khi Groq báo 429 / lỗi.
+ *   để gấp đôi hạn mức miễn phí. (Cloudflare Whisper đã bỏ 2026-12-22: hạn mức 10.000 Neurons/ngày quá ít.)
  * - Không tự dùng OPENAI_API_KEY trả phí trừ khi đặt WHISPER_OPENAI_FALLBACK=1 hoặc trỏ TRANSCRIBE_API_URL tới OpenAI.
  */
 
 /** Giới hạn file của Whisper API (Groq/OpenAI free tier: 25MB) */
 export const WHISPER_MAX_BYTES = 24 * 1024 * 1024;
 
-// Có Groq / Cloudflare / server Whisper offline (hoặc OpenAI khi bật rõ) → bật Whisper
+// Có Groq / server Whisper offline (hoặc OpenAI khi bật rõ) → bật Whisper
 export const whisperEnabled = () => hasAnyWhisperProvider();
 
 // Đuôi file Whisper API (Groq/OpenAI) chấp nhận. Groq chỉ xét ĐUÔI TÊN FILE: tên "blob" / không đuôi → lỗi 400
@@ -63,7 +62,7 @@ export function whisperFilename(head: Uint8Array, filename: string, mime: string
 export type WhisperVersion = "v1" | "v2";
 export const whisperVersion = (): WhisperVersion => (process.env.WHISPER_VERSION === "v1" ? "v1" : "v2");
 
-/** Gửi 1 file audio lên Whisper (tự xoay vòng Groq v3 ↔ turbo → dự phòng Cloudflare), trả về segment có timestamp + phiên bản đã dùng.
+/** Gửi 1 file audio lên Whisper (tự xoay vòng Groq v3 ↔ turbo), trả về segment có timestamp + phiên bản đã dùng.
  *  `language`: mặc định "de" (bài học tiếng Đức); truyền `null` để Whisper tự nhận diện ngôn ngữ (thuyết minh đa ngôn ngữ). */
 export async function transcribeAudio(
   audio: Blob,
@@ -83,7 +82,6 @@ export async function transcribeAudio(
   }
 
   const cleanPrompt = prompt?.replace(/\s+/g, " ").trim().slice(0, 200) || undefined;
-  let base64Cache: string | null = null;
   let lastErr: Error = new Error("Không nhận dạng được giọng nói lúc này.");
 
   // Mọi nhà cung cấp đều báo hết hạn mức tạm thời (vd. Groq: 2 giờ audio / giờ / model, "try again in 1m51s")
@@ -103,16 +101,7 @@ export async function transcribeAudio(
       }
 
       try {
-        const raw =
-          p.protocol === "cloudflare-json"
-            ? await callCloudflareWhisper(
-                p,
-                (base64Cache ??= Buffer.from(await audio.arrayBuffer()).toString("base64")),
-                cleanPrompt,
-                language,
-                { sent: name, type: audio.type, size: audio.size },
-              )
-            : await callOpenAiMultipart(p, audio, name, version === "v2", cleanPrompt, language);
+        const raw = await callOpenAiMultipart(p, audio, name, version === "v2", cleanPrompt, language);
 
         return buildWhisperResult(raw, offset, version, cleanPrompt);
       } catch (e) {
@@ -159,7 +148,7 @@ function whisperHttpError(p: WhisperProvider, status: number, retryAfter: string
   const message = `Lỗi API nhận dạng giọng nói (${p.name} ${status}): ${detail}`;
   if (isKeyDisabled(status, detail)) return new WhisperKeyError(message);
   if (status !== 429) return new Error(message);
-  return new WhisperRateLimitError(message, isCloudflareDailyExhausted(detail) ? null : rateLimitWaitMs(retryAfter, detail));
+  return new WhisperRateLimitError(message, rateLimitWaitMs(retryAfter, detail));
 }
 
 type NormalizedWhisper = { segments: RawSegment[]; words: RawWord[] };
@@ -205,35 +194,6 @@ async function callOpenAiMultipart(
   }
   const data: { segments?: RawSegment[]; words?: RawWord[] } = await res.json();
   return { segments: data.segments ?? [], words: data.words ?? [] };
-}
-
-async function callCloudflareWhisper(
-  p: WhisperProvider,
-  base64Audio: string,
-  prompt: string | undefined,
-  language: string | null,
-  info: object,
-): Promise<NormalizedWhisper> {
-  const res = await fetch(p.url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${p.key}` },
-    body: JSON.stringify({
-      audio: base64Audio,
-      ...(language ? { language } : {}),
-      ...(prompt ? { initial_prompt: prompt } : {}),
-    }),
-    signal: AbortSignal.timeout(180_000),
-  });
-  if (!res.ok) {
-    const detail = await res.text();
-    markProviderFailure(p, res.status, res.headers.get("retry-after"), Date.now(), detail);
-    console.error("[whisper]", p.name, res.status, info, detail.slice(0, 300));
-    throw whisperHttpError(p, res.status, res.headers.get("retry-after"), detail);
-  }
-  const data: { result?: { segments?: (RawSegment & { words?: RawWord[] })[] } } = await res.json();
-  const rawSegs = data.result?.segments ?? [];
-  const words = rawSegs.flatMap((s) => s.words ?? []);
-  return { segments: rawSegs, words };
 }
 
 function buildWhisperResult(

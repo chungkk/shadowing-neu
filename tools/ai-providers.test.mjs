@@ -3,11 +3,9 @@ import test from "node:test";
 import {
   DEFAULT_CLOUDFLARE_LARGE_MODEL,
   DEFAULT_CLOUDFLARE_SMALL_MODEL,
-  DEFAULT_CLOUDFLARE_WHISPER_MODEL,
   DEFAULT_GROQ_LARGE_MODEL,
   DEFAULT_GROQ_SMALL_MODEL,
   cloudflareChatUrl,
-  cloudflareRunUrl,
   describeActiveTranslateProviders,
   describeActiveWhisperProviders,
   hasAnyPunctuateProvider,
@@ -272,7 +270,7 @@ test("Cloudflare multi-account daily 10k-neuron exhaustion and 5035 paid-model c
   assert.equal(isProviderCoolingDown(cfSmall, now + 10 * 60_000), false);
 });
 
-test("nextWhisperProviders rotates Groq v3 <-> turbo, falls over to Cloudflare, and excludes paid OpenAI by default", () => {
+test("nextWhisperProviders rotates Groq v3 <-> turbo, never uses Cloudflare, and excludes paid OpenAI by default", () => {
   resetProviderStateForTests();
   const env = {
     TRANSCRIBE_API_KEY: "gsk_test",
@@ -291,14 +289,13 @@ test("nextWhisperProviders rotates Groq v3 <-> turbo, falls over to Cloudflare, 
 
   assert.deepEqual(
     w1.map((p) => p.name),
-    ["groq:whisper-large-v3", "groq:whisper-large-v3-turbo", `cloudflare:${DEFAULT_CLOUDFLARE_WHISPER_MODEL}`],
+    ["groq:whisper-large-v3", "groq:whisper-large-v3-turbo"],
   );
   assert.deepEqual(
     w2.map((p) => p.name),
-    ["groq:whisper-large-v3-turbo", "groq:whisper-large-v3", `cloudflare:${DEFAULT_CLOUDFLARE_WHISPER_MODEL}`],
+    ["groq:whisper-large-v3-turbo", "groq:whisper-large-v3"],
   );
-  assert.equal(w1[2].protocol, "cloudflare-json");
-  assert.equal(w1[2].url, cloudflareRunUrl("acc_123", DEFAULT_CLOUDFLARE_WHISPER_MODEL));
+  assert.equal(w1.some((p) => p.vendor === "cloudflare"), false);
   assert.equal(w1.some((p) => p.vendor === "openai"), false);
 
   // Explicit opt-in enables OpenAI paid fallback at the tail
@@ -315,16 +312,16 @@ test("nextWhisperProviders rotates Groq v3 <-> turbo, falls over to Cloudflare, 
   markProviderFailure(w1[0], 429, "1800", now);
   const afterV3Cap = nextWhisperProviders(env, now + 1_000);
   assert.equal(afterV3Cap[0].name, "groq:whisper-large-v3-turbo");
-  assert.equal(afterV3Cap[1].name, `cloudflare:${DEFAULT_CLOUDFLARE_WHISPER_MODEL}`);
+  assert.equal(afterV3Cap[1].name, "groq:whisper-large-v3");
 
-  // When BOTH Groq Whisper models hit 429 (e.g. RPD / hourly audio limit), Cloudflare becomes #1
+  // When BOTH Groq Whisper models hit 429 (e.g. RPD / hourly audio limit), both stay in the list (cooling ones last)
   markProviderFailure(w1[1], 429, null, now, "Rate limit reached: requests per day (RPD) limit 100");
   assert.equal(isProviderCoolingDown(w1[1], now + 20 * 60_000), true);
   const afterBothGroqCap = nextWhisperProviders(env, now + 1_000);
-  assert.equal(afterBothGroqCap[0].name, `cloudflare:${DEFAULT_CLOUDFLARE_WHISPER_MODEL}`);
+  assert.equal(afterBothGroqCap.length, 2);
 
   const summary = describeActiveWhisperProviders(env);
-  assert.equal(summary, "Đang bật: Groq (v3 ↔ v3-turbo) · dự phòng Cloudflare Whisper");
+  assert.equal(summary, "Đang bật: Groq (v3 ↔ v3-turbo)");
   assert.equal(summary.includes("gsk_test"), false);
   assert.equal(summary.includes("acc_123"), false);
 });

@@ -16,16 +16,12 @@ export const GROQ_WHISPER_URL = "https://api.groq.com/openai/v1/audio/transcript
 export const OPENAI_WHISPER_URL = "https://api.openai.com/v1/audio/transcriptions";
 export const cloudflareChatUrl = (accountId: string) =>
   `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/v1/chat/completions`;
-export const cloudflareRunUrl = (accountId: string, model: string) =>
-  `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/run/${model}`;
 
 export const DEFAULT_GROQ_SMALL_MODEL = "openai/gpt-oss-20b";
 export const DEFAULT_GROQ_LARGE_MODEL = "openai/gpt-oss-120b";
 export const DEFAULT_GROQ_WHISPER_MODELS = ["whisper-large-v3", "whisper-large-v3-turbo"] as const;
 export const DEFAULT_CLOUDFLARE_SMALL_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 export const DEFAULT_CLOUDFLARE_LARGE_MODEL = "@cf/aisingapore/gemma-sea-lion-v4-27b-it";
-export const DEFAULT_CLOUDFLARE_WHISPER_MODEL = "@cf/openai/whisper-large-v3-turbo";
-export const CLOUDFLARE_WHISPER_MAX_BYTES = 12 * 1024 * 1024;
 export const DEFAULT_OPENAI_MODEL = "gpt-5.4-mini"; // gpt-5-mini đã bị OpenAI gỡ (404)
 
 export type ProviderVendor = "groq" | "cloudflare" | "openai";
@@ -44,7 +40,7 @@ export type LlmProvider = {
 export type WhisperProvider = {
   name: string;
   vendor: ProviderVendor | "custom";
-  protocol: "openai-multipart" | "cloudflare-json";
+  protocol: "openai-multipart";
   url: string;
   key: string;
   model: string;
@@ -621,7 +617,7 @@ export function nextPunctuateProviders(env: EnvLike = process.env, now = Date.no
   return demoteCoolingDown(ordered, now);
 }
 
-// ---- Whisper nhận dạng giọng nói (ưu tiên xoay vòng 2 model Groq → dự phòng Cloudflare Whisper) ----
+// ---- Whisper nhận dạng giọng nói (xoay vòng 2 model Groq; Cloudflare Whisper đã bỏ 2026-12-22) ----
 
 function groqWhisperModels(env: EnvLike): string[] {
   if (env.TRANSCRIBE_MODELS) {
@@ -637,18 +633,6 @@ function groqWhisperModels(env: EnvLike): string[] {
       [configured, ...DEFAULT_GROQ_WHISPER_MODELS].filter((m): m is string => Boolean(m && m !== "whisper-1")),
     ),
   ];
-}
-
-function cloudflareWhisperEndpoints(env: EnvLike, cfModel: string): { url: string; key: string }[] {
-  const cf = cloudflareConfig(env);
-  if (!cf) return [];
-  const customWhisperUrl = env.CLOUDFLARE_WHISPER_URL?.trim();
-  return cf.endpoints.map(({ url, key }) => {
-    if (customWhisperUrl) return { url: customWhisperUrl, key };
-    const accMatch = url.match(/\/accounts\/([^/]+)\/ai\//);
-    const runUrl = accMatch ? cloudflareRunUrl(accMatch[1], cfModel) : url.replace(/\/v1\/chat\/completions$/, `/run/${cfModel}`);
-    return { url: runUrl, key };
-  });
 }
 
 function buildWhisperCandidates(env: EnvLike, seq: number): WhisperProvider[] {
@@ -714,24 +698,7 @@ function buildWhisperCandidates(env: EnvLike, seq: number): WhisperProvider[] {
     }
   }
 
-  // 4. Cloudflare Workers AI Whisper: tự động dự phòng miễn phí khi Groq 429 / lỗi
-  if (env.CLOUDFLARE_WHISPER_MODEL !== "off") {
-    const cfModel = env.CLOUDFLARE_WHISPER_MODEL?.trim() || DEFAULT_CLOUDFLARE_WHISPER_MODEL;
-    const cfEndpoints = rotateItems(cloudflareWhisperEndpoints(env, cfModel), seq);
-    for (const { url, key } of cfEndpoints) {
-      list.push({
-        name: `cloudflare:${cfModel}`,
-        vendor: "cloudflare",
-        protocol: "cloudflare-json",
-        url,
-        key,
-        model: cfModel,
-        maxBytes: CLOUDFLARE_WHISPER_MAX_BYTES,
-      });
-    }
-  }
-
-  // 5. OpenAI Whisper trả phí: CHỈ bật khi đặt rõ WHISPER_OPENAI_FALLBACK=1 (tránh phát sinh chi phí ngoài ý muốn)
+  // 4. OpenAI Whisper trả phí: CHỈ bật khi đặt rõ WHISPER_OPENAI_FALLBACK=1 (tránh phát sinh chi phí ngoài ý muốn)
   const allowOpenAiFallback = env.WHISPER_OPENAI_FALLBACK === "1" || env.WHISPER_OPENAI_FALLBACK === "true";
   if (allowOpenAiFallback && !isExplicitOpenAI) {
     const oa = openaiConfig(env);
@@ -760,7 +727,7 @@ export function hasAnyWhisperProvider(env: EnvLike = process.env): boolean {
 /** Chuỗi mô tả cấu hình Whisper cho `/admin/system` (tuyệt đối không lộ API key). */
 export function describeActiveWhisperProviders(env: EnvLike = process.env): string {
   const list = buildWhisperCandidates(env, 0);
-  if (!list.length) return "Chưa cấu hình (Groq Whisper / Cloudflare Whisper / Local)";
+  if (!list.length) return "Chưa cấu hình (Groq Whisper / Local)";
 
   const parts: string[] = [];
   if (list.some((p) => p.vendor === "custom")) parts.push("Whisper Local/Custom");
@@ -772,15 +739,6 @@ export function describeActiveWhisperProviders(env: EnvLike = process.env): stri
     parts.push(`Groq (${groqModels[0]})`);
   }
 
-  const cfCount = list.filter((p) => p.vendor === "cloudflare").length;
-  if (cfCount > 0) {
-    parts.push(
-      parts.length
-        ? `dự phòng Cloudflare Whisper${cfCount > 1 ? ` (${cfCount} key)` : ""}`
-        : `Cloudflare Whisper${cfCount > 1 ? ` (${cfCount} key)` : ""}`,
-    );
-  }
-
   if (list.some((p) => p.vendor === "openai")) {
     parts.push(parts.length ? "dự phòng OpenAI" : "OpenAI Whisper");
   }
@@ -788,10 +746,9 @@ export function describeActiveWhisperProviders(env: EnvLike = process.env): stri
   return `Đang bật: ${parts.join(" · ")}`;
 }
 
-/** Danh sách nhà cung cấp Whisper cho 1 lượt tạo phụ đề: ưu tiên xoay vòng 2 model Groq → Cloudflare dự phòng. */
 /**
  * Kích thước file audio lớn nhất gửi được cho MỌI nhà cung cấp Whisper đang cấu hình (kể cả dự phòng) —
- * để file đã nén / cắt vẫn chuyển dự phòng được (vd Groq 24MB → Cloudflare 12MB) mà không phải nén lại.
+ * để file đã nén / cắt vẫn chuyển dự phòng được mà không phải nén lại.
  * Không đổi lượt xoay vòng của nextWhisperProviders().
  */
 export function whisperSafeMaxBytes(defaultMax: number, env: EnvLike = process.env): number {
@@ -799,6 +756,7 @@ export function whisperSafeMaxBytes(defaultMax: number, env: EnvLike = process.e
   return Math.min(defaultMax, ...limits);
 }
 
+/** Danh sách nhà cung cấp Whisper cho 1 lượt tạo phụ đề: xoay vòng 2 model Groq (+ OpenAI nếu bật rõ). */
 export function nextWhisperProviders(env: EnvLike = process.env, now = Date.now()): WhisperProvider[] {
   const seq = rr.whisper++;
   const candidates = buildWhisperCandidates(env, seq);

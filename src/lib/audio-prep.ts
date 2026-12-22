@@ -13,7 +13,7 @@ import { findGaps, insertGap, parseSilences, snapToSilences, type Silence } from
  * Chuẩn bị audio dài cho Whisper (dùng chung cho podcast và video YouTube):
  * - File nhỏ hơn giới hạn của mọi nhà cung cấp Whisper đang cấu hình → gửi nguyên file, không chạy ffmpeg.
  * - Lớn hơn → ffmpeg nén về mp3 mono 16kHz 32kbps (~14MB / giờ, tiếng nói vẫn rõ).
- * - Nén xong vẫn lớn hơn → cắt thành nhiều đoạn, mỗi đoạn nhận dạng riêng rồi ghép (thời gian cộng offset).
+ * - Nén xong vẫn lớn hơn, hoặc dài hơn MAX_CHUNK_SECONDS → cắt thành nhiều đoạn, mỗi đoạn nhận dạng riêng rồi ghép (thời gian cộng offset).
  * Máy không có ffmpeg → chỉ nhận file nằm trong giới hạn như trước.
  */
 
@@ -24,6 +24,16 @@ const FFMPEG = process.env.FFMPEG_PATH || "ffmpeg";
 export const MAX_SOURCE_BYTES = 200 * 1024 * 1024;
 /** Trần thời lượng gửi Whisper */
 export const MAX_AUDIO_SECONDS = 3 * 3600;
+
+/**
+ * Thời lượng tối đa mỗi lần gửi Whisper. Groq bản miễn phí chỉ nhận ≤ 1800 giây audio / giờ / model / tổ chức:
+ * gửi 1 khúc dài hơn → 413 "Request too large … seconds of audio per hour (ASPH)" với MỌI key, không chờ được.
+ * Để 1500 giây (25 phút) cho chắc; đổi bằng WHISPER_MAX_CHUNK_SECONDS.
+ */
+export const maxChunkSeconds = () => {
+  const v = Number(process.env.WHISPER_MAX_CHUNK_SECONDS);
+  return Number.isFinite(v) && v >= 60 ? v : 1500;
+};
 
 const BITRATE = 32_000; // bit/giây sau khi nén
 const BYTES_PER_SEC = BITRATE / 8;
@@ -137,8 +147,10 @@ async function refineWithAudio(
 /** Audio → các file gửi được cho Whisper (1 file nếu đủ nhỏ) */
 export async function prepareAudio(audio: Blob, filename: string): Promise<AudioChunk[]> {
   const limit = whisperChunkBytes();
-  if (audio.size <= limit) return [{ blob: audio, filename, offset: 0 }];
-  if (!(await hasFfmpeg())) {
+  const ffmpeg = await hasFfmpeg();
+  // Có ffmpeg thì luôn đo thời lượng: file nhỏ vẫn có thể dài quá giới hạn của Groq (Opus / AAC bitrate thấp)
+  if (audio.size <= limit && !ffmpeg) return [{ blob: audio, filename, offset: 0 }];
+  if (!ffmpeg) {
     throw new Error(`File audio quá lớn để tạo phụ đề bằng Whisper (${(audio.size / 1048576).toFixed(0)}MB, máy chủ chưa có ffmpeg để nén).`);
   }
   if (audio.size > MAX_SOURCE_BYTES) throw new Error("File audio quá lớn (tối đa 200MB).");
@@ -151,9 +163,11 @@ export async function prepareAudio(audio: Blob, filename: string): Promise<Audio
     const duration = await probeDuration(input);
     if (!duration) throw new Error("Không đọc được thời lượng file audio.");
     if (duration > MAX_AUDIO_SECONDS) throw new Error(`Audio dài quá ${MAX_AUDIO_SECONDS / 3600} giờ — không tạo phụ đề được.`);
+    const maxSec = Math.min(maxChunkSeconds(), Math.floor((limit * 0.9) / BYTES_PER_SEC));
+    // Đủ nhỏ và đủ ngắn → gửi nguyên file gốc, không nén lại
+    if (audio.size <= limit && duration <= maxSec) return [{ blob: audio, filename, offset: 0 }];
 
     // Ước lượng trước: nén cả bài vừa giới hạn → 1 file; không thì cắt sẵn theo thời lượng (khỏi nén 2 lần)
-    const maxSec = Math.floor((limit * 0.9) / BYTES_PER_SEC);
     const plan = duration <= maxSec ? [{ start: 0, length: duration }] : planChunks(duration, maxSec);
     const chunks: AudioChunk[] = [];
     for (const [i, c] of plan.entries()) {
