@@ -61,13 +61,13 @@ export default function CamNangIndexPage() {
   };
 
   return (
-    <main className="page gap-7 md:gap-9" data-sec="de">
+    <main className="page gap-7 md:gap-9" data-sec="guide">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
 
       <div className="flex flex-col gap-3">
         <CamNangBreadcrumb items={[{ label: "Cẩm nang tại Đức" }]} />
         <PageHeader
-          sec="de"
+          sec="guide"
           title="Cẩm nang cuộc sống & thủ tục tại Đức"
           sub={`${articles.length} bài hướng dẫn bằng tiếng Việt, đối chiếu luật gốc của Đức.`}
         >

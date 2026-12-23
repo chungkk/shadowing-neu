@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import Mascot from "@/components/Mascot";
 
-export type Sec = "de" | "laixe" | "lid" | "dub" | "ink";
+export type Sec = "de" | "laixe" | "lid" | "guide" | "dub" | "ink";
 
 /**
  * Đầu trang: tiêu đề lớn + một câu mô tả, không ô biểu tượng, không gạch chân.
  * - mascot:   linh vật nhỏ cạnh tiêu đề — chỉ dùng ở trang đầu của mỗi khu (Tiếng Đức · Lái xe · LiD)
- * - sec:      khu vực, đặt màu nhấn cho thanh tiến độ bên trong (de · laixe · lid · ink)
+ * - sec:      khu vực, đặt màu nhấn cho thanh tiến độ bên trong (de · laixe · lid · guide · ink)
  * - meta:     thông tin bổ sung gọn (nhãn hạng, bang, lời nhắc…)
  * - actions:  cụm nút hành động nằm gọn bên phải (trên điện thoại tự xếp dưới)
  * - children: nội dung mở rộng ngay dưới đầu trang (thanh tiến độ, bộ lọc trình độ…)

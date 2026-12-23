@@ -69,8 +69,8 @@
   }
 
   .tint-sec {
-    background-color: var(--sec-soft);
-    color: var(--sec-text);
+    background-color: var(--sec-tile);
+    color: var(--on-sec-tile);
   }
 
   .tint-muted {

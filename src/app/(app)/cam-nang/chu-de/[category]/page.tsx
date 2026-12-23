@@ -89,7 +89,7 @@ async function CategoryView({ params }: PageProps) {
       <div className="flex flex-col gap-3">
         <CamNangBreadcrumb items={[{ label: "Cẩm nang tại Đức", href: "/cam-nang" }, { label: cat.title }]} />
         <PageHeader
-          sec="de"
+          sec="guide"
           title={cat.title}
           sub={cat.description}
         >
@@ -128,7 +128,7 @@ async function CategoryView({ params }: PageProps) {
 
 export default function CamNangCategoryPage(props: PageProps) {
   return (
-    <main className="page gap-6 md:gap-8" data-sec="de">
+    <main className="page gap-6 md:gap-8" data-sec="guide">
       <Suspense fallback={<ListSkeleton rows={6} />}>
         <CategoryView {...props} />
       </Suspense>

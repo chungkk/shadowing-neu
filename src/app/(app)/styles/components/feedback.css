@@ -74,6 +74,6 @@
   .alert-info {
     color: var(--foreground);
     border-color: var(--border);
-    background-color: var(--card-2);
+    background-color: var(--card);
   }
 }

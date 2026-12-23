@@ -54,13 +54,13 @@ export default function MauThuIndexPage() {
   };
 
   return (
-    <main className="page gap-7 md:gap-9" data-sec="de">
+    <main className="page gap-7 md:gap-9" data-sec="guide">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
 
       <div className="flex flex-col gap-3">
         <CamNangBreadcrumb items={[{ label: "Cẩm nang tại Đức", href: "/cam-nang" }, { label: "Mẫu thư & tờ khai" }]} />
         <PageHeader
-          sec="de"
+          sec="guide"
           title="Mẫu thư tiếng Đức & Hướng dẫn tờ khai"
           sub="Điền bằng tiếng Việt, nhận thư tiếng Đức chuẩn DIN 5008 để in hoặc gửi email."
         >

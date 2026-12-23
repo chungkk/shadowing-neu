@@ -7,7 +7,7 @@
      .tile    ô phụ trong lưới / danh sách (p-3, bo --radius)
      .surface nền xám dịu bên trong trang / khối phụ
      .hero    nền nhấn cực nhẹ theo khu vực */
-  /* Thẻ phẳng: nền trắng + viền mảnh, --shadow-card là rỗng (token ở tokens.css) */
+  /* Thẻ: nền trắng + viền + bóng nghỉ --shadow-card (token ở tokens.css) */
   .sticker,
   .card,
   .tile {

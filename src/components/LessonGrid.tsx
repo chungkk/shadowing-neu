@@ -524,7 +524,7 @@ function VideoChannelSection({
       <div
         ref={rowRef}
         onScroll={syncNav}
-        className="scroll-row flex snap-x snap-mandatory gap-3.5 pt-0.5 pb-1.5 max-sm:-mx-4 max-sm:scroll-px-4 max-sm:px-4"
+        className="scroll-row flex snap-x snap-mandatory gap-3.5 pt-0.5 pb-6 -mb-4.5 max-sm:-mx-4 max-sm:scroll-px-4 max-sm:px-4"
       >
         {g.lessons.map((l) => (
           <VideoCard
@@ -628,7 +628,7 @@ function PodcastShowSection({
       <div
         ref={rowRef}
         onScroll={syncNav}
-        className="scroll-row flex snap-x snap-mandatory gap-3.5 pt-0.5 pb-1.5 max-sm:-mx-4 max-sm:scroll-px-4 max-sm:px-4"
+        className="scroll-row flex snap-x snap-mandatory gap-3.5 pt-0.5 pb-6 -mb-4.5 max-sm:-mx-4 max-sm:scroll-px-4 max-sm:px-4"
       >
         {columns.map((col, idx) => (
           <div

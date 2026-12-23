@@ -44,6 +44,11 @@
   --admin-nav-active: #1abc9c;
   --admin-top: #8cddcd;
   --admin-shadow: 0 2px 1px rgb(0 0 0 / 0.05);
+  /* Ghim bóng và chữ trạng thái: khu quản trị không theo token chung của site */
+  --shadow-card: 0 1px 2px rgb(16 41 29 / 0.04), 0 3px 10px -4px rgb(16 41 29 / 0.08);
+  --shadow-card-hover: 0 14px 32px -18px rgb(16 41 29 / 0.22);
+  --ok-text: #15803d;
+  --coral-text: #c2410c;
 }
 
 [data-theme="dark"] .theme-admin {
@@ -78,4 +83,8 @@
   --admin-nav-active: #1abc9c;
   --admin-top: #1d6b5c;
   --admin-shadow: none;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-card-hover: 0 14px 32px -16px rgb(0 0 0 / 0.6);
+  --ok-text: #4ade80;
+  --coral-text: #fdba74;
 }

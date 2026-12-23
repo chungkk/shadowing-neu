@@ -4,6 +4,7 @@ import { withFileOgImage } from "@/lib/company/productSeo";
 import { ArrowRight, ArrowUpRight, Check, ChevronDown } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import Mascot from "@/components/Mascot";
+import type { Sec } from "@/components/PageHeader";
 import { NoelHeroBeams } from "@/components/NoelAtmosphere";
 import { pageMeta } from "@/lib/page-meta";
 import { faqLd, JsonLd } from "@/lib/laixe/seo";
@@ -96,11 +97,11 @@ function GuideArt() {
   );
 }
 
-const SECTIONS: { href: string; art: ReactNode; tint: string; title: string; sub: string }[] = [
-  { href: "/tieng-duc", art: <GermanArt />, tint: "bg-accent-soft", title: "Học tiếng Đức", sub: "Video, ngữ pháp A1–B2 và từ vựng." },
-  { href: "/lai-xe", art: <DrivingArt />, tint: "bg-gold-soft", title: "Thi bằng lái xe", sub: "Hơn 1.700 câu, 13 hạng bằng." },
-  { href: "/leben-in-deutschland", art: <LidArt />, tint: "bg-coral-soft", title: "Leben in Deutschland", sub: "300 câu chung và 10 câu của bang." },
-  { href: "/cam-nang", art: <GuideArt />, tint: "bg-grape-soft", title: "Cẩm nang tại Đức", sub: "Thủ tục, cư trú, việc làm, nhà ở." },
+const SECTIONS: { href: string; art: ReactNode; sec: Sec; title: string; sub: string }[] = [
+  { href: "/tieng-duc", art: <GermanArt />, sec: "de", title: "Học tiếng Đức", sub: "Video, ngữ pháp A1–B2 và từ vựng." },
+  { href: "/lai-xe", art: <DrivingArt />, sec: "laixe", title: "Thi bằng lái xe", sub: "Hơn 1.700 câu, 13 hạng bằng." },
+  { href: "/leben-in-deutschland", art: <LidArt />, sec: "lid", title: "Leben in Deutschland", sub: "300 câu chung và 10 câu của bang." },
+  { href: "/cam-nang", art: <GuideArt />, sec: "guide", title: "Cẩm nang tại Đức", sub: "Thủ tục, cư trú, việc làm, nhà ở." },
 ];
 
 const INSTALL_STEPS: { title: string; text: string }[] = [
@@ -198,15 +199,15 @@ function HomeRest({ showFaq }: { showFaq: boolean }) {
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {SECTIONS.map((s, i) => (
             <li key={s.href} className="rise-in flex" style={{ "--i": i } as CSSProperties}>
-              <Link href={s.href} className="group card card-link flex w-full flex-col p-2.5">
-                <span className={`flex h-44 items-center justify-center overflow-hidden rounded-xl text-foreground ${s.tint}`} aria-hidden>
+              <Link href={s.href} data-sec={s.sec} className="group card card-link flex w-full flex-col p-2.5">
+                <span className="flex h-44 items-center justify-center overflow-hidden rounded-xl bg-sec-tile text-foreground" aria-hidden>
                   {s.art}
                 </span>
                 <span className="flex flex-1 flex-col gap-1.5 px-2.5 pt-4 pb-2">
                   <h3 className="font-display text-lg leading-snug font-bold tracking-[-0.025em]">{s.title}</h3>
                   <span className="text-sm leading-relaxed text-muted">{s.sub}</span>
                   <ArrowRight
-                    className="mt-auto ml-auto size-5 text-accent-text transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none"
+                    className="mt-auto ml-auto size-5 text-sec-text transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none"
                     aria-hidden
                   />
                 </span>
@@ -288,7 +289,7 @@ function HomeRest({ showFaq }: { showFaq: boolean }) {
           <h2 id="sec-faq" className="home-title">
             Câu hỏi thường gặp
           </h2>
-          <div className="flex flex-col divide-y divide-line">
+          <div className="card flex flex-col divide-y divide-line px-5 pt-1 pb-2">
             {HOME_FAQ.map((f) => (
               <details key={f.q} className="faq-item group py-1.5">
                 <summary className="flex min-h-12 cursor-pointer items-center justify-between gap-4 py-2 text-base font-semibold text-foreground">

@@ -15,27 +15,27 @@
 :root {
   color-scheme: light;
   /* Bề mặt kem & mực xanh đen */
-  --background: #f7f6f1;
+  --background: #eeece2;
   --sidebar: #ffffff;
   --foreground: #10291d;
   --ink: #d5d8cf;
   --ink-strong: #10291d;
-  --line: #e6e6dd;
+  --line: #dbd9ca;
   --line-strong: #9aa79e;
   --card: #ffffff;
   --card-hover: #fbfaf6;
-  --card-2: #eceee4;
+  --card-2: #e5e4d8;
   /* Bề mặt lớp nổi (popover, dialog) */
   --raised: #ffffff;
-  --border: #d8dad0;
-  --muted: #55655c;
+  --border: #c8c7b6;
+  --muted: #4f5f56;
   /* Thương hiệu & điểm nhấn chính: Xanh lá Emerald */
   --accent: #16a34a;
   --accent-dark: #15803d;
-  --accent-text: #15803d;
+  --accent-text: #14713a;
   --accent-soft: #e8f5ec;
   --on-accent: #ffffff;
-  --link: #15803d;
+  --link: #14713a;
   --link-soft: #e8f5ec;
   --on-link: #ffffff;
   /* Hổ phách: nhãn Lái xe & cảnh báo nhẹ */
@@ -48,7 +48,7 @@
   --coral: #ea580c;
   --coral-dark: #c2410c;
   --coral-soft: #fff7ed;
-  --coral-text: #c2410c;
+  --coral-text: #a8370a;
   /* Tím chàm: nhãn trình độ C & ngữ pháp */
   --grape: #7c3aed;
   --grape-dark: #6d28d9;
@@ -58,7 +58,7 @@
   --ok: #16a34a;
   --ok-dark: #15803d;
   --ok-soft: #e8f5ec;
-  --ok-text: #15803d;
+  --ok-text: #14713a;
   --red: #dc2626;
   --red-dark: #b91c1c;
   --red-soft: #fef2f2;
@@ -99,6 +99,10 @@
   --sec-soft: var(--accent-soft);
   --sec-text: var(--accent-text);
   --on-sec: #ffffff;
+  /* Tiêu đề và ô biểu tượng theo khu (giá trị gốc cho chủ đề mùa; giá trị từng khu ở cuối file) */
+  --sec-ink: var(--foreground);
+  --sec-tile: var(--sec-soft);
+  --on-sec-tile: var(--sec-text);
 }
 
 /* Chế độ tối: xanh đêm dịu + Emerald sáng.
@@ -107,19 +111,19 @@
 .on-band {
   color-scheme: dark;
   /* Thang bề mặt: nền → sidebar → card → card-2, cùng sắc xanh đêm */
-  --background: #111815;
+  --background: #0f1311;
   --sidebar: #161f1b;
   --foreground: #eef4f0;
   --ink: #2c3a33;
   --ink-strong: #eef4f0;
-  --line: #27352e;
+  --line: #35423b;
   --line-strong: #55685e;
-  --card: #19231e;
-  --card-hover: #1f2b25;
-  --card-2: #212d27;
-  --raised: #1c2822;
-  --border: #31423a;
-  --muted: #9fb1a7;
+  --card: #1d2521;
+  --card-hover: #232d28;
+  --card-2: #28332d;
+  --raised: #232d28;
+  --border: #46554d;
+  --muted: #a3b3aa;
   /* Nhấn chính: Xanh lá Emerald #22C55E — chữ tối đạt AAA */
   --accent: #22c55e;
   --accent-dark: #16a34a;
@@ -173,24 +177,20 @@
   scrollbar-color: #31423a #111815;
 }
 
-/* Màu nhận diện theo khu vực: nhất quán Trắng–Đen–Xanh lá */
+/* Màu nhận diện theo khu vực — giá trị gốc (chủ đề mùa dùng); màu riêng từng khu ở cuối file */
 [data-sec="de"],
-[data-sec="dub"] {
-  --sec: var(--accent);
-  --sec-dark: var(--accent-dark);
-  --sec-soft: var(--accent-soft);
-  --sec-text: var(--accent-text);
-  --on-sec: var(--on-accent);
-}
-
-/* Lái xe + Leben in DE: dùng chung xanh lá thương hiệu; khác Tiếng Đức ở dải khung đậm hơn + vạch nhấn vàng/cam */
+[data-sec="dub"],
 [data-sec="laixe"],
-[data-sec="lid"] {
+[data-sec="lid"],
+[data-sec="guide"] {
   --sec: var(--accent);
   --sec-dark: var(--accent-dark);
   --sec-soft: var(--accent-soft);
   --sec-text: var(--accent-text);
   --on-sec: var(--on-accent);
+  --sec-ink: var(--foreground);
+  --sec-tile: var(--sec-soft);
+  --on-sec-tile: var(--sec-text);
 }
 
 [data-sec="ink"] {
@@ -199,6 +199,9 @@
   --sec-soft: var(--card-2);
   --sec-text: var(--foreground);
   --on-sec: var(--background);
+  --sec-ink: var(--foreground);
+  --sec-tile: var(--card-2);
+  --on-sec-tile: var(--foreground);
 }
 
 /* Bóng tinh tế cho lớp nổi */
@@ -208,9 +211,9 @@
   --shadow-sm: 0 1px 2px rgb(var(--shadow-color) / 0.04), 0 4px 12px -3px rgb(var(--shadow-color) / 0.07);
   --shadow-md: 0 2px 6px rgb(var(--shadow-color) / 0.05), 0 12px 28px -8px rgb(var(--shadow-color) / 0.14);
   --shadow-lg: 0 4px 14px rgb(var(--shadow-color) / 0.08), 0 24px 48px -14px rgb(var(--shadow-color) / 0.22);
-  /* Thẻ: bóng nghỉ rất mảnh để tách khỏi nền kem; rê chuột thì bóng mềm hơn */
-  --shadow-card: 0 1px 2px rgb(var(--shadow-color) / 0.04), 0 3px 10px -4px rgb(var(--shadow-color) / 0.08);
-  --shadow-card-hover: 0 14px 32px -18px rgb(var(--shadow-color) / 0.22);
+  /* Thẻ: bóng nghỉ đủ rõ để thẻ nổi khỏi nền trang; rê chuột thì bóng mềm hơn */
+  --shadow-card: 0 1px 2px rgb(var(--shadow-color) / 0.07), 0 8px 20px -8px rgb(var(--shadow-color) / 0.18);
+  --shadow-card-hover: 0 2px 4px rgb(var(--shadow-color) / 0.06), 0 18px 34px -14px rgb(var(--shadow-color) / 0.3);
 }
 
 /* Màn làm bài Lái xe giữ phẳng như phần mềm thi thật */
@@ -219,7 +222,7 @@
 }
 
 [data-theme="dark"] {
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 2px 10px rgb(0 0 0 / 0.4);
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.35);
   --shadow-md: 0 6px 20px -4px rgb(0 0 0 / 0.55);
   --shadow-lg: 0 16px 40px -8px rgb(0 0 0 / 0.72);
@@ -249,17 +252,201 @@
 }
 
 :root[data-zone="laixe"][data-theme="dark"] {
-  --band: #2a3033;
-  --band-deep: #202528;
+  --band: #3a4243;
+  --band-deep: #2f3637;
 }
 
 :root[data-zone="lid"] {
-  --band: #4a2116;
-  --band-deep: #3b1a11;
+  --band: #5a2c19;
+  --band-deep: #482213;
   --band-accent: #fdba74;
 }
 
 :root[data-zone="lid"][data-theme="dark"] {
-  --band: #4f261a;
-  --band-deep: #3f1e14;
+  --band: #5f3220;
+  --band-deep: #4d2818;
+}
+
+:root[data-zone="guide"] {
+  --band: #46205a;
+  --band-deep: #381848;
+  --band-accent: #e2b8f5;
+}
+
+:root[data-zone="guide"][data-theme="dark"] {
+  --band: #4c2a62;
+  --band-deep: #3d204f;
+}
+
+/* ═══════════ Màu từng khu: nền trang (data-zone) + nhận diện (data-sec) ═══════════
+   Quy tắc để không nhầm với màu trạng thái: màu khu = nền ĐẬM + nét sáng (--sec-tile / --on-sec-tile),
+   hoặc sắc rất nhạt của nền trang; màu trạng thái = nền NHẠT + chữ đậm cùng màu.
+   :not([data-season]) để không đè chủ đề mùa. Trang không thuộc khu nào giữ nền kem ở :root. */
+
+/* Tiếng Đức: xanh lá đậm */
+:root:not([data-season])[data-zone="de"] {
+  --background: #e5ede2;
+  --card-hover: #f8fbf7;
+  --card-2: #dbe6da;
+  --line: #cfdbce;
+  --border: #b9c9b9;
+}
+
+:root:not([data-season])[data-zone="de"][data-theme="dark"] {
+  --background: #0b1610;
+  --card: #17291f;
+  --card-hover: #1c3126;
+  --card-2: #21372b;
+  --line: #2e4a3a;
+  --border: #3d5d4b;
+  --muted: #a3b8ab;
+  --sidebar: #12211a;
+  --raised: var(--card-hover);
+}
+
+:root:not([data-season]),
+:root:not([data-season]) [data-sec="de"],
+:root:not([data-season]) [data-sec="dub"] {
+  --sec: #16a34a;
+  --sec-dark: #15803d;
+  --sec-soft: #dff1e4;
+  --sec-text: #14713a;
+  --sec-ink: #0f3f2a;
+  --sec-tile: #0f3f2a;
+  --on-sec-tile: #86efac;
+}
+
+:root:not([data-season])[data-theme="dark"],
+:root:not([data-season])[data-theme="dark"] [data-sec="de"],
+:root:not([data-season])[data-theme="dark"] [data-sec="dub"] {
+  --sec: #22c55e;
+  --sec-dark: #16a34a;
+  --sec-soft: #143322;
+  --sec-text: #4ade80;
+  --sec-ink: #eef4f0;
+  --sec-tile: #1f5a3e;
+  --on-sec-tile: #bbf7d0;
+}
+
+/* Lái xe: than đường nhựa + vàng biển báo */
+:root:not([data-season])[data-zone="laixe"] {
+  --background: #e8e9e9;
+  --card-hover: #f9f9f9;
+  --card-2: #dfe1e1;
+  --line: #d3d6d6;
+  --border: #bdc2c3;
+}
+
+:root:not([data-season])[data-zone="laixe"][data-theme="dark"] {
+  --background: #101212;
+  --card: #212526;
+  --card-hover: #282d2e;
+  --card-2: #2e3435;
+  --line: #3b4243;
+  --border: #4c5556;
+  --muted: #adb5b6;
+  --sidebar: #191c1d;
+  --raised: var(--card-hover);
+}
+
+:root:not([data-season]) [data-sec="laixe"] {
+  --sec: #4a5355;
+  --sec-dark: #23282a;
+  --sec-soft: #e4e6e6;
+  --sec-text: #3a4345;
+  --sec-ink: #23282a;
+  --sec-tile: #23282a;
+  --on-sec-tile: #fcd34d;
+}
+
+:root:not([data-season])[data-theme="dark"] [data-sec="laixe"] {
+  --sec: #a9b5b9;
+  --sec-dark: #7d8b90;
+  --sec-soft: #2f393d;
+  --sec-text: #c9d3d7;
+  --sec-ink: #eef4f0;
+  --sec-tile: #495254;
+  --on-sec-tile: #fcd34d;
+}
+
+/* Leben in Deutschland: nâu đất + cam */
+:root:not([data-season])[data-zone="lid"] {
+  --background: #f3e9de;
+  --card-hover: #fdfaf6;
+  --card-2: #ecdfd1;
+  --line: #e2d3c3;
+  --border: #d0bda9;
+}
+
+:root:not([data-season])[data-zone="lid"][data-theme="dark"] {
+  --background: #160f0c;
+  --card: #2a1d17;
+  --card-hover: #33241c;
+  --card-2: #3a2920;
+  --line: #4b372c;
+  --border: #604839;
+  --muted: #c0aea4;
+  --sidebar: #201611;
+  --raised: var(--card-hover);
+}
+
+:root:not([data-season]) [data-sec="lid"] {
+  --sec: #96552f;
+  --sec-dark: #6f3d20;
+  --sec-soft: #f5e4d5;
+  --sec-text: #7d4324;
+  --sec-ink: #5a2c19;
+  --sec-tile: #5a2c19;
+  --on-sec-tile: #fdba74;
+}
+
+:root:not([data-season])[data-theme="dark"] [data-sec="lid"] {
+  --sec: #d98a6c;
+  --sec-dark: #b5633f;
+  --sec-soft: #45291e;
+  --sec-text: #f0b9a0;
+  --sec-ink: #eef4f0;
+  --sec-tile: #713c22;
+  --on-sec-tile: #fed7aa;
+}
+
+/* Cẩm nang: tím mận */
+:root:not([data-season])[data-zone="guide"] {
+  --background: #eee8f0;
+  --card-hover: #fbf9fc;
+  --card-2: #e4dce8;
+  --line: #d9cfdd;
+  --border: #c4b8ca;
+}
+
+:root:not([data-season])[data-zone="guide"][data-theme="dark"] {
+  --background: #140f18;
+  --card: #261d2d;
+  --card-hover: #2e2437;
+  --card-2: #352a3f;
+  --line: #45374f;
+  --border: #594866;
+  --muted: #b8abc0;
+  --sidebar: #1d1623;
+  --raised: var(--card-hover);
+}
+
+:root:not([data-season]) [data-sec="guide"] {
+  --sec: #8a4aa0;
+  --sec-dark: #6d2f82;
+  --sec-soft: #f0e2f5;
+  --sec-text: #6d2f82;
+  --sec-ink: #46205a;
+  --sec-tile: #46205a;
+  --on-sec-tile: #e2b8f5;
+}
+
+:root:not([data-season])[data-theme="dark"] [data-sec="guide"] {
+  --sec: #b98ad0;
+  --sec-dark: #8a4aa0;
+  --sec-soft: #3b2a49;
+  --sec-text: #dcb8f0;
+  --sec-ink: #eef4f0;
+  --sec-tile: #5a3575;
+  --on-sec-tile: #ead0f8;
 }

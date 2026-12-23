@@ -147,7 +147,7 @@ export function BigCard({
         primary ? "on-band border-transparent bg-[var(--band)] hover:border-transparent hover:bg-[var(--band-deep)]" : ""
       }`}
     >
-      <span className={`icon-bubble size-10 ${primary ? "bg-white/12 text-white" : "bg-accent-soft text-accent-text"}`}>
+      <span className={`icon-bubble size-10 ${primary ? "bg-white/12 text-white" : "tint-sec"}`}>
         <Icon className="size-5" strokeWidth={2} />
       </span>
       <div className="flex flex-col gap-1">
@@ -155,7 +155,7 @@ export function BigCard({
         <span className="text-sm leading-relaxed text-muted">{text}</span>
       </div>
       <ArrowRight
-        className={`mt-auto ml-auto size-5 transition-transform duration-200 ease-[var(--ease-out)] group-hover:translate-x-0.5 motion-reduce:transition-none ${primary ? "text-white" : "text-accent-text"}`}
+        className={`mt-auto ml-auto size-5 transition-transform duration-200 ease-[var(--ease-out)] group-hover:translate-x-0.5 motion-reduce:transition-none ${primary ? "text-white" : "text-sec-text"}`}
         aria-hidden
       />
     </Link>

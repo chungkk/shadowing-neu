@@ -31,6 +31,7 @@
   }
 
   .page-title {
+    color: var(--sec-ink);
     @apply font-display font-extrabold;
     font-size: clamp(1.75rem, 1.3rem + 1.9vw, 2.75rem);
     line-height: 1.16;
@@ -43,7 +44,13 @@
   }
 
   .section-title {
+    color: var(--sec-ink);
     @apply font-display text-xl leading-snug font-bold sm:text-2xl;
     letter-spacing: -0.025em;
+  }
+
+  /* Trong thẻ / lớp nổi (kể cả câu hỏi thi): giữ màu chữ chính, không nhuộm màu khu */
+  :is(.card, .tile, .dialog, .popover) .section-title {
+    color: var(--foreground);
   }
 }

@@ -20,21 +20,35 @@ export const THEME_NEXT: Record<Theme, Theme> = { dark: "light", light: "dark" }
 export const THEME_COLOR: Record<Theme, string> =
   SEASONAL_THEME === "noel"
     ? { light: "#faf9f6", dark: "#060607" }
-    : { light: "#f7f6f1", dark: "#111815" };
+    : { light: "#eeece2", dark: "#0f1311" };
 
 /** Chạy trong <head> trước khi vẽ trang để tránh chớp sai giao diện khi tải */
 export const THEME_INIT_SCRIPT = FORCE_DARK
   ? `document.documentElement.setAttribute("data-theme","dark")`
   : `(function(){try{if(localStorage.getItem(${JSON.stringify(THEME_KEY)})==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}})()`;
 
-/** Khu vực của trang (màu nhấn trên khối đậm) — tính từ đường dẫn, gắn data-zone lên <html>.
- *  Không dựa vào DOM vì Next giữ trang cũ (ẩn) trong DOM sau khi chuyển trang. */
-export type Zone = "laixe" | "lid";
-export function zoneOf(pathname: string): Zone | null {
-  if (pathname === "/lai-xe" || pathname.startsWith("/lai-xe/")) return "laixe";
-  if (pathname === "/leben-in-deutschland" || pathname.startsWith("/leben-in-deutschland/")) return "lid";
-  return null;
+/** Thanh trình duyệt trên điện thoại khớp nền đang hiện (nền đổi theo khu và theo sáng / tối) */
+export function syncThemeColor() {
+  const bg = getComputedStyle(document.documentElement).getPropertyValue("--background").trim();
+  if (bg) document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", bg));
 }
 
-/** Gắn data-zone trước khi vẽ trang để dải màu đúng ngay từ lần tải đầu */
-export const ZONE_INIT_SCRIPT = `(function(){var p=location.pathname,z=p==="/lai-xe"||p.indexOf("/lai-xe/")===0?"laixe":p==="/leben-in-deutschland"||p.indexOf("/leben-in-deutschland/")===0?"lid":"";if(z)document.documentElement.setAttribute("data-zone",z)})()`;
+/** Khu vực của trang (nền trang, khối đậm) — tính từ đường dẫn, gắn data-zone lên <html>.
+ *  Không dựa vào DOM vì Next giữ trang cũ (ẩn) trong DOM sau khi chuyển trang. */
+export type Zone = "de" | "laixe" | "lid" | "guide";
+const ZONE_PATHS: [string, Zone][] = [
+  ["/tieng-duc", "de"],
+  ["/vocab", "de"],
+  ["/ngu-phap", "de"],
+  ["/tra-cau", "de"],
+  ["/sprechen", "de"],
+  ["/lai-xe", "laixe"],
+  ["/leben-in-deutschland", "lid"],
+  ["/cam-nang", "guide"],
+];
+export function zoneOf(pathname: string): Zone | null {
+  return ZONE_PATHS.find(([base]) => pathname === base || pathname.startsWith(`${base}/`))?.[1] ?? null;
+}
+
+/** Gắn data-zone trước khi vẽ trang để màu khu đúng ngay từ lần tải đầu */
+export const ZONE_INIT_SCRIPT = `(function(){var p=location.pathname,z=${JSON.stringify(ZONE_PATHS)};for(var i=0;i<z.length;i++)if(p===z[i][0]||p.indexOf(z[i][0]+"/")===0){document.documentElement.setAttribute("data-zone",z[i][1]);break}})()`;

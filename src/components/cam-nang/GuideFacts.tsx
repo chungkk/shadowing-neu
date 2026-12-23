@@ -15,7 +15,7 @@ export default function GuideFacts({ facts }: { facts: CamNangFacts | null }) {
     <dl aria-label="Tóm tắt nhanh" className={`grid gap-3 ${items.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
       {items.map(({ label, value, Icon }) => (
         <div key={label} className="card flex items-start gap-3 p-4">
-          <span className="icon-bubble tint-accent size-9 shrink-0">
+          <span className="icon-bubble tint-sec size-9 shrink-0">
             <Icon className="size-4" aria-hidden />
           </span>
           <span className="min-w-0">

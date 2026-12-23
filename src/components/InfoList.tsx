@@ -31,7 +31,7 @@ export default function InfoList({ id, title = "Câu hỏi thường gặp", ite
       <h2 id={id} className="section-title">
         {title}
       </h2>
-      <div className="flex flex-col">
+      <div className="card flex flex-col px-5 pt-1 pb-2">
         {head.map((f) => (
           <Faq key={f.q} f={f} />
         ))}

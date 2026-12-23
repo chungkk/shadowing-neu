@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useSyncExternalStore } from "react";
 import { Moon, Sun } from "lucide-react";
-import { THEME_COLOR, THEME_KEY, THEME_NEXT, type Theme } from "@/lib/theme";
+import { syncThemeColor, THEME_KEY, THEME_NEXT, type Theme } from "@/lib/theme";
 import { IconButton } from "@/components/ui/Button";
 
 const listeners = new Set<() => void>();
@@ -20,7 +20,7 @@ function apply(theme: Theme) {
   const root = document.documentElement;
   if (theme === "light") root.removeAttribute("data-theme");
   else root.setAttribute("data-theme", theme);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[theme]);
+  syncThemeColor();
   listeners.forEach((l) => l());
 }
 

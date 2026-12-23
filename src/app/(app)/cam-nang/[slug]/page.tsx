@@ -208,7 +208,7 @@ async function CamNangContent({ params }: PageProps) {
           ]}
         />
         <PageHeader
-          sec="de"
+          sec="guide"
           compact
           title={article.title}
           sub={article.summary}
@@ -309,7 +309,7 @@ async function CamNangContent({ params }: PageProps) {
                     href={`/cam-nang/mau-thu/${t.id}`}
                     className="group surface card-link flex items-start gap-3 p-3.5"
                   >
-                    <span className="icon-bubble tint-accent size-9 shrink-0">
+                    <span className="icon-bubble tint-sec size-9 shrink-0">
                       <FileText className="size-4" aria-hidden />
                     </span>
                     <span className="min-w-0 flex-1">
@@ -458,7 +458,7 @@ async function CamNangContent({ params }: PageProps) {
             <div className="grid gap-3 sm:grid-cols-2">
               {practiceLinks.map((item) => (
                 <Link key={item.href} href={item.href} className="surface card-link flex items-center gap-3 p-3.5">
-                  <span className="icon-bubble tint-accent size-9 shrink-0">
+                  <span className="icon-bubble tint-sec size-9 shrink-0">
                     <PracticeIcon kind={item.kind} />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -554,7 +554,7 @@ async function CamNangContent({ params }: PageProps) {
 
 export default function CamNangArticlePage(props: PageProps) {
   return (
-    <main className="page gap-6" data-sec="de">
+    <main className="page gap-6" data-sec="guide">
       <Suspense fallback={<ListSkeleton rows={6} />}>
         <CamNangContent {...props} />
       </Suspense>

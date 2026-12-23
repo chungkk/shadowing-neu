@@ -21,8 +21,8 @@ export async function GET(req: Request, ctx: RouteContext<"/[slug]">) {
 const NOT_FOUND_HTML = `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Không tìm thấy trang | HalloVN</title>
 <style>
-:root{--bg:#f7f6f1;--fg:#10291d;--muted:#55655c;--line:#e6e6dd;--card:#fff;--hover:#eceee4;--brand:#15803d;--btn:#15803d;--on-btn:#fff;--ring:#16a34a;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root{--bg:#111815;--fg:#eef4f0;--muted:#9fb1a7;--line:#27352e;--card:#19231e;--hover:#212d27;--brand:#4ade80;--btn:#22c55e;--on-btn:#052010}}
+:root{--bg:#eeece2;--fg:#10291d;--muted:#4f5f56;--line:#dbd9ca;--card:#fff;--hover:#e5e4d8;--brand:#15803d;--btn:#15803d;--on-btn:#fff;--ring:#16a34a;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1311;--fg:#eef4f0;--muted:#a3b3aa;--line:#35423b;--card:#1d2521;--hover:#28332d;--brand:#4ade80;--btn:#22c55e;--on-btn:#052010}}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--fg);font-family:Manrope,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 ::selection{background:#86efac;color:#052010}a:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 header{height:56px;display:flex;align-items:center;padding:0 16px}

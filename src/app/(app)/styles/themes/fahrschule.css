@@ -47,5 +47,13 @@
   --red-400: #b91c1c;
   --red-300: #b91c1c;
   --shadow-color: 9 23 16;
+  /* Ghim màu khu: màn thi giữ xanh lá, không theo bộ màu Lái xe */
+  --sec: #16a34a;
+  --sec-dark: #15803d;
+  --sec-soft: #e8f5ec;
+  --sec-text: #15803d;
+  --sec-ink: var(--foreground);
+  --sec-tile: #e8f5ec;
+  --on-sec-tile: #15803d;
   color: var(--foreground);
 }

@@ -147,7 +147,7 @@ async function MauThuDetailContent({ params }: PageProps) {
       />
 
       <PageHeader
-        sec="de"
+        sec="guide"
         compact
         title={tpl.title}
         sub={
@@ -331,7 +331,7 @@ async function MauThuDetailContent({ params }: PageProps) {
 
 export default function MauThuDetailPage(props: PageProps) {
   return (
-    <main className="page gap-6" data-sec="de">
+    <main className="page gap-6" data-sec="guide">
       <Suspense fallback={<ListSkeleton rows={6} />}>
         <MauThuDetailContent {...props} />
       </Suspense>

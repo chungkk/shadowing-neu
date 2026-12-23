@@ -37,6 +37,7 @@ type Item = { href: string; label: string; short?: string; icon: ComponentType<{
 export function secOf(href: string): string | undefined {
   if (href.startsWith("/lai-xe")) return "laixe";
   if (href.startsWith("/leben-in-deutschland")) return "lid";
+  if (href.startsWith("/cam-nang")) return "guide";
   if (href.startsWith("/thuyet-minh")) return "dub";
   if (href.startsWith("/admin") || href === "/stats" || href === "/settings") return "ink";
   if (href === "/") return undefined;
@@ -158,7 +159,7 @@ export default function Sidebar({ user }: { user: NavUser | null; due?: number }
             className={`relative flex min-w-14 flex-1 flex-col items-center justify-center gap-1 px-1 transition-colors ${TABLET_BAR.includes(it) ? "max-md:hidden" : ""} ${active ? "text-foreground" : "text-muted active:text-foreground"
               }`}
           >
-            {active && <span className="absolute top-0 h-[3px] w-7 rounded-b-full bg-accent" aria-hidden />}
+            {active && <span className="absolute top-0 h-[3px] w-7 rounded-b-full bg-sec" aria-hidden />}
             <it.icon className="size-5" />
             <span className={`text-xs leading-none tracking-[-0.01em] whitespace-nowrap ${active ? "font-semibold" : "font-medium"}`}>{it.short ?? it.label}</span>
           </Link>
@@ -336,6 +337,7 @@ function HeaderDropdownItem({
       <Link
         ref={link}
         href={href}
+        data-sec={secOf(href)}
         aria-current={active ? "page" : undefined}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -360,7 +362,7 @@ function HeaderDropdownItem({
           }
         }}
         className={`relative -mx-3 flex items-center px-3 text-sm whitespace-nowrap transition-colors duration-150 after:absolute after:inset-x-3 after:bottom-2 after:h-[3px] after:rounded-full after:transition-colors ${
-          active ? "font-bold text-foreground after:bg-accent" : "font-semibold text-muted after:bg-transparent hover:text-foreground"
+          active ? "font-bold text-foreground after:bg-sec" : "font-semibold text-muted after:bg-transparent hover:text-foreground"
         }`}
       >
         {label}
@@ -445,9 +447,10 @@ export function HeaderNavFrame({ current, interactive, due }: { current?: string
           <Link
             key={it.href}
             href={it.href}
+            data-sec={secOf(it.href)}
             aria-current={on ? "page" : undefined}
             className={`relative -mx-3 flex items-center px-3 text-sm whitespace-nowrap transition-colors duration-150 after:absolute after:inset-x-3 after:bottom-2 after:h-[3px] after:rounded-full after:transition-colors ${on
-              ? "font-bold text-foreground after:bg-accent"
+              ? "font-bold text-foreground after:bg-sec"
               : "font-semibold text-muted after:bg-transparent hover:text-foreground"
               }`}
           >

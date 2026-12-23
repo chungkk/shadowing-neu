@@ -59,6 +59,8 @@
   --color-sec-soft: var(--sec-soft);
   --color-sec-text: var(--sec-text);
   --color-on-sec: var(--on-sec);
+  --color-sec-tile: var(--sec-tile);
+  --color-on-sec-tile: var(--on-sec-tile);
   --shadow-xs: var(--shadow-xs);
   --shadow-soft: var(--shadow-sm);
   --shadow-pop: var(--shadow-md);

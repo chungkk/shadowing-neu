@@ -18,6 +18,8 @@
   --muted: #57534e;
   --stripe: #ffffff;
   --shadow-color: 17 17 18;
+  --shadow-card: 0 1px 2px rgb(17 17 18 / 0.04), 0 3px 10px -4px rgb(17 17 18 / 0.08);
+  --shadow-card-hover: 0 14px 32px -18px rgb(17 17 18 / 0.22);
 
   --accent: #18181b;
   --accent-dark: #09090b;
@@ -85,6 +87,9 @@
   --muted: #a19c94;
   --stripe: #101012;
   --shadow-color: 0 0 0;
+  --card-hover: #1f2b25;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-card-hover: 0 14px 32px -16px rgb(0 0 0 / 0.6);
 
   /* Thương hiệu & hành động chính: trắng tuyết sáng nổi bật trên nền đen, chữ đen sâu */
   --accent: #f6f3ed;
