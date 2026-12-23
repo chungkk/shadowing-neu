@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { awardDictWords, chargeDictHints, getDictStreak, getHintedWords, getOpenPoints, getOpenWords, getPointIdx, getPoints, resetDictStreak, streakInfo } from "@/lib/db";
-import { checkSlots, dictationWordCount, normalizeDictLevel, slotsFromInput } from "@/lib/dictation";
+import { checkSlots, dictationWordCount, slotsFromInput } from "@/lib/dictation";
 import { apiUser, body, fail, str } from "@/lib/api";
 import { dictationSentenceFor, sourceEarnsPoints } from "@/lib/access";
 import { allow } from "@/lib/rate-limit";
@@ -85,13 +85,14 @@ export async function POST(req: Request) {
   const input = str(b.input);
   // Dài quá câu gốc (ä → ae dài gấp đôi + khoảng trắng giữ chỗ các ô trống) → khỏi chấm, tránh tốn CPU
   const revealed = Array.isArray(b.revealed) ? b.revealed.filter(Number.isInteger).slice(0, 200) : [];
-  const level = normalizeDictLevel(b.level);
+  // App bản cũ còn gửi mức "easy" (đã bỏ): phải chép cùng số từ như Khó → chấm như Khó
+  const level = b.level === "cloze" ? "cloze" : "hard";
   const check =
     input.length <= sentence.length * 2 + 200
       ? checkSlots(sentence, slotsFromInput(sentence, input), new Set(revealed), level, level === "cloze" && b.clozeV !== 2)
       : null;
   if (!check?.correct) return fail("Câu chép chưa đúng");
-  const maxWords = dictationWordCount(sentence, "easy");
+  const maxWords = dictationWordCount(sentence, "hard");
   const awarded = awardDictWords(user.id, source, b.idx, check.correct, check.total, b.streak, tz, maxWords);
   return Response.json({ ...awarded, ...withDayStreak(user.id, tz) });
 }

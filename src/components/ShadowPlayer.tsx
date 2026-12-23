@@ -80,7 +80,7 @@ const DEFAULTS: Settings = {
   dictHideMedia: false,
   dictHideVideo: true,
   practice: "shadow",
-  dictLevel: "easy",
+  dictLevel: "cloze",
   showTranslation: false,
 };
 
@@ -131,7 +131,7 @@ function ViewToggle({
   );
 }
 
-/** Nhóm nút chọn 1 trong nhiều (Shadowing/Chính tả, Điền từ/Dễ/Khó…) */
+/** Nhóm nút chọn 1 trong nhiều (Shadowing/Chính tả, Dễ/Khó…) */
 function Segmented<T extends string>({
   options,
   value,
@@ -159,8 +159,7 @@ function Segmented<T extends string>({
 }
 
 const DICT_LEVELS = [
-  ["cloze", "Điền từ", "Ẩn các từ mang nghĩa, hiện sẵn từ dễ (ich, du, der, und…) và tên riêng, không gợi ý"],
-  ["easy", "Dễ", "Hiện từ đầu câu và tên riêng, gợi ý chữ cái đầu"],
+  ["cloze", "Dễ", "Ẩn các từ mang nghĩa, hiện sẵn từ dễ (ich, du, der, und…) và tên riêng, không gợi ý"],
   ["hard", "Khó", "Hiện từ đầu câu và tên riêng, không gợi ý"],
 ] as const;
 
@@ -269,7 +268,7 @@ export default function ShadowPlayer({
     () => ({
       ...DEFAULTS,
       ...stored,
-      dictLevel: normalizeDictLevel(stored.dictLevel, DEFAULTS.dictLevel),
+      dictLevel: normalizeDictLevel(stored.dictLevel),
       ...(allowDictation ? {} : { practice: "shadow" as const }),
     }),
     [stored, allowDictation],
@@ -319,7 +318,7 @@ export default function ShadowPlayer({
   const [dictEpoch, setDictEpoch] = useState(0); // "Học lại từ đầu" → dựng lại ô chính tả
   const [dictPick, setDictPick] = useState<number[]>([]); // lượt chính tả đang làm: các câu chưa chép, lần lượt từ đầu đến cuối bài
   const [pointIdx, setPointIdx] = useState<Set<number>>(new Set()); // câu đã được tính điểm (server + vừa được) — mỗi câu chỉ 1 lần
-  const [openPointIdx, setOpenPointIdx] = useState<Set<number>>(new Set()); // câu mới tính điểm một phần (Điền từ) — sang Dễ/Khó kiếm nốt
+  const [openPointIdx, setOpenPointIdx] = useState<Set<number>>(new Set()); // câu mới tính điểm một phần (mức Dễ) — sang Khó kiếm nốt
   const awardedWords = useRef<Record<number, number>>({}); // số từ đúng đã tính điểm của các câu chưa khép — đọc ngay khi gõ nhanh
   const hintedWords = useRef<Record<number, number>>({}); // số từ đã bấm xem của từng câu — không cho làm lại để kiếm lại
   const streakRef = useRef(0); // chuỗi từ đúng liên tiếp hiện tại
@@ -997,7 +996,7 @@ export default function ShadowPlayer({
         if (!peekRef.current) setIdx(i);
         setDictPick(round);
         // Mức chính tả học lần trước (trên web hay app)
-        if (p.dictLevel) update({ dictLevel: normalizeDictLevel(p.dictLevel, DEFAULTS.dictLevel) });
+        if (p.dictLevel) update({ dictLevel: normalizeDictLevel(p.dictLevel) });
         setDictDone(done);
         setSpoken(said);
         setEarned(p.dictRoundPts ?? {});
@@ -1065,7 +1064,7 @@ export default function ShadowPlayer({
     if (pointIdx.has(i)) return 0;
     const prevWords = awardedWords.current[i] ?? 0;
     const hinted = hintedWords.current[i] ?? 0;
-    const maxWords = dictationWordCount(texts[i] ?? "", "easy");
+    const maxWords = dictationWordCount(texts[i] ?? "", "hard");
     const levelCap = Math.max(prevWords, total);
     const sentenceCap = Math.max(prevWords, maxWords - hinted);
     const effectiveCorrect = Math.min(correct, levelCap, sentenceCap);
@@ -2085,7 +2084,7 @@ export default function ShadowPlayer({
                             <ExpIcon className="ml-1 size-4" />
                           </span>
                         ) : openPointIdx.has(i) ? (
-                          <span title="Đã tính Exp phần Điền từ — sang Dễ/Khó để nhận nốt">
+                          <span title="Đã tính Exp phần mức Dễ — sang Khó để nhận nốt">
                             <ExpIcon className="ml-1 size-4 opacity-55" />
                           </span>
                         ) : null}

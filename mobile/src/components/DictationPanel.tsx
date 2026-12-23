@@ -8,7 +8,6 @@ import {
   dictationTier,
   dictationWordCount,
   givenWordIndices,
-  hintFor,
   isOpenWord,
   nextOpenSlot,
   slotForTyped,
@@ -377,9 +376,7 @@ export function DictationPanel({
     const b = BOX[shown || checked ? w.state : "hint"];
     const isActive = k === activeSlot && focused;
     const typed = slots[k];
-    const hint = !shown && !typed && !isActive ? hintFor(w.text, level) : "";
-    const label = shown ? core : typed || hint;
-    const isHint = !shown && !typed && !!hint;
+    const label = shown ? core : typed;
     const fg = typed && !shown && !checked ? C.text : b.fg;
 
     return (
@@ -412,10 +409,9 @@ export function DictationPanel({
                 style={{
                   flexShrink: 1,
                   color: fg,
-                  fontWeight: isHint ? "600" : "700",
+                  fontWeight: "700",
                   fontSize: z(16),
                   lineHeight: z(20),
-                  letterSpacing: isHint ? 1.1 : 0,
                 }}
               >
                 {label}

@@ -132,7 +132,7 @@ const DEFAULT_SETTINGS: PlayerSettings = {
   dictTrOn: true,
   autoNext: false,
   hideMedia: false,
-  dictLevel: "easy",
+  dictLevel: "cloze",
 };
 
 const YT_COMMAND_SHIM = `
@@ -1354,7 +1354,7 @@ export default function Player({
     if (pointIdx.has(i)) return 0;
     const prevWords = awardedWords.current[i] ?? 0;
     const hinted = hintedWords.current[i] ?? 0;
-    const maxWords = dictationWordCount(texts[i] ?? "", "easy");
+    const maxWords = dictationWordCount(texts[i] ?? "", "hard");
     const levelCap = Math.max(prevWords, total);
     const sentenceCap = Math.max(prevWords, maxWords - hinted);
     const effectiveCorrect = Math.min(correct, levelCap, sentenceCap);
@@ -1690,14 +1690,13 @@ export default function Player({
     backgroundColor: on ? alpha(C.accent, 0.16) : C.card2,
     opacity: pressed ? 0.7 : 1,
   });
-  // Chính tả: [ Điền từ | Dễ | Khó ] giãn đều cả hàng · nút ẩn video / chỉ nghe · nút cài đặt (hiện tốc độ khi khác 1×)
+  // Chính tả: [ Dễ | Khó ] giãn đều cả hàng · nút ẩn video / chỉ nghe · nút cài đặt (hiện tốc độ khi khác 1×)
   const modeBar = dictation ? (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 4, backgroundColor: C.background }}>
       <Segmented
         fill
         options={[
-          ["cloze", t("player.cloze")],
-          ["easy", t("player.easy")],
+          ["cloze", t("player.easy")],
           ["hard", t("player.hard")],
         ]}
         value={dictLevel}

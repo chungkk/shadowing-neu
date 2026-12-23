@@ -5,11 +5,12 @@
 
 import { properNounIndices } from "./proper-nouns";
 
-export type DictationLevel = "cloze" | "easy" | "hard";
+/** "cloze" = Dễ (chỉ chép từ mang nghĩa), "hard" = Khó (chép cả câu). Giữ tên "cloze" vì tiến độ và app đã cài đang dùng. */
+export type DictationLevel = "cloze" | "hard";
 
-/** Chuẩn hoá mức chính tả (giá trị cũ "normal" hoặc lạ → fallback "easy") */
-export function normalizeDictLevel(v: unknown, fallback: DictationLevel = "easy"): DictationLevel {
-  return v === "cloze" || v === "easy" || v === "hard" ? v : fallback;
+/** Chuẩn hoá mức chính tả đã lưu: mức "easy" cũ (đã bỏ), "normal" hoặc giá trị lạ → Dễ ("cloze") */
+export function normalizeDictLevel(v: unknown): DictationLevel {
+  return v === "hard" ? "hard" : "cloze";
 }
 
 /**
@@ -47,7 +48,7 @@ export type WordState =
   | "wrong" // gõ từ khác
   | "missing" // chưa gõ / bỏ sót
   | "revealed" // người học bấm xem (tính là lỗi)
-  | "given"; // từ hiện sẵn (từ đầu câu, tên riêng, hoặc từ chức năng như ich, der, und… ở chế độ Điền từ): không phải chép, không tính điểm, không tính lỗi
+  | "given"; // từ hiện sẵn (từ đầu câu, tên riêng, hoặc từ chức năng như ich, der, und… ở mức Dễ): không phải chép, không tính điểm, không tính lỗi
 
 export type CheckedWord = { text: string; state: WordState; typed?: string };
 
@@ -88,10 +89,10 @@ export function splitWords(text: string): string[] {
 
 /**
  * Các vị trí từ hiện sẵn (không phải chép, không tính điểm):
- * - Tên riêng (người, địa danh, tổ chức, thương hiệu): luôn hiện sẵn ở mọi mức độ (Điền từ / Dễ / Khó).
+ * - Tên riêng (người, địa danh, tổ chức, thương hiệu): luôn hiện sẵn ở mọi mức độ (Dễ / Khó).
  * - Câu 1 từ: chỉ hiện sẵn nếu chính từ đó là tên riêng; từ thường vẫn phải chép.
- * - Dễ / Khó: hiện từ đầu câu (index 0) + mọi tên riêng.
- * - Điền từ ("cloze"): hiện từ đầu câu + tên riêng + các từ chức năng dễ đoán (đại từ, mạo từ, giới từ, liên từ,
+ * - Khó ("hard"): hiện từ đầu câu (index 0) + mọi tên riêng.
+ * - Dễ ("cloze"): hiện từ đầu câu + tên riêng + các từ chức năng dễ đoán (đại từ, mạo từ, giới từ, liên từ,
  *   trợ động từ, tiểu từ, con số…) và ẩn các từ mang nghĩa (danh từ, động từ, tính từ, trạng từ…). Câu toàn từ mang nghĩa
  *   vẫn giữ lại vài từ ngắn nhất (ẩn tối đa ~80%); câu toàn từ chức năng thì ẩn 1 từ chức năng dài nhất (không ẩn lại tên riêng).
  *   Tất định theo nội dung câu để web / app / server chấm điểm khớp nhau 100%.
@@ -123,13 +124,13 @@ const FUNCTION_WORDS = new Set(
     .map(normalizeWord),
 );
 
-/** Từ chức năng / con số hiện sẵn ở chế độ Điền từ (tên riêng đã được hiện ở mọi mức độ) */
+/** Từ chức năng / con số hiện sẵn ở mức Dễ (tên riêng đã được hiện ở mọi mức độ) */
 const isFunctionWord = (w: string) => {
   const k = normalizeWord(w);
   return FUNCTION_WORDS.has(k) || /^\d+$/.test(k);
 };
 
-export function givenWordIndices(reference: string, level: DictationLevel = "easy"): Set<number> {
+export function givenWordIndices(reference: string, level: DictationLevel = "hard"): Set<number> {
   const words = splitWords(reference);
   const n = words.length;
   if (n === 0) return new Set();
@@ -174,7 +175,7 @@ export function givenWordIndices(reference: string, level: DictationLevel = "eas
 }
 
 /**
- * Thuật toán Điền từ cũ (trước commit c580736): giữ từ đầu câu + ~40% từ chia đều theo FNV-1a.
+ * Thuật toán "cloze" cũ (trước commit c580736): giữ từ đầu câu + ~40% từ chia đều theo FNV-1a.
  * Chỉ dùng phía server (/api/v1/points) khi app di động bản cũ chưa gửi `clozeV: 2`.
  */
 export function legacyClozeGivenIndices(reference: string): Set<number> {
@@ -203,7 +204,7 @@ export function legacyClozeGivenIndices(reference: string): Set<number> {
 }
 
 /** Số từ phải chép của 1 câu (bỏ qua các từ hiện sẵn theo mức độ) */
-export function dictationWordCount(text: string, level: DictationLevel = "easy"): number {
+export function dictationWordCount(text: string, level: DictationLevel = "hard"): number {
   const n = splitWords(text).length;
   return n - givenWordIndices(text, level).size;
 }
@@ -245,7 +246,7 @@ export function checkSlots(
   reference: string,
   slots: readonly string[],
   revealed: ReadonlySet<number> = new Set(),
-  level: DictationLevel = "easy",
+  level: DictationLevel = "hard",
   legacyCloze = false,
 ): CheckResult {
   const given = level === "cloze" && legacyCloze ? legacyClozeGivenIndices(reference) : givenWordIndices(reference, level);
@@ -274,7 +275,7 @@ export function hasWrongSlot(
   reference: string,
   slots: readonly string[],
   revealed: ReadonlySet<number> = new Set(),
-  level: DictationLevel = "easy",
+  level: DictationLevel = "hard",
 ): boolean {
   const r = checkSlots(reference, slots, revealed, level);
   return r.words.some((w, k) => !!slots[k] && isOpenWord(w));
@@ -301,13 +302,6 @@ export function slotForTyped(words: CheckedWord[], active: number, value: string
     if (isOpenWord(words[k]) && normalizeWord(words[k].text) === typed) return k;
   }
   return active;
-}
-
-/** Gợi ý cho 1 từ chưa đoán được: Dễ "G____", Điền từ & Khó "" */
-export function hintFor(word: string, level: DictationLevel): string {
-  if (level !== "easy") return "";
-  const core = word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
-  return core ? core[0] + "_".repeat(Math.max(core.length - 1, 0)) : "";
 }
 
 export type DictationTier = "good" | "ok" | "low";

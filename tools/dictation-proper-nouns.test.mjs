@@ -37,9 +37,9 @@ const hiddenWordsOf = (sentence, level) => {
   return words.filter((_, i) => !g.has(i));
 };
 
-test("Alberto Núñez Feijóo: luôn hiện sẵn (given) ở cả 3 mức độ easy / hard / cloze", () => {
+test("Alberto Núñez Feijóo: luôn hiện sẵn (given) ở cả 2 mức độ hard / cloze", () => {
   const s = "Spaniens Oppositionsführer Alberto Núñez Feijóo fordert Neuwahlen.";
-  for (const level of ["easy", "hard", "cloze"]) {
+  for (const level of ["hard", "cloze"]) {
     const res = checkSlots(s, [], new Set(), level);
     const byText = Object.fromEntries(res.words.map((w) => [w.text, w.state]));
     assert.equal(byText["Alberto"], "given", `${level}: Alberto phải là given`);
@@ -52,7 +52,7 @@ test("Alberto Núñez Feijóo: luôn hiện sẵn (given) ở cả 3 mức độ
 
   // Đứng đầu câu
   const sStart = "Alberto Núñez Feijóo trifft heute Bundeskanzler Friedrich Merz.";
-  for (const level of ["easy", "hard", "cloze"]) {
+  for (const level of ["hard", "cloze"]) {
     const g = givenWordsOf(sStart, level);
     for (const name of ["Alberto", "Núñez", "Feijóo", "Friedrich", "Merz."]) {
       assert.ok(g.includes(name), `${level}: thiếu ${name} trong given`);
@@ -65,7 +65,7 @@ test("Alberto Núñez Feijóo: luôn hiện sẵn (given) ở cả 3 mức độ
 
   // Câu chỉ có tên riêng: 100% given, total = 0, done = true
   const sOnly = "Alberto Núñez Feijóo.";
-  for (const level of ["easy", "hard", "cloze"]) {
+  for (const level of ["hard", "cloze"]) {
     const res = checkSlots(sOnly, [], new Set(), level);
     assert.equal(res.total, 0);
     assert.equal(res.done, true);
@@ -88,40 +88,40 @@ test("Tên riêng có dấu ngoại ngữ, viết tắt, thương hiệu, từ n
   }
   // Từ nối gạch: US-Präsident → US- hiện sẵn, Präsident vẫn ẩn
   const hyphen = "Heute spricht US-Präsident Donald Trump über Zölle.";
-  assert.ok(givenWordsOf(hyphen, "easy").includes("US-"));
-  assert.ok(givenWordsOf(hyphen, "easy").includes("Donald"));
-  assert.ok(givenWordsOf(hyphen, "easy").includes("Trump"));
-  assert.ok(hiddenWordsOf(hyphen, "easy").includes("Präsident"));
-  assert.ok(hiddenWordsOf(hyphen, "easy").includes("Zölle."));
+  assert.ok(givenWordsOf(hyphen, "hard").includes("US-"));
+  assert.ok(givenWordsOf(hyphen, "hard").includes("Donald"));
+  assert.ok(givenWordsOf(hyphen, "hard").includes("Trump"));
+  assert.ok(hiddenWordsOf(hyphen, "hard").includes("Präsident"));
+  assert.ok(hiddenWordsOf(hyphen, "hard").includes("Zölle."));
 
   // Danh xưng + tên riêng & tiểu từ ngoại ngữ
   assert.deepEqual([...properNounIndices(splitWords("Laut Dr. Drosten steigt die Zahl."))], [2]);
   assert.deepEqual([...properNounIndices(splitWords("Das sagt Prof. Wieler heute."))], [3]);
-  assert.ok(givenWordsOf("Wir treffen uns auf St. Pauli.", "easy").includes("St."));
-  assert.ok(givenWordsOf("Wir treffen uns auf St. Pauli.", "easy").includes("Pauli."));
+  assert.ok(givenWordsOf("Wir treffen uns auf St. Pauli.", "hard").includes("St."));
+  assert.ok(givenWordsOf("Wir treffen uns auf St. Pauli.", "hard").includes("Pauli."));
 
   const vanSentence = "Heute spricht Jan van Aken im Bundestag.";
   for (const w of ["Jan", "van", "Aken"]) {
-    assert.ok(givenWordsOf(vanSentence, "easy").includes(w), `${w} phải hiện sẵn trong Jan van Aken`);
+    assert.ok(givenWordsOf(vanSentence, "hard").includes(w), `${w} phải hiện sẵn trong Jan van Aken`);
   }
-  assert.ok(hiddenWordsOf(vanSentence, "easy").includes("Bundestag."));
+  assert.ok(hiddenWordsOf(vanSentence, "hard").includes("Bundestag."));
 
   // Chủ ngữ V2 đầu câu [FirstName] + [Surname lạ]
   const v2 = "Patrick Unbekanntmeier erklärt das Gesetz.";
-  assert.ok(givenWordsOf(v2, "easy").includes("Patrick"));
-  assert.ok(givenWordsOf(v2, "easy").includes("Unbekanntmeier"));
-  assert.ok(hiddenWordsOf(v2, "easy").includes("erklärt"));
-  assert.ok(hiddenWordsOf(v2, "easy").includes("Gesetz."));
+  assert.ok(givenWordsOf(v2, "hard").includes("Patrick"));
+  assert.ok(givenWordsOf(v2, "hard").includes("Unbekanntmeier"));
+  assert.ok(hiddenWordsOf(v2, "hard").includes("erklärt"));
+  assert.ok(hiddenWordsOf(v2, "hard").includes("Gesetz."));
 });
 
 test("Không bắt nhầm bẫy ngữ pháp tiếng Đức (mệnh đề phụ, đảo ngữ, sở hữu -s)", () => {
-  assert.ok(hiddenWordsOf("Heute hat Maria Geburtstag.", "easy").includes("Geburtstag."));
-  assert.ok(hiddenWordsOf("Ich weiß, weil Peter Hunger hat.", "easy").includes("Hunger"));
-  assert.ok(hiddenWordsOf("Sie sagt, dass Anna von der Schule kommt.", "easy").includes("Schule"));
-  assert.ok(hiddenWordsOf("Er hilft, weil die Frau Angst hat.", "easy").includes("Angst"));
-  assert.ok(hiddenWordsOf("Peters Auto ist neu.", "easy").includes("Auto"));
-  assert.ok(hiddenWordsOf("Wir trinken im Café einen Kaffee.", "easy").includes("Café"));
-  assert.ok(hiddenWordsOf("Wir trinken im Café einen Kaffee.", "easy").includes("Kaffee."));
+  assert.ok(hiddenWordsOf("Heute hat Maria Geburtstag.", "hard").includes("Geburtstag."));
+  assert.ok(hiddenWordsOf("Ich weiß, weil Peter Hunger hat.", "hard").includes("Hunger"));
+  assert.ok(hiddenWordsOf("Sie sagt, dass Anna von der Schule kommt.", "hard").includes("Schule"));
+  assert.ok(hiddenWordsOf("Er hilft, weil die Frau Angst hat.", "hard").includes("Angst"));
+  assert.ok(hiddenWordsOf("Peters Auto ist neu.", "hard").includes("Auto"));
+  assert.ok(hiddenWordsOf("Wir trinken im Café einen Kaffee.", "hard").includes("Café"));
+  assert.ok(hiddenWordsOf("Wir trinken im Café einen Kaffee.", "hard").includes("Kaffee."));
 });
 
 test("Chế độ cloze không bao giờ ẩn lại tên riêng khi câu chỉ có từ chức năng + tên riêng", () => {
@@ -133,8 +133,8 @@ test("Chế độ cloze không bao giờ ẩn lại tên riêng khi câu chỉ c
   assert.deepEqual(h, ["ist"]);
 
   // Câu 1 từ thường vẫn phải chép; câu 1 từ tên riêng được hiện sẵn
-  assert.equal(dictationWordCount("Ja.", "easy"), 1);
-  assert.equal(dictationWordCount("Feijóo.", "easy"), 0);
+  assert.equal(dictationWordCount("Ja.", "hard"), 1);
+  assert.equal(dictationWordCount("Feijóo.", "hard"), 0);
 });
 
 test("Quét 8 bộ từ vựng tiếng Đức (src/content/decks/*.json): không bắt nhầm danh từ chung tiếng Đức", () => {

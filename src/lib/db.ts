@@ -2532,7 +2532,7 @@ export function getRoundPoints(userId: number, source: string, p: Progress): { d
 /**
  * Câu idx hiện có `correctWords` / `totalWords` từ đúng: chỉ phần từ đúng mới vượt mốc `words` đã ghi nhận mới được cộng điểm + nối chuỗi combo.
  * Gõ xoá gõ lại không tăng `words` nên không cộng thêm. Các từ đã bấm xem trước đó bị trừ khỏi trần điểm của câu nên "Làm lại" không kiếm lại được điểm của từ đã xem.
- * Nếu đang ở chế độ Điền từ (`totalWords < sentenceMaxWords`), câu vẫn giữ `open = 1` để chuyển sang Dễ/Khó vẫn kiếm được phần từ còn lại.
+ * Nếu đang ở mức Dễ (`totalWords < sentenceMaxWords`), câu vẫn giữ `open = 1` để chuyển sang Khó vẫn kiếm được phần từ còn lại.
  * `clientStreak` (chuỗi phía client sau khi gõ) dùng để hạ chuỗi nếu phía client vừa đứt chuỗi, nhưng luôn bị chặn trên bởi `serverStreak`.
  */
 export function awardDictWords(

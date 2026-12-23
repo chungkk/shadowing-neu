@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ChevronRight, Eye, Flame, Mic, RotateCcw, Square, Volume2 } from "lucide-react";
-import { checkSlots, comboMilestone, comboPoints, dictationTier, dictationWordCount, givenWordIndices, hintFor, isOpenWord, nextOpenSlot, slotForTyped, slotsFromInput, splitWords, type DictationLevel, type WordState } from "@/lib/dictation";
+import { checkSlots, comboMilestone, comboPoints, dictationTier, dictationWordCount, givenWordIndices, isOpenWord, nextOpenSlot, slotForTyped, slotsFromInput, splitWords, type DictationLevel, type WordState } from "@/lib/dictation";
 import { emitPoints } from "@/lib/points";
 import { SPEAK_PASS_SCORE, liveMatch, type SpeechCheck } from "@/lib/speech-check";
 import { cue } from "@/lib/cues";
@@ -450,7 +450,7 @@ export default function DictationPanel({
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => moveSlot(k)}
                 >
-                  {w.state === "correct" ? w.text : typed || (isActive && focused ? "" : hintFor(w.text, level) || "\u00A0")}
+                  {w.state === "correct" ? w.text : typed || (isActive && focused ? "" : "\u00A0")}
                   {isActive && focused && <span className="ml-px inline-block h-4 w-0.5 translate-y-0.5 animate-pulse rounded-full bg-link motion-reduce:animate-none" />}
                 </button>
                 {w.state !== "correct" && (

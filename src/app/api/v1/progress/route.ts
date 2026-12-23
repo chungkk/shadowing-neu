@@ -99,7 +99,7 @@ export async function PUT(req: Request) {
     idx: at,
     total,
     mode,
-    dictLevel: normalizeDictLevel(b.dictLevel),
+    dictLevel: b.dictLevel === "easy" ? "easy" : normalizeDictLevel(b.dictLevel), // "easy": app bản cũ — giữ nguyên để app đó không bị đổi mức
     dictDone: { ...prev?.dictDone, ...incoming },
     seen: [...seen].sort((x, y) => x - y),
     spoken: [...spoken].sort((x, y) => x - y),
