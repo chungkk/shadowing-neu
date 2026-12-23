@@ -13,6 +13,7 @@ import { getElevenLabsKeys, getElevenLabsTtsConfig, getOpenAiTtsConfig, getOpenA
 const KEY = "health:ai";
 const TIMEOUT_MS = 15_000;
 const MIN_INTERVAL_MS = 60_000;
+const MIN_TTS_CHARS = 200; // ít hơn: chỉ còn đọc được vài câu
 
 type Outcome = { state: ProbeState; note: string };
 
@@ -132,7 +133,9 @@ const probeElevenLabs = (key: string, i: number) => {
       .then((x) => (x.ok ? x.json() : null))
       .catch(() => null)) as { character_count?: number; character_limit?: number } | null;
     if (!sub?.character_limit) return r;
-    return { state: "ok", note: `Còn ${Math.max(0, sub.character_limit - (sub.character_count ?? 0)).toLocaleString("vi-VN")} ký tự tháng này` };
+    const left = Math.max(0, sub.character_limit - (sub.character_count ?? 0));
+    const note = `Còn ${left.toLocaleString("vi-VN")} ký tự tháng này`;
+    return left < MIN_TTS_CHARS ? { state: "limited", note: `Gần hết: ${note.toLowerCase()}` } : { state: "ok", note };
   });
 };
 
@@ -169,7 +172,10 @@ async function check(): Promise<HealthReport> {
       "align",
       "Dịch vụ canh chữ",
       "Trên VPS",
-      pool(alignEnabled() ? [0] : [], 1, () => probe(1, async () => ((await alignHealthy()) ? { state: "ok", note: "" } : { state: "bad", note: "Dịch vụ chưa sẵn sàng" }))),
+      pool(alignEnabled() ? [0] : [], 1, () => probe(1, async () => {
+          const r = await alignHealthy();
+          return { state: r.ok ? "ok" : "bad", note: r.note };
+        })),
     ),
     group(
       "dub",

@@ -12,6 +12,7 @@ const eslintConfig = defineConfig([
     "mobile/**", // app Expo có cấu hình lint riêng
     "extension/**", // Chrome Extension MV3 (plain JS, chạy với global chrome.*)
     "out/**",
+    "data/**", // dữ liệu + script đo thử trên máy, không vào git
     "build/**",
     "next-env.d.ts",
   ]),

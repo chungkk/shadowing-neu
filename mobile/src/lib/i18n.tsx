@@ -81,6 +81,7 @@ const vi = {
   "lessons.groupLevel": "Theo trình độ",
   "lessons.otherChannel": "Kênh khác",
   "lessons.ownHeading": "Bài học riêng của bạn",
+  "lessons.channelCount": "{n} bài · {d} đã xong",
 
 
 
@@ -209,6 +210,11 @@ const vi = {
   "admin.healthAllOk": "Mọi chức năng AI đang chạy",
   "admin.healthDown": "{n} chức năng không chạy",
   "admin.healthWeak": "{n} chức năng đang yếu",
+  "admin.healthOff": "{n} chức năng chưa bật, còn lại đang chạy",
+  "admin.healthAlign": "{n} bài chưa canh chữ được",
+  "admin.healthAlignTitle": "Bài chưa canh chữ được ({n})",
+  "admin.healthAlignWaiting": "Sẽ tự thử lại (đã {n} lần)",
+  "admin.healthAlignStopped": "Đã dừng sau {n} lần",
   "admin.healthAt": "Kiểm tra lúc {time}",
   "admin.healthFeatures": "Chức năng",
   "admin.healthKeys": "Từng key",
@@ -868,6 +874,7 @@ const de: Dict = {
   "lessons.groupLevel": "Nach Niveau",
   "lessons.otherChannel": "Weitere Kanäle",
   "lessons.ownHeading": "Deine eigenen Lektionen",
+  "lessons.channelCount": "Lektionen: {n} · fertig: {d}",
 
 
 
@@ -996,6 +1003,11 @@ const de: Dict = {
   "admin.healthAllOk": "Alle KI-Funktionen laufen",
   "admin.healthDown": "Funktionen ausgefallen: {n}",
   "admin.healthWeak": "Funktionen eingeschränkt: {n}",
+  "admin.healthOff": "Nicht aktiv: {n}, der Rest läuft",
+  "admin.healthAlign": "Lektionen ohne genaue Zeiten: {n}",
+  "admin.healthAlignTitle": "Lektionen ohne genaue Zeiten ({n})",
+  "admin.healthAlignWaiting": "Neuer Versuch folgt (bisher {n})",
+  "admin.healthAlignStopped": "Nach {n} Versuchen gestoppt",
   "admin.healthAt": "Geprüft: {time}",
   "admin.healthFeatures": "Funktionen",
   "admin.healthKeys": "Einzelne Schlüssel",

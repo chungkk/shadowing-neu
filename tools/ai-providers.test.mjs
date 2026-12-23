@@ -12,6 +12,7 @@ import {
   hasAnyWhisperProvider,
   isDailyQuota,
   isProviderCoolingDown,
+  noteHang,
   markProviderFailure,
   openaiAttachmentProviders,
   nextChatJsonProviders,
@@ -243,4 +244,28 @@ test("nextWhisperProviders rotates Groq v3 <-> turbo, never uses Cloudflare, and
   assert.equal(summary, "Đang bật: Groq (v3 ↔ v3-turbo)");
   assert.equal(summary.includes("gsk_test"), false);
   assert.equal(summary.includes("acc_123"), false);
+});
+
+test("model treo → nghỉ 60 giây trên mọi key; lỗi thường thì không", () => {
+  resetProviderStateForTests();
+  const p = { vendor: "groq", key: "gsk_1", model: "m" };
+  assert.equal(noteHang(p, new Error("sai định dạng")), false);
+  assert.equal(isProviderCoolingDown(p), false);
+  assert.equal(noteHang(p, new DOMException("quá giờ", "TimeoutError")), true);
+  assert.equal(isProviderCoolingDown({ ...p, key: "gsk_2" }), true);
+  assert.equal(noteHang(p, new TypeError("fetch failed")), true);
+  resetProviderStateForTests();
+});
+
+test("Gemini hết lượt ngày → nghỉ 30 phút dù lỗi ghi retry in 20s; hết lượt phút → theo lời nhắn", () => {
+  resetProviderStateForTests();
+  const now = Date.now();
+  const p = { vendor: "gemini", key: "g1", model: "m" };
+  markProviderFailure(p, 429, null, now, "Quota exceeded: GenerateRequestsPerDayPerProjectPerModel-FreeTier. Please retry in 20.5s.");
+  assert.equal(isProviderCoolingDown(p, now + 29 * 60_000), true);
+  resetProviderStateForTests();
+  markProviderFailure(p, 429, null, now, "GenerateRequestsPerMinute. Please retry in 40.5s.");
+  assert.equal(isProviderCoolingDown(p, now + 39_000), true);
+  assert.equal(isProviderCoolingDown(p, now + 41_000), false);
+  resetProviderStateForTests();
 });

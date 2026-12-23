@@ -27,10 +27,11 @@ export async function POST(req: Request) {
 
   try {
     const name = file instanceof File && file.name ? file.name : "recording.m4a";
-    const { segments } = await transcribeAudio(file, name, 0, { version: "v1" });
+    const { segments } = await transcribeAudio(file, name, 0, { version: "v1", quick: true });
     const text = segments.map((s) => s.text).join(" ").replace(/\s+/g, " ").trim();
     return Response.json({ text });
   } catch (e) {
-    return fail((e as Error).message, 502);
+    console.error("[speech]", (e as Error).message);
+    return fail("Chưa chấm được lúc này, bạn thử lại sau ít phút nhé.", 502);
   }
 }

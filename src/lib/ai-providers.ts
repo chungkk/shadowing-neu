@@ -140,9 +140,9 @@ const cooldownUntil = ((globalThis as unknown as { __aiCooldown?: Map<string, nu
 export function rateLimitWaitMs(retryAfterHeader: string | null | undefined, errorBody?: string): number | null {
   const sec = Number(retryAfterHeader);
   if (retryAfterHeader && Number.isFinite(sec) && sec > 0) return sec * 1000;
-  const ms = errorBody?.match(/try again in\s+([\d.]+)ms\b/i);
+  const ms = errorBody?.match(/(?:try again|retry) in\s+([\d.]+)ms\b/i);
   if (ms) return Number(ms[1]);
-  const m = errorBody?.match(/try again in\s+(?:(\d+)h)?\s*(?:(\d+)m(?!s))?\s*(?:([\d.]+)s)?/i);
+  const m = errorBody?.match(/(?:try again|retry) in\s+(?:(\d+)h)?\s*(?:(\d+)m(?!s))?\s*(?:([\d.]+)s)?/i);
   if (!m || !(m[1] || m[2] || m[3])) return null;
   return ((Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0)) * 60 + Number(m[3] ?? 0)) * 1000;
 }
@@ -205,6 +205,11 @@ export function markProviderFailure(
   errorBody?: string,
 ): void {
   if (status === 429) {
+    // Gemini hết lượt NGÀY vẫn ghi "retry in 20s" → đừng tin, nghỉ 30 phút
+    if (p.vendor === "gemini" && isDailyQuota(errorBody)) {
+      cooldownUntil.set(modelCooldownId(p), now + 30 * 60_000);
+      return;
+    }
     const waitMs = rateLimitWaitMs(retryAfterHeader, errorBody);
     if (waitMs) {
       // Tôn trọng thời gian chờ thực tế (header retry-after hoặc "try again in 1m51s" của Groq), tối đa 60 phút
@@ -230,6 +235,17 @@ export function markProviderFailure(
   } else if (status === 401 || status === 402 || status === 403) {
     cooldownUntil.set(keyCooldownId(p), now + 10 * 60_000);
   }
+}
+
+/**
+ * Gọi quá giờ / không kết nối được → cho model nghỉ 60 giây như lỗi 503 (trên mọi key) và trả true: nơi gọi bỏ qua luôn các key
+ * khác của cùng model trong lượt này, không chờ quá giờ từng key một.
+ */
+export function noteHang(p: CooldownTarget, e: unknown): boolean {
+  const name = (e as Error | null)?.name;
+  if (name !== "TimeoutError" && name !== "AbortError" && !(e instanceof TypeError && /fetch|network/i.test(e.message))) return false;
+  markProviderFailure(p, 503);
+  return true;
 }
 
 export function isProviderCoolingDown(p: CooldownTarget, now = Date.now()): boolean {

@@ -1,5 +1,5 @@
 import "server-only";
-import { hasAnyWhisperProvider, isKeyDisabled, markProviderFailure, nextWhisperProviders, rateLimitWaitMs, type WhisperProvider } from "./ai-providers";
+import { hasAnyWhisperProvider, isKeyDisabled, markProviderFailure, nextWhisperProviders, noteHang, rateLimitWaitMs, type WhisperProvider } from "./ai-providers";
 import type { Segment, Word } from "./subtitles";
 import { alignSegments, type RawWord } from "./word-align";
 
@@ -63,12 +63,13 @@ export type WhisperVersion = "v1" | "v2";
 export const whisperVersion = (): WhisperVersion => (process.env.WHISPER_VERSION === "v1" ? "v1" : "v2");
 
 /** Gửi 1 file audio lên Whisper (tự xoay vòng Groq v3 ↔ turbo), trả về segment có timestamp + phiên bản đã dùng.
+ *  `quick`: có người đang chờ (chấm phát âm) → không ngồi chờ hạn mức hồi lại, và bỏ cuộc sau QUICK_TOTAL_MS thay vì treo.
  *  `language`: mặc định "de" (bài học tiếng Đức); truyền `null` để Whisper tự nhận diện ngôn ngữ (thuyết minh đa ngôn ngữ). */
 export async function transcribeAudio(
   audio: Blob,
   filename: string,
   offset = 0,
-  { prompt, version = whisperVersion(), language = "de" }: { prompt?: string; version?: WhisperVersion; language?: string | null } = {},
+  { prompt, version = whisperVersion(), language = "de", quick = false }: { prompt?: string; version?: WhisperVersion; language?: string | null; quick?: boolean } = {},
 ): Promise<{ segments: Segment[]; version: WhisperVersion }> {
   const list = nextWhisperProviders();
   if (!list.length) throw new Error("Chưa cấu hình Whisper trong .env.local (xem README).");
@@ -84,6 +85,8 @@ export async function transcribeAudio(
   const cleanPrompt = prompt?.replace(/\s+/g, " ").trim().slice(0, 200) || undefined;
   let lastErr: Error = new Error("Không nhận dạng được giọng nói lúc này.");
 
+  const stopAt = quick ? Date.now() + QUICK_TOTAL_MS : Infinity;
+  const stuck = new Set<string>(); // model đang treo → bỏ qua các key còn lại của nó
   // Mọi nhà cung cấp đều báo hết hạn mức tạm thời (vd. Groq: 30 phút audio / giờ / model / key, "try again in 1m51s")
   // → chờ đúng khoảng đó rồi thử lại thay vì báo lỗi; chờ quá lâu (hết hạn mức ngày) thì báo lỗi như cũ
   for (let round = 0; ; round++) {
@@ -92,6 +95,8 @@ export async function transcribeAudio(
     let onlyRateLimits = true;
     for (let idx = 0; idx < providers.length; idx++) {
       const p = providers[idx];
+      if (stuck.has(p.name)) continue;
+      if (Date.now() >= stopAt) break;
       if (p.maxBytes && audio.size > p.maxBytes) {
         lastErr = new Error(
           `File audio (${(audio.size / (1024 * 1024)).toFixed(1)}MB) vượt giới hạn an toàn của ${p.name}.`,
@@ -101,11 +106,12 @@ export async function transcribeAudio(
       }
 
       try {
-        const raw = await callOpenAiMultipart(p, audio, name, version === "v2", cleanPrompt, language);
+        const raw = await callOpenAiMultipart(p, audio, name, version === "v2", cleanPrompt, language, quick ? QUICK_CALL_MS : CALL_MS);
 
         return buildWhisperResult(raw, offset, version, cleanPrompt);
       } catch (e) {
         lastErr = e instanceof Error ? e : new Error(String(e));
+        if (noteHang(p, e)) stuck.add(p.name);
         if (e instanceof WhisperRateLimitError) {
           if (e.waitMs !== null) shortestWait = Math.min(shortestWait, e.waitMs);
         } else if (!(e instanceof WhisperKeyError)) onlyRateLimits = false; // key bị khoá / sai: bỏ qua, không cản việc chờ hạn mức
@@ -114,7 +120,7 @@ export async function transcribeAudio(
         }
       }
     }
-    if (!onlyRateLimits || round >= RATE_LIMIT_ROUNDS || shortestWait > RATE_LIMIT_MAX_WAIT_MS) {
+    if (quick || !onlyRateLimits || round >= RATE_LIMIT_ROUNDS || shortestWait > RATE_LIMIT_MAX_WAIT_MS) {
       if (onlyRateLimits && shortestWait !== Infinity) {
         const min = Math.ceil(shortestWait / 60_000);
         throw new Error(`Whisper đang hết hạn mức miễn phí (Groq: 30 phút audio mỗi giờ cho mỗi model và mỗi key) — thử lại sau khoảng ${min} phút. Chi tiết: ${lastErr.message}`);
@@ -125,6 +131,11 @@ export async function transcribeAudio(
     await new Promise((r) => setTimeout(r, shortestWait + 2_000));
   }
 }
+
+const CALL_MS = 180_000;
+/** App chờ chấm phát âm tối đa 90 giây → server phải trả lời trước đó */
+const QUICK_CALL_MS = 25_000;
+const QUICK_TOTAL_MS = 40_000;
 
 /** Thử lại tối đa 3 lượt, mỗi lượt chờ ≤ 4 phút (giới hạn theo giờ của Groq thường chỉ cần chờ 1–3 phút) */
 const RATE_LIMIT_ROUNDS = 3;
@@ -160,6 +171,7 @@ async function callOpenAiMultipart(
   wantWords: boolean,
   prompt: string | undefined,
   language: string | null,
+  timeoutMs: number,
 ): Promise<NormalizedWhisper> {
   const send = async (withWords: boolean): Promise<Response> => {
     const body = new FormData();
@@ -177,7 +189,7 @@ async function callOpenAiMultipart(
       headers: p.key ? { Authorization: `Bearer ${p.key}` } : {},
       body,
       // Tránh treo kết nối Whisper vô hạn làm kẹt inflight cho videoId trên server
-      signal: AbortSignal.timeout(180_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   };
 

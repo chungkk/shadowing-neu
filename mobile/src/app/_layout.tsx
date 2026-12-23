@@ -66,6 +66,7 @@ function AppStack() {
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="lesson/[id]" options={{ title: "" }} />
+        <Stack.Screen name="channel" options={{ title: "" }} />
         <Stack.Screen name="admin/index" options={{ title: "" }} />
         <Stack.Screen name="admin/users" options={{ title: "" }} />
         <Stack.Screen name="admin/lessons" options={{ title: "" }} />

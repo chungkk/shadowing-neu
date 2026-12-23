@@ -24,6 +24,7 @@ export async function GET(req: Request) {
       headers: { "Content-Type": "audio/mpeg", "Cache-Control": "private, max-age=31536000, immutable" },
     });
   } catch (e) {
-    return fail((e as Error).message, 502);
+    console.error("[tts]", (e as Error).message);
+    return fail("Chưa tạo được giọng đọc lúc này.", 502);
   }
 }

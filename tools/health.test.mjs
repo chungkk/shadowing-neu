@@ -1,7 +1,7 @@
 // Test trang Sức khoẻ AI: quy kết quả từng key ra trạng thái chức năng. Chạy: npm run test:health
 import assert from "node:assert/strict";
 import test from "node:test";
-import { summarize } from "../src/lib/health-report.ts";
+import { overallHealth, summarize } from "../src/lib/health-report.ts";
 import { healthTargets, nextTranslateProviders, resetProviderStateForTests } from "../src/lib/ai-providers.ts";
 
 const group = (id, ...states) => ({ id, name: id, model: "m", probes: states.map((state, i) => ({ n: i + 1, state, note: state === "ok" ? "" : "Key sai", ms: 1 })) });
@@ -38,5 +38,18 @@ test("healthTargets: đủ mọi key × model, không đổi lượt xoay vòng"
 
 test("Whisper nhiều model → gộp chung một chức năng", () => {
   const f = stateOf([group("whisper:v3", "bad"), group("whisper:turbo", "ok")], "whisper");
-  assert.equal(f.state, "ok");
+  assert.equal(f.state, "weak"); // một model chết hẳn: vẫn chạy nhưng không được báo xanh
+  assert.equal(stateOf([group("whisper:v3", "ok"), group("whisper:turbo", "ok")], "whisper").state, "ok");
+});
+
+test("luyện câu: model lớn chết hết → weak dù model nhỏ còn chạy", () => {
+  assert.equal(stateOf([group("groqLarge", "bad", "bad"), group("groqSmall", "ok", "ok")], "practice").state, "weak");
+});
+
+test("dòng đầu trang: chưa bật / bài canh lỗi thì không nói mọi thứ đang chạy", () => {
+  const f = (...states) => states.map((state, i) => ({ id: String(i), name: "", state, note: "" }));
+  assert.equal(overallHealth(f("ok", "ok"), 0).kind, "ok");
+  assert.deepEqual(overallHealth(f("ok", "off"), 0), { state: "off", kind: "off", n: 1 });
+  assert.deepEqual(overallHealth(f("ok", "off"), 2), { state: "weak", kind: "align", n: 2 });
+  assert.equal(overallHealth(f("weak", "down"), 2).kind, "down");
 });

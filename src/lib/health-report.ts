@@ -16,13 +16,23 @@ const FEATURES: FeatureDef[] = [
   { id: "translate", name: "Dịch câu phụ đề", main: ["groqSmall"], backup: ["groqLarge", "gemini"] },
   { id: "punctuate", name: "Thêm dấu câu", main: ["groqSmall"], backup: ["gemini", "groqLarge"] },
   { id: "dictionary", name: "Tra từ điển", main: ["groqLarge"], backup: ["groqSmall", "gemini"] },
-  { id: "practice", name: "Luyện câu & trợ lý", main: ["groqLarge", "groqSmall"] },
+  { id: "practice", name: "Luyện câu & trợ lý", main: ["groqLarge"], backup: ["groqSmall"] },
   { id: "letters", name: "Đọc thư từ ảnh / PDF", main: ["openai"] },
   { id: "whisper", name: "Nghe audio ra chữ (Whisper)", main: ["whisper"] },
   { id: "tts", name: "Giọng đọc tiếng Đức", main: ["elevenlabs", "openaiTts"] },
   { id: "align", name: "Canh chữ khớp tiếng", main: ["align"] },
   { id: "dub", name: "Thuyết minh YouTube", main: ["groqLarge"], backup: ["gemini"], needs: ["dub"] },
 ];
+
+/** Trạng thái chung cho dòng đầu trang: có gì chưa ổn thì không được nói "mọi chức năng đang chạy" */
+export function overallHealth(features: HealthFeature[], alignFailed: number): { state: FeatureState; kind: "down" | "weak" | "align" | "off" | "ok"; n: number } {
+  const count = (s: FeatureState) => features.filter((f) => f.state === s).length;
+  if (count("down")) return { state: "down", kind: "down", n: count("down") };
+  if (count("weak")) return { state: "weak", kind: "weak", n: count("weak") };
+  if (alignFailed) return { state: "weak", kind: "align", n: alignFailed };
+  if (count("off")) return { state: "off", kind: "off", n: count("off") };
+  return { state: "ok", kind: "ok", n: 0 };
+}
 
 export function summarize(groups: HealthGroup[]): HealthFeature[] {
   // Whisper có 1 nhóm cho mỗi model: "whisper:<model>"
@@ -42,6 +52,8 @@ export function summarize(groups: HealthGroup[]): HealthFeature[] {
     if (alive.length) {
       const total = m.reduce((a, g) => a + g.probes.length, 0);
       const ok = m.reduce((a, g) => a + okOf(g), 0);
+      const dead = m.find((g) => !okOf(g));
+      if (dead) return out("weak", `${dead.name} đang hỏng, còn chạy: ${using}`);
       return ok * 2 < total ? out("weak", `Nguồn chính còn ít: ${using}`) : out("ok", using);
     }
     if (using) return out("weak", `Đang chạy bằng dự phòng: ${using}`);

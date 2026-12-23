@@ -172,3 +172,35 @@ test("canh chữ theo audio: số từ lệch → báo lỗi, không ghi bậy",
   assert.throws(() => applyAlignment(segs, [[0, 1]]));
   assert.throws(() => applyAlignment(segs, [[0, 1], [1, 2], [2, 3]]));
 });
+
+const { relaxCrushed, sentenceMap } = await import(new URL("../src/lib/subtitles.ts", import.meta.url).href);
+const rate = (words, t) => words.join(" ").length / (t.at(-1)[1] - t[0][0]);
+
+test("câu bị dồn: lấy lại giờ cũ nếu vừa chỗ trống, không thì rải ra trước từ kế tiếp", () => {
+  const words = ["Hallo", "Mein", "Licht", "geht", "aus,", "wir", "gehen", "Weiter"];
+  const crushed = [[0, 1], [9.6, 9.65], [9.65, 9.7], [9.7, 9.75], [9.75, 9.8], [9.8, 9.85], [9.85, 9.9], [10, 11]];
+  const old = [[0, 1], [4, 4.3], [4.3, 4.8], [4.8, 5.2], [5.2, 5.6], [5.6, 5.9], [5.9, 6.4], [10, 11]];
+  const back = relaxCrushed(words, crushed, old);
+  assert.deepEqual(back.slice(1, 7), old.slice(1, 7));
+  assert.deepEqual([back[0], back[7]], [[0, 1], [10, 11]]);
+  // giờ cũ nằm ngoài chỗ trống → rải đều, đúng thứ tự, không đè từ bên cạnh
+  const far = relaxCrushed(words, crushed, old.map(([a, b]) => [a + 50, b + 50]));
+  assert.ok(rate(words.slice(1, 7), far.slice(1, 7)) < 20);
+  far.forEach(([a, b], i) => assert.ok(b >= a && (!i || a >= far[i - 1][0])));
+  assert.ok(far[1][0] >= 1 && far[6][1] <= 10.001);
+  // nói nhanh nhưng bình thường → không đụng
+  const fine = words.map((_, i) => [i * 0.25, i * 0.25 + 0.2]);
+  assert.deepEqual(relaxCrushed(words, fine, old), fine);
+});
+
+test("chỗ ngắt câu đổi sau khi canh → số câu cũ trỏ sang câu mới chứa nó; chữ khác → null", () => {
+  const seg = (start, end, text) => ({ start, end, text });
+  const before = [seg(0, 3, "Heute gehen wir alle"), seg(3, 6, "in den schönen Park."), seg(6, 9, "Danach essen wir Kuchen.")];
+  const after = [seg(0, 3, "Heute gehen wir alle"), seg(8, 11, "in den schönen Park."), seg(11, 14, "Danach essen wir Kuchen.")];
+  const m = sentenceMap(before, after);
+  assert.equal(m.total, 3);
+  assert.equal(m.same, false);
+  assert.deepEqual([0, 1].map(m.to), [0, 2]);
+  assert.equal(sentenceMap(before, before).same, true);
+  assert.equal(sentenceMap(before, [seg(0, 3, "Ganz anders.")]), null);
+});

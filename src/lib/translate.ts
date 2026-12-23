@@ -6,6 +6,7 @@ import {
   hasAnyTranslateProvider,
   isDailyQuota,
   markProviderFailure,
+  noteHang,
   noteQuota,
   nextChatJsonProviders,
   nextDubProviders,
@@ -311,12 +312,14 @@ async function translateBatch(
   const result = sentences.map(() => ({ out: "", provider: "" }));
   let todo = sentences.map((_, i) => i);
   let formatError = false;
+  const stuck = new Set<string>(); // model đang treo → bỏ qua các key còn lại của nó
   const list = nextTranslateProviders();
   if (!list.length) throw new Error("Server chưa cấu hình AI để dịch.");
 
   for (let idx = 0; idx < list.length; idx++) {
     const p = list[idx];
     if (!todo.length) break;
+    if (stuck.has(p.name)) continue;
     try {
       const out = await callProvider(
         p,
@@ -331,6 +334,7 @@ async function translateBatch(
       if (todo.length) console.error(`[translate] ${p.name}: ${todo.length} câu chưa dịch, thử tiếp`);
     } catch (e) {
       if (e instanceof FormatError) formatError = true;
+      if (noteHang(p, e)) stuck.add(p.name);
       console.error("[translate]", (e as Error).message);
     }
   }
@@ -677,6 +681,7 @@ async function translateSmartDubChunk(
   const result = chunk.map(() => "");
   let todo = chunk.map((_, i) => i);
   let formatError = false;
+  const stuck = new Set<string>(); // model đang treo → bỏ qua các key còn lại của nó
 
   const makePayload = (indices: number[]) => ({
     ...(overviewCtx.length ? { overview: overviewCtx } : {}),
@@ -697,6 +702,7 @@ async function translateSmartDubChunk(
   for (let idx = 0; idx < list.length; idx++) {
     const p = list[idx];
     if (!todo.length) break;
+    if (stuck.has(p.name)) continue;
     try {
       const out = await callSmartDubProvider(
         p,
@@ -713,6 +719,7 @@ async function translateSmartDubChunk(
       if (todo.length) console.error(`[dub-smart] ${p.name}: ${todo.length} câu chưa dịch, thử tiếp`);
     } catch (e) {
       if (e instanceof FormatError) formatError = true;
+      if (noteHang(p, e)) stuck.add(p.name);
       console.error("[dub-smart]", (e as Error).message);
     }
   }
@@ -1140,8 +1147,10 @@ export async function chatJson<T>(
     : (opts.providersList ??
       demoteCoolingDown([...nextChatJsonProviders(opts.prefer), ...(opts.geminiFallback ? geminiFallbackProviders() : [])]));
   if (!list.length) throw new Error("Server chưa cấu hình AI để dịch.");
+  const stuck = new Set<string>(); // model đang treo → bỏ qua các key còn lại của nó
   for (const p of list) {
     if (opts.signal?.aborted) break;
+    if (stuck.has(p.name)) continue;
     const timeoutSig = AbortSignal.timeout(opts.timeoutMs ?? 30_000);
     const sig = opts.signal ? AbortSignal.any([timeoutSig, opts.signal]) : timeoutSig;
     try {
@@ -1182,8 +1191,8 @@ export async function chatJson<T>(
     } catch (e) {
       console.error("[chatJson]", p.name, (e as Error).message);
       // Quá giờ = model đang nghẽn → tạm nghỉ 60s như lỗi 503, lượt sau không phải chờ lại
-      if (timeoutSig.aborted && !opts.signal?.aborted) markProviderFailure(p, 503);
       if (opts.signal?.aborted) break;
+      if (noteHang(p, e)) stuck.add(p.name);
     }
   }
   throw new Error("Không dịch được lúc này.");

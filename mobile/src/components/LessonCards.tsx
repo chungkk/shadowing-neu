@@ -1,0 +1,235 @@
+import { Image } from "expo-image";
+import { router } from "expo-router";
+import { SymbolView } from "expo-symbols";
+import { Pressable, View } from "react-native";
+import { calcDictationPercent } from "@shared/dictation-progress";
+import { studyOrder } from "@shared/lesson-order";
+import { DownloadButton } from "@/components/DownloadButton";
+import { Text } from "@/components/Text";
+import { LevelBadge } from "@/components/ui";
+import { isPodcastId, thumb, type LessonSummary, type ProgressSummary } from "@/lib/api";
+import { useI18n, type TFn } from "@/lib/i18n";
+import { C, STICKER, alpha } from "@/lib/theme";
+
+/**
+ * % đã học (giống web lib/progress percent). Quy trình là Chính tả trước rồi mới Shadowing → bài bật Chính tả chỉ tính
+ * số câu đã chép / số câu chép được (dictTotal, bỏ câu chỉ có ♪ / [Musik]); bài không có Chính tả mới tính số câu đã nghe.
+ */
+const percent = (p?: ProgressSummary, dictTotal?: number) => {
+  if (!p?.total) return 0;
+  if (dictTotal && dictTotal > 0) return calcDictationPercent(Math.min(dictTotal, p.dictCount), dictTotal);
+  const done = Math.min(p.total, Math.max(p.seenCount ?? p.idx + 1, p.dictCount));
+  return done ? Math.max(1, Math.floor((done * 100) / p.total)) : 0;
+};
+/** Số câu chép được Chính tả của bài; undefined khi bài không bật Chính tả */
+const dictTotalOf = (l?: LessonSummary) => (l?.dictation ? (l.dictSentenceCount ?? l.sentenceCount ?? l.segmentCount) : undefined);
+
+/** Bài đang dở (mới học nhất trước) → chưa học → đã học xong ở cuối; học lại bài đã xong thì tính là đang dở */
+export function orderForStudy(list: LessonSummary[], progressOf: Map<string, ProgressSummary>): LessonSummary[] {
+  const recency = new Map([...progressOf.keys()].map((source, i) => [source, i])); // progressOf xếp mới học nhất trước
+  return studyOrder(list, (l) => {
+    const source = `/lesson/${l.id}`;
+    const p = progressOf.get(source);
+    return { percent: percent(p, dictTotalOf(l)), completed: !!p?.completed, recency: recency.get(source) ?? 0 };
+  });
+}
+
+const sentences = (l: LessonSummary) => l.sentenceCount ?? l.segmentCount;
+
+const lessonLabel = (l: LessonSummary, p: ProgressSummary | undefined, t: TFn) =>
+  [
+    l.title,
+    l.level,
+    t("sentences", { n: sentences(l) }),
+    percent(p, dictTotalOf(l)) >= 100 ? t("lessons.finished") : percent(p, dictTotalOf(l)) > 0 ? `${percent(p, dictTotalOf(l))}%` : "",
+    l.published ? "" : t("lessons.draft"),
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+function ProgressBar({ p, dt }: { p?: ProgressSummary; dt?: number }) {
+  if (!p) return null;
+  return (
+    <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 4, backgroundColor: "rgba(0,0,0,0.55)" }}>
+      <View style={{ width: `${percent(p, dt)}%`, height: "100%", backgroundColor: C.accent }} />
+    </View>
+  );
+}
+
+function ProgressText({ p, dt }: { p?: ProgressSummary; dt?: number }) {
+  const { t } = useI18n();
+  const n = percent(p, dt);
+  if (!n && !p?.completed) return null;
+  if (n >= 100) {
+    return <Text style={{ color: C.okText, fontSize: 12, fontWeight: "800" }}>✓ {t("lessons.finished")}</Text>;
+  }
+  if (p?.completed) {
+    return (
+      <Text style={{ color: C.okText, fontSize: 12, fontWeight: "800" }}>
+        ✓ {n ? t("lessons.relearning", { p: n }) : t("lessons.finished")}
+      </Text>
+    );
+  }
+  return <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "700" }}>{n}%</Text>;
+}
+
+const isNew = (l: LessonSummary) => {
+  const d = new Date(l.createdAt.replace(" ", "T") + "Z");
+  return !isNaN(+d) && Date.now() - +d < 3 * 86_400_000;
+};
+
+function NewBadge() {
+  const { t } = useI18n();
+  return (
+    <View style={{ backgroundColor: C.goldSoft, borderWidth: 1, borderColor: alpha(C.gold, 0.3), borderRadius: 6, paddingHorizontal: 7, paddingVertical: 1 }}>
+      <Text style={{ color: C.amber, fontWeight: "700", fontSize: 11 }}>{t("lessons.newest")}</Text>
+    </View>
+  );
+}
+
+export function LessonRow({
+  l,
+  p,
+}: {
+  l: LessonSummary;
+  p?: ProgressSummary;
+}) {
+  const { t } = useI18n();
+  const dur = fmtDuration(l.duration);
+  return (
+    <Pressable
+      onPress={() => router.push(`/lesson/${l.id}`)}
+      accessibilityRole="button"
+      accessibilityLabel={lessonLabel(l, p, t)}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 8, borderRadius: 16, backgroundColor: pressed ? C.card2 : "transparent" })}
+    >
+      <View style={{ borderRadius: 10, overflow: "hidden" }}>
+        <Image source={thumb(l.videoId, "mq", l.coverUrl)} alt="" style={{ width: 128, aspectRatio: 16 / 9, backgroundColor: C.card2 }} contentFit="cover" transition={150} />
+        {!!dur && (
+          <View style={{ position: "absolute", right: 4, bottom: p ? 6 : 4, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, backgroundColor: "rgba(0,0,0,0.75)" }}>
+            <Text style={{ color: "#fff", fontSize: 10, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{dur}</Text>
+          </View>
+        )}
+        {isPodcastId(l.videoId) && (
+          <View style={{ position: "absolute", left: 4, top: 4, flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 5, backgroundColor: "rgba(0,0,0,0.75)" }}>
+            <SymbolView name="headphones" size={10} tintColor="#fff" />
+          </View>
+        )}
+        <ProgressBar p={p} dt={dictTotalOf(l)} />
+        <View style={{ position: "absolute", right: 4, top: 4 }}>
+          <DownloadButton lesson={l} card />
+        </View>
+      </View>
+      <View style={{ flex: 1, gap: 5 }}>
+        <Text style={{ color: C.text, fontWeight: "700", fontSize: 15, lineHeight: 20 }} numberOfLines={2}>
+          {l.title}
+        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+          <LevelBadge level={l.level} style={{ paddingHorizontal: 6, paddingVertical: 1 }} />
+          {!percent(p, dictTotalOf(l)) && !p?.completed && <Text style={{ color: C.muted, fontSize: 12 }}>{t("sentences", { n: sentences(l) })}</Text>}
+          {isNew(l) && !p && <NewBadge />}
+          {!l.published && <Text style={{ color: C.amber, fontSize: 12, fontWeight: "800" }}>{t("lessons.draft")}</Text>}
+          <ProgressText p={p} dt={dictTotalOf(l)} />
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+/** Bài đã học xong (kể cả đã xong rồi "Học lại từ đầu") */
+export const isFinished = (l: LessonSummary, p?: ProgressSummary) => !!p?.completed || percent(p, dictTotalOf(l)) >= 100;
+
+/** Tên kênh hiển thị gọn: "Wort der Woche | Audios | DW Deutsch lernen" → "Wort der Woche" (giống web) */
+export const shortChannelName = (name: string) => name.split(/\s+[|｜]\s+/)[0]?.trim() || name;
+
+export function LessonCard({
+  l,
+  width,
+  p,
+}: {
+  l: LessonSummary;
+  width: number;
+  p?: ProgressSummary;
+}) {
+  const { t } = useI18n();
+  const dur = fmtDuration(l.duration);
+  return (
+    <Pressable
+      onPress={() => router.push(`/lesson/${l.id}`)}
+      accessibilityRole="button"
+      accessibilityLabel={lessonLabel(l, p, t)}
+      style={({ pressed }) => ({
+        width,
+        borderRadius: 16,
+        backgroundColor: pressed ? C.card2 : C.card,
+        ...STICKER,
+        transform: [{ scale: pressed ? 0.97 : 1 }],
+      })}
+    >
+      <View style={{ borderTopLeftRadius: 19, borderTopRightRadius: 19, overflow: "hidden" }}>
+        <Image
+          source={thumb(l.videoId, "hq", l.coverUrl)}
+          alt=""
+          style={{ width: "100%", aspectRatio: 16 / 9, backgroundColor: C.card2 }}
+          contentFit="cover"
+          transition={150}
+        />
+        {!!dur && (
+          <View style={{ position: "absolute", right: 6, bottom: p ? 8 : 6, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5, backgroundColor: "rgba(0,0,0,0.75)" }}>
+            <Text style={{ color: "#fff", fontSize: 11, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{dur}</Text>
+          </View>
+        )}
+        {isPodcastId(l.videoId) && (
+          <View style={{ position: "absolute", left: 6, top: 6, flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 5, backgroundColor: "rgba(0,0,0,0.75)" }}>
+            <SymbolView name="headphones" size={11} tintColor="#fff" />
+          </View>
+        )}
+        <ProgressBar p={p} dt={dictTotalOf(l)} />
+        <View style={{ position: "absolute", right: 6, top: 6 }}>
+          <DownloadButton lesson={l} card />
+        </View>
+        {!l.published && l.ownerId == null && (
+          <View style={{ position: "absolute", bottom: 8, left: 8, backgroundColor: C.gold, borderRadius: 6, paddingHorizontal: 6 }}>
+            <Text style={{ color: "#09090b", fontWeight: "800", fontSize: 12 }}>{t("lessons.draft")}</Text>
+          </View>
+        )}
+      </View>
+      <View style={{ padding: 12, gap: 6 }}>
+        <Text style={{ color: C.text, fontWeight: "700", fontSize: 14, lineHeight: 19, minHeight: 38 }} numberOfLines={2}>
+          {l.title}
+        </Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+          {l.ownerId == null && <LevelBadge level={l.level} style={{ paddingHorizontal: 6, paddingVertical: 1 }} />}
+          {!percent(p, dictTotalOf(l)) && !p?.completed && <Text style={{ color: C.muted, fontSize: 12 }}>{t("sentences", { n: sentences(l) })}</Text>}
+          {isNew(l) && !p && <NewBadge />}
+          <ProgressText p={p} dt={dictTotalOf(l)} />
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+export function SkeletonRow() {
+  return (
+    <View style={{ flexDirection: "row", gap: 12, padding: 8, alignItems: "center" }}>
+      <View style={{ width: 120, aspectRatio: 16 / 9, borderRadius: 10, backgroundColor: C.card2 }} />
+      <View style={{ flex: 1, gap: 8 }}>
+        <View style={{ height: 14, borderRadius: 4, backgroundColor: C.card2, width: "90%" }} />
+        <View style={{ height: 14, borderRadius: 4, backgroundColor: C.card2, width: "60%" }} />
+        <View style={{ height: 12, borderRadius: 4, backgroundColor: C.card2, width: "35%" }} />
+      </View>
+    </View>
+  );
+}
+
+/** Thời lượng video: 75 → 1:15, 3700 → 1:01:40 */
+function fmtDuration(s: number | null | undefined): string {
+  if (s == null || !Number.isFinite(s) || s < 0) return "";
+  const total = Math.floor(s);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  return h
+    ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`
+    : `${m}:${String(sec).padStart(2, "0")}`;
+}

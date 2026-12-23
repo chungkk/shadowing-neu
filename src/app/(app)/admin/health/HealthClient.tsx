@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { AlertTriangle, CheckCircle2, ChevronDown, MinusCircle, RefreshCw, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
-import type { FeatureState, HealthReport, ProbeState } from "@/lib/health-report";
+import type { AlignFailure } from "@/lib/db";
+import { overallHealth, type FeatureState, type HealthReport, type ProbeState } from "@/lib/health-report";
 import AdminPageHeader from "../_components/AdminPageHeader";
 import SectionCard from "../_components/SectionCard";
 
@@ -23,8 +24,10 @@ const PROBE = {
 const time = (at: number) =>
   new Date(at).toLocaleString("vi-VN", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
 
-export default function HealthClient({ initial }: { initial: HealthReport | null }) {
+export default function HealthClient({ initial, initialFailed }: { initial: HealthReport | null; initialFailed: AlignFailure[] }) {
   const [report, setReport] = useState(initial);
+  const [failed, setFailed] = useState(initialFailed);
+  const [retrying, setRetrying] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -33,9 +36,10 @@ export default function HealthClient({ initial }: { initial: HealthReport | null
     setError("");
     try {
       const res = await fetch("/api/v1/admin/health", { method: "POST" });
-      const data = (await res.json().catch(() => ({}))) as { report?: HealthReport; error?: string };
+      const data = (await res.json().catch(() => ({}))) as { report?: HealthReport; alignFailed?: AlignFailure[]; error?: string };
       if (!res.ok || !data.report) throw new Error(data.error ?? `Lỗi máy chủ (${res.status})`);
       setReport(data.report);
+      setFailed(data.alignFailed ?? []);
     } catch (e) {
       setError(e instanceof TypeError ? "Không kết nối được máy chủ." : (e as Error).message);
     } finally {
@@ -43,11 +47,31 @@ export default function HealthClient({ initial }: { initial: HealthReport | null
     }
   };
 
-  const broken = report?.features.filter((f) => f.state === "down").length ?? 0;
-  const weak = report?.features.filter((f) => f.state === "weak").length ?? 0;
+  const retry = async () => {
+    setRetrying(true);
+    setError("");
+    try {
+      const res = await fetch("/api/v1/admin/align?retry=1", { method: "POST" });
+      if (!res.ok) throw new Error(`Lỗi máy chủ (${res.status})`);
+      setFailed([]);
+    } catch (e) {
+      setError(e instanceof TypeError ? "Không kết nối được máy chủ." : (e as Error).message);
+    } finally {
+      setRetrying(false);
+    }
+  };
+
+  const overall = overallHealth(report?.features ?? [], failed.length);
+  const headline = {
+    down: `${overall.n} chức năng không chạy`,
+    weak: `${overall.n} chức năng đang yếu`,
+    align: `${overall.n} bài chưa canh chữ được`,
+    off: `${overall.n} chức năng chưa bật, còn lại đang chạy`,
+    ok: "Mọi chức năng AI đang chạy",
+  }[overall.kind];
   const summary = !report
     ? "Chưa kiểm tra lần nào."
-    : `${broken ? `${broken} chức năng không chạy` : weak ? `${weak} chức năng đang yếu` : "Mọi chức năng AI đang chạy"} · kiểm tra lúc ${time(report.at)}`;
+    : `${headline} · kiểm tra lúc ${time(report.at)}`;
 
   return (
     <>
@@ -70,6 +94,32 @@ export default function HealthClient({ initial }: { initial: HealthReport | null
         <p className="text-sm font-medium text-red-400" role="alert">
           {error}
         </p>
+      )}
+
+      {failed.length > 0 && (
+        <SectionCard
+          title={`Bài chưa canh chữ được (${failed.length})`}
+          description="Bài vẫn học được với giờ phụ đề cũ. Mỗi bài tự thử tối đa 4 lần."
+          aside={
+            <Button type="button" onClick={retry} disabled={retrying}>
+              {retrying ? "Đang gửi…" : "Thử lại"}
+            </Button>
+          }
+          flush
+        >
+          <ul className="divide-y divide-line text-sm">
+            {failed.map((f) => (
+              <li key={f.id} className="px-4 py-2.5">
+                <p className="font-medium text-foreground">
+                  #{f.id} {f.title}
+                </p>
+                <p className="text-xs break-words text-muted">
+                  {f.retrying ? `Sẽ tự thử lại (đã ${f.attempts} lần)` : `Đã dừng sau ${f.attempts} lần`} · {f.reason}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </SectionCard>
       )}
 
       {report && (

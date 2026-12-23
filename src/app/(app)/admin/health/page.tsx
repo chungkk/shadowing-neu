@@ -1,12 +1,13 @@
 import { Suspense } from "react";
 import { requireAdmin } from "@/lib/auth";
+import { alignFailures } from "@/lib/db";
 import { lastHealthReport } from "@/lib/health";
 import { ListSkeleton } from "@/components/Skeleton";
 import HealthClient from "./HealthClient";
 
 async function HealthContent() {
   await requireAdmin();
-  return <HealthClient initial={lastHealthReport()} />;
+  return <HealthClient initial={lastHealthReport()} initialFailed={alignFailures()} />;
 }
 
 export default function AdminHealthPage() {

@@ -8,7 +8,7 @@ import { GRAMMAR_EXP_PER_ANSWER, isGrammarPass } from "./grammar-grade";
 import { SHADOW_MIN_DURATION_MS } from "./milestones";
 import { isReservedSlug, slugify } from "./slug";
 import { isDue, MASTERY_GAP_DAYS, masteryOf, nextSchedule, type Grade, type Mastery } from "./srs";
-import { mergeIntoSentences, type Segment } from "./subtitles";
+import { mergeIntoSentences, sentenceMap, type Segment } from "./subtitles";
 
 export const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
 export type Level = (typeof LEVELS)[number];
@@ -853,7 +853,10 @@ export function saveAlignedLesson(id: number, before: string, segments: Segment[
   db.exec("BEGIN IMMEDIATE");
   try {
     const ok = db.prepare("UPDATE lessons SET segments = ? WHERE id = ? AND segments = ?").run(JSON.stringify(segments), id, before).changes === 1;
-    if (ok) db.prepare("INSERT OR REPLACE INTO lesson_align (lesson_id, status, good, updated_at) VALUES (?, 'done', ?, ?)").run(id, good, Date.now());
+    if (ok) {
+      db.prepare("INSERT OR REPLACE INTO lesson_align (lesson_id, status, good, updated_at) VALUES (?, 'done', ?, ?)").run(id, good, Date.now());
+      moveProgress(db, `/lesson/${id}`, JSON.parse(before) as Segment[], segments);
+    }
     db.exec("COMMIT");
     if (ok) {
       statsCache.delete(id);
@@ -866,13 +869,48 @@ export function saveAlignedLesson(id: number, before: string, segments: Segment[
   }
 }
 
-export function markLessonAlign(id: number, status: "skipped" | "error", reason: string, good: number | null = null) {
+/** Giờ phụ đề đổi làm chỗ ngắt câu đổi → chuyển tiến độ của mọi người học sang số câu mới */
+function moveProgress(db: DatabaseSync, source: string, before: Segment[], after: Segment[]) {
+  const rows = db.prepare("SELECT user_id, idx, seen, spoken, dict_pick, dict_done, dict_drafts, total FROM progress WHERE source = ?").all(source) as (ProgressRow & { user_id: number })[];
+  if (!rows.length) return;
+  const map = sentenceMap(before, after);
+  if (!map || map.same) return;
+  const list = (json: string) => [...new Set((JSON.parse(json || "[]") as number[]).map(map.to))].sort((x, y) => x - y);
+  const byIdx = (json: string) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(json || "{}") as object).map(([k, v]) => [map.to(Number(k)), v])));
+  const save = db.prepare("UPDATE progress SET idx = ?, total = ?, seen = ?, spoken = ?, dict_pick = ?, dict_done = ?, dict_drafts = ? WHERE user_id = ? AND source = ?");
+  for (const r of rows) {
+    const pick = list(r.dict_pick);
+    const all = JSON.parse(r.dict_pick || "[]").length >= r.total; // đang chép cả bài → vẫn là cả bài
+    save.run(
+      map.to(r.idx), map.total, JSON.stringify(list(r.seen)), JSON.stringify(list(r.spoken)),
+      JSON.stringify(all && pick.length ? Array.from({ length: map.total }, (_, i) => i) : pick), byIdx(r.dict_done), byIdx(r.dict_drafts), r.user_id, source,
+    );
+  }
+}
+
+/** Phụ đề đã bị sửa trong lúc canh (khác `before`) → không ghi, để bài được canh lại với bản mới */
+export function markLessonAlign(id: number, before: string, status: "skipped" | "error", reason: string, good: number | null = null) {
   conn()
     .prepare(
-      `INSERT INTO lesson_align (lesson_id, status, good, reason, attempts, updated_at) SELECT id, ?, ?, ?, 1, ? FROM lessons WHERE id = ?
+      `INSERT INTO lesson_align (lesson_id, status, good, reason, attempts, updated_at) SELECT id, ?, ?, ?, 1, ? FROM lessons WHERE id = ? AND segments = ?
        ON CONFLICT (lesson_id) DO UPDATE SET status = excluded.status, good = excluded.good, reason = excluded.reason, attempts = attempts + 1, updated_at = excluded.updated_at`,
     )
-    .run(status, good, reason.slice(0, 300), Date.now(), id);
+    .run(status, good, reason.slice(0, 300), Date.now(), id, before);
+}
+
+export type AlignFailure = { id: number; title: string; reason: string; attempts: number; retrying: boolean };
+
+/** Bài canh chữ bị lỗi (retrying: còn lượt tự thử lại) — cho trang Sức khoẻ AI */
+export function alignFailures(): AlignFailure[] {
+  const rows = conn()
+    .prepare("SELECT l.id, l.title, a.reason, a.attempts FROM lesson_align a JOIN lessons l ON l.id = a.lesson_id WHERE a.status = 'error' ORDER BY a.updated_at DESC LIMIT 50")
+    .all() as Omit<AlignFailure, "retrying">[];
+  return rows.map((r) => ({ ...r, retrying: r.attempts < ALIGN_ATTEMPTS }));
+}
+
+/** Admin bấm "Thử lại": mọi bài lỗi vào lại hàng chờ */
+export function retryAlignFailures() {
+  conn().prepare("DELETE FROM lesson_align WHERE status = 'error'").run();
 }
 
 /** Link audio mới của bài podcast (link cũ trong RSS đã đổi / hết hạn) */
@@ -2227,7 +2265,8 @@ export function listProgress(userId: number): Progress[] {
   return (conn().prepare("SELECT * FROM progress WHERE user_id = ? ORDER BY updated_at DESC").all(userId) as ProgressRow[]).map(toProgress);
 }
 
-const MAX_PROGRESS = 300;
+/** Chỉ để chặn DB phình vô hạn — phải lớn hơn hẳn số bài của thư viện, không thì người học nhiều bị mất tiến độ bài cũ */
+const MAX_PROGRESS = 5000;
 
 /** Lưu tiến độ — cột completed không đổi ở đây (chỉ resetProgress tăng) */
 export function saveProgress(userId: number, p: Omit<Progress, "updatedAt" | "completed" | "dictAt">) {

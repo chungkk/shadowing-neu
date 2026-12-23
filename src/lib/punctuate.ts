@@ -1,5 +1,5 @@
 import "server-only";
-import { hasAnyPunctuateProvider, isDailyQuota, markProviderFailure, nextPunctuateProviders, noteQuota } from "./ai-providers";
+import { hasAnyPunctuateProvider, isDailyQuota, markProviderFailure, nextPunctuateProviders, noteHang, noteQuota } from "./ai-providers";
 import type { Segment, Word } from "./subtitles";
 
 /**
@@ -104,7 +104,7 @@ async function punctuateChunk(input: string[], main: number, systemPrompt: strin
 
   let lastErr: Error = new Error("Không thêm được dấu câu lúc này.");
   let best: string[] | null = null; // kết quả thiếu dấu câu nhưng đỡ hơn không có
-  const weak = new Set<string>(); // model vừa trả về thiếu dấu câu → key khác cùng model cũng vậy, bỏ qua
+  const weak = new Set<string>(); // model vừa trả về thiếu dấu câu hoặc đang treo → key khác cùng model cũng vậy, bỏ qua
   const ends = (ws: string[]) => ws.filter(isEnd).length;
   for (let idx = 0; idx < list.length; idx++) {
     const p = list[idx];
@@ -159,6 +159,7 @@ async function punctuateChunk(input: string[], main: number, systemPrompt: strin
         break;
       }
     } catch (e) {
+      if (noteHang(p, e)) weak.add(p.name);
       lastErr = e instanceof Error ? e : new Error(String(e));
     }
     if (!isLast) console.error("[punctuate] chuyển provider dự phòng:", lastErr.message);

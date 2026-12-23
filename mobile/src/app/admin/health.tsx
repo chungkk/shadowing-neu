@@ -1,4 +1,4 @@
-import type { FeatureState, HealthReport, ProbeState } from "@shared/health-report";
+import { overallHealth, type FeatureState, type HealthReport, type ProbeState } from "@shared/health-report";
 import { Stack } from "expo-router";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { useCallback, useEffect, useState } from "react";
@@ -21,6 +21,9 @@ const icons: Record<FeatureState | ProbeState, SFSymbol> = {
   off: "minus.circle",
 };
 const colorOf = (s: FeatureState | ProbeState) => (s === "ok" ? C.okText : s === "off" ? C.muted : s === "weak" || s === "limited" ? C.amber : C.redText);
+
+type AlignFailure = { id: number; title: string; reason: string; attempts: number; retrying: boolean };
+type Reply = { report: HealthReport | null; alignFailed?: AlignFailure[] };
 
 const divider = (i: number) => ({ borderTopWidth: i ? 1 : 0, borderTopColor: C.line });
 
@@ -68,6 +71,8 @@ export default function HealthScreen() {
   const { isAdmin } = useAdminGuard();
   const { t, lang } = useI18n();
   const [report, setReport] = useState<HealthReport | null>();
+  const [failed, setFailed] = useState<AlignFailure[]>([]);
+  const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -75,7 +80,9 @@ export default function HealthScreen() {
     setError("");
     if (run) setBusy(true);
     try {
-      setReport((await api<{ report: HealthReport | null }>("/admin/health", run ? { method: "POST", timeoutMs: 90_000 } : {})).report);
+      const r = await api<Reply>("/admin/health", run ? { method: "POST", timeoutMs: 90_000 } : {});
+      setReport(r.report);
+      setFailed(r.alignFailed ?? []);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -90,10 +97,27 @@ export default function HealthScreen() {
 
   if (!isAdmin) return <View style={styles.screen} />;
 
-  const down = report?.features.filter((f) => f.state === "down").length ?? 0;
-  const weak = report?.features.filter((f) => f.state === "weak").length ?? 0;
-  const overall: FeatureState = down ? "down" : weak ? "weak" : "ok";
-  const headline = down ? t("admin.healthDown", { n: down }) : weak ? t("admin.healthWeak", { n: weak }) : t("admin.healthAllOk");
+  const retry = async () => {
+    setRetrying(true);
+    setError("");
+    try {
+      await api("/admin/align?retry=1", { method: "POST" });
+      setFailed([]);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setRetrying(false);
+    }
+  };
+
+  const { state: overall, kind, n } = overallHealth(report?.features ?? [], failed.length);
+  const headline = {
+    down: t("admin.healthDown", { n }),
+    weak: t("admin.healthWeak", { n }),
+    align: t("admin.healthAlign", { n }),
+    off: t("admin.healthOff", { n }),
+    ok: t("admin.healthAllOk"),
+  }[kind];
 
   return (
     <View style={styles.screen}>
@@ -121,6 +145,24 @@ export default function HealthScreen() {
           <Button title={t("admin.healthRun")} variant="primary" icon="arrow.clockwise" loading={busy} disabled={busy} onPress={() => void load(true)} />
           {busy && <Text style={styles.muted}>{t("admin.healthRunning")}</Text>}
         </View>
+
+        {failed.length > 0 && (
+          <View style={{ gap: 12 }}>
+            <Section title={t("admin.healthAlignTitle", { n: failed.length })}>
+              {failed.map((f, i) => (
+                <View key={f.id} style={{ gap: 2, padding: 14, ...divider(i) }}>
+                  <Text style={{ color: C.text, fontSize: 15, fontWeight: "700" }}>
+                    #{f.id} {f.title}
+                  </Text>
+                  <Text style={{ color: C.muted, fontSize: 13 }}>
+                    {t(f.retrying ? "admin.healthAlignWaiting" : "admin.healthAlignStopped", { n: f.attempts })} · {f.reason}
+                  </Text>
+                </View>
+              ))}
+            </Section>
+            <Button title={t("retry")} icon="arrow.clockwise" loading={retrying} disabled={retrying} onPress={() => void retry()} />
+          </View>
+        )}
 
         {report && (
           <>

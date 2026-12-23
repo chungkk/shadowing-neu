@@ -288,7 +288,7 @@ export function localSummaries(user: number): ProgressSummary[] {
     if (e.user !== user || !e.p) return [];
     const { dictDone, seen, spoken, dictPick: _pick, dictDrafts, ...p } = e.p;
     return [{ ...p, dictCount: dictCompleteCount(dictDone, spoken), dictWrittenCount: Object.keys(dictDone).length, dictDraftCount: Object.keys(dictDrafts ?? {}).length, seenCount: seen?.length ?? 0 }];
-  });
+  }).sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
 /** Gửi hết phần đang chờ của tài khoản đang đăng nhập (tiến độ trước: Exp của bài chưa bắt đầu có thể bị server từ chối) */

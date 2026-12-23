@@ -424,20 +424,113 @@ export function alignInput(segs: Segment[]): { words: [start: number, text: stri
   return { words: toks.map((k, i) => [k.t, k.w, ends[i]]), breaks };
 }
 
+type Span = [start: number, end: number];
+const CRUSH_MIN_CHARS = 20; // xét từng cụm từ dài ít nhất chừng này
+const CRUSH_RATE = 45; // ký tự / giây: không ai nói nhanh thế (người nói rất nhanh ~25) → máy đã dồn chữ
+const FAST_RATE = 30; // tốc độ còn chấp nhận được
+const CALM_RATE = 16; // tốc độ nói thường
+
+/** Các cụm từ [a, b] bị dồn vào khoảng quá ngắn, gộp cụm chồng nhau */
+function crushedRuns(words: string[], t: Span[]): [number, number][] {
+  const out: [number, number][] = [];
+  for (let i = 0, j = 0, chars = 0; i < words.length; chars -= words[i].length + 1, i++) {
+    while (j < words.length && chars < CRUSH_MIN_CHARS) chars += words[j++].length + 1;
+    if (chars < CRUSH_MIN_CHARS) break;
+    if (chars <= CRUSH_RATE * (t[j - 1][1] - t[i][0])) continue;
+    const last = out[out.length - 1];
+    if (last && i <= last[1] + 1) last[1] = j - 1;
+    else out.push([i, j - 1]);
+  }
+  return out;
+}
+
+/**
+ * Audio thiếu / khác chữ (nhạc, nói chồng tiếng, câu máy nghe nhầm) → máy canh dồn cả câu vào vài phần mười giây, người học không nghe
+ * kịp. Cụm đó: dùng lại giờ cũ nếu giờ cũ hợp lý và nằm vừa giữa hai từ bên cạnh, không thì rải đều vào chỗ trống trước từ kế tiếp.
+ */
+export function relaxCrushed(words: string[], times: Span[], old: Span[]): Span[] {
+  const out = times.map((t): Span => [...t]);
+  for (const [a, b] of crushedRuns(words, out)) {
+    const lo = a ? out[a - 1][1] : 0;
+    const hi = b + 1 < out.length ? out[b + 1][0] : Math.max(out[b][1], old[b][1]);
+    const run = words.slice(a, b + 1);
+    const chars = run.reduce((n, w) => n + w.length + 1, 0);
+    const put = (spans: Span[]) => spans.forEach((x, k) => (out[a + k] = x));
+    const clamp = (x: number) => Math.min(hi, Math.max(lo, x));
+    let prev = lo;
+    const back = old.slice(a, b + 1).map(([s, e]): Span => {
+      const from = Math.max(prev, clamp(s));
+      const to = Math.max(from, clamp(e));
+      prev = from;
+      return [from, to];
+    });
+    if (chars <= FAST_RATE * (back[back.length - 1][1] - back[0][0]) && !crushedRuns(run, back).length) {
+      put(back);
+      continue;
+    }
+    const room = Math.min(hi - lo, chars / CALM_RATE);
+    if (room <= out[b][1] - out[a][0]) continue; // không còn chỗ trống nào rộng hơn → giữ nguyên
+    let t = hi - room;
+    put(
+      run.map((w): Span => {
+        const from = t;
+        t += (room * (w.length + 1)) / chars;
+        return [from, t];
+      }),
+    );
+  }
+  return out;
+}
+
 /** Ghép giờ đã canh vào phụ đề: chữ và cách chia dòng giữ nguyên. `offset`: bù độ trễ của file audio đã canh (giây) */
 export function applyAlignment(segs: Segment[], times: [start: number, end: number][], offset = 0): Segment[] {
+  const toks = tokenize(segs);
+  if (toks.length !== times.length || times.some((t) => !Number.isFinite(t[0]) || !Number.isFinite(t[1]))) throw new Error(`Số từ không khớp (${toks.length} / ${times.length}).`);
   const at = (t: number) => Math.round(Math.max(0, t + offset) * 1000) / 1000;
+  const fixed = relaxCrushed(
+    toks.map((k) => k.w),
+    times,
+    toks.map((k) => [k.t, k.end]),
+  );
   let k = 0;
-  const out = segs.flatMap((s) => {
+  return segs.flatMap((s) => {
     const texts = s.words?.map((w) => w[1]) ?? s.text.split(/\s+/).filter(Boolean);
     const words = texts.map((w): Word => {
-      const [a, b] = times[k++] ?? [NaN, NaN];
+      const [a, b] = fixed[k++];
       return [at(a), w, Math.max(at(b), at(a) + 0.02)];
     });
     return words.length ? [{ ...s, start: words[0][0], end: words[words.length - 1][2]!, words }] : [];
   });
-  if (k !== times.length || times.some((t) => !Number.isFinite(t[0]) || !Number.isFinite(t[1]))) throw new Error(`Số từ không khớp (${k} / ${times.length}).`);
-  return out;
+}
+
+/**
+ * Giờ từng từ đổi → chỗ ngắt câu có thể đổi, mà tiến độ học lưu theo số thứ tự câu. Trả về hàm đổi số câu cũ → câu mới chứa từ đầu
+ * tiên của câu cũ, kèm tổng số câu mới. Chữ khác nhau → null (không đoán).
+ */
+export function sentenceMap(before: Segment[], after: Segment[]): { total: number; same: boolean; to: (i: number) => number } | null {
+  const starts = (segs: Segment[]) => {
+    const out: number[] = [];
+    let n = 0;
+    for (const s of mergeIntoSentences(segs)) {
+      out.push(n);
+      n += s.text.split(/\s+/).filter(Boolean).length;
+    }
+    return out;
+  };
+  const text = (segs: Segment[]) => mergeIntoSentences(segs).map((s) => s.text).join(" ");
+  if (text(before) !== text(after)) return null;
+  const a = starts(before);
+  const b = starts(after);
+  return {
+    total: b.length,
+    same: a.length === b.length && a.every((x, i) => x === b[i]),
+    to: (i) => {
+      const w = a[Math.min(i, a.length - 1)] ?? 0;
+      let k = 0;
+      while (k + 1 < b.length && b[k + 1] <= w) k++;
+      return k;
+    },
+  };
 }
 
 export function formatTime(t: number): string {

@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
-import { router, useFocusEffect } from "expo-router";
+import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   FlatList,
   Pressable,
@@ -10,161 +10,19 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { calcDictationPercent } from "@shared/dictation-progress";
-import { studyOrder } from "@shared/lesson-order";
 import { BrandBar } from "@/components/Brand";
-import { DownloadButton } from "@/components/DownloadButton";
+import { LessonCard, LessonRow, SkeletonRow, orderForStudy, shortChannelName } from "@/components/LessonCards";
 import { Mascot } from "@/components/Mascot";
 import { DISPLAY, Text } from "@/components/Text";
 import { Button, LevelBadge, PageHeader, styles } from "@/components/ui";
-import {
-  api,
-  getLessonsVersion,
-  isPodcastId,
-  thumb,
-  type LessonSummary,
-  type ProgressSummary,
-} from "@/lib/api";
-import { useAuth } from "@/lib/auth";
-import { setDueCount } from "@/lib/due";
+import { isPodcastId, type LessonSummary, type ProgressSummary } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
-import { useI18n, type TFn } from "@/lib/i18n";
+import { useI18n } from "@/lib/i18n";
 import { useLayout } from "@/lib/layout";
-import { useOfflineLessons } from "@/lib/offline";
-import { flushStudy, localSummaries } from "@/lib/study-sync";
-import { mergeProgress, useLocalProgress } from "@/lib/progress";
+import { useLibrary } from "@/lib/library";
 import { C, LEVELS, STICKER, alpha } from "@/lib/theme";
 
-const STALE_MS = 5 * 60_000;
 const SHELF_MAX = 10;
-
-/**
- * % đã học (giống web lib/progress percent). Quy trình là Chính tả trước rồi mới Shadowing → bài bật Chính tả chỉ tính
- * số câu đã chép / số câu chép được (dictTotal, bỏ câu chỉ có ♪ / [Musik]); bài không có Chính tả mới tính số câu đã nghe.
- */
-const percent = (p?: ProgressSummary, dictTotal?: number) => {
-  if (!p?.total) return 0;
-  if (dictTotal && dictTotal > 0) return calcDictationPercent(Math.min(dictTotal, p.dictCount), dictTotal);
-  const done = Math.min(p.total, Math.max(p.seenCount ?? p.idx + 1, p.dictCount));
-  return done ? Math.max(1, Math.floor((done * 100) / p.total)) : 0;
-};
-/** Số câu chép được Chính tả của bài; undefined khi bài không bật Chính tả */
-const dictTotalOf = (l?: LessonSummary) => (l?.dictation ? (l.dictSentenceCount ?? l.sentenceCount ?? l.segmentCount) : undefined);
-
-/** Bài đang dở (mới học nhất trước) → chưa học → đã học xong ở cuối; học lại bài đã xong thì tính là đang dở */
-function orderForStudy(list: LessonSummary[], progressOf: Map<string, ProgressSummary>): LessonSummary[] {
-  const recency = new Map([...progressOf.keys()].map((source, i) => [source, i])); // progressOf xếp mới học nhất trước
-  return studyOrder(list, (l) => {
-    const source = `/lesson/${l.id}`;
-    const p = progressOf.get(source);
-    return { percent: percent(p, dictTotalOf(l)), completed: !!p?.completed, recency: recency.get(source) ?? 0 };
-  });
-}
-
-const sentences = (l: LessonSummary) => l.sentenceCount ?? l.segmentCount;
-
-const lessonLabel = (l: LessonSummary, p: ProgressSummary | undefined, t: TFn) =>
-  [
-    l.title,
-    l.level,
-    t("sentences", { n: sentences(l) }),
-    percent(p, dictTotalOf(l)) >= 100 ? t("lessons.finished") : percent(p, dictTotalOf(l)) > 0 ? `${percent(p, dictTotalOf(l))}%` : "",
-    l.published ? "" : t("lessons.draft"),
-  ]
-    .filter(Boolean)
-    .join(", ");
-
-function ProgressBar({ p, dt }: { p?: ProgressSummary; dt?: number }) {
-  if (!p) return null;
-  return (
-    <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 4, backgroundColor: "rgba(0,0,0,0.55)" }}>
-      <View style={{ width: `${percent(p, dt)}%`, height: "100%", backgroundColor: C.accent }} />
-    </View>
-  );
-}
-
-function ProgressText({ p, dt }: { p?: ProgressSummary; dt?: number }) {
-  const { t } = useI18n();
-  const n = percent(p, dt);
-  if (!n && !p?.completed) return null;
-  if (n >= 100) {
-    return <Text style={{ color: C.okText, fontSize: 12, fontWeight: "800" }}>✓ {t("lessons.finished")}</Text>;
-  }
-  if (p?.completed) {
-    return (
-      <Text style={{ color: C.okText, fontSize: 12, fontWeight: "800" }}>
-        ✓ {n ? t("lessons.relearning", { p: n }) : t("lessons.finished")}
-      </Text>
-    );
-  }
-  return <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "700" }}>{n}%</Text>;
-}
-
-const isNew = (l: LessonSummary) => {
-  const d = new Date(l.createdAt.replace(" ", "T") + "Z");
-  return !isNaN(+d) && Date.now() - +d < 3 * 86_400_000;
-};
-
-function NewBadge() {
-  const { t } = useI18n();
-  return (
-    <View style={{ backgroundColor: C.goldSoft, borderWidth: 1, borderColor: alpha(C.gold, 0.3), borderRadius: 6, paddingHorizontal: 7, paddingVertical: 1 }}>
-      <Text style={{ color: C.amber, fontWeight: "700", fontSize: 11 }}>{t("lessons.newest")}</Text>
-    </View>
-  );
-}
-
-function LessonRow({
-  l,
-  p,
-}: {
-  l: LessonSummary;
-  p?: ProgressSummary;
-}) {
-  const { t } = useI18n();
-  const dur = fmtDuration(l.duration);
-  return (
-    <Pressable
-      onPress={() => router.push(`/lesson/${l.id}`)}
-      accessibilityRole="button"
-      accessibilityLabel={lessonLabel(l, p, t)}
-      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 8, borderRadius: 16, backgroundColor: pressed ? C.card2 : "transparent" })}
-    >
-      <View style={{ borderRadius: 10, overflow: "hidden" }}>
-        <Image source={thumb(l.videoId, "mq", l.coverUrl)} alt="" style={{ width: 128, aspectRatio: 16 / 9, backgroundColor: C.card2 }} contentFit="cover" transition={150} />
-        {!!dur && (
-          <View style={{ position: "absolute", right: 4, bottom: p ? 6 : 4, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 4, backgroundColor: "rgba(0,0,0,0.75)" }}>
-            <Text style={{ color: "#fff", fontSize: 10, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{dur}</Text>
-          </View>
-        )}
-        {isPodcastId(l.videoId) && (
-          <View style={{ position: "absolute", left: 4, top: 4, flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 5, backgroundColor: "rgba(0,0,0,0.75)" }}>
-            <SymbolView name="headphones" size={10} tintColor="#fff" />
-          </View>
-        )}
-        <ProgressBar p={p} dt={dictTotalOf(l)} />
-        <View style={{ position: "absolute", right: 4, top: 4 }}>
-          <DownloadButton lesson={l} card />
-        </View>
-      </View>
-      <View style={{ flex: 1, gap: 5 }}>
-        <Text style={{ color: C.text, fontWeight: "700", fontSize: 15, lineHeight: 20 }} numberOfLines={2}>
-          {l.title}
-        </Text>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-          <LevelBadge level={l.level} style={{ paddingHorizontal: 6, paddingVertical: 1 }} />
-          {!percent(p, dictTotalOf(l)) && !p?.completed && <Text style={{ color: C.muted, fontSize: 12 }}>{t("sentences", { n: sentences(l) })}</Text>}
-          {isNew(l) && !p && <NewBadge />}
-          {!l.published && <Text style={{ color: C.amber, fontSize: 12, fontWeight: "800" }}>{t("lessons.draft")}</Text>}
-          <ProgressText p={p} dt={dictTotalOf(l)} />
-        </View>
-      </View>
-    </Pressable>
-  );
-}
-
-/** Tên kênh hiển thị gọn: "Wort der Woche | Audios | DW Deutsch lernen" → "Wort der Woche" (giống web) */
-const shortChannelName = (name: string) => name.split(/\s+[|｜]\s+/)[0]?.trim() || name;
 
 function Shelf({
   title,
@@ -190,16 +48,23 @@ function Shelf({
   return (
     <View style={{ gap: 10, marginTop: 4 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        {!!avatar && <Image source={avatar} style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: C.card2 }} contentFit="cover" />}
-        {badge ? (
-          <LevelBadge level={badge} style={{ paddingHorizontal: 8, paddingVertical: 2 }} />
-        ) : (
-          <Text style={{ color: C.text, fontFamily: DISPLAY, fontSize: 18, fontWeight: "700", letterSpacing: -0.2, flexShrink: 1 }} numberOfLines={1}>
-            {shortChannelName(title ?? "")}
-          </Text>
-        )}
-        <Text style={{ color: C.muted, fontSize: 13, fontVariant: ["tabular-nums"] }}>{lessons.length}</Text>
-        <View style={{ flex: 1 }} />
+        <Pressable
+          onPress={onSeeAll}
+          disabled={!onSeeAll}
+          hitSlop={8}
+          accessibilityRole={onSeeAll ? "button" : "header"}
+          style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 8, flex: 1, opacity: pressed ? 0.6 : 1 })}
+        >
+          {!!avatar && <Image source={avatar} style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: C.card2 }} contentFit="cover" />}
+          {badge ? (
+            <LevelBadge level={badge} style={{ paddingHorizontal: 8, paddingVertical: 2 }} />
+          ) : (
+            <Text style={{ color: C.text, fontFamily: DISPLAY, fontSize: 18, fontWeight: "700", letterSpacing: -0.2, flexShrink: 1 }} numberOfLines={1}>
+              {shortChannelName(title ?? "")}
+            </Text>
+          )}
+          <Text style={{ color: C.muted, fontSize: 13, fontVariant: ["tabular-nums"] }}>{lessons.length}</Text>
+        </Pressable>
         {onSeeAll && (
           <Pressable onPress={onSeeAll} hitSlop={8} accessibilityRole="button" style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
             <Text style={{ color: C.accentText, fontSize: 14, fontWeight: "700" }}>{t("lessons.seeAll")}</Text>
@@ -246,86 +111,6 @@ function Shelf({
   );
 }
 
-function LessonCard({
-  l,
-  width,
-  p,
-}: {
-  l: LessonSummary;
-  width: number;
-  p?: ProgressSummary;
-}) {
-  const { t } = useI18n();
-  const dur = fmtDuration(l.duration);
-  return (
-    <Pressable
-      onPress={() => router.push(`/lesson/${l.id}`)}
-      accessibilityRole="button"
-      accessibilityLabel={lessonLabel(l, p, t)}
-      style={({ pressed }) => ({
-        width,
-        borderRadius: 16,
-        backgroundColor: pressed ? C.card2 : C.card,
-        ...STICKER,
-        transform: [{ scale: pressed ? 0.97 : 1 }],
-      })}
-    >
-      <View style={{ borderTopLeftRadius: 19, borderTopRightRadius: 19, overflow: "hidden" }}>
-        <Image
-          source={thumb(l.videoId, "hq", l.coverUrl)}
-          alt=""
-          style={{ width: "100%", aspectRatio: 16 / 9, backgroundColor: C.card2 }}
-          contentFit="cover"
-          transition={150}
-        />
-        {!!dur && (
-          <View style={{ position: "absolute", right: 6, bottom: p ? 8 : 6, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5, backgroundColor: "rgba(0,0,0,0.75)" }}>
-            <Text style={{ color: "#fff", fontSize: 11, fontWeight: "700", fontVariant: ["tabular-nums"] }}>{dur}</Text>
-          </View>
-        )}
-        {isPodcastId(l.videoId) && (
-          <View style={{ position: "absolute", left: 6, top: 6, flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 5, backgroundColor: "rgba(0,0,0,0.75)" }}>
-            <SymbolView name="headphones" size={11} tintColor="#fff" />
-          </View>
-        )}
-        <ProgressBar p={p} dt={dictTotalOf(l)} />
-        <View style={{ position: "absolute", right: 6, top: 6 }}>
-          <DownloadButton lesson={l} card />
-        </View>
-        {!l.published && l.ownerId == null && (
-          <View style={{ position: "absolute", bottom: 8, left: 8, backgroundColor: C.gold, borderRadius: 6, paddingHorizontal: 6 }}>
-            <Text style={{ color: "#09090b", fontWeight: "800", fontSize: 12 }}>{t("lessons.draft")}</Text>
-          </View>
-        )}
-      </View>
-      <View style={{ padding: 12, gap: 6 }}>
-        <Text style={{ color: C.text, fontWeight: "700", fontSize: 14, lineHeight: 19, minHeight: 38 }} numberOfLines={2}>
-          {l.title}
-        </Text>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-          {l.ownerId == null && <LevelBadge level={l.level} style={{ paddingHorizontal: 6, paddingVertical: 1 }} />}
-          {!percent(p, dictTotalOf(l)) && !p?.completed && <Text style={{ color: C.muted, fontSize: 12 }}>{t("sentences", { n: sentences(l) })}</Text>}
-          {isNew(l) && !p && <NewBadge />}
-          <ProgressText p={p} dt={dictTotalOf(l)} />
-        </View>
-      </View>
-    </Pressable>
-  );
-}
-
-function SkeletonRow() {
-  return (
-    <View style={{ flexDirection: "row", gap: 12, padding: 8, alignItems: "center" }}>
-      <View style={{ width: 120, aspectRatio: 16 / 9, borderRadius: 10, backgroundColor: C.card2 }} />
-      <View style={{ flex: 1, gap: 8 }}>
-        <View style={{ height: 14, borderRadius: 4, backgroundColor: C.card2, width: "90%" }} />
-        <View style={{ height: 14, borderRadius: 4, backgroundColor: C.card2, width: "60%" }} />
-        <View style={{ height: 12, borderRadius: 4, backgroundColor: C.card2, width: "35%" }} />
-      </View>
-    </View>
-  );
-}
-
 function EmptyState({ title, text, action }: { title: string; text?: string; action?: { label: string; onPress: () => void } }) {
   return (
     <View style={{ alignItems: "center", gap: 10, paddingVertical: 40, paddingHorizontal: 24 }}>
@@ -364,7 +149,7 @@ function Chip({ label, active, onPress }: { label: string; active: boolean; onPr
 
 type Item = {
   key: string;
-  shelf?: { title?: string; avatar?: string | null; badge?: string; lessons: LessonSummary[]; seeAllLevel?: string };
+  shelf?: { title?: string; avatar?: string | null; badge?: string; lessons: LessonSummary[]; seeAllLevel?: string; channel?: string };
   row?: LessonSummary[];
 };
 
@@ -375,84 +160,16 @@ export default function LessonsScreen() {
   const GAP = 16;
   const columns = tablet ? Math.min(4, Math.max(2, Math.floor((width - PAD * 2 + GAP) / (260 + GAP)))) : 1;
   const cardWidth = (width - PAD * 2 - GAP * (columns - 1)) / columns;
-  const { user } = useAuth();
-  const me = user?.id ?? null;
-
-  const [lessons, setLessons] = useState<LessonSummary[] | null>(null);
-  const [ownLessons, setOwnLessons] = useState<{ user: number | null; list: LessonSummary[] }>({ user: null, list: [] });
-  const [server, setServer] = useState<{ user: number | null; list: ProgressSummary[] }>({ user: null, list: [] });
-  const local = useLocalProgress();
+  const { lessons, all, ownLessons, progressOf, error, load } = useLibrary();
 
   const [media, setMedia] = useState<"all" | "video" | "podcast">("all");
-  const [level, setLevel] = useState<string | null>(null);
+  const [pickedLevel, setLevel] = useState<string | null>(null);
+  const level = pickedLevel && (!lessons || lessons.some((l) => l.level === pickedLevel)) ? pickedLevel : null; // trình độ vừa hết bài → bỏ lọc
   const [groupBy, setGroupBy] = useState<"level" | "channel">("channel"); // mặc định chia theo kênh giống web
 
-  const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const listRef = useRef<FlatList<Item>>(null);
-  const loaded = useRef<{ user: number | null; version: number; at: number } | null>(null);
-  const loadSeq = useRef(0);
 
-  const load = useCallback(async () => {
-    const seq = ++loadSeq.current;
-    const version = getLessonsVersion();
-    try {
-      setError("");
-      const [l, pRes, own] = await Promise.all([
-        api<{ lessons: LessonSummary[] }>("/lessons?podcast=1"),
-        me !== null
-          ? api<{ progress: ProgressSummary[] }>("/progress").then(
-              (r) => r,
-              () => null,
-            )
-          : null,
-        me !== null
-          ? api<{ lessons: LessonSummary[] }>("/lessons/own").then(
-              (r) => r.lessons,
-              () => [] as LessonSummary[],
-            )
-          : ([] as LessonSummary[]),
-        me !== null
-          ? api<{ notebook: { due: number } | null }>("/vocab/decks").then(
-              (r) => {
-                if (seq === loadSeq.current) setDueCount(r.notebook?.due ?? 0);
-              },
-              () => {},
-            )
-          : null,
-      ]);
-      if (seq !== loadSeq.current) return;
-      setLessons(l.lessons);
-      setOwnLessons({ user: me, list: own });
-      setLevel((cur) => (cur && l.lessons.some((x) => x.level === cur) ? cur : null));
-      setServer((s) => (pRes ? { user: me, list: pRes.progress } : s.user === me ? s : { user: me, list: [] }));
-      loaded.current = { user: me, version, at: Date.now() };
-      void flushStudy(); // vừa có mạng → gửi nốt phần học lúc mất mạng
-    } catch (e) {
-      if (seq === loadSeq.current) setError((e as Error).message);
-    }
-  }, [me]);
-
-  const myOwnLessons = useMemo(() => (ownLessons.user === me ? ownLessons.list : []), [ownLessons, me]);
-  const progress = useMemo(
-    () => mergeProgress(server.user === me ? server.list : [], me ?? undefined, local),
-    [server, me, local],
-  );
-  const offline = useOfflineLessons(me);
-  // Mở app lúc không có mạng: chưa có danh sách tiến độ từ server → thêm bản giữ trên máy
-  const progressOf = useMemo(
-    () => new Map([...(me === null || server.user === me ? [] : localSummaries(me)), ...progress].map((p) => [p.source, p])),
-    [me, server, progress],
-  );
-  useFocusEffect(
-    useCallback(() => {
-      const l = loaded.current;
-      if (!l || l.user !== me || l.version !== getLessonsVersion() || Date.now() - l.at > STALE_MS) load();
-    }, [load, me]),
-  );
-
-  // Mất mạng, chưa tải được thư viện → vẫn hiện các bài đã tải về máy (thẻ có dấu đã tải)
-  const all = useMemo(() => lessons ?? (error ? offline.lessons : []), [lessons, error, offline.lessons]);
   const podcastCount = useMemo(() => all.filter((l) => isPodcastId(l.videoId)).length, [all]);
   const showMediaFilter = podcastCount > 0 && podcastCount < all.length;
   const mediaActive = showMediaFilter ? media : "all";
@@ -498,7 +215,7 @@ export default function LessonsScreen() {
           })
           .map((g) => ({
             key: `ch-${g.title}`,
-            shelf: { title: g.title, avatar: g.avatar, lessons: g.lessons },
+            shelf: { title: g.title, avatar: g.avatar, lessons: g.lessons, channel: g.title === other ? "" : g.title },
           }));
       }
       const groups = new Map<string, LessonSummary[]>(LEVELS.map((g) => [g.level, []]));
@@ -540,8 +257,8 @@ export default function LessonsScreen() {
       )}
 
       {/* Bài học riêng của bạn */}
-      {myOwnLessons.length > 0 && (
-        <Shelf title={t("lessons.ownHeading")} lessons={orderForStudy(myOwnLessons, progressOf)} cardWidth={shelfCard} pad={PAD} progressOf={progressOf} />
+      {ownLessons.length > 0 && (
+        <Shelf title={t("lessons.ownHeading")} lessons={orderForStudy(ownLessons, progressOf)} cardWidth={shelfCard} pad={PAD} progressOf={progressOf} />
       )}
 
       {/* Bộ lọc thư viện: 1 hàng cuộn ngang — Tất cả · Video · Podcast | A1 · A2 · B1 · B2 · Nhóm theo kênh */}
@@ -623,7 +340,11 @@ export default function LessonsScreen() {
               cardWidth={shelfCard}
               pad={PAD}
               progressOf={progressOf}
-              onSeeAll={item.shelf.seeAllLevel ? () => seeLevel(item.shelf!.seeAllLevel!) : undefined}
+              onSeeAll={
+                item.shelf.seeAllLevel
+                  ? () => seeLevel(item.shelf!.seeAllLevel!)
+                  : () => router.push({ pathname: "/channel", params: { name: item.shelf!.channel ?? "" } })
+              }
             />
           ) : columns === 1 ? (
             <LessonRow
@@ -669,16 +390,4 @@ export default function LessonsScreen() {
       />
     </SafeAreaView>
   );
-}
-
-/** Thời lượng video: 75 → 1:15, 3700 → 1:01:40 */
-function fmtDuration(s: number | null | undefined): string {
-  if (s == null || !Number.isFinite(s) || s < 0) return "";
-  const total = Math.floor(s);
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const sec = total % 60;
-  return h
-    ? `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`
-    : `${m}:${String(sec).padStart(2, "0")}`;
 }
