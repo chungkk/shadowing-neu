@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, Pressable, View } from "react-native";
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
+import { Animated, Easing, Keyboard, Pressable, View } from "react-native";
 import { Image } from "expo-image";
 import { Text, TextInput } from "./Text";
 import { SymbolView } from "expo-symbols";
@@ -83,6 +83,8 @@ export function DictationPanel({
   autoFocus,
   speak,
   speech,
+  scale = 1,
+  onActiveBox,
 }: {
   text: string;
   level: DictationLevel;
@@ -103,8 +105,13 @@ export function DictationPanel({
   autoFocus?: boolean;
   speak?: ReactNode;
   speech?: { word: string; ok: boolean }[];
+  /** Phóng to thẻ trên iPad (điện thoại = 1) */
+  scale?: number;
+  /** Vị trí (theo cửa sổ) của ô đang gõ mỗi khi đổi ô / mở bàn phím — để màn cha cuộn cho ô không bị che */
+  onActiveBox?: (y: number, h: number) => void;
 }) {
   const { t } = useI18n();
+  const z = (n: number) => (scale === 1 ? n : Math.round(n * scale));
   const refWords = useMemo(() => splitWords(text), [text]);
   const targetTotal = useMemo(() => dictationWordCount(text, level), [text, level]);
   const savedForLevel = saved && saved.total >= targetTotal ? saved : undefined;
@@ -162,6 +169,24 @@ export function DictationPanel({
   useEffect(() => {
     justDone.current = "";
   }, [activeSlot]);
+
+  const activeRef = useRef<ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    if (!onActiveBox || !focused || result.done) return;
+    const measure = () => activeRef.current?.measureInWindow((_x, y, _w, h) => h > 0 && onActiveBox(y, h));
+    const timer = setTimeout(measure, 60);
+    // Bàn phím vừa mở: đợi khung tự co xong rồi mới đo
+    let late: ReturnType<typeof setTimeout> | undefined;
+    const sub = Keyboard.addListener("keyboardDidShow", () => {
+      clearTimeout(late);
+      late = setTimeout(measure, 120);
+    });
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(late);
+      sub.remove();
+    };
+  }, [activeSlot, focused, result.done, onActiveBox]);
 
   const moveTo = (k: number) => {
     if (k !== activeSlot && slots[activeSlot] && isOpenWord(result.words[activeSlot])) onBreakStreak?.();
@@ -314,8 +339,8 @@ export function DictationPanel({
       const saidWrong = !!speechBad?.has(k);
       const fg = speechBad ? (saidWrong ? C.redText : C.okText) : isRevealed ? C.amber : C.text;
       return (
-        <View key={k} style={{ flexDirection: "row", alignItems: "center", minHeight: 34 }}>
-          {!!lead && <Text style={{ color: C.muted, fontSize: 16, lineHeight: 21 }}>{lead}</Text>}
+        <View key={k} style={{ flexDirection: "row", alignItems: "center", minHeight: z(34) }}>
+          {!!lead && <Text style={{ color: C.muted, fontSize: z(16), lineHeight: z(21) }}>{lead}</Text>}
           <Pressable
             onPress={() => {
               tapHintDone();
@@ -325,25 +350,25 @@ export function DictationPanel({
             accessibilityRole="button"
             accessibilityLabel={saidWrong ? `${w.text}, ${t("dict.a11ySaidWrong")}` : w.text}
             style={({ pressed }) => ({
-              minHeight: 32,
-              paddingHorizontal: saidWrong ? 6 : 2,
+              minHeight: z(32),
+              paddingHorizontal: saidWrong ? z(6) : 2,
               paddingVertical: 3,
               borderRadius: 7,
               justifyContent: "center",
               backgroundColor: pressed ? C.card2 : saidWrong ? C.redSoft : "transparent",
             })}
           >
-            <Text style={{ color: fg, fontSize: 16, lineHeight: 21, fontWeight: saidWrong || isRevealed ? "700" : "600" }}>{core}</Text>
+            <Text style={{ color: fg, fontSize: z(16), lineHeight: z(21), fontWeight: saidWrong || isRevealed ? "700" : "600" }}>{core}</Text>
           </Pressable>
-          {!!trail && <Text style={{ color: C.muted, fontSize: 16, lineHeight: 21 }}>{trail}</Text>}
+          {!!trail && <Text style={{ color: C.muted, fontSize: z(16), lineHeight: z(21) }}>{trail}</Text>}
         </View>
       );
     }
 
     if (w.state === "given") {
       return (
-        <View key={k} style={{ minHeight: 36, borderWidth: 1, borderColor: "transparent", paddingHorizontal: 2, justifyContent: "center" }}>
-          <Text style={{ color: C.text, fontSize: 16, lineHeight: 20, fontWeight: "600" }}>{w.text}</Text>
+        <View key={k} style={{ minHeight: z(36), borderWidth: 1, borderColor: "transparent", paddingHorizontal: 2, justifyContent: "center" }}>
+          <Text style={{ color: C.text, fontSize: z(16), lineHeight: z(20), fontWeight: "600" }}>{w.text}</Text>
         </View>
       );
     }
@@ -359,9 +384,10 @@ export function DictationPanel({
 
     return (
       <Stick key={k} on={k === stuck} reduce={reduce}>
-        <View style={{ flexDirection: "row", alignItems: "center", minHeight: 36 }}>
-          {!!lead && <Text style={{ color: C.muted, fontSize: 16, lineHeight: 20, marginRight: 1 }}>{lead}</Text>}
+        <View style={{ flexDirection: "row", alignItems: "center", minHeight: z(36) }}>
+          {!!lead && <Text style={{ color: C.muted, fontSize: z(16), lineHeight: z(20), marginRight: 1 }}>{lead}</Text>}
           <Pressable
+            ref={k === activeSlot ? activeRef : undefined}
             disabled={w.state === "revealed"}
             onPress={() => {
               moveTo(k);
@@ -374,9 +400,9 @@ export function DictationPanel({
               backgroundColor: isActive ? C.card : b.bg,
               borderWidth: isActive ? 1.5 : 1,
               borderRadius: R.sm,
-              paddingHorizontal: 9,
-              minHeight: 36,
-              minWidth: 46,
+              paddingHorizontal: z(9),
+              minHeight: z(36),
+              minWidth: z(46),
               alignItems: "center",
               justifyContent: "center",
             }}
@@ -387,17 +413,17 @@ export function DictationPanel({
                   flexShrink: 1,
                   color: fg,
                   fontWeight: isHint ? "600" : "700",
-                  fontSize: 16,
-                  lineHeight: 20,
+                  fontSize: z(16),
+                  lineHeight: z(20),
                   letterSpacing: isHint ? 1.1 : 0,
                 }}
               >
                 {label}
               </Text>
             )}
-            {isActive && <View style={{ width: 2, height: 17, marginLeft: 1, borderRadius: 1, backgroundColor: C.accent }} />}
+            {isActive && <View style={{ width: 2, height: z(17), marginLeft: 1, borderRadius: 1, backgroundColor: C.accent }} />}
           </Pressable>
-          {!!trail && <Text style={{ color: C.muted, fontSize: 16, lineHeight: 20, marginLeft: 1 }}>{trail}</Text>}
+          {!!trail && <Text style={{ color: C.muted, fontSize: z(16), lineHeight: z(20), marginLeft: 1 }}>{trail}</Text>}
         </View>
       </Stick>
     );
@@ -405,7 +431,7 @@ export function DictationPanel({
 
   return (
     <View style={{ gap: compact ? 10 : 12 }}>
-      <View style={{ ...STICKER, backgroundColor: C.card, borderRadius: R.lg, padding: compact ? 12 : 14, gap: compact ? 10 : 12 }}>
+      <View style={{ ...STICKER, backgroundColor: C.card, borderRadius: R.lg, padding: z(compact ? 12 : 14), gap: z(compact ? 10 : 12) }}>
         {showHeader && (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
             {!compact && (
@@ -417,21 +443,21 @@ export function DictationPanel({
                   ],
                 }}
               >
-                <View style={{ width: 36, height: 36, transform: [{ scaleX: -1 }] }}>
-                  {reduce ? <Image source={require("@/assets/images/mascot.svg")} alt="" style={{ width: 36, height: 36 }} /> : <AnimatedMascot size={36} />}
+                <View style={{ width: z(36), height: z(36), transform: [{ scaleX: -1 }] }}>
+                  {reduce ? <Image source={require("@/assets/images/mascot.svg")} alt="" style={{ width: z(36), height: z(36) }} /> : <AnimatedMascot size={z(36)} />}
                 </View>
               </Animated.View>
             )}
-            <Text accessibilityLiveRegion="polite" style={{ flex: 1, color: lowScore || (checked && !result.done) ? C.amber : C.text, fontWeight: "700", fontSize: 14, lineHeight: 20 }}>
+            <Text accessibilityLiveRegion="polite" style={{ flex: 1, color: lowScore || (checked && !result.done) ? C.amber : C.text, fontWeight: "700", fontSize: z(14), lineHeight: z(20) }}>
               {say}
             </Text>
           </View>
         )}
 
         {result.done ? (
-          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6, rowGap: 8 }}>{wordsContent}</View>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: z(6), rowGap: z(8) }}>{wordsContent}</View>
         ) : (
-          <Pressable onPress={focusInput} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 6, rowGap: 8 }}>
+          <Pressable onPress={focusInput} style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: z(6), rowGap: z(8) }}>
             <TextInput
               ref={inputRef}
               accessibilityLabel={t("dict.typeWhat")}
@@ -467,9 +493,9 @@ export function DictationPanel({
         <View style={{ borderTopWidth: 1, borderTopColor: C.line, paddingTop: 10, gap: 8 }}>
           {result.done ? (
             <>
-              {showTranslation && !!translation && <Text style={{ color: C.muted, fontSize: 14.5, lineHeight: 21 }}>{translation}</Text>}
+              {showTranslation && !!translation && <Text style={{ color: C.muted, fontSize: z(14.5), lineHeight: z(21) }}>{translation}</Text>}
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                <Text style={{ flex: 1, color: C.muted, fontSize: 12 }} numberOfLines={1}>
+                <Text style={{ flex: 1, color: C.muted, fontSize: z(12) }} numberOfLines={1}>
                   {tapHint ? t("dict.tapWord") : ""}
                 </Text>
                 {!!onToggleTranslation && (
@@ -488,8 +514,8 @@ export function DictationPanel({
                       opacity: pressed ? 0.65 : 1,
                     })}
                   >
-                    <SymbolView name="translate" size={13} tintColor={showTranslation ? C.muted : C.accentText} />
-                    <Text style={{ color: showTranslation ? C.muted : C.accentText, fontSize: 12, fontWeight: "700" }}>
+                    <SymbolView name="translate" size={z(13)} tintColor={showTranslation ? C.muted : C.accentText} />
+                    <Text style={{ color: showTranslation ? C.muted : C.accentText, fontSize: z(12), fontWeight: "700" }}>
                       {showTranslation ? t("dict.toggleTrHide") : t("dict.toggleTrShow")}
                     </Text>
                   </Pressable>
@@ -511,8 +537,8 @@ export function DictationPanel({
                       accessibilityRole="button"
                       accessibilityLabel={ch}
                       style={({ pressed }) => ({
-                        width: 40,
-                        height: 36,
+                        width: z(40),
+                        height: z(36),
                         borderRadius: R.sm,
                         borderWidth: 1,
                         borderColor: C.line,
@@ -521,14 +547,14 @@ export function DictationPanel({
                         backgroundColor: pressed ? C.border : C.card2,
                       })}
                     >
-                      <Text maxFontSizeMultiplier={1.2} style={{ color: C.text, fontSize: 17, fontWeight: "700" }}>
+                      <Text maxFontSizeMultiplier={1.2} style={{ color: C.text, fontSize: z(17), fontWeight: "700" }}>
                         {ch}
                       </Text>
                     </Pressable>
                   ))}
                 </View>
               ) : (
-                <Text style={{ flex: 1, color: checked ? C.amber : C.muted, fontSize: 12, lineHeight: 17 }} numberOfLines={2}>
+                <Text style={{ flex: 1, color: checked ? C.amber : C.muted, fontSize: z(12), lineHeight: z(17) }} numberOfLines={2}>
                   {checked ? t("dict.fixHint") : t("dict.idleFooter")}
                 </Text>
               )}
@@ -558,9 +584,9 @@ export function DictationPanel({
                   accessibilityActions={[{ name: "activate" }]}
                   onAccessibilityAction={() => reveal([activeSlot])}
                   style={({ pressed }) => ({
-                    height: 36,
-                    paddingHorizontal: 10,
-                    borderRadius: 18,
+                    height: z(36),
+                    paddingHorizontal: z(10),
+                    borderRadius: z(18),
                     borderWidth: 1,
                     borderColor: armReveal ? C.gold : C.border,
                     backgroundColor: armReveal ? C.goldSoft : pressed ? C.border : C.card2,
@@ -569,8 +595,8 @@ export function DictationPanel({
                     gap: 5,
                   })}
                 >
-                  <SymbolView name={armReveal ? "eye.fill" : "eye"} size={13} tintColor={armReveal ? C.amber : C.muted} weight="semibold" />
-                  <Text maxFontSizeMultiplier={1.2} style={{ color: armReveal ? C.amber : C.text, fontSize: 12.5, fontWeight: armReveal ? "800" : "700" }}>
+                  <SymbolView name={armReveal ? "eye.fill" : "eye"} size={z(13)} tintColor={armReveal ? C.amber : C.muted} weight="semibold" />
+                  <Text maxFontSizeMultiplier={1.2} style={{ color: armReveal ? C.amber : C.text, fontSize: z(12.5), fontWeight: armReveal ? "800" : "700" }}>
                     {armReveal ? t("dict.revealArm") : t("dict.revealShort")}
                   </Text>
                 </Pressable>
@@ -596,14 +622,14 @@ export function DictationPanel({
             flexDirection: "row",
             alignItems: "center",
             gap: 6,
-            paddingHorizontal: 14,
+            paddingHorizontal: z(14),
             paddingVertical: compact ? 6 : 10,
-            borderRadius: 18,
+            borderRadius: z(18),
             backgroundColor: pressed ? C.card2 : "transparent",
           })}
         >
-          <SymbolView name="eye" size={14} tintColor={C.muted} weight="semibold" />
-          <Text maxFontSizeMultiplier={1.3} style={{ color: C.muted, fontSize: 14, fontWeight: "600" }}>
+          <SymbolView name="eye" size={z(14)} tintColor={C.muted} weight="semibold" />
+          <Text maxFontSizeMultiplier={1.3} style={{ color: C.muted, fontSize: z(14), fontWeight: "600" }}>
             {t("dict.showAllShort")}
           </Text>
         </Pressable>

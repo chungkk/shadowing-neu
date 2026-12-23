@@ -12,7 +12,7 @@ import { Stack, router, useFocusEffect } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import * as SecureStore from "expo-secure-store";
 import { SymbolView, type SFSymbol } from "expo-symbols";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -52,6 +52,7 @@ import { noteProgress, progressSaved, readMobileGuestDictSession, resetMobileGue
 import { prefetchGerman } from "@/lib/speak";
 import { SPEAK_PASS_SCORE, compareSpeech, liveMatch, type SpeechCheck } from "@/lib/speech-check";
 import { C, R, alpha, isDark } from "@/lib/theme";
+import { DictationList } from "./DictationList";
 import { DictationPanel, type DictDraft } from "./DictationPanel";
 import { KeyboardAvoid } from "./KeyboardAvoid";
 import { Mascot } from "./Mascot";
@@ -567,15 +568,21 @@ export default function Player({
   const mediaHidden = podcast ? hideMedia : ytHidden;
   const toggleMedia = () => (podcast ? setHideMedia((v) => !v) : setYtHidden((v) => !v));
   const starredOnly = !!user && starFilter && !dictation;
-  const videoWidth = Math.round(width * (split ? 0.58 : tablet && dictation ? 0.6 : 1));
+  // Hai cột chỉ khi cột trái có gì để hiện: Chính tả luôn có danh sách câu, còn bài chỉ nghe – nói mà ẩn video thì gộp một cột
+  const cols = split && (dictation || !mediaHidden);
+  // Không phụ thuộc mediaHidden → ẩn / hiện video không đổi cỡ WebView
+  const mediaW = Math.round(width * (split ? (dictation ? 0.55 : 0.58) : tablet && dictation ? 0.6 : 1));
+  const leftW = dictation && mediaHidden ? Math.min(480, Math.max(360, Math.round(width * 0.4))) : mediaW;
+  // iPad: thẻ câu to hơn theo bề rộng cột chứa nó (điện thoại = 1)
+  const cardScale = !tablet ? 1 : (split ? width - leftW : width) >= 480 ? 1.3 : 1.15;
   const [kbOpen, setKbOpen] = useState(false);
   const playingRef = useRef(false);
   // Số câu đang có trong danh sách: đang ở Chính tả — kể cả khi bị khoá — thì danh sách rỗng, scrollToIndex sẽ ném lỗi làm hỏng cả màn
   const listCount = dictation ? 0 : segments.length;
-  const live = useRef({ dictation, autoStop, starredOnly, split, autoNext, rate, idx, kbOpen, listCount });
+  const live = useRef({ dictation, autoStop, starredOnly, split, tablet, autoNext, rate, idx, kbOpen, listCount });
   useEffect(() => {
     playingRef.current = playing;
-    live.current = { dictation, autoStop, starredOnly, split, autoNext, rate, idx, kbOpen, listCount };
+    live.current = { dictation, autoStop, starredOnly, split, tablet, autoNext, rate, idx, kbOpen, listCount };
   });
 
   const heardNow = useRef(new Set<number>()); // câu nghe từ lần gửi trước, kể cả câu cũ nghe lại
@@ -684,7 +691,7 @@ export default function Player({
 
   const dictPanelY = useRef({ block: 0, panel: 0 });
   const scrollToDictPanel = useCallback(() => {
-    if (live.current.dictation && !live.current.split)
+    if (live.current.dictation && !live.current.tablet)
       listRef.current?.scrollToOffset({ offset: Math.max(0, dictPanelY.current.block + dictPanelY.current.panel - 8), animated: true });
   }, []);
   useEffect(() => {
@@ -701,21 +708,57 @@ export default function Player({
   }, [scrollToDictPanel]);
   const typing = kbOpen && dictation && !split;
 
+  // iPad: bàn phím mở thì cuộn khung chứa thẻ vừa đủ để ô đang gõ + hàng phím ä/ö/ü/ß không bị che
+  const rightRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const paneY = useRef(0);
+  const onPaneScroll = useCallback((e: { nativeEvent: { contentOffset: { y: number } } }) => {
+    paneY.current = e.nativeEvent.contentOffset.y;
+  }, []);
+  const paneTop = headerHeight + 8;
+  const showActiveBox = useCallback(
+    (y: number, h: number) => {
+      const kbTop = Keyboard.metrics()?.screenY;
+      if (!live.current.kbOpen || !kbTop) return;
+      const below = y + h + 76 - (kbTop - (split ? 0 : 60)); // màn dọc: thanh điều khiển nằm ngay trên bàn phím
+      const above = y - paneTop;
+      const by = above < 0 ? above : below > 0 ? Math.min(below, above) : 0;
+      if (!by) return;
+      const offset = Math.max(0, paneY.current + by);
+      if (split) rightRef.current?.scrollTo({ y: offset, animated: true });
+      else listRef.current?.scrollToOffset({ offset, animated: true });
+    },
+    [split, paneTop],
+  );
+
   useEffect(() => {
     if (!segments.length) return;
     if (dictation) {
-      if (!split) {
+      if (tablet) {
+        paneY.current = 0;
+        if (split) rightRef.current?.scrollTo({ y: 0, animated: false });
+        else listRef.current?.scrollToOffset({ offset: 0, animated: false });
+      } else {
         const offset = live.current.kbOpen ? Math.max(0, dictPanelY.current.block + dictPanelY.current.panel - 8) : 0;
         listRef.current?.scrollToOffset({ offset, animated: true });
       }
       return;
     }
     if (idx < listCount) listRef.current?.scrollToIndex({ index: idx, viewPosition: 0.3, animated: true });
-  }, [idx, dictation, split, segments.length, listCount]);
+  }, [idx, dictation, split, cols, tablet, segments.length, listCount]);
 
   const starredIdx = useMemo(() => segments.flatMap((s, i) => (stars.has(s.text.toLowerCase()) ? [i] : [])), [segments, stars]);
   // Chính tả: mọi câu chép được (cả câu đã chép ở lượt trước — vuốt / bấm tới để nghe lại, luyện nói)
   const dictAll = useMemo(() => texts.flatMap((x, i) => (hasWords(x) ? [i] : [])), [texts]);
+  // Danh sách câu trên iPad: chỉ hiện chữ câu đã chép ở mức này (cùng luật với thẻ câu — đổi sang mức khó hơn thì che lại)
+  const dictShown = useMemo(
+    () => new Set(dictAll.filter((i) => dictDone[i] && dictDone[i].total >= dictationWordCount(texts[i], dictLevel))),
+    [dictAll, dictDone, texts, dictLevel],
+  );
+  const playRef = useRef(playSegment);
+  useEffect(() => {
+    playRef.current = playSegment;
+  });
+  const pickRow = useCallback((i: number) => playRef.current(i), []);
   const queue = starredOnly ? starredIdx : dictation ? dictAll : null;
   const inQueue = useMemo(() => queue && new Set(queue), [queue]);
   const nextIdx = queue ? queue.find((i) => i > idx) : idx < segments.length - 1 ? idx + 1 : undefined;
@@ -1855,7 +1898,7 @@ export default function Player({
           <View style={{ gap: 8 }}>
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8, overflow: "visible" }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 5, flexShrink: 1 }}>
-                <Text style={{ color: C.text, fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
+                <Text style={{ color: C.text, fontSize: Math.round(13 * cardScale), fontWeight: "700", fontVariant: ["tabular-nums"] }}>
                   {inDictQueue ? t("player.roundOf", { i: queue!.indexOf(idx) + 1, n: queue!.length }) : t("player.sentenceOf", { i: idx + 1, n: segments.length })}
                 </Text>
                 {curScored && (
@@ -1900,7 +1943,9 @@ export default function Player({
             <DictationPanel
               key={`${idx}-${dictLevel}-${dictEpoch}`}
               autoFocus={kbOpen}
-              compact={typing}
+              compact={typing || (split && kbOpen)}
+              scale={cardScale}
+              onActiveBox={tablet ? showActiveBox : undefined}
               text={current.text}
               level={dictLevel}
               onTogglePlay={togglePlay}
@@ -1925,7 +1970,7 @@ export default function Player({
         </Animated.View>
       )}
       {roundCard}
-      {!split && !dictation && <Label>{t("player.transcript")}</Label>}
+      {!cols && !dictation && <Label>{t("player.transcript")}</Label>}
     </View>
   );
 
@@ -1946,14 +1991,14 @@ export default function Player({
     setYtErrState({ videoId, msg });
   };
 
-  const videoHeight = mediaHidden ? 0 : podcast ? PODCAST_PLAYER_HEIGHT : (videoWidth * 9) / 16;
+  const videoHeight = mediaHidden ? 0 : podcast ? PODCAST_PLAYER_HEIGHT : (mediaW * 9) / 16;
   const video = podcast ? (
-    <View style={{ alignSelf: "center", width: videoWidth, height: videoHeight, overflow: "hidden" }}>
+    <View style={{ alignSelf: "center", width: mediaW, height: videoHeight, overflow: "hidden" }}>
       <PodcastPlayer
         ref={ytRef as React.Ref<MediaHandle>}
         audioUrl={podcast.audioUrl}
         coverUrl={podcast.coverUrl}
-        width={videoWidth}
+        width={mediaW}
         play={playing}
         playbackRate={rate}
         lessonId={lessonId}
@@ -1973,11 +2018,11 @@ export default function Player({
       />
     </View>
   ) : (
-    <View style={{ alignSelf: "center", width: videoWidth, height: videoHeight, overflow: "hidden", backgroundColor: "#000" }}>
+    <View style={{ alignSelf: "center", width: mediaW, height: videoHeight, overflow: "hidden", backgroundColor: "#000" }}>
       <YoutubePlayer
         ref={ytRef as React.Ref<YoutubeIframeRef>}
-        height={(videoWidth * 9) / 16}
-        width={videoWidth}
+        height={(mediaW * 9) / 16}
+        width={mediaW}
         videoId={videoId}
         play={playing}
         playbackRate={rate}
@@ -2027,8 +2072,11 @@ export default function Player({
           {completionCard}
         </>
       }
-      ListHeaderComponent={split ? <View style={{ paddingVertical: 16 }}><Label>{t("player.transcript")}</Label></View> : controls}
+      ListHeaderComponent={cols ? <View style={{ paddingVertical: 16 }}><Label>{t("player.transcript")}</Label></View> : controls}
       keyboardShouldPersistTaps="handled"
+      style={tablet && dictation ? { flexGrow: 0 } : undefined}
+      onScroll={tablet && dictation ? onPaneScroll : undefined}
+      scrollEventThrottle={16}
       contentContainerStyle={{ paddingHorizontal: tablet ? 20 : 16, paddingBottom: dictation ? 0 : 40 }}
       renderItem={({ item, index }) => {
         const stage = dictation ? C.sun : recording ? C.candy : recordings[idx] ? C.leaf : C.aqua;
@@ -2168,7 +2216,7 @@ export default function Player({
   const replaySize = typing ? 42 : tablet ? 54 : 48;
   const playSize = dictation ? (typing ? 46 : tablet ? 62 : 52) : tablet ? 68 : 60;
   const dock = (
-    <View style={{ backgroundColor: C.background, borderTopColor: C.line, borderTopWidth: 1, paddingHorizontal: 12, paddingTop: typing ? 6 : tablet ? 10 : 8, paddingBottom: kbOpen && !split ? 6 : Math.max(insets.bottom, tablet ? 12 : 8) }}>
+    <View style={{ backgroundColor: C.background, borderTopColor: C.line, borderTopWidth: 1, paddingHorizontal: 12, paddingTop: typing ? 6 : tablet ? 10 : 8, paddingBottom: kbOpen && !cols ? 6 : Math.max(insets.bottom, tablet ? 12 : 8) }}>
       <View style={{ width: "100%", maxWidth: tablet ? 460 : 380, alignSelf: "center", flexDirection: "row", alignItems: "center", justifyContent: "space-evenly" }}>
         <NavButton icon="backward.end.fill" label={t("player.a11yPrev")} onPress={prev} disabled={prevIdx === undefined} size={navSize} />
         <Pressable
@@ -2230,6 +2278,21 @@ export default function Player({
     </View>
   );
 
+  const dictList = dictation && tablet && (
+    <View style={{ flex: 1, minHeight: typing ? 0 : 144, width: "100%", maxWidth: CONTENT_MAX, alignSelf: "center" }}>
+      <DictationList
+        rows={dictAll}
+        texts={texts}
+        shown={dictShown}
+        complete={dictComplete}
+        idx={idx}
+        doneLabel={t("player.doneOf", { d: doneCount, n: dictTotal })}
+        bottomInset={split ? insets.bottom : 0}
+        onPick={pickRow}
+      />
+    </View>
+  );
+
   const hasProgressToRestart = dictation ? doneCount > 0 || Object.keys(dictDrafts).length > 0 : seen.size > 0 || idx > 0;
 
   const pickedItem = picked ? saved.get(picked.word.toLowerCase()) : undefined;
@@ -2242,21 +2305,34 @@ export default function Player({
           headerRight: headerRight ? () => headerRight : undefined,
         }}
       />
-      <KeyboardAvoid behavior="padding" enabled={!split} style={{ flex: 1, flexDirection: split ? "row" : "column" }}>
-        <View style={split ? { width: videoWidth, borderRightWidth: 1, borderRightColor: C.border } : { flex: 1 }}>
+      <KeyboardAvoid behavior="padding" enabled={!cols} style={{ flex: 1, flexDirection: cols ? "row" : "column" }}>
+        <View style={cols ? { width: leftW, overflow: "hidden", borderRightWidth: 1, borderRightColor: C.border } : { flex: 1 }}>
           {topBanner}
           {video}
           {resumeBanner}
           {!typing && modeBar}
-          {split ? (dictation ? <View style={{ flex: 1 }} /> : null) : transcript}
-          {dock}
+          {!cols && transcript}
+          {dictList}
+          {cols && !dictation && <View style={{ flex: 1 }} />}
+          {!(cols && dictation) && dock}
         </View>
-        {split && (
+        {cols && (
           <View style={{ flex: 1 }}>
             {dictation ? (
-              <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-                {controls}
-              </ScrollView>
+              <>
+                <ScrollView
+                  ref={rightRef}
+                  style={{ flex: 1 }}
+                  contentContainerStyle={{ flexGrow: 1, justifyContent: kbOpen ? "flex-start" : "center", paddingHorizontal: 20, paddingBottom: 24 }}
+                  keyboardShouldPersistTaps="handled"
+                  automaticallyAdjustKeyboardInsets
+                  onScroll={onPaneScroll}
+                  scrollEventThrottle={16}
+                >
+                  {controls}
+                </ScrollView>
+                {dock}
+              </>
             ) : (
               transcript
             )}
