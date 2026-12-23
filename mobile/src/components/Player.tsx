@@ -17,6 +17,7 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
+  AppState,
   Easing,
   FlatList,
   type GestureResponderEvent,
@@ -46,7 +47,7 @@ import { useI18n } from "@/lib/i18n";
 import { CONTENT_MAX, useLayout } from "@/lib/layout";
 import { addPoints, reportDayStreak, setPointsTotal, syncDayStreak, usePoints } from "@/lib/points";
 import type { OfflineText } from "@/lib/offline";
-import { loadPoints, loadProgress, postQueued, rememberPoints, resetProgress, saveProgress, type PointsSnapshot, type ProgressBody } from "@/lib/study-sync";
+import { loadPoints, loadProgress, persistStudy, postQueued, rememberPoints, resetProgress, saveProgress, type PointsSnapshot, type ProgressBody } from "@/lib/study-sync";
 import { noteProgress, progressSaved, readMobileGuestDictSession, resetMobileGuestDictSession, saveMobileGuestDictSession } from "@/lib/progress";
 import { prefetchGerman } from "@/lib/speak";
 import { SPEAK_PASS_SCORE, compareSpeech, liveMatch, type SpeechCheck } from "@/lib/speech-check";
@@ -577,8 +578,11 @@ export default function Player({
     live.current = { dictation, autoStop, starredOnly, split, autoNext, rate, idx, kbOpen, listCount };
   });
 
+  const heardNow = useRef(new Set<number>()); // câu nghe từ lần gửi trước, kể cả câu cũ nghe lại
   const markSeen = useCallback((i: number) => {
-    if (!live.current.dictation) setSeen((s) => (s.has(i) ? s : new Set(s).add(i)));
+    if (live.current.dictation) return;
+    heardNow.current.add(i);
+    setSeen((s) => (s.has(i) ? s : new Set(s).add(i)));
   }, []);
 
   const enqueuePoints = useCallback((fn: () => Promise<void>) => {
@@ -1184,6 +1188,7 @@ export default function Player({
   const [resumed, setResumed] = useState<number | null>(null);
   const progressLoaded = useRef(false);
   const pendingSave = useRef<{ user: number; seq: number; body: ProgressBody } | null>(null);
+  const lastSave = useRef<typeof pendingSave.current>(null); // nghe lại câu cũ không đổi tiến độ → gửi lại bản này kèm câu vừa nghe
 
   useEffect(() => {
     progressLoaded.current = false;
@@ -1394,15 +1399,18 @@ export default function Player({
   };
 
   const flushProgress = useCallback(() => {
-    const b = pendingSave.current;
+    const heard = [...heardNow.current];
+    const b = pendingSave.current ?? (heard.length ? lastSave.current : null);
     pendingSave.current = null;
-    if (b)
-      saveProgress(b.user, b.body)
+    if (b) {
+      heardNow.current.clear(); // mất mạng thì study-sync giữ lại, gửi sau
+      saveProgress(b.user, { ...b.body, heard })
         .then((r) => {
           if (!r) return; // chưa có mạng: đã ghi trên máy, tự gửi sau
           progressSaved(b.user, b.body.source, b.seq, r.progress?.updatedAt ?? 0);
         })
         .catch(() => {});
+    }
   }, []);
 
   useEffect(() => {
@@ -1423,7 +1431,7 @@ export default function Player({
       completed: serverCompleted || lessonEnded || roundDone ? 1 : 0,
       updatedAt: 0,
     });
-    pendingSave.current = {
+    lastSave.current = pendingSave.current = {
       user: user.id,
       seq,
       body: { source: sourceUrl, title, idx, total, mode, dictLevel, dictDone, seen: [...seen], ...(spoken && { spoken }), dictPick, dictDrafts },
@@ -1487,6 +1495,15 @@ export default function Player({
   ]);
 
   useEffect(() => flushProgress, [flushProgress]);
+  // Thoát app: ghi ngay câu vừa học (thường chờ 1,5 giây) để lúc mở lại đã được tính
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") return;
+      flushProgress();
+      persistStudy();
+    });
+    return () => sub.remove();
+  }, [flushProgress]);
 
   useFocusEffect(
     useCallback(() => {
@@ -1516,6 +1533,7 @@ export default function Player({
     pause();
     stopAt.current = null;
     pendingSave.current = null;
+    lastSave.current = null;
     const finished = dictation ? dictTotal > 0 && doneCount >= dictTotal : new Set(seen).add(idx).size >= segments.length;
     if (user) {
       const seq = noteProgress(user.id, sourceUrl, null);

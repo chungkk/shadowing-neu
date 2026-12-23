@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { dictCompleteCount, getProgress, getRoundPoints, listProgress, resetProgress, saveProgress, type DictDraft, type DictResult } from "@/lib/db";
+import { dictCompleteCount, getProgress, getRoundPoints, listProgress, recordStudyEvents, resetProgress, saveProgress, type DictDraft, type DictResult } from "@/lib/db";
 import { normalizeDictLevel } from "@/lib/dictation";
 import { apiUser, body, fail, str } from "@/lib/api";
 import { percent } from "@/lib/progress";
@@ -45,13 +45,14 @@ export async function GET(req: NextRequest) {
  * spoken (Chính tả: các câu đã luyện nói đạt ≥ SPEAK_PASS_SCORE) GỘP như seen — câu xong = đã chép + đã nói.
  * dictDone được GỘP với bản đã lưu (học trên 2 máy cùng lúc không mất câu nào); kết quả mới ghi đè câu trùng.
  * seen (các câu đã nghe) cũng GỘP, kèm câu đang học khi ở Shadowing — client cũ / web không gửi seen thì vẫn tăng dần.
+ * heard (app: các câu vừa nghe từ lần lưu trước, kể cả nghe lại) chỉ để đếm "Hôm nay đã học", không đổi tiến độ.
  * dictPick (lượt chính tả đang làm) GHI ĐÈ — lượt mới thay lượt cũ; không gửi thì giữ lượt đã lưu. Đổi lượt → ghi lại lúc bắt đầu lượt.
  * dictDrafts ({ [câu]: { input, revealed } } — chữ đã gõ dở) GHI ĐÈ; không gửi (app) thì giữ bản đã lưu, đổi lượt thì bỏ.
  */
 export async function PUT(req: Request) {
   const user = await apiUser();
   if (user instanceof Response) return user;
-  const b = await body<{ source: string; title: string; idx: number; total: number; mode: string; dictLevel: string; dictDone: unknown; seen: unknown; spoken: unknown; dictPick: unknown; dictDrafts: unknown }>(req);
+  const b = await body<{ source: string; title: string; idx: number; total: number; mode: string; dictLevel: string; dictDone: unknown; seen: unknown; heard: unknown; spoken: unknown; dictPick: unknown; dictDrafts: unknown }>(req);
   const source = str(b.source);
   if (!SOURCE_RE.test(source)) return fail("source không hợp lệ");
   const total = int(b.total);
@@ -89,6 +90,9 @@ export async function PUT(req: Request) {
       if (v.input.trim() || revealed.length) dictDrafts[i] = { input: v.input.slice(0, 2000), revealed };
     }
   }
+  // Web và app bản cũ không gửi `heard` → lấy các câu lần đầu nghe
+  const heard = Array.isArray(b.heard) ? (b.heard.slice(0, 10000).filter((v) => int(v) !== null && v < total) as number[]) : [...seen].filter((i) => !prev?.seen.includes(i));
+  recordStudyEvents(user.id, source, heard, incoming, prev?.dictDone);
   saveProgress(user.id, {
     source,
     title: str(b.title).slice(0, 200),

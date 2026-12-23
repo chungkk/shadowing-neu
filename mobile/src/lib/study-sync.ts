@@ -13,6 +13,7 @@ import { setPointsTotal } from "./points";
 export type ProgressBody = Pick<Progress, "source" | "title" | "idx" | "total" | "mode" | "dictLevel"> & {
   dictDone: Progress["dictDone"];
   seen: number[];
+  heard?: number[]; // câu vừa nghe từ lần gửi trước (kể cả nghe lại) — để đếm "Hôm nay đã học"
   spoken?: number[];
   dictPick: number[];
   dictDrafts: NonNullable<Progress["dictDrafts"]>;
@@ -25,7 +26,7 @@ type Entry = {
   user: number;
   source: string;
   keep: boolean; // bài đã tải về máy
-  p: Progress | null;
+  p: (Progress & Pick<ProgressBody, "heard">) | null;
   dirty: boolean; // p chưa lên server
   reset: "" | "plain" | "done"; // vừa "Học lại từ đầu" mà chưa báo được server
   points: PointsSnapshot | null;
@@ -129,6 +130,7 @@ async function sendEntry(key: string): Promise<boolean> {
         dictLevel: p.dictLevel,
         dictDone: p.dictDone,
         seen: p.seen ?? [],
+        heard: p.heard ?? [],
         ...(p.spoken && { spoken: p.spoken }),
         dictPick: p.dictPick ?? [],
         dictDrafts: p.dictDrafts ?? {},
@@ -159,7 +161,8 @@ export async function saveProgress(user: number, body: ProgressBody): Promise<Pr
   const key = keyOf(user, body.source);
   const e = entryOf(user, body.source);
   const now = Date.now();
-  e.p = { ...e.p, ...body, dictAt: body.mode === "dictation" ? now : e.p?.dictAt, updatedAt: now };
+  const heard = [...new Set([...((e.dirty && e.p?.heard) || []), ...(body.heard ?? [])])]; // gộp phần chưa gửi được
+  e.p = { ...e.p, ...body, heard, dictAt: body.mode === "dictation" ? now : e.p?.dictAt, updatedAt: now };
   e.dirty = true;
   persist();
   lastReply.delete(key);

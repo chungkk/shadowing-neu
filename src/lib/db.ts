@@ -167,6 +167,17 @@ function open() {
       at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS shadow_events_user_at ON shadow_events (user_id, at);
+    -- Câu vừa nghe (Shadowing) / vừa chép xong (Chính tả), kèm lúc học — bảng progress không có giờ từng câu. Cho thông báo "Hôm nay đã học"
+    CREATE TABLE IF NOT EXISTS study_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      source TEXT NOT NULL,
+      idx INTEGER NOT NULL,
+      kind TEXT NOT NULL, -- 'heard' | 'dict'
+      correct INTEGER NOT NULL DEFAULT 0, -- số từ chép đúng (dict)
+      at INTEGER NOT NULL -- ms
+    );
+    CREATE INDEX IF NOT EXISTS study_events_user_at ON study_events (user_id, at);
     -- Lịch sử ôn: mỗi lần ôn 1 dòng (không ghi đè) → đo độ chính xác nhớ lại, còn nhớ sau 7/30 ngày, hiệu quả từng dạng bài
     CREATE TABLE IF NOT EXISTS review_events (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1482,6 +1493,7 @@ export function deleteUser(id: number) {
     conn().prepare("DELETE FROM dict_hints WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM dict_point_events WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM shadow_events WHERE user_id = ?").run(id);
+    conn().prepare("DELETE FROM study_events WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM review_events WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM lesson_unlocks WHERE user_id = ?").run(id);
     for (const r of conn().prepare("SELECT id FROM lessons WHERE owner_id = ?").all(id) as { id: number }[]) deleteLesson(r.id); // bài riêng của người này
@@ -1527,6 +1539,7 @@ export function exportUserData(id: number): Record<string, unknown> | null {
     dictationPoints: rows("SELECT source, idx, pts, at FROM dict_points WHERE user_id = ? ORDER BY at"),
     dictationHints: rows("SELECT source, idx, n, pts, at FROM dict_hints WHERE user_id = ? ORDER BY at"),
     shadowHistory: rows("SELECT source, idx, duration_ms, at FROM shadow_events WHERE user_id = ? ORDER BY at"),
+    studyHistory: rows("SELECT source, idx, kind, correct, at FROM study_events WHERE user_id = ? ORDER BY at"),
     lessonUnlocks: rows("SELECT lesson_id, kind, cost, at FROM lesson_unlocks WHERE user_id = ?"),
     feedback: rows("SELECT kind, message, created_at FROM feedback WHERE user_id = ? ORDER BY id"),
   };
@@ -2729,6 +2742,52 @@ export function recordShadowSentence(
     .get(userId, SHADOW_MIN_DURATION_MS, tzOffset, today) as { n: number };
   const { streak: dayStreak, studiedToday } = streakInfo(userId, tzOffset, now);
   return { dayStreak, studiedToday, todaySpoken };
+}
+
+const HEARD_AGAIN_MS = 6 * 3_600_000; // nghe lại câu đó trong chừng này → khỏi ghi thêm dòng
+
+/**
+ * Ghi giờ học khi lưu tiến độ (gọi trước saveProgress). `heard`: câu vừa nghe — cả câu cũ nghe lại, để ôn bài cũ vẫn tính cho hôm nay.
+ * `dictDone`: kết quả chính tả client gửi (luôn gửi cả bài) → chỉ ghi câu mới hoặc có kết quả khác bản đã lưu `prevDone`.
+ */
+export function recordStudyEvents(
+  userId: number,
+  source: string,
+  heard: number[],
+  dictDone: Record<string, DictResult>,
+  prevDone: Record<string, DictResult> = {},
+  now = Date.now(),
+) {
+  const db = conn();
+  const add = db.prepare("INSERT INTO study_events (user_id, source, idx, kind, correct, at) VALUES (?, ?, ?, ?, ?, ?)");
+  const recent = db.prepare("SELECT 1 FROM study_events WHERE user_id = ? AND at > ? AND source = ? AND idx = ? AND kind = 'heard' LIMIT 1");
+  for (const i of new Set(heard)) if (!recent.get(userId, now - HEARD_AGAIN_MS, source, i)) add.run(userId, source, i, "heard", 0, now);
+  for (const [k, r] of Object.entries(dictDone)) {
+    const old = prevDone[k];
+    if (r.correct > 0 && (old?.correct !== r.correct || old.total !== r.total)) add.run(userId, source, Number(k), "dict", r.correct, now);
+  }
+}
+
+export type TodayStudy = { shadow: number; dictSentences: number; dictWords: number };
+
+/** Hôm nay (theo giờ máy người học): số câu Shadowing khác nhau đã nghe hoặc đã ghi âm · số câu và số từ chính tả chép đúng */
+export function todayStudy(userId: number, tzOffset: number, now = Date.now()): TodayStudy {
+  const dayStart = Date.parse(dayKey(now, tzOffset)) + tzOffset * 60_000;
+  const db = conn();
+  const { shadow } = db
+    .prepare(
+      `SELECT COUNT(*) AS shadow FROM (
+         SELECT source, idx FROM shadow_events WHERE user_id = ? AND at >= ? AND duration_ms >= ?
+         UNION SELECT source, idx FROM study_events WHERE user_id = ? AND at >= ? AND kind = 'heard')`,
+    )
+    .get(userId, dayStart, SHADOW_MIN_DURATION_MS, userId, dayStart) as { shadow: number };
+  const dict = db
+    .prepare(
+      `SELECT COUNT(*) AS n, COALESCE(SUM(c), 0) AS words FROM (
+         SELECT MAX(correct) AS c FROM study_events WHERE user_id = ? AND at >= ? AND kind = 'dict' GROUP BY source, idx)`,
+    )
+    .get(userId, dayStart) as { n: number; words: number };
+  return { shadow, dictSentences: dict.n, dictWords: dict.words };
 }
 
 /** Chuỗi hiện tại (tính tới hôm nay, hoặc hôm qua nếu hôm nay chưa học) + hôm nay đã học chưa */
