@@ -8,7 +8,7 @@ import type { Sec } from "@/components/PageHeader";
 import { NoelHeroBeams } from "@/components/NoelAtmosphere";
 import { pageMeta } from "@/lib/page-meta";
 import { faqLd, JsonLd } from "@/lib/laixe/seo";
-import { APP_STORE_URL, CHROME_EXTENSION_URL } from "@/lib/site";
+import { APP_STORE_URL, CHROME_EXTENSION_URL, SHOW_CAM_NANG } from "@/lib/site";
 import { buttonVariants } from "@/components/ui/Button";
 import { getCurrentUser } from "@/lib/auth";
 import { teaserQuestions } from "@/lib/lid";
@@ -97,11 +97,13 @@ function GuideArt() {
   );
 }
 
-const SECTIONS: { href: string; art: ReactNode; sec: Sec; title: string; sub: string }[] = [
+type Section = { href: string; art: ReactNode; sec: Sec; title: string; sub: string };
+const GUIDE_SECTION: Section = { href: "/cam-nang", art: <GuideArt />, sec: "guide", title: "Cẩm nang tại Đức", sub: "Thủ tục, cư trú, việc làm, nhà ở." };
+const SECTIONS: Section[] = [
   { href: "/tieng-duc", art: <GermanArt />, sec: "de", title: "Học tiếng Đức", sub: "Video, ngữ pháp A1–B2 và từ vựng." },
   { href: "/lai-xe", art: <DrivingArt />, sec: "laixe", title: "Thi bằng lái xe", sub: "Hơn 1.700 câu, 13 hạng bằng." },
   { href: "/leben-in-deutschland", art: <LidArt />, sec: "lid", title: "Leben in Deutschland", sub: "300 câu chung và 10 câu của bang." },
-  { href: "/cam-nang", art: <GuideArt />, sec: "guide", title: "Cẩm nang tại Đức", sub: "Thủ tục, cư trú, việc làm, nhà ở." },
+  ...(SHOW_CAM_NANG ? [GUIDE_SECTION] : []),
 ];
 
 const INSTALL_STEPS: { title: string; text: string }[] = [
@@ -196,7 +198,7 @@ function HomeRest({ showFaq }: { showFaq: boolean }) {
         <h2 id="sec-learn" className="home-title">
           Chọn nội dung học
         </h2>
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className={`grid gap-4 ${SHOW_CAM_NANG ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}>
           {SECTIONS.map((s, i) => (
             <li key={s.href} className="rise-in flex" style={{ "--i": i } as CSSProperties}>
               <Link href={s.href} data-sec={s.sec} className="group card card-link flex w-full flex-col p-2.5">

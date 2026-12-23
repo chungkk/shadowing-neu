@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
+import { SHOW_CAM_NANG } from "@/lib/site";
 import type { Metadata } from "next";
 import { withFileOgImage } from "@/lib/company/productSeo";
 import { ChevronDown } from "lucide-react";
@@ -63,11 +64,17 @@ const GUIDE: { q: string; a: ReactNode }[] = [
     q: "Có bằng lái Việt Nam thì có phải thi lại không?",
     a: (
       <>
-        Có, cả lý thuyết lẫn thực hành, nhưng được miễn số buổi học bắt buộc ở Fahrschule. Kỳ thi chính thức không có tiếng Việt. Xem{" "}
-        <Link href="/cam-nang/fuehrerschein-umschreiben" className="font-semibold text-accent-text underline-offset-4 hover:underline">
-          cách đổi bằng lái Việt Nam sang Đức
-        </Link>
-        .
+        Có, cả lý thuyết lẫn thực hành, nhưng được miễn số buổi học bắt buộc ở Fahrschule. Kỳ thi chính thức không có tiếng Việt.
+        {SHOW_CAM_NANG && (
+          <>
+            {" "}
+            Xem{" "}
+            <Link href="/cam-nang/fuehrerschein-umschreiben" className="font-semibold text-accent-text underline-offset-4 hover:underline">
+              cách đổi bằng lái Việt Nam sang Đức
+            </Link>
+            .
+          </>
+        )}
       </>
     ),
   },

@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
+import { SHOW_CAM_NANG } from "@/lib/site";
 import type { Metadata } from "next";
 import { withFileOgImage } from "@/lib/company/productSeo";
 import { ChevronDown } from "lucide-react";
@@ -56,19 +57,24 @@ const FAQ = [
   },
 ];
 
+/** Link sang Cẩm nang; khi Cẩm nang đang ẩn thì chỉ còn chữ */
+function GuideLink({ href, children }: { href: string; children: ReactNode }) {
+  if (!SHOW_CAM_NANG) return <>{children}</>;
+  return (
+    <Link href={href} className="font-semibold text-accent-text underline-offset-4 hover:underline">
+      {children}
+    </Link>
+  );
+}
+
 /** Phần giải thích có liên kết (không đưa vào FAQ JSON-LD vì là JSX) */
 const GUIDE: { q: string; a: ReactNode }[] = [
   {
     q: "Kết quả thi dùng để làm gì?",
     a: (
       <>
-        Nộp trong hồ sơ <Link href="/cam-nang/einbuergerung" className="font-semibold text-accent-text underline-offset-4 hover:underline">
-          nhập quốc tịch Đức
-        </Link>{" "}
-        và <Link href="/cam-nang/niederlassungserlaubnis" className="font-semibold text-accent-text underline-offset-4 hover:underline">
-          thẻ định cư vĩnh viễn
-        </Link>
-        .
+        Nộp trong hồ sơ <GuideLink href="/cam-nang/einbuergerung">nhập quốc tịch Đức</GuideLink> và{" "}
+        <GuideLink href="/cam-nang/niederlassungserlaubnis">thẻ định cư vĩnh viễn</GuideLink>.
       </>
     ),
   },

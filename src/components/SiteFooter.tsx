@@ -3,13 +3,13 @@ import Link from "next/link";
 import { connection } from "next/server";
 import ConsentSettings from "@/components/company/ConsentSettings";
 import { SITE } from "@/lib/company/site";
-import { APP_STORE_URL, CHROME_EXTENSION_URL } from "@/lib/site";
+import { APP_STORE_URL, CHROME_EXTENSION_URL, SHOW_CAM_NANG } from "@/lib/site";
 import { SEASONAL_THEME } from "@/lib/theme";
 import { ChristmasTreeIcon } from "./FestiveIcons";
 
 /** Lối vào chính đã có ở header; chân trang chỉ giữ thông tin & pháp lý (bắt buộc ở Đức) */
 const LINKS = [
-  { href: "/cam-nang", label: "Cẩm nang Đức" },
+  ...(SHOW_CAM_NANG ? [{ href: "/cam-nang", label: "Cẩm nang Đức" }] : []),
   { href: "/about", label: "Giới thiệu" },
   { href: "/support", label: "Hỗ trợ" },
   { href: "/terms", label: "Điều khoản" },

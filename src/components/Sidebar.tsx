@@ -28,6 +28,7 @@ import {
   ChristmasVocabIcon as BookMarked,
 } from "./FestiveIcons";
 import type { ComponentType, ReactNode } from "react";
+import { SHOW_CAM_NANG } from "@/lib/site";
 import { logout } from "@/app/(app)/auth-actions";
 import Avatar, { type AvatarUser } from "./Avatar";
 
@@ -111,7 +112,7 @@ const REVIEW: Item = { href: "/vocab/notebook", label: "Ôn tập", icon: Layers
 const GUEST_BAR: Item[] = ITEMS.slice(0, 4);
 const USER_BAR: Item[] = ITEMS.slice(1, 4);
 /** Máy tính bảng (768–1023px) cũng dùng thanh dưới (header chưa đủ chỗ cho menu chữ) — đủ rộng nên thêm 2 mục header có */
-const TABLET_BAR: Item[] = [GUIDE_ITEM, ITEMS[4]];
+const TABLET_BAR: Item[] = [...(SHOW_CAM_NANG ? [GUIDE_ITEM] : []), ITEMS[4]];
 const USER_ITEMS: Item[] = [
   { href: "/settings", label: "Hồ sơ & cài đặt", icon: Settings },
 ];
@@ -181,7 +182,7 @@ export function SidebarSkeleton() {
   return <SidebarFrame />;
 }
 
-const HEADER_ITEMS = [ITEMS[1], ITEMS[2], ITEMS[3], GUIDE_ITEM, ITEMS[4]];
+const HEADER_ITEMS = [ITEMS[1], ITEMS[2], ITEMS[3], ...(SHOW_CAM_NANG ? [GUIDE_ITEM] : []), ITEMS[4]];
 
 export function HeaderNav({ due = 0 }: { due?: number }) {
   const current = useCurrent([...ITEMS, GUIDE_ITEM, REVIEW, ...USER_ITEMS]);
@@ -559,8 +560,12 @@ export function UserDropdown({ user, due = 0 }: { user: NavUser; due?: number })
             {USER_ITEMS.map(item)}
             <div className="menu-sep" />
             {LEARN_QUICK.map(item)}
-            <div className="menu-sep" />
-            {GUIDE_QUICK.map(item)}
+            {SHOW_CAM_NANG && (
+              <>
+                <div className="menu-sep" />
+                {GUIDE_QUICK.map(item)}
+              </>
+            )}
             {admin && (
               <>
                 <div className="menu-sep" />

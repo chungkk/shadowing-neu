@@ -1,5 +1,6 @@
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
+import { SHOW_CAM_NANG } from "@/lib/site";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
@@ -74,10 +75,17 @@ const METHOD: { q: string; a: ReactNode }[] = [
         , bộ từ <Link href="/vocab/decks/aspekte-neu-b2" className="font-semibold text-accent-text underline-offset-4 hover:underline">
           Aspekte neu B2
         </Link>
-        . Cần khoá học được nhà nước hỗ trợ học phí thì xem <Link href="/cam-nang/deutschkurs-foerderung" className="font-semibold text-accent-text underline-offset-4 hover:underline">
-          Integrationskurs
-        </Link>
         .
+        {SHOW_CAM_NANG && (
+          <>
+            {" "}
+            Cần khoá học được nhà nước hỗ trợ học phí thì xem{" "}
+            <Link href="/cam-nang/deutschkurs-foerderung" className="font-semibold text-accent-text underline-offset-4 hover:underline">
+              Integrationskurs
+            </Link>
+            .
+          </>
+        )}
       </>
     ),
   },
