@@ -11,6 +11,8 @@ const safeKeyEqual = (a: string, b: string) =>
 
 // Allowed web origins for browser requests
 const ALLOWED_ORIGINS = new Set([
+  'https://ckk.pro',
+  'https://www.ckk.pro',
   'https://hallovn.de',
   'https://www.hallovn.de',
   'https://ckk.biz',

@@ -3,7 +3,7 @@ import type { LegalSection, Localized } from './types';
 import type { Locale } from '@/components/company/LocaleContext';
 
 /**
- * Datenschutzerklärung von HalloVN – die einzige vollständige Fassung für Website hallovn.de UND App HalloVN.
+ * Datenschutzerklärung von HalloVN – die einzige vollständige Fassung für Website ckk.pro UND App HalloVN.
  * Angezeigt unter /privacy (WebsitePrivacy) und /shadowing/privacy (ProductPrivacy, gleicher Inhalt);
  * /deutsch-shadowing/privacy leitet auf /privacy weiter.
  *
@@ -25,7 +25,7 @@ const body: Record<Locale, LegalSection[]> = {
             id: 'overview',
             title: 'Geltungsbereich und Überblick',
             blocks: [
-                'Diese Erklärung gilt für die Website **hallovn.de** mit allen Bereichen (Deutsch lernen mit Videos, Wortschatz, Führerschein-Theorie, Leben in Deutschland, Sprechräume), für die App **HalloVN** (iOS und Android) sowie für die Browser-Erweiterung **HalloVN — Thuyết minh tiếng Việt cho Video** (Chrome Web Store). Alle Angebote nutzen dasselbe Konto und denselben Server.',
+                'Diese Erklärung gilt für die Website **ckk.pro** mit allen Bereichen (Deutsch lernen mit Videos, Wortschatz, Führerschein-Theorie, Leben in Deutschland, Sprechräume), für die App **HalloVN** (iOS und Android) sowie für die Browser-Erweiterung **HalloVN — Thuyết minh tiếng Việt cho Video** (Chrome Web Store). Alle Angebote nutzen dasselbe Konto und denselben Server.',
                 {
                     list: [
                         'Die meisten Inhalte können Sie ohne Konto nutzen. Ein kostenloses Konto speichert Ihren Lernstand, damit Sie auf allen Geräten weiterlernen können.',
@@ -148,7 +148,7 @@ const body: Record<Locale, LegalSection[]> = {
             id: 'ads',
             title: 'Werbung mit Google AdSense und Google AdMob',
             blocks: [
-                'Die Website hallovn.de blendet Werbung über Google AdSense ein. Anbieter ist Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland („Google“). Die iOS-App HalloVN zeigt unten auf den Haupt-Tabs ein Werbebanner über Google AdMob desselben Anbieters; Lektionen, Prüfungen und Sprechübungen sind werbefrei.',
+                'Die Website ckk.pro blendet Werbung über Google AdSense ein. Anbieter ist Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland („Google“). Die iOS-App HalloVN zeigt unten auf den Haupt-Tabs ein Werbebanner über Google AdMob desselben Anbieters; Lektionen, Prüfungen und Sprechübungen sind werbefrei.',
                 'Dabei verarbeitet Google unter anderem Ihre IP-Adresse, Angaben zu Browser und Gerät, die aufgerufene Seite und Ihre Interaktion mit Anzeigen. Mit Ihrer Einwilligung nutzt Google Cookies und ähnliche Technologien, um Anzeigen auszuliefern, zu messen und auf Ihre Interessen zuzuschneiden.',
                 'Beim ersten Besuch fragt Sie die Einwilligungsplattform von Google (nach dem Standard IAB TCF), ob und wofür Sie einwilligen. Rechtsgrundlage ist Ihre Einwilligung (Art. 6 Abs. 1 lit. a DSGVO, § 25 Abs. 1 TDDDG). Ohne Einwilligung können eingeschränkte, nicht personalisierte Anzeigen erscheinen, für die keine Cookies gespeichert werden.',
                 'Sie können Ihre Auswahl jederzeit über **Datenschutz-Einstellungen** im Fußbereich dieser Seiten ändern oder widerrufen. Personalisierte Werbung von Google können Sie außerdem unter [adssettings.google.com](https://adssettings.google.com) abschalten.',
@@ -208,7 +208,7 @@ const body: Record<Locale, LegalSection[]> = {
             id: 'overview',
             title: 'Scope and overview',
             blocks: [
-                'This policy applies to the website **hallovn.de** with all its sections (learning German with videos, vocabulary, driving theory, Leben in Deutschland, speaking rooms), to the **HalloVN** app (iOS and Android), and to the browser extension **HalloVN — Thuyết minh tiếng Việt cho Video** (Chrome Web Store). All of them share the same account and server.',
+                'This policy applies to the website **ckk.pro** with all its sections (learning German with videos, vocabulary, driving theory, Leben in Deutschland, speaking rooms), to the **HalloVN** app (iOS and Android), and to the browser extension **HalloVN — Thuyết minh tiếng Việt cho Video** (Chrome Web Store). All of them share the same account and server.',
                 {
                     list: [
                         'You can use most content without an account. A free account stores your learning progress so you can continue on any device.',
@@ -331,7 +331,7 @@ const body: Record<Locale, LegalSection[]> = {
             id: 'ads',
             title: 'Advertising with Google AdSense and Google AdMob',
             blocks: [
-                'The website hallovn.de shows ads through Google AdSense, provided by Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Ireland (“Google”). The HalloVN iOS app shows an ad banner at the bottom of its main tabs through Google AdMob from the same provider; lessons, exams and speaking practice are ad-free.',
+                'The website ckk.pro shows ads through Google AdSense, provided by Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Ireland (“Google”). The HalloVN iOS app shows an ad banner at the bottom of its main tabs through Google AdMob from the same provider; lessons, exams and speaking practice are ad-free.',
                 'Google processes, among other things, your IP address, information about your browser and device, the page you visit and your interaction with ads. With your consent, Google uses cookies and similar technologies to deliver and measure ads and tailor them to your interests.',
                 'On your first visit, Google’s consent platform (based on the IAB TCF standard) asks whether and for what you consent. The legal basis is your consent (Art. 6(1)(a) GDPR, Section 25(1) TDDDG). Without consent, limited, non-personalised ads may appear that do not store cookies.',
                 'You can change or withdraw your choice at any time via **Privacy settings** in the footer of these pages. You can also turn off personalised ads from Google at [adssettings.google.com](https://adssettings.google.com).',
@@ -391,7 +391,7 @@ const body: Record<Locale, LegalSection[]> = {
             id: 'overview',
             title: 'Phạm vi và tổng quan',
             blocks: [
-                'Chính sách này áp dụng cho trang web **hallovn.de** với mọi mục (học tiếng Đức qua video, từ vựng, lý thuyết lái xe, Leben in Deutschland, phòng luyện nói), cho ứng dụng **HalloVN** (iOS và Android) và cho tiện ích trình duyệt **HalloVN — Thuyết minh tiếng Việt cho Video** (Chrome Web Store). Tất cả dùng chung một tài khoản và một máy chủ.',
+                'Chính sách này áp dụng cho trang web **ckk.pro** với mọi mục (học tiếng Đức qua video, từ vựng, lý thuyết lái xe, Leben in Deutschland, phòng luyện nói), cho ứng dụng **HalloVN** (iOS và Android) và cho tiện ích trình duyệt **HalloVN — Thuyết minh tiếng Việt cho Video** (Chrome Web Store). Tất cả dùng chung một tài khoản và một máy chủ.',
                 {
                     list: [
                         'Phần lớn nội dung dùng được mà không cần tài khoản. Tài khoản miễn phí lưu tiến độ học để bạn học tiếp trên mọi thiết bị.',
@@ -514,7 +514,7 @@ const body: Record<Locale, LegalSection[]> = {
             id: 'ads',
             title: 'Quảng cáo qua Google AdSense và Google AdMob',
             blocks: [
-                'Trang web hallovn.de hiển thị quảng cáo qua Google AdSense, do Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Ireland (“Google”) cung cấp. Ứng dụng HalloVN trên iOS hiển thị một banner quảng cáo ở cuối các tab chính qua Google AdMob của cùng nhà cung cấp; màn học bài, làm bài thi và luyện nói không có quảng cáo.',
+                'Trang web ckk.pro hiển thị quảng cáo qua Google AdSense, do Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Ireland (“Google”) cung cấp. Ứng dụng HalloVN trên iOS hiển thị một banner quảng cáo ở cuối các tab chính qua Google AdMob của cùng nhà cung cấp; màn học bài, làm bài thi và luyện nói không có quảng cáo.',
                 'Google xử lý, trong số các dữ liệu khác, địa chỉ IP, thông tin về trình duyệt và thiết bị, trang bạn xem và tương tác của bạn với quảng cáo. Khi bạn đồng ý, Google dùng cookie và công nghệ tương tự để hiển thị, đo lường quảng cáo và điều chỉnh theo sở thích của bạn.',
                 'Ở lần truy cập đầu tiên, nền tảng xin đồng ý của Google (theo chuẩn IAB TCF) hỏi bạn có đồng ý không và đồng ý cho mục đích nào. Cơ sở pháp lý là sự đồng ý của bạn (Điều 6 khoản 1 điểm a GDPR, § 25 khoản 1 TDDDG). Nếu không đồng ý, có thể vẫn hiện quảng cáo giới hạn, không cá nhân hoá và không lưu cookie.',
                 'Bạn có thể đổi hoặc rút lại lựa chọn bất cứ lúc nào qua **Cài đặt quyền riêng tư** ở chân các trang này. Bạn cũng có thể tắt quảng cáo cá nhân hoá của Google tại [adssettings.google.com](https://adssettings.google.com).',

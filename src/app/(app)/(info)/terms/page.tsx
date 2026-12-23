@@ -7,7 +7,7 @@ import { COMPANY, SITE } from '@/lib/company/site';
 export const metadata: Metadata = pageMetadata({
     title: 'Điều khoản sử dụng',
     description:
-        'Điều khoản sử dụng nền tảng học miễn phí HalloVN (hallovn.de): tiếng Đức, ngữ pháp A1–B2, từ vựng, lý thuyết lái xe và Leben in Deutschland.',
+        'Điều khoản sử dụng nền tảng học miễn phí HalloVN (ckk.pro): tiếng Đức, ngữ pháp A1–B2, từ vựng, lý thuyết lái xe và Leben in Deutschland.',
     path: '/terms',
 });
 
@@ -329,9 +329,9 @@ export default function TermsPage() {
         <LegalShell
             title={{ de: 'Nutzungsbedingungen', en: 'Terms of use', vi: 'Điều khoản sử dụng' }}
             intro={{
-                de: 'Nutzungsbedingungen für die Website hallovn.de und ihre kostenlosen Lernangebote.',
-                en: 'Terms of use for the hallovn.de website and its free learning services.',
-                vi: 'Điều khoản sử dụng trang web hallovn.de và các nội dung học miễn phí trên đó.',
+                de: 'Nutzungsbedingungen für die Website ckk.pro und ihre kostenlosen Lernangebote.',
+                en: 'Terms of use for the ckk.pro website and its free learning services.',
+                vi: 'Điều khoản sử dụng trang web ckk.pro và các nội dung học miễn phí trên đó.',
             }}
             content={{ de, en, vi }}
         />

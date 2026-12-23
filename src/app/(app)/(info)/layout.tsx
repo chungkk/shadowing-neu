@@ -4,7 +4,7 @@ import InfoSubnav from "@/components/company/InfoSubnav";
 import { SITE } from "@/lib/company/site";
 import { OG_LOCALE } from "@/lib/company/seo";
 
-// Các trang thông tin chung của hallovn.de (giới thiệu, hỗ trợ, pháp lý) — tiếng Việt mặc định đồng bộ toàn site, đổi được sang DE/EN.
+// Các trang thông tin chung của ckk.pro (giới thiệu, hỗ trợ, pháp lý) — tiếng Việt mặc định đồng bộ toàn site, đổi được sang DE/EN.
 // Layout lồng trong khung app (src/app/(app)/layout.tsx): header, thanh bên, SiteFooter, giao diện sáng/tối và
 // JSON-LD Organization + WebSite đều lấy từ root layout, ở đây chỉ thêm bộ chọn ngôn ngữ và metadata.
 // Trang con tự khai báo openGraph đầy đủ (src/lib/company/seo.ts → pageMetadata) vì Next chỉ gộp metadata nông.

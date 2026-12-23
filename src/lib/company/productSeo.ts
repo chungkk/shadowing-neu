@@ -40,7 +40,7 @@ export function productAppNode(id: ServiceId) {
         name: service.name,
         description: page.seo.description,
         url: SITE.url,
-        // Nơi học thật (trang chủ hallovn.de)
+        // Nơi học thật (trang chủ ckk.pro)
         installUrl: new URL(service.href, SITE.url).href,
         applicationCategory: 'EducationalApplication',
         operatingSystem: 'Web',

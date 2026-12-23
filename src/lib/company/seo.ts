@@ -18,7 +18,7 @@ interface PageSeo {
     noindex?: boolean;
 }
 
-/** Ảnh chia sẻ chung tiếng Việt đồng bộ với toàn bộ website hallovn.de */
+/** Ảnh chia sẻ chung tiếng Việt đồng bộ với toàn bộ website ckk.pro */
 const DEFAULT_OG_IMAGES = [{ url: '/og/hoc-tieng-duc.png', width: 1200, height: 630, alt: 'HalloVN – Học tiếng Đức, thi lái xe & Leben in Deutschland cho người Việt' }];
 
 export function pageMetadata({ title, description: rawDescription, path, absolute, images = DEFAULT_OG_IMAGES, noindex }: PageSeo): Metadata {

@@ -73,7 +73,7 @@ export async function renderOgImage({ eyebrow, title, accent }: OgProps) {
                     <div style={{ marginTop: 14, fontSize: titleSize, fontWeight: 800, lineHeight: long ? 1.12 : 1.05, letterSpacing: long ? -1 : -2 }}>{title}</div>
                     <div style={{ marginTop: long ? 24 : 30, display: 'flex', alignItems: 'center', gap: 10, fontSize: 26, fontWeight: 700, color: '#3d3a42' }}>
                         <div style={{ width: 10, height: 10, borderRadius: 5, background: accent }} />
-                        hallovn.de
+                        ckk.pro
                     </div>
                 </div>
                 <Dots />

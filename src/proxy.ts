@@ -8,21 +8,22 @@ import { ALL_GRAMMAR_LESSONS } from "@/lib/grammar";
 import { isCamNangCategory, listCamNangSlugs } from "@/lib/cam-nang";
 import { isLetterTemplateSlug } from "@/lib/mau-thu";
 
-// Tên miền chính thức: hallovn.de. ckk.pro (tên cũ) chỉ còn trỏ về app này để link cũ và app di động bản cũ không gãy.
-// ckk.biz KHÔNG còn thuộc HalloVN: là dự án riêng (API) của 2 app Führerschein / Leben in Deutschland.
-// - www.hallovn.de → hallovn.de, cùng đường dẫn
-// - Trang cũ của 2 app trên hallovn.de (/fuehrerschein, /lid, …/privacy, …/support, /delete-account) → ckk.biz, cùng đường dẫn
-// - ckk.pro → hallovn.de, cùng đường dẫn. Riêng /api/* KHÔNG chuyển (mọi tên miền cũ): app di động đã phát hành
-//   gọi thẳng ckk.pro/api/v1 hoặc ckk.biz/api/v1 kèm Bearer token — chuyển hướng sang tên miền khác thì iOS bỏ header Authorization.
-//   Link pháp lý cũ của app (ckk.pro/privacy, /terms, …/de) → trang chính sách của HalloVN trên hallovn.de.
+// Tên miền chính thức: ckk.pro (từ 12/2026). hallovn.de vẫn phải giữ: app iOS và tiện ích Chrome đã phát hành gọi thẳng hallovn.de/api.
+// ckk.biz KHÔNG thuộc trang này: là dự án riêng (API) của 2 app Führerschein / Leben in Deutschland.
+// - hallovn.de, www.* → ckk.pro, cùng đường dẫn. Riêng /api/* KHÔNG chuyển: request kèm Bearer token mà chuyển hướng
+//   sang tên miền khác thì iOS bỏ header Authorization.
+// - Trang cũ của 2 app riêng (/fuehrerschein, /lid, …/privacy, …/support, /delete-account) → ckk.biz, cùng đường dẫn
+// - Link pháp lý cũ của app (/privacy/de, /terms/de) → /privacy|terms?lang=de
 // - /api/fuehrerschein/*: CORS, chặn bot, App Key, giới hạn tần suất (như ckk-biz trước đây)
 // - /lai-xe, /leben-in-deutschland: chống crawl bộ câu hỏi (lib/crawl-guard.ts)
 // - /leben-in-deutschland, /lai-xe: đường dẫn lạ → 404 thật, trang cá nhân chưa đăng nhập → 307 sang /login. Làm ở đây vì trang
 //   render trong <Suspense> đã gửi 200 trước khi notFound() / redirect() chạy (chỉ còn noindex + chuyển trang phía trình duyệt).
 // - /tieng-duc/<bài | kenh/… | trinh-do/…> lạ → 404 thật (cùng lý do)
 
-const MAIN_HOST = "hallovn.de";
-const OLD_HOSTS = new Set(["www.hallovn.de", "ckk.pro", "www.ckk.pro"]);
+const MAIN_HOST = "ckk.pro";
+const OLD_HOSTS = new Set(["www.ckk.pro", "hallovn.de", "www.hallovn.de"]);
+/** 307 (tạm) để trình duyệt không nhớ vĩnh viễn trong lúc mới đổi tên miền; chạy ổn thì đổi thành 308 */
+const HOST_REDIRECT = 307;
 const CKK_BIZ = "ckk.biz";
 const CKK_BIZ_HOSTS = new Set([CKK_BIZ, "www.ckk.biz"]);
 /** Trang pháp lý cũ của app HalloVN (/deutsch-shadowing/privacy|terms[/de]) → trang chung /privacy, /terms đúng ngôn ngữ.
@@ -30,7 +31,7 @@ const CKK_BIZ_HOSTS = new Set([CKK_BIZ, "www.ckk.biz"]);
 const OLD_APP_LEGAL = /^\/deutsch-shadowing\/(privacy|terms)(\/de)?\/?$/;
 /** Trang của 2 app riêng (đã chuyển sang ckk.biz) */
 const MOVED_TO_CKK_BIZ = /^\/(?:(?:fuehrerschein|lid)(?:\/(?:privacy|support))?|delete-account)\/?$/;
-const OLD_LEGAL = /^\/(privacy|terms)(\/de)?\/?$/;
+const OLD_LEGAL_DE = /^\/(privacy|terms)\/de\/?$/;
 
 const LID_KNOWN = new Set<string>([...LID_SET_IDS, ...LID_PAGES]);
 const GRAMMAR_SLUGS = new Set(ALL_GRAMMAR_LESSONS.map((l) => l.slug));
@@ -109,13 +110,11 @@ export async function proxy(request: NextRequest) {
   const host = (request.headers.get("host") ?? "").split(":")[0].toLowerCase();
 
   if (OLD_HOSTS.has(host) && !pathname.startsWith("/api/")) {
-    // Trang chủ cũ của ckk.pro là bài học tiếng Đức (trang chủ hiện là trang giới thiệu)
-    if (host.endsWith("ckk.pro") && pathname === "/") return NextResponse.redirect(`https://${MAIN_HOST}/tieng-duc${search}`, 308);
-    // Link pháp lý cũ ckk.pro/privacy|terms[/de] → 1 bước thẳng tới /privacy|terms?lang=vi|de (không qua /deutsch-shadowing)
-    const oldLegal = host.endsWith("ckk.pro") ? OLD_LEGAL.exec(pathname) : null;
-    if (oldLegal) return NextResponse.redirect(`https://${MAIN_HOST}/${oldLegal[1]}?lang=${oldLegal[2] ? "de" : "vi"}`, 308);
-    return NextResponse.redirect(`https://${MAIN_HOST}${pathname}${search}`, 308);
+    return NextResponse.redirect(`https://${MAIN_HOST}${pathname}${search}`, HOST_REDIRECT);
   }
+
+  const legalDe = OLD_LEGAL_DE.exec(pathname);
+  if (legalDe) return NextResponse.redirect(new URL(`/${legalDe[1]}?lang=de`, request.url), 308);
 
   const legal = OLD_APP_LEGAL.exec(pathname);
   if (legal) return NextResponse.redirect(new URL(`/${legal[1]}?lang=${legal[2] ? "de" : "vi"}`, request.url), 308);

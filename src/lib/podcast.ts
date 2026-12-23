@@ -24,7 +24,7 @@ export { podcastChannelId, podcastVideoId, type PodcastEpisode, type PodcastFeed
  * Mọi request ra ngoài đi qua safeFetch: chỉ http(s), chỉ IP public (chống SSRF), giới hạn kích thước & thời gian.
  */
 
-const UA = "Mozilla/5.0 (compatible; HalloVN-Podcast/1.0; +https://hallovn.de)";
+const UA = "Mozilla/5.0 (compatible; HalloVN-Podcast/1.0; +https://ckk.pro)";
 const FEED_MAX_BYTES = 15 * 1024 * 1024;
 const TRANSCRIPT_MAX_BYTES = 5 * 1024 * 1024;
 const MAX_REDIRECTS = 5;

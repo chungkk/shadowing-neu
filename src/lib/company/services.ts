@@ -1,4 +1,4 @@
-// Sản phẩm của HalloVN: hiện chỉ có một — nền tảng học HalloVN ngay trên hallovn.de.
+// Sản phẩm của HalloVN: hiện chỉ có một — nền tảng học HalloVN ngay trên ckk.pro.
 // Trang giới thiệu (/about), footer, JSON-LD, sitemap đều đọc từ đây; nội dung trang riêng (/shadowing) nằm ở productPages.ts.
 // Số liệu (số từ, số câu hỏi) lấy từ dữ liệu thật: src/content/decks/*.json, src/content/fuehrerschein, src/content/lid.
 import type { Locale } from '@/components/company/LocaleContext';
@@ -30,7 +30,7 @@ export const SERVICES: Service[] = [
         id: 'shadowing',
         name: 'HalloVN',
         legalSlug: 'shadowing',
-        href: '/', // app học ngay trên hallovn.de
+        href: '/', // app học ngay trên ckk.pro
         copy: {
             de: {
                 short: 'Deutsch, Führerschein und Leben in Deutschland – auf Vietnamesisch',

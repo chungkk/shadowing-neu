@@ -291,7 +291,7 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
         <label className="field text-sm sm:col-span-2">
           Đường dẫn (SEO)
           <div className="input-group gap-0">
-            <span className="shrink-0 font-semibold text-muted">hallovn.de/tieng-duc/</span>
+            <span className="shrink-0 font-semibold text-muted">ckk.pro/tieng-duc/</span>
             <input
               name="slug"
               className="placeholder:text-muted/60"

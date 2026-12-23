@@ -1,9 +1,9 @@
-# HalloVN (hallovn.de)
+# HalloVN (ckk.pro)
 
-Tên miền chính thức là **hallovn.de**. ckk.pro (tên cũ) chỉ còn chuyển hướng về hallovn.de và phục vụ `/api/*` cho app di động
-bản cũ. ckk.biz là dự án riêng của 2 app Führerschein / Leben in Deutschland — xem `src/proxy.ts`.
+Tên miền chính thức là **ckk.pro** (từ 12/2026). hallovn.de chuyển hướng về ckk.pro nhưng **vẫn phải gia hạn**: app iOS, tiện ích
+Chrome và email support@ đang dùng nó. ckk.biz là dự án riêng của 2 app Führerschein / Leben in Deutschland — xem `src/proxy.ts`.
 
-Một app Next.js cho cả hallovn.de: đăng ký / đăng nhập một lần rồi học theo tab **Tiếng Đức · Lái xe · Leben in DE**,
+Một app Next.js cho cả ckk.pro: đăng ký / đăng nhập một lần rồi học theo tab **Tiếng Đức · Lái xe · Leben in DE**,
 cộng các trang doanh nghiệp / pháp lý của HalloVN (trước ở repo `ckk-biz`, nay đã gộp hẳn vào đây).
 
 ## Cấu trúc
@@ -39,8 +39,8 @@ hallovn.de/                    # repo (GitHub: chungkk/shadowing-neu), máy Mac:
 
 - Route group `(app)` / `(info)` không ảnh hưởng URL. Các URL app iOS/Android đang dùng → **không đổi đường dẫn**.
 - 404 chung: `app/global-not-found.tsx`. Link bài học cũ `/<slug>` → 308 về `/tieng-duc/<slug>` (`app/(app)/[slug]/route.ts`).
-- `src/proxy.ts` — `www.hallovn.de/*`, `ckk.pro/*` → 308 về `hallovn.de` (trừ `/api/*`: app di động đã phát hành gọi thẳng
-  `ckk.pro/api/v1` kèm Bearer token, chuyển hướng là mất token). Trang cũ của 2 app riêng → `ckk.biz`.
+- `src/proxy.ts` — `hallovn.de/*`, `www.*` → 307 về `ckk.pro` (trừ `/api/*`: app di động đã phát hành gọi thẳng
+  `hallovn.de/api/v1` kèm Bearer token, chuyển hướng là mất token). Trang cũ của 2 app riêng → `ckk.biz`.
 
 ## Dữ liệu Lái xe / LiD
 

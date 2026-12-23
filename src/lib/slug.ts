@@ -1,4 +1,4 @@
-/** Đường dẫn bài học hallovn.de/tieng-duc/<slug> — dùng được cả server lẫn trình duyệt (xem trước trong form admin) */
+/** Đường dẫn bài học ckk.pro/tieng-duc/<slug> — dùng được cả server lẫn trình duyệt (xem trước trong form admin) */
 
 /** Tên thư mục / file ở gốc app — slug bài không được trùng (route tĩnh luôn thắng route [slug]) */
 const RESERVED = new Set([
@@ -32,5 +32,5 @@ export const channelPath = (name: string) => `/tieng-duc/kenh/${channelSlug(name
 
 export const isReservedSlug = (slug: string) => RESERVED.has(slug) || /^\d+$/.test(slug);
 
-/** Đường dẫn trang bài học: hallovn.de/tieng-duc/<slug> (link cũ hallovn.de/<slug> và /lesson/<id> chuyển hướng 308 về đây) */
+/** Đường dẫn trang bài học: ckk.pro/tieng-duc/<slug> (link cũ ckk.pro/<slug> và /lesson/<id> chuyển hướng 308 về đây) */
 export const lessonPath = (slug: string) => `/tieng-duc/${slug}`;

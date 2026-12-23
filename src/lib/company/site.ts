@@ -1,10 +1,10 @@
-// Cấu hình thương hiệu & liên kết dùng chung cho toàn bộ website hallovn.de
+// Cấu hình thương hiệu & liên kết dùng chung cho toàn bộ website ckk.pro
 
 export const SITE = {
   name: 'HalloVN',
   fullName: 'HalloVN',
-  domain: 'hallovn.de',
-  url: 'https://hallovn.de',
+  domain: 'ckk.pro',
+  url: 'https://ckk.pro',
   supportEmail: 'support@hallovn.de',
   contactEmail: 'support@hallovn.de',
   description:

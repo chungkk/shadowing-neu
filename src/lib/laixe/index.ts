@@ -191,9 +191,9 @@ const optionOrder = (q: Raw, shuffled: boolean) => {
   return shuffled && q.options.length > 1 && q.options.every((o) => o.text.trim()) ? shuffle(idx) : idx;
 };
 
-// Media câu hỏi do chính hallovn.de phục vụ, không lấy từ ckk.biz (dự án riêng của 2 app):
+// Media câu hỏi do chính trang này phục vụ, không lấy từ ckk.biz (dự án riêng của 2 app):
 // - ảnh: public/ckk/images
-// - video (~400 MB): nginx ckk-downloads trên VPS, Traefik router hallovn-media = hallovn.de/download/media/ (docs/downloads.md)
+// - video (~400 MB): nginx ckk-downloads trên VPS, Traefik router hallovn-media = ckk.pro + hallovn.de /download/media/ (docs/downloads.md)
 const CKK_IMAGES = "https://ckk.biz/ckk/images/";
 const CKK_MEDIA = "https://ckk.biz/download/media/";
 const VIDEO_BASE = "/download/media/";

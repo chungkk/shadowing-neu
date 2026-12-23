@@ -16,6 +16,7 @@ const STATIC_ALLOWED_ORIGINS = new Set([
   "https://hallovn.de",
   "https://www.hallovn.de",
   "https://ckk.pro",
+  "https://www.ckk.pro",
   "https://www.youtube.com",
   "https://m.youtube.com",
 ]);

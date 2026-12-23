@@ -9,9 +9,9 @@ export const shadowing: LegalProduct = {
     hasPurchases: false,
     showDeletion: false,
     summary: {
-        de: 'Deutsch hören, sprechen und schreiben, Grammatik, Führerschein & Leben in Deutschland. Website hallovn.de und iOS-App im App Store.',
-        en: 'Listen to, speak and write German, grammar, driving theory & Leben in Deutschland. Website hallovn.de and iOS app on the App Store.',
-        vi: 'Luyện nghe, nói, viết tiếng Đức, ngữ pháp, lái xe & Leben in Deutschland. Trang web hallovn.de và ứng dụng iOS trên App Store.',
+        de: 'Deutsch hören, sprechen und schreiben, Grammatik, Führerschein & Leben in Deutschland. Website ckk.pro und iOS-App im App Store.',
+        en: 'Listen to, speak and write German, grammar, driving theory & Leben in Deutschland. Website ckk.pro and iOS app on the App Store.',
+        vi: 'Luyện nghe, nói, viết tiếng Đức, ngữ pháp, lái xe & Leben in Deutschland. Trang web ckk.pro và ứng dụng iOS trên App Store.',
     },
     faq: {
         de: [

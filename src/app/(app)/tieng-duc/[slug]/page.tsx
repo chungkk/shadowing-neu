@@ -302,7 +302,7 @@ function LessonStudyGuide({ lesson }: { lesson: Lesson }) {
   );
 }
 
-/** Trang bài học: hallovn.de/tieng-duc/<slug> (link cũ hallovn.de/<slug> và /lesson/<id> chuyển hướng 308 về đây) */
+/** Trang bài học: ckk.pro/tieng-duc/<slug> (link cũ ckk.pro/<slug> và /lesson/<id> chuyển hướng 308 về đây) */
 async function LessonView({ params, searchParams }: PageProps<"/tieng-duc/[slug]">) {
   const { slug } = await params;
   const cau = Number((await searchParams).cau); // ?cau=12: mở từ kết quả tra từ → vào thẳng câu 12

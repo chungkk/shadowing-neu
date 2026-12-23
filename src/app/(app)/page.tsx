@@ -120,7 +120,7 @@ const HOME_FAQ = [
   },
   {
     q: "App HalloVN có trên Android không?",
-    a: "Hiện app có trên iPhone/iPad qua App Store. Trên Android bạn vẫn dùng đầy đủ tính năng trên trình duyệt tại hallovn.de, cùng một tài khoản.",
+    a: "Hiện app có trên iPhone/iPad qua App Store. Trên Android bạn vẫn dùng đầy đủ tính năng trên trình duyệt tại ckk.pro, cùng một tài khoản.",
   },
   {
     q: "Tiện ích Chrome HalloVN làm được gì?",

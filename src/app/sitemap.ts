@@ -10,7 +10,7 @@ import { LID_UPDATED } from "@/lib/lid";
 import { SITE_URL } from "@/lib/site";
 import { channelPath, lessonPath } from "@/lib/slug";
 
-// Trang thông tin / pháp lý chính thức của hallovn.de (các trang trùng lặp /shadowing, /shadowing/support, /refund đã noindex)
+// Trang thông tin / pháp lý chính thức của ckk.pro (các trang trùng lặp /shadowing, /shadowing/support, /refund đã noindex)
 const LEGAL_LASTMOD = new Date("2026-11-01");
 const legal = (path: string, priority = 0.3) => ({ url: SITE_URL + path, lastModified: LEGAL_LASTMOD, changeFrequency: "yearly" as const, priority });
 const bizPages = (): MetadataRoute.Sitemap => [
