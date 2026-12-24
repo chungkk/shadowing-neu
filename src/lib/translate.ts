@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import {
   demoteCoolingDown,
   geminiFallbackProviders,
+  lessonBackgroundProviders,
   hasAnyTranslateProvider,
   isDailyQuota,
   markProviderFailure,
@@ -14,7 +15,8 @@ import {
   openaiAttachmentProviders,
   type LlmProvider,
 } from "./ai-providers";
-import { getTranslations, saveTranslations } from "./db";
+import { getTranslationProviders, getTranslations, saveTranslations } from "./db";
+import { REVIEW_PROMPT, isReview, safeFix } from "./translation-review";
 
 /**
  * Dịch câu tiếng Đức → tiếng Việt, miễn phí mà tự nhiên nhất có thể:
@@ -324,12 +326,13 @@ async function callProvider(
 async function translateBatch(
   sentences: string[],
   lessonText: boolean,
+  background = false,
 ): Promise<{ out: string; provider: string; draft: boolean }[]> {
   const result = sentences.map(() => ({ out: "", provider: "", draft: false }));
   let todo = sentences.map((_, i) => i);
   let formatError = false;
   const stuck = new Set<string>(); // model đang treo → bỏ qua các key còn lại của nó
-  const list = nextTranslateProviders(lessonText);
+  const list = background ? lessonBackgroundProviders() : nextTranslateProviders(lessonText);
   if (!list.length) throw new Error("Server chưa cấu hình AI để dịch.");
 
   for (let idx = 0; idx < list.length; idx++) {
@@ -360,6 +363,7 @@ async function translateBatch(
       const res = await translateBatch(
         part.map((i) => sentences[i]),
         lessonText,
+        background,
       ).catch(() => null);
       part.forEach((i, k) => {
         if (res?.[k].out) result[i] = res[k];
@@ -1144,6 +1148,54 @@ export async function translateSentences(sentences: string[], lessonText = false
   );
   const saved = keys.every((k) => cached.has(k)) ? [] : savedTranslations(sentences);
   return keys.map((k, i) => cached.get(k) ?? saved[i] ?? "");
+}
+
+// ---- Dịch sẵn + soát bài mới (chạy nền, lib/lesson-translate.ts) ----
+
+const REVIEWED = " · đã soát"; // gắn vào cột provider
+
+/** missing = chưa có bản dịch · draft = đã dịch, chưa soát · done = đã soát */
+export function translationState(lines: string[]): ("missing" | "draft" | "done")[] {
+  const keys = lines.map(keyOf);
+  const cached = getTranslations(keys);
+  const by = getTranslationProviders(keys);
+  return lines.map((s, i) => {
+    const t = cached.get(keys[i]);
+    if (!t || !looksTranslated(s, t)) return "missing";
+    return by.get(keys[i])?.endsWith(REVIEWED) ? "done" : "draft";
+  });
+}
+
+/** Dịch các dòng liên tiếp của một bài; dòng đã có bản dịch chỉ gửi kèm làm ngữ cảnh, không ghi đè */
+export async function translateLessonLines(lines: string[]): Promise<void> {
+  const state = translationState(lines);
+  const res = await translateBatch(lines, true, true);
+  saveTranslations(
+    lines.flatMap((text, i) => (state[i] === "missing" && res[i].out && !res[i].draft ? [{ key: keyOf(text), text, translation: res[i].out, provider: res[i].provider }] : [])),
+  );
+}
+
+/** Soát các dòng liên tiếp đã dịch: sửa lỗi rõ ràng (qua bộ lọc safeFix) rồi đánh dấu đã soát */
+export async function reviewLessonLines(lines: string[]): Promise<void> {
+  const keys = lines.map(keyOf);
+  const state = translationState(lines);
+  const cached = getTranslations(keys);
+  const by = getTranslationProviders(keys);
+  const { loi } = await chatJson(REVIEW_PROMPT, Object.fromEntries(lines.map((de, i) => [i + 1, { de, vi: cached.get(keys[i]) ?? "" }])), isReview, {
+    providersList: lessonBackgroundProviders(true),
+    timeoutMs: 40_000,
+  });
+  const fixes = new Map(loi.map((e) => [e.n - 1, e.vi.trim()]));
+  saveTranslations(
+    lines.flatMap((text, i) => {
+      if (state[i] !== "draft") return [];
+      const old = cached.get(keys[i])!;
+      const fixed = fixes.get(i);
+      const ok = fixed !== undefined && safeFix(text, old, fixed) && looksTranslated(text, fixed);
+      if (ok) console.log(`[lesson-translate] sửa: ${text} | ${old} → ${fixed}`);
+      return [{ key: keys[i], text, translation: ok ? fixed : old, provider: `${by.get(keys[i]) ?? ""}${REVIEWED}` }];
+    }),
+  );
 }
 
 /**

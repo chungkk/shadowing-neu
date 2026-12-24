@@ -65,3 +65,28 @@ test("bản dịch lẫn chữ Trung / Nhật / Ả Rập bị loại", () => {
   assert.equal(T.looksTranslated("Das Projekt startete 2011.", "Dự án khởi động vào năm 2011."), true);
   for (const x of ["Dự án khởi动 vào năm 2011.", "vận động hành lang về khíガス", "bài hát miط tả tuổi trẻ"]) assert.equal(T.looksTranslated("Das Projekt startete 2011.", x), false);
 });
+
+const R = await import("../src/lib/translation-review.ts");
+test("lượt soát: nhận sửa đúng, chặn câu cụt / ghi chú / đổi số / tự thêm phủ định", () => {
+  const ok = (de, old, vi) => R.safeFix(de, old, vi);
+  assert.equal(ok("Zehn Minuten wird er vorgebacken.", "Bánh được nướng sơ trong mười phần trăm.", "Bánh được nướng sơ trong mười phút."), true);
+  assert.equal(ok("Merz hat gesagt, dass Europa dabei sein muss.", "Ông Merz nói châu Âu phải tham gia.", "Ông Merz nói..."), false);
+  assert.equal(ok("Huang ist wieder Chef von Nvidia.", "Huang đã trở lại làm CEO của Nvidia.", "Huang là nhân vật ngoài phụ đề gốc này."), false);
+  assert.equal(ok("Das sind 40 km.", "Đó là 40 km.", "Đó là 14 km."), false);
+  assert.equal(ok("Siegmund gehört nun zur Runde der Ministerpräsidenten.", "Siegmund giờ đây gia nhập hàng ngũ các thủ hiến.", "Siegmund giờ đây không thuộc nhóm các thủ hiến."), false);
+});
+
+test("bài mới: dịch → soát → đánh dấu; dòng đã soát không bị ghi đè", async () => {
+  const lines = ["Zeile eins.", "Zeile zwei."];
+  const calls = mockAi(() => true);
+  await T.translateLessonLines(lines);
+  assert.deepEqual(T.translationState(lines), ["draft", "draft"]);
+  assert.ok(calls.every((m) => m.includes("gemini")));
+  globalThis.fetch = async () => Response.json({ choices: [{ message: { content: JSON.stringify({ loi: [{ n: 2, vi: "dòng hai đã sửa cho đúng" }] }) } }] });
+  await T.reviewLessonLines(lines);
+  assert.deepEqual(T.translationState(lines), ["done", "done"]);
+  assert.equal(T.savedTranslations(lines)[1], "dòng hai đã sửa cho đúng");
+  mockAi(() => true);
+  await T.translateLessonLines(lines);
+  assert.equal(T.savedTranslations(lines)[1], "dòng hai đã sửa cho đúng");
+});

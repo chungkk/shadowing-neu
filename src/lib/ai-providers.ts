@@ -403,6 +403,18 @@ export function nextTranslateProviders(lessonText: boolean, env: EnvLike = proce
 }
 
 /**
+ * Việc nền dịch + soát bài mới: chỉ Gemini đang còn lượt ([] = chờ lượt sau), để dành Groq 120b cho tra từ của người học.
+ * Chưa cấu hình Gemini → Groq 120b. `review`: cho suy nghĩ một chút, không ngẫu hứng.
+ */
+export function lessonBackgroundProviders(review = false, env: EnvLike = process.env, now = Date.now()): LlmProvider[] {
+  const gemini = geminiFallbackProviders(env);
+  const list = gemini.length
+    ? gemini.map((p) => (review ? { ...p, extra: { reasoning_effort: "low", temperature: 0 } } : p))
+    : nextTranslateProviders(true, env, now).filter((p) => p.tier === "large");
+  return list.filter((p) => !isProviderCoolingDown(p, now));
+}
+
+/**
  * Danh sách nhà cung cấp cho `chatJson` (từ điển, chi tiết từ, cụm từ, luyện câu, trợ lý) — KHÔNG dùng Gemini:
  * - prefer "groq":   chỉ Groq: 120b → 20b (tra từ, luyện câu, dịch đoạn ngắn trong mẫu thư)
  * - prefer "large":  Groq 120b → OpenAI (nếu bật) → Groq 20b

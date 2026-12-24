@@ -2272,6 +2272,17 @@ export function getTranslations(keys: string[]): Map<string, string> {
   return out;
 }
 
+/** Nhà cung cấp đã dịch từng câu trong kho (key → provider) */
+export function getTranslationProviders(keys: string[]): Map<string, string> {
+  const stmt = conn().prepare("SELECT provider FROM translations WHERE key = ?");
+  return new Map(keys.flatMap((k) => ((r) => (r ? [[k, r.provider] as const] : []))(stmt.get(k) as { provider: string } | undefined)));
+}
+
+/** Phụ đề các bài tạo trong `days` ngày qua, mới nhất trước (để dịch sẵn) */
+export function recentLessonSegments(days: number): { id: number; segments: string }[] {
+  return conn().prepare("SELECT id, segments FROM lessons WHERE created_at > datetime('now', ?) ORDER BY id DESC").all(`-${days} days`) as { id: number; segments: string }[];
+}
+
 export function saveTranslations(rows: { key: string; text: string; translation: string; provider: string }[]) {
   const stmt = conn().prepare(
     "INSERT OR REPLACE INTO translations (key, text, translation, provider) VALUES (?, ?, ?, ?)",

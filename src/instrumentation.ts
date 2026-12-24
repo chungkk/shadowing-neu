@@ -24,6 +24,8 @@ export async function register() {
   const tick = () => call("auto-post");
   g.__autoPostTimer = setInterval(tick, minutes * 60_000);
   setTimeout(tick, 2 * 60_000); // lần đầu: 2 phút sau khi server lên
+  // Dịch sẵn + soát bản dịch bài mới (lib/lesson-translate.ts) — bài đã xong thì chỉ đọc DB
+  setInterval(() => call("lesson-translate"), 2 * 60_000);
   // Canh chữ theo audio cho bài mới / vừa sửa phụ đề (lib/lesson-align.ts) — không có bài chờ thì chỉ tốn 1 câu SQL
   if (process.env.ALIGN_URL) setInterval(() => call("align"), 2 * 60_000);
 }
