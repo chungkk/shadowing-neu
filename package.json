@@ -18,7 +18,7 @@
     "test:streak": "node --test --conditions=react-server tools/shadow-streak.test.mjs",
     "test:grammar": "node --test --conditions=react-server tools/grammar.test.mjs",
     "test:podcast": "node --test tools/podcast.test.mjs",
-    "test:align": "node --test tools/word-align.test.mjs",
+    "test:align": "node --test tools/word-align.test.mjs tools/cut-text.test.mjs",
     "test:mouth": "node --test tools/mouth.test.mjs",
     "test:forms": "node --test tools/german-forms.test.mjs",
     "test:catalog": "node --test tools/laixe-catalog/catalog.test.mjs tools/laixe-catalog/translate-vi.test.mjs",

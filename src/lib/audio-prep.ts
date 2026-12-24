@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 import { whisperSafeMaxBytes } from "./ai-providers";
 import { transcribeAudio, WHISPER_MAX_BYTES, type WhisperVersion } from "./whisper";
 import type { Segment } from "./subtitles";
+import { findCutRuns, heardSame, replaceCutRun } from "./cut-text";
 import { clampLongWords, findGaps, insertGap, parseSilences, planChunksAtSilences, snapToSilences, type Silence } from "./word-align";
 
 /**
@@ -93,8 +94,45 @@ async function detectSilences(input: string): Promise<{ silences: Silence[]; dur
   return { silences: parseSilences(stderr), duration: parseFfmpegDuration(stderr) ?? 0 };
 }
 
+/** Nghe thêm chừng này giây ở hai bên đoạn cụt để có từ mà ghép; không được thì thử khoảng khác */
+const CUT_PADS = [6, 3, 10];
+
+/** Đoạn Whisper trả về cụt chữ (xem cut-text.ts) → cắt riêng, nghe lại, thay vào. Nghe lại vẫn không ổn → giữ nguyên đoạn đó. */
+export async function repairCutText(input: string, segments: Segment[], opts: { version?: WhisperVersion; language?: string | null } = {}): Promise<Segment[]> {
+  let out = segments;
+  const dir = await mkdtemp(path.join(tmpdir(), "hallovn-cut-"));
+  try {
+    // Từ cuối lên đầu: thay một đoạn không làm lệch số dòng của các đoạn trước nó
+    for (const run of findCutRuns(segments).reverse()) {
+      const from = segments[run[0]].start;
+      const to = segments[run[1]].end;
+      let fixed: Segment[] | null = null;
+      let intact = false;
+      try {
+        for (const pad of CUT_PADS) {
+          const start = Math.max(0, from - pad);
+          const clip = path.join(dir, "cut.mp3");
+          await encode(input, clip, start, to + pad - start);
+          const r = await transcribeAudio(new Blob([new Uint8Array(await readFile(clip))], { type: "audio/mpeg" }), "audio.mp3", start, opts);
+          fixed = r.version === "v2" ? replaceCutRun(out, run, r.segments) : null;
+          intact = !fixed && heardSame(out, run, r.segments);
+          if (fixed || intact) break;
+        }
+      } catch (e) {
+        console.error(`[whisper] không nghe lại được đoạn cụt chữ ${from.toFixed(1)}–${to.toFixed(1)}s:`, e instanceof Error ? e.message.slice(0, 200) : e);
+      }
+      if (intact) continue;
+      if (fixed) out = fixed;
+      console.log(`[whisper] đoạn cụt chữ ${from.toFixed(1)}–${to.toFixed(1)}s: ${fixed ? "đã sửa" : "chưa sửa được"}`);
+    }
+    return out;
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
 /**
- * Sửa kết quả Whisper theo audio thật: đoạn có tiếng mà không có chữ → cắt riêng gửi lại rồi ghép vào,
+ * Sửa kết quả Whisper theo audio thật: đoạn cụt chữ → nghe lại; đoạn có tiếng mà không có chữ → cắt riêng gửi lại rồi ghép vào,
  * sau đó canh đầu câu theo khoảng lặng. Không có ffmpeg / lỗi giữa chừng → giữ những gì đã có.
  */
 async function refineWithAudio(
@@ -108,6 +146,7 @@ async function refineWithAudio(
   try {
     const input = path.join(dir, "in.bin");
     await writeFile(input, new Uint8Array(await audio.arrayBuffer()));
+    out = await repairCutText(input, out, opts);
     const { silences, duration } = await detectSilences(input);
     for (const [from, to] of findGaps(out, silences, duration)) {
       try {
