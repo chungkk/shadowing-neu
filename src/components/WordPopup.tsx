@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { LoginLink } from "@/components/auth/LoginDialog";
@@ -32,8 +33,9 @@ type WordDetail = {
 };
 
 type SavedExample = { context: string; sourceUrl: string | null; sourceTitle: string };
-type TabKey = "explain" | "examples" | "lessons";
-const TAB_KEYS: TabKey[] = ["explain", "examples", "lessons"];
+type TabKey = "explain" | "mouth" | "examples" | "lessons";
+/** Khẩu hình chỉ tải khi người học mở tab đó */
+const MouthSim = dynamic(() => import("@/components/MouthSim"), { ssr: false, loading: () => <div className="skeleton h-72 w-full rounded-2xl" /> });
 
 const LANG = "vi"; // giao diện web chỉ có tiếng Việt
 const UNAVAILABLE = "Chưa có dữ liệu cho từ này, thử lại sau.";
@@ -126,7 +128,7 @@ function holdable(tap: () => void, hold: () => void) {
 /**
  * Bảng tra từ (bản web của mobile/src/components/WordSheet.tsx): từ + IPA + loa, nghĩa theo ngữ cảnh ngay bên dưới;
  * mặc định mở tab Giải thích (dạng từ điển, ngữ pháp, giải thích ngữ cảnh, các nghĩa, mẹo nhớ, đồng nghĩa…),
- * tab Ví dụ (câu trong video + ví dụ AI, bấm để nghe), tab Bài học (các bài khác có từ này trong lời thoại); nút lưu vào sổ từ.
+ * tab Khẩu hình (miệng + lưỡi cử động theo phiên âm, MouthSim), tab Ví dụ (câu trong video + ví dụ AI, bấm để nghe), tab Bài học (các bài khác có từ này trong lời thoại); nút lưu vào sổ từ.
  * Màn hẹp: trượt lên từ đáy; màn rộng: hộp giữa màn hình. Khách thấy lời mời đăng nhập.
  */
 export default function WordPopup({
@@ -271,11 +273,19 @@ export default function WordPopup({
   const exampleCount = (context ? 1 : 0) + (extraExamples?.length ?? 0) + (d?.examples.length ?? 0);
   const showLemmaSpeak = !!d?.lemma && d.lemma.toLowerCase() !== word.toLowerCase();
 
+  // Tab Khẩu hình chỉ có khi từ có phiên âm (cụm dài thì không)
+  const tabs: [TabKey, string, number | null][] = [
+    ["explain", "Giải thích", null],
+    ...(d?.ipa ? [["mouth", "Khẩu hình", null] satisfies [TabKey, string, null]] : []),
+    ["examples", "Ví dụ", exampleCount > 0 ? exampleCount : null],
+    ["lessons", "Bài học", inLessons.data ? inLessons.data.lessons : null],
+  ];
+
   const onTabKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
       e.preventDefault();
-      const step = e.key === "ArrowRight" ? 1 : TAB_KEYS.length - 1;
-      const next = TAB_KEYS[(TAB_KEYS.indexOf(tab) + step) % TAB_KEYS.length];
+      const step = e.key === "ArrowRight" ? 1 : tabs.length - 1;
+      const next = tabs[(tabs.findIndex(([k]) => k === tab) + step) % tabs.length][0];
       setTab(next);
       e.currentTarget.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)?.focus();
     }
@@ -297,7 +307,16 @@ export default function WordPopup({
           <div className="flex items-center gap-2">
             <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
               <h2 className="truncate font-display text-2xl leading-tight font-extrabold tracking-tight sm:text-[26px]">{word}</h2>
-              {!!d?.ipa && <span className="font-mono text-sm font-medium text-muted select-text">{d.ipa}</span>}
+              {!!d?.ipa && (
+                <button
+                  type="button"
+                  onClick={() => setTab("mouth")}
+                  title="Xem khẩu hình"
+                  className="cursor-pointer font-mono text-sm font-medium text-muted underline decoration-dotted underline-offset-4 select-text hover:text-accent-text"
+                >
+                  {d.ipa}
+                </button>
+              )}
             </div>
             {saved && (
               <span className="badge badge-ok shrink-0">
@@ -343,13 +362,7 @@ export default function WordPopup({
           <>
             {/* Tab: Giải thích hiển thị trước */}
             <div role="tablist" aria-label="Nội dung tra từ" onKeyDown={onTabKeyDown} className="tabs-line shrink-0 px-3">
-              {(
-                [
-                  ["explain", "Giải thích", null],
-                  ["examples", "Ví dụ", exampleCount > 0 ? exampleCount : null],
-                  ["lessons", "Bài học", inLessons.data ? inLessons.data.lessons : null],
-                ] as const
-              ).map(([k, label, count]) => (
+              {tabs.map(([k, label, count]) => (
                 <button
                   key={k}
                   role="tab"
@@ -366,7 +379,9 @@ export default function WordPopup({
             </div>
 
             <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto overscroll-contain px-5 py-3.5">
-              {tab === "explain" ? (
+              {tab === "mouth" && d?.ipa ? (
+                <MouthSim key={key} word={word} ipa={d.ipa} />
+              ) : tab === "explain" ? (
                 d ? (
                   <div className="flex flex-col gap-3.5">
                     {/* Dạng từ điển + loại từ + ngữ pháp gom gọn 1 khối (không lặp IPA đã có ở đầu bảng) */}
