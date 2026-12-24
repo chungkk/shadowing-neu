@@ -65,6 +65,15 @@ export function unfinished(userId: number, limit = 4, now = Date.now()) {
     .slice(0, limit);
 }
 
+/** Bài đã học xong (gồm bài riêng, bài đang học lại), học gần đây nhất trước — cùng luật với nhãn "Đã hoàn thành" trên thẻ bài */
+export function finishedLessons(userId: number, progress = listProgress(userId)) {
+  const lessons = new Map([...lessonsFor(userId), ...listOwnLessons(userId)].map((l) => [`/lesson/${l.id}`, l]));
+  return progress.flatMap((p) => {
+    const lesson = lessons.get(p.source); // bài đã xoá / chuyển về nháp → bỏ qua
+    return lesson && (p.completed > 0 || percent(p, lessonDictTotal(lesson)) >= 100) ? [lesson] : [];
+  });
+}
+
 /** Các bài Chính tả đang chép dở (< 100%, đã chép ≥ 1 câu hoặc có bản nháp), mới nhất theo mốc chép trước — dùng cho khối "Tiếp tục học" */
 export function unfinishedDictation(userId: number, limit = 12, now = Date.now()) {
   const lessons = new Map([...lessonsFor(userId), ...listOwnLessons(userId)].map((l) => [String(l.id), l]));

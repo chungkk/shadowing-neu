@@ -1,4 +1,4 @@
-// Kiểm đường dẫn phần Tiếng Đức cho proxy.ts: /tieng-duc/<slug>, /tieng-duc/kenh/<kênh>, /tieng-duc/trinh-do/<trình độ>.
+// Kiểm đường dẫn phần Tiếng Đức cho proxy.ts: /tieng-duc/<slug>, /tieng-duc/kenh/<kênh>, /tieng-duc/trinh-do/<trình độ>, /tieng-duc/da-hoc-xong.
 // Trang render trong <Suspense> đã gửi 200 trước khi notFound() chạy → chỉ proxy trả được 404 thật (như lidRoute).
 // File nhẹ: không import lib/db.ts (server-only, chạy migration) mà mở thẳng DB chỉ-đọc, nhớ danh sách vài giây.
 import { DatabaseSync } from "node:sqlite";
@@ -37,6 +37,7 @@ export function isTiengDucPath(parts: string[]): boolean | null {
   if (parts.length === 0) return true;
   const [a, b] = parts;
   if (a === "trinh-do") return parts.length === 2 && LEVELS.has(b.toLowerCase());
+  if (a === "da-hoc-xong") return parts.length === 1;
   const k = known();
   if (!k) return null;
   if (a === "kenh") return parts.length === 2 && k.channels.has(b);

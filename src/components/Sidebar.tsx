@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BookOpen,
+  CircleCheck,
   Compass,
   FileText,
   HelpCircle,
@@ -119,6 +120,7 @@ const USER_ITEMS: Item[] = [
 /** Bảng xếp hạng (/leaderboard) tạm bỏ khỏi menu khi chưa có nhiều học viên — trang vẫn còn */
 const LEARN_QUICK: Item[] = [
   REVIEW,
+  { href: "/tieng-duc/da-hoc-xong", label: "Bài đã học xong", icon: CircleCheck },
   { href: "/ngu-phap", label: "Ngữ pháp A1–B2", icon: GraduationCap },
   { href: "/vocab", label: "Kho từ vựng", icon: BookMarked },
   { href: "/tra-cau", label: "Tra câu", icon: TextSearch },

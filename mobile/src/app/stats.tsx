@@ -1,4 +1,4 @@
-import { router, Stack } from "expo-router";
+import { router, Stack, type Href } from "expo-router";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/Text";
@@ -316,9 +316,18 @@ export default function StatsScreen() {
               <Tile label={t("stats.streak")} value={`${s.streak}`} />
               <Tile label={t("stats.due")} value={`${s.dueToday}`} />
             </View>
-            {(s.lessons != null || s.sentences != null) && (
+            {(s.finished != null || s.sentences != null) && (
               <View style={{ flexDirection: "row", gap: 10 }}>
-                {s.lessons != null && <Tile label={t("stats.lessons")} value={`${s.lessons}`} />}
+                {s.finished != null && (
+                  <Pressable
+                    onPress={() => router.push("/finished" as Href)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t("finished.title")}: ${s.finished}`}
+                    style={({ pressed }) => ({ flex: 1, flexDirection: "row", opacity: pressed ? 0.7 : 1 })}
+                  >
+                    <Tile label={t("stats.finished")} value={`${s.finished}`} />
+                  </Pressable>
+                )}
                 {s.sentences != null && <Tile label={t("stats.sentences")} value={`${s.sentences}`} />}
               </View>
             )}

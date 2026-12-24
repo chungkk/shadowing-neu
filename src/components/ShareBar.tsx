@@ -41,7 +41,7 @@ const NETWORKS = [
 
 /** Chỉ hiện trên trang nội dung chi tiết đáng chia sẻ: bài học video, bài ngữ pháp, bài cẩm nang, video tự dán và bộ từ vựng */
 const shareable = (p: string) =>
-  /^\/tieng-duc\/(?!(?:kenh|trinh-do)(?:\/|$))[^/]+\/?$/.test(p) ||
+  /^\/tieng-duc\/(?!(?:kenh|trinh-do|da-hoc-xong)(?:\/|$))[^/]+\/?$/.test(p) ||
   /^\/ngu-phap\/[^/]+\/?$/.test(p) ||
   /^\/cam-nang\/(?!chu-de(?:\/|$)|mau-thu\/?$)[^/]+\/?$/.test(p) ||
   /^\/cam-nang\/mau-thu\/[^/]+\/?$/.test(p) ||

@@ -141,6 +141,15 @@ export function LessonRow({
 /** Bài đã học xong (kể cả đã xong rồi "Học lại từ đầu") */
 export const isFinished = (l: LessonSummary, p?: ProgressSummary) => !!p?.completed || percent(p, dictTotalOf(l)) >= 100;
 
+/** Các bài đã học xong (gồm bài riêng, bài đang học lại), học gần đây nhất trước — progressOf đã xếp mới nhất trước */
+export function finishedLessons(lessons: LessonSummary[], progressOf: Map<string, ProgressSummary>): LessonSummary[] {
+  const bySource = new Map(lessons.map((l) => [`/lesson/${l.id}`, l]));
+  return [...progressOf].flatMap(([source, p]) => {
+    const l = bySource.get(source);
+    return l && isFinished(l, p) ? [l] : [];
+  });
+}
+
 /** Tên kênh hiển thị gọn: "Wort der Woche | Audios | DW Deutsch lernen" → "Wort der Woche" (giống web) */
 export const shortChannelName = (name: string) => name.split(/\s+[|｜]\s+/)[0]?.trim() || name;
 

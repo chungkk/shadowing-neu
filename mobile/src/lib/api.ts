@@ -93,7 +93,7 @@ export type Stats = {
   mastery: Record<Mastery, number>;
   forgotten: { id: number; word: string; meaning: string; lapses: number }[];
   points?: Points; // server cũ không gửi
-  lessons?: number;
+  finished?: number; // số bài đã học xong (server cũ không gửi)
   sentences?: number;
   activity?: Activity; // server cũ không gửi
 };

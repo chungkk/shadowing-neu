@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { router, useFocusEffect, type Href } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Image } from "expo-image";
@@ -20,6 +20,8 @@ import { FORM_MAX, useLayout } from "@/lib/layout";
 import { germanVoices } from "@/lib/speak";
 import { loadDailyPrefs } from "@/lib/reminders";
 import { showError } from "@/lib/dialogs";
+import { finishedLessons } from "@/components/LessonCards";
+import { useLibrary } from "@/lib/library";
 import { useGrammar } from "@/lib/useGrammar";
 import { GRAMMAR_ROADMAP, ROADMAP_ORDER, nextInRoadmap } from "@content/grammar/roadmap";
 
@@ -94,8 +96,16 @@ function SignInCard() {
   );
 }
 
-/** Học của tôi: Ngữ pháp (tiến độ trình độ đang học dở theo lộ trình) · Từ vựng (sổ từ, bộ từ) — chuyển từ trang Tiếng Đức sang đây */
-function LearnSection() {
+/** Dòng "Bài đã học xong · số bài" (chỉ khi đã đăng nhập: khách không có tiến độ trên server) */
+function FinishedRow() {
+  const { t } = useI18n();
+  const { all, ownLessons, progressOf, progressReady } = useLibrary();
+  const n = useMemo(() => finishedLessons([...all, ...ownLessons], progressOf).length, [all, ownLessons, progressOf]);
+  return <Row first icon="checkmark.circle" title={t("finished.title")} value={progressReady || n ? String(n) : undefined} onPress={() => router.push("/finished" as Href)} />;
+}
+
+/** Học của tôi: Bài đã học xong · Ngữ pháp (tiến độ trình độ đang học dở theo lộ trình) · Từ vựng (sổ từ, bộ từ) — chuyển từ trang Tiếng Đức sang đây */
+function LearnSection({ user }: { user: User | null }) {
   const { t } = useI18n();
   const { done } = useGrammar();
   const next = nextInRoadmap(done);
@@ -104,7 +114,8 @@ function LearnSection() {
   const count = `${slugs.filter((s) => done.has(s)).length}/${slugs.length}`;
   return (
     <Section>
-      <Row first icon="text.book.closed" title={t("lessons.grammar")} value={step ? `${step.level} · ${count}` : count} onPress={() => router.push("/grammar")} />
+      {user && <FinishedRow />}
+      <Row first={!user} icon="text.book.closed" title={t("lessons.grammar")} value={step ? `${step.level} · ${count}` : count} onPress={() => router.push("/grammar")} />
       <Row icon="character.book.closed" title={t("tabs.vocab")} value={t("lessons.vocabSub")} onPress={() => router.push("/vocab")} />
     </Section>
   );
@@ -222,7 +233,7 @@ export default function SettingsScreen() {
         {ready && (
           <>
             {user ? <ProfileCard key={user.id} user={user} /> : <SignInCard />}
-            <LearnSection />
+            <LearnSection user={user} />
             <MineSection user={user} />
             <AppSection />
             <HelpSection />

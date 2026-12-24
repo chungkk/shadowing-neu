@@ -183,7 +183,7 @@ function resolveLessonState(l: Item, guestSession: GuestDictSession | null) {
 }
 
 /** Thẻ 16:9 dành riêng cho khu vực Video YouTube */
-function VideoCard({
+export function VideoCard({
   l,
   className = "",
   guestSession = null,

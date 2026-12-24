@@ -216,7 +216,7 @@ function SentenceText({
 }
 
 /** Các trang được coi là "danh sách" để nút ← của bài học quay về */
-const BACK_FROM = ["/tieng-duc", "/tieng-duc/kenh/", "/tieng-duc/trinh-do/", "/vocab/notebook"] as const;
+const BACK_FROM = ["/tieng-duc", "/tieng-duc/kenh/", "/tieng-duc/trinh-do/", "/tieng-duc/da-hoc-xong", "/vocab/notebook"] as const;
 
 /** Câu Chính tả đang chép dở: từ đã gõ đúng / đã bấm xem / cho sẵn → chữ; từ chưa có → null. Chưa lộ từ nào → null (giữ "Đang chép…") */
 function draftWords(text: string, draft: DictDraft, level: DictationLevel): (string | null)[] | null {

@@ -14,7 +14,7 @@ export type AccountStatsData = {
   words: number; // số từ trong sổ (không tính câu ⭐)
   mastered: number; // từ đã thuộc
   due: number; // từ tới hạn ôn
-  lessons: number; // số bài / video đã học
+  finished: number; // số bài đã học xong
   sentences: number; // số câu đã chép chính tả
 };
 
@@ -35,7 +35,7 @@ function Stat({ label, value, children }: { label: string; value: string; childr
 
 /**
  * Tiến độ & thành tích — nửa dưới thẻ Hồ sơ trên trang Cài đặt (thẻ do SettingsForms bọc):
- * hàng trên = Exp (hôm nay) + chuỗi ngày ôn; dải giữa = sổ từ (thanh đã thuộc), cần ôn (link ôn ngay), bài đã học, câu đã chép; chân = cách tính Exp.
+ * hàng trên = Exp (hôm nay) + chuỗi ngày ôn; dải giữa = sổ từ (thanh đã thuộc), cần ôn (link ôn ngay), bài đã học xong (link danh sách), câu đã chép; chân = cách tính Exp.
  * Số không phụ thuộc múi giờ có sẵn từ server; "hôm nay" và chuỗi ngày tính theo giờ máy → tải thêm /stats.
  */
 export default function AccountStats({ stats }: { stats: AccountStatsData }) {
@@ -119,7 +119,13 @@ export default function AccountStats({ stats }: { stats: AccountStatsData }) {
             <span className="mt-1 text-xs text-muted">Đã ôn xong</span>
           )}
         </Stat>
-        <Stat label="Bài đã học" value={fmt(stats.lessons)} />
+        <Stat label="Bài đã học xong" value={fmt(stats.finished)}>
+          {stats.finished > 0 && (
+            <Link href="/tieng-duc/da-hoc-xong" className="mt-1 inline-flex w-fit items-center text-xs font-bold text-link hover:underline">
+              Xem lại <ChevronRight className="size-3.5" aria-hidden />
+            </Link>
+          )}
+        </Stat>
         <Stat label="Câu đã chép" value={fmt(stats.sentences)} />
       </div>
 
