@@ -24,7 +24,7 @@ const isEnd = (p: string) => /[.!?…]/.test(p);
 const WINDOW = 2; // giây
 const LOOKAHEAD = 15; // số từ YouTube xét tới mỗi lần tìm
 export const MIN_MATCH = 0.5;
-// Câu YouTube dài hơn thế này mới chèn dấu câu Whisper (giống ngưỡng cắt câu MAX_WORDS / MAX_SEC trong subtitles.ts)
+// Câu YouTube dài hơn thế này mới chèn dấu câu Whisper (thêm dấu phẩy thì có chỗ cắt câu đẹp hơn — xem subtitles.ts)
 const FILL_WORDS = 16;
 const FILL_SEC = 8;
 const EDGE = 2; // không chèn sát đầu / cuối câu (tránh câu cụt 1–2 từ)

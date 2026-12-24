@@ -3,12 +3,12 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { comboGain, dictationWordCount, hasWords, POINTS_CORRECT } from "./dictation";
+import { comboGain, dictationWordCount, hasWords, POINTS_CORRECT, slotsFromInput } from "./dictation";
 import { GRAMMAR_EXP_PER_ANSWER, isGrammarPass } from "./grammar-grade";
 import { SHADOW_MIN_DURATION_MS } from "./milestones";
 import { isReservedSlug, slugify } from "./slug";
 import { isDue, MASTERY_GAP_DAYS, masteryOf, nextSchedule, type Grade, type Mastery } from "./srs";
-import { mergeIntoSentences, sentenceMap, type Segment } from "./subtitles";
+import { mergeIntoSentences, sentenceMap, type Segment, type SentenceMap } from "./subtitles";
 
 export const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
 export type Level = (typeof LEVELS)[number];
@@ -599,6 +599,25 @@ function open() {
       throw e;
     }
   }
+  // 2026-12-24: câu tới 20 từ (trước là 16) để nguyên nếu vừa 8 giây → số câu của phần lớn bài đổi, chuyển dữ liệu học theo
+  if (!db.prepare("SELECT 1 FROM settings WHERE key = 'migration:sentence_split_20'").get()) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      for (const { id, segments } of db.prepare("SELECT id, segments FROM lessons").all() as { id: number; segments: string }[]) {
+        const before = JSON.parse(segments) as Segment[];
+        // Bài "Das Aha-Erlebnis": admin cố định từng câu nên luật mới không chạm tới → ghép tay câu bị cắt đôi
+        const cut = before.findIndex((s, i) => s.fixed && s.text === "Es gibt immer wieder Momente im Leben," && before[i + 1]?.text.startsWith("in denen sich der eigene Blick"));
+        const after = cut < 0 ? before : before.toSpliced(cut, 2, { ...before[cut], end: before[cut + 1].end, text: `${before[cut].text} ${before[cut + 1].text}` });
+        if (cut >= 0) db.prepare("UPDATE lessons SET segments = ? WHERE id = ?").run(JSON.stringify(after), id);
+        moveSentences(db, id, sentenceMap(before, after, 16));
+      }
+      db.prepare("INSERT INTO settings (key, value) VALUES ('migration:sentence_split_20', '1')").run();
+      db.exec("COMMIT");
+    } catch (e) {
+      db.exec("ROLLBACK");
+      throw e;
+    }
+  }
   db.prepare("DELETE FROM transcript_cache WHERE expires_at IS NOT NULL AND expires_at < ?").run(Date.now());
   return db;
 }
@@ -866,7 +885,7 @@ export function saveAlignedLesson(id: number, before: string, segments: Segment[
     const ok = db.prepare("UPDATE lessons SET segments = ? WHERE id = ? AND segments = ?").run(JSON.stringify(segments), id, before).changes === 1;
     if (ok) {
       db.prepare("INSERT OR REPLACE INTO lesson_align (lesson_id, status, good, updated_at) VALUES (?, 'done', ?, ?)").run(id, good, Date.now());
-      moveProgress(db, `/lesson/${id}`, JSON.parse(before) as Segment[], segments);
+      moveSentences(db, id, sentenceMap(JSON.parse(before) as Segment[], segments));
     }
     db.exec("COMMIT");
     if (ok) {
@@ -880,22 +899,86 @@ export function saveAlignedLesson(id: number, before: string, segments: Segment[
   }
 }
 
-/** Giờ phụ đề đổi làm chỗ ngắt câu đổi → chuyển tiến độ của mọi người học sang số câu mới */
-function moveProgress(db: DatabaseSync, source: string, before: Segment[], after: Segment[]) {
-  const rows = db.prepare("SELECT user_id, idx, seen, spoken, dict_pick, dict_done, dict_drafts, total FROM progress WHERE source = ?").all(source) as (ProgressRow & { user_id: number })[];
-  if (!rows.length) return;
-  const map = sentenceMap(before, after);
+/** Chỗ ngắt câu của bài đổi → chuyển mọi thứ lưu theo câu (tiến độ, Exp, lịch sử, câu ⭐) của mọi người học sang câu mới */
+function moveSentences(db: DatabaseSync, id: number, map: SentenceMap | null) {
   if (!map || map.same) return;
-  const list = (json: string) => [...new Set((JSON.parse(json || "[]") as number[]).map(map.to))].sort((x, y) => x - y);
-  const byIdx = (json: string) => JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(json || "{}") as object).map(([k, v]) => [map.to(Number(k)), v])));
+  const source = `/lesson/${id}`;
+  moveProgress(db, source, map);
+  movePoints(db, source, map);
+  for (const table of ["dict_hints", "dict_point_events", "shadow_events", "study_events"]) {
+    const save = db.prepare(`UPDATE ${table} SET idx = ? WHERE id = ?`);
+    for (const r of db.prepare(`SELECT id, idx FROM ${table} WHERE source = ?`).all(source) as { id: number; idx: number }[])
+      if (map.to(r.idx) !== r.idx) save.run(map.to(r.idx), r.id);
+  }
+  moveStars(db, source, map);
+}
+
+/** Câu mới gộp từ nhiều câu cũ chỉ tính là đã nghe / đã chép / đã nói khi mọi câu cũ trong đó đều đã xong */
+function moveProgress(db: DatabaseSync, source: string, map: SentenceMap) {
+  const rows = db.prepare("SELECT user_id, idx, seen, spoken, dict_pick, dict_done, dict_drafts, total FROM progress WHERE source = ?").all(source) as (ProgressRow & { user_id: number })[];
   const save = db.prepare("UPDATE progress SET idx = ?, total = ?, seen = ?, spoken = ?, dict_pick = ?, dict_done = ?, dict_drafts = ? WHERE user_id = ? AND source = ?");
+  const news = map.after.map((_, k) => ({ k, old: map.from(k) }));
   for (const r of rows) {
-    const pick = list(r.dict_pick);
-    const all = JSON.parse(r.dict_pick || "[]").length >= r.total; // đang chép cả bài → vẫn là cả bài
+    const list = (json: string, need: "every" | "some") => {
+      const has = new Set(JSON.parse(json || "[]") as number[]);
+      return JSON.stringify(news.filter(({ old }) => old[need]((i) => has.has(i))).map(({ k }) => k));
+    };
+    const done = JSON.parse(r.dict_done || "{}") as Record<string, DictResult>;
+    const drafts = JSON.parse(r.dict_drafts || "{}") as Record<string, DictDraft>;
+    const newDone: Record<string, DictResult> = {};
+    const newDrafts: Record<string, DictDraft> = {};
+    for (const { k, old } of news) {
+      if (old.length && old.every((i) => done[i]))
+        newDone[k] = { correct: old.reduce((n, i) => n + done[i].correct, 0), total: old.reduce((n, i) => n + done[i].total, 0) };
+      // Chữ gõ dở lưu theo ô từ → nối các ô lại. Câu cũ bị tách đôi thì bỏ chữ gõ dở (không khớp ô)
+      if (!old.some((i) => drafts[i]) || old.map((i) => map.before[i]).join(" ") !== map.after[k]) continue;
+      const input: string[] = [];
+      const revealed: number[] = [];
+      for (const i of old) {
+        revealed.push(...(drafts[i]?.revealed ?? []).map((n) => n + input.length));
+        input.push(...slotsFromInput(map.before[i], drafts[i]?.input ?? ""));
+      }
+      newDrafts[k] = { input: input.join(" "), revealed };
+    }
     save.run(
-      map.to(r.idx), map.total, JSON.stringify(list(r.seen)), JSON.stringify(list(r.spoken)),
-      JSON.stringify(all && pick.length ? Array.from({ length: map.total }, (_, i) => i) : pick), byIdx(r.dict_done), byIdx(r.dict_drafts), r.user_id, source,
+      map.to(r.idx), map.total, list(r.seen, "every"), list(r.spoken, "every"), list(r.dict_pick, "some"),
+      JSON.stringify(newDone), JSON.stringify(newDrafts), r.user_id, source,
     );
+  }
+}
+
+/** Exp của các câu cũ cộng dồn vào câu mới (tổng Exp không đổi); chỉ khép khi mọi câu cũ trong đó đều đã khép */
+function movePoints(db: DatabaseSync, source: string, map: SentenceMap) {
+  type Pt = { user_id: number; idx: number; at: number; pts: number; words: number; open: number };
+  const rows = db.prepare("SELECT user_id, idx, at, pts, words, open FROM dict_points WHERE source = ?").all(source) as Pt[];
+  if (!rows.length) return;
+  const closed = new Set(rows.filter((r) => !r.open).map((r) => `${r.user_id}#${r.idx}`));
+  const merged = new Map<string, Pt>();
+  for (const r of rows) {
+    const idx = map.to(r.idx);
+    const key = `${r.user_id}#${idx}`;
+    const m = merged.get(key) ?? { user_id: r.user_id, idx, at: 0, pts: 0, words: 0, open: map.from(idx).every((i) => closed.has(`${r.user_id}#${i}`)) ? 0 : 1 };
+    merged.set(key, { ...m, at: Math.max(m.at, r.at), pts: m.pts + r.pts, words: m.words + (r.words || r.pts) });
+  }
+  db.prepare("DELETE FROM dict_points WHERE source = ?").run(source);
+  const add = db.prepare("INSERT INTO dict_points (user_id, source, idx, at, pts, words, open) VALUES (?, ?, ?, ?, ?, ?, ?)");
+  for (const m of merged.values()) add.run(m.user_id, source, m.idx, m.at, m.pts, m.words, m.open);
+}
+
+/** Câu ⭐ nhận ra theo chữ → đổi sang chữ của câu mới. Hai câu ⭐ gộp làm một → giữ câu đánh dấu trước, kèm bài đặt câu của cả hai */
+function moveStars(db: DatabaseSync, source: string, map: SentenceMap) {
+  const at = new Map(map.before.map((t, i) => [t.toLowerCase(), i]));
+  const stars = db.prepare("SELECT id, user_id, text FROM starred_sentences WHERE source_url = ? ORDER BY id").all(source) as { id: number; user_id: number; text: string }[];
+  for (const s of stars) {
+    const i = at.get(s.text.toLowerCase());
+    if (i === undefined) continue;
+    const text = map.after[map.to(i)];
+    if (text.toLowerCase() === s.text.toLowerCase()) continue;
+    const twin = db.prepare("SELECT id FROM starred_sentences WHERE user_id = ? AND text = ?").get(s.user_id, text) as { id: number } | undefined;
+    if (twin) {
+      db.prepare("UPDATE sentence_writings SET star_id = ? WHERE star_id = ? AND user_id = ?").run(twin.id, s.id, s.user_id);
+      db.prepare("DELETE FROM starred_sentences WHERE id = ?").run(s.id);
+    } else db.prepare("UPDATE starred_sentences SET text = ?, pattern = '' WHERE id = ?").run(text, s.id); // mẫu câu AI tạo lại theo câu mới
   }
 }
 

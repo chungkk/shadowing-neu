@@ -5,9 +5,11 @@ import { apiAdmin, body, fail, str } from "@/lib/api";
 import { prewarmPhrases } from "@/lib/phrases";
 import { canViewLesson } from "@/lib/access";
 import { isPodcastId } from "@/lib/media";
+import { mergeIntoSentences } from "@/lib/subtitles";
 
 /**
- * GET → 1 bài kèm phụ đề (segments thô; app tự gộp câu như web).
+ * GET → 1 bài kèm phụ đề đã gộp sẵn thành câu (`fixed` → app giữ nguyên, không tự gộp lại): app bản cũ có luật ngắt câu cũ
+ * vẫn đánh số câu đúng như server.
  * Bài podcast → 404 nếu app không gửi ?podcast=1 (app bản cũ chỉ phát được YouTube).
  */
 export async function GET(req: NextRequest, ctx: RouteContext<"/api/v1/lessons/[id]">) {
@@ -16,7 +18,7 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/v1/lessons/[
   const withPodcast = req.nextUrl.searchParams.get("podcast") === "1";
   if (!lesson || !canViewLesson(user, lesson) || (!withPodcast && isPodcastId(lesson.videoId))) return fail("Không tìm thấy bài học", 404);
   prewarmPhrases(lesson.segments); // bài tạo trước khi có tính năng này: phân tích nốt (câu đã có trong kho thì bỏ qua)
-  return Response.json({ lesson });
+  return Response.json({ lesson: { ...lesson, segments: mergeIntoSentences(lesson.segments).map((s) => ({ ...s, fixed: true })) } });
 }
 
 /** PATCH { title?, level?, description?, published?, dictation? } — admin sửa thông tin bài (phụ đề giữ nguyên) */

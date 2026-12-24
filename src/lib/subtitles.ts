@@ -276,7 +276,10 @@ function endsSentence(word: string): boolean {
 
 // Độ dài câu dễ nói theo nhất: khoảng 2–8 giây, 4–16 từ
 const MAX_SEC = 8; // dài hơn → tách ở dấu phẩy
-const MAX_WORDS = 16;
+// Nhiều từ hơn → cũng tách. Câu 17–20 từ nói gọn trong 8 giây thì để nguyên: cắt ra chỉ được mẩu 1–2 giây, mất ngữ điệu cả câu.
+// Đổi số này là đổi số thứ tự câu → phải chuyển tiến độ người học (migration:sentence_split_20 trong db.ts)
+const SPLIT_WORDS = 20;
+const MAX_WORDS = 16; // ghép câu ngắn với câu bên cạnh thì không vượt quá chừng này
 const MIN_SEC = 1.5; // ngắn hơn → ghép với câu bên cạnh
 const MIN_WORDS = 3;
 const LONG_SEC = 12; // dài thế này mà không có dấu phẩy → tách ở chỗ ngừng hơi dài nhất
@@ -332,8 +335,8 @@ const dur = (g: Tok[]) => g[g.length - 1].end - g[0].t;
 const isBreak = (g: Tok[], k: number) => /[,;:]["»“”']?$/.test(g[k - 1].w) || /^[–-]/.test(g[k].w);
 
 /** Tách câu quá dài ở dấu phẩy gần giữa nhất (đệ quy); không có dấu phẩy mà rất dài → chỗ ngừng hơi dài nhất */
-function splitLong(g: Tok[]): Tok[][] {
-  if (dur(g) <= MAX_SEC && g.length <= MAX_WORDS) return [g];
+function splitLong(g: Tok[], maxWords: number): Tok[][] {
+  if (dur(g) <= MAX_SEC && g.length <= maxWords) return [g];
   // vị trí tách k: mỗi nửa còn ít nhất MIN_WORDS từ
   const ks: number[] = [];
   for (let k = MIN_WORDS; k <= g.length - MIN_WORDS; k++) ks.push(k);
@@ -343,7 +346,7 @@ function splitLong(g: Tok[]): Tok[][] {
     best = ks.sort((a, b) => g[b].t - g[b - 1].end - (g[a].t - g[a - 1].end))[0];
   }
   if (best === undefined) return [g];
-  return [...splitLong(g.slice(0, best)), ...splitLong(g.slice(best))];
+  return [...splitLong(g.slice(0, best), maxWords), ...splitLong(g.slice(best), maxWords)];
 }
 
 /** Ghép câu quá ngắn ("Und Ihnen?") với câu kế bên nếu sát nhau và ghép xong không quá dài */
@@ -373,8 +376,9 @@ export function playFrom(sentences: { start: number; end: number }[], i: number)
 /**
  * Gộp các dòng phụ đề thành câu để luyện: ngắt ở dấu kết thúc câu (. ! ? …) hoặc khoảng im lặng dài,
  * rồi tách câu quá dài ở dấu phẩy và ghép câu quá ngắn với câu bên cạnh.
+ * (splitWords: chỉ để tính lại cách ngắt câu cũ khi chuyển tiến độ)
  */
-export function mergeIntoSentences(segs: Segment[]): Segment[] {
+export function mergeIntoSentences(segs: Segment[], splitWords = SPLIT_WORDS): Segment[] {
   // Admin đã cố định câu → người học thấy đúng các câu đó
   if (segs.length && segs.every((s) => s.fixed)) return segs.map((s) => ({ ...s }));
   const toks = tokenize(segs);
@@ -393,7 +397,7 @@ export function mergeIntoSentences(segs: Segment[]): Segment[] {
   }
   if (cur.length) groups.push(cur);
 
-  return mergeShort(groups.flatMap(splitLong)).map((g) => ({
+  return mergeShort(groups.flatMap((g) => splitLong(g, splitWords))).map((g) => ({
     start: g[0].t,
     end: g[g.length - 1].end,
     text: g.map((x) => x.w).join(" "),
@@ -503,33 +507,39 @@ export function applyAlignment(segs: Segment[], times: [start: number, end: numb
   });
 }
 
+export type SentenceMap = {
+  before: string[]; // chữ từng câu cũ / mới
+  after: string[];
+  total: number;
+  same: boolean;
+  to: (i: number) => number; // câu cũ → câu mới chứa từ đầu tiên của nó
+  from: (k: number) => number[]; // câu mới → mọi câu cũ có chữ nằm trong nó
+};
+
 /**
- * Giờ từng từ đổi → chỗ ngắt câu có thể đổi, mà tiến độ học lưu theo số thứ tự câu. Trả về hàm đổi số câu cũ → câu mới chứa từ đầu
- * tiên của câu cũ, kèm tổng số câu mới. Chữ khác nhau → null (không đoán).
+ * Chỗ ngắt câu đổi (giờ từng từ đổi, luật ngắt câu đổi…) mà tiến độ học lưu theo số thứ tự câu → cách đổi số câu cũ sang số câu mới.
+ * Chữ khác nhau → null (không đoán). oldSplitWords: ngưỡng tách câu lúc lưu tiến độ cũ.
  */
-export function sentenceMap(before: Segment[], after: Segment[]): { total: number; same: boolean; to: (i: number) => number } | null {
-  const starts = (segs: Segment[]) => {
-    const out: number[] = [];
-    let n = 0;
-    for (const s of mergeIntoSentences(segs)) {
-      out.push(n);
-      n += s.text.split(/\s+/).filter(Boolean).length;
-    }
-    return out;
-  };
-  const text = (segs: Segment[]) => mergeIntoSentences(segs).map((s) => s.text).join(" ");
-  if (text(before) !== text(after)) return null;
-  const a = starts(before);
-  const b = starts(after);
+export function sentenceMap(before: Segment[], after: Segment[], oldSplitWords = SPLIT_WORDS): SentenceMap | null {
+  const a = mergeIntoSentences(before, oldSplitWords).map((s) => s.text);
+  const b = mergeIntoSentences(after).map((s) => s.text);
+  if (a.join(" ") !== b.join(" ")) return null;
+  // Vị trí từ đầu mỗi câu trong cả bài, kèm tổng số từ ở cuối
+  const starts = (texts: string[]) => texts.reduce((out, t) => [...out, out[out.length - 1] + t.split(/\s+/).filter(Boolean).length], [0]);
+  const sa = starts(a);
+  const sb = starts(b);
   return {
+    before: a,
+    after: b,
     total: b.length,
-    same: a.length === b.length && a.every((x, i) => x === b[i]),
+    same: a.length === b.length && sa.every((x, i) => x === sb[i]),
     to: (i) => {
-      const w = a[Math.min(i, a.length - 1)] ?? 0;
+      const w = sa[Math.max(0, Math.min(i, a.length - 1))];
       let k = 0;
-      while (k + 1 < b.length && b[k + 1] <= w) k++;
+      while (k + 1 < b.length && sb[k + 1] <= w) k++;
       return k;
     },
+    from: (k) => a.flatMap((_, i) => (sa[i] < sb[k + 1] && sa[i + 1] > sb[k] ? [i] : [])),
   };
 }
 

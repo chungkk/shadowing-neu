@@ -204,3 +204,14 @@ test("chỗ ngắt câu đổi sau khi canh → số câu cũ trỏ sang câu m�
   assert.equal(sentenceMap(before, before).same, true);
   assert.equal(sentenceMap(before, [seg(0, 3, "Ganz anders.")]), null);
 });
+
+test("câu 17–20 từ vừa 8 giây để nguyên; số câu cũ (ngưỡng 16) đổi được sang số câu mới", () => {
+  const words = "Es gibt immer wieder Momente im Leben, in denen sich der eigene Blick auf die Welt völlig verändert.".split(" ");
+  const line = (at, sec) => ({ start: at, end: at + sec, text: words.join(" ") });
+  const segs = [line(0, 5), line(5, 9)];
+  assert.equal(mergeIntoSentences(segs, 16).length, 4);
+  assert.equal(mergeIntoSentences(segs).length, 3); // câu sau dài 9 giây → vẫn tách
+  const m = sentenceMap(segs, segs, 16);
+  assert.deepEqual([0, 1, 2, 3].map(m.to), [0, 0, 1, 2]);
+  assert.deepEqual([0, 1, 2].map(m.from), [[0, 1], [2], [3]]);
+});
