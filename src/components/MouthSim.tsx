@@ -166,6 +166,12 @@ export default function MouthSim({ word, ipa }: { word: string; ipa: string }) {
     };
   }, [word, phones]);
 
+  // Vừa mở ra → đọc và chạy một lần
+  useEffect(() => {
+    const id = requestAnimationFrame(() => void speakGerman(word));
+    return () => cancelAnimationFrame(id);
+  }, [word]);
+
   /** Quay chậm cả từ, không tiếng: đủ chậm để nhìn lưỡi đi từ âm này sang âm kia */
   function watch() {
     stopSpeaking();

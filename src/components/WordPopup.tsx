@@ -31,7 +31,7 @@ type WordDetail = {
 };
 
 type TabKey = "explain" | "lessons";
-/** Khẩu hình tách file riêng: bảng hiện nghĩa trước, hình tải sau */
+/** Khẩu hình chỉ tải khi bấm nút môi cạnh loa */
 const MouthSim = dynamic(() => import("@/components/MouthSim"), { ssr: false, loading: () => <div className="skeleton h-[27rem] w-full rounded-2xl" /> });
 
 const LANG = "vi"; // giao diện web chỉ có tiếng Việt
@@ -123,8 +123,8 @@ function holdable(tap: () => void, hold: () => void) {
 }
 
 /**
- * Bảng tra từ (bản web của mobile/src/components/WordSheet.tsx): từ + IPA + loa, nghĩa theo ngữ cảnh ngay bên dưới;
- * tab Giải thích (dạng từ điển, ngữ pháp, giải thích ngữ cảnh, khẩu hình MouthSim, các nghĩa, mẹo nhớ, đồng nghĩa…),
+ * Bảng tra từ (bản web của mobile/src/components/WordSheet.tsx): từ + IPA + loa + nút khẩu hình (MouthSim), nghĩa theo ngữ cảnh ngay bên dưới;
+ * tab Giải thích (dạng từ điển, ngữ pháp, giải thích ngữ cảnh, các nghĩa, mẹo nhớ, đồng nghĩa…),
  * tab Bài học (các bài khác có từ này trong lời thoại); nút lưu vào sổ từ.
  * Màn hẹp: trượt lên từ đáy; màn rộng: hộp giữa màn hình. Khách thấy lời mời đăng nhập.
  */
@@ -155,6 +155,7 @@ export default function WordPopup({
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [tabState, setTabState] = useState<{ key: string; tab: TabKey }>({ key: "", tab: "explain" });
+  const [mouthKey, setMouthKey] = useState<string | null>(null); // từ đang mở khẩu hình; sang từ khác thì tự đóng
   const [speaking, setSpeaking] = useState<string | null>(null);
   const [autoSavedKey, setAutoSavedKey] = useState<string | null>(null);
   const autoSavedRef = useRef<string | null>(null);
@@ -263,6 +264,7 @@ export default function WordPopup({
   };
   const retry = () => setAttempt((a) => a + 1);
   const d = detail.data;
+  const showMouth = !!d?.ipa && mouthKey === key;
   const showLemmaSpeak = !!d?.lemma && d.lemma.toLowerCase() !== word.toLowerCase();
 
   const tabs: [TabKey, string, number | null][] = [
@@ -300,7 +302,7 @@ export default function WordPopup({
             </div>
             {saved && (
               <span className="badge badge-ok shrink-0">
-                <Bookmark className="size-3 fill-current" /> {autoSavedKey === key ? "Đã tự lưu" : "Đã lưu"}
+                <Bookmark className="size-3 fill-current" /> <span className="max-sm:sr-only">{autoSavedKey === key ? "Đã tự lưu" : "Đã lưu"}</span>
               </span>
             )}
             <IconButton
@@ -311,6 +313,21 @@ export default function WordPopup({
             >
               <Volume2 className="size-[18px]" />
             </IconButton>
+            {/* Cụm dài không có phiên âm → không có khẩu hình */}
+            {!!d?.ipa && (
+              <IconButton
+                onClick={() => {
+                  setMouthKey(showMouth ? null : key);
+                  scrollRef.current?.scrollTo({ top: 0 });
+                }}
+                aria-pressed={showMouth}
+                title={showMouth ? "Ẩn khẩu hình" : "Xem khẩu hình: miệng và lưỡi đặt thế nào"}
+                aria-label="Khẩu hình"
+                className={`press rounded-full ${showMouth ? "bg-accent text-on-accent" : "tint-accent"}`}
+              >
+                <LipsIcon />
+              </IconButton>
+            )}
             <IconButton onClick={close} title="Đóng (Esc)" aria-label="Đóng" className="-mr-2 text-muted hover:text-foreground">
               <X className="size-5" />
             </IconButton>
@@ -359,6 +376,7 @@ export default function WordPopup({
             </div>
 
             <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto overscroll-contain px-5 py-3.5">
+              {showMouth && d?.ipa && <MouthSim key={key} word={word} ipa={d.ipa} />}
               {tab === "explain" ? (
                 d ? (
                   <div className="flex flex-col gap-3.5">
@@ -387,13 +405,6 @@ export default function WordPopup({
 
                     {/* Giải thích ngữ cảnh lên đầu để đọc ngay khi bấm từ */}
                     {!!d.explanation && <Rich text={d.explanation} className="text-[15px] leading-[23px] whitespace-pre-line" />}
-
-                    {/* Miệng + lưỡi cử động theo phiên âm (cụm dài không có IPA thì không hiện) */}
-                    {!!d.ipa && (
-                      <Section title="Khẩu hình">
-                        <MouthSim key={key} word={word} ipa={d.ipa} />
-                      </Section>
-                    )}
 
                     {/* Các nghĩa phổ biến của từ gốc (kiểu từ điển): nghĩa · cấu trúc dùng · ví dụ (bấm nghe) */}
                     {!!d.senses?.length && (
@@ -558,6 +569,15 @@ function Rich({ text, className }: { text: string; className?: string }) {
         ),
       )}
     </span>
+  );
+}
+
+function LipsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M2 12C5 9 7 6.5 9.5 6.5c1 0 1.7.8 2.5.8s1.5-.8 2.5-.8C17 6.5 19 9 22 12c-3 4-6 6-10 6S5 16 2 12Z" />
+      <path d="M2 12c4-1 6-1.2 10-1.2S18 11 22 12c-4 1.5-6 2-10 2s-6-.5-10-2Z" />
+    </svg>
   );
 }
 
