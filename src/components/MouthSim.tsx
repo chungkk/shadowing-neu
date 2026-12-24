@@ -83,7 +83,7 @@ function MouthPicture({ shape: m, label }: { shape: Shape; label: string }) {
   const chin = m.gap * 0.55;
 
   return (
-    <svg viewBox="75 36 170 180" role="img" aria-label={label} className="block w-full">
+    <svg viewBox="75 8 170 228" role="img" aria-label={label} className="block w-full">
       <defs>
         <clipPath id={`${id}in`}>
           <path d={inner} />
@@ -208,7 +208,7 @@ export default function MouthSim({ word, ipa }: { word: string; ipa: string }) {
   if (!phones.length) return null;
   return (
     <div className="flex flex-col gap-3">
-      <div className="mx-auto grid w-full max-w-[420px] grid-cols-[7fr_3fr] items-end gap-2.5">
+      <div className="mx-auto grid w-full max-w-[min(380px,56dvh)] grid-cols-[1.01fr_0.746fr] items-stretch gap-2">
         <div className="overflow-hidden rounded-2xl border border-line">
           <MouthSide shape={view.shape} voiced={!!active?.voiced} label={active ? `Mặt cắt nghiêng âm ${active.ipa}` : "Mặt cắt nghiêng, miệng nghỉ"} />
         </div>
@@ -216,40 +216,41 @@ export default function MouthSim({ word, ipa }: { word: string; ipa: string }) {
           <MouthPicture shape={view.shape} label={active ? `Khẩu hình âm ${active.ipa}` : "Miệng khép"} />
         </div>
       </div>
-      <div className="flex flex-wrap justify-center gap-1.5" role="group" aria-label="Từng âm trong từ">
+      {/* Nút nghe ngay dưới hình để luôn nhìn thấy, không phải cuộn */}
+      <div className="mx-auto grid w-full max-w-[380px] grid-cols-3 gap-2">
+        <Button size="sm" className="min-h-10 px-2 whitespace-nowrap" variant="primary" onClick={() => speakGerman(word)}>
+          <Volume2 className="size-4" /> Nghe
+        </Button>
+        <Button size="sm" className="min-h-10 px-2 whitespace-nowrap" onClick={() => speakGerman(word, { slow: true })}>
+          <Snail className="size-4" /> Nghe chậm
+        </Button>
+        <Button size="sm" className="min-h-10 px-2 whitespace-nowrap" onClick={watch}>
+          <Eye className="size-4" /> Quay chậm
+        </Button>
+      </div>
+      <div className="flex flex-wrap justify-center gap-1" role="group" aria-label="Từng âm trong từ">
         {phones.map((p, i) => (
           <button
             key={i}
             type="button"
             onClick={() => hold(i)}
             aria-pressed={view.index === i}
-            className={`min-h-11 min-w-11 rounded-xl px-2.5 font-mono text-lg font-semibold ${view.index === i ? "bg-accent-dark text-on-accent" : "tint-accent"}`}
+            className={`min-h-11 min-w-9 rounded-xl px-1.5 font-mono text-lg font-semibold ${view.index === i ? "bg-accent-dark text-on-accent" : "tint-accent"}`}
           >
             {p.ipa}
           </button>
         ))}
       </div>
-      <p className="min-h-[4.5rem] text-center text-[15px] leading-6">
+      <p className="min-h-[4.25rem] text-center text-sm leading-[22px]">
         {active && !playing ? (
           <>
             {active.tip}
-            <span className="block text-sm text-muted">
+            <span className="block text-[13px] text-muted">
               {active.voiced ? "Cổ họng có rung" : "Cổ họng không rung"} · {active.nasal ? "hơi ra mũi" : "hơi ra miệng"}
             </span>
           </>
         ) : <span className="text-muted">Chạm vào từng âm để dừng lại xem kỹ và đọc mẹo.</span>}
       </p>
-      <div className="flex flex-wrap justify-center gap-2">
-        <Button size="sm" variant="primary" onClick={() => speakGerman(word)}>
-          <Volume2 className="size-4" /> Nghe
-        </Button>
-        <Button size="sm" onClick={() => speakGerman(word, { slow: true })}>
-          <Snail className="size-4" /> Nghe chậm
-        </Button>
-        <Button size="sm" onClick={watch}>
-          <Eye className="size-4" /> Quay chậm
-        </Button>
-      </div>
     </div>
   );
 }

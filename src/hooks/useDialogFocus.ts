@@ -21,6 +21,8 @@ export function useDialogFocus(panel: RefObject<HTMLElement | null>, open: boole
       const first = items[0];
       const last = items[items.length - 1];
       const active = document.activeElement;
+      // Đang ở popup khác mở đè lên → popup đó tự giữ focus
+      if (!box.contains(active) && active?.closest('[aria-modal="true"]')) return;
       const inside = active !== box && box.contains(active);
       if (!inside || active === (e.shiftKey ? first : last)) {
         e.preventDefault();

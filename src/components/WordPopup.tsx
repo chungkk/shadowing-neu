@@ -32,7 +32,7 @@ type WordDetail = {
 
 type TabKey = "explain" | "lessons";
 /** Khẩu hình chỉ tải khi bấm nút môi cạnh loa */
-const MouthSim = dynamic(() => import("@/components/MouthSim"), { ssr: false, loading: () => <div className="skeleton h-[27rem] w-full rounded-2xl" /> });
+const MouthSim = dynamic(() => import("@/components/MouthSim"), { ssr: false, loading: () => <div className="skeleton h-[24rem] w-full rounded-2xl" /> });
 
 const LANG = "vi"; // giao diện web chỉ có tiếng Việt
 const UNAVAILABLE = "Chưa có dữ liệu cho từ này, thử lại sau.";
@@ -283,270 +283,305 @@ export default function WordPopup({
   };
 
   return (
-    <div className="dialog-backdrop" onClick={(e) => e.target === e.currentTarget && close()}>
-      <div
-        ref={panel}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-label={word}
-        data-sec="de"
-        className="dialog word-sheet max-w-[640px] gap-0 overflow-hidden p-0 outline-none sm:p-0 md:max-h-[82vh]"
-      >
-        {/* Từ + phiên âm IPA + loa + đóng, nghĩa theo ngữ cảnh ngay bên dưới */}
-        <div className="flex flex-col gap-1 border-b border-line px-5 pt-2 pb-3 md:pt-4">
-          <div className="flex items-center gap-2">
-            <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-              <h2 className="truncate font-display text-2xl leading-tight font-extrabold tracking-tight sm:text-[26px]">{word}</h2>
-              {!!d?.ipa && <span className="font-mono text-sm font-medium text-muted select-text">{d.ipa}</span>}
-            </div>
-            {saved && (
-              <span className="badge badge-ok shrink-0">
-                <Bookmark className="size-3 fill-current" /> <span className="max-sm:sr-only">{autoSavedKey === key ? "Đã tự lưu" : "Đã lưu"}</span>
-              </span>
-            )}
-            <IconButton
-              {...speakProps(word)}
-              title="Nghe phát âm (giữ hoặc Shift + bấm để nghe chậm)"
-              aria-label="Nghe phát âm"
-              className={`press rounded-full ${speaking === word ? "bg-accent text-on-accent" : "tint-accent"}`}
-            >
-              <Volume2 className="size-[18px]" />
-            </IconButton>
-            {/* Cụm dài không có phiên âm → không có khẩu hình */}
-            {!!d?.ipa && (
-              <IconButton
-                onClick={() => {
-                  setMouthKey(showMouth ? null : key);
-                  scrollRef.current?.scrollTo({ top: 0 });
-                }}
-                aria-pressed={showMouth}
-                title={showMouth ? "Ẩn khẩu hình" : "Xem khẩu hình: miệng và lưỡi đặt thế nào"}
-                aria-label="Khẩu hình"
-                className={`press rounded-full ${showMouth ? "bg-accent text-on-accent" : "tint-accent"}`}
-              >
-                <LipsIcon />
-              </IconButton>
-            )}
-            <IconButton onClick={close} title="Đóng (Esc)" aria-label="Đóng" className="-mr-2 text-muted hover:text-foreground">
-              <X className="size-5" />
-            </IconButton>
-          </div>
-          {loggedIn &&
-            (resolvedMeaning ? (
-              <p className="text-[17px] leading-6 font-semibold select-text">{resolvedMeaning}</p>
-            ) : meaning.error ? (
-              <ErrorRow text={meaning.error} onRetry={retry} />
-            ) : (
-              <Skeleton widths={["55%"]} height="h-[18px]" />
-            ))}
-        </div>
-
-        {!loggedIn ? (
-          <div className="surface m-5 mb-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-3 p-4">
-            <div className="flex items-center gap-2.5 font-bold">
-              <span className="icon-bubble tint-accent size-8 rounded-xl">
-                <Lock className="size-4" />
-              </span>
-              Xem nghĩa của từ
-            </div>
-            <p className="text-sm leading-5 text-muted">Đăng nhập hoặc đăng ký miễn phí để xem nghĩa của từ trong câu và lưu từ vựng.</p>
-            <LoginLink href={`/login?next=${encodeURIComponent(pathname)}`} className={buttonVariants({ variant: "primary", className: "self-start" })}>
-              Đăng nhập / Đăng ký
-            </LoginLink>
-          </div>
-        ) : (
-          <>
-            {/* Tab: Giải thích hiển thị trước */}
-            <div role="tablist" aria-label="Nội dung tra từ" onKeyDown={onTabKeyDown} className="tabs-line shrink-0 px-3">
-              {tabs.map(([k, label, count]) => (
-                <button
-                  key={k}
-                  role="tab"
-                  data-tab={k}
-                  aria-selected={tab === k}
-                  tabIndex={tab === k ? 0 : -1}
-                  onClick={() => setTab(k)}
-                  className="tab min-h-10 text-[15px]"
-                >
-                  <span>{label}</span>
-                  {count !== null && <span className="font-mono text-xs text-muted">{count}</span>}
-                </button>
-              ))}
-            </div>
-
-            <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto overscroll-contain px-5 py-3.5">
-              {showMouth && d?.ipa && <MouthSim key={key} word={word} ipa={d.ipa} />}
-              {tab === "explain" ? (
-                d ? (
-                  <div className="flex flex-col gap-3.5">
-                    {/* Dạng từ điển + loại từ + ngữ pháp gom gọn 1 khối (không lặp IPA đã có ở đầu bảng) */}
-                    {(!!d.lemma || !!d.pos || !!d.grammar) && (
-                      <div className="word-meta">
-                        <div className="flex flex-wrap items-center gap-2">
-                          {!!d.lemma &&
-                            (showLemmaSpeak ? (
-                              <button
-                                {...speakProps(d.lemma)}
-                                title="Bấm để nghe dạng từ điển · giữ để nghe chậm"
-                                className={`press inline-flex cursor-pointer items-center gap-1.5 rounded-md font-display text-[17px] leading-snug font-extrabold transition hover:text-accent-text ${speaking === d.lemma ? "text-accent-text" : ""}`}
-                              >
-                                <span>{d.lemma}</span>
-                                <Volume2 className="size-3.5 shrink-0 text-accent-text" />
-                              </button>
-                            ) : (
-                              <span className="font-display text-[17px] leading-snug font-extrabold">{d.lemma}</span>
-                            ))}
-                          {!!d.pos && <span className="badge">{d.pos}</span>}
-                        </div>
-                        {!!d.grammar && <p className="text-[13px] leading-5 font-medium text-muted select-text">{d.grammar}</p>}
-                      </div>
-                    )}
-
-                    {/* Giải thích ngữ cảnh lên đầu để đọc ngay khi bấm từ */}
-                    {!!d.explanation && <Rich text={d.explanation} className="text-[15px] leading-[23px] whitespace-pre-line" />}
-
-                    {/* Các nghĩa phổ biến của từ gốc (kiểu từ điển): nghĩa · cấu trúc dùng · ví dụ (bấm nghe) */}
-                    {!!d.senses?.length && (
-                      <Section title={d.senses.length > 1 ? "Các nghĩa thường gặp" : "Nghĩa"}>
-                        {d.senses.map((s, i) => {
-                          const spoken = plain(s.de);
-                          const isPlaying = speaking === spoken;
-                          return (
-                            <div key={i} className="word-sense" data-current={s.current || undefined} data-playing={isPlaying || undefined}>
-                              <div className="flex items-center gap-2">
-                                <span className="flex-1 text-[15px] font-bold">
-                                  {i + 1}. {s.meaning}
-                                </span>
-                                {s.current && d.senses!.length > 1 && <span className="badge badge-accent">Trong câu này</span>}
-                              </div>
-                              {!!s.use && <Rich text={s.use} className="text-[13px] font-semibold text-muted" />}
-                              <button
-                                {...speakProps(spoken)}
-                                className="press -mx-1.5 flex cursor-pointer items-start gap-2 rounded-lg px-1.5 py-1 text-left transition hover:bg-card-2/70"
-                                title="Bấm để nghe · giữ để nghe chậm"
-                              >
-                                <span
-                                  className={`icon-bubble mt-0.5 size-6 shrink-0 rounded-full ${isPlaying ? "bg-accent text-on-accent" : "tint-accent"}`}
-                                >
-                                  {isPlaying ? <Volume2 className="size-3" /> : <Play className="size-2.5 translate-x-px fill-current" />}
-                                </span>
-                                <span className="min-w-0 flex-1">
-                                  <Rich text={s.de} className="text-[15px] leading-[22px]" />
-                                  {!!s.tr && <span className="block text-sm leading-5 text-muted">{s.tr}</span>}
-                                </span>
-                              </button>
-                            </div>
-                          );
-                        })}
-                      </Section>
-                    )}
-
-                    {/* Mẹo nhớ + từ đi kèm → nghĩa */}
-                    {(!!d.tip || !!d.cues?.length) && (
-                      <div className="word-tip text-[15px] leading-[22px]">
-                        <span className="flex items-center gap-1.5 text-sm font-bold text-amber">
-                          <Lightbulb className="size-4 shrink-0" /> Mẹo nhớ
-                        </span>
-                        {!!d.tip && <p>{d.tip}</p>}
-                        {d.cues?.map((c, i) => (
-                          <p key={i} className="text-sm leading-5">
-                            <i className="font-semibold text-foreground">{c.cue}</i>
-                            <span className="text-muted"> → {c.meaning}</span>
-                          </p>
-                        ))}
-                      </div>
-                    )}
-
-                    {/* Từ đồng nghĩa (bấm để nghe phát âm) */}
-                    {!!d.synonyms?.length && (
-                      <Section title="Từ đồng nghĩa">
-                        <div className="flex flex-wrap gap-2">
-                          {d.synonyms.map((s, i) => (
-                            <button
-                              key={i}
-                              {...speakProps(s.word)}
-                              title="Bấm để nghe phát âm · giữ để nghe chậm"
-                              className={`surface press inline-flex cursor-pointer items-center gap-1.5 border px-3 py-1.5 text-left text-sm transition ${speaking === s.word ? "border-accent bg-accent-soft" : "border-line hover:border-line-strong"}`}
-                            >
-                              <Volume2 className="size-3.5 shrink-0 text-accent-text" />
-                              <b className="font-bold">{s.word}</b>
-                              {!!s.note && <span className="text-xs text-muted">· {s.note}</span>}
-                            </button>
-                          ))}
-                        </div>
-                      </Section>
-                    )}
-
-                    {/* Phân biệt các dạng quan trọng */}
-                    {!!d.forms?.length && (
-                      <Section title="Phân biệt các dạng">
-                        <ul className="flex flex-col gap-1.5">
-                          {d.forms.map((f, i) => (
-                            <li key={i} className="flex gap-2 text-[15px] leading-[22px]">
-                              <span className="text-muted">•</span>
-                              <span>
-                                <b className="font-bold">{f.form}</b>
-                                {!!f.note && <span className="text-muted">: {f.note}</span>}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      </Section>
-                    )}
-
-                    {/* Câu hay gặp với từ này (bấm để nghe) */}
-                    {!!d.idiom && (
-                      <button
-                        {...speakProps(d.idiom.de)}
-                        data-playing={speaking === d.idiom.de || undefined}
-                        title="Bấm để nghe · giữ để nghe chậm"
-                        className="word-sense press cursor-pointer text-left"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="label">Câu hay gặp</span>
-                          <Volume2 className="size-3.5 shrink-0 text-accent-text" />
-                        </div>
-                        <span className="font-bold">„{d.idiom.de}“</span>
-                        {!!d.idiom.note && <span className="text-sm leading-5 text-muted">{d.idiom.note}</span>}
-                      </button>
-                    )}
-                  </div>
-                ) : detail.error ? (
-                  <ErrorRow text={detail.error} onRetry={retry} />
-                ) : (
-                  <ExplainSkeleton />
-                )
-              ) : inLessons.data ? (
-                inLessons.data.items.length ? (
-                  <LessonMatchList key={key} matches={inLessons.data} first={6} onOpen={close} />
-                ) : (
-                  <p className="empty py-6">
-                    Chưa có bài {lessonId ? "nào khác" : "nào"} có từ “{inLessons.data.word}”.
-                  </p>
-                )
-              ) : inLessons.error ? (
-                <ErrorRow text={inLessons.error} onRetry={retry} />
-              ) : (
-                <Skeleton widths={["90%", "60%", "80%", "50%"]} height="h-3.5" />
+    <>
+      <div className="dialog-backdrop" onClick={(e) => e.target === e.currentTarget && close()}>
+        <div
+          ref={panel}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-label={word}
+          data-sec="de"
+          className="dialog word-sheet max-w-[640px] gap-0 overflow-hidden p-0 outline-none sm:p-0 md:max-h-[82vh]"
+        >
+          {/* Từ + phiên âm IPA + loa + đóng, nghĩa theo ngữ cảnh ngay bên dưới */}
+          <div className="flex flex-col gap-1 border-b border-line px-5 pt-2 pb-3 md:pt-4">
+            <div className="flex items-center gap-2">
+              <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                <h2 className="truncate font-display text-2xl leading-tight font-extrabold tracking-tight sm:text-[26px]">{word}</h2>
+                {!!d?.ipa && <span className="font-mono text-sm font-medium text-muted select-text">{d.ipa}</span>}
+              </div>
+              {saved && (
+                <span className="badge badge-ok shrink-0">
+                  <Bookmark className="size-3 fill-current" /> <span className="max-sm:sr-only">{autoSavedKey === key ? "Đã tự lưu" : "Đã lưu"}</span>
+                </span>
               )}
+              <IconButton
+                {...speakProps(word)}
+                title="Nghe phát âm (giữ hoặc Shift + bấm để nghe chậm)"
+                aria-label="Nghe phát âm"
+                className={`press rounded-full ${speaking === word ? "bg-accent text-on-accent" : "tint-accent"}`}
+              >
+                <Volume2 className="size-[18px]" />
+              </IconButton>
+              {/* Cụm dài không có phiên âm → không có khẩu hình */}
+              {!!d?.ipa && (
+                <IconButton
+                  onClick={() => setMouthKey(key)}
+                  aria-haspopup="dialog"
+                  title="Xem khẩu hình: miệng và lưỡi đặt thế nào"
+                  aria-label="Khẩu hình"
+                  className="press tint-accent rounded-full"
+                >
+                  <LipsIcon />
+                </IconButton>
+              )}
+              <IconButton onClick={close} title="Đóng (Esc)" aria-label="Đóng" className="-mr-2 text-muted hover:text-foreground">
+                <X className="size-5" />
+              </IconButton>
             </div>
+            {loggedIn &&
+              (resolvedMeaning ? (
+                <p className="text-[17px] leading-6 font-semibold select-text">{resolvedMeaning}</p>
+              ) : meaning.error ? (
+                <ErrorRow text={meaning.error} onRetry={retry} />
+              ) : (
+                <Skeleton widths={["55%"]} height="h-[18px]" />
+              ))}
+          </div>
 
-            {/* Lưu từ vào sổ từ vựng */}
-            <div className="flex shrink-0 flex-col gap-2 border-t border-line bg-sidebar/80 px-5 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))]">
-              <Button onClick={save} disabled={saving} block variant={saved ? undefined : "primary"} className="min-h-11 font-bold">
-                {saving ? (
-                  <Loader2 className="size-[17px] animate-spin" />
-                ) : saved ? (
-                  <BookmarkMinus className="size-[17px]" />
-                ) : (
-                  <Bookmark className="size-[17px] fill-current" />
-                )}
-                {saved ? "Bỏ lưu khỏi sổ từ vựng" : "Lưu vào sổ từ vựng"}
-              </Button>
+          {!loggedIn ? (
+            <div className="surface m-5 mb-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col gap-3 p-4">
+              <div className="flex items-center gap-2.5 font-bold">
+                <span className="icon-bubble tint-accent size-8 rounded-xl">
+                  <Lock className="size-4" />
+                </span>
+                Xem nghĩa của từ
+              </div>
+              <p className="text-sm leading-5 text-muted">Đăng nhập hoặc đăng ký miễn phí để xem nghĩa của từ trong câu và lưu từ vựng.</p>
+              <LoginLink href={`/login?next=${encodeURIComponent(pathname)}`} className={buttonVariants({ variant: "primary", className: "self-start" })}>
+                Đăng nhập / Đăng ký
+              </LoginLink>
             </div>
-          </>
-        )}
+          ) : (
+            <>
+              {/* Tab: Giải thích hiển thị trước */}
+              <div role="tablist" aria-label="Nội dung tra từ" onKeyDown={onTabKeyDown} className="tabs-line shrink-0 px-3">
+                {tabs.map(([k, label, count]) => (
+                  <button
+                    key={k}
+                    role="tab"
+                    data-tab={k}
+                    aria-selected={tab === k}
+                    tabIndex={tab === k ? 0 : -1}
+                    onClick={() => setTab(k)}
+                    className="tab min-h-10 text-[15px]"
+                  >
+                    <span>{label}</span>
+                    {count !== null && <span className="font-mono text-xs text-muted">{count}</span>}
+                  </button>
+                ))}
+              </div>
+
+              <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto overscroll-contain px-5 py-3.5">
+                {tab === "explain" ? (
+                  d ? (
+                    <div className="flex flex-col gap-3.5">
+                      {/* Dạng từ điển + loại từ + ngữ pháp gom gọn 1 khối (không lặp IPA đã có ở đầu bảng) */}
+                      {(!!d.lemma || !!d.pos || !!d.grammar) && (
+                        <div className="word-meta">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {!!d.lemma &&
+                              (showLemmaSpeak ? (
+                                <button
+                                  {...speakProps(d.lemma)}
+                                  title="Bấm để nghe dạng từ điển · giữ để nghe chậm"
+                                  className={`press inline-flex cursor-pointer items-center gap-1.5 rounded-md font-display text-[17px] leading-snug font-extrabold transition hover:text-accent-text ${speaking === d.lemma ? "text-accent-text" : ""}`}
+                                >
+                                  <span>{d.lemma}</span>
+                                  <Volume2 className="size-3.5 shrink-0 text-accent-text" />
+                                </button>
+                              ) : (
+                                <span className="font-display text-[17px] leading-snug font-extrabold">{d.lemma}</span>
+                              ))}
+                            {!!d.pos && <span className="badge">{d.pos}</span>}
+                          </div>
+                          {!!d.grammar && <p className="text-[13px] leading-5 font-medium text-muted select-text">{d.grammar}</p>}
+                        </div>
+                      )}
+
+                      {/* Giải thích ngữ cảnh lên đầu để đọc ngay khi bấm từ */}
+                      {!!d.explanation && <Rich text={d.explanation} className="text-[15px] leading-[23px] whitespace-pre-line" />}
+
+                      {/* Các nghĩa phổ biến của từ gốc (kiểu từ điển): nghĩa · cấu trúc dùng · ví dụ (bấm nghe) */}
+                      {!!d.senses?.length && (
+                        <Section title={d.senses.length > 1 ? "Các nghĩa thường gặp" : "Nghĩa"}>
+                          {d.senses.map((s, i) => {
+                            const spoken = plain(s.de);
+                            const isPlaying = speaking === spoken;
+                            return (
+                              <div key={i} className="word-sense" data-current={s.current || undefined} data-playing={isPlaying || undefined}>
+                                <div className="flex items-center gap-2">
+                                  <span className="flex-1 text-[15px] font-bold">
+                                    {i + 1}. {s.meaning}
+                                  </span>
+                                  {s.current && d.senses!.length > 1 && <span className="badge badge-accent">Trong câu này</span>}
+                                </div>
+                                {!!s.use && <Rich text={s.use} className="text-[13px] font-semibold text-muted" />}
+                                <button
+                                  {...speakProps(spoken)}
+                                  className="press -mx-1.5 flex cursor-pointer items-start gap-2 rounded-lg px-1.5 py-1 text-left transition hover:bg-card-2/70"
+                                  title="Bấm để nghe · giữ để nghe chậm"
+                                >
+                                  <span
+                                    className={`icon-bubble mt-0.5 size-6 shrink-0 rounded-full ${isPlaying ? "bg-accent text-on-accent" : "tint-accent"}`}
+                                  >
+                                    {isPlaying ? <Volume2 className="size-3" /> : <Play className="size-2.5 translate-x-px fill-current" />}
+                                  </span>
+                                  <span className="min-w-0 flex-1">
+                                    <Rich text={s.de} className="text-[15px] leading-[22px]" />
+                                    {!!s.tr && <span className="block text-sm leading-5 text-muted">{s.tr}</span>}
+                                  </span>
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </Section>
+                      )}
+
+                      {/* Mẹo nhớ + từ đi kèm → nghĩa */}
+                      {(!!d.tip || !!d.cues?.length) && (
+                        <div className="word-tip text-[15px] leading-[22px]">
+                          <span className="flex items-center gap-1.5 text-sm font-bold text-amber">
+                            <Lightbulb className="size-4 shrink-0" /> Mẹo nhớ
+                          </span>
+                          {!!d.tip && <p>{d.tip}</p>}
+                          {d.cues?.map((c, i) => (
+                            <p key={i} className="text-sm leading-5">
+                              <i className="font-semibold text-foreground">{c.cue}</i>
+                              <span className="text-muted"> → {c.meaning}</span>
+                            </p>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Từ đồng nghĩa (bấm để nghe phát âm) */}
+                      {!!d.synonyms?.length && (
+                        <Section title="Từ đồng nghĩa">
+                          <div className="flex flex-wrap gap-2">
+                            {d.synonyms.map((s, i) => (
+                              <button
+                                key={i}
+                                {...speakProps(s.word)}
+                                title="Bấm để nghe phát âm · giữ để nghe chậm"
+                                className={`surface press inline-flex cursor-pointer items-center gap-1.5 border px-3 py-1.5 text-left text-sm transition ${speaking === s.word ? "border-accent bg-accent-soft" : "border-line hover:border-line-strong"}`}
+                              >
+                                <Volume2 className="size-3.5 shrink-0 text-accent-text" />
+                                <b className="font-bold">{s.word}</b>
+                                {!!s.note && <span className="text-xs text-muted">· {s.note}</span>}
+                              </button>
+                            ))}
+                          </div>
+                        </Section>
+                      )}
+
+                      {/* Phân biệt các dạng quan trọng */}
+                      {!!d.forms?.length && (
+                        <Section title="Phân biệt các dạng">
+                          <ul className="flex flex-col gap-1.5">
+                            {d.forms.map((f, i) => (
+                              <li key={i} className="flex gap-2 text-[15px] leading-[22px]">
+                                <span className="text-muted">•</span>
+                                <span>
+                                  <b className="font-bold">{f.form}</b>
+                                  {!!f.note && <span className="text-muted">: {f.note}</span>}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        </Section>
+                      )}
+
+                      {/* Câu hay gặp với từ này (bấm để nghe) */}
+                      {!!d.idiom && (
+                        <button
+                          {...speakProps(d.idiom.de)}
+                          data-playing={speaking === d.idiom.de || undefined}
+                          title="Bấm để nghe · giữ để nghe chậm"
+                          className="word-sense press cursor-pointer text-left"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="label">Câu hay gặp</span>
+                            <Volume2 className="size-3.5 shrink-0 text-accent-text" />
+                          </div>
+                          <span className="font-bold">„{d.idiom.de}“</span>
+                          {!!d.idiom.note && <span className="text-sm leading-5 text-muted">{d.idiom.note}</span>}
+                        </button>
+                      )}
+                    </div>
+                  ) : detail.error ? (
+                    <ErrorRow text={detail.error} onRetry={retry} />
+                  ) : (
+                    <ExplainSkeleton />
+                  )
+                ) : inLessons.data ? (
+                  inLessons.data.items.length ? (
+                    <LessonMatchList key={key} matches={inLessons.data} first={6} onOpen={close} />
+                  ) : (
+                    <p className="empty py-6">
+                      Chưa có bài {lessonId ? "nào khác" : "nào"} có từ “{inLessons.data.word}”.
+                    </p>
+                  )
+                ) : inLessons.error ? (
+                  <ErrorRow text={inLessons.error} onRetry={retry} />
+                ) : (
+                  <Skeleton widths={["90%", "60%", "80%", "50%"]} height="h-3.5" />
+                )}
+              </div>
+
+              {/* Lưu từ vào sổ từ vựng */}
+              <div className="flex shrink-0 flex-col gap-2 border-t border-line bg-sidebar/80 px-5 pt-2.5 pb-[max(1rem,env(safe-area-inset-bottom))]">
+                <Button onClick={save} disabled={saving} block variant={saved ? undefined : "primary"} className="min-h-11 font-bold">
+                  {saving ? (
+                    <Loader2 className="size-[17px] animate-spin" />
+                  ) : saved ? (
+                    <BookmarkMinus className="size-[17px]" />
+                  ) : (
+                    <Bookmark className="size-[17px] fill-current" />
+                  )}
+                  {saved ? "Bỏ lưu khỏi sổ từ vựng" : "Lưu vào sổ từ vựng"}
+                </Button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+      {showMouth && d?.ipa && <MouthDialog word={word} ipa={d.ipa} onClose={() => setMouthKey(null)} />}
+    </>
+  );
+}
+
+/** Popup khẩu hình, đè lên bảng tra từ; đóng thì về lại bảng */
+function MouthDialog({ word, ipa, onClose }: { word: string; ipa: string; onClose: () => void }) {
+  const panel = useRef<HTMLDivElement>(null);
+  useDialogFocus(panel, true);
+  const close = () => {
+    stopSpeaking();
+    onClose();
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopImmediatePropagation(); // chỉ đóng popup này, bảng tra từ bên dưới vẫn mở
+      stopSpeaking();
+      onClose();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [onClose]);
+  return (
+    <div className="dialog-backdrop" onClick={(e) => e.target === e.currentTarget && close()}>
+      <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Khẩu hình: ${word}`} data-sec="de" className="dialog max-w-md gap-3 outline-none">
+        <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+            <h2 className="dialog-title truncate">{word}</h2>
+            <span className="font-mono text-sm font-medium text-muted select-text">{ipa}</span>
+          </div>
+          <IconButton onClick={close} title="Đóng (Esc)" aria-label="Đóng khẩu hình" className="-mr-2 text-muted hover:text-foreground">
+            <X className="size-5" />
+          </IconButton>
+        </div>
+        <MouthSim word={word} ipa={ipa} />
       </div>
     </div>
   );
