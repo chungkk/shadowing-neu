@@ -90,15 +90,17 @@ function NewBadge() {
 export function LessonRow({
   l,
   p,
+  onPress,
 }: {
   l: LessonSummary;
   p?: ProgressSummary;
+  onPress?: () => void;
 }) {
   const { t } = useI18n();
   const dur = fmtDuration(l.duration);
   return (
     <Pressable
-      onPress={() => router.push(`/lesson/${l.id}`)}
+      onPress={onPress ?? (() => router.push(`/lesson/${l.id}`))}
       accessibilityRole="button"
       accessibilityLabel={lessonLabel(l, p, t)}
       style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 8, borderRadius: 16, backgroundColor: pressed ? C.card2 : "transparent" })}

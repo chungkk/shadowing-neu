@@ -23,6 +23,7 @@ import { C, R, STICKER, alpha, themed } from "@/lib/theme";
 import { useI18n } from "@/lib/i18n";
 import { haptic } from "@/lib/haptics";
 import { useOnceHint } from "@/lib/onceHint";
+import { CoachLine, coachDone, useCoach } from "./CoachHint";
 
 const BOX = themed((): Record<WordState | "hint", { border: string; bg: string; fg: string }> => ({
   correct: { border: alpha(C.ok, 0.55), bg: C.okSoft, fg: C.okText },
@@ -239,6 +240,7 @@ export function DictationPanel({
     justDone.current = "";
     if (fresh === `${slots[activeSlot]} `) return onTogglePlay();
     const value = fresh.replace(/\s/g, "").replace(/^[^\p{L}\p{N}]+/u, "");
+    if (value) coachDone("type");
     const at = slotForTyped(result.words, activeSlot, value);
     const next = [...slots];
     if (at !== activeSlot) {
@@ -325,6 +327,7 @@ export function DictationPanel({
     return bad;
   }, [speech, result.words]);
   const [tapHint, tapHintDone] = useOnceHint("dict-tap-word");
+  const coachTap = useCoach("tap");
 
   const activeOpen = !result.done && !!result.words[activeSlot] && isOpenWord(result.words[activeSlot]);
   const showHeader = !compact || result.done || checked;
@@ -489,10 +492,11 @@ export function DictationPanel({
         <View style={{ borderTopWidth: 1, borderTopColor: C.line, paddingTop: 10, gap: 8 }}>
           {result.done ? (
             <>
+              {coachTap && <CoachLine icon="hand.tap.fill" text={t("coach.tap")} />}
               {showTranslation && !!translation && <Text style={{ color: C.muted, fontSize: z(14.5), lineHeight: z(21) }}>{translation}</Text>}
               <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                 <Text style={{ flex: 1, color: C.muted, fontSize: z(12) }} numberOfLines={1}>
-                  {tapHint ? t("dict.tapWord") : ""}
+                  {tapHint && !coachTap ? t("dict.tapWord") : ""}
                 </Text>
                 {!!onToggleTranslation && (
                   <Pressable

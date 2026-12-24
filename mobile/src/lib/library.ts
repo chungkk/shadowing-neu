@@ -85,5 +85,8 @@ export function useLibrary() {
   // Mất mạng, chưa tải được thư viện → vẫn hiện các bài đã tải về máy (thẻ có dấu đã tải)
   const all = useMemo(() => lessons ?? offline.lessons, [lessons, offline.lessons]);
 
-  return { lessons, all, ownLessons, progressOf, error, load };
+  // Khách: không có tiến độ trên server. Có tài khoản: đã tải đủ (at = 0 là tải thiếu)
+  const progressReady = me === null || (!!mine && mine.at > 0);
+
+  return { lessons, all, ownLessons, progressOf, progressReady, error, load };
 }

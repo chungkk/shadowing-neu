@@ -43,6 +43,7 @@ import { api, fileForm, type DictResult, type Points, type VocabItem } from "@/l
 import { useAuth } from "@/lib/auth";
 import { askLogin, micDenied, showError } from "@/lib/dialogs";
 import { haptic } from "@/lib/haptics";
+import { closeFirstLesson } from "@/lib/onboarding";
 import { useI18n } from "@/lib/i18n";
 import { CONTENT_MAX, useLayout } from "@/lib/layout";
 import { addPoints, reportDayStreak, setPointsTotal, syncDayStreak, usePoints } from "@/lib/points";
@@ -52,6 +53,7 @@ import { noteProgress, progressSaved, readMobileGuestDictSession, resetMobileGue
 import { prefetchGerman } from "@/lib/speak";
 import { SPEAK_PASS_SCORE, compareSpeech, liveMatch, type SpeechCheck } from "@/lib/speech-check";
 import { C, R, alpha, isDark } from "@/lib/theme";
+import { CoachLine, CoachStrip, coachDone, useCoach } from "./CoachHint";
 import { DictationList } from "./DictationList";
 import { DictationPanel, type DictDraft } from "./DictationPanel";
 import { KeyboardAvoid } from "./KeyboardAvoid";
@@ -640,6 +642,7 @@ export default function Player({
     setPlaying(true);
   }, []);
   const onMediaPlaying = () => {
+    coachDone("play"); // tiếng chạy thật rồi mới tính, video bị chặn thì gợi ý còn nguyên
     mediaPaused.current = false;
     startingUntil.current = 0;
     armAtRef.current = Math.min(armAtRef.current, Date.now() + armDelay.current);
@@ -849,6 +852,7 @@ export default function Player({
     }
     recordingsRef.current = { ...recordingsRef.current, [i]: uri };
     setRecordings((r) => ({ ...r, [i]: uri }));
+    coachDone("speak");
     const target = segments[i]?.text;
     if (user && target && durationMs >= SPEECH_CHECK_MIN_MS) {
       setChecks((c) => ({ ...c, [i]: { loading: true } }));
@@ -1059,10 +1063,12 @@ export default function Player({
   const pickWord = (w: string) => {
     const word = cleanWord(w);
     if (!word || !current) return;
+    coachDone("tap");
     quiet();
     setPicked({ word, context: current.text });
   };
   const pickPhrase = (p: Phrase, context: string) => {
+    coachDone("tap");
     quiet();
     setPicked({ word: p.base, context, marks: p.parts });
   };
@@ -1809,6 +1815,27 @@ export default function Player({
     </View>
   );
 
+  // Xong trọn 1 bài → thẻ "Bắt đầu từ đây" ở trang chủ hết việc
+  const lessonFinished = dictation && progressLoadedState && dictTotal > 0 && left <= 0;
+  useEffect(() => {
+    if (lessonFinished) closeFirstLesson();
+  }, [lessonFinished]);
+
+  const coachTap = useCoach("tap");
+  const coachSpeak = useCoach("speak");
+  // Khách ghi âm xong: máy chủ chỉ chấm cho tài khoản → nói rõ, đừng để tưởng app hỏng
+  const guestNote = !user && !!recordings[idx] && !recording && (
+    <Pressable
+      onPress={() => router.push("/login")}
+      hitSlop={6}
+      accessibilityRole="button"
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, minHeight: 44, paddingVertical: 8, paddingHorizontal: 12, borderRadius: R.md, backgroundColor: C.accentSoft, opacity: pressed ? 0.7 : 1 })}
+    >
+      <Text style={{ flex: 1, color: C.text, fontSize: 13, lineHeight: 18 }}>{t("coach.guestSpeech")}</Text>
+      <Text style={{ color: C.accentText, fontSize: 13, fontWeight: "800" }}>{t("login")}</Text>
+    </Pressable>
+  );
+
   const inDictQueue = !!queue?.includes(idx);
   const doneInQueue = queue ? queue.filter((k) => dictComplete[k]).length : 0;
   const dictPct = calcDictationPercent(doneCount, dictTotal);
@@ -1887,6 +1914,8 @@ export default function Player({
       ) : (
         speakCheck && <SpeechResult check={speakCheck} fs={fs} hidden={false} inline target={current.text} />
       )}
+      {coachSpeak && !coachTap && !recording && <CoachLine icon="mic.fill" text={t("coach.speak")} />}
+      {guestNote}
     </View>
   );
 
@@ -2039,6 +2068,7 @@ export default function Player({
         onChangeState={(s: PLAYER_STATES) => {
           if (s === PLAYER_STATES.PLAYING) {
             setYtErrState(null); // phát lại được → bỏ lớp báo lỗi
+            if (peekUnplayed.current) coachDone("play");
             if (peekUnplayed.current) playSegment(idx); // chạm thẳng vào video khi vừa mở câu từ tra từ: không phát từ 0:00
             else onMediaPlaying();
           }
@@ -2216,6 +2246,18 @@ export default function Player({
   const playSize = dictation ? (typing ? 46 : tablet ? 62 : 52) : tablet ? 68 : 60;
   const dock = (
     <View style={{ backgroundColor: C.background, borderTopColor: C.line, borderTopWidth: 1, paddingHorizontal: 12, paddingTop: typing ? 6 : tablet ? 10 : 8, paddingBottom: kbOpen && !cols ? 6 : Math.max(insets.bottom, tablet ? 12 : 8) }}>
+      {!dictation && guestNote ? (
+        <View style={{ width: "100%", maxWidth: 460, alignSelf: "center", marginBottom: 8 }}>{guestNote}</View>
+      ) : (
+        !typing && (
+          <CoachStrip
+            dictation={dictation}
+            busy={playing || recording}
+            canType={progressLoadedState && dictPick.length > 0 && !dictDone[idx]}
+            canTap={!hideText || revealed.has(idx)}
+          />
+        )
+      )}
       <View style={{ width: "100%", maxWidth: tablet ? 460 : 380, alignSelf: "center", flexDirection: "row", alignItems: "center", justifyContent: "space-evenly" }}>
         <NavButton icon="backward.end.fill" label={t("player.a11yPrev")} onPress={prev} disabled={prevIdx === undefined} size={navSize} />
         <Pressable

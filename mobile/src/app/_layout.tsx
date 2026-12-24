@@ -11,6 +11,7 @@ import { DISPLAY, Text } from "@/components/Text";
 import { ThemeRoot } from "@/components/ThemeRoot";
 import { initAds } from "@/lib/ads";
 import { AuthProvider } from "@/lib/auth";
+import { welcomeOpened } from "@/lib/onboarding";
 import { currentLang, I18nProvider } from "@/lib/i18n";
 import { C, isDark } from "@/lib/theme";
 
@@ -66,6 +67,7 @@ function AppStack() {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="welcome" options={{ headerShown: false, gestureEnabled: false }} />
         <Stack.Screen name="lesson/[id]" options={{ title: "" }} />
         <Stack.Screen name="channel" options={{ title: "" }} />
         <Stack.Screen name="admin/index" options={{ title: "" }} />
@@ -108,7 +110,7 @@ export default function RootLayout() {
   // iOS: bật playsInSilentMode từ lúc mở app để video YouTube, âm thanh ôn tập và phát lại ghi âm vẫn có tiếng khi gạt nút Im lặng
   useEffect(() => {
     setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false, interruptionMode: "mixWithOthers" }).catch(() => {});
-    initAds();
+    if (!welcomeOpened()) initAds(); // người mới: /welcome gọi sau khi trả lời xong, không đè form lên câu hỏi
   }, []);
 
   return (

@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BrandBar } from "@/components/Brand";
 import { LessonCard, LessonRow, SkeletonRow, orderForStudy, shortChannelName } from "@/components/LessonCards";
+import { FirstLessonCard } from "@/components/FirstLessonCard";
 import { Mascot } from "@/components/Mascot";
 import { DISPLAY, Text } from "@/components/Text";
 import { Button, LevelBadge, PageHeader, styles } from "@/components/ui";
@@ -160,7 +161,7 @@ export default function LessonsScreen() {
   const GAP = 16;
   const columns = tablet ? Math.min(4, Math.max(2, Math.floor((width - PAD * 2 + GAP) / (260 + GAP)))) : 1;
   const cardWidth = (width - PAD * 2 - GAP * (columns - 1)) / columns;
-  const { lessons, all, ownLessons, progressOf, error, load } = useLibrary();
+  const { lessons, all, ownLessons, progressOf, progressReady, error, load } = useLibrary();
 
   const [media, setMedia] = useState<"all" | "video" | "podcast">("all");
   const [pickedLevel, setLevel] = useState<string | null>(null);
@@ -255,6 +256,8 @@ export default function LessonsScreen() {
           </Pressable>
         </View>
       )}
+
+      <FirstLessonCard lessons={lessons} progressOf={progressOf} ready={progressReady} />
 
       {/* Bài học riêng của bạn */}
       {ownLessons.length > 0 && (
