@@ -661,7 +661,6 @@ export default function VocabList({
         word={detailWord?.item.word ?? null}
         context={detailWord?.item.context ?? ""}
         initialMeaning={detailWord?.meaning || undefined}
-        extraExamples={detailWord?.item.examples}
         loggedIn
         saved={!!detailWord}
         onSave={async () => {}}

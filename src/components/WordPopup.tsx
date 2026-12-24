@@ -2,12 +2,10 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { LoginLink } from "@/components/auth/LoginDialog";
 import { usePathname } from "next/navigation";
-import { Bookmark, BookmarkMinus, ExternalLink, Lightbulb, Loader2, Lock, Play, Volume2, X } from "lucide-react";
-import { locatePhrase } from "@/lib/phrase-match";
+import { Bookmark, BookmarkMinus, Lightbulb, Loader2, Lock, Play, Volume2, X } from "lucide-react";
 import { clientApi } from "@/lib/client-api";
 import { speakGerman, stopSpeaking } from "@/lib/speak";
 import { Button, IconButton, buttonVariants } from "@/components/ui/Button";
@@ -32,10 +30,9 @@ type WordDetail = {
   idiom?: { de: string; note: string } | null;
 };
 
-type SavedExample = { context: string; sourceUrl: string | null; sourceTitle: string };
-type TabKey = "explain" | "mouth" | "examples" | "lessons";
-/** Khẩu hình chỉ tải khi người học mở tab đó */
-const MouthSim = dynamic(() => import("@/components/MouthSim"), { ssr: false, loading: () => <div className="skeleton h-72 w-full rounded-2xl" /> });
+type TabKey = "explain" | "lessons";
+/** Khẩu hình tách file riêng: bảng hiện nghĩa trước, hình tải sau */
+const MouthSim = dynamic(() => import("@/components/MouthSim"), { ssr: false, loading: () => <div className="skeleton h-[27rem] w-full rounded-2xl" /> });
 
 const LANG = "vi"; // giao diện web chỉ có tiếng Việt
 const UNAVAILABLE = "Chưa có dữ liệu cho từ này, thử lại sau.";
@@ -127,16 +124,14 @@ function holdable(tap: () => void, hold: () => void) {
 
 /**
  * Bảng tra từ (bản web của mobile/src/components/WordSheet.tsx): từ + IPA + loa, nghĩa theo ngữ cảnh ngay bên dưới;
- * mặc định mở tab Giải thích (dạng từ điển, ngữ pháp, giải thích ngữ cảnh, các nghĩa, mẹo nhớ, đồng nghĩa…),
- * tab Khẩu hình (miệng + lưỡi cử động theo phiên âm, MouthSim), tab Ví dụ (câu trong video + ví dụ AI, bấm để nghe), tab Bài học (các bài khác có từ này trong lời thoại); nút lưu vào sổ từ.
+ * tab Giải thích (dạng từ điển, ngữ pháp, giải thích ngữ cảnh, khẩu hình MouthSim, các nghĩa, mẹo nhớ, đồng nghĩa…),
+ * tab Bài học (các bài khác có từ này trong lời thoại); nút lưu vào sổ từ.
  * Màn hẹp: trượt lên từ đáy; màn rộng: hộp giữa màn hình. Khách thấy lời mời đăng nhập.
  */
 export default function WordPopup({
   word,
   context,
-  marks,
   initialMeaning,
-  extraExamples,
   lessonId,
   loggedIn,
   saved,
@@ -147,9 +142,7 @@ export default function WordPopup({
 }: {
   word: string | null;
   context: string;
-  marks?: string[]; // mở từ cụm từ: các phần của cụm trong câu để tô sáng
   initialMeaning?: string; // nghĩa đã lưu sẵn (khi mở từ Sổ từ vựng) → hiện ngay không phải chờ
-  extraExamples?: SavedExample[]; // các câu khác chứa từ này đã lưu từ nhiều bài học
   lessonId?: number; // bài đang mở → tab Bài học không gợi ý lại chính nó
   loggedIn: boolean;
   saved: boolean;
@@ -270,14 +263,10 @@ export default function WordPopup({
   };
   const retry = () => setAttempt((a) => a + 1);
   const d = detail.data;
-  const exampleCount = (context ? 1 : 0) + (extraExamples?.length ?? 0) + (d?.examples.length ?? 0);
   const showLemmaSpeak = !!d?.lemma && d.lemma.toLowerCase() !== word.toLowerCase();
 
-  // Tab Khẩu hình chỉ có khi từ có phiên âm (cụm dài thì không)
   const tabs: [TabKey, string, number | null][] = [
     ["explain", "Giải thích", null],
-    ...(d?.ipa ? [["mouth", "Khẩu hình", null] satisfies [TabKey, string, null]] : []),
-    ["examples", "Ví dụ", exampleCount > 0 ? exampleCount : null],
     ["lessons", "Bài học", inLessons.data ? inLessons.data.lessons : null],
   ];
 
@@ -307,16 +296,7 @@ export default function WordPopup({
           <div className="flex items-center gap-2">
             <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
               <h2 className="truncate font-display text-2xl leading-tight font-extrabold tracking-tight sm:text-[26px]">{word}</h2>
-              {!!d?.ipa && (
-                <button
-                  type="button"
-                  onClick={() => setTab("mouth")}
-                  title="Xem khẩu hình"
-                  className="cursor-pointer font-mono text-sm font-medium text-muted underline decoration-dotted underline-offset-4 select-text hover:text-accent-text"
-                >
-                  {d.ipa}
-                </button>
-              )}
+              {!!d?.ipa && <span className="font-mono text-sm font-medium text-muted select-text">{d.ipa}</span>}
             </div>
             {saved && (
               <span className="badge badge-ok shrink-0">
@@ -379,9 +359,7 @@ export default function WordPopup({
             </div>
 
             <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto overscroll-contain px-5 py-3.5">
-              {tab === "mouth" && d?.ipa ? (
-                <MouthSim key={key} word={word} ipa={d.ipa} />
-              ) : tab === "explain" ? (
+              {tab === "explain" ? (
                 d ? (
                   <div className="flex flex-col gap-3.5">
                     {/* Dạng từ điển + loại từ + ngữ pháp gom gọn 1 khối (không lặp IPA đã có ở đầu bảng) */}
@@ -409,6 +387,13 @@ export default function WordPopup({
 
                     {/* Giải thích ngữ cảnh lên đầu để đọc ngay khi bấm từ */}
                     {!!d.explanation && <Rich text={d.explanation} className="text-[15px] leading-[23px] whitespace-pre-line" />}
+
+                    {/* Miệng + lưỡi cử động theo phiên âm (cụm dài không có IPA thì không hiện) */}
+                    {!!d.ipa && (
+                      <Section title="Khẩu hình">
+                        <MouthSim key={key} word={word} ipa={d.ipa} />
+                      </Section>
+                    )}
 
                     {/* Các nghĩa phổ biến của từ gốc (kiểu từ điển): nghĩa · cấu trúc dùng · ví dụ (bấm nghe) */}
                     {!!d.senses?.length && (
@@ -521,63 +506,18 @@ export default function WordPopup({
                 ) : (
                   <ExplainSkeleton />
                 )
-              ) : tab === "lessons" ? (
-                inLessons.data ? (
-                  inLessons.data.items.length ? (
-                    <LessonMatchList key={key} matches={inLessons.data} first={6} onOpen={close} />
-                  ) : (
-                    <p className="empty py-6">
-                      Chưa có bài {lessonId ? "nào khác" : "nào"} có từ “{inLessons.data.word}”.
-                    </p>
-                  )
-                ) : inLessons.error ? (
-                  <ErrorRow text={inLessons.error} onRetry={retry} />
+              ) : inLessons.data ? (
+                inLessons.data.items.length ? (
+                  <LessonMatchList key={key} matches={inLessons.data} first={6} onOpen={close} />
                 ) : (
-                  <Skeleton widths={["90%", "60%", "80%", "50%"]} height="h-3.5" />
+                  <p className="empty py-6">
+                    Chưa có bài {lessonId ? "nào khác" : "nào"} có từ “{inLessons.data.word}”.
+                  </p>
                 )
+              ) : inLessons.error ? (
+                <ErrorRow text={inLessons.error} onRetry={retry} />
               ) : (
-                <>
-                  {/* Câu trong video */}
-                  {!!context && (
-                    <ExampleRow
-                      label="Trong video"
-                      source="video"
-                      de={markWord(context, word, marks)}
-                      playing={speaking === context}
-                      {...speakProps(context)}
-                    />
-                  )}
-                  {/* Các câu khác đã gặp từ này trong nhiều bài học */}
-                  {!!extraExamples?.length &&
-                    extraExamples.map((ex, i) => (
-                      <div key={i} className="flex flex-col gap-1">
-                        <ExampleRow
-                          label={ex.sourceTitle || "Trong bài học khác"}
-                          de={markWord(ex.context, word)}
-                          playing={speaking === ex.context}
-                          {...speakProps(ex.context)}
-                        />
-                        {ex.sourceUrl && (
-                          <Link
-                            href={ex.sourceUrl}
-                            onClick={close}
-                            className="ml-10 inline-flex items-center gap-1 self-start text-xs font-bold text-link hover:underline"
-                          >
-                            <ExternalLink className="size-3" /> Mở bài học
-                          </Link>
-                        )}
-                      </div>
-                    ))}
-                  {d ? (
-                    d.examples.map((ex, i) => (
-                      <ExampleRow key={i} de={ex.de} tr={ex.tr} playing={speaking === plain(ex.de)} {...speakProps(plain(ex.de))} />
-                    ))
-                  ) : detail.error ? (
-                    <ErrorRow text={detail.error} onRetry={retry} />
-                  ) : (
-                    <Skeleton widths={["90%", "60%", "80%", "50%"]} height="h-3.5" />
-                  )}
-                </>
+                <Skeleton widths={["90%", "60%", "80%", "50%"]} height="h-3.5" />
               )}
             </div>
 
@@ -604,18 +544,6 @@ export default function WordPopup({
 /** "Câu có **từ** cần học" → bỏ dấu ** để đọc */
 const plain = (s: string) => s.replace(/\*\*/g, "");
 
-/** Bọc từ đang xem (hoặc các phần của cụm từ) trong câu gốc bằng ** để tô sáng như ví dụ AI */
-function markWord(sentence: string, word: string, parts?: string[]) {
-  const ranges = parts && locatePhrase(sentence, parts);
-  if (ranges) {
-    let out = sentence;
-    for (const [s, e] of [...ranges].sort((a, b) => b[0] - a[0])) out = `${out.slice(0, s)}**${out.slice(s, e)}**${out.slice(e)}`;
-    return out;
-  }
-  const i = sentence.toLowerCase().indexOf(word.toLowerCase());
-  return i < 0 ? sentence : `${sentence.slice(0, i)}**${sentence.slice(i, i + word.length)}**${sentence.slice(i + word.length)}`;
-}
-
 /** Hiện chữ, phần **…** tô đậm màu nhấn xanh lá */
 function Rich({ text, className }: { text: string; className?: string }) {
   return (
@@ -639,35 +567,6 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
       <span className="label">{title}</span>
       {children}
     </div>
-  );
-}
-
-/** 1 ví dụ: ▶ câu tiếng Đức (từ cần học tô vàng) + bản dịch; bấm để nghe, giữ để nghe chậm */
-function ExampleRow({
-  label,
-  source,
-  de,
-  tr,
-  playing,
-  ...press
-}: { label?: string; source?: "video"; de: string; tr?: string; playing: boolean } & ReturnType<typeof holdable>) {
-  return (
-    <button
-      {...press}
-      className="word-example press"
-      data-source={source}
-      data-playing={playing || undefined}
-      title="Bấm để nghe · giữ để nghe chậm"
-    >
-      <span className={`icon-bubble size-7 shrink-0 rounded-full ${playing ? "bg-accent text-on-accent" : "tint-accent"} ${label ? "mt-[18px]" : ""}`}>
-        {playing ? <Volume2 className="size-3.5" /> : <Play className="size-3 translate-x-px fill-current" />}
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        {!!label && <span className="label text-[11px]">{label}</span>}
-        <Rich text={de} className="leading-[22px] font-semibold" />
-        {!!tr && <span className="text-sm leading-5 text-muted">{tr}</span>}
-      </span>
-    </button>
   );
 }
 

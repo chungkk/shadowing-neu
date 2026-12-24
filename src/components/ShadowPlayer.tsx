@@ -288,7 +288,7 @@ export default function ShadowPlayer({
   const [panel, setPanel] = useState<"settings" | null>(null);
   // Điện thoại đang gõ chính tả (bàn phím mở) → thu video về 0 (vẫn phát tiếng) để nhường chỗ cho ô gõ
   const [typing, setTyping] = useState(false);
-  const [picked, setPicked] = useState<{ word: string; context: string; marks?: string[] } | null>(null); // bảng tra từ đang mở
+  const [picked, setPicked] = useState<{ word: string; context: string } | null>(null); // bảng tra từ đang mở
   // Chế độ tập trung: ẩn thanh trên / thanh dưới / chân trang của cả web (html[data-focus], styles/pages/lesson-focus.css);
   // Chính tả còn ẩn cột "Lượt chính tả", đồng hồ, nhãn trình độ — chỉ còn video, ô gõ và thanh tiến độ. Nhớ cho các bài sau
   const [focus, setFocus] = useLocalStorage<boolean>("lesson-focus", false);
@@ -810,7 +810,7 @@ export default function ShadowPlayer({
   };
   const pickPhrase = (p: Phrase, context: string) => {
     pause();
-    setPicked({ word: p.base, context, marks: p.parts });
+    setPicked({ word: p.base, context });
   };
   const closePicked = useCallback(() => setPicked(null), []);
 
@@ -2128,7 +2128,6 @@ export default function ShadowPlayer({
       <WordPopup
         word={picked?.word ?? null}
         context={picked?.context ?? ""}
-        marks={picked?.marks}
         lessonId={lessonId}
         loggedIn={loggedIn}
         saved={!!picked && saved.has(picked.word.toLowerCase())}

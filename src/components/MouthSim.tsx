@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Eye, Snail, Volume2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import MouthSide from "@/components/MouthSide";
 import { REST, mix, mouthAt, parseIpa, totalDur, type Shape } from "@/lib/mouth";
-import { speakGerman, stopSpeaking } from "@/lib/speak";
+import { onGermanSpeech, speakGerman, stopSpeaking } from "@/lib/speak";
 
 /** Giọng trình duyệt không cho biết đang đọc tới đâu → ước lượng: số giây cho 1 đơn vị độ dài */
 const SEC_PER_UNIT = 0.1;
@@ -134,61 +134,42 @@ function MouthPicture({ shape: m, label }: { shape: Shape; label: string }) {
   );
 }
 
-/** Khẩu hình của 1 từ: mở ra là đọc và chạy luôn; bấm nghe thì miệng cử động theo tiếng, chạm từng âm để dừng lại xem kỹ. Đổi từ → truyền `key={word}`. */
+/** Khẩu hình của 1 từ: miệng chạy theo tiếng đọc, chạm từng âm để dừng lại xem kỹ. Đổi từ → truyền `key`. */
 export default function MouthSim({ word, ipa }: { word: string; ipa: string }) {
   const phones = useMemo(() => parseIpa(ipa), [ipa]);
   const [view, setView] = useState<{ shape: Shape; index: number }>({ shape: REST, index: -1 });
   const [playing, setPlaying] = useState(false);
   const frame = useRef(0);
-  const run = useRef(0);
 
+  // Từ này được đọc ở bất kỳ đâu trong bảng (nút Nghe, loa trên đầu bảng, tự đọc lúc mở) → miệng chạy theo
   useEffect(() => {
-    return () => {
-      run.current = -1;
+    const off = onGermanSpeech((sp) => {
       cancelAnimationFrame(frame.current);
-      stopSpeaking();
-    };
-  }, [word]);
-
-  function play(slow: boolean) {
-    stopSpeaking();
-    cancelAnimationFrame(frame.current);
-    const my = Math.max(0, run.current) + 1;
-    run.current = my;
-    setPlaying(true);
-    speakGerman(word, {
-      slow,
-      onStart: (audio) => {
-        if (run.current !== my) return;
-        cancelAnimationFrame(frame.current);
-        const guess = (totalDur(phones) * SEC_PER_UNIT) / (slow ? SLOW_BROWSER : 1);
-        let range: [number, number] | null = null; // null = chưa dò xong → miệng còn khép
-        if (audio) void voicedRange(audio.src).then((r) => (range = r ?? [0, audio.duration || guess]));
-        const t0 = performance.now();
-        const tick = () => {
-          let p = (performance.now() - t0) / 1000 / guess;
-          if (audio) {
-            p = range ? (audio.currentTime - range[0]) / (range[1] - range[0]) : -1;
-          }
-          setView(mouthAt(phones, p));
-          frame.current = requestAnimationFrame(tick);
-        };
-        tick();
-      },
-      onEnd: () => {
-        if (run.current !== my) return;
-        cancelAnimationFrame(frame.current);
-        setView({ shape: REST, index: -1 });
-        setPlaying(false);
-      },
+      const mine = sp?.text === word;
+      setPlaying(mine);
+      if (!mine) return setView({ shape: REST, index: -1 });
+      const { audio, slow, startedAt } = sp;
+      const guess = (totalDur(phones) * SEC_PER_UNIT) / (slow ? SLOW_BROWSER : 1);
+      let range: [number, number] | null = null; // null = chưa dò xong → miệng còn khép
+      if (audio) void voicedRange(audio.src).then((r) => (range = r ?? [0, audio.duration || guess]));
+      const tick = () => {
+        let p = (performance.now() - startedAt) / 1000 / guess;
+        if (audio) p = range ? (audio.currentTime - range[0]) / (range[1] - range[0]) : -1;
+        setView(mouthAt(phones, p));
+        frame.current = requestAnimationFrame(tick);
+      };
+      tick();
     });
-  }
+    return () => {
+      off();
+      cancelAnimationFrame(frame.current);
+    };
+  }, [word, phones]);
 
   /** Quay chậm cả từ, không tiếng: đủ chậm để nhìn lưỡi đi từ âm này sang âm kia */
   function watch() {
-    stopSpeaking(); // gọi onEnd của lần nghe trước → miệng về nghỉ
+    stopSpeaking();
     cancelAnimationFrame(frame.current);
-    setPlaying(false);
     const t0 = performance.now();
     const secs = totalDur(phones) * SEC_SILENT;
     const tick = () => {
@@ -204,7 +185,6 @@ export default function MouthSim({ word, ipa }: { word: string; ipa: string }) {
     const from = view.shape;
     stopSpeaking();
     cancelAnimationFrame(frame.current);
-    setPlaying(false);
     const stops = [from, ...phones[index].shapes];
     let t0 = 0;
     const tick = (now: number) => {
@@ -218,20 +198,11 @@ export default function MouthSim({ word, ipa }: { word: string; ipa: string }) {
     frame.current = requestAnimationFrame(tick);
   }
 
-  // Mở ra là đọc và chạy luôn một lần
-  const start = useEffectEvent(() => {
-    if (phones.length) play(false);
-  });
-  useEffect(() => {
-    const id = requestAnimationFrame(() => start());
-    return () => cancelAnimationFrame(id);
-  }, [word]);
-
   const active = phones[view.index];
-  if (!phones.length) return <p className="py-6 text-center text-sm text-muted">Từ này chưa có khẩu hình.</p>;
+  if (!phones.length) return null;
   return (
     <div className="flex flex-col gap-3">
-      <div className="mx-auto grid w-full max-w-[520px] grid-cols-[7fr_3fr] items-end gap-2.5">
+      <div className="mx-auto grid w-full max-w-[420px] grid-cols-[7fr_3fr] items-end gap-2.5">
         <div className="overflow-hidden rounded-2xl border border-line">
           <MouthSide shape={view.shape} voiced={!!active?.voiced} label={active ? `Mặt cắt nghiêng âm ${active.ipa}` : "Mặt cắt nghiêng, miệng nghỉ"} />
         </div>
@@ -263,10 +234,10 @@ export default function MouthSim({ word, ipa }: { word: string; ipa: string }) {
         ) : <span className="text-muted">Chạm vào từng âm để dừng lại xem kỹ và đọc mẹo.</span>}
       </p>
       <div className="flex flex-wrap justify-center gap-2">
-        <Button size="sm" variant="primary" onClick={() => play(false)}>
+        <Button size="sm" variant="primary" onClick={() => speakGerman(word)}>
           <Volume2 className="size-4" /> Nghe
         </Button>
-        <Button size="sm" onClick={() => play(true)}>
+        <Button size="sm" onClick={() => speakGerman(word, { slow: true })}>
           <Snail className="size-4" /> Nghe chậm
         </Button>
         <Button size="sm" onClick={watch}>
