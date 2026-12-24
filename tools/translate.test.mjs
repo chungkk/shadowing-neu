@@ -90,3 +90,36 @@ test("bài mới: dịch → soát → đánh dấu; dòng đã soát không b�
   await T.translateLessonLines(lines);
   assert.equal(T.savedTranslations(lines)[1], "dòng hai đã sửa cho đúng");
 });
+
+test("lượt soát: phủ định — câu hỏi \"không?\", chữ có dấu, und/unser không phải phủ định", () => {
+  const ok = R.safeFix;
+  assert.equal(ok("Hast du Zeit?", "Bạn có giờ.", "Bạn có thời gian không?"), true);
+  assert.equal(ok("Das ist unüblich.", "Điều đó phổ biến.", "Điều đó không phổ biến."), true);
+  assert.equal(ok("Unser Haus ist groß und alt.", "Nhà chúng tôi lớn và cũ.", "Nhà chúng tôi không lớn và cũ."), false);
+  assert.equal(ok("Das ist nicht gut.", "Điều đó không tốt.", "Điều đó rất tốt."), false);
+});
+
+test("câu lặp trong bài: bản sửa không bị ghi đè; số dòng dạng chuỗi và mục hỏng vẫn chạy", async () => {
+  const lines = ["Das ist fein.", "Zeile drei.", "Das ist fein."];
+  mockAi(() => true);
+  await T.translateLessonLines(lines);
+  globalThis.fetch = async () => Response.json({ choices: [{ message: { content: JSON.stringify({ loi: [{ n: "1", vi: "thế này là ổn rồi" }, { n: 2 }, { n: 99, vi: "x" }] }) } }] });
+  await T.reviewLessonLines(lines);
+  assert.deepEqual(T.translationState(lines), ["done", "done", "done"]);
+  assert.equal(T.savedTranslations(lines)[0], "thế này là ổn rồi");
+});
+
+test("chạy nền: Gemini quá tải không làm mất lượt; hồi lại thì dịch tiếp", async () => {
+  const db = new (await import("node:sqlite")).DatabaseSync(process.env.DATABASE_PATH);
+  const texts = ["Wir fahren morgen früh nach Berlin.", "Danach essen wir zusammen zu Abend."];
+  db.prepare("INSERT INTO lessons (title, video_id, segments) VALUES ('t', 'v', ?)").run(JSON.stringify(texts.map((text, i) => ({ start: i * 9, end: i * 9 + 8, text }))));
+  db.close();
+  const L = await import("../src/lib/lesson-translate.ts");
+  for (let i = 0; i < 4; i++) {
+    mockAi(() => true);
+    globalThis.fetch = async () => new Response("quá tải", { status: 503 });
+    await L.runLessonTranslate();
+  }
+  assert.ok(T.translationState(texts).includes("missing"));
+  assert.equal(globalThis.__lessonTrTries.size, 0);
+});

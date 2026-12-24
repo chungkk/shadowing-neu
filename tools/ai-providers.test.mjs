@@ -56,10 +56,10 @@ test("hasAny* checks do not advance round-robin counters; Groq keys rotate evenl
   assert.deepEqual([0, 1, 2, 3].map(() => nextTranslateProviders(false, FULL_ENV)[0].key), ["gsk_a", "gsk_b", "gsk_a", "gsk_b"]);
 });
 
-test("nextTranslateProviders: bài học Gemini → 120b; câu tự nhập 120b → Gemini; 20b luôn cuối", () => {
+test("nextTranslateProviders: bài học Gemini → 120b; câu tự nhập 120b → 20b → Gemini", () => {
   resetProviderStateForTests();
   assert.deepEqual(nextTranslateProviders(true, FULL_ENV).map((p) => p.name), [GEMINI, G_LARGE, G_LARGE, "openai", G_SMALL, G_SMALL]);
-  assert.deepEqual(nextTranslateProviders(false, FULL_ENV).map((p) => p.name), [G_LARGE, G_LARGE, GEMINI, "openai", G_SMALL, G_SMALL]);
+  assert.deepEqual(nextTranslateProviders(false, FULL_ENV).map((p) => p.name), [G_LARGE, G_LARGE, "openai", G_SMALL, G_SMALL, GEMINI]);
 });
 
 test("nextChatJsonProviders: Groq only (+ OpenAI if enabled), never Gemini by itself", () => {
@@ -131,7 +131,7 @@ test("429 and 401/403/503 cooldowns demote failing providers while keeping them 
   assert.equal(isProviderCoolingDown(initial[0], now + 5_000), true);
   assert.equal(isProviderCoolingDown(initial[0], now + 31_000), false);
   const after429 = nextTranslateProviders(false, env, now + 1_000);
-  assert.equal(after429[0].name, GEMINI);
+  assert.equal(after429[0].name, G_SMALL);
   assert.equal(after429.at(-1).name, G_LARGE);
 
   // 401 key failure demotes ALL models on that vendor+key → Gemini lên đầu

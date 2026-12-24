@@ -383,8 +383,8 @@ const openaiExtra = (model: string, fallback?: Record<string, unknown>) =>
 /**
  * Danh sách nhà cung cấp cho 1 lô dịch câu phụ đề (`translateBatch`):
  * - câu của bài học:        Gemini (tự nhiên nhất) → Groq 120b → OpenAI (nếu bật) → Groq 20b
- * - câu người dùng tự nhập: Groq 120b → Gemini → OpenAI (nếu bật) → Groq 20b
- * 20b để cuối cùng: hay dịch từng chữ, gộp câu làm lệch dòng (đo 2026-12-24).
+ * - câu người dùng tự nhập: Groq 120b → OpenAI (nếu bật) → Groq 20b → Gemini (dữ liệu người dùng: chỉ khi Groq cạn)
+ * Bài học để 20b cuối cùng: hay dịch từng chữ, gộp câu làm lệch dòng (đo 2026-12-24).
  */
 export function nextTranslateProviders(lessonText: boolean, env: EnvLike = process.env, now = Date.now()): LlmProvider[] {
   const seq = rr.translate++;
@@ -398,8 +398,10 @@ export function nextTranslateProviders(lessonText: boolean, env: EnvLike = proce
   const geminiList = buildGeminiProviders(geminiConfig(env), m.gemini, "large", 0.2);
   const openaiList = buildOpenAIProviders(openaiTextConfig(env), m.openai, openaiExtra(m.openai));
 
-  const best = lessonText ? [...geminiList, ...largeTier] : [...largeTier, ...geminiList];
-  return demoteCoolingDown([...best, ...openaiList, ...smallTier], now);
+  const ordered = lessonText
+    ? [...geminiList, ...largeTier, ...openaiList, ...smallTier]
+    : [...largeTier, ...openaiList, ...smallTier, ...geminiList];
+  return demoteCoolingDown(ordered, now);
 }
 
 /**

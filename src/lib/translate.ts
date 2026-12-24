@@ -21,7 +21,7 @@ import { REVIEW_PROMPT, isReview, safeFix } from "./translation-review";
 /**
  * Dịch câu tiếng Đức → tiếng Việt, miễn phí mà tự nhiên nhất có thể:
  *   1. Kho bản dịch trong SQLite (mỗi câu chỉ dịch 1 lần, dùng chung mọi bài / người học)
- *   2. Câu trong bài học: Gemini (tự nhiên nhất) → Groq 120b. Câu người dùng tự nhập: Groq 120b → Gemini
+ *   2. Câu trong bài học: Gemini (tự nhiên nhất) → Groq 120b. Câu người dùng tự nhập: Groq 120b → 20b → Gemini
  *   3. ChatGPT (OpenAI) chỉ khi OPENAI_TEXT_FALLBACK=1
  *   4. Groq 20b khi mọi nguồn trên đều hỏng: hay dịch từng chữ và lệch dòng nên chỉ hiện tạm, KHÔNG lưu vào kho
  * Tất cả đều lỗi → ném lỗi; giao diện vẫn còn link Google Translate.
@@ -49,6 +49,8 @@ const PROMPT =
   '- "es / er / sie / das" chỉ sự vật: gọi thẳng thứ đang được nói tới, hoặc "điều đó", "chuyện này", hoặc lược đi; tránh "nó" khi nghe gượng. Bỏ "một", "của mình", "được / bị" thừa; từ đệm (halt, eben, mal, ja, doch) chuyển thành sắc thái hoặc bỏ.\n' +
   "- Từ ghép, khái niệm: dùng cách gọi quen thuộc trong tiếng Việt, không ghép nghĩa từng thành phần, không để sót từ tiếng Đức / tiếng Anh khi tiếng Việt có từ tương đương. Giữ nguyên tên riêng và chính từ tiếng Đức đang được giảng nghĩa.\n" +
   "- Đổi trật tự từ theo lối tiếng Việt nhưng giữ đủ ý: không thêm, không bớt, không đổi phủ định, thời gian, số liệu. Xưng hô thống nhất giữa các dòng.\n" +
+  '- Phụ đề do máy nghe nên có chữ sai, dính hoặc cụt: đoán chữ đúng theo ngữ cảnh rồi dịch (vd "Tennisspieler gekocht" là "gecoacht" → "huấn luyện"); không đoán được thì dịch phần chắc chắn, không bịa.\n' +
+  '- Tên chương trình, ứng dụng, đài giữ đúng như câu gốc (ARD Sounds vẫn là ARD Sounds). "wir" là "chúng tôi" khi không gồm người nghe. "Mitte 30" → "khoảng 35 tuổi", "Ende 50" → "gần 60 tuổi"; "jeder zweite" → "cứ hai người thì một". "auf Deutsch" là "trong tiếng Đức", không phải tiếng Việt.\n' +
   "Một câu có thể bị ngắt sang nhiều dòng: mỗi dòng chỉ dịch phần chữ của chính nó (bản dịch cũng dở dang theo, đọc nối các dòng vẫn trôi chảy), TUYỆT ĐỐI không gộp nội dung dòng sau vào dòng trước.\n" +
   'Trả về đúng JSON {"t": {"1": bản dịch dòng 1, "2": bản dịch dòng 2, …}}: đủ mọi khóa có trong đầu vào, khóa nào dịch đúng dòng có khóa đó, không giải thích.';
 
@@ -1185,15 +1187,22 @@ export async function reviewLessonLines(lines: string[]): Promise<void> {
     providersList: lessonBackgroundProviders(true),
     timeoutMs: 40_000,
   });
-  const fixes = new Map(loi.map((e) => [e.n - 1, e.vi.trim()]));
+  // Theo khoá, không theo dòng: câu lặp lại trong bài chỉ có 1 bản dịch, bản sửa không được bị bản cũ của dòng kia ghi đè
+  const fixes = new Map<string, string>();
+  for (const e of loi) {
+    const i = Number(e.n) - 1;
+    const old = cached.get(keys[i]);
+    if (state[i] !== "draft" || !old || typeof e.vi !== "string") continue;
+    const vi = e.vi.trim();
+    if (!fixes.has(keys[i]) && safeFix(lines[i], old, vi) && looksTranslated(lines[i], vi)) {
+      fixes.set(keys[i], vi);
+      console.log(`[lesson-translate] sửa: ${lines[i]} | ${old} → ${vi}`);
+    }
+  }
   saveTranslations(
     lines.flatMap((text, i) => {
       if (state[i] !== "draft") return [];
-      const old = cached.get(keys[i])!;
-      const fixed = fixes.get(i);
-      const ok = fixed !== undefined && safeFix(text, old, fixed) && looksTranslated(text, fixed);
-      if (ok) console.log(`[lesson-translate] sửa: ${text} | ${old} → ${fixed}`);
-      return [{ key: keys[i], text, translation: ok ? fixed : old, provider: `${by.get(keys[i]) ?? ""}${REVIEWED}` }];
+      return [{ key: keys[i], text, translation: fixes.get(keys[i]) ?? cached.get(keys[i])!, provider: `${by.get(keys[i]) ?? ""}${REVIEWED}` }];
     }),
   );
 }
