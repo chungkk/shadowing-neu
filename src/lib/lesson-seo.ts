@@ -6,6 +6,7 @@ import type { Phrase } from "./phrase-match";
 import { mergeIntoSentences, type Segment } from "./subtitles";
 import { isPodcastId } from "./media";
 import { channelSlug } from "./slug";
+import { savedTranslations } from "./translate";
 
 export type CefrLevel = "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
 
@@ -376,14 +377,14 @@ export function lessonStudyContent(segments: Segment[]): {
   const texts = merged.map((s) => s.text.trim()).filter(Boolean);
   if (!texts.length) return { sentences: [], phrases: [], translatedCount: 0 };
 
-  const viKeys = texts.map((t) => `vi:${sha1(t)}`);
   const phrKeys = texts.map((t) => `phr1:vi:${sha1(t)}`);
-  const cached = getTranslations([...new Set([...viKeys, ...phrKeys])]);
+  const cached = getTranslations([...new Set(phrKeys)]);
 
+  const saved = savedTranslations(merged.map((s) => s.text.trim()));
   let translatedCount = 0;
-  const sentences: LessonTranscriptLine[] = merged.map((s) => {
+  const sentences: LessonTranscriptLine[] = merged.map((s, i) => {
     const text = s.text.trim();
-    const vi = text ? (cached.get(`vi:${sha1(text)}`) ?? null) : null;
+    const vi = saved[i] || null;
     if (vi) translatedCount++;
     return { text, vi, start: s.start };
   });

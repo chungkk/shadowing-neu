@@ -17,15 +17,15 @@ import {
 import { getTranslations, saveTranslations } from "./db";
 
 /**
- * Dịch câu tiếng Đức → tiếng Việt, rẻ nhất có thể:
+ * Dịch câu tiếng Đức → tiếng Việt, miễn phí mà tự nhiên nhất có thể:
  *   1. Kho bản dịch trong SQLite (mỗi câu chỉ dịch 1 lần, dùng chung mọi bài / người học)
- *   2. Groq 20b, luân phiên đều các key; lỗi/429 tự chuyển key khác
- *   3. Câu nào tầng nhỏ chưa dịch (trả lại nguyên tiếng Đức) → Groq 120b
- *   4. Gemini (gói miễn phí) → ChatGPT (OpenAI) dự phòng cuối chỉ khi OPENAI_TEXT_FALLBACK=1
+ *   2. Câu trong bài học: Gemini (tự nhiên nhất) → Groq 120b. Câu người dùng tự nhập: Groq 120b → Gemini
+ *   3. ChatGPT (OpenAI) chỉ khi OPENAI_TEXT_FALLBACK=1
+ *   4. Groq 20b khi mọi nguồn trên đều hỏng: hay dịch từng chữ và lệch dòng nên chỉ hiện tạm, KHÔNG lưu vào kho
  * Tất cả đều lỗi → ném lỗi; giao diện vẫn còn link Google Translate.
  *
  * Biến môi trường (tuỳ chọn):
- * - GEMINI_API_KEYS / GEMINI_MODEL             Gemini dự phòng (mặc định "gemini-3.5-flash-lite")
+ * - GEMINI_API_KEYS / GEMINI_MODEL             Gemini (mặc định "gemini-3.5-flash-lite")
  * - TRANSLATE_MODEL                            mô hình Groq tầng nhỏ (mặc định "openai/gpt-oss-20b")
  * - TRANSLATE_RETRY_MODEL                      mô hình Groq tầng lớn (mặc định "openai/gpt-oss-120b")
  * - DUB_TRANSLATE_MODEL                        mô hình Groq riêng cho thuyết minh (mặc định dùng TRANSLATE_RETRY_MODEL)
@@ -40,10 +40,14 @@ type Provider = LlmProvider;
 export const translationEnabled = () => hasAnyTranslateProvider();
 
 const PROMPT =
-  "Bạn là người dịch phụ đề tiếng Đức sang tiếng Việt cho người học tiếng Đức. " +
-  'Nhận JSON {"s": {"1": dòng 1, "2": dòng 2, …}} là các dòng phụ đề liên tiếp trong một video. ' +
-  "Dịch từng dòng sang tiếng Việt tự nhiên, sát nghĩa, dựa vào ngữ cảnh các dòng xung quanh. " +
-  "Một câu có thể bị ngắt sang nhiều dòng: khi đó mỗi dòng chỉ dịch phần chữ của chính nó (bản dịch cũng dở dang theo), TUYỆT ĐỐI không gộp nội dung dòng sau vào dòng trước. " +
+  "Bạn là biên dịch viên phụ đề Đức – Việt giỏi, dịch cho người Việt đang học tiếng Đức. " +
+  'Nhận JSON {"s": {"1": dòng 1, "2": dòng 2, …}} là các dòng phụ đề trong một video, thường liên tiếp nhau.\n' +
+  "Đọc hết các dòng để hiểu đang nói chuyện gì, rồi dịch từng dòng theo đúng NGHĨA, bằng câu tiếng Việt mà người Việt thật sự nói:\n" +
+  '- Thành ngữ, cụm cố định, nghĩa bóng: dịch ý, không dịch từng chữ. Vd "Das ist nicht mein Bier" → "Đó không phải chuyện của tôi"; "etwas in einem anderen Licht erscheinen lassen" → "khiến ta nhìn điều gì theo một góc khác".\n' +
+  '- "es / er / sie / das" chỉ sự vật: gọi thẳng thứ đang được nói tới, hoặc "điều đó", "chuyện này", hoặc lược đi; tránh "nó" khi nghe gượng. Bỏ "một", "của mình", "được / bị" thừa; từ đệm (halt, eben, mal, ja, doch) chuyển thành sắc thái hoặc bỏ.\n' +
+  "- Từ ghép, khái niệm: dùng cách gọi quen thuộc trong tiếng Việt, không ghép nghĩa từng thành phần, không để sót từ tiếng Đức / tiếng Anh khi tiếng Việt có từ tương đương. Giữ nguyên tên riêng và chính từ tiếng Đức đang được giảng nghĩa.\n" +
+  "- Đổi trật tự từ theo lối tiếng Việt nhưng giữ đủ ý: không thêm, không bớt, không đổi phủ định, thời gian, số liệu. Xưng hô thống nhất giữa các dòng.\n" +
+  "Một câu có thể bị ngắt sang nhiều dòng: mỗi dòng chỉ dịch phần chữ của chính nó (bản dịch cũng dở dang theo, đọc nối các dòng vẫn trôi chảy), TUYỆT ĐỐI không gộp nội dung dòng sau vào dòng trước.\n" +
   'Trả về đúng JSON {"t": {"1": bản dịch dòng 1, "2": bản dịch dòng 2, …}}: đủ mọi khóa có trong đầu vào, khóa nào dịch đúng dòng có khóa đó, không giải thích.';
 
 const BATCH = 25; // số câu mỗi lần gọi AI
@@ -124,6 +128,9 @@ export function looksTranslated(source: string, translation: string): boolean {
   // Bản dịch vẫn còn nhiều ký tự ngoại ngữ (Nhật/Trung/Hàn/Nga/Ả Rập/Thái) → chưa dịch
   if (outNonLatin > 0 && outLetters > 0 && outNonLatin / outLetters > 0.2) return false;
 
+  // Câu gốc chữ Latin mà bản dịch lẫn chữ Trung / Nhật / Ả Rập… ("khởi动") → mô hình bị lỗi giữa chừng
+  if (srcNonLatin === 0 && outNonLatin > 0) return false;
+
   if (srcNonLatin > 0) {
     if (norm(t) === norm(source)) return false;
     // Cụm CJK rất ngắn (tên riêng 1–4 chữ, vd "東京" → "Tokyo") sau khi bỏ hết ký tự CJK là hợp lệ
@@ -194,7 +201,16 @@ export function looksTranslated(source: string, translation: string): boolean {
   return viHits > 0 && viHits / words.length >= 0.5;
 }
 
-const keyOf = (text: string) => "vi:" + createHash("sha1").update(text.trim()).digest("hex");
+const sha1 = (text: string) => createHash("sha1").update(text.trim()).digest("hex");
+const keyOf = (text: string) => "vi2:" + sha1(text);
+/** Kho trước 2026-12-24 (đa số do Groq 20b dịch, hay sống sượng): câu được dịch lại khi có người mở; bản cũ chỉ dùng khi AI không gọi được */
+const oldKeyOf = (text: string) => "vi:" + sha1(text);
+
+/** Bản dịch đã lưu của từng câu (không gọi AI): bản mới, chưa có thì bản cũ; "" = chưa có */
+export function savedTranslations(sentences: string[]): string[] {
+  const cached = getTranslations(sentences.flatMap((s) => [keyOf(s), oldKeyOf(s)]));
+  return sentences.map((s) => [cached.get(keyOf(s)), cached.get(oldKeyOf(s))].find((t) => t && looksTranslated(s, t)) ?? "");
+}
 
 class FormatError extends Error {}
 
@@ -277,7 +293,7 @@ async function callProvider(
         ],
         ...p.extra,
       },
-      AbortSignal.timeout(45_000),
+      AbortSignal.timeout(p.vendor === "gemini" ? 15_000 : 45_000), // Gemini đứng đầu, thường ~3 s: treo thì chuyển Groq sớm
     );
     if (res.status === 429) {
       const errText = await res.text();
@@ -303,17 +319,17 @@ async function callProvider(
 /**
  * Dịch 1 lô câu: thử lần lượt từng nhà cung cấp; câu nào chưa ra tiếng Việt thì gửi riêng
  * cho nhà cung cấp kế tiếp. Nhà cung cấp nào cũng gộp câu (sai định dạng) → chia đôi lô, dịch lại.
- * Trả về bản dịch ("" = chưa dịch được) + tên nhà cung cấp.
+ * Trả về bản dịch ("" = chưa dịch được) + tên nhà cung cấp; draft = do mô hình nhỏ dịch, đừng lưu.
  */
 async function translateBatch(
   sentences: string[],
-  systemPrompt = PROMPT,
-): Promise<{ out: string; provider: string }[]> {
-  const result = sentences.map(() => ({ out: "", provider: "" }));
+  lessonText: boolean,
+): Promise<{ out: string; provider: string; draft: boolean }[]> {
+  const result = sentences.map(() => ({ out: "", provider: "", draft: false }));
   let todo = sentences.map((_, i) => i);
   let formatError = false;
   const stuck = new Set<string>(); // model đang treo → bỏ qua các key còn lại của nó
-  const list = nextTranslateProviders();
+  const list = nextTranslateProviders(lessonText);
   if (!list.length) throw new Error("Server chưa cấu hình AI để dịch.");
 
   for (let idx = 0; idx < list.length; idx++) {
@@ -324,11 +340,11 @@ async function translateBatch(
       const out = await callProvider(
         p,
         todo.map((i) => sentences[i]),
-        systemPrompt,
+        PROMPT,
         idx === list.length - 1,
       );
       todo.forEach((i, k) => {
-        if (looksTranslated(sentences[i], out[k])) result[i] = { out: out[k], provider: p.name };
+        if (looksTranslated(sentences[i], out[k])) result[i] = { out: out[k], provider: p.name, draft: p.tier === "small" };
       });
       todo = todo.filter((i) => !result[i].out);
       if (todo.length) console.error(`[translate] ${p.name}: ${todo.length} câu chưa dịch, thử tiếp`);
@@ -343,7 +359,7 @@ async function translateBatch(
     for (const part of [todo.slice(0, mid), todo.slice(mid)]) {
       const res = await translateBatch(
         part.map((i) => sentences[i]),
-        systemPrompt,
+        lessonText,
       ).catch(() => null);
       part.forEach((i, k) => {
         if (res?.[k].out) result[i] = res[k];
@@ -1087,8 +1103,11 @@ export function hasUncachedSentences(sentences: string[]): boolean {
   });
 }
 
-/** Dịch danh sách câu (giữ thứ tự). Câu đã có trong kho thì không gọi AI. "" = chưa dịch được. */
-export async function translateSentences(sentences: string[]): Promise<string[]> {
+/**
+ * Dịch danh sách câu (giữ thứ tự). Câu đã có trong kho thì không gọi AI. "" = chưa dịch được.
+ * `lessonText`: câu của bài học (không phải người dùng tự nhập) → ưu tiên Gemini.
+ */
+export async function translateSentences(sentences: string[], lessonText = false): Promise<string[]> {
   const keys = sentences.map(keyOf);
   const cached = getTranslations(keys);
   // Bản dịch hỏng đã lỡ lưu từ trước (vẫn là tiếng Đức) → bỏ qua để dịch lại, ghi đè
@@ -1109,17 +1128,22 @@ export async function translateSentences(sentences: string[]): Promise<string[]>
     Array.from({ length: Math.min(2, chunks.length) }, async () => {
       while (cursor < chunks.length) {
         const chunk = chunks[cursor++];
-        const res = await translateBatch(chunk);
-        // Chỉ lưu câu dịch được; câu hỏng lần sau sẽ thử lại
+        const res = await translateBatch(chunk, lessonText).catch((e) => {
+          if (savedTranslations(chunk).every(Boolean)) return null; // AI hỏng nhưng còn bản cũ → dùng tạm
+          throw e;
+        });
+        if (!res) continue;
+        // Chỉ lưu câu dịch được bằng mô hình tốt; câu hỏng / bản tạm lần sau sẽ thử lại
         const rows = chunk
-          .map((text, k) => ({ key: keyOf(text), text, translation: res[k].out, provider: res[k].provider }))
+          .map((text, k) => ({ key: keyOf(text), text, translation: res[k].out, provider: res[k].provider, draft: res[k].draft }))
           .filter((r) => r.translation);
-        saveTranslations(rows);
+        saveTranslations(rows.filter((r) => !r.draft));
         for (const r of rows) cached.set(r.key, r.translation);
       }
     }),
   );
-  return keys.map((k) => cached.get(k) ?? "");
+  const saved = keys.every((k) => cached.has(k)) ? [] : savedTranslations(sentences);
+  return keys.map((k, i) => cached.get(k) ?? saved[i] ?? "");
 }
 
 /**

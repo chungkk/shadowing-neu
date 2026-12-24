@@ -364,7 +364,7 @@ export function describeActiveTranslateProviders(env: EnvLike = process.env): st
   const openai = openaiTextConfig(env);
   const parts = [
     groq && (groq.keys.length > 1 ? `Groq (${groq.keys.length} key)` : "Groq"),
-    gemini && `Gemini dự phòng cho dịch / dấu câu / thuyết minh${gemini.keys.length > 1 ? ` (${gemini.keys.length} key)` : ""}`,
+    gemini && `Gemini dịch phụ đề, dự phòng dấu câu / thuyết minh${gemini.keys.length > 1 ? ` (${gemini.keys.length} key)` : ""}`,
     openai && "OpenAI dự phòng cuối",
   ].filter(Boolean);
   return parts.length ? `Đang bật: ${parts.join(" · ")}` : "Groq · Gemini · OpenAI";
@@ -382,9 +382,11 @@ const openaiExtra = (model: string, fallback?: Record<string, unknown>) =>
 
 /**
  * Danh sách nhà cung cấp cho 1 lô dịch câu phụ đề (`translateBatch`):
- * Groq 20b (luân phiên đều các key) → Groq 120b (câu khó / dự phòng) → Gemini → OpenAI (nếu bật).
+ * - câu của bài học:        Gemini (tự nhiên nhất) → Groq 120b → OpenAI (nếu bật) → Groq 20b
+ * - câu người dùng tự nhập: Groq 120b → Gemini → OpenAI (nếu bật) → Groq 20b
+ * 20b để cuối cùng: hay dịch từng chữ, gộp câu làm lệch dòng (đo 2026-12-24).
  */
-export function nextTranslateProviders(env: EnvLike = process.env, now = Date.now()): LlmProvider[] {
+export function nextTranslateProviders(lessonText: boolean, env: EnvLike = process.env, now = Date.now()): LlmProvider[] {
   const seq = rr.translate++;
   const groq = groqTranslateConfig(env);
   const m = textModels(env);
@@ -396,7 +398,8 @@ export function nextTranslateProviders(env: EnvLike = process.env, now = Date.no
   const geminiList = buildGeminiProviders(geminiConfig(env), m.gemini, "large", 0.2);
   const openaiList = buildOpenAIProviders(openaiTextConfig(env), m.openai, openaiExtra(m.openai));
 
-  return demoteCoolingDown([...smallTier, ...largeTier, ...geminiList, ...openaiList], now);
+  const best = lessonText ? [...geminiList, ...largeTier] : [...largeTier, ...geminiList];
+  return demoteCoolingDown([...best, ...openaiList, ...smallTier], now);
 }
 
 /**

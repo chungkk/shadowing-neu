@@ -1,5 +1,5 @@
 import { getCurrentUser } from "@/lib/auth";
-import { hasUncachedSentences, translateSentences, translationEnabled } from "@/lib/translate";
+import { hasUncachedSentences, savedTranslations, translateSentences, translationEnabled } from "@/lib/translate";
 import { body, fail } from "@/lib/api";
 import { allow, clientIp, guestAiAllowed } from "@/lib/rate-limit";
 
@@ -15,15 +15,19 @@ export async function POST(req: Request) {
 
   // Nếu mọi câu đã có sẵn bản dịch hợp lệ trong SQLite → trả ngay, không trừ hạn mức
   if (hasUncachedSentences(sentences)) {
-    if (!translationEnabled()) return fail("Server chưa cấu hình AI để dịch.", 503);
+    // Không gọi AI được (chưa cấu hình / hết lượt) mà câu nào cũng còn bản cũ trong kho → dùng bản cũ
+    const saved = savedTranslations(sentences);
+    const useSaved = sentences.every((s, i) => saved[i] || !s.trim());
+    if (!translationEnabled()) return useSaved ? Response.json({ translations: saved }) : fail("Server chưa cấu hình AI để dịch.", 503);
     const user = await getCurrentUser();
     if (!allow(user ? `tr:u:${user.id}` : `tr:ip:${await clientIp()}`, user ? 120 : 30, WINDOW_MS) || (!user && !guestAiAllowed("translate"))) {
+      if (useSaved) return Response.json({ translations: saved });
       return fail("Dịch quá nhiều trong thời gian ngắn, thử lại sau ít phút.", 429);
     }
   }
 
   try {
-    return Response.json({ translations: await translateSentences(sentences) });
+    return Response.json({ translations: await translateSentences(sentences, true) });
   } catch (e) {
     return fail((e as Error).message, 502);
   }

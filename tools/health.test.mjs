@@ -8,15 +8,15 @@ const group = (id, ...states) => ({ id, name: id, model: "m", probes: states.map
 const stateOf = (groups, id) => summarize(groups).find((f) => f.id === id);
 
 test("nguồn chính chạy → ok; còn dưới nửa số key → weak", () => {
-  assert.equal(stateOf([group("groqSmall", "ok", "ok", "bad")], "translate").state, "ok");
-  assert.equal(stateOf([group("groqSmall", "ok", "limited", "bad")], "translate").state, "weak");
+  assert.equal(stateOf([group("gemini", "ok", "ok", "bad")], "translate").state, "ok");
+  assert.equal(stateOf([group("gemini", "ok", "limited", "bad")], "translate").state, "weak");
 });
 
 test("nguồn chính chết hẳn → weak nếu có dự phòng, down nếu không", () => {
-  const groups = [group("groqSmall", "limited"), group("groqLarge", "bad"), group("gemini", "ok")];
+  const groups = [group("gemini", "limited"), group("groqLarge", "bad"), group("groqSmall", "ok")];
   assert.equal(stateOf(groups, "translate").state, "weak");
-  assert.match(stateOf(groups, "translate").note, /dự phòng: gemini/);
-  assert.equal(stateOf(groups, "practice").state, "down"); // luyện câu không bao giờ dùng Gemini (dữ liệu người dùng)
+  assert.match(stateOf(groups, "translate").note, /dự phòng: groqSmall/);
+  assert.equal(stateOf([group("groqLarge", "bad"), group("gemini", "ok")], "practice").state, "down"); // luyện câu không bao giờ dùng Gemini (dữ liệu người dùng)
 });
 
 test("chưa cấu hình → off; thuyết minh cần cả dịch vụ giọng", () => {
@@ -29,11 +29,11 @@ test("chưa cấu hình → off; thuyết minh cần cả dịch vụ giọng", 
 test("healthTargets: đủ mọi key × model, không đổi lượt xoay vòng", () => {
   const env = { GROQ_API_KEYS: "gsk_a,gsk_b", GEMINI_API_KEYS: "g1,g2,g3", OPENAI_API_KEY: "sk-x" };
   resetProviderStateForTests();
-  const first = nextTranslateProviders(env)[0].key;
+  const first = nextTranslateProviders(false, env)[0].key;
   resetProviderStateForTests();
   const t = healthTargets(env);
   assert.deepEqual([t.groqSmall.length, t.groqLarge.length, t.gemini.length, t.openai.length, t.whisper.length], [2, 2, 3, 1, 4]);
-  assert.equal(nextTranslateProviders(env)[0].key, first);
+  assert.equal(nextTranslateProviders(false, env)[0].key, first);
 });
 
 test("Whisper nhiều model → gộp chung một chức năng", () => {

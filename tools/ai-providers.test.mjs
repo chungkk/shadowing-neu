@@ -43,7 +43,7 @@ test("Cloudflare is gone everywhere, leftover CLOUDFLARE_* env is ignored", () =
   const cfOnly = { CLOUDFLARE_ACCOUNT_ID: "acc", CLOUDFLARE_AI_TOKEN: "tok", CLOUDFLARE_AI_ACCOUNTS: "a:b" };
   assert.equal(hasAnyTranslateProvider(cfOnly), false);
   assert.equal(hasAnyPunctuateProvider(cfOnly), false);
-  for (const list of [nextTranslateProviders(FULL_ENV), nextChatJsonProviders("large", FULL_ENV), nextDubProviders(FULL_ENV), nextPunctuateProviders(FULL_ENV)])
+  for (const list of [nextTranslateProviders(false, FULL_ENV), nextChatJsonProviders("large", FULL_ENV), nextDubProviders(FULL_ENV), nextPunctuateProviders(FULL_ENV)])
     assert.equal(list.some((p) => p.vendor === "cloudflare" || p.url.includes("cloudflare")), false);
 });
 
@@ -53,12 +53,13 @@ test("hasAny* checks do not advance round-robin counters; Groq keys rotate evenl
     assert.equal(hasAnyTranslateProvider(FULL_ENV), true);
     assert.equal(hasAnyPunctuateProvider(FULL_ENV), true);
   }
-  assert.deepEqual([0, 1, 2, 3].map(() => nextTranslateProviders(FULL_ENV)[0].key), ["gsk_a", "gsk_b", "gsk_a", "gsk_b"]);
+  assert.deepEqual([0, 1, 2, 3].map(() => nextTranslateProviders(false, FULL_ENV)[0].key), ["gsk_a", "gsk_b", "gsk_a", "gsk_b"]);
 });
 
-test("nextTranslateProviders: Groq 20b → Groq 120b → Gemini → OpenAI", () => {
+test("nextTranslateProviders: bài học Gemini → 120b; câu tự nhập 120b → Gemini; 20b luôn cuối", () => {
   resetProviderStateForTests();
-  assert.deepEqual(nextTranslateProviders(FULL_ENV).map((p) => p.name), [G_SMALL, G_SMALL, G_LARGE, G_LARGE, GEMINI, "openai"]);
+  assert.deepEqual(nextTranslateProviders(true, FULL_ENV).map((p) => p.name), [GEMINI, G_LARGE, G_LARGE, "openai", G_SMALL, G_SMALL]);
+  assert.deepEqual(nextTranslateProviders(false, FULL_ENV).map((p) => p.name), [G_LARGE, G_LARGE, GEMINI, "openai", G_SMALL, G_SMALL]);
 });
 
 test("nextChatJsonProviders: Groq only (+ OpenAI if enabled), never Gemini by itself", () => {
@@ -101,7 +102,7 @@ test("comma-separated GROQ_API_KEYS and GEMINI_API_KEYS rotate evenly and keep t
   assert.deepEqual(small(), ["gsk_two", "gsk_one"]);
   assert.deepEqual(small(), ["gsk_one", "gsk_two"]);
   const gem = { GEMINI_API_KEYS: "g1,g2,g3" };
-  assert.deepEqual([0, 1, 2, 3].map(() => nextTranslateProviders(gem)[0].key), ["g1", "g2", "g3", "g1"]);
+  assert.deepEqual([0, 1, 2, 3].map(() => nextTranslateProviders(false, gem)[0].key), ["g1", "g2", "g3", "g1"]);
 });
 
 test("punctuateQuotaLeft: from Groq headers, unknown keys count as full, recovers over the day", () => {
@@ -123,20 +124,20 @@ test("429 and 401/403/503 cooldowns demote failing providers while keeping them 
   resetProviderStateForTests();
   const now = 1_000_000;
   const env = { GROQ_API_KEYS: "gsk_test", GEMINI_API_KEY: "AIza_test" };
-  const initial = nextTranslateProviders(env, now);
-  assert.equal(initial[0].name, G_SMALL);
+  const initial = nextTranslateProviders(false, env, now);
+  assert.equal(initial[0].name, G_LARGE);
 
   markProviderFailure(initial[0], 429, "30", now);
   assert.equal(isProviderCoolingDown(initial[0], now + 5_000), true);
   assert.equal(isProviderCoolingDown(initial[0], now + 31_000), false);
-  const after429 = nextTranslateProviders(env, now + 1_000);
-  assert.equal(after429[0].name, G_LARGE);
-  assert.equal(after429.at(-1).name, G_SMALL);
+  const after429 = nextTranslateProviders(false, env, now + 1_000);
+  assert.equal(after429[0].name, GEMINI);
+  assert.equal(after429.at(-1).name, G_LARGE);
 
   // 401 key failure demotes ALL models on that vendor+key → Gemini lên đầu
   markProviderFailure(initial[0], 401, null, now);
-  assert.equal(isProviderCoolingDown({ ...initial[0], model: DEFAULT_GROQ_LARGE_MODEL }, now + 1_000), true);
-  assert.equal(nextTranslateProviders(env, now + 1_000)[0].name, GEMINI);
+  assert.equal(isProviderCoolingDown({ ...initial[0], model: DEFAULT_GROQ_SMALL_MODEL }, now + 1_000), true);
+  assert.equal(nextTranslateProviders(false, env, now + 1_000)[0].name, GEMINI);
 
   // 503 overload demotes that model across ALL keys of the same vendor, small model stays healthy
   resetProviderStateForTests();
@@ -155,7 +156,7 @@ test("429 and 401/403/503 cooldowns demote failing providers while keeping them 
 
 test("describeActiveTranslateProviders summarizes setup without exposing keys", () => {
   const desc = describeActiveTranslateProviders(FULL_ENV);
-  assert.equal(desc, "Đang bật: Groq (2 key) · Gemini dự phòng cho dịch / dấu câu / thuyết minh · OpenAI dự phòng cuối");
+  assert.equal(desc, "Đang bật: Groq (2 key) · Gemini dịch phụ đề, dự phòng dấu câu / thuyết minh · OpenAI dự phòng cuối");
   for (const secret of ["gsk_a", "AIza_test", "sk_test", "acc_123", "cf_tok_123"]) assert.equal(desc.includes(secret), false);
   assert.equal(describeActiveTranslateProviders({ GROQ_API_KEYS: "gsk_1,gsk_2,gsk_3" }), "Đang bật: Groq (3 key)");
   assert.equal(describeActiveTranslateProviders({}), "Groq · Gemini · OpenAI");
@@ -164,7 +165,7 @@ test("describeActiveTranslateProviders summarizes setup without exposing keys", 
 test("OpenAI is off for text by default but still serves attachments (letter OCR)", () => {
   resetProviderStateForTests();
   const env = { GROQ_API_KEYS: "gsk_a", OPENAI_API_KEY: "sk_test" };
-  for (const list of [nextTranslateProviders(env), nextChatJsonProviders(undefined, env), nextChatJsonProviders("large", env), nextDubProviders(env)])
+  for (const list of [nextTranslateProviders(false, env), nextChatJsonProviders(undefined, env), nextChatJsonProviders("large", env), nextDubProviders(env)])
     assert.equal(list.some((p) => p.vendor === "openai"), false);
   assert.equal(hasAnyTranslateProvider({ OPENAI_API_KEY: "sk_test" }), false);
   assert.deepEqual(openaiAttachmentProviders(env).map((p) => p.name), ["openai"]);
@@ -176,7 +177,7 @@ test("Gemini: lesson content (translate, dub, punctuate), not plain chatJson; re
   const env = { GEMINI_API_KEYS: "AIza_1,AIza_2" };
   assert.equal(hasAnyTranslateProvider(env), true);
   assert.equal(hasAnyPunctuateProvider(env), true);
-  for (const list of [nextTranslateProviders(env), nextDubProviders(env), nextPunctuateProviders(env)]) {
+  for (const list of [nextTranslateProviders(false, env), nextDubProviders(env), nextPunctuateProviders(env)]) {
     assert.deepEqual(list.map((p) => p.vendor), ["gemini", "gemini"]);
     assert.equal(list[0].extra.reasoning_effort, "none");
   }
@@ -184,10 +185,10 @@ test("Gemini: lesson content (translate, dub, punctuate), not plain chatJson; re
   assert.deepEqual(nextChatJsonProviders("large", { ...FULL_ENV }).filter((p) => p.vendor === "gemini"), []);
 
   const now = 5_000_000;
-  const [k1] = nextTranslateProviders(env, now);
+  const [k1] = nextTranslateProviders(false, env, now);
   markProviderFailure(k1, 402, null, now, "Your prepayment credits are depleted.");
   assert.equal(isProviderCoolingDown(k1, now + 60 * 60_000), true);
-  assert.equal(nextTranslateProviders(env, now + 1).at(-1).key, k1.key);
+  assert.equal(nextTranslateProviders(false, env, now + 1).at(-1).key, k1.key);
 });
 
 test("nextWhisperProviders rotates Groq v3 <-> turbo, never uses Cloudflare, and excludes paid OpenAI by default", () => {
