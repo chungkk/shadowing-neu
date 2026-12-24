@@ -91,6 +91,9 @@ export function keepOldWords(oldText: string, body: Word[]): Word[] {
   const gap = (i0: number, i1: number, j0: number, j1: number) => {
     const o = old.slice(i0, i1);
     const n = body.slice(j0, j1);
+    // Chỗ nối cuối đoạn hay lẫn từ của câu sau; từ cũ là phần đầu của từ mới thì chính nó bị cụt; chỉ khác cách viết liền / rời → theo bản mới
+    const cut = o.length === n.length && o.some((w, k) => b[j0 + k].startsWith(norm(w)));
+    if (i1 === a.length || cut || a.slice(i0, i1).join("") === b.slice(j0, j1).join("")) return void out.push(...n);
     if (!o.length || !n.length || Math.abs(o.length - n.length) > 1 || !n.every((w) => plain(w[1])) || !o.every((w) => /^[A-Za-z]{3,}$/.test(w))) return void out.push(...n);
     const from = n[0][0];
     const last = n[n.length - 1];

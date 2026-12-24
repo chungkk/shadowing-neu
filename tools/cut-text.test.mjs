@@ -63,6 +63,9 @@ test("bản nghe lại nghe sai từ không cụt → giữ từ cũ, vẫn lấ
   const join = (old, now) => keepOldWords(old, seg(0, now).words).map((w) => w[1]).join(" ");
   assert.equal(join("wenn ich alleine bin und Barbara nicht f mich kocht", "wenn ich alleine bin und Barber, nicht für mich kocht."), "wenn ich alleine bin und Barbara, nicht für mich kocht.");
   assert.equal(join("Uhr morgens und habe meine Kollegen abgeholt", "Uhr morgens und dann hat mein Kollegen abgeholt."), "Uhr morgens und habe meine Kollegen abgeholt.");
+  assert.equal(join("eines gearteten Stockholm gibt und", "eines gearteten Stockholmsyndroms gibt und"), "eines gearteten Stockholmsyndroms gibt und");
+  assert.equal(join("in einer Situation als als", "in einer Situation als Angestellter."), "in einer Situation als Angestellter.");
+  assert.equal(join("in den Bauchfragen sehr gut", "in den Bauch fragen, sehr gut"), "in den Bauch fragen, sehr gut");
   assert.equal(join("Die M dazu hat er", "Die Möglichkeit dazu hat er"), "Die Möglichkeit dazu hat er");
   assert.equal(join("der US unter seiner F ver hat", "der US-Außenpolitik unter seiner Führung verändert hat."), "der US-Außenpolitik unter seiner Führung verändert hat.");
 });
