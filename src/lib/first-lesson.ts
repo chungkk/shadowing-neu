@@ -7,6 +7,7 @@ export type FirstLessonCandidate = {
   ownerId?: number | null;
   wordCount?: number;
   duration?: number;
+  access?: string; // "locked" = phải trả Exp → không gợi ý cho người mới
 };
 
 const ORDER = ["A1", "A2", "B1", "B2", "C1", "C2"];
@@ -26,7 +27,7 @@ function nearest(level: string): string[] {
  * giải thích thành ngữ nói nhanh nên không chọn theo độ dài. Bằng nhau thì lấy id nhỏ để thẻ không đổi bài mỗi lần tải.
  */
 export function pickFirstLesson<T extends FirstLessonCandidate>(lessons: T[], level: string): T | undefined {
-  const usable = lessons.filter((l) => l.published && l.ownerId == null && l.dictation && (l.duration ?? 0) > 0);
+  const usable = lessons.filter((l) => l.published && l.access !== "locked" && l.ownerId == null && l.dictation && (l.duration ?? 0) > 0);
   const short = usable.filter((l) => l.duration! >= MIN_SEC && l.duration! <= MAX_SEC);
   const from = short.length ? short : usable;
   const pool: T[] = [];

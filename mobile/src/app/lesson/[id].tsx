@@ -5,10 +5,11 @@ import { Platform, Pressable, Share, View } from "react-native";
 import { Text } from "@/components/Text";
 import { DownloadButton } from "@/components/DownloadButton";
 import { LessonSheet } from "@/components/LessonSheet";
+import { LockedLesson, type Locked } from "@/components/LockedLesson";
 import Player from "@/components/Player";
 import { ActionSheetModal, Button } from "@/components/ui";
 import { MascotLoader } from "@/components/MascotLoader";
-import { api, type Lesson } from "@/lib/api";
+import { api, ApiError, type Lesson } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { confirmDestructive, showError } from "@/lib/dialogs";
 import { useI18n } from "@/lib/i18n";
@@ -25,6 +26,7 @@ export default function LessonScreen() {
   const [offline, setOffline] = useState(() => readOffline(Number(id), me));
   const [lesson, setLesson] = useState<Lesson | null>(offline?.lesson ?? null);
   const downloaded = useOffline(Number(id), me) === true;
+  const [locked, setLocked] = useState<Locked | null>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -36,6 +38,7 @@ export default function LessonScreen() {
     const off = readOffline(Number(id), me);
     setOffline(off);
     setLesson(off?.lesson ?? null);
+    setLocked(null);
     setError("");
     setEditing(false);
     setMenuOpen(false);
@@ -47,13 +50,21 @@ export default function LessonScreen() {
     return api<{ lesson: Lesson }>(`/lessons/${id}?podcast=1`).then(
       (r) => {
         if (seq !== reqSeqRef.current) return;
+        setLocked(null);
         setError("");
         // Đang học bản trên máy → chỉ cập nhật file cho lần mở sau, không thay bài giữa chừng
         if (offline) refreshOffline(r.lesson, me);
         else setLesson(r.lesson);
       },
       (e: Error) => {
-        if (seq !== reqSeqRef.current || offline) return;
+        if (seq !== reqSeqRef.current) return;
+        // Bài đang khoá → màn mở khoá, kể cả khi còn bản tải về máy (mở xong thì học lại bản đó)
+        if (e instanceof ApiError && e.data.locked) {
+          setLocked(e.data as unknown as Locked);
+          setError("");
+          return;
+        }
+        if (offline) return;
         setLesson(null);
         setError(e.message);
       },
@@ -66,6 +77,8 @@ export default function LessonScreen() {
       reqSeqRef.current += 1;
     };
   }, [load, user?.id]);
+
+  if (locked) return <LockedLesson {...locked} onUnlocked={load} />;
 
   if (!lesson) {
     return (

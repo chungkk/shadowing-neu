@@ -364,7 +364,7 @@ export async function bulkDeleteLessons(ids: number[]) {
 
 export async function bulkUpdateLessons(
   ids: number[],
-  patch: { published?: boolean; dictation?: boolean; level?: Level },
+  patch: { published?: boolean; dictation?: boolean; open?: boolean; level?: Level },
 ) {
   await requireAdmin();
   if (!Array.isArray(ids) || !ids.length) return;

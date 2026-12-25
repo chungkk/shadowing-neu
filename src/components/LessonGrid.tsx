@@ -11,6 +11,7 @@ import {
   CircleCheck,
   Clock,
   Headphones,
+  Lock,
   Play,
   Video,
   X,
@@ -31,6 +32,7 @@ import { useGuestDictMap } from "@/hooks/useGuestDictMap";
 import LevelBadge from "./LevelBadge";
 import Mascot from "./Mascot";
 import { Button, IconButton } from "@/components/ui/Button";
+import { LESSON_PRICE } from "@/lib/lesson-lock";
 import { isPodcastId, lessonThumb } from "@/lib/media";
 
 const levelCatalogPath = (lv: string) => `/tieng-duc/trinh-do/${lv.toLowerCase()}`;
@@ -47,6 +49,7 @@ type Item = {
   dictSentences?: number;
   duration: number;
   dictation: boolean;
+  locked?: boolean; // phải trả Exp để mở
   percent: number; // % đã học (lượt đang học) — 0: chưa học
   dictPercent?: number; // % chính tả đã chép xong
   dictStarted?: boolean;
@@ -62,6 +65,8 @@ type MediaTab = "all" | "video" | "podcast";
 const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
 const PREVIEW_GROUPS = 4;
 const PODCAST_ROWS_PER_COL = 3;
+/** Mỗi trình độ ở trang chính chỉ hiện chừng này bài mỗi loại, còn lại ở trang trình độ */
+const LEVEL_ROW_MAX = 12;
 
 const LEVEL_META: Record<(typeof LEVELS)[number], { name: string; desc: string; tone: string; bar: string }> = {
   A1: { name: "Nhập môn", desc: "Câu ngắn, chậm rõ", tone: "text-ok-text", bar: "bg-ok" },
@@ -207,6 +212,11 @@ export function VideoCard({
           loading="lazy"
           className="size-full object-cover transition duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
         />
+        {l.locked && (
+          <span className="pill absolute bottom-2 left-2 border border-white/15 bg-black/80 px-2 py-0.5 text-xs text-white">
+            <Lock className="size-3" aria-hidden /> Khoá · {LESSON_PRICE} Exp
+          </span>
+        )}
         {l.isNew && (
           <div className="absolute top-2 left-2 flex items-center gap-1.5">
             <span className="badge bg-accent-dark px-1.5 py-0.5 text-xs font-bold text-on-accent shadow-xs">Mới</span>
@@ -414,6 +424,11 @@ function PodcastEpisodeRow({
             </>
           )}
           <span className="font-mono">{l.sentences} câu</span>
+          {l.locked && (
+            <span className="inline-flex items-center gap-0.5 font-medium text-foreground/80">
+              · <Lock className="size-3" aria-hidden /> Khoá · {LESSON_PRICE} Exp
+            </span>
+          )}
 
           {!l.dictation ? (
             <span className="inline-flex items-center gap-0.5 text-foreground/80">
@@ -440,14 +455,18 @@ function PodcastEpisodeRow({
   );
 }
 
-/** 1 kênh YouTube: tiêu đề + hàng thẻ video 16:9 cuộn ngang */
+/** 1 kênh YouTube (hoặc các video của 1 trình độ: có `lead`, `total`): tiêu đề + hàng thẻ video 16:9 cuộn ngang */
 function VideoChannelSection({
   g,
   href,
+  lead,
+  total = g.lessons.length,
   guestMap,
 }: {
   g: Group;
   href: string | null;
+  lead?: React.ReactNode; // thay ảnh kênh
+  total?: number; // tổng số bài khi g.lessons chỉ là phần đầu
   guestMap: Record<string, GuestDictSession>;
 }) {
   const rowRef = useRef<HTMLDivElement>(null);
@@ -486,11 +505,11 @@ function VideoChannelSection({
           className="group/ch flex min-w-0 items-center gap-2.5 rounded-lg py-0.5 pr-1 text-left transition-colors hover:text-accent-text"
           title={`Xem tất cả ${g.lessons.length} video của ${g.name}`}
         >
-          <ChannelAvatar g={g} />
+          {lead ?? <ChannelAvatar g={g} />}
           <h3 id={`${secId}-h`} className="min-w-0 truncate font-display text-base font-bold tracking-[-0.015em]">
             {shortChannelName(g.name)}
           </h3>
-          <span className="badge badge-muted shrink-0 font-mono tabular-nums">{g.lessons.length} video</span>
+          <span className="badge badge-muted shrink-0 font-mono tabular-nums">{total} video</span>
           {href && (
             <ChevronRight
               className="size-4 shrink-0 text-muted transition-transform duration-150 group-hover/ch:translate-x-0.5 group-hover/ch:text-accent-text motion-reduce:transition-none"
@@ -543,11 +562,15 @@ function VideoChannelSection({
 function PodcastShowSection({
   g,
   href,
+  lead,
+  total = g.lessons.length,
   idSuffix = "",
   guestMap,
 }: {
   g: Group;
   href: string | null;
+  lead?: React.ReactNode;
+  total?: number;
   idSuffix?: string;
   guestMap: Record<string, GuestDictSession>;
 }) {
@@ -589,11 +612,11 @@ function PodcastShowSection({
           className="group/ch flex min-w-0 items-center gap-2.5 rounded-lg py-0.5 pr-1 text-left transition-colors hover:text-accent-text"
           title={`Xem tất cả ${g.lessons.length} tập của ${g.name}`}
         >
-          <PodcastShowCover g={g} />
+          {lead ?? <PodcastShowCover g={g} />}
           <h3 id={`${secId}-h`} className="min-w-0 truncate font-display text-base font-bold tracking-[-0.015em]">
             {shortChannelName(g.name)}
           </h3>
-          <span className="badge badge-muted shrink-0 font-mono tabular-nums">{g.lessons.length} tập</span>
+          <span className="badge badge-muted shrink-0 font-mono tabular-nums">{total} tập</span>
           {href && (
             <ChevronRight
               className="size-4 shrink-0 text-muted transition-transform duration-150 group-hover/ch:translate-x-0.5 group-hover/ch:text-accent-text motion-reduce:transition-none"
@@ -653,8 +676,31 @@ function PodcastShowSection({
   );
 }
 
+const rowIcon = (Icon: ComponentType<{ className?: string }>) => (
+  <span className="icon-bubble tint-sec size-7 shrink-0 rounded-lg" aria-hidden>
+    <Icon className="size-4" />
+  </span>
+);
+
+/** 1 trình độ ở trang chính: hàng video rồi hàng podcast */
+function LevelSection({ lv, videos, podcasts, guestMap }: { lv: (typeof LEVELS)[number]; videos: Item[]; podcasts: Item[]; guestMap: Record<string, GuestDictSession> }) {
+  const group = (kind: string, name: string, list: Item[]): Group => ({ key: `${lv}-${kind}`, name, url: null, avatar: null, cover: null, lessons: list.slice(0, LEVEL_ROW_MAX) });
+  return (
+    <section aria-labelledby={`sec-${lv}`} className="flex flex-col gap-4 border-line not-first:border-t not-first:pt-8">
+      <SectionHeader id={`sec-${lv}`} title={`${lv} · ${LEVEL_META[lv].name}`} count={videos.length + podcasts.length} sub={LEVEL_META[lv].desc}>
+        <Link href={levelCatalogPath(lv)} className="inline-flex items-center gap-1 text-sm font-semibold text-link hover:underline">
+          Xem tất cả bài {lv} <ArrowRight className="size-4" aria-hidden />
+        </Link>
+      </SectionHeader>
+      {videos.length > 0 && <VideoChannelSection g={group("video", "Video", videos)} href={null} lead={rowIcon(Video)} total={videos.length} guestMap={guestMap} />}
+      {podcasts.length > 0 && <PodcastShowSection g={group("podcast", "Podcast", podcasts)} href={null} lead={rowIcon(Headphones)} total={podcasts.length} guestMap={guestMap} />}
+    </section>
+  );
+}
+
 /**
- * Thư viện bài học tách bạch 2 khu vực khoa học:
+ * Thư viện bài học. Trang chính: từng trình độ từ trên xuống A1 → C2, cuối trang là danh sách kênh.
+ * Khi lọc 1 trình độ / ở trang kênh thì tách 2 khu vực:
  * 1. Khu vực Video YouTube (avatar kênh tròn + thẻ video 16:9 trực quan).
  * 2. Khu vực Podcast (bìa chương trình vuông bo góc + khay 3 tập audio gọn gàng, không lặp ảnh bìa 16:9).
  * Vẫn nhận lọc trình độ (?level=B1) và nguồn (?nguon=video|podcast) qua URL.
@@ -765,6 +811,9 @@ export default function LessonGrid({
       ? podcastGroups.slice(0, PREVIEW_GROUPS)
       : podcastGroups;
   const hiddenPodcastGroupsCount = podcastGroups.length - visiblePodcastGroups.length;
+
+  // Trang chính chưa lọc trình độ → xếp theo trình độ
+  const byLevel = !level && !channel && !flatProp && !activeTopic;
 
   const hasActiveFilters = !!level || !!activeTopic || activeMedia !== "all";
   const visibleCount =
@@ -951,6 +1000,33 @@ export default function LessonGrid({
                 Xem tất cả bài học
               </Button>
             )}
+          </div>
+        ) : byLevel ? (
+          <div className="flex flex-col gap-8">
+            {levels.map((lv) => {
+              const videos = activeMedia === "podcast" ? [] : videoLessons.filter((l) => l.level === lv);
+              const podcasts = activeMedia === "video" ? [] : podcastLessons.filter((l) => l.level === lv);
+              return videos.length + podcasts.length > 0 && <LevelSection key={lv} lv={lv} videos={videos} podcasts={podcasts} guestMap={guestMap} />;
+            })}
+            <nav aria-labelledby="sec-channels" className="flex flex-col gap-3 border-t border-line pt-8">
+              <SectionHeader id="sec-channels" title="Theo kênh" />
+              <div className="flex flex-wrap gap-2">
+                {[
+                  ...(activeMedia === "podcast" ? [] : videoGroups.map((g) => ({ g, other: OTHER_VIDEO }))),
+                  ...(activeMedia === "video" ? [] : podcastGroups.map((g) => ({ g, other: OTHER_PODCAST }))),
+                ].map(({ g, other }) => {
+                  const href = channelHref(g, other);
+                  return (
+                    href && (
+                      <Link key={`${other}-${g.key}`} href={href} className="chip hit-44 max-w-full">
+                        <span className="truncate">{shortChannelName(g.name)}</span>
+                        <span className="font-mono text-xs tabular-nums opacity-65">{g.lessons.length}</span>
+                      </Link>
+                    )
+                  );
+                })}
+              </div>
+            </nav>
           </div>
         ) : (
           <div className="flex flex-col gap-9 sm:gap-11">

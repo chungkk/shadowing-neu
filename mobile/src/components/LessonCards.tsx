@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Pressable, View } from "react-native";
 import { calcDictationPercent } from "@shared/dictation-progress";
+import { LESSON_PRICE } from "@shared/lesson-lock";
 import { studyOrder } from "@shared/lesson-order";
 import { DownloadButton } from "@/components/DownloadButton";
 import { Text } from "@/components/Text";
@@ -24,14 +25,17 @@ const percent = (p?: ProgressSummary, dictTotal?: number) => {
 /** Số câu chép được Chính tả của bài; undefined khi bài không bật Chính tả */
 const dictTotalOf = (l?: LessonSummary) => (l?.dictation ? (l.dictSentenceCount ?? l.sentenceCount ?? l.segmentCount) : undefined);
 
-/** Bài đang dở (mới học nhất trước) → chưa học → đã học xong ở cuối; học lại bài đã xong thì tính là đang dở */
-export function orderForStudy(list: LessonSummary[], progressOf: Map<string, ProgressSummary>): LessonSummary[] {
+/** Bài đang dở (mới học nhất trước) → chưa học → đã học xong → bài đang khoá ở cuối; học lại bài đã xong thì tính là đang dở */
+export function orderForStudy(all: LessonSummary[], progressOf: Map<string, ProgressSummary>): LessonSummary[] {
+  const list = all.filter((l) => l.access !== "locked");
+  const locked = all.filter((l) => l.access === "locked");
   const recency = new Map([...progressOf.keys()].map((source, i) => [source, i])); // progressOf xếp mới học nhất trước
-  return studyOrder(list, (l) => {
+  const open = studyOrder(list, (l) => {
     const source = `/lesson/${l.id}`;
     const p = progressOf.get(source);
     return { percent: percent(p, dictTotalOf(l)), completed: !!p?.completed, recency: recency.get(source) ?? 0 };
   });
+  return [...open, ...locked];
 }
 
 const sentences = (l: LessonSummary) => l.sentenceCount ?? l.segmentCount;
@@ -42,6 +46,7 @@ const lessonLabel = (l: LessonSummary, p: ProgressSummary | undefined, t: TFn) =
     l.level,
     t("sentences", { n: sentences(l) }),
     percent(p, dictTotalOf(l)) >= 100 ? t("lessons.finished") : percent(p, dictTotalOf(l)) > 0 ? `${percent(p, dictTotalOf(l))}%` : "",
+    l.access === "locked" ? t("lock.badge", { price: LESSON_PRICE }) : "",
     l.published ? "" : t("lessons.draft"),
   ]
     .filter(Boolean)
@@ -77,6 +82,16 @@ const isNew = (l: LessonSummary) => {
   const d = new Date(l.createdAt.replace(" ", "T") + "Z");
   return !isNaN(+d) && Date.now() - +d < 3 * 86_400_000;
 };
+
+function LockBadge() {
+  const { t } = useI18n();
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+      <SymbolView name="lock.fill" size={11} tintColor={C.muted} />
+      <Text style={{ color: C.muted, fontSize: 12, fontWeight: "700" }}>{t("lock.badge", { price: LESSON_PRICE })}</Text>
+    </View>
+  );
+}
 
 function NewBadge() {
   const { t } = useI18n();
@@ -119,7 +134,7 @@ export function LessonRow({
         )}
         <ProgressBar p={p} dt={dictTotalOf(l)} />
         <View style={{ position: "absolute", right: 4, top: 4 }}>
-          <DownloadButton lesson={l} card />
+          {l.access !== "locked" && <DownloadButton lesson={l} card />}
         </View>
       </View>
       <View style={{ flex: 1, gap: 5 }}>
@@ -129,6 +144,7 @@ export function LessonRow({
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           <LevelBadge level={l.level} style={{ paddingHorizontal: 6, paddingVertical: 1 }} />
           {!percent(p, dictTotalOf(l)) && !p?.completed && <Text style={{ color: C.muted, fontSize: 12 }}>{t("sentences", { n: sentences(l) })}</Text>}
+          {l.access === "locked" && <LockBadge />}
           {isNew(l) && !p && <NewBadge />}
           {!l.published && <Text style={{ color: C.amber, fontSize: 12, fontWeight: "800" }}>{t("lessons.draft")}</Text>}
           <ProgressText p={p} dt={dictTotalOf(l)} />
@@ -197,7 +213,7 @@ export function LessonCard({
         )}
         <ProgressBar p={p} dt={dictTotalOf(l)} />
         <View style={{ position: "absolute", right: 6, top: 6 }}>
-          <DownloadButton lesson={l} card />
+          {l.access !== "locked" && <DownloadButton lesson={l} card />}
         </View>
         {!l.published && l.ownerId == null && (
           <View style={{ position: "absolute", bottom: 8, left: 8, backgroundColor: C.gold, borderRadius: 6, paddingHorizontal: 6 }}>
@@ -212,6 +228,7 @@ export function LessonCard({
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           {l.ownerId == null && <LevelBadge level={l.level} style={{ paddingHorizontal: 6, paddingVertical: 1 }} />}
           {!percent(p, dictTotalOf(l)) && !p?.completed && <Text style={{ color: C.muted, fontSize: 12 }}>{t("sentences", { n: sentences(l) })}</Text>}
+          {l.access === "locked" && <LockBadge />}
           {isNew(l) && !p && <NewBadge />}
           <ProgressText p={p} dt={dictTotalOf(l)} />
         </View>

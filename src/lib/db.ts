@@ -5,6 +5,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { comboGain, dictationWordCount, hasWords, POINTS_CORRECT, slotsFromInput } from "./dictation";
 import { GRAMMAR_EXP_PER_ANSWER, isGrammarPass } from "./grammar-grade";
+import { OPEN_LEVEL } from "./lesson-lock";
 import { SHADOW_MIN_DURATION_MS } from "./milestones";
 import { isReservedSlug, slugify } from "./slug";
 import { isDue, MASTERY_GAP_DAYS, masteryOf, nextSchedule, type Grade, type Mastery } from "./srs";
@@ -23,6 +24,7 @@ export type Lesson = {
   segments: Segment[];
   published: boolean;
   dictation: boolean; // luyện Chính tả cho bài này (bài mới mặc định bật, admin có thể tắt)
+  open: boolean; // ai cũng học được; false = khoá, phải trả Exp để mở (lib/lesson-lock.ts)
   channel: string | null; // tên kênh YouTube của video (lấy dần qua oEmbed — lib/channels.ts) · null = chưa biết
   channelUrl: string | null; // https://www.youtube.com/@ten-kenh
   ownerId: number | null; // bài học riêng người dùng tự tạo từ video YouTube — null = bài của site
@@ -468,6 +470,8 @@ function open() {
   // Bài podcast: link audio gốc, ảnh bìa, trang tập, RSS + guid (lấy lại link audio khi hết hạn). Bài YouTube để NULL
   for (const col of ["audio_url", "cover_url", "source_url", "feed_url", "episode_guid"])
     if (!lessonCols.some((c) => c.name === col)) db.exec(`ALTER TABLE lessons ADD COLUMN ${col} TEXT`);
+  // Mở / khoá bài: NULL = theo trình độ (A1 mở, còn lại khoá) · 1 = admin mở · 0 = admin khoá
+  if (!lessonCols.some((c) => c.name === "open")) db.exec("ALTER TABLE lessons ADD COLUMN open INTEGER");
   // Tiến độ: các câu đã thực sự nghe (% tính theo số này, không theo câu đang mở).
   // Tiến độ cũ chỉ có câu đang học → coi mọi câu tới đó là đã nghe, để % đang hiện không bị tụt
   const progressCols = db.prepare("PRAGMA table_info(progress)").all() as { name: string }[];
@@ -650,6 +654,7 @@ type Row = {
   segment_count?: number;
   published: number;
   dictation: number;
+  open: number | null;
   owner_id: number | null;
   channel_title: string | null;
   channel_url: string | null;
@@ -670,6 +675,7 @@ const toSummary = (r: Row): LessonSummary => ({
   level: r.level,
   published: !!r.published,
   dictation: !!r.dictation,
+  open: r.open === null ? r.level === OPEN_LEVEL : !!r.open,
   channel: r.channel_title ?? null,
   channelUrl: r.channel_url ?? null,
   ownerId: r.owner_id ?? null,
@@ -716,7 +722,7 @@ export function listLessons({ includeDrafts = false } = {}): LessonSummary[] {
   if (cached) return cached.map((r) => ({ ...r }));
   const rows = conn()
     .prepare(
-      `SELECT id, title, slug, video_id, description, level, published, dictation, owner_id, channel_title, channel_url, audio_url, cover_url, source_url, feed_url, episode_guid, created_at,
+      `SELECT id, title, slug, video_id, description, level, published, dictation, open, owner_id, channel_title, channel_url, audio_url, cover_url, source_url, feed_url, episode_guid, created_at,
               json_array_length(segments) AS segment_count
        FROM lessons WHERE owner_id IS NULL ${includeDrafts ? "" : "AND published = 1"}
        ORDER BY created_at DESC, id DESC`,
@@ -775,7 +781,7 @@ export type PodcastSource = {
 };
 export type LessonInput = Omit<
   Lesson,
-  "id" | "createdAt" | "slug" | "ownerId" | "channel" | "channelUrl" | "audioUrl" | "coverUrl" | "sourceUrl" | "feedUrl" | "episodeGuid"
+  "id" | "createdAt" | "slug" | "open" | "ownerId" | "channel" | "channelUrl" | "audioUrl" | "coverUrl" | "sourceUrl" | "feedUrl" | "episodeGuid"
 > & { slug?: string; podcast?: PodcastSource | null };
 
 const podcastCols = (p: PodcastSource | null | undefined) =>
@@ -1025,7 +1031,7 @@ export function setVideoChannel(videoId: string, title: string, url: string) {
 export function listOwnLessons(userId: number): LessonSummary[] {
   const rows = conn()
     .prepare(
-      `SELECT id, title, slug, video_id, description, level, published, dictation, owner_id, channel_title, channel_url, audio_url, cover_url, source_url, feed_url, episode_guid, created_at,
+      `SELECT id, title, slug, video_id, description, level, published, dictation, open, owner_id, channel_title, channel_url, audio_url, cover_url, source_url, feed_url, episode_guid, created_at,
               json_array_length(segments) AS segment_count
        FROM lessons WHERE owner_id = ? ORDER BY created_at DESC, id DESC`,
     )
@@ -2217,6 +2223,30 @@ export function paidLessonIds(userId: number): Set<number> {
   );
 }
 
+/** Trả `price` Exp để mở bài. Cùng transaction với đọc số dư → 2 máy bấm cùng lúc không trừ 2 lần, không âm Exp */
+export function buyLesson(userId: number, lessonId: number, price: number): "bought" | "owned" | "short" {
+  const db = conn();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const result = paidLessonIds(userId).has(lessonId) ? "owned" : getPoints(userId).total < price ? "short" : "bought";
+    if (result === "bought")
+      db.prepare(
+        `INSERT INTO lesson_unlocks (user_id, lesson_id, kind, cost, at) VALUES (?, ?, 'buy', ?, ?)
+         ON CONFLICT (user_id, lesson_id) DO UPDATE SET kind = 'buy', cost = excluded.cost, at = excluded.at`,
+      ).run(userId, lessonId, price, Date.now());
+    db.exec("COMMIT");
+    return result;
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}
+
+/** Số lượt mua bài + tổng Exp đã tiêu của mọi người (trang admin) */
+export function lessonSalesStats(): { count: number; spent: number } {
+  return conn().prepare("SELECT COUNT(*) AS count, COALESCE(SUM(cost), 0) AS spent FROM lesson_unlocks WHERE kind = 'buy'").get() as { count: number; spent: number };
+}
+
 /** Số bài học riêng người dùng tự tạo */
 export function ownLessonCount(): number {
   return (conn().prepare("SELECT COUNT(*) AS n FROM lessons WHERE owner_id IS NOT NULL").get() as { n: number }).n;
@@ -2228,7 +2258,7 @@ export function setLessonPublished(id: number, published: boolean) {
 }
 
 /** Cập nhật nhanh trạng thái đăng / Dictation / trình độ cho 1 hoặc nhiều bài học trong 1 transaction */
-export function bulkPatchLessons(ids: number[], patch: { published?: boolean; dictation?: boolean; level?: Level }): number {
+export function bulkPatchLessons(ids: number[], patch: { published?: boolean; dictation?: boolean; open?: boolean; level?: Level }): number {
   const clean = [...new Set(ids.filter((n) => Number.isInteger(n) && n > 0))];
   if (!clean.length) return 0;
   const sets: string[] = [];
@@ -2240,6 +2270,11 @@ export function bulkPatchLessons(ids: number[], patch: { published?: boolean; di
   if (patch.dictation !== undefined) {
     sets.push("dictation = ?");
     vals.push(patch.dictation ? 1 : 0);
+  }
+  if (patch.open !== undefined) {
+    // Trùng với mặc định của trình độ → NULL, để sau này đổi trình độ thì bài theo luật của trình độ mới
+    sets.push("open = CASE WHEN (level = ?) = ? THEN NULL ELSE ? END");
+    vals.push(OPEN_LEVEL, patch.open ? 1 : 0, patch.open ? 1 : 0);
   }
   if (patch.level !== undefined && LEVELS.includes(patch.level)) {
     sets.push("level = ?");
@@ -2463,29 +2498,31 @@ export function addStudyTime(userId: number, source: string, seconds: number): n
 
 // ---- Điểm chính tả ----
 
-export type Points = { total: number; today: number }; // today: điểm hôm nay (theo giờ máy người học) — có thể âm
+/** total: Exp đang có (đã trừ Exp mua bài) · earned: tổng Exp kiếm được (xếp hạng) · today: kiếm được hôm nay, theo giờ máy người học */
+export type Points = { total: number; earned: number; today: number };
 
 /**
- * Điểm = các câu chính tả đúng + bài ngữ pháp đạt − điểm trừ khi xem từ (Exp thuần tuý tích điểm cho bảng xếp hạng, không bị trừ khi mở/lưu bài).
+ * Kiếm được = các câu chính tả đúng + bài ngữ pháp đạt − điểm trừ khi xem từ; đang có = kiếm được − Exp đã trả để mở bài.
  * tzOffset: phút, như Date.getTimezoneOffset() (VN = -420)
  */
 export function getPoints(userId: number, tzOffset = 0, now = Date.now()): Points {
   const dayStart = Date.parse(new Date(now - tzOffset * 60_000).toISOString().slice(0, 10)) + tzOffset * 60_000;
   const r = conn()
     .prepare(
-      `SELECT COALESCE(SUM(pts), 0) AS total, COALESCE(SUM(CASE WHEN at >= ? THEN pts END), 0) AS today FROM (
+      `SELECT COALESCE(SUM(pts), 0) AS earned, COALESCE(SUM(CASE WHEN at >= ? THEN pts END), 0) AS today FROM (
          SELECT pts, at FROM dict_points WHERE user_id = ?
          UNION ALL SELECT -n * pts, at FROM dict_hints WHERE user_id = ?
          UNION ALL SELECT pts, pts_at FROM grammar_progress WHERE user_id = ? AND pts > 0
        )`,
     )
-    .get(dayStart, userId, userId, userId) as Points;
-  return { total: r.total, today: r.today };
+    .get(dayStart, userId, userId, userId) as { earned: number; today: number };
+  const { spent } = conn().prepare("SELECT COALESCE(SUM(cost), 0) AS spent FROM lesson_unlocks WHERE user_id = ? AND kind = 'buy'").get(userId) as { spent: number };
+  return { total: r.earned - spent, earned: r.earned, today: r.today };
 }
 
 /**
  * Exp theo tuần (thứ Hai → Chủ nhật, theo giờ máy người học) của `weeks` tuần gần nhất, cũ → mới; phần tử cuối = tuần này.
- * Cùng nguồn điểm với getPoints (chính tả − xem từ + ngữ pháp).
+ * Cùng nguồn điểm với getPoints().earned (chính tả − xem từ + ngữ pháp).
  */
 export function weeklyPoints(userId: number, tzOffset = 0, weeks = 8, now = Date.now()): number[] {
   const local = new Date(now - tzOffset * 60_000);
@@ -2547,7 +2584,7 @@ function rankForTotal(rows: LeaderboardEntry[], total: number): number {
 }
 
 /**
- * Bảng xếp hạng theo đúng số điểm trên huy hiệu (getPoints): chỉ người có điểm > 0, bằng điểm thì cùng hạng.
+ * Bảng xếp hạng theo Exp kiếm được (getPoints().earned — mua bài không tụt hạng): chỉ người có điểm > 0, bằng điểm thì cùng hạng.
  * Danh sách top được cache 15 giây trong RAM để tránh quét toàn bảng dưới tải cao; riêng điểm & hạng của user đang xem
  * luôn đọc tức thì theo index. Chỉ trả tên + điểm — không có email.
  */
@@ -2556,7 +2593,7 @@ export function getLeaderboard(userId: number, limit = 50): Leaderboard {
   if (userId <= 0) {
     return { top: snap.rows.slice(0, limit), me: { rank: null, total: 0 }, players: snap.rows.length };
   }
-  const myTotal = getPoints(userId).total;
+  const myTotal = getPoints(userId).earned;
   const cachedMine = snap.byUser.get(userId);
   if (myTotal <= 0) {
     return { top: snap.rows.slice(0, limit), me: { rank: null, total: myTotal }, players: snap.rows.length };
@@ -3235,7 +3272,8 @@ export function adminListUsers(): AdminUserRow[] {
          (SELECT COALESCE(SUM(p), 0) FROM (
             SELECT pts AS p FROM dict_points WHERE user_id = u.id
             UNION ALL SELECT -n * pts FROM dict_hints WHERE user_id = u.id
-            UNION ALL SELECT pts FROM grammar_progress WHERE user_id = u.id)) AS points,
+            UNION ALL SELECT pts FROM grammar_progress WHERE user_id = u.id
+            UNION ALL SELECT -cost FROM lesson_unlocks WHERE user_id = u.id AND kind = 'buy')) AS points,
          (SELECT COUNT(*) FROM vocab WHERE user_id = u.id) AS vocab_n,
          (SELECT COUNT(*) FROM progress WHERE user_id = u.id) AS lessons_n,
          (SELECT COUNT(*) FROM quiz_answers WHERE user_id = u.id) AS quiz_n,

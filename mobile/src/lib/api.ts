@@ -1,3 +1,4 @@
+import type { LessonAccess } from "@shared/lesson-lock";
 import type { Mastery } from "@shared/srs";
 import { File } from "expo-file-system";
 import type { Segment } from "@shared/subtitles";
@@ -44,6 +45,8 @@ export type LessonSummary = {
   dictSentenceCount?: number; // số câu có chữ chép được chính tả
   wordCount?: number;
   duration?: number;
+  open?: boolean; // ai cũng học được (admin mở / khoá từng bài)
+  access?: LessonAccess; // với người đang dùng — "locked" = phải trả Exp (chỉ có trong danh sách bài)
 };
 export type Lesson = Omit<LessonSummary, "segmentCount"> & { segments: Segment[] };
 

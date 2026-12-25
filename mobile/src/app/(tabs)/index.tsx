@@ -167,7 +167,7 @@ export default function LessonsScreen() {
   const [media, setMedia] = useState<"all" | "video" | "podcast">("all");
   const [pickedLevel, setLevel] = useState<string | null>(null);
   const level = pickedLevel && (!lessons || lessons.some((l) => l.level === pickedLevel)) ? pickedLevel : null; // trình độ vừa hết bài → bỏ lọc
-  const [groupBy, setGroupBy] = useState<"level" | "channel">("channel"); // mặc định chia theo kênh giống web
+  const [groupBy, setGroupBy] = useState<"level" | "channel">("level"); // mặc định A1 → C2 từ trên xuống, giống web
 
   const [refreshing, setRefreshing] = useState(false);
   const listRef = useRef<FlatList<Item>>(null);

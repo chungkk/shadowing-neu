@@ -1,10 +1,11 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { Coins, LockOpen, Sparkles, Trophy, Users } from "lucide-react";
+import { Coins, Lock, LockOpen, Sparkles, Trophy, Users } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { earnableFreePoints } from "@/lib/access";
 import { POINTS_CORRECT } from "@/lib/dictation";
-import { getLeaderboard, listLessons, ownLessonCount } from "@/lib/db";
+import { getLeaderboard, lessonSalesStats, listLessons, ownLessonCount } from "@/lib/db";
+import { LESSON_PRICE, OPEN_LEVEL } from "@/lib/lesson-lock";
 import LevelBadge from "@/components/LevelBadge";
 import { ListSkeleton } from "@/components/Skeleton";
 import AdminPageHeader from "../_components/AdminPageHeader";
@@ -20,6 +21,8 @@ async function AccessContent() {
   const lessons = listLessons({ includeDrafts: false });
   const earnable = earnableFreePoints();
   const dictLessons = lessons.filter((l) => l.dictation).length;
+  const openCount = lessons.filter((l) => l.open).length;
+  const sales = lessonSalesStats();
   const board = getLeaderboard(admin.id, 10);
 
   const sorted = [...lessons].sort(
@@ -29,9 +32,9 @@ async function AccessContent() {
   return (
     <>
       <AdminPageHeader
-        crumbs={[{ label: "Vận hành & Hệ thống" }, { label: "Exp & Xếp hạng" }]}
-        title="Exp & Bảng xếp hạng"
-        description="Mọi bài đã đăng đều mở, học không giới hạn số bài. Exp chỉ tích điểm cho bảng xếp hạng."
+        crumbs={[{ label: "Vận hành & Hệ thống" }, { label: "Khoá bài & Exp" }]}
+        title="Khoá bài & Exp"
+        description={`Bài ${OPEN_LEVEL} mặc định mở, bài khác khoá và mở bằng ${fmt(LESSON_PRICE)} Exp. Bảng xếp hạng tính theo Exp kiếm được, mua bài không tụt hạng.`}
         actions={
           <ButtonLink href="/leaderboard" size="sm">
             <Trophy className="size-4" aria-hidden /> Xem bảng xếp hạng
@@ -40,19 +43,28 @@ async function AccessContent() {
       />
 
       <SectionCard
-        title="Chế độ truy cập bài học"
-        description="Học thoải mái mọi bài: chép xong câu nào thì luyện nói ngay câu đó. Exp: đúng 1 từ +1, chuỗi đúng liên tiếp thưởng tới +4/từ (3–4: +2, 5–9: +3, 10+: +4), sai hoặc bấm xem từ sẽ reset chuỗi, từ đã xem không được Exp."
+        title="Mở / khoá bài học"
+        aside={
+          <ButtonLink href="/admin/lessons?f=locked" size="sm">
+            <LockOpen className="size-4" aria-hidden /> Chọn bài để mở khoá
+          </ButtonLink>
+        }
+        description="Exp kiếm được khi chép chính tả: đúng 1 từ +1, chuỗi đúng liên tiếp thưởng tới +4/từ (3–4: +2, 5–9: +3, 10+: +4), sai hoặc bấm xem từ sẽ reset chuỗi, từ đã xem không được Exp."
       >
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="badge badge-ok gap-1.5">
-            <LockOpen className="size-3.5" aria-hidden /> Mọi bài đều mở
+            <LockOpen className="size-3.5" aria-hidden /> {fmt(openCount)} bài mở
           </span>
+          <span className="badge badge-gold gap-1.5">
+            <Lock className="size-3.5" aria-hidden /> {fmt(lessons.length - openCount)} bài khoá
+          </span>
+          <span className="badge badge-muted">{fmt(sales.count)} lượt mua · {fmt(sales.spent)} Exp đã tiêu</span>
           <span className="badge badge-gem">{fmt(dictLessons)} bài có tính điểm Dictation</span>
         </div>
       </SectionCard>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiCard tone="gem" label="Tổng Exp cơ bản thư viện" value={earnable} sub={`Từ ${fmt(dictLessons)} bài bật Dictation`} icon={<Coins className="size-4" aria-hidden />} />
+        <KpiCard tone="gem" label="Exp cơ bản từ bài mở" value={earnable} sub={`Đủ mở ${fmt(Math.floor(earnable / LESSON_PRICE))} bài khoá`} icon={<Coins className="size-4" aria-hidden />} />
         <KpiCard tone="de" label="Học viên có hạng" value={board.players} sub="Có điểm chính tả > 0" icon={<Users className="size-4" aria-hidden />} href="/leaderboard" />
         <KpiCard tone="ink" label="Dẫn đầu hiện tại" value={board.top[0]?.total ?? 0} sub={board.top[0] ? board.top[0].name : "Chưa có ai"} icon={<Trophy className="size-4" aria-hidden />} href="/leaderboard" />
         <KpiCard tone="laixe" label="Bài riêng tự tạo" value={ownLessonCount()} sub="Không tính điểm xếp hạng" icon={<Sparkles className="size-4" aria-hidden />} />

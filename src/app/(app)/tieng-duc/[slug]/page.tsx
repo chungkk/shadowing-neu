@@ -4,10 +4,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, BookOpen, ChevronDown, FileText, MessageSquareQuote } from "lucide-react";
 import ShadowPlayer from "@/components/ShadowPlayer";
+import LockedLesson from "@/components/LockedLesson";
 import LevelBadge from "@/components/LevelBadge";
-import { getLessonBySlug, getVocabAutoSave, type Lesson } from "@/lib/db";
+import { getLessonBySlug, getVocabAutoSave, listLessons, type Lesson } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
-import { canViewLesson } from "@/lib/access";
+import { accessOf, canViewLesson, lockInfo } from "@/lib/access";
 import { PlayerSkeleton } from "@/components/Skeleton";
 import { channelPath, lessonPath } from "@/lib/slug";
 import { SITE_URL } from "@/lib/site";
@@ -85,7 +86,7 @@ function LessonJsonLd({ lesson }: { lesson: Lesson }) {
         learningResourceType: lesson.audioUrl ? "Podcast lesson" : "Video lesson",
         teaches: `Nghe hiểu, từ vựng, Shadowing${lesson.dictation ? " và Dictation" : ""} tiếng Đức ${lesson.level}`,
         ...(timeRequired ? { timeRequired } : {}),
-        isAccessibleForFree: true,
+        isAccessibleForFree: lesson.open,
         provider: { "@id": ORGANIZATION_ID },
         ...media,
       },
@@ -310,6 +311,16 @@ async function LessonView({ params, searchParams }: PageProps<"/tieng-duc/[slug]
   // Bài nháp chỉ admin và người đã trả để mở xem được
   const user = await getCurrentUser();
   if (!lesson || !canViewLesson(user, lesson)) notFound();
+
+  const access = accessOf(user);
+  if (access(lesson) === "locked") {
+    const { id, title, level, videoId, coverUrl, description } = lesson;
+    const openLessons = listLessons()
+      .filter((l) => l.dictation && access(l) !== "locked")
+      .slice(0, 4)
+      .map((l) => ({ title: l.title, slug: l.slug }));
+    return <LockedLesson lesson={{ id, title, level, videoId, coverUrl, description }} lock={lockInfo(user)} openLessons={openLessons} />;
+  }
 
   const own = !!lesson.ownerId; // bài học riêng người dùng tự tạo (chỉ chủ bài xem)
   const draft = !lesson.published && !own && user?.role === "admin";

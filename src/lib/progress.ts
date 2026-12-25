@@ -1,6 +1,6 @@
 import "server-only";
-import { lessonsFor } from "./access";
-import { dictCompleteCount, listOwnLessons, listProgress, type Level, type Progress } from "./db";
+import { accessOf, lessonsFor } from "./access";
+import { dictCompleteCount, getUserById, listOwnLessons, listProgress, type Level, type Progress } from "./db";
 import { calcDictationPercent, hasStartedDictation } from "./dictation-progress";
 import { lessonPath } from "./slug";
 
@@ -26,13 +26,19 @@ export const percent = (p: Progress, dictTotal?: number) => {
 export const lessonDictTotal = (lesson: { dictation?: boolean; dictSentenceCount?: number; sentenceCount?: number } | undefined) =>
   lesson?.dictation ? (lesson.dictSentenceCount ?? lesson.sentenceCount) : undefined;
 
+/** Bài người này học tiếp được ngay (bỏ bài đang khoá), theo id dạng chuỗi */
+function studyableLessons(userId: number) {
+  const access = accessOf(getUserById(userId));
+  return new Map([...lessonsFor(userId), ...listOwnLessons(userId)].flatMap((l) => (access(l) === "locked" ? [] : [[String(l.id), l] as const])));
+}
+
 /**
  * Bài đang học dở, mới nhất theo mốc chép trước — dùng cho nút "Học tiếp" ở trang kênh và chuông nhắc nhở.
  * Quy trình học là Chính tả trước rồi mới Shadowing → "đang học dở" chỉ tính phần Chính tả: bài bật Chính tả,
  * đã chép ≥ 1 câu (hoặc có bản nháp), chưa chép hết và còn đụng tới trong 30 ngày. Nghe / Shadowing dở không tính.
  */
 export function unfinished(userId: number, limit = 4, now = Date.now()) {
-  const lessons = new Map([...lessonsFor(userId), ...listOwnLessons(userId)].map((l) => [String(l.id), l]));
+  const lessons = studyableLessons(userId);
   return listProgress(userId)
     .flatMap((p) => {
       const [, kind, id] = p.source.split("/");
@@ -76,7 +82,7 @@ export function finishedLessons(userId: number, progress = listProgress(userId))
 
 /** Các bài Chính tả đang chép dở (< 100%, đã chép ≥ 1 câu hoặc có bản nháp), mới nhất theo mốc chép trước — dùng cho khối "Tiếp tục học" */
 export function unfinishedDictation(userId: number, limit = 12, now = Date.now()) {
-  const lessons = new Map([...lessonsFor(userId), ...listOwnLessons(userId)].map((l) => [String(l.id), l]));
+  const lessons = studyableLessons(userId);
   const out: {
     p: Progress;
     href: string;

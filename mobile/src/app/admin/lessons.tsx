@@ -1,3 +1,4 @@
+import { LESSON_PRICE } from "@shared/lesson-lock";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -76,7 +77,7 @@ export default function AdminLessonsScreen() {
   if (!isAdmin) return <View style={styles.screen} />;
 
   const draftCount = library.filter((l) => !l.published).length;
-  const patch = (l: LessonSummary, body: Partial<Pick<LessonSummary, "published" | "dictation">>) => {
+  const patch = (l: LessonSummary, body: Partial<Pick<LessonSummary, "published" | "dictation" | "open">>) => {
     setLessons((list) => list?.map((x) => (x.id === l.id ? { ...x, ...body } : x)) ?? null); // đổi ngay, lỗi thì trả lại
     api(`/lessons/${l.id}`, { method: "PATCH", body }).catch((e: Error) => {
       setLessons((list) => list?.map((x) => (x.id === l.id ? l : x)) ?? null);
@@ -168,6 +169,7 @@ export default function AdminLessonsScreen() {
                     {t("admin.draftBadge")}
                   </Text>
                 )}
+                {l.open === false && <SymbolView name="lock.fill" size={12} tintColor={C.muted} />}
                 {l.audioUrl ? <SymbolView name="headphones" size={12} tintColor={C.muted} /> : null}
                 {!l.dictation && <SymbolView name="pencil.slash" size={12} tintColor={C.muted} />}
                 <Text style={[styles.muted, { fontSize: 13, flexShrink: 1 }]} numberOfLines={1}>
@@ -199,6 +201,11 @@ export default function AdminLessonsScreen() {
                   label: menuFor.published ? t("admin.unpublish") : t("admin.publish"),
                   icon: menuFor.published ? "eye.slash" : "eye",
                   onPress: () => patch(menuFor, { published: !menuFor.published }),
+                },
+                {
+                  label: menuFor.open === false ? t("admin.lessonOpen") : t("admin.lessonLock", { price: LESSON_PRICE }),
+                  icon: menuFor.open === false ? "lock.open" : "lock",
+                  onPress: () => patch(menuFor, { open: menuFor.open === false }),
                 },
                 {
                   label: menuFor.dictation ? t("admin.dictOff") : t("admin.dictOn"),

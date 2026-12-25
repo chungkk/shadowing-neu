@@ -1,5 +1,5 @@
 import "server-only";
-import { lessonsFor } from "./access";
+import { accessOf, lessonsFor } from "./access";
 import type { User } from "./auth";
 import { channelAvatarLookup, dictCompleteCount, listProgress, type LessonSummary } from "./db";
 import { calcDictationPercent, hasStartedDictation } from "./dictation-progress";
@@ -7,10 +7,10 @@ import { finishedLessons, lessonDictTotal, percent } from "./progress";
 
 const NEW_MS = 3 * 86_400_000;
 
-/** Thẻ bài cho LessonGrid (tiến độ, ảnh kênh) — lọc thêm bằng `filter` (theo trình độ, theo kênh…) */
+/** Thẻ bài cho LessonGrid (tiến độ, khoá / mở, ảnh kênh), bài đang khoá xếp sau — lọc thêm bằng `filter` (theo trình độ, theo kênh…) */
 export function lessonGridItems(user: User | null, filter?: (l: LessonSummary) => boolean) {
   const lessons = lessonsFor(user?.role === "admin" ? null : (user?.id ?? null));
-  return toItems(user, filter ? lessons.filter(filter) : lessons);
+  return toItems(user, filter ? lessons.filter(filter) : lessons).sort((a, b) => +a.locked - +b.locked);
 }
 
 /** Thẻ của các bài đã học xong, học gần đây nhất trước (trang /tieng-duc/da-hoc-xong) */
@@ -20,6 +20,7 @@ function toItems(user: User | null, lessons: LessonSummary[]) {
   const now = Date.now();
   const progress = new Map(user ? listProgress(user.id).map((p) => [p.source, p]) : []);
   const findAvatar = channelAvatarLookup();
+  const access = accessOf(user);
   return lessons.map((l) => {
     const p = progress.get(`/lesson/${l.id}`);
     const dictSentences = l.dictSentenceCount ?? l.sentenceCount ?? l.segmentCount;
@@ -36,6 +37,7 @@ function toItems(user: User | null, lessons: LessonSummary[]) {
       dictSentences,
       duration: l.duration ?? 0,
       dictation: l.dictation,
+      locked: access(l) === "locked",
       percent: p ? percent(p, lessonDictTotal(l)) : 0,
       dictPercent: p ? calcDictationPercent(dictDoneCount, dictSentences) : 0,
       dictStarted: p ? hasStartedDictation(Object.keys(p.dictDone).length, Object.keys(p.dictDrafts).length) : false,

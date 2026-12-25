@@ -12,6 +12,8 @@ import {
   Layers,
   ListVideo,
   Loader2,
+  Lock,
+  LockOpen,
   Plus,
   Search,
   Trash2,
@@ -20,6 +22,7 @@ import {
 } from "lucide-react";
 import type { Level } from "@/lib/db";
 import { channelPath, lessonPath } from "@/lib/slug";
+import { LESSON_PRICE, OPEN_LEVEL } from "@/lib/lesson-lock";
 import { channelLinkLabel, isPodcastId, lessonThumb } from "@/lib/media";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { Button, ButtonLink, IconButton, iconButtonClass } from "@/components/ui/Button";
@@ -35,7 +38,7 @@ const LEVEL_COLORS: Record<string, string> = {
   C: "border border-grape/25 bg-grape-soft text-grape-text",
 };
 
-export type Filter = "all" | "published" | "draft" | "no_dict";
+export type Filter = "all" | "published" | "draft" | "no_dict" | "open" | "locked";
 export type MediaFilter = "all" | "video" | "podcast";
 export type SortMode = "newest" | "oldest" | "title" | "level" | "sentences" | "duration";
 export type PageSize = (typeof PAGE_SIZES)[number];
@@ -49,6 +52,7 @@ export type AdminLessonItem = {
   level: Level;
   published: boolean;
   dictation: boolean;
+  open: boolean;
   channel: string | null;
   channelUrl: string | null;
   channelAvatar: string | null;
@@ -72,6 +76,8 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: "all", label: "Tất cả" },
   { id: "published", label: "Đã đăng" },
   { id: "draft", label: "Nháp" },
+  { id: "open", label: "Đang mở" },
+  { id: "locked", label: "Đang khoá" },
   { id: "no_dict", label: "Tắt Dictation" },
 ];
 
@@ -150,6 +156,15 @@ function matchesQuery(l: AdminLessonItem, qNorm: string): boolean {
     l.videoId.toLowerCase().includes(qNorm)
   );
 }
+
+const matchesFilter: Record<Filter, (l: AdminLessonItem) => boolean> = {
+  all: () => true,
+  published: (l) => l.published,
+  draft: (l) => !l.published,
+  no_dict: (l) => !l.dictation,
+  open: (l) => l.open,
+  locked: (l) => !l.open,
+};
 
 /** Danh sách nút trang gọn (vd: [1, "...", 4, 5, 6, "...", 12]) */
 function pageWindow(current: number, total: number): (number | "dots")[] {
@@ -257,12 +272,7 @@ export default function LessonsManager({
   );
 
   const statusCounts = useMemo<Record<Filter, number>>(
-    () => ({
-      all: inScope.length,
-      published: inScope.filter((l) => l.published).length,
-      draft: inScope.filter((l) => !l.published).length,
-      no_dict: inScope.filter((l) => !l.dictation).length,
-    }),
+    () => Object.fromEntries(FILTERS.map((f) => [f.id, inScope.filter(matchesFilter[f.id]).length])) as Record<Filter, number>,
     [inScope],
   );
 
@@ -272,7 +282,7 @@ export default function LessonsManager({
     () =>
       inScope.filter(
         (l) =>
-          (filter === "all" || (filter === "published" ? l.published : filter === "draft" ? !l.published : !l.dictation)) &&
+          matchesFilter[filter](l) &&
           matchesQuery(l, qNorm),
       ),
     [inScope, filter, qNorm],
@@ -350,6 +360,8 @@ export default function LessonsManager({
   const selectedPubCount = selectedLessons.filter((l) => l.published).length;
   const selectedDraftCount = selectedLessons.length - selectedPubCount;
   const selectedDictCount = selectedLessons.filter((l) => l.dictation).length;
+  const selectedOpenCount = selectedLessons.filter((l) => l.open).length;
+  const selectedLockedCount = selectedLessons.length - selectedOpenCount;
   const selectedNoDictCount = selectedLessons.length - selectedDictCount;
 
   const hasFilters = Boolean(q.trim() || filter !== "all" || lv || media !== "all" || activeChannelName);
@@ -432,7 +444,7 @@ export default function LessonsManager({
     setPage(1);
   };
 
-  const runPatch = (ids: number[], patch: { published?: boolean; dictation?: boolean; level?: Level }) => {
+  const runPatch = (ids: number[], patch: { published?: boolean; dictation?: boolean; open?: boolean; level?: Level }) => {
     if (!ids.length) return;
     setPendingIds((prev) => new Set([...prev, ...ids]));
     startTransition(async () => {
@@ -640,8 +652,8 @@ export default function LessonsManager({
         <div className="flex min-w-0 flex-col gap-3">
           {/* Thanh lọc + tìm kiếm + sắp xếp */}
           <div className="card flex flex-col gap-2.5 p-3.5">
-            <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-              <div role="group" aria-label="Lọc trạng thái" className="scroll-row flex gap-1.5">
+            <div className="flex flex-col gap-2">
+              <div role="group" aria-label="Lọc trạng thái" className="flex flex-wrap gap-1.5">
                 {FILTERS.map((f) => (
                   <button
                     key={f.id}
@@ -812,6 +824,11 @@ export default function LessonsManager({
             </div>
           )}
 
+          <p className="px-1 text-xs text-muted">
+            Bài {OPEN_LEVEL} mặc định mở, trình độ khác mặc định khoá: người học trả {LESSON_PRICE} Exp để mở. Bấm nhãn Mở / Khoá để đổi từng bài, hoặc chọn nhiều bài
+            để đổi một lượt.
+          </p>
+
           {/* Thẻ bảng bài học phân trang */}
           <div ref={listCardRef} className="card scroll-mt-20 overflow-hidden p-0">
             {/* Tiêu đề bảng + chọn trang này */}
@@ -949,6 +966,19 @@ export default function LessonsManager({
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5 max-sm:basis-full max-sm:justify-end">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          aria-pressed={l.open}
+                          title={l.open ? `Ai cũng học được — bấm để khoá (${LESSON_PRICE} Exp)` : `Phải trả ${LESSON_PRICE} Exp — bấm để mở cho mọi người`}
+                          onClick={() => runPatch([l.id], { open: !l.open })}
+                          className={`badge min-h-7 cursor-pointer gap-1 px-2 transition-shadow hover:ring-1 hover:ring-current/40 disabled:cursor-wait disabled:opacity-60 ${
+                            l.open ? "badge-ok" : "badge-gold"
+                          }`}
+                        >
+                          {l.open ? <LockOpen className="size-3.5" aria-hidden /> : <Lock className="size-3.5" aria-hidden />}
+                          {l.open ? "Mở" : "Khoá"}
+                        </button>
                         <button
                           type="button"
                           disabled={busy}
@@ -1116,6 +1146,24 @@ export default function LessonsManager({
               {selectedPubCount > 0 && (
                 <Button size="sm" disabled={isBulkPending} onClick={onBulkUnpublish}>
                   Chuyển nháp ({selectedPubCount})
+                </Button>
+              )}
+              {selectedLockedCount > 0 && (
+                <Button
+                  size="sm"
+                  disabled={isBulkPending}
+                  onClick={() => runPatch(selectedLessons.filter((l) => !l.open).map((l) => l.id), { open: true })}
+                >
+                  <LockOpen className="size-3.5" aria-hidden /> Mở khoá ({selectedLockedCount})
+                </Button>
+              )}
+              {selectedOpenCount > 0 && (
+                <Button
+                  size="sm"
+                  disabled={isBulkPending}
+                  onClick={() => runPatch(selectedLessons.filter((l) => l.open).map((l) => l.id), { open: false })}
+                >
+                  <Lock className="size-3.5" aria-hidden /> Khoá ({selectedOpenCount})
                 </Button>
               )}
               {selectedNoDictCount > 0 && (

@@ -3,7 +3,7 @@ import { channelAvatarLookup, getChannel, LEVELS, listLessons, type Level } from
 import { extractVideoId } from "@/lib/youtube";
 import { apiAdmin, body, fail, str } from "@/lib/api";
 import { createLessonFromVideo } from "@/lib/lesson-from-video";
-import { lessonsFor, lockInfo } from "@/lib/access";
+import { accessOf, lessonsFor, lockInfo } from "@/lib/access";
 import { fillLessonChannels } from "@/lib/channels";
 import { isPodcastId } from "@/lib/media";
 import { fetchFeed, podcastVideoId } from "@/lib/podcast";
@@ -12,7 +12,7 @@ import { createLessonFromEpisode } from "@/lib/lesson-from-podcast";
 /**
  * GET → danh sách bài đã đăng + bài ẩn người này đã trả để mở (admin thấy cả bản nháp), không kèm phụ đề.
  * Không phải admin → luôn published: true để app không gắn nhãn "Nháp" lên bài ẩn đã mua.
- * Mọi bài đều mở: access luôn "open", lock.enabled luôn false — giữ 2 trường này cho app mobile bản cũ
+ * access: "open" | "unlocked" (đã trả Exp) | "locked" · lock: giá mở bài + Exp đang có (lib/lesson-lock.ts)
  * Bài podcast chỉ trả cho app có trình phát audio (gửi ?podcast=1) — app bản cũ chỉ phát được YouTube
  */
 export async function GET(req: Request) {
@@ -20,12 +20,13 @@ export async function GET(req: Request) {
   const user = await getCurrentUser();
   fillLessonChannels();
   const findAvatar = channelAvatarLookup();
+  const access = accessOf(user);
   const lessons = user?.role === "admin" ? listLessons({ includeDrafts: true }) : lessonsFor(user?.id ?? null).map((l) => ({ ...l, published: true }));
   return Response.json({
     lessons: lessons.filter((l) => withPodcast || !isPodcastId(l.videoId)).map((l) => ({
       ...l,
       channelAvatar: findAvatar(l),
-      access: "open",
+      access: access(l),
     })),
     lock: lockInfo(user),
   });

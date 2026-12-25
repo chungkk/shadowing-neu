@@ -113,7 +113,7 @@ const GROUPS: NavGroup[] = [
     items: [
       {
         href: "/admin/access",
-        label: "Exp & Xếp hạng",
+        label: "Khoá bài & Exp",
         icon: Trophy,
       },
       {

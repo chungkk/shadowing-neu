@@ -32,3 +32,7 @@ test("chỉ có bài dài: vẫn chọn được; không có bài nào: undefine
 test("bằng nhau hoặc thiếu số từ: kết quả ổn định theo id", () => {
   assert.equal(pickFirstLesson([L(8, "A1", 80, undefined), L(3, "A1", 80, undefined), L(5, "A1", 80, undefined)], "A1").id, 3);
 });
+
+test("bài đang khoá không gợi ý cho người mới", () => {
+  assert.equal(pickFirstLesson([L(1, "B1", 80, 10, { access: "locked" }), L(2, "A1", 80, 150, { access: "open" })], "B1").id, 2);
+});

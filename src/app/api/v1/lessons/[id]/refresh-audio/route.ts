@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getLesson, setLessonAudioUrl } from "@/lib/db";
-import { canViewLesson } from "@/lib/access";
+import { accessOf, canViewLesson } from "@/lib/access";
 import { fail } from "@/lib/api";
 import { allow, clientIp } from "@/lib/rate-limit";
 import { findEpisode } from "@/lib/podcast";
@@ -18,7 +18,7 @@ const recent = (g.__audioRefresh ??= new Map());
 export async function POST(_req: NextRequest, ctx: RouteContext<"/api/v1/lessons/[id]/refresh-audio">) {
   const user = await getCurrentUser();
   const lesson = getLesson(Number((await ctx.params).id));
-  if (!lesson || !canViewLesson(user, lesson) || !lesson.audioUrl) return fail("Không tìm thấy bài học", 404);
+  if (!lesson || !canViewLesson(user, lesson) || accessOf(user)(lesson) === "locked" || !lesson.audioUrl) return fail("Không tìm thấy bài học", 404);
   if (!lesson.feedUrl || !lesson.episodeGuid) return fail("Bài này không có RSS để lấy lại link audio.", 409);
 
   const last = recent.get(lesson.id);

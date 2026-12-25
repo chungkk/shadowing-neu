@@ -70,9 +70,9 @@ npm run dev                  # http://localhost:3000
 Quản lý tài khoản (cấp/bỏ quyền admin, xoá) ở `/admin/users`.
 
 **Phân quyền:**
-- **Khách**: học bài admin đăng.
-- **Học viên** (tự đăng ký ở `/register`): như khách + lưu tiến độ, sổ từ.
-- **Admin**: như học viên + tạo/sửa/xoá bài học (tạo phụ đề bằng Whisper nếu cần), quản lý người dùng.
+- **Khách**: học các bài đang mở (mặc định là bài A1).
+- **Học viên** (tự đăng ký ở `/register`): như khách + lưu tiến độ, sổ từ, đổi 500 Exp để mở một bài đang khoá.
+- **Admin**: như học viên + tạo/sửa/xoá bài học (tạo phụ đề bằng Whisper nếu cần), quản lý người dùng, mở / khoá từng bài ở `/admin/lessons` (luật: `src/lib/lesson-lock.ts`).
 
 1. **+ Bài mới** → dán link YouTube → **Lấy phụ đề** (tự điền tiêu đề + phụ đề dạng SRT).
 2. Sửa lại chính tả / dấu câu / thời gian ngay trong ô SRT nếu cần (sub tự động hay sai).

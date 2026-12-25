@@ -4,7 +4,7 @@
 // - bộ từ: src/content/decks/*.json (6 bộ, 11.562 mục từ → "11.500+")
 // - lái xe: src/content/fuehrerschein/questions.json (1.746 câu, 13 hạng, ~1.357 câu có giải thích; hạng B thi 30 câu / 45 phút)
 // - Leben in Deutschland: src/content/lid/questions.json (300 câu chung + 16 bang × 10, danh mục BAMF 07.05.2025; thi 33 câu, 17 câu đúng là đậu, 60 phút)
-// - bài video (số bài và trình độ nằm trong DB trên VPS nên không ghi số): mọi bài học video đã đăng đều mở tự do, không khoá bài; Exp chỉ dùng để tích điểm xếp hạng
+// - bài video (số bài và trình độ nằm trong DB trên VPS nên không ghi số): bài A1 mở sẵn, bài khác mở bằng Exp kiếm được khi học (lib/lesson-lock.ts), không bán bằng tiền
 import type { Locale } from '@/components/company/LocaleContext';
 import type { ServiceId } from '@/lib/company/services';
 
@@ -83,7 +83,7 @@ const shadowing: ProductPage = {
                 {
                     title: 'Deutsch mit echten Videos',
                     body: 'Die Bibliothek sammelt Videos aus dem deutschen Alltag: Nachrichten, Reportagen und Lernvideos, jeweils mit Niveau und Anzahl der Sätze.',
-                    points: ['Lektionen nach Niveau filtern', 'Alle Lektionen sind frei zugänglich'],
+                    points: ['Lektionen nach Niveau filtern', 'A1-Lektionen sind offen, weitere schaltest du mit Exp frei'],
                     link: { href: '/tieng-duc', label: 'Zu den Lektionen' },
                 },
                 {
@@ -124,7 +124,7 @@ const shadowing: ProductPage = {
             galleryTitle: 'Screenshots',
             faq: [
                 { q: 'Für wen ist HalloVN?', a: 'Für Vietnamesinnen und Vietnamesen, die in Deutschland leben oder bald hierherkommen, etwa zum Studium, zur Ausbildung, zur Arbeit oder zur Familie. Erklärungen, Bedeutungen und Übersetzungen sind auf Vietnamesisch.' },
-                { q: 'Was kostet HalloVN?', a: 'Nichts. Das Konto ist kostenlos, es gibt keine Käufe und alle Video-Lektionen sind frei zugänglich. Beim Diktat sammelst du Exp als Punkte für die Bestenliste.' },
+                { q: 'Was kostet HalloVN?', a: 'Nichts. Das Konto ist kostenlos und es gibt keine Käufe mit Geld. Die A1-Lektionen sind offen, weitere Lektionen schaltest du mit je 500 Exp frei. Exp sammelst du beim Diktat und bei Grammatikübungen.' },
                 { q: 'Brauche ich ein Konto?', a: 'Zum Ausprobieren nicht. Mit einem Konto wird dein Fortschritt gespeichert, du hast ein eigenes Vokabelheft und siehst deine Statistik in allen Bereichen.' },
                 { q: 'In welcher Sprache ist die Oberfläche?', a: 'Die Oberfläche, die Bedeutungen und die Übersetzungen sind auf Vietnamesisch. Videos, Transkripte und Prüfungsfragen sind auf Deutsch, so wie in der Prüfung.' },
                 { q: 'Welche Videos kann ich nutzen?', a: 'Die Lektionen der Bibliothek. Die Videos bleiben Eigentum ihrer Urheber auf YouTube.' },
@@ -144,7 +144,7 @@ const shadowing: ProductPage = {
                 {
                     title: 'German with real videos',
                     body: 'The library collects videos from everyday German life: news, documentaries and learning videos, each with its level and number of sentences.',
-                    points: ['Filter lessons by level', 'All lessons are open to everyone'],
+                    points: ['Filter lessons by level', 'A1 lessons are open, unlock more with Exp'],
                     link: { href: '/tieng-duc', label: 'Go to the lessons' },
                 },
                 {
@@ -185,7 +185,7 @@ const shadowing: ProductPage = {
             galleryTitle: 'Screenshots',
             faq: [
                 { q: 'Who is HalloVN for?', a: 'For Vietnamese people who live in Germany or are about to move here, for example to study, train, work or join family. Explanations, meanings and translations are in Vietnamese.' },
-                { q: 'How much does HalloVN cost?', a: 'Nothing. The account is free, there are no purchases and all video lessons are open to everyone. In dictation mode you collect Exp as points for the leaderboard.' },
+                { q: 'How much does HalloVN cost?', a: 'Nothing. The account is free and nothing is sold for money. A1 lessons are open; you unlock further lessons for 500 Exp each. You earn Exp in dictation and grammar exercises.' },
                 { q: 'Do I need an account?', a: 'Not to try it out. With an account your progress is saved, you get your own vocabulary notebook and you see your statistics in every section.' },
                 { q: 'What language is the interface in?', a: 'The interface, meanings and translations are in Vietnamese. Videos, transcripts and exam questions are in German, just like in the exam.' },
                 { q: 'Which videos can I use?', a: 'The library lessons. The videos remain the property of their creators on YouTube.' },
@@ -205,7 +205,7 @@ const shadowing: ProductPage = {
                 {
                     title: 'Tiếng Đức qua video thật',
                     body: 'Thư viện gồm video đời sống ở Đức: thời sự, phóng sự và video học tiếng, mỗi bài ghi rõ trình độ và số câu.',
-                    points: ['Lọc bài học theo trình độ', 'Tất cả bài học đều mở tự do'],
+                    points: ['Lọc bài học theo trình độ', 'Bài A1 mở sẵn, bài khác mở bằng Exp'],
                     link: { href: '/tieng-duc', label: 'Xem bài học' },
                 },
                 {
@@ -246,7 +246,7 @@ const shadowing: ProductPage = {
             galleryTitle: 'Ảnh chụp màn hình',
             faq: [
                 { q: 'HalloVN dành cho ai?', a: 'Cho người Việt đang sống ở Đức hoặc sắp sang, ví dụ để du học, học nghề, đi làm hay đoàn tụ gia đình. Giải thích, nghĩa từ và bản dịch đều bằng tiếng Việt.' },
-                { q: 'HalloVN có mất phí không?', a: 'Không. Tài khoản miễn phí, không có mua bán gì và toàn bộ bài học video đều mở tự do. Khi chép chính tả và làm bài tập ngữ pháp bạn tích Exp làm điểm trên bảng xếp hạng.' },
+                { q: 'HalloVN có mất phí không?', a: 'Không. Tài khoản miễn phí, không bán gì bằng tiền. Bài A1 mở sẵn, các bài khác mở bằng 500 Exp mỗi bài. Bạn tích Exp khi chép chính tả và làm bài tập ngữ pháp.' },
                 { q: 'Có cần tài khoản không?', a: 'Học thử thì không cần. Có tài khoản thì tiến độ được lưu lại, bạn có sổ từ vựng riêng và xem được thống kê ở mọi phần.' },
                 { q: 'Giao diện dùng ngôn ngữ gì?', a: 'Giao diện, nghĩa từ và bản dịch bằng tiếng Việt. Video, transcript và câu hỏi thi giữ nguyên tiếng Đức như khi thi thật.' },
                 { q: 'Luyện được với những video nào?', a: 'Các bài trong thư viện. Video vẫn thuộc quyền sở hữu của tác giả trên YouTube.' },

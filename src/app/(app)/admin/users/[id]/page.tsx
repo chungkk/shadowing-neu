@@ -185,7 +185,9 @@ async function Detail({ params, searchParams }: PageProps<"/admin/users/[id]">) 
               </Row>
               <Row label="Ngôn ngữ app">{user.lang ?? <span className="text-muted">chưa chọn</span>}</Row>
               {unlocks.count > 0 && (
-                <Row label="Bài từng mở / lưu riêng">{unlocks.count} bài</Row>
+                <Row label="Bài từng mở / lưu riêng">
+                  {unlocks.count} bài · {unlocks.spent.toLocaleString("vi-VN")} Exp
+                </Row>
               )}
             </dl>
           </SectionCard>

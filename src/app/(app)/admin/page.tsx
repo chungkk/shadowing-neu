@@ -147,7 +147,7 @@ async function Overview() {
           label="Góp ý & Báo lỗi"
           icon={<MessageSquare className="size-4" aria-hidden />}
           value={stats.feedback.open > 0 ? `${fmt(stats.feedback.open)} mới` : "0 tồn"}
-          sub={`Tổng ${fmt(stats.feedback.total)} góp ý · Mọi bài học đều mở`}
+          sub={`Tổng ${fmt(stats.feedback.total)} góp ý`}
         />
       </div>
 
@@ -263,7 +263,7 @@ async function Overview() {
               { href: "/admin/new", label: "Tạo bài học YouTube mới", sub: "Dán link & lấy phụ đề tự động", icon: Plus },
               { href: "/admin/channels", label: "Duyệt video từ Kênh YouTube", sub: "Video mới nhất · thêm bài 1 chạm", icon: Tv },
               { href: "/admin/podcasts", label: "Thêm bài từ Podcast", sub: "Apple Podcasts / RSS · Whisper tạo phụ đề", icon: Headphones },
-              { href: "/admin/access", label: "Exp & Xếp hạng", sub: "Mọi bài đều mở · tích điểm xếp hạng", icon: Lock },
+              { href: "/admin/access", label: "Khoá bài & Exp", sub: "Mở / khoá bài · Exp · xếp hạng", icon: Lock },
               { href: "/admin/catalog", label: "Kho nội dung chuẩn", sub: "Lái xe · LiD · Từ vựng", icon: BookOpenCheck },
             ].map((q) => (
               <Link

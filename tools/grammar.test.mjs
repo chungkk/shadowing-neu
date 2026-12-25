@@ -117,7 +117,7 @@ test("Đạt 80% mới tính xong; Exp cộng đúng 1 lần và vào tổng, b�
 
   assert.equal(db.recordGrammarQuiz(id, a, 12, 15), 24);
   assert.deepEqual(db.getGrammarProgress(id).done, [a]);
-  assert.deepEqual(db.getPoints(id), { total: 24, today: 24 });
+  assert.deepEqual(db.getPoints(id), { total: 24, earned: 24, today: 24 });
   assert.equal(db.streakInfo(id, 0).studiedToday, true);
   assert.equal(db.getLeaderboard(id).me.total, 24);
 
