@@ -23,10 +23,10 @@ const LIGHT = {
   inkLine: "#10291d",
   text: "#10291d",
   muted: "#55655c",
-  link: "#15803d",
+  link: "#14713a",
   accent: "#16a34a", // xanh lá Emerald thương hiệu
   accentDark: "#15803d",
-  accentText: "#15803d",
+  accentText: "#14713a",
   accentSoft: "#e8f5ec",
   onAccent: "#ffffff",
   buttonBg: "#15803d", // .btn-primary trên nền sáng
@@ -47,9 +47,9 @@ const LIGHT = {
   ok: "#16a34a",
   okDark: "#15803d",
   okSoft: "#e8f5ec",
-  okText: "#15803d",
+  okText: "#14713a",
   phrase: "#0f766e", // cụm từ cố định AI tìm thấy
-  gem: "#059669", // Exp ngọc lục bảo
+  gem: "#047857", // Exp ngọc lục bảo
   gemFill: "#059669",
   gemDark: "#047857",
   gemSoft: "#e8f5ec",

@@ -209,7 +209,7 @@ export function VideoCard({
         />
         {l.isNew && (
           <div className="absolute top-2 left-2 flex items-center gap-1.5">
-            <span className="badge bg-accent px-1.5 py-0.5 text-xs font-bold text-on-accent shadow-xs">Mới</span>
+            <span className="badge bg-accent-dark px-1.5 py-0.5 text-xs font-bold text-on-accent shadow-xs">Mới</span>
           </div>
         )}
         <LevelBadge level={l.level} className="absolute top-2 right-2 bg-card/95 shadow-xs backdrop-blur-xs" />
@@ -374,7 +374,7 @@ function PodcastEpisodeRow({
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={thumbSrc} alt="" loading="lazy" className="size-full object-cover" />
           {isDone && (
-            <span className="absolute right-0.5 bottom-0.5 flex size-4 items-center justify-center rounded-full bg-ok text-white shadow-xs" aria-hidden>
+            <span className="absolute right-0.5 bottom-0.5 flex size-4 items-center justify-center rounded-full bg-ok-dark text-on-accent shadow-xs" aria-hidden>
               <CircleCheck className="size-3" />
             </span>
           )}

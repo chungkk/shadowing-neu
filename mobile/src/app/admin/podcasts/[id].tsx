@@ -194,7 +194,7 @@ export default function AdminPodcastEpisodes() {
                   onPress={() => setPicking(ep)}
                   accessibilityRole="button"
                   accessibilityLabel={`${t("admin.podcastPostBtn")}: ${ep.title}`}
-                  style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 12, height: 32, borderRadius: 16, backgroundColor: pressed ? C.accentText : C.accent })}
+                  style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 12, height: 32, borderRadius: 16, backgroundColor: pressed ? C.accentText : C.buttonBg })}
                 >
                   <SymbolView name="plus" size={11} tintColor={C.onAccent} weight="bold" />
                   <Text style={{ color: C.onAccent, fontSize: 13, fontWeight: "700" }}>{t("admin.podcastPostBtn")}</Text>

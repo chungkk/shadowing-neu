@@ -11,7 +11,7 @@ import { useAuth } from "@/lib/auth";
 import { haptic } from "@/lib/haptics";
 import { useI18n, type Lang } from "@/lib/i18n";
 import { FORM_MAX } from "@/lib/layout";
-import { C, STICKER, alpha } from "@/lib/theme";
+import { C, STICKER, alpha, isDark } from "@/lib/theme";
 
 /** Giống src/lib/notifications.ts trên web — server trả về, app chỉ hiển thị */
 type NoticeLink = { href: string; label: string; sec?: "de" | "laixe" | "lid" };
@@ -169,7 +169,7 @@ export function NotificationBell() {
               height: 18,
               paddingHorizontal: 4,
               borderRadius: 9,
-              backgroundColor: C.red,
+              backgroundColor: isDark() ? C.redDark : C.red,
               alignItems: "center",
               justifyContent: "center",
             }}

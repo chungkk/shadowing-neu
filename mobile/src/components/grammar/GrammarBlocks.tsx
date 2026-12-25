@@ -118,8 +118,8 @@ function Spoken({ id, de, children, playingKey, onSpeak }: Speech & { id: string
         accessibilityLabel={playing ? L("Dừng", "Stopp") : `${L("Nghe", "Anhören")}: ${clean}`}
         style={{ flex: 1, flexDirection: "row", alignItems: "flex-start", gap: 12 }}
       >
-        <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: playing ? C.accentDark : C.accentSoft }}>
-          <SymbolView name={playing ? "stop.fill" : "speaker.wave.2.fill"} size={playing ? 12 : 15} tintColor={playing ? "#ffffff" : C.accentText} />
+        <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: "center", justifyContent: "center", backgroundColor: playing ? C.buttonBg : C.accentSoft }}>
+          <SymbolView name={playing ? "stop.fill" : "speaker.wave.2.fill"} size={playing ? 12 : 15} tintColor={playing ? C.onAccent : C.accentText} />
         </View>
         <View style={{ flex: 1, gap: 2, paddingTop: 5 }}>
           <GrammarText text={de} style={{ fontWeight: "500" }} />

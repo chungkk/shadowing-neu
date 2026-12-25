@@ -86,7 +86,7 @@ export default function TryQuestion({ questions }: { questions: TeaserQ[] }) {
       {answered && (
         <div className="rise-in flex flex-col gap-4" aria-live="polite">
           <p className="surface text-[0.9375rem] leading-relaxed">
-            <b className={right ? "text-ok-text" : "text-red-dark"}>{right ? "Chính xác!" : "Chưa đúng."}</b> {q.explainVi}
+            <b className={right ? "text-ok-text" : "text-red-400"}>{right ? "Chính xác!" : "Chưa đúng."}</b> {q.explainVi}
           </p>
           <div className="flex flex-wrap items-center gap-2.5">
             <Link href="/leben-in-deutschland" className={buttonVariants({ variant: "primary" })}>

@@ -116,7 +116,7 @@ export default function ShareBar() {
       <button
         title={copied ? "Đã chép link" : "Chép link"}
         aria-label={copied ? "Đã chép link" : "Chép link"}
-        className={`${round} ${copied ? "bg-ok text-white" : "bg-card-2 text-foreground hover:bg-foreground/10"}`}
+        className={`${round} ${copied ? "bg-ok-dark text-on-accent" : "bg-card-2 text-foreground hover:bg-foreground/10"}`}
         onClick={copy}
       >
         {copied ? <Check className="size-[18px]" /> : <Link2 className="size-[18px]" />}

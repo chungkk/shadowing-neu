@@ -48,7 +48,7 @@
   }
 
   .trow-passed {
-    @apply border-ok bg-ok text-white;
+    @apply border-ok-dark bg-ok-dark text-on-accent;
   }
 
   .trow-on .trow-dot {

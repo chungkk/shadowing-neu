@@ -73,8 +73,8 @@
     background-color: var(--ok);
   }
   .quiz-mark[data-tick="bad"] {
-    border-color: var(--red);
-    background-color: var(--red);
+    border-color: var(--red-dark);
+    background-color: var(--red-dark);
     color: #fff;
   }
 
@@ -95,13 +95,13 @@
     }
   }
   .quiz-cell[data-state="ok"] {
-    border-color: var(--ok);
-    background-color: var(--ok);
+    border-color: var(--ok-dark);
+    background-color: var(--ok-dark);
     color: var(--on-accent);
   }
   .quiz-cell[data-state="bad"] {
-    border-color: var(--red);
-    background-color: var(--red);
+    border-color: var(--red-dark);
+    background-color: var(--red-dark);
     color: #fff;
   }
   .quiz-cell[data-state="ok-old"] {

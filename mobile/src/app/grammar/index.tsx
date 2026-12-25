@@ -156,13 +156,13 @@ function LessonRow({
           borderRadius: 18,
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: done ? C.accentDark : next ? C.accentSoft : C.card2,
+          backgroundColor: done ? C.buttonBg : next ? C.accentSoft : C.card2,
           borderWidth: next ? 1.5 : 0,
           borderColor: C.accent,
         }}
       >
         {done ? (
-          <SymbolView name="checkmark" size={14} tintColor="#ffffff" weight="bold" />
+          <SymbolView name="checkmark" size={14} tintColor={C.onAccent} weight="bold" />
         ) : (
           <Text maxFontSizeMultiplier={1.2} style={{ color: next ? C.accentText : C.muted, fontSize: 13, fontWeight: "700", fontVariant: ["tabular-nums"] }}>
             {mark}

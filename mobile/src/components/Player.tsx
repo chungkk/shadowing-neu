@@ -98,7 +98,7 @@ function StreakChip({ streak, bonus }: { streak: number; bonus: number }) {
         paddingVertical: 4,
         borderWidth: 1,
         borderColor: alpha(tone, 0.5),
-        backgroundColor: streak >= 5 ? alpha(tone, 0.12) : C.goldSoft,
+        backgroundColor: streak >= 10 ? C.gemSoft : streak >= 5 ? alpha(tone, 0.12) : C.goldSoft,
         transform: [{ scale: pop }],
       }}
     >
@@ -199,7 +199,7 @@ function ToolIcon({ icon, iconOn, on, onPress, hint, badge }: { icon: SFSymbol; 
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: on ? alpha(C.accent, 0.16) : "transparent",
+        backgroundColor: on ? C.accentSoft : "transparent",
         opacity: pressed ? 0.6 : 1,
       })}
     >
@@ -1693,7 +1693,7 @@ export default function Player({
     justifyContent: "center" as const,
     flexDirection: "row" as const,
     gap: 4,
-    backgroundColor: on ? alpha(C.accent, 0.16) : C.card2,
+    backgroundColor: on ? C.accentSoft : C.card2,
     opacity: pressed ? 0.7 : 1,
   });
   // Chính tả: [ Dễ | Khó ] giãn đều cả hàng · nút ẩn video / chỉ nghe · nút cài đặt (hiện tốc độ khi khác 1×)
@@ -2440,7 +2440,7 @@ export default function Player({
                           borderWidth: 1,
                           alignItems: "center",
                           justifyContent: "center",
-                          backgroundColor: active ? alpha(C.accent, 0.16) : C.card,
+                          backgroundColor: active ? C.accentSoft : C.card,
                           borderColor: active ? alpha(C.accent, 0.55) : C.border,
                           opacity: pressed ? 0.8 : 1,
                         })}

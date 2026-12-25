@@ -31,7 +31,7 @@
   }
 }
 
-/* Mục menu header: rê chuột / focus bàn phím = nền mờ bo tròn sau chữ (không viền khung).
+/* Mục menu header: rê chuột = nền mờ bo tròn sau chữ; focus bàn phím = nền mờ + viền ôm theo nền đó.
    ::after là vạch gạch chân nên nền dùng ::before. Loại trừ .menu-item bên trong .popover xổ xuống. */
 .site-header nav a:not(.menu-item) {
   isolation: isolate;
@@ -53,6 +53,7 @@
 
 .site-header nav a:not(.menu-item):focus-visible::before {
   background: color-mix(in srgb, var(--foreground) 9%, transparent);
+  outline: 2px solid var(--accent-text);
 }
 
 @media (hover: hover) {

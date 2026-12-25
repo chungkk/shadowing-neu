@@ -836,8 +836,8 @@ function Pill({ text, strong }: { text: string; strong?: boolean }) {
       style={{
         borderRadius: 99,
         borderWidth: 1,
-        borderColor: strong ? C.red : alpha(C.inkLine, 0.35),
-        backgroundColor: strong ? C.red : "transparent",
+        borderColor: strong ? (isDark() ? C.redDark : C.red) : alpha(C.inkLine, 0.35),
+        backgroundColor: strong ? (isDark() ? C.redDark : C.red) : "transparent",
         paddingHorizontal: 8,
         paddingVertical: 1,
       }}
@@ -854,7 +854,7 @@ function Translation({ text }: { text: string }) {
 }
 
 const CELL_TONE = (): Record<Cell, { bg: string; fg: string }> => ({
-  ok: { bg: C.okDark, fg: "#fff" },
+  ok: { bg: C.buttonBg, fg: C.onAccent },
   bad: { bg: isDark() ? C.redDark : C.red, fg: "#fff" },
   "ok-old": { bg: alpha(C.ok, 0.22), fg: C.text },
   "bad-old": { bg: alpha(C.red, 0.22), fg: C.text },
@@ -954,7 +954,7 @@ function OptionRow({
   const judged = reveal && mode !== "lesen";
   const border = !reveal ? (on ? C.accent : C.border) : correct ? C.ok : on ? C.red : C.line;
   const bg = !reveal ? (on ? C.accentSoft : C.card) : correct ? C.okSoft : on ? C.redSoft : C.card;
-  const boxBg = ticked ? (reveal && correct ? C.ok : reveal ? C.red : C.accent) : C.card;
+  const boxBg = ticked ? (reveal && correct ? C.ok : reveal ? (isDark() ? C.redDark : C.red) : C.accent) : C.card;
   return (
     <View
       style={{
@@ -996,7 +996,7 @@ function OptionRow({
           }}
         >
           {ticked ? (
-            <SymbolView name="checkmark" size={16} weight="heavy" tintColor={reveal ? "#fff" : C.onAccent} />
+            <SymbolView name="checkmark" size={16} weight="heavy" tintColor={reveal && !correct ? "#fff" : C.onAccent} />
           ) : (
             <Text style={{ color: C.muted, fontWeight: "800" }}>{n + 1}</Text>
           )}
@@ -1026,12 +1026,12 @@ function OptionRow({
               borderRadius: 13,
               alignItems: "center",
               justifyContent: "center",
-              backgroundColor: correct ? (on ? C.ok : "transparent") : C.red,
+              backgroundColor: correct ? (on ? C.ok : "transparent") : isDark() ? C.redDark : C.red,
               borderWidth: correct && !on ? 2 : 0,
               borderColor: C.ok,
             }}
           >
-            <SymbolView name={correct ? "checkmark" : "xmark"} size={13} weight="heavy" tintColor={correct && !on ? C.okText : "#fff"} />
+            <SymbolView name={correct ? "checkmark" : "xmark"} size={13} weight="heavy" tintColor={correct ? (on ? C.onAccent : C.okText) : "#fff"} />
           </View>
         )}
       </Pressable>

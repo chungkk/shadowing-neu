@@ -86,7 +86,7 @@ export default function ReportIssue({ path, title }: { path: string; title: stri
         />
       </label>
       {state === "error" && (
-        <p role="alert" className="text-sm font-semibold text-red-dark">
+        <p role="alert" className="text-sm font-semibold text-red-400">
           {error}
         </p>
       )}

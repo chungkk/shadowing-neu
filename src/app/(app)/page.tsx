@@ -86,7 +86,7 @@ function GuideArt() {
       {["Anmeldung", "Steuer-ID", "Krankenkasse"].map((step, i) => (
         <li key={step} className="flex items-center gap-2.5">
           <span
-            className={`inline-flex size-5 items-center justify-center rounded-md ${i < 2 ? "bg-accent-dark text-white" : "border border-border"}`}
+            className={`inline-flex size-5 items-center justify-center rounded-md ${i < 2 ? "bg-accent-dark text-on-accent" : "border border-border"}`}
           >
             {i < 2 && <Check className="size-3.5" strokeWidth={3} />}
           </span>

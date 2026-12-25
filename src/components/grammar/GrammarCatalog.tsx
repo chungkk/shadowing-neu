@@ -105,7 +105,7 @@ export default function GrammarCatalog({
         >
           <span
             className={`inline-flex size-10 shrink-0 items-center justify-center rounded-full font-display text-sm font-bold tabular-nums ${
-              done ? "bg-accent-dark text-white" : isNext ? "bg-accent-soft text-accent-text ring-2 ring-accent" : "bg-card-2 text-muted"
+              done ? "bg-accent-dark text-on-accent" : isNext ? "bg-accent-soft text-accent-text ring-2 ring-accent" : "bg-card-2 text-muted"
             }`}
           >
             {done ? <Check className="size-4.5" strokeWidth={3} aria-label="Đã học xong" /> : (n ?? lesson.level)}
@@ -184,7 +184,7 @@ export default function GrammarCatalog({
                 >
                   <span
                     className={`inline-flex shrink-0 items-center justify-center font-display font-extrabold lg:size-11 lg:rounded-xl ${
-                      on ? "text-accent-text lg:bg-accent-dark lg:text-white" : "text-muted lg:bg-card-2"
+                      on ? "text-accent-text lg:bg-accent-dark lg:text-on-accent" : "text-muted lg:bg-card-2"
                     }`}
                   >
                     {g.mark}

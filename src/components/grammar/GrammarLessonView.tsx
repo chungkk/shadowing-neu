@@ -50,7 +50,7 @@ function Spoken({ id, de, children, playingKey, onSpeak }: Speech & { id: string
         onClick={() => onSpeak(id, clean)}
         aria-label={playing ? "Dừng phát âm" : `Nghe: ${clean}`}
         className={`hit-44 inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors ${
-          playing ? "bg-accent-dark text-white" : "bg-accent-soft text-accent-text hover:bg-accent-dark hover:text-white"
+          playing ? "bg-accent-dark text-on-accent" : "bg-accent-soft text-accent-text hover:bg-accent-dark hover:text-on-accent"
         }`}
       >
         {playing ? <Square className="size-3 fill-current" aria-hidden /> : <Volume2 className="size-4" aria-hidden />}

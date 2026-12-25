@@ -114,7 +114,7 @@ export function ProfileAvatar({ user, editable }: { user: User; editable?: boole
         width: 72,
         height: 72,
         borderRadius: 36,
-        backgroundColor: C.accentDark,
+        backgroundColor: C.buttonBg,
         borderWidth: 3,
         borderColor: C.accentSoft,
         alignItems: "center",
@@ -131,7 +131,7 @@ export function ProfileAvatar({ user, editable }: { user: User; editable?: boole
           transition={150}
         />
       ) : (
-        <Text style={{ color: "#fff", fontSize: 26, fontWeight: "800" }}>
+        <Text style={{ color: C.onAccent, fontSize: 26, fontWeight: "800" }}>
           {initials(user.name)}
         </Text>
       )}

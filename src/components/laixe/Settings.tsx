@@ -82,7 +82,7 @@ export function ClassSelect({ groups, current, compact }: { groups: { title: str
         }}
         className={`flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-[var(--radius)] border bg-card py-1.5 pr-2.5 pl-1.5 text-left transition-[border-color,box-shadow] outline-none hover:border-line-strong focus-visible:border-accent focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_16%,transparent)] disabled:cursor-wait ${open ? "border-accent shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_16%,transparent)]" : "border-border"}`}
       >
-        <span className="icon-bubble h-8 min-w-8 rounded-lg bg-accent px-1 font-display text-sm font-extrabold text-on-accent">{value}</span>
+        <span className="icon-bubble h-8 min-w-8 rounded-lg bg-accent-dark px-1 font-display text-sm font-extrabold text-on-accent">{value}</span>
         <span className="min-w-0 flex-1 truncate text-sm font-bold">{pending ? "Đang đổi…" : (sel?.vi ?? "Chọn hạng")}</span>
         <ChevronDown className={`size-4 shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
       </button>
@@ -115,7 +115,7 @@ export function ClassSelect({ groups, current, compact }: { groups: { title: str
                       onPointerMove={() => setActive(c.id)}
                       className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 transition-colors ${on ? "bg-accent-soft" : ""} ${c.id === active && !on ? "bg-card-2" : ""} ${c.id === active && on ? "shadow-[inset_0_0_0_1px_var(--accent)]" : ""}`}
                     >
-                      <span className={`icon-bubble h-8 min-w-9 rounded-lg px-1 font-display text-sm font-extrabold ${on ? "bg-accent text-on-accent" : "tint-muted"}`}>{c.id}</span>
+                      <span className={`icon-bubble h-8 min-w-9 rounded-lg px-1 font-display text-sm font-extrabold ${on ? "bg-accent-dark text-on-accent" : "tint-muted"}`}>{c.id}</span>
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className={`truncate text-sm font-bold ${on ? "text-accent-text" : ""}`}>{c.vi}</span>
                         <span className="text-xs text-muted tabular-nums">
@@ -190,7 +190,7 @@ export function ClassPicker({ groups, current }: { groups: { title: string; clas
                     }}
                     className={`tile card-link flex h-full min-h-[5.5rem] w-full cursor-pointer items-start gap-3 text-left disabled:cursor-wait ${on ? "border-accent bg-accent-soft shadow-[inset_0_0_0_1px_var(--accent)]" : ""}`}
                   >
-                    <span className={`icon-bubble h-11 min-w-11 px-1.5 font-display text-lg font-extrabold ${on ? "bg-accent text-on-accent" : "tint-muted"}`}>{c.id}</span>
+                    <span className={`icon-bubble h-11 min-w-11 px-1.5 font-display text-lg font-extrabold ${on ? "bg-accent-dark text-on-accent" : "tint-muted"}`}>{c.id}</span>
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="font-bold">
                         {c.vi} <span className="text-sm font-bold text-muted">· {c.name}</span>

@@ -799,13 +799,13 @@ export default function DrivingRunner({
                                     <span className="flex items-center gap-1.5">
                                       {mistake && <span className="badge badge-red">Bỏ sót</span>}
                                       <span
-                                        className={`flex size-6 items-center justify-center rounded-full ${on ? "bg-ok text-white" : "border-2 border-ok bg-card text-ok-text"}`}
+                                        className={`flex size-6 items-center justify-center rounded-full ${on ? "bg-ok-dark text-on-accent" : "border-2 border-ok bg-card text-ok-text"}`}
                                       >
                                         <Check className="size-4" strokeWidth={3} />
                                       </span>
                                     </span>
                                   ) : on ? (
-                                    <span className="flex size-6 items-center justify-center rounded-full bg-red text-white">
+                                    <span className="flex size-6 items-center justify-center rounded-full bg-red-dark text-white">
                                       <X className="size-4" strokeWidth={3} />
                                     </span>
                                   ) : null}
@@ -841,7 +841,7 @@ export default function DrivingRunner({
 
             {!fs && reveal && mode !== "lesen" && (
               <p className="quiz-verdict" data-ok={right} role="status">
-                <span className={`flex size-7 shrink-0 items-center justify-center rounded-full text-white ${right ? "bg-ok" : "bg-red"}`} aria-hidden>
+                <span className={`flex size-7 shrink-0 items-center justify-center rounded-full ${right ? "bg-ok-dark text-on-accent" : "bg-red-dark text-white"}`} aria-hidden>
                   {right ? <Check className="size-4" strokeWidth={3} /> : <X className="size-4" strokeWidth={3} />}
                 </span>
                 {right ? "Đúng rồi!" : mine.length ? "Chưa đúng" : "Chưa trả lời"}
@@ -1823,7 +1823,7 @@ function ResultBar({
   return (
     <section className="card hero flex flex-col gap-4 p-4 sm:p-6" style={{ ["--hero" as string]: result.passed ? "var(--ok)" : "var(--red)" }} aria-live="polite">
       <div className="flex items-center gap-4">
-        <span className={`flex size-14 shrink-0 items-center justify-center rounded-xl text-white sm:size-16 ${result.passed ? "bg-ok" : "bg-red"}`} aria-hidden>
+        <span className={`flex size-14 shrink-0 items-center justify-center rounded-xl sm:size-16 ${result.passed ? "bg-ok-dark text-on-accent" : "bg-red-dark text-white"}`} aria-hidden>
           {result.passed ? <PartyPopper className="size-7" /> : <X className="size-8" strokeWidth={3} />}
         </span>
         <div className="flex min-w-0 flex-col gap-0.5">

@@ -1076,7 +1076,7 @@ function VideoCard({
             className="size-full object-cover transition duration-300 group-hover:scale-[1.03]"
           />
           {state ? (
-            <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1 rounded-md bg-sec px-1.5 py-0.5 text-xs font-semibold text-on-sec">
+            <span className="absolute top-1.5 left-1.5 inline-flex items-center gap-1 rounded-md bg-accent-dark px-1.5 py-0.5 text-xs font-semibold text-on-accent">
               {state === "loading" ? <Loader2 className="size-3 animate-spin" /> : <Play className="size-2.5 fill-current" />}
               {state === "loading" ? "Đang tải" : "Đang phát"}
             </span>

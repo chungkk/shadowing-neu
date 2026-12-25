@@ -21,12 +21,13 @@ Mặc định giao diện **Sáng (nền kem, chữ xanh đen)**, có nút chuy�
 | Viền mảnh | `--line` · `--border` | `#DBD9CA` / `#C8C7B6` | `#35423B` / `#46554D` | đường kẻ phân cách, viền card/nút/input |
 | Chữ chính (Đen / Trắng) | `--foreground` | `#10291D` | `#EEF4F0` | tiêu đề, nội dung học, nút đen `.btn-ink` |
 | Chữ phụ | `--muted` | `#4F5F56` | `#A3B3AA` | mô tả, metadata, bản dịch phụ |
-| Nhấn chính (Xanh lá Emerald) | `--accent` · `-text` · `--on-accent` | `#16A34A` / `#14713A` / `#FFFFFF` | `#22C55E` / `#4ADE80` / `#052010` | thương hiệu `HalloVN`, tiến độ, link, focus, đúng; `.btn-primary` tô `--accent-dark` (riêng `.theme-fahrschule` tô `--accent`) |
+| Nhấn chính (Xanh lá Emerald) | `--accent` · `-text` · `--on-accent` | `#16A34A` / `#14713A` / `#FFFFFF` | `#22C55E` / `#4ADE80` / `#052010` | thương hiệu `HalloVN`, tiến độ, link, focus, đúng; `.btn-primary` tô `--accent-dark` (riêng `.theme-fahrschule` tô `--accent`); nền xanh có chữ: `--accent-dark` / `--ok-dark` + chữ `--on-accent`; viền focus dùng `--accent-text` |
 | Khối màu đậm | `--band` · `--band-deep` · `--band-accent` | Tiếng Đức `#0F3F2A` · nhấn `#86EFAC`; Lái xe than `#23282A` · nhấn `#FCD34D`; LiD nâu đất `#5A2C19` · nhấn `#FDBA74`; Cẩm nang tím mận `#46205A` · nhấn `#E2B8F5` | `#14382A` · Lái xe `#3A4243` · LiD `#5F3220` · Cẩm nang `#4C2A62` | hero trang chủ, thẻ chính, footer; khu vực = `data-zone` trên `<html>`, tính từ đường dẫn (`zoneOf` + `ZoneSync`) |
 | Cảnh báo / Hạng lái xe | `--gold` · `--amber` | `#D97706` / `#92400E` | `#FBBF24` / `#FCD34D` | nhãn hạng lái xe, cảnh báo nhẹ, chuỗi ngày |
 | Nhãn LiD / Ghi âm | `--coral` · `--coral-text` | `#EA580C` / `#A8370A` | `#FB923C` / `#FDBA74` | nhãn Leben in DE; nút ghi âm `.btn-record` tô `--coral-dark` |
 | Cao cấp (C1–C2) & Cách | `--grape` · `--grape-text` | `#7C3AED` / `#6D28D9` | `#A78BFA` / `#C4B5FD` | nhãn C1–C2, Akkusativ |
-| Nguy hiểm / Lỗi | `--red` · `--red-dark` | `#DC2626` / `#B91C1C` | `#F87171` / `#DC2626` | câu sai, xóa, lỗi, đang ghi âm |
+| Nguy hiểm / Lỗi | `--red` · `--red-dark` · `--red-400` | `#DC2626` / `#B91C1C` / `#B91C1C` | `#F87171` / `#DC2626` / `#F87171` | câu sai, xóa, lỗi, đang ghi âm; chữ đỏ dùng `--red-400`, nền đỏ có chữ trắng dùng `--red-dark` |
+| Exp | `--gem` | `#047857` | `#34D399` | số Exp, chuỗi đúng dài |
 
 ### 1b. Màu từng khu
 

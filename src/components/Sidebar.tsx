@@ -399,7 +399,7 @@ function HeaderDropdownItem({
                         <span className="flex items-center gap-2 leading-tight">
                           <span className="truncate">{sub.label}</span>
                           {badge > 0 && (
-                            <span className="flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red px-1 text-[11px] leading-none font-bold text-white tabular-nums">
+                            <span className="flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red-dark px-1 text-[11px] leading-none font-bold text-white tabular-nums">
                               {badge > 99 ? "99+" : badge}
                             </span>
                           )}
@@ -529,7 +529,7 @@ export function UserDropdown({ user, due = 0 }: { user: NavUser; due?: number })
       <it.icon className={`size-4 shrink-0 ${it.href === current ? "" : "text-muted"}`} />
       <span className="flex-1">{it.label}</span>
       {it.href === REVIEW.href && due > 0 && (
-        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red px-1.5 text-xs leading-none font-bold text-white tabular-nums">
+        <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-dark px-1.5 text-xs leading-none font-bold text-white tabular-nums">
           {due > 99 ? "99+" : due}
         </span>
       )}

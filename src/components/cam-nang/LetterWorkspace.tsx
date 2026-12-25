@@ -475,7 +475,7 @@ export default function LetterWorkspace({ template }: { template: LetterTemplate
                           </div>
                         )}
                         {trError?.fieldId === field.id && (
-                          <p className="text-xs text-red-dark">
+                          <p className="text-xs text-red-400">
                             {trError.msg}{" "}
                             {trError.login && (
                               <Link href={`/login?next=/cam-nang/mau-thu/${template.id}`} className="font-bold underline">

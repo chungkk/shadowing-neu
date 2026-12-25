@@ -185,7 +185,7 @@ function NowPlaying({
         <p lang="de" className="text-[17px] leading-[26px] font-semibold text-foreground">
           <Sentence de={s.de} />
         </p>
-        {trOn && <p className={`min-h-5 text-sm leading-5 ${tr.error ? "text-red-dark" : "text-muted"}`}>{tr.error ?? tr.text ?? "…"}</p>}
+        {trOn && <p className={`min-h-5 text-sm leading-5 ${tr.error ? "text-red-400" : "text-muted"}`}>{tr.error ?? tr.text ?? "…"}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div className="flex items-center gap-2">

@@ -217,7 +217,7 @@ export default function NewcomerChecklist() {
                         onClick={() => toggleTask(task.id)}
                         className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md border transition-colors ${
                           isDone
-                            ? "border-ok bg-ok text-white"
+                            ? "border-ok-dark bg-ok-dark text-on-accent"
                             : "border-line-strong bg-card text-transparent hover:border-accent"
                         }`}
                       >
