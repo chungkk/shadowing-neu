@@ -1,8 +1,8 @@
-import { router, usePathname } from "expo-router";
+import { usePathname } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import { SymbolView } from "expo-symbols";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Animated, AppState, Pressable, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AccessibilityInfo, Animated, AppState, PanResponder, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -14,7 +14,8 @@ import { Text } from "./Text";
 
 type Today = { shadow: number; dictSentences: number; dictWords: number };
 
-const SHOW_MS = 6000;
+const SHOW_MS = 4000;
+const HIDE_MS = 220; // lúc đang mờ đi vẫn hứng chạm: bấm trễ một nhịp không lọt xuống bài học phía sau
 const MIN_AWAY_MS = 1000;
 const SETTLE_MS = 600; // AuthProvider cũng nghe lúc quay lại app để mở lại hàng gửi → chờ nó chạy trước
 const FLUSH_WAIT_MS = 4000;
@@ -96,6 +97,28 @@ export function StudyTodayBanner() {
     [uid],
   );
 
+  const close = useCallback(() => {
+    Animated.timing(anim, { toValue: 0, duration: HIDE_MS, useNativeDriver: true }).start(({ finished }) => {
+      if (finished) setToday(null);
+    });
+  }, [anim]);
+
+  // Vuốt lên để gạt đi, như thông báo của iOS
+  const [drag] = useState(() => new Animated.Value(0));
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponderCapture: (_, g) => g.dy < -6 && Math.abs(g.dy) > Math.abs(g.dx),
+        onPanResponderMove: (_, g) => drag.setValue(Math.min(0, g.dy)),
+        onPanResponderRelease: (_, g) => {
+          if (g.dy < -20 || g.vy < -0.4) close();
+          else Animated.spring(drag, { toValue: 0, useNativeDriver: true }).start();
+        },
+        onPanResponderTerminate: () => Animated.spring(drag, { toValue: 0, useNativeDriver: true }).start(),
+      }),
+    [drag, close],
+  );
+
   const lines = !today
     ? []
     : today.shadow || today.dictSentences
@@ -111,24 +134,26 @@ export function StudyTodayBanner() {
     if (!today) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let alive = true;
+    drag.setValue(0);
     anim.setValue(reduce ? 1 : 0);
     if (!reduce) Animated.spring(anim, { toValue: 1, friction: 8, tension: 90, useNativeDriver: true }).start();
     // Đang dùng VoiceOver: đọc lên và giữ lại tới khi người dùng tự đóng
     void AccessibilityInfo.isScreenReaderEnabled().then((on) => {
       if (!alive) return;
       if (on) AccessibilityInfo.announceForAccessibility(spoken);
-      else timer = setTimeout(() => setToday(null), SHOW_MS);
+      else timer = setTimeout(close, SHOW_MS);
     });
     return () => {
       alive = false;
       clearTimeout(timer);
     };
-  }, [today, reduce, anim, spoken]);
+  }, [today, reduce, anim, drag, close, spoken]);
 
   if (!today) return null;
   return (
     <View pointerEvents="box-none" style={{ position: "absolute", left: 12, right: 12, top: top + 8, alignItems: "center", zIndex: 999 }}>
       <Animated.View
+        {...pan.panHandlers}
         style={{
           width: "100%",
           maxWidth: 520,
@@ -136,7 +161,7 @@ export function StudyTodayBanner() {
           alignItems: "center",
           borderRadius: 18,
           borderWidth: 1,
-          borderColor: C.line,
+          borderColor: C.border, // nền tối gần như không thấy bóng, viền phải tự tách thẻ khỏi bài học
           backgroundColor: C.card,
           shadowColor: "#000",
           shadowOpacity: 0.18,
@@ -144,17 +169,15 @@ export function StudyTodayBanner() {
           shadowOffset: { width: 0, height: 6 },
           elevation: 8,
           opacity: anim,
-          transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [-24, 0] }) }],
+          transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [reduce ? 0 : -24, 0] }) }, { translateY: drag }],
         }}
       >
+        {/* Cả thẻ là một nút đóng: chạm đâu cũng tắt, không mở trang khác */}
         <Pressable
-          onPress={() => {
-            setToday(null);
-            if (pathRef.current !== "/stats") router.push("/stats");
-          }}
+          onPress={close}
           accessibilityRole="button"
-          accessibilityLabel={spoken}
-          style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, paddingLeft: 16, opacity: pressed ? 0.6 : 1 })}
+          accessibilityLabel={`${spoken}. ${t("close")}`}
+          style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, paddingHorizontal: 16, opacity: pressed ? 0.6 : 1 })}
         >
           <SymbolView name={title ? "checkmark.seal.fill" : "book.fill"} size={26} tintColor={title ? C.okText : C.accentText} />
           <View style={{ flex: 1, gap: 2 }}>
@@ -165,14 +188,7 @@ export function StudyTodayBanner() {
               </Text>
             ))}
           </View>
-        </Pressable>
-        <Pressable
-          onPress={() => setToday(null)}
-          accessibilityRole="button"
-          accessibilityLabel={t("close")}
-          style={({ pressed }) => ({ width: 48, height: 48, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}
-        >
-          <SymbolView name="xmark" size={14} tintColor={C.muted} />
+          <SymbolView name="xmark" size={16} tintColor={C.muted} weight="semibold" />
         </Pressable>
       </Animated.View>
     </View>
