@@ -47,10 +47,11 @@ const PROMPT =
   "Đọc hết các dòng để hiểu đang nói chuyện gì, rồi dịch từng dòng theo đúng NGHĨA, bằng câu tiếng Việt mà người Việt thật sự nói:\n" +
   '- Thành ngữ, cụm cố định, nghĩa bóng: dịch ý, không dịch từng chữ. Vd "Das ist nicht mein Bier" → "Đó không phải chuyện của tôi"; "etwas in einem anderen Licht erscheinen lassen" → "khiến ta nhìn điều gì theo một góc khác".\n' +
   '- "es / er / sie / das" chỉ sự vật: gọi thẳng thứ đang được nói tới, hoặc "điều đó", "chuyện này", hoặc lược đi; tránh "nó" khi nghe gượng. Bỏ "một", "của mình", "được / bị" thừa; từ đệm (halt, eben, mal, ja, doch) chuyển thành sắc thái hoặc bỏ.\n' +
-  "- Từ ghép, khái niệm: dùng cách gọi quen thuộc trong tiếng Việt, không ghép nghĩa từng thành phần, không để sót từ tiếng Đức / tiếng Anh khi tiếng Việt có từ tương đương. Giữ nguyên tên riêng và chính từ tiếng Đức đang được giảng nghĩa.\n" +
+  '- Từ ghép, khái niệm: dùng cách gọi quen thuộc trong tiếng Việt, không ghép nghĩa từng thành phần ("Tunnelblick" → "cái nhìn hạn hẹp", KHÔNG phải "tầm nhìn đường hầm"), không để sót từ tiếng Đức / tiếng Anh khi tiếng Việt có từ tương đương. Giữ nguyên tên riêng và chính từ tiếng Đức đang được giảng nghĩa.\n' +
   "- Đổi trật tự từ theo lối tiếng Việt nhưng giữ đủ ý: không thêm, không bớt, không đổi phủ định, thời gian, số liệu. Xưng hô thống nhất giữa các dòng.\n" +
   '- Phụ đề do máy nghe nên có chữ sai, dính hoặc cụt: đoán chữ đúng theo ngữ cảnh rồi dịch (vd "Tennisspieler gekocht" là "gecoacht" → "huấn luyện"); không đoán được thì dịch phần chắc chắn, không bịa.\n' +
   '- Tên chương trình, ứng dụng, đài giữ đúng như câu gốc (ARD Sounds vẫn là ARD Sounds). "wir" là "chúng tôi" khi không gồm người nghe. "Mitte 30" → "khoảng 35 tuổi", "Ende 50" → "gần 60 tuổi"; "jeder zweite" → "cứ hai người thì một". "auf Deutsch" là "trong tiếng Đức", không phải tiếng Việt.\n' +
+  '- Có "bai" (tên bài, kênh) thì dựa vào đó để hiểu chủ đề. Bài giảng một từ / thành ngữ: chỗ giới thiệu ghi từ Đức kèm nghĩa ("Der Tunnelblick." → "Tunnelblick – cái nhìn hạn hẹp."), các dòng sau giữ từ Đức hoặc dùng đúng nghĩa đó, thống nhất cả bài.\n' +
   "Một câu có thể bị ngắt sang nhiều dòng: mỗi dòng chỉ dịch phần chữ của chính nó (bản dịch cũng dở dang theo, đọc nối các dòng vẫn trôi chảy), TUYỆT ĐỐI không gộp nội dung dòng sau vào dòng trước.\n" +
   'Trả về đúng JSON {"t": {"1": bản dịch dòng 1, "2": bản dịch dòng 2, …}}: đủ mọi khóa có trong đầu vào, khóa nào dịch đúng dòng có khóa đó, không giải thích.';
 
@@ -284,6 +285,7 @@ async function callProvider(
   sentences: string[],
   systemPrompt = PROMPT,
   allowRetry429 = true,
+  lesson?: string,
 ): Promise<string[]> {
   for (let attempt = 0; ; attempt++) {
     const res = await fetchChatCompletion(
@@ -293,11 +295,12 @@ async function callProvider(
         response_format: { type: "json_object" },
         messages: [
           { role: "system", content: systemPrompt },
-          { role: "user", content: JSON.stringify({ s: Object.fromEntries(sentences.map((x, i) => [i + 1, x])) }) },
+          { role: "user", content: JSON.stringify({ ...(lesson ? { bai: lesson } : {}), s: Object.fromEntries(sentences.map((x, i) => [i + 1, x])) }) },
         ],
         ...p.extra,
       },
-      AbortSignal.timeout(p.vendor === "gemini" ? 15_000 : 45_000), // Gemini đứng đầu, thường ~3 s: treo thì chuyển Groq sớm
+      // Gemini đứng đầu, thường ~3 s: treo thì chuyển Groq sớm. Việc nền có suy nghĩ, không ai chờ → để lâu hơn
+      AbortSignal.timeout(p.vendor === "gemini" && p.extra?.reasoning_effort === "none" ? 15_000 : 45_000),
     );
     if (res.status === 429) {
       const errText = await res.text();
@@ -329,6 +332,7 @@ async function translateBatch(
   sentences: string[],
   lessonText: boolean,
   background = false,
+  lesson?: string,
 ): Promise<{ out: string; provider: string; draft: boolean }[]> {
   const result = sentences.map(() => ({ out: "", provider: "", draft: false }));
   let todo = sentences.map((_, i) => i);
@@ -347,6 +351,7 @@ async function translateBatch(
         todo.map((i) => sentences[i]),
         PROMPT,
         idx === list.length - 1,
+        lesson,
       );
       todo.forEach((i, k) => {
         if (looksTranslated(sentences[i], out[k])) result[i] = { out: out[k], provider: p.name, draft: p.tier === "small" };
@@ -366,6 +371,7 @@ async function translateBatch(
         part.map((i) => sentences[i]),
         lessonText,
         background,
+        lesson,
       ).catch(() => null);
       part.forEach((i, k) => {
         if (res?.[k].out) result[i] = res[k];
@@ -1168,22 +1174,22 @@ export function translationState(lines: string[]): ("missing" | "draft" | "done"
   });
 }
 
-/** Dịch các dòng liên tiếp của một bài; dòng đã có bản dịch chỉ gửi kèm làm ngữ cảnh, không ghi đè */
-export async function translateLessonLines(lines: string[]): Promise<void> {
+/** Dịch các dòng liên tiếp của một bài (`lesson`: tên bài · kênh, để AI hiểu chủ đề); dòng đã có bản dịch chỉ gửi kèm làm ngữ cảnh, không ghi đè */
+export async function translateLessonLines(lines: string[], lesson?: string): Promise<void> {
   const state = translationState(lines);
-  const res = await translateBatch(lines, true, true);
+  const res = await translateBatch(lines, true, true, lesson);
   saveTranslations(
     lines.flatMap((text, i) => (state[i] === "missing" && res[i].out && !res[i].draft ? [{ key: keyOf(text), text, translation: res[i].out, provider: res[i].provider }] : [])),
   );
 }
 
 /** Soát các dòng liên tiếp đã dịch: sửa lỗi rõ ràng (qua bộ lọc safeFix) rồi đánh dấu đã soát */
-export async function reviewLessonLines(lines: string[]): Promise<void> {
+export async function reviewLessonLines(lines: string[], lesson?: string): Promise<void> {
   const keys = lines.map(keyOf);
   const state = translationState(lines);
   const cached = getTranslations(keys);
   const by = getTranslationProviders(keys);
-  const { loi } = await chatJson(REVIEW_PROMPT, Object.fromEntries(lines.map((de, i) => [i + 1, { de, vi: cached.get(keys[i]) ?? "" }])), isReview, {
+  const { loi } = await chatJson(REVIEW_PROMPT, { ...(lesson ? { bai: lesson } : {}), ...Object.fromEntries(lines.map((de, i) => [i + 1, { de, vi: cached.get(keys[i]) ?? "" }])) }, isReview, {
     providersList: lessonBackgroundProviders(true),
     timeoutMs: 40_000,
   });

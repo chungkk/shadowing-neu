@@ -1,13 +1,13 @@
 import "server-only";
 import { lessonBackgroundProviders } from "./ai-providers";
-import { recentLessonSegments } from "./db";
+import { lessonsToTranslate } from "./db";
 import { mergeIntoSentences, type Segment } from "./subtitles";
 import { reviewLessonLines, translateLessonLines, translationState } from "./translate";
 
 /**
  * Bài mới: dịch sẵn cả bài theo đúng thứ tự (đủ ngữ cảnh), rồi cho AI soát lại một lượt — người học mở ra là có bản đã soát.
  * Chạy nền 2 phút một lần; chỉ dùng Gemini để không tốn lượt Groq của tra từ. Phụ đề đổi sau khi canh giờ → chỉ làm phần câu mới.
- * Bài cũ vẫn dịch khi có người mở (cả kho ~46.000 câu, hạn mức miễn phí không đủ).
+ * Bài cũ: ai học thì cũng vào hàng chờ này (sau bài mới) — bản dịch tức thì lúc mở bài chỉ là bản nháp cho tới khi được soát.
  */
 const DAYS = 2;
 const STEP = 22; // + CONTEXT câu trước = 25 câu mỗi lần gọi
@@ -20,7 +20,7 @@ const g = globalThis as unknown as { __lessonTr?: Promise<void>; __lessonTrTries
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** false = AI đang hết lượt / hỏng → dừng, lượt sau làm tiếp */
-async function translateLesson(id: number, texts: string[]): Promise<boolean> {
+async function translateLesson(id: number, texts: string[], lesson: string): Promise<boolean> {
   const tries = (g.__lessonTrTries ??= new Map());
   const blocked = (key: string) => {
     const t = tries.get(key);
@@ -37,7 +37,7 @@ async function translateLesson(id: number, texts: string[]): Promise<boolean> {
       if (!state.includes(stage) || blocked(key)) continue;
       if (!lessonBackgroundProviders().length) return false;
       try {
-        await (stage === "missing" ? translateLessonLines(lines) : reviewLessonLines(lines));
+        await (stage === "missing" ? translateLessonLines(lines, lesson) : reviewLessonLines(lines, lesson));
         // Đã gọi được AI: chỉ đếm khi vẫn còn câu chưa xong
         if (translationState(lines).includes(stage)) count(key);
       } catch (e) {
@@ -52,12 +52,12 @@ async function translateLesson(id: number, texts: string[]): Promise<boolean> {
   return true;
 }
 
-/** Dịch + soát các bài mới. Đang chạy → dùng chung lượt đó */
+/** Dịch + soát các bài mới và bài cũ vừa có người học. Đang chạy → dùng chung lượt đó */
 export function runLessonTranslate(): Promise<void> {
   return (g.__lessonTr ??= (async () => {
-    for (const l of recentLessonSegments(DAYS)) {
+    for (const l of lessonsToTranslate(DAYS)) {
       const texts = mergeIntoSentences(JSON.parse(l.segments) as Segment[]).map((s) => s.text.trim()).filter(Boolean);
-      if (!(await translateLesson(l.id, texts))) return;
+      if (!(await translateLesson(l.id, texts, [l.title, l.channel].filter(Boolean).join(" · ")))) return;
     }
   })().finally(() => {
     g.__lessonTr = undefined;

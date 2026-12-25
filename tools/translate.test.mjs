@@ -109,6 +109,32 @@ test("câu lặp trong bài: bản sửa không bị ghi đè; số dòng dạng
   assert.equal(T.savedTranslations(lines)[0], "thế này là ổn rồi");
 });
 
+test("hàng chờ: bài cũ vừa có người học cũng được dịch + soát, kèm tên bài; bài cũ không ai học thì không", async () => {
+  const db = new (await import("node:sqlite")).DatabaseSync(process.env.DATABASE_PATH);
+  const add = (title, text) =>
+    db.prepare("INSERT INTO lessons (title, video_id, segments, channel_title, created_at) VALUES (?, 'v', ?, 'Kênh A', '2020-01-01 00:00:00')").run(title, JSON.stringify([{ start: 0, end: 5, text }])).lastInsertRowid;
+  const learned = add("Der Tunnelblick", "So fühlt er sich an, der Tunnelblick.");
+  add("Bài ngủ quên", "Niemand lernt diese Lektion.");
+  db.prepare("INSERT INTO progress (user_id, source, updated_at) VALUES (1, ?, ?)").run(`/lesson/${learned}`, Date.now());
+  db.close();
+  const { lessonsToTranslate } = await import("../src/lib/db.ts");
+  assert.deepEqual(lessonsToTranslate(2).map((l) => l.title), ["Der Tunnelblick"]);
+  const bodies = [];
+  globalThis.fetch = async (_u, o) => {
+    const b = JSON.parse(o.body);
+    bodies.push(b);
+    const out = b.messages[0].content.includes("biên tập viên") ? { loi: [] } : { t: { 1: "Tunnelblick mang lại cảm giác như thế đấy." } };
+    return Response.json({ choices: [{ message: { content: JSON.stringify(out) } }] });
+  };
+  await T.translateLessonLines(["So fühlt er sich an, der Tunnelblick."], "Der Tunnelblick · Kênh A");
+  await T.reviewLessonLines(["So fühlt er sich an, der Tunnelblick."], "Der Tunnelblick · Kênh A");
+  assert.equal(bodies.length, 2);
+  for (const b of bodies) {
+    assert.equal(JSON.parse(b.messages[1].content).bai, "Der Tunnelblick · Kênh A");
+    assert.equal(b.reasoning_effort, "low");
+  }
+});
+
 test("chạy nền: Gemini quá tải không làm mất lượt; hồi lại thì dịch tiếp", async () => {
   const db = new (await import("node:sqlite")).DatabaseSync(process.env.DATABASE_PATH);
   const texts = ["Wir fahren morgen früh nach Berlin.", "Danach essen wir zusammen zu Abend."];

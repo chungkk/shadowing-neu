@@ -406,12 +406,13 @@ export function nextTranslateProviders(lessonText: boolean, env: EnvLike = proce
 
 /**
  * Việc nền dịch + soát bài mới: chỉ Gemini đang còn lượt ([] = chờ lượt sau), để dành Groq 120b cho tra từ của người học.
- * Chưa cấu hình Gemini → Groq 120b. `review`: cho suy nghĩ một chút, không ngẫu hứng.
+ * Chưa cấu hình Gemini → Groq 120b. Luôn cho suy nghĩ một chút: tắt đi thì flash-lite dịch từng chữ ("Tunnelblick" → "tầm nhìn đường hầm").
+ * `review`: không ngẫu hứng.
  */
 export function lessonBackgroundProviders(review = false, env: EnvLike = process.env, now = Date.now()): LlmProvider[] {
   const gemini = geminiFallbackProviders(env);
   const list = gemini.length
-    ? gemini.map((p) => (review ? { ...p, extra: { reasoning_effort: "low", temperature: 0 } } : p))
+    ? gemini.map((p) => ({ ...p, extra: { ...p.extra, reasoning_effort: "low", ...(review ? { temperature: 0 } : {}) } }))
     : nextTranslateProviders(true, env, now).filter((p) => p.tier === "large");
   return list.filter((p) => !isProviderCoolingDown(p, now));
 }

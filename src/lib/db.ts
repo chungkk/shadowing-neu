@@ -2313,9 +2313,15 @@ export function getTranslationProviders(keys: string[]): Map<string, string> {
   return new Map(keys.flatMap((k) => ((r) => (r ? [[k, r.provider] as const] : []))(stmt.get(k) as { provider: string } | undefined)));
 }
 
-/** Phụ đề các bài tạo trong `days` ngày qua, mới nhất trước (để dịch sẵn) */
-export function recentLessonSegments(days: number): { id: number; segments: string }[] {
-  return conn().prepare("SELECT id, segments FROM lessons WHERE created_at > datetime('now', ?) ORDER BY id DESC").all(`-${days} days`) as { id: number; segments: string }[];
+/** Bài cần dịch sẵn + soát: tạo trong `days` ngày qua (mới nhất trước), rồi tới bài cũ có người học trong `days` ngày qua */
+export function lessonsToTranslate(days: number): { id: number; title: string; channel: string | null; segments: string }[] {
+  return conn()
+    .prepare(
+      `SELECT id, title, channel_title AS channel, segments FROM lessons
+       WHERE created_at > datetime('now', ?) OR id IN (SELECT CAST(substr(source, 9) AS INTEGER) FROM progress WHERE source LIKE '/lesson/%' AND updated_at > ?)
+       ORDER BY created_at > datetime('now', ?) DESC, id DESC`,
+    )
+    .all(`-${days} days`, Date.now() - days * 86_400_000, `-${days} days`) as { id: number; title: string; channel: string | null; segments: string }[];
 }
 
 export function saveTranslations(rows: { key: string; text: string; translation: string; provider: string }[]) {

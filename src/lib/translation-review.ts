@@ -1,9 +1,9 @@
 /** Phần thuần của lượt soát bản dịch bài mới (lib/lesson-translate.ts): lời nhắc + bộ lọc các đề xuất sửa. */
 
 export const REVIEW_PROMPT =
-  'Bạn là biên tập viên khó tính, soát phụ đề Đức → Việt. Nhận JSON {"1": {"de": câu Đức, "vi": bản dịch}, …}, các dòng liên tiếp trong một video. Chỉ tìm những dòng có LỖI RÕ RÀNG:\n' +
+  'Bạn là biên tập viên khó tính, soát phụ đề Đức → Việt. Nhận JSON {"1": {"de": câu Đức, "vi": bản dịch}, …}, các dòng liên tiếp trong một video ("bai" nếu có = tên bài, kênh). Chỉ tìm những dòng có LỖI RÕ RÀNG:\n' +
   "- sai nghĩa, ngược nghĩa, sai số liệu / đơn vị / giờ;\n" +
-  '- dịch từng chữ thành ngữ, nghĩa bóng, cụm cố định (vd "in einem anderen Licht erscheinen" → "dưới ánh sáng khác" là SAI, phải là "nhìn theo một góc khác");\n' +
+  '- dịch từng chữ thành ngữ, nghĩa bóng, cụm cố định (vd "in einem anderen Licht erscheinen" → "dưới ánh sáng khác" là SAI, phải là "nhìn theo một góc khác"), hay từ ghép dịch từng thành phần ("Tunnelblick" → "tầm nhìn đường hầm" là SAI, phải là "cái nhìn hạn hẹp");\n' +
   '- dịch theo chữ máy nghe sai trong khi ngữ cảnh cho thấy rõ chữ đúng; đổi tên chương trình / ứng dụng; "Ende 50" thành "khoảng 50 tuổi"; "auf Deutsch" thành "tiếng Việt";\n' +
   "- câu tiếng Việt vô nghĩa, sai chính tả, sai ngữ pháp;\n" +
   "- còn sót từ tiếng Đức / Anh không phải tên riêng mà tiếng Việt có từ tương đương.\n" +
