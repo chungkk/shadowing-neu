@@ -446,14 +446,10 @@ export default function Player({
   }, [settingsLoaded, rate, hideText, autoStop, trOn, dictTrOn, autoNext, hideMedia, dictLevel]);
 
   const [dictDone, setDictDone] = useState<Record<number, DictResult>>(() => initialGuestDone);
-  // Chính tả: các câu đã luyện nói đạt (≥ SPEAK_PASS_SCORE %) — câu chỉ XONG khi đã chép và đã nói.
-  // null = không xét phần nói (khách: không chấm nói được; tiến độ cũ chưa có spoken) → câu đã chép là xong
+  // Chính tả: các câu đã luyện nói đạt (≥ SPEAK_PASS_SCORE %) — chỉ để hiện dấu Đạt, câu chép xong là xong.
+  // null = không xét phần nói (khách: không chấm nói được; tiến độ cũ chưa có spoken)
   const [spoken, setSpoken] = useState<number[] | null>(() => (user ? [] : null));
-  const dictComplete = useMemo(() => {
-    if (!spoken) return dictDone;
-    const s = new Set(spoken);
-    return Object.fromEntries(Object.entries(dictDone).filter(([k]) => s.has(Number(k)))) as Record<number, DictResult>;
-  }, [dictDone, spoken]);
+  const dictComplete = dictDone;
   const [dictEpoch, setDictEpoch] = useState(0);
   const [dictDrafts, setDictDraftsState] = useState<Record<number, DictDraft>>(() => initialGuestDrafts);
   // Nháp câu đang gõ: mỗi phím chỉ ghi vào ref, gom lại rồi mới đẩy lên state (đẩy state từng phím → cả màn Player vẽ lại + lưu tiến độ → gõ bị trễ)
@@ -559,8 +555,8 @@ export default function Player({
   const playback = useAudioPlayer(null);
 
   const current = segments[idx];
-  const writtenCount = Object.keys(dictDone).length; // câu đã chép (có thể chưa nói)
-  const doneCount = Object.keys(dictComplete).length; // câu đã xong (chép + nói đạt) — % bài tính theo số này
+  const writtenCount = Object.keys(dictDone).length; // câu đã chép
+  const doneCount = Object.keys(dictComplete).length; // câu đã xong = đã chép — % bài tính theo số này
   const dictStartedNow = hasStartedDictation(writtenCount, Object.keys(dictDrafts).length);
   // Chỉ còn 1 chế độ: Chính tả. Câu chép xong hiện chữ + nút mic để luyện nói (Shadowing) ngay dưới câu.
   // Màn nghe – nói cũ chỉ còn cho bài chưa bật Chính tả

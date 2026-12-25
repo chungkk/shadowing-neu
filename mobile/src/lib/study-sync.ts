@@ -290,7 +290,7 @@ export function localSummaries(user: number): ProgressSummary[] {
   return Object.values(data.entries).flatMap((e) => {
     if (e.user !== user || !e.p) return [];
     const { dictDone, seen, spoken, dictPick: _pick, dictDrafts, ...p } = e.p;
-    return [{ ...p, dictCount: dictCompleteCount(dictDone, spoken), dictWrittenCount: Object.keys(dictDone).length, dictDraftCount: Object.keys(dictDrafts ?? {}).length, seenCount: seen?.length ?? 0 }];
+    return [{ ...p, dictCount: dictCompleteCount(dictDone), dictWrittenCount: Object.keys(dictDone).length, dictDraftCount: Object.keys(dictDrafts ?? {}).length, seenCount: seen?.length ?? 0 }];
   }).sort((a, b) => b.updatedAt - a.updatedAt);
 }
 

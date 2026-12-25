@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { ChevronRight, Eye, Flame, Mic, RotateCcw, Square, Volume2 } from "lucide-react";
 import { checkSlots, comboMilestone, comboPoints, dictationTier, dictationWordCount, givenWordIndices, isOpenWord, nextOpenSlot, slotForTyped, slotsFromInput, splitWords, type DictationLevel, type WordState } from "@/lib/dictation";
 import { emitPoints } from "@/lib/points";
-import { SPEAK_PASS_SCORE, liveMatch, type SpeechCheck } from "@/lib/speech-check";
+import { SPEAK_PASS_SCORE, liveMatch, missedWords, speechPassed, type SpeechCheck } from "@/lib/speech-check";
 import { cue } from "@/lib/cues";
 import { useIsTouchPhone, useKeyboardInset } from "@/hooks/useKeyboardInset";
 import Mascot from "./Mascot";
@@ -26,7 +26,7 @@ export type DictDraft = { input: string; revealed: number[] };
 export type SpeakCheck = { loading: true } | { result: SpeechCheck } | { error: string };
 /**
  * Luyện nói câu đã chép xong: đang ghi / đã có bản ghi / bấm ghi / nghe bản ghi · `check` kết quả chấm lần ghi gần nhất ·
- * `passed` câu đã từng nói đạt (≥ SPEAK_PASS_SCORE) — câu chỉ XONG khi đã chép và đã nói đạt (undefined = không xét, vd. khách)
+ * `passed` câu đã từng nói đạt (≥ SPEAK_PASS_SCORE) — luyện nói không bắt buộc, câu chép xong là xong (undefined = không chấm, vd. khách)
  */
 export type DictSpeak = { recording: boolean; hasRec: boolean; onToggle: () => void; onPlay: () => void; check?: SpeakCheck; passed?: boolean };
 
@@ -478,7 +478,7 @@ export default function DictationPanel({
             {speak.passed ? (
               <span className="ml-1.5 font-bold text-ok-text">✓ Đạt</span>
             ) : speak.passed === false ? (
-              <> — nói theo câu này, đạt {SPEAK_PASS_SCORE}% là xong câu.</>
+              <> — không bắt buộc. Muốn luyện thêm thì ghi âm nói theo câu này.</>
             ) : (
               <> — nghe lại rồi ghi âm, nói theo câu này.</>
             )}
@@ -605,15 +605,16 @@ export default function DictationPanel({
   );
 }
 
-/** Kết quả chấm nói: "Nói đúng c/n từ" (cùng kiểu điểm viết) — từ sai đã tô đỏ trên ô từ; "Bạn nói" để so với câu gốc (từ không khớp tô đỏ) */
-function SpeakResult({ check, target }: { check: SpeakCheck; target: string }) {
+/** Kết quả chấm nói: "Nói đúng c/n từ" (cùng kiểu điểm viết) — "Bạn nói" để so với câu gốc (từ không khớp tô đỏ), kèm các từ máy không nghe thấy */
+export function SpeakResult({ check, target }: { check: SpeakCheck; target: string }) {
   if ("loading" in check) return <p className="w-full text-sm text-muted">Đang nghe lại bạn nói…</p>;
   if ("error" in check) return <p className="w-full text-sm text-muted">⚠ {check.error}</p>;
   const { score, words, heard } = check.result;
   if (!heard) return <p className="w-full text-sm font-bold text-red-400">Không nghe ra câu nào, thử nói to và rõ hơn</p>;
   const counted = words.filter((w) => /[\p{L}\p{N}]/u.test(w.word));
   const right = counted.filter((w) => w.ok).length;
-  const pass = score >= SPEAK_PASS_SCORE;
+  const pass = speechPassed(check.result);
+  const missed = missedWords(check.result);
   return (
     <div className="flex w-full flex-col gap-1 text-sm">
       <p>
@@ -621,17 +622,18 @@ function SpeakResult({ check, target }: { check: SpeakCheck; target: string }) {
           Nói đúng {right}/{counted.length} từ
         </b>
         <span className="text-muted">
-          {pass ? (right < counted.length ? " · từ đỏ là nói chưa đúng" : "") : ` · chưa đạt ${SPEAK_PASS_SCORE}%, nói lại nhé`}
+          {pass ? "" : score >= SPEAK_PASS_SCORE ? " · thiếu từ phủ định nên câu đổi nghĩa, nói lại nhé" : ` · chưa đạt ${SPEAK_PASS_SCORE}%, nói lại nhé`}
         </span>
       </p>
       <p className="text-muted">
         Bạn nói:{" "}
         {liveMatch(target, heard).words.map((w, k) => (
-          <span key={k} className={w.ok ? "text-foreground" : "font-bold text-red-400"}>
+          <span key={k} className={w.ok || !missed.length ? "text-foreground" : "font-bold text-red-400"}>
             {w.word}{" "}
           </span>
         ))}
       </p>
+      {missed.length > 0 && <p className="text-muted">Máy chưa nghe thấy: <b className="text-foreground">{missed.join(", ")}</b></p>}
     </div>
   );
 }

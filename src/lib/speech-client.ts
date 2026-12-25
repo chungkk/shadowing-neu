@@ -1,0 +1,9 @@
+/** Gửi bản ghi 1 câu lên server nghe (Whisper) → chữ máy nghe được. Cần đăng nhập; server không lưu file */
+export async function transcribeRecording(blob: Blob): Promise<string> {
+  const form = new FormData();
+  form.append("file", blob, `recording.${/mp4|m4a|aac/.test(blob.type) ? "mp4" : /ogg/.test(blob.type) ? "ogg" : "webm"}`);
+  const res = await fetch("/api/v1/speech", { method: "POST", body: form });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error ?? `Lỗi máy chủ (${res.status})`);
+  return data.text ?? "";
+}

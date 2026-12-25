@@ -92,3 +92,17 @@ test("Shadowing streak: cần ≥ 3 câu khác nhau với bản ghi ≥ 1,5 giâ
     assert.equal(ms.activityLevel(d.exp, d.reviews, d.spoken), 1);
   }
 });
+
+test("Chép xong là xong câu, không cần nói; ghi câu nói đạt từ Shadowing không đụng chỗ đang chép", () => {
+  const userId = db.createUser({ name: "Tester 2", email: "spoken@example.com", passwordHash: "hash", role: "user" });
+  assert.equal(db.addSpoken(userId, "/lesson/9", [0]), false); // chưa có tiến độ → bỏ qua, không tạo hàng rỗng
+  assert.equal(db.getProgress(userId, "/lesson/9"), null);
+
+  const dictDone = { 0: { correct: 3, total: 3 }, 1: { correct: 2, total: 4 } };
+  db.saveProgress(userId, { source: "/lesson/9", title: "T", idx: 2, total: 5, mode: "dictation", dictLevel: "hard", dictDone, seen: [], spoken: [1], dictPick: [2, 3, 4], dictRoundAt: 7, dictDrafts: { 2: { input: "Gu", revealed: [] } } });
+  const before = db.getProgress(userId, "/lesson/9");
+  assert.equal(db.dictCompleteCount(before), 2);
+
+  assert.equal(db.addSpoken(userId, "/lesson/9", [3, 1, 99, -1]), true);
+  assert.deepEqual(db.getProgress(userId, "/lesson/9"), { ...before, spoken: [1, 3] });
+});

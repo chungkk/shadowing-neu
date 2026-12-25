@@ -4,22 +4,59 @@
  */
 export type CheckedWord = { word: string; ok: boolean };
 
-/** Chính tả: câu chỉ tính là xong khi đã chép VÀ luyện nói đạt từ mức này (% từ của câu gốc nói đúng) — web + app + server dùng chung */
+/** Nói đạt từ mức này (% từ của câu gốc nói đúng). Luyện nói không bắt buộc để xong câu Chính tả — web + app dùng chung */
 export const SPEAK_PASS_SCORE = 80;
 export type SpeechCheck = { heard: string; words: CheckedWord[]; score: number };
 
-/** Chuẩn hoá để so: thường, ß → ss, bỏ dấu câu (giữ chữ có umlaut và số) */
-const norm = (w: string) =>
-  w
+const ONES = ["null", "eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf", "dreizehn", "vierzehn", "fünfzehn", "sechzehn", "siebzehn", "achtzehn", "neunzehn"];
+const TENS = ["", "", "zwanzig", "dreissig", "vierzig", "fünfzig", "sechzig", "siebzig", "achtzig", "neunzig"];
+
+/** 21 → "einundzwanzig" (0–9999, viết liền; 1100–1999 đọc kiểu năm: "neunzehnhundert…") */
+function numberWord(n: number): string {
+  if (n < 20) return ONES[n];
+  if (n < 100) return (n % 10 ? `${n % 10 === 1 ? "ein" : ONES[n % 10]}und` : "") + TENS[Math.floor(n / 10)];
+  const [unit, name] = n < 1000 || (n >= 1100 && n < 2000) ? [100, "hundert"] : [1000, "tausend"];
+  const head = Math.floor(n / unit);
+  return (head === 1 ? "ein" : numberWord(head)) + name + (n % unit ? numberWord(n % unit) : "");
+}
+
+/** Chuẩn hoá để so: thường, ß → ss, bỏ dấu câu (giữ chữ có umlaut); máy hay ghi số bằng chữ số → đổi ra chữ ("20" = "zwanzig") */
+const norm = (w: string) => {
+  const s = w
     .normalize("NFC")
     .toLowerCase()
     .replace(/ß/g, "ss")
     .replace(/[^\p{L}\p{N}]/gu, "");
+  return /^\d{1,4}$/.test(s) && !/\d[.,]\d/.test(w) ? numberWord(Number(s)) : s;
+};
+
+/** Máy viết tách / liền khác câu gốc mà đọc như nhau ("Super Markt" / "Supermarkt", "wird es" / "wird's") → viết lại theo câu gốc */
+function alignSpelling(target: string[], heard: string[]): string[] {
+  const words = new Set(target);
+  const pairs = new Map<string, [string, string]>();
+  target.forEach((w, i) => {
+    const next = target[i + 1];
+    if (!w || !next) return;
+    pairs.set(w + next, [w, next]);
+    if (next === "es") pairs.set(`${w}s`, [w, next]);
+  });
+  const out: string[] = [];
+  for (let i = 0; i < heard.length; i++) {
+    const [a, b] = [heard[i], heard[i + 1]];
+    const joined = b && !(words.has(a) && words.has(b)) ? [a + b, ...(b === "es" ? [`${a}s`] : [])].find((w) => words.has(w)) : undefined;
+    if (joined) {
+      out.push(joined);
+      i++;
+    } else if (!words.has(a) && pairs.has(a)) out.push(...pairs.get(a)!);
+    else out.push(a);
+  }
+  return out;
+}
 
 export function compareSpeech(target: string, heard: string): SpeechCheck {
   const shown = target.replace(/\*\*/g, "").split(/\s+/).filter(Boolean);
   const t = shown.map(norm);
-  const h = heard.split(/\s+/).map(norm).filter(Boolean);
+  const h = alignSpelling(t, heard.split(/\s+/).map(norm).filter(Boolean));
   // Bảng LCS (câu Shadowing ngắn, vài chục từ → O(n·m) thoải mái)
   const dp = Array.from({ length: t.length + 1 }, () => new Array<number>(h.length + 1).fill(0));
   for (let i = t.length - 1; i >= 0; i--)
@@ -42,6 +79,12 @@ export function compareSpeech(target: string, heard: string): SpeechCheck {
     score: counted ? Math.round((right / counted) * 100) : 0,
   };
 }
+
+/** Các từ của câu gốc máy không nghe thấy (bỏ dấu câu quanh từ) */
+export const missedWords = (r: SpeechCheck) => r.words.filter((w) => !w.ok).map((w) => w.word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""));
+
+/** Nói đạt: đủ SPEAK_PASS_SCORE và không thiếu từ phủ định — bỏ "nicht" / "kein" là đổi nghĩa cả câu */
+export const speechPassed = (r: SpeechCheck) => r.score >= SPEAK_PASS_SCORE && !missedWords(r).some((w) => /^(nicht|nie|kein(e|en|em|er|es)?)$/i.test(w));
 
 export type LiveSpeech = { words: CheckedWord[]; matched: number; total: number };
 

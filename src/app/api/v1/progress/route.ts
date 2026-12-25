@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { dictCompleteCount, getProgress, getRoundPoints, listProgress, recordStudyEvents, resetProgress, saveProgress, type DictDraft, type DictResult } from "@/lib/db";
+import { addSpoken, dictCompleteCount, getProgress, getRoundPoints, listProgress, recordStudyEvents, resetProgress, saveProgress, type DictDraft, type DictResult } from "@/lib/db";
 import { normalizeDictLevel } from "@/lib/dictation";
 import { apiUser, body, fail, str } from "@/lib/api";
 import { percent } from "@/lib/progress";
@@ -26,12 +26,13 @@ export async function GET(req: NextRequest) {
       ...LEGACY_LOCK_FIELDS,
     });
   }
-  // Danh sách: bỏ chi tiết từng câu, chỉ trả số câu chính tả đã xong (chép + nói đạt) / đã chép / bản nháp / số câu đã nghe
+  // Danh sách: bỏ chi tiết từng câu, chỉ trả số câu chính tả đã chép (dictCount = dictWrittenCount, app cũ đọc cả hai) / bản nháp / số câu đã nghe
   return Response.json({
-    progress: listProgress(user.id).map(({ dictDone, dictDrafts, seen, spoken, ...p }) => ({
+    progress: listProgress(user.id).map(({ dictDone, dictDrafts, seen, ...p }) => ({
       ...p,
       dictDrafts: undefined,
-      dictCount: dictCompleteCount({ dictDone, spoken }),
+      spoken: undefined,
+      dictCount: dictCompleteCount({ dictDone }),
       dictWrittenCount: Object.keys(dictDone).length,
       dictDraftCount: Object.keys(dictDrafts).length,
       seenCount: seen.length,
@@ -42,7 +43,7 @@ export async function GET(req: NextRequest) {
 
 /**
  * PUT { source, title, idx, total, mode, dictLevel, dictDone, seen?, spoken?, dictPick? } → lưu.
- * spoken (Chính tả: các câu đã luyện nói đạt ≥ SPEAK_PASS_SCORE) GỘP như seen — câu xong = đã chép + đã nói.
+ * spoken (Chính tả: các câu đã luyện nói đạt ≥ SPEAK_PASS_SCORE) GỘP như seen — không ảnh hưởng % bài.
  * dictDone được GỘP với bản đã lưu (học trên 2 máy cùng lúc không mất câu nào); kết quả mới ghi đè câu trùng.
  * seen (các câu đã nghe) cũng GỘP, kèm câu đang học khi ở Shadowing — client cũ / web không gửi seen thì vẫn tăng dần.
  * heard (app: các câu vừa nghe từ lần lưu trước, kể cả nghe lại) chỉ để đếm "Hôm nay đã học", không đổi tiến độ.
@@ -111,6 +112,16 @@ export async function PUT(req: Request) {
     progress: getProgress(user.id, source),
     ...LEGACY_LOCK_FIELDS,
   });
+}
+
+/** PATCH { source, spoken: number[] } → ghi thêm câu nói đạt ở Shadowing; không đổi câu đang học / chế độ. saved = false: bài chưa có tiến độ */
+export async function PATCH(req: Request) {
+  const user = await apiUser();
+  if (user instanceof Response) return user;
+  const b = await body<{ source: string; spoken: unknown }>(req);
+  const source = str(b.source);
+  if (!SOURCE_RE.test(source) || !Array.isArray(b.spoken)) return fail("Tiến độ không hợp lệ");
+  return Response.json({ saved: addSpoken(user.id, source, b.spoken.slice(0, 1000).filter((v): v is number => int(v) !== null)) });
 }
 
 /**

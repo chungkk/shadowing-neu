@@ -507,8 +507,7 @@ function open() {
   // Lần cuối thực sự chép Chính tả (câu xong / bản nháp đổi) — luật tạm gác 7 ngày tính theo mốc này, không theo updated_at
   // (mở lại bài cũ để nghe Shadowing không làm bài Chính tả tạm gác chiếm lại suất) · 0 = chưa có → dùng updated_at
   if (!progressCols.some((c) => c.name === "dict_at")) db.exec("ALTER TABLE progress ADD COLUMN dict_at INTEGER NOT NULL DEFAULT 0");
-  // Chính tả: các câu đã luyện nói đạt (≥ SPEAK_PASS_SCORE %) — câu chỉ "xong" khi đã chép VÀ đã nói.
-  // Tiến độ cũ (trước khi có luật này): mọi câu đã chép coi như đã nói, để % đang hiện không bị tụt
+  // Chính tả: các câu đã luyện nói đạt (≥ SPEAK_PASS_SCORE %). Tiến độ có trước cột này: mọi câu đã chép coi như đã nói
   if (!progressCols.some((c) => c.name === "spoken")) {
     db.exec("BEGIN");
     db.exec("ALTER TABLE progress ADD COLUMN spoken TEXT NOT NULL DEFAULT '[]'"); // [0, 3, 4, …]
@@ -2351,7 +2350,7 @@ export type Progress = {
   dictLevel: string;
   dictDone: Record<string, DictResult>;
   seen: number[]; // các câu đã thực sự nghe (Shadowing) — % tiến độ tính theo số này
-  spoken: number[]; // Chính tả: các câu đã luyện nói đạt — câu xong = có trong dictDone VÀ trong spoken
+  spoken: number[]; // Chính tả: các câu đã luyện nói đạt (chỉ để hiện dấu Đạt, không ảnh hưởng % bài)
   dictPick: number[]; // Chính tả: các câu của lượt đang làm ([] = chưa chọn)
   dictRoundAt: number; // lúc bắt đầu lượt đang làm (ms, 0 = chưa biết)
   dictDrafts: Record<string, DictDraft>; // Chính tả: chữ đã gõ dở / từ đã xem của từng câu trong lượt
@@ -2361,10 +2360,25 @@ export type Progress = {
 };
 export type DictDraft = { input: string; revealed: number[] };
 
-/** Số câu Chính tả đã XONG: đã chép (dictDone) và đã luyện nói đạt (spoken) — mọi % / mốc 90% / hoàn thành tính theo số này */
-export function dictCompleteCount(p: Pick<Progress, "dictDone" | "spoken">): number {
+/** Số câu Chính tả đã XONG = đã chép (luyện nói không bắt buộc) — mọi % / hoàn thành tính theo số này */
+export function dictCompleteCount(p: Pick<Progress, "dictDone">): number {
+  return Object.keys(p.dictDone).length;
+}
+
+/**
+ * Ghi thêm các câu đã nói đạt (từ Shadowing) mà không đụng câu đang học, chế độ hay mốc thời gian của bài.
+ * Bài chưa có tiến độ → bỏ qua (false).
+ */
+export function addSpoken(userId: number, source: string, idxs: number[]): boolean {
+  const p = getProgress(userId, source);
+  if (!p) return false;
   const spoken = new Set(p.spoken);
-  return Object.keys(p.dictDone).filter((k) => spoken.has(Number(k))).length;
+  for (const i of idxs) if (Number.isInteger(i) && i >= 0 && i < p.total) spoken.add(i);
+  if (spoken.size > p.spoken.length)
+    conn()
+      .prepare("UPDATE progress SET spoken = ? WHERE user_id = ? AND source = ?")
+      .run(JSON.stringify([...spoken].sort((a, b) => a - b)), userId, source);
+  return true;
 }
 
 type ProgressRow = {

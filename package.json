@@ -14,6 +14,7 @@
     "test:order": "node --test tools/lesson-order.test.mjs",
     "test:lock": "node --test --conditions=react-server tools/lesson-lock.test.mjs",
     "test:first": "node --test tools/first-lesson.test.mjs",
+    "test:shadow": "node --test tools/shadow-pick.test.mjs",
     "test:health": "node --test --conditions=react-server tools/health.test.mjs",
     "test:tts": "node --test --conditions=react-server tools/tts-providers.test.mjs",
     "test:security": "node --test --conditions=react-server tools/security-concurrency.test.mjs",

@@ -12,7 +12,7 @@ export const doneCount = (p: Progress) =>
   p.total ? Math.min(p.total, Math.max(p.seen.length, dictCompleteCount(p))) : 0;
 
 /**
- * % đã học. Quy trình là Chính tả trước rồi mới Shadowing → bài bật Chính tả (có dictTotal) chỉ tính số câu đã xong (chép + nói đạt) /
+ * % đã học. Quy trình là Chính tả trước rồi mới Shadowing → bài bật Chính tả (có dictTotal) chỉ tính số câu đã chép /
  * số câu chép được (bỏ câu chỉ có ♪ / [Musik]); bài không có Chính tả mới tính số câu đã nghe.
  * Làm tròn xuống (199/200 câu chưa là "xong"); đã học ít nhất 1 câu thì tối thiểu 1%
  */
