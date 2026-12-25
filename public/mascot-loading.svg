@@ -1,27 +1,38 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="-55 20 975 975">
 <style>
-#m-bar-1, #m-bar-2, #m-bar-3 { transform-box: fill-box; transform-origin: center; }
-#m-bar-1 { animation: m-bar .6s ease-in-out infinite; }
-#m-bar-2 { animation: m-bar .6s ease-in-out -.2s infinite; }
-#m-bar-3 { animation: m-bar .6s ease-in-out -.4s infinite; }
-#m-leaf { transform-origin: 215px 700px; animation: m-leaf 1.2s ease-in-out infinite; }
-#m-tail { transform-origin: 770px 700px; animation: m-tail 1.2s ease-in-out infinite; }
-#m-head { transform-origin: 590px 560px; animation: m-head .8s ease-in-out infinite; }
-#m-pompom { transform-origin: 672px 200px; animation: m-pompom .8s ease-in-out infinite; }
-#m-eye-l { animation: m-look-l 2.8s ease-in-out infinite; }
-#m-eye-r { animation: m-look-r 2.8s ease-in-out infinite; }
-.m-dot { animation: m-dot 1.05s ease-in-out infinite; }
-.m-dot:nth-child(2) { animation-delay: .15s; }
-.m-dot:nth-child(3) { animation-delay: .3s; }
-@keyframes m-bar { 50% { transform: scaleY(.35); } }
-@keyframes m-leaf { 50% { transform: rotate(-16deg); } }
-@keyframes m-tail { 50% { transform: rotate(11deg); } }
-@keyframes m-head { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(4deg) translateY(10px); } }
-@keyframes m-pompom { 50% { transform: rotate(20deg); } }
-@keyframes m-look-l { 0%, 22% { transform: translate(52px, -22px); } 30%, 55% { transform: translate(-14px, 24px); } 63%, 88% { transform: translate(48px, 26px); } 96%, 100% { transform: translate(52px, -22px); } }
-@keyframes m-look-r { 0%, 14% { transform: translate(-10px, -24px); } 22%, 47% { transform: translate(54px, 20px); } 55%, 80% { transform: translate(6px, 30px); } 88%, 100% { transform: translate(-10px, -24px); } }
-@keyframes m-dot { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-20px); } }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+* { animation: 2.4s ease-in-out infinite; }
+#m-waves { display: none; }
+#m-leaf { transform-origin: 215px 700px; animation-name: l-leaf; }
+#m-tail { transform-origin: 770px 700px; animation-name: l-tail; }
+#m-body { transform-origin: 660px 740px; animation-name: l-body; }
+#m-leg-l { animation-name: l-leg-l; }
+#m-leg-r { animation-name: l-leg-r; }
+#m-head { transform-origin: 590px 560px; animation-name: l-head; }
+#m-mouth { transform-origin: 410px 450px; animation-name: l-mouth; }
+#m-pompom { transform-origin: 672px 200px; animation-name: l-pompom; }
+#m-eye-l { animation-name: l-eye-l; }
+#m-eye-r { animation-name: l-eye-r; }
+#m-joy { opacity: 0; animation-name: l-joy; }
+#m-tongue { transform-origin: 330px 505px; animation-name: l-tongue; animation-timing-function: linear; }
+#m-tip { animation-name: l-tip; animation-timing-function: linear; }
+.m-tile { transform-box: fill-box; transform-origin: center; opacity: 0; animation: l-tile 7.2s linear infinite; }
+#m-tile-2 { animation-delay: 2.4s; }
+#m-tile-3 { animation-delay: 4.8s; }
+@keyframes l-leaf { 0%, 100% { transform: none; } 40% { transform: rotate(-12deg); } 60% { transform: rotate(6deg); } }
+@keyframes l-tail { 0%, 100% { transform: none; } 30% { transform: rotate(9deg); } 42% { transform: rotate(-5deg); } 70% { transform: rotate(7deg); } }
+@keyframes l-body { 0%, 48%, 100% { transform: none; } 30% { transform: scale(.98, 1.015); } 60% { transform: scale(1.035); } 74% { transform: scale(.99); } }
+@keyframes l-leg-l { 0%, 60%, 76%, 100% { transform: none; } 68% { transform: translateY(-12px); } }
+@keyframes l-leg-r { 0%, 72%, 88%, 100% { transform: none; } 80% { transform: translateY(-12px); } }
+@keyframes l-head { 0%, 100% { transform: none; } 30% { transform: rotate(5deg); } 36%, 46% { transform: rotate(-3deg); } 56% { transform: rotate(2deg); } 64% { transform: rotate(-1deg); } 80% { transform: rotate(3deg); } }
+@keyframes l-mouth { 0%, 46%, 82%, 100% { transform: none; } 52%, 64%, 76% { transform: scaleY(.5); } 58%, 70% { transform: scaleY(.85); } }
+@keyframes l-pompom { 0%, 100% { transform: none; } 30% { transform: rotate(-12deg); } 40% { transform: rotate(20deg); } 54% { transform: rotate(-10deg); } 68% { transform: rotate(12deg); } 84% { transform: rotate(-5deg); } }
+@keyframes l-eye-l { 0% { transform: translate(44px, -20px); } 12%, 46% { transform: translate(-14px, 14px); } 49% { opacity: 1; } 49.1%, 77% { transform: translate(44px, -20px); opacity: 0; } 77.1%, 100% { transform: translate(44px, -20px); opacity: 1; } }
+@keyframes l-eye-r { 0% { transform: translate(-12px, -22px); } 6% { transform: translate(-12px, -22px); } 18%, 46% { transform: translate(-16px, 14px); } 49% { opacity: 1; } 49.1%, 77% { transform: translate(-12px, -22px); opacity: 0; } 77.1%, 100% { transform: translate(-12px, -22px); opacity: 1; } }
+@keyframes l-joy { 0%, 49% { opacity: 0; } 49.1%, 77% { opacity: 1; } 77.1%, 100% { opacity: 0; } }
+@keyframes l-tongue { 0%, 33% { transform: rotate(5deg) scaleX(0); } 38%, 40% { transform: rotate(5deg) scaleX(1); } 48%, 100% { transform: rotate(5deg) scaleX(0); } }
+@keyframes l-tip { 0%, 33% { transform: translate(368px, 32px); opacity: 0; } 33.1% { opacity: 1; } 38%, 40% { transform: none; opacity: 1; } 47.9% { opacity: 1; } 48%, 100% { transform: translate(368px, 32px); opacity: 0; } }
+@keyframes l-tile { 0% { transform: translateY(-30px) scale(0) rotate(-25deg); opacity: 1; } 4% { transform: scale(1.12) rotate(6deg); } 6% { transform: none; } 9% { transform: translateY(-9px); } 12.6% { transform: none; } 13.33% { transform: translateX(-4px); } 16% { transform: translate(368px, 32px) scale(.42); opacity: 1; } 16.1%, 100% { transform: translate(368px, 32px) scale(0); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } #m-tongue, #m-tip { display: none; } #m-tile-1 { opacity: 1; } }
 </style>
 <defs>
   <linearGradient id="lens" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e6f7f4"/><stop offset="1" stop-color="#b9e0da"/></linearGradient>
@@ -97,21 +108,25 @@
   <g id="m-eye-r"><circle cx="488" cy="318" r="30" fill="#55303f"/><circle cx="477" cy="305" r="10" fill="#fff"/><circle cx="498" cy="331" r="4.5" fill="#fff"/></g>
   <path d="M276 278 C290 266 306 262 322 264" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".8"/>
   <path d="M466 258 C480 246 496 242 512 244" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".8"/>
+  <path id="m-joy" d="M288 344 Q322 296 356 344 M476 326 Q512 276 548 326" fill="none" stroke="#55303f" stroke-width="17" stroke-linecap="round"/>
+  <g id="m-tongue"><rect x="-40" y="484" width="376" height="42" rx="21" fill="#55303f"/><rect x="-34" y="492" width="376" height="26" rx="13" fill="#f58a8e"/></g>
+  <g id="m-tip"><circle cx="-38" cy="473" r="37" fill="#f58a8e" stroke="#55303f" stroke-width="9"/><circle cx="-49" cy="461" r="9" fill="#fff" opacity=".6"/></g>
   </g>
 
   <g id="m-legs">
+  <g id="m-leg-l">
   <path d="M592 610 C570 650 566 680 572 716" fill="none" stroke="#55303f" stroke-width="84" stroke-linecap="round"/>
   <path d="M592 610 C570 650 566 680 572 716" fill="none" stroke="#fffaf3" stroke-width="60" stroke-linecap="round"/>
   <path d="M556 728 L558 744 M586 730 L586 746" stroke="#55303f" stroke-width="8" stroke-linecap="round"/>
+  </g>
+  <g id="m-leg-r">
   <path d="M738 640 C716 672 706 696 712 726" fill="none" stroke="#55303f" stroke-width="84" stroke-linecap="round"/>
   <path d="M738 640 C716 672 706 696 712 726" fill="none" stroke="#fffaf3" stroke-width="60" stroke-linecap="round"/>
   <path d="M696 738 L698 754 M726 740 L726 756" stroke="#55303f" stroke-width="8" stroke-linecap="round"/>
   </g>
-</g>
-<g id="m-bubble">
-  <circle cx="288" cy="218" r="11" fill="#fffaf3" stroke="#55303f" stroke-width="8"/>
-  <circle cx="254" cy="186" r="17" fill="#fffaf3" stroke="#55303f" stroke-width="9"/>
-  <rect x="44" y="40" width="262" height="124" rx="62" fill="#fffaf3" stroke="#55303f" stroke-width="11"/>
-  <g><circle class="m-dot" cx="110" cy="102" r="21" fill="#f43f5e"/><circle class="m-dot" cx="175" cy="102" r="21" fill="#fbbf24"/><circle class="m-dot" cx="240" cy="102" r="21" fill="#14b8a6"/></g>
+  </g>
+<g id="m-tile-1" class="m-tile"><rect x="-101" y="410" width="126" height="126" rx="32" fill="#fbbf24" stroke="#55303f" stroke-width="11"/><g fill="none" stroke="#55303f" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"><path d="M-70 507 L-38 443 L-6 507 M-58 486 L-18 486"/></g><g fill="#55303f"><circle cx="-62" cy="434" r="7.5"/><circle cx="-14" cy="434" r="7.5"/></g></g>
+<g id="m-tile-2" class="m-tile"><rect x="-101" y="410" width="126" height="126" rx="32" fill="#5eead4" stroke="#55303f" stroke-width="11"/><g fill="none" stroke="#55303f" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="-38" cy="481" rx="28" ry="27"/></g><g fill="#55303f"><circle cx="-54" cy="435" r="7.5"/><circle cx="-22" cy="435" r="7.5"/></g></g>
+<g id="m-tile-3" class="m-tile"><rect x="-101" y="410" width="126" height="126" rx="32" fill="#fda4af" stroke="#55303f" stroke-width="11"/><g fill="none" stroke="#55303f" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"><path d="M-62 510 L-62 457 C-62 428 -18 428 -18 453 C-18 468 -36 467 -36 476 C-36 486 -10 484 -10 499 C-10 513 -30 513 -38 505"/></g><g fill="#55303f"></g></g>
 </g>
 </svg>

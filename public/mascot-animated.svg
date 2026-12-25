@@ -98,12 +98,16 @@
   </g>
 
   <g id="m-legs">
+  <g id="m-leg-l">
   <path d="M592 610 C570 650 566 680 572 716" fill="none" stroke="#55303f" stroke-width="84" stroke-linecap="round"/>
   <path d="M592 610 C570 650 566 680 572 716" fill="none" stroke="#fffaf3" stroke-width="60" stroke-linecap="round"/>
   <path d="M556 728 L558 744 M586 730 L586 746" stroke="#55303f" stroke-width="8" stroke-linecap="round"/>
+  </g>
+  <g id="m-leg-r">
   <path d="M738 640 C716 672 706 696 712 726" fill="none" stroke="#55303f" stroke-width="84" stroke-linecap="round"/>
   <path d="M738 640 C716 672 706 696 712 726" fill="none" stroke="#fffaf3" stroke-width="60" stroke-linecap="round"/>
   <path d="M696 738 L698 754 M726 740 L726 756" stroke="#55303f" stroke-width="8" stroke-linecap="round"/>
+  </g>
   </g>
 </g>
 </svg>

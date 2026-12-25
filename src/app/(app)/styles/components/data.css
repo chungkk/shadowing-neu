@@ -1,4 +1,4 @@
-/* THÀNH PHẦN · Dữ liệu: .table .progress .stat .empty .divider .scroll-row .skeleton kbd. */
+/* THÀNH PHẦN · Dữ liệu: .table .progress .stat .empty .divider .scroll-row .skeleton .skeleton-stage kbd. */
 
 @layer components {
   /* ───── Dữ liệu ───── */
@@ -79,6 +79,23 @@
     background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--card) 70%, transparent) 50%, transparent 70%) var(--card-2);
     background-size: 220% 100%;
     animation: shimmer 1.4s linear infinite;
+  }
+
+  /* Linh vật đè giữa khung xương trên một thẻ nhỏ. Khung dài hơn màn hình thì linh vật bám theo màn */
+  .skeleton-stage {
+    position: relative;
+  }
+
+  .skeleton-mascot {
+    @apply pointer-events-none absolute inset-0 z-1 flex items-start justify-center;
+  }
+
+  .skeleton-mascot > div {
+    @apply sticky flex flex-col items-center gap-1.5 rounded-[1.75rem] border border-line px-7 pt-5 pb-4 text-sm font-semibold text-muted;
+    top: 22vh;
+    margin-top: clamp(0px, 9%, 7rem);
+    background: var(--raised);
+    box-shadow: var(--shadow-md);
   }
 
   @media (prefers-reduced-motion: reduce) {

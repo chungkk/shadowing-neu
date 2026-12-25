@@ -22,6 +22,7 @@ import { isPhrase, isSentence, spokenWord } from "@shared/review";
 import { isDue } from "@shared/srs";
 import { ActionSheetModal, Button, Card, ErrorText, Input, styles } from "@/components/ui";
 import { WordSheet } from "@/components/WordSheet";
+import { MascotLoader } from "@/components/MascotLoader";
 import { api, ApiError, getVocabVersion, type VocabItem } from "@/lib/api";
 import { notice, showError } from "@/lib/dialogs";
 import { useAuth } from "@/lib/auth";
@@ -1080,7 +1081,7 @@ export default function NotebookScreen() {
           ) : error ? (
             <Button title={t("retry")} onPress={load} style={{ marginTop: 16, alignSelf: "center" }} />
           ) : (
-            <ActivityIndicator color={C.accentText} style={{ marginTop: 40 }} />
+            <MascotLoader style={{ marginTop: 40 }} />
           )
         }
       />

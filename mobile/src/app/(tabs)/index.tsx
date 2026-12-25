@@ -11,11 +11,12 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BrandBar } from "@/components/Brand";
-import { LessonCard, LessonRow, SkeletonRow, orderForStudy, shortChannelName } from "@/components/LessonCards";
+import { LessonCard, LessonRow, orderForStudy, shortChannelName } from "@/components/LessonCards";
 import { FirstLessonCard } from "@/components/FirstLessonCard";
 import { Mascot } from "@/components/Mascot";
 import { DISPLAY, Text } from "@/components/Text";
 import { Button, LevelBadge, PageHeader, styles } from "@/components/ui";
+import { ListLoader } from "@/components/MascotLoader";
 import { isPodcastId, type LessonSummary, type ProgressSummary } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import { useI18n } from "@/lib/i18n";
@@ -372,7 +373,7 @@ export default function LessonsScreen() {
             error ? (
               <EmptyState title={t("lessons.loadError")} text={error} action={{ label: t("retry"), onPress: load }} />
             ) : (
-              <View>{Array.from({ length: 6 }, (_, i) => <SkeletonRow key={i} />)}</View>
+              <ListLoader />
             )
           ) : level || mediaActive !== "all" ? (
             <EmptyState

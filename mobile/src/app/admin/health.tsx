@@ -2,10 +2,11 @@ import { overallHealth, type FeatureState, type HealthReport, type ProbeState } 
 import { Stack } from "expo-router";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { Section } from "@/components/SettingsList";
 import { Text } from "@/components/Text";
 import { Button, ErrorText, styles } from "@/components/ui";
+import { MascotLoader } from "@/components/MascotLoader";
 import { api } from "@/lib/api";
 import { useAdminGuard } from "@/lib/admin";
 import { useI18n } from "@/lib/i18n";
@@ -140,7 +141,7 @@ export default function HealthScreen() {
             </View>
           )}
           {report === null && <Text style={styles.muted}>{t("admin.healthNever")}</Text>}
-          {report === undefined && !error && <ActivityIndicator color={C.accentText} />}
+          {report === undefined && !error && <MascotLoader />}
           <ErrorText>{error}</ErrorText>
           <Button title={t("admin.healthRun")} variant="primary" icon="arrow.clockwise" loading={busy} disabled={busy} onPress={() => void load(true)} />
           {busy && <Text style={styles.muted}>{t("admin.healthRunning")}</Text>}

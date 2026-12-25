@@ -1,12 +1,13 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, Share, View } from "react-native";
+import { Platform, Pressable, Share, View } from "react-native";
 import { Text } from "@/components/Text";
 import { DownloadButton } from "@/components/DownloadButton";
 import { LessonSheet } from "@/components/LessonSheet";
 import Player from "@/components/Player";
 import { ActionSheetModal, Button } from "@/components/ui";
+import { MascotLoader } from "@/components/MascotLoader";
 import { api, type Lesson } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { confirmDestructive, showError } from "@/lib/dialogs";
@@ -81,7 +82,7 @@ export default function LessonScreen() {
             />
           </View>
         ) : (
-          <ActivityIndicator color={C.accentText} />
+          <MascotLoader size={144} />
         )}
       </View>
     );

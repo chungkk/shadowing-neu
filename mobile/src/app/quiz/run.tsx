@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Stack, useLocalSearchParams } from "expo-router";
-import { ActivityIndicator, View } from "react-native";
+import { View } from "react-native";
 import { Text } from "@/components/Text";
 import { Button, ErrorText, styles } from "@/components/ui";
 import { QuizRunner } from "@/components/quiz/QuizRunner";
+import { MascotLoader } from "@/components/MascotLoader";
 import { useAuth } from "@/lib/auth";
 import { C } from "@/lib/theme";
 import { buildRun, buildRunFromRemoteExam, buildWrongLastFromRemoteExam, isRunMode, type Run } from "@/lib/quiz/run";
@@ -87,7 +88,7 @@ export default function QuizRunScreen() {
     return (
       <View style={[styles.screen, { alignItems: "center", justifyContent: "center", padding: 24 }]}>
         <Stack.Screen options={{ title: L("Đang tải…", "Wird geladen…") }} />
-        <ActivityIndicator size="large" color={C.accentText} />
+        <MascotLoader size={144} />
       </View>
     );
   }

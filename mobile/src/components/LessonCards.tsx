@@ -220,19 +220,6 @@ export function LessonCard({
   );
 }
 
-export function SkeletonRow() {
-  return (
-    <View style={{ flexDirection: "row", gap: 12, padding: 8, alignItems: "center" }}>
-      <View style={{ width: 120, aspectRatio: 16 / 9, borderRadius: 10, backgroundColor: C.card2 }} />
-      <View style={{ flex: 1, gap: 8 }}>
-        <View style={{ height: 14, borderRadius: 4, backgroundColor: C.card2, width: "90%" }} />
-        <View style={{ height: 14, borderRadius: 4, backgroundColor: C.card2, width: "60%" }} />
-        <View style={{ height: 12, borderRadius: 4, backgroundColor: C.card2, width: "35%" }} />
-      </View>
-    </View>
-  );
-}
-
 /** Thời lượng video: 75 → 1:15, 3700 → 1:01:40 */
 function fmtDuration(s: number | null | undefined): string {
   if (s == null || !Number.isFinite(s) || s < 0) return "";

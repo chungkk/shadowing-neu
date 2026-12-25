@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/Text";
 import { ActionSheetModal, EmptyState, ErrorText, styles } from "@/components/ui";
+import { MascotLoader } from "@/components/MascotLoader";
 import { api, ApiError } from "@/lib/api";
 import { useAdminGuard, type AdminPodcastEpisode } from "@/lib/admin";
 import { showError } from "@/lib/dialogs";
@@ -141,7 +142,7 @@ export default function AdminPodcastEpisodes() {
         }
         ListEmptyComponent={
           data === null ? (
-            !error ? <ActivityIndicator color={C.accentText} style={{ marginTop: 24 }} /> : undefined
+            !error ? <MascotLoader style={{ marginTop: 24 }} /> : undefined
           ) : (
             <EmptyState title={t("admin.podcastEmpty")} body={filter === "todo" ? t("admin.podcastEmptyTodo") : ""} />
           )

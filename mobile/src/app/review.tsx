@@ -5,7 +5,7 @@ import { Stack, router, useLocalSearchParams } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, View, type ViewStyle } from "react-native";
+import { Platform, Pressable, RefreshControl, ScrollView, View, type ViewStyle } from "react-native";
 import { DISPLAY, Text, TextInput } from "@/components/Text";
 import { haptic } from "@/lib/haptics";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -31,6 +31,7 @@ import {
 import { isDue } from "@shared/srs";
 import { WordSheet } from "@/components/WordSheet";
 import { IconBubble, Button, Cta, ErrorText, styles } from "@/components/ui";
+import { MascotLoader } from "@/components/MascotLoader";
 import { api, type Stats, type VocabItem } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useI18n, type TFn } from "@/lib/i18n";
@@ -1040,7 +1041,7 @@ export default function ReviewScreen() {
           </View>
         ) : (
           <>
-            {!items && !error && <ActivityIndicator color={C.accentText} style={{ marginTop: 24 }} />}
+            {!items && !error && <MascotLoader style={{ marginTop: 24 }} />}
             {!items && !!error && <Button title={t("retry")} onPress={load} />}
             {items && !items.length && <MascotMessage text={t("vocab.empty")} marginTop={32} />}
           </>

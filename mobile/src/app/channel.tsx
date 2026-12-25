@@ -2,9 +2,10 @@ import { Stack, useLocalSearchParams } from "expo-router";
 import { Image } from "expo-image";
 import { useMemo, useState } from "react";
 import { FlatList, RefreshControl, View } from "react-native";
-import { LessonCard, LessonRow, SkeletonRow, isFinished, orderForStudy, shortChannelName } from "@/components/LessonCards";
+import { LessonCard, LessonRow, isFinished, orderForStudy, shortChannelName } from "@/components/LessonCards";
 import { DISPLAY, Text } from "@/components/Text";
 import { ErrorText, styles } from "@/components/ui";
+import { ListLoader } from "@/components/MascotLoader";
 import { useI18n } from "@/lib/i18n";
 import { useLayout } from "@/lib/layout";
 import { useLibrary } from "@/lib/library";
@@ -75,7 +76,7 @@ export default function ChannelScreen() {
           lessons || error ? (
             <Text style={[styles.muted, { textAlign: "center", marginTop: 24 }]}>{t("lessons.noResults")}</Text>
           ) : (
-            <View>{Array.from({ length: 6 }, (_, i) => <SkeletonRow key={i} />)}</View>
+            <ListLoader />
           )
         }
       />

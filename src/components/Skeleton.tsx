@@ -1,13 +1,29 @@
 import type { ReactNode } from "react";
+import Mascot from "@/components/Mascot";
 
 /** Khung giữ chỗ (fallback của <Suspense>): dáng giống nội dung thật để trang không nhảy khi dữ liệu tới */
+
+/** Khung xương + linh vật đang bắt chữ ở giữa. Linh vật nằm đè lên nên không làm đổi chiều cao, và chỉ hiện nếu tải lâu hơn một nhịp */
+function Stage({ label = "Đang tải", className = "", children }: { label?: string; className?: string; children: ReactNode }) {
+  return (
+    <div className={`skeleton-stage ${className}`} role="status" aria-busy="true" aria-label={label}>
+      {children}
+      <div className="skeleton-mascot" aria-hidden>
+        <div className="page-loader">
+          <Mascot loading className="size-28 sm:size-32" />
+          <span>{label}…</span>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 const Bone = ({ className = "" }: { className?: string }) => <div className={`skeleton ${className}`} />;
 
 /** Lưới thẻ bài học (trang chủ) — khớp LessonGrid */
 export function LessonGridSkeleton({ count = 8 }: { count?: number }) {
   return (
-    <section className="flex flex-col gap-4 sm:gap-5" aria-busy="true" aria-label="Đang tải bài học">
+    <Stage className="flex flex-col gap-4 sm:gap-5" label="Đang tải bài học">
       <Bone className="h-7 w-52 md:h-8" />
       <div className="max-sm:-mx-4 max-sm:flex max-sm:gap-3 max-sm:overflow-hidden max-sm:px-4 sm:grid sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
         {Array.from({ length: count }, (_, i) => (
@@ -23,14 +39,14 @@ export function LessonGridSkeleton({ count = 8 }: { count?: number }) {
           </div>
         ))}
       </div>
-    </section>
+    </Stage>
   );
 }
 
 /** Trang luyện (bài học / video YouTube) — khớp 3 cột của ShadowPlayer */
 export function PlayerSkeleton({ children }: { children?: ReactNode }) {
   return (
-    <div className="lesson mx-auto flex w-full max-w-[1800px] flex-col gap-3 p-3 sm:gap-4 sm:p-4 md:p-6" aria-busy="true">
+    <Stage className="lesson mx-auto flex w-full max-w-[1800px] flex-col gap-3 p-3 sm:gap-4 sm:p-4 md:p-6" label="Đang mở bài">
       <div className="flex flex-wrap items-center gap-2 sm:gap-3">
         <Bone className="h-9 w-10 rounded-xl sm:w-28" />
         <Bone className="h-6 min-w-0 flex-1 sm:max-w-md" />
@@ -76,14 +92,14 @@ export function PlayerSkeleton({ children }: { children?: ReactNode }) {
           ))}
         </div>
       </div>
-    </div>
+    </Stage>
   );
 }
 
 /** Sổ từ vựng — khớp VocabList */
 export function VocabSkeleton() {
   return (
-    <div className="flex flex-col gap-5" aria-busy="true" aria-label="Đang tải từ vựng">
+    <Stage className="flex flex-col gap-5" label="Đang tải từ vựng">
       <div className="flex flex-col gap-1.5">
         <Bone className="h-8 w-44" />
         <Bone className="h-4 w-56" />
@@ -116,14 +132,14 @@ export function VocabSkeleton() {
           </ul>
         </section>
       ))}
-    </div>
+    </Stage>
   );
 }
 
 /** Trang cài đặt / thành tích — khớp SettingsForms (hồ sơ + các khung) */
 export function SettingsSkeleton() {
   return (
-    <div className="settings-layout" aria-busy="true" aria-label="Đang tải">
+    <Stage className="settings-layout">
       <div className="flex gap-2 overflow-hidden lg:flex-col">
         {Array.from({ length: 5 }, (_, i) => (
           <Bone key={i} className="h-10 w-28 shrink-0 rounded-full lg:w-full lg:rounded-xl" />
@@ -152,14 +168,14 @@ export function SettingsSkeleton() {
           </section>
         ))}
       </div>
-    </div>
+    </Stage>
   );
 }
 
 /** Danh sách hàng trong 1 khung (trang quản trị) */
 export function ListSkeleton({ rows = 6, thumb = false, title = true }: { rows?: number; thumb?: boolean; title?: boolean }) {
   return (
-    <div className="flex flex-col gap-5" aria-busy="true">
+    <Stage className="flex flex-col gap-5">
       {title && <Bone className="h-9 w-56 sm:h-10" />}
       <div className="card divide-y divide-line p-0">
         {Array.from({ length: rows }, (_, i) => (
@@ -174,14 +190,14 @@ export function ListSkeleton({ rows = 6, thumb = false, title = true }: { rows?:
           </div>
         ))}
       </div>
-    </div>
+    </Stage>
   );
 }
 
 /** Biểu mẫu (thêm / sửa bài học, sửa phụ đề) */
 export function FormSkeleton({ fields = 4 }: { fields?: number }) {
   return (
-    <div className="card flex flex-col gap-4" aria-busy="true">
+    <Stage className="card flex flex-col gap-4">
       {Array.from({ length: fields }, (_, i) => (
         <div key={i} className="flex flex-col gap-1.5">
           <Bone className="h-4 w-24" />
@@ -193,14 +209,14 @@ export function FormSkeleton({ fields = 4 }: { fields?: number }) {
         <Bone className="h-12 w-36 rounded-xl" />
         <Bone className="h-12 w-20 rounded-xl" />
       </div>
-    </div>
+    </Stage>
   );
 }
 
 /** Bảng xếp hạng — khớp trang /leaderboard */
 export function LeaderboardSkeleton() {
   return (
-    <div className="flex flex-col gap-5" aria-busy="true" aria-label="Đang tải bảng xếp hạng">
+    <Stage className="flex flex-col gap-5" label="Đang tải bảng xếp hạng">
       <Bone className="h-20 rounded-2xl" />
       <div className="card flex flex-col divide-y divide-border overflow-hidden">
         {Array.from({ length: 8 }, (_, i) => (
@@ -212,6 +228,6 @@ export function LeaderboardSkeleton() {
           </div>
         ))}
       </div>
-    </div>
+    </Stage>
   );
 }

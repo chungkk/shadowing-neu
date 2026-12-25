@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, Linking, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/Text";
 import { ErrorText, Segmented, styles } from "@/components/ui";
+import { MascotLoader } from "@/components/MascotLoader";
 import { api } from "@/lib/api";
 import { sqlDate, useAdminGuard, type AdminFeedback, type FeedbackKind } from "@/lib/admin";
 import { confirmDestructive, showError } from "@/lib/dialogs";
@@ -211,7 +212,7 @@ export default function FeedbackScreen() {
           items ? (
             <Text style={[styles.muted, { textAlign: "center", marginTop: 24 }]}>{t("admin.noFeedback")}</Text>
           ) : error ? undefined : (
-            <ActivityIndicator color={C.accentText} />
+            <MascotLoader style={{ marginTop: 24 }} />
           )
         }
       />

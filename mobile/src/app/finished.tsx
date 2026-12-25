@@ -1,9 +1,10 @@
 import { Stack, router } from "expo-router";
 import { useMemo, useState } from "react";
 import { FlatList, RefreshControl, View } from "react-native";
-import { LessonCard, LessonRow, SkeletonRow, finishedLessons } from "@/components/LessonCards";
+import { LessonCard, LessonRow, finishedLessons } from "@/components/LessonCards";
 import { Text } from "@/components/Text";
 import { Button, ErrorText, styles } from "@/components/ui";
+import { ListLoader } from "@/components/MascotLoader";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import { useLayout } from "@/lib/layout";
@@ -66,7 +67,7 @@ export default function FinishedScreen() {
               <Text style={[styles.muted, { textAlign: "center" }]}>{t("finished.emptyHint")}</Text>
             </View>
           ) : error ? undefined : (
-            <View>{Array.from({ length: 6 }, (_, i) => <SkeletonRow key={i} />)}</View>
+            <ListLoader />
           )
         }
       />

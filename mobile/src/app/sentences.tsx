@@ -9,6 +9,7 @@ import { SentencePlayer, type Track } from "@/components/SentencePlayer";
 import { SourceLine } from "@/components/SentenceSource";
 import { Text } from "@/components/Text";
 import { ErrorText } from "@/components/ui";
+import { MascotLoader } from "@/components/MascotLoader";
 import { haptic } from "@/lib/haptics";
 import { useI18n } from "@/lib/i18n";
 import { CONTENT_MAX, useLayout } from "@/lib/layout";
@@ -161,7 +162,7 @@ export default function SentencesScreen() {
       <Stack.Screen options={{ title: data ? `${data.word} · ${t("sent.n", { n: data.sentences })}` : q || t("sent.title") }} />
       {!data ? (
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: PAD }}>
-          {error ? <ErrorText>{error}</ErrorText> : <ActivityIndicator color={C.accentText} />}
+          {error ? <ErrorText>{error}</ErrorText> : <MascotLoader />}
         </View>
       ) : !lines.length ? (
         <Text style={{ color: C.muted, fontSize: 15, textAlign: "center", padding: 24 }}>{t("sent.empty", { q })}</Text>

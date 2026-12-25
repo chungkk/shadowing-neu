@@ -1,11 +1,12 @@
 import { router, Stack } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActionSheetIOS, ActivityIndicator, FlatList, Modal, Platform, Pressable, RefreshControl, StyleSheet, View } from "react-native";
+import { ActionSheetIOS, FlatList, Modal, Platform, Pressable, RefreshControl, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KeyboardAvoid } from "@/components/KeyboardAvoid";
 import { Text, TextInput } from "@/components/Text";
 import { ActionSheetModal, Button, ErrorText, Input, Segmented, styles } from "@/components/ui";
+import { MascotLoader } from "@/components/MascotLoader";
 import { api, type User } from "@/lib/api";
 import { confirmDestructive, notice, showError } from "@/lib/dialogs";
 import { useAuth } from "@/lib/auth";
@@ -240,7 +241,7 @@ export default function UsersScreen() {
             )}
           </Pressable>
         )}
-        ListEmptyComponent={users ? <Text style={[styles.muted, { textAlign: "center", marginTop: 24 }]}>{t("admin.noUsers")}</Text> : error ? undefined : <ActivityIndicator color={C.accentText} />}
+        ListEmptyComponent={users ? <Text style={[styles.muted, { textAlign: "center", marginTop: 24 }]}>{t("admin.noUsers")}</Text> : error ? undefined : <MascotLoader style={{ marginTop: 24 }} />}
       />
       {Platform.OS !== "ios" && (
         <ActionSheetModal

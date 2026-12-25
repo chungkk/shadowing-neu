@@ -9,6 +9,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { DeckCover } from "@/components/DeckCover";
 import { MODES, ModeBar, StudySession, type Mode } from "@/components/DeckStudy";
 import { Button, ErrorText, styles } from "@/components/ui";
+import { MascotLoader } from "@/components/MascotLoader";
 import { api, deckCover, type Deck, type DeckTopic, type DeckWord } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { reportDayStreak } from "@/lib/points";
@@ -463,7 +464,7 @@ export default function DeckScreen() {
         ListHeaderComponent={
           <View style={{ gap: 14, paddingTop: 8, paddingBottom: 18 }}>
             <ErrorText>{error}</ErrorText>
-            {!deck && !error && <ActivityIndicator color={C.accentText} style={{ marginTop: 40 }} />}
+            {!deck && !error && <MascotLoader style={{ marginTop: 40 }} />}
             {!deck && !!error && <Button title={t("retry")} onPress={load} />}
             {studyHeader}
             {deck && !canStudy && !deck.topic && (

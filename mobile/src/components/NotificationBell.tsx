@@ -2,8 +2,9 @@ import { Image } from "expo-image";
 import { router, useFocusEffect, type Href } from "expo-router";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, View } from "react-native";
+import { Modal, Platform, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { MascotLoader } from "./MascotLoader";
 import { Text } from "./Text";
 import { Button, ErrorText } from "./ui";
 import { api } from "@/lib/api";
@@ -222,7 +223,7 @@ export function NotificationBell() {
           </View>
 
           <ScrollView contentContainerStyle={{ width: "100%", maxWidth: FORM_MAX, alignSelf: "center", padding: 16, gap: 12, paddingBottom: 40 }}>
-            {!inbox && !loadError && <ActivityIndicator color={C.accentText} style={{ marginTop: 24 }} />}
+            {!inbox && !loadError && <MascotLoader style={{ marginTop: 24 }} />}
 
             {!inbox && !!loadError && (
               <View style={{ backgroundColor: C.card, borderRadius: 20, ...STICKER, padding: 18, gap: 12 }}>

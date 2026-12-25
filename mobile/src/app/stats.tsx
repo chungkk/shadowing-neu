@@ -1,9 +1,10 @@
 import { router, Stack, type Href } from "expo-router";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/Text";
 import { ExpIcon } from "@/components/Points";
 import { Button, ErrorText, styles } from "@/components/ui";
+import { MascotLoader } from "@/components/MascotLoader";
 import { api, type Activity, type Rate, type Stats } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
@@ -305,7 +306,7 @@ export default function StatsScreen() {
         ) : (
           !s &&
           (!error ? (
-            <ActivityIndicator color={C.accentText} style={{ marginTop: 40 }} />
+            <MascotLoader style={{ marginTop: 40 }} />
           ) : (
             <Button title={t("retry")} onPress={load} />
           ))

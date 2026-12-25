@@ -2,9 +2,10 @@ import { router, Stack, useFocusEffect } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { Image } from "expo-image";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from "react-native";
+import { FlatList, Pressable, RefreshControl, View } from "react-native";
 import { Text } from "@/components/Text";
 import { EmptyState, ErrorText, styles } from "@/components/ui";
+import { MascotLoader } from "@/components/MascotLoader";
 import { api } from "@/lib/api";
 import { useAdminGuard, type AdminPodcastChannel } from "@/lib/admin";
 import { useI18n } from "@/lib/i18n";
@@ -64,7 +65,7 @@ export default function AdminPodcastChannels() {
         }
         ListEmptyComponent={
           channels === null ? (
-            !error ? <ActivityIndicator color={C.accentText} style={{ marginTop: 24 }} /> : undefined
+            !error ? <MascotLoader style={{ marginTop: 24 }} /> : undefined
           ) : (
             <EmptyState title={t("admin.podcastNoChannels")} body={t("admin.podcastNoChannelsHint")} />
           )

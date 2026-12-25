@@ -1,9 +1,10 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, Platform, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { FlatList, Platform, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text, TextInput } from "@/components/Text";
 import { ActionSheetModal, ErrorText, LevelBadge, Segmented, styles } from "@/components/ui";
+import { MascotLoader } from "@/components/MascotLoader";
 import { api, type LessonSummary } from "@/lib/api";
 import { useAdminGuard } from "@/lib/admin";
 import { confirmDestructive, showError } from "@/lib/dialogs";
@@ -181,7 +182,7 @@ export default function AdminLessonsScreen() {
           lessons ? (
             <Text style={[styles.muted, { textAlign: "center", marginTop: 24 }]}>{t("admin.noLessons")}</Text>
           ) : error ? undefined : (
-            <ActivityIndicator color={C.accentText} />
+            <MascotLoader style={{ marginTop: 24 }} />
           )
         }
       />

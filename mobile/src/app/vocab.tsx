@@ -2,12 +2,13 @@ import { MascotMessage } from "@/components/Mascot";
 import { router, useFocusEffect } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/Text";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { DeckCover } from "@/components/DeckCover";
 import { WordSearch } from "@/components/WordSearch";
 import { Button, ErrorText, IconBubble, SectionTitle, styles } from "@/components/ui";
+import { MascotLoader } from "@/components/MascotLoader";
 import { api, getVocabVersion, type DeckSummary } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { setDueCount } from "@/lib/due";
@@ -204,7 +205,7 @@ export default function VocabTab() {
         <WordSearch />
         <NotebookBanner notebook={notebook} loggedIn={!!user} error={!!error} />
         <ErrorText>{error}</ErrorText>
-        {!decks && !error && <ActivityIndicator color={C.accentText} style={{ marginTop: 32 }} />}
+        {!decks && !error && <MascotLoader style={{ marginTop: 32 }} />}
         {!decks && !!error && <Button title={t("retry")} onPress={load} />}
         {sections.map((s) => (
           <View key={s.title} style={{ gap: 12, marginTop: 8 }}>

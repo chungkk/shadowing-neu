@@ -2,10 +2,11 @@ import { router, Stack, useFocusEffect, type Href } from "expo-router";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import * as WebBrowser from "expo-web-browser";
 import { useCallback, useState } from "react";
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { Text } from "@/components/Text";
 import { Row, Section } from "@/components/SettingsList";
 import { ErrorText, LevelBadge, styles } from "@/components/ui";
+import { MascotLoader } from "@/components/MascotLoader";
 import { api, API_URL } from "@/lib/api";
 import { useAdminGuard, type AdminActivityDay, type AdminStats } from "@/lib/admin";
 import { showError } from "@/lib/dialogs";
@@ -153,7 +154,7 @@ export default function AdminDashboard() {
       >
         <ErrorText>{error}</ErrorText>
         {!s ? (
-          !error && <ActivityIndicator color={C.accentText} style={{ marginTop: 24 }} />
+          !error && <MascotLoader style={{ marginTop: 24 }} />
         ) : (
           <>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
