@@ -54,6 +54,15 @@ export const saveDailyPrefs = async (p: DailyPrefs) => {
   await SecureStore.setItemAsync(PREFS_KEY, JSON.stringify(p)).catch(() => {});
 };
 
+/** Máy này từng bật / tắt nhắc học chưa. Đọc lỗi → coi như có, để vẫn huỷ được lịch cũ */
+async function usedDailyReminder(): Promise<boolean> {
+  try {
+    return (await SecureStore.getItemAsync(PREFS_KEY)) !== null;
+  } catch {
+    return true;
+  }
+}
+
 /** Xoá toàn bộ cài đặt & lịch nhắc cục bộ trên máy (dùng khi xoá tài khoản) */
 export async function clearDailyReminder() {
   await SecureStore.deleteItemAsync(PREFS_KEY).catch(() => {});
@@ -123,6 +132,8 @@ export function syncDailyReminder(loggedIn: boolean): Promise<void> {
   }
   running = (async () => {
     try {
+      // Chưa từng bật → không có lịch nào để huỷ, khỏi gọi dịch vụ thông báo: lệnh huỷ chờ iOS trả lời và chặn mọi module Expo khác
+      if (!(await usedDailyReminder())) return;
       const prefs = await loadDailyPrefs();
       if (!loggedIn || !prefs.on) {
         await Notifications.cancelScheduledNotificationAsync(NOTIF_ID).catch(() => {});

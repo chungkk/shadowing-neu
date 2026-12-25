@@ -24,9 +24,13 @@ export function ReminderSync() {
 
   useEffect(() => {
     setReminderUser(uid);
-    void syncDailyReminder(loggedIn);
+    // Chờ app mở xong: lệnh đặt / huỷ thông báo có thể bị iOS giữ lâu và chặn các module Expo khác (đọc phiên đăng nhập, tệp…)
+    const timer = setTimeout(() => void syncDailyReminder(loggedIn), 3000);
     const sub = AppState.addEventListener("change", (s) => s === "active" && void syncDailyReminder(loggedIn));
-    return () => sub.remove();
+    return () => {
+      clearTimeout(timer);
+      sub.remove();
+    };
   }, [uid, loggedIn, lang]);
 
   useEffect(() => {

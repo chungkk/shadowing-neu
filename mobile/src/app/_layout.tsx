@@ -1,5 +1,6 @@
 import { setAudioModeAsync } from "expo-audio";
 import { DefaultTheme, Stack, ThemeProvider, type ErrorBoundaryProps } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 import { Pressable } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -110,6 +111,9 @@ function AppStack() {
 export default function RootLayout() {
   // iOS: bật playsInSilentMode từ lúc mở app để video YouTube, âm thanh ôn tập và phát lại ghi âm vẫn có tiếng khi gạt nút Im lặng
   useEffect(() => {
+    // expo-router tự gỡ màn chào bằng hàm bất đồng bộ, xếp chung hàng đợi với mọi module Expo: một việc bị iOS giữ lại (vd. dịch vụ
+    // thông báo chưa sẵn sàng) là app đứng ở màn chào. hide() chạy đồng bộ nên không phải chờ hàng đợi đó
+    requestAnimationFrame(() => SplashScreen.hide());
     setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false, interruptionMode: "mixWithOthers" }).catch(() => {});
     if (!welcomeOpened()) initAds(); // người mới: /welcome gọi sau khi trả lời xong, không đè form lên câu hỏi
   }, []);
