@@ -15,6 +15,7 @@ import {
   Layers,
   Maximize2,
   Minimize2,
+  MessagesSquare,
   Mic,
   Pause,
   Pencil,
@@ -55,6 +56,7 @@ import { GuestTrialNote, GuestWall, useGuestQuota } from "./GuestQuota";
 import { ExpIcon } from "./PointsBadge";
 import { SoundMark } from "./SoundBars";
 import WordPopup from "./WordPopup";
+import GeminiPromptDialog from "./GeminiPromptDialog";
 import { Button, ButtonLink, IconButton, IconButtonLink, buttonVariants, iconButtonClass } from "@/components/ui/Button";
 
 type Settings = {
@@ -294,6 +296,7 @@ export default function ShadowPlayer({
   const [playing, setPlaying] = useState(false);
   const [panel, setPanel] = useState<"settings" | null>(null);
   // Điện thoại đang gõ chính tả (bàn phím mở) → thu video về 0 (vẫn phát tiếng) để nhường chỗ cho ô gõ
+  const [geminiOpen, setGeminiOpen] = useState(false); // bảng "Luyện nói với Gemini"
   const [typing, setTyping] = useState(false);
   const [picked, setPicked] = useState<{ word: string; context: string } | null>(null); // bảng tra từ đang mở
   // Chế độ tập trung: ẩn thanh trên / thanh dưới / chân trang của cả web (html[data-focus], styles/pages/lesson-focus.css);
@@ -1477,6 +1480,10 @@ export default function ShadowPlayer({
     update({ rate: r });
     handleRef.current?.setRate(r);
   };
+  const openGemini = () => {
+    pause();
+    setGeminiOpen(true);
+  };
   const settingsOpen = panel === "settings";
   const toggleSettings = () => setPanel(settingsOpen ? null : "settings");
 
@@ -1537,6 +1544,11 @@ export default function ShadowPlayer({
       {!peek && allowDictation && (
         <div className={typing || (focus && dictation) ? "hidden" : "flex flex-wrap items-center gap-2"}>
           <Segmented small options={PRACTICES} value={view} onChange={switchView} label="Cách học" />
+          {loggedIn && (
+            <Button size="sm" variant="ghost" className="text-link" disabled={isRecording} title="Chép bài và từ, câu đã lưu để luyện nói với Gemini" onClick={openGemini}>
+              <MessagesSquare className="size-4" /> Nói với Gemini
+            </Button>
+          )}
         </div>
       )}
 
@@ -1550,6 +1562,7 @@ export default function ShadowPlayer({
         />
       )}
       <GuestWall area="shadow" quota={quota} backHref={backHref} onBack={quota.dismiss} />
+      {loggedIn && geminiOpen && <GeminiPromptDialog title={title} level={level} texts={texts} sourceUrl={sourceUrl} onClose={() => setGeminiOpen(false)} />}
 
       <div className={`grid grid-cols-1 gap-4 lg:grid-cols-2 ${focus && dictation ? "" : "xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,0.9fr)]"}`}>
         {/* Cột 1: video + điều khiển */}
@@ -1846,6 +1859,11 @@ export default function ShadowPlayer({
               <Button size="lg" onClick={restartProgress}>
                 Chép lại từ đầu
               </Button>
+              {loggedIn && (
+                <Button size="lg" variant="soft" className="sm:col-span-2" onClick={openGemini}>
+                  <MessagesSquare className="size-5" /> Luyện nói bài này với Gemini
+                </Button>
+              )}
             </div>
           </div>
         )}

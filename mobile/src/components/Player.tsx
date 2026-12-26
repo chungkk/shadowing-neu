@@ -56,6 +56,7 @@ import { C, R, alpha, isDark } from "@/lib/theme";
 import { CoachLine, CoachStrip, coachDone, useCoach } from "./CoachHint";
 import { DictationList } from "./DictationList";
 import { DictationPanel, type DictDraft } from "./DictationPanel";
+import { GeminiSheet } from "./GeminiSheet";
 import { KeyboardAvoid } from "./KeyboardAvoid";
 import { Mascot } from "./Mascot";
 import { PODCAST_PLAYER_HEIGHT, PodcastPlayer, type MediaHandle } from "./PodcastPlayer";
@@ -427,6 +428,7 @@ export default function Player({
   const [ytHidden, setYtHidden] = useYtHidden();
   const [dictLevel, setDictLevel] = useState<DictationLevel>(DEFAULT_SETTINGS.dictLevel);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [geminiOpen, setGeminiOpen] = useState(false); // "Luyện nói với Gemini" (chỉ người đã đăng nhập)
   const [settingsLoaded, setSettingsLoaded] = useState(false);
 
   useEffect(() => {
@@ -1734,8 +1736,16 @@ export default function Player({
   });
   // Luôn hiện, kể cả khi bàn phím đang mở: ẩn đi thì tưởng phải chép xong mới có Shadowing.
   // Phải là hàng ngang: Segmented `fill` dùng flex 1, nằm trong cột thì chiều cao co về 0
+  const openGemini = () => {
+    Keyboard.dismiss();
+    quiet();
+    try {
+      playback.pause();
+    } catch {}
+    setGeminiOpen(true);
+  };
   const practiceBar = allowDictation && (
-    <View style={{ flexDirection: "row", paddingHorizontal: 16, paddingTop: 10, backgroundColor: C.background }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingTop: 10, backgroundColor: C.background }}>
       <Segmented
         fill
         options={[
@@ -1745,6 +1755,20 @@ export default function Player({
         value={dictation ? "dictation" : "shadow"}
         onChange={(v) => switchPractice(v)}
       />
+      {!!user && (
+        <Pressable
+          onPress={openGemini}
+          hitSlop={4}
+          accessibilityRole="button"
+          accessibilityLabel={t("gemini.title")}
+          style={(st) => ({ ...barBtn(true)(st), paddingHorizontal: 10, gap: 6 })}
+        >
+          <SymbolView name="bubble.left.and.bubble.right" size={16} tintColor={C.accentText} weight="semibold" />
+          <Text maxFontSizeMultiplier={1.2} style={{ color: C.accentText, fontSize: 13, fontWeight: "700" }}>
+            Gemini
+          </Text>
+        </Pressable>
+      )}
     </View>
   );
   // Chính tả: [ Dễ | Khó ] giãn đều cả hàng · nút ẩn video / chỉ nghe · nút cài đặt (hiện tốc độ khi khác 1×)
@@ -1837,6 +1861,7 @@ export default function Player({
         <Button title={t("player.goBack")} onPress={() => router.back()} style={{ flex: 1 }} />
         <Button title={t("player.restart")} onPress={restart} style={{ flex: 1 }} />
       </View>
+      {!!user && <Button title={t("gemini.title")} variant="soft" onPress={openGemini} />}
     </View>
   );
 
@@ -2572,6 +2597,10 @@ export default function Player({
           </View>
         </View>
       </Modal>
+
+      {geminiOpen && !!user && (
+        <GeminiSheet title={title} level={earnPoints ? lessonLevel : undefined} texts={texts} sourceUrl={sourceUrl} onClose={() => setGeminiOpen(false)} />
+      )}
 
       <WordSheet
         word={picked?.word ?? null}
