@@ -1723,8 +1723,10 @@ export default function Player({
     backgroundColor: on ? C.accentSoft : C.card2,
     opacity: pressed ? 0.7 : 1,
   });
+  // Luôn hiện, kể cả khi bàn phím đang mở: ẩn đi thì tưởng phải chép xong mới có Shadowing.
+  // Phải là hàng ngang: Segmented `fill` dùng flex 1, nằm trong cột thì chiều cao co về 0
   const practiceBar = allowDictation && (
-    <View style={{ paddingHorizontal: 16, paddingTop: 10, backgroundColor: C.background }}>
+    <View style={{ flexDirection: "row", paddingHorizontal: 16, paddingTop: 10, backgroundColor: C.background }}>
       <Segmented
         fill
         options={[
@@ -2393,7 +2395,7 @@ export default function Player({
           {topBanner}
           {video}
           {resumeBanner}
-          {!typing && practiceBar}
+          {practiceBar}
           {!typing && modeBar}
           {!cols && transcript}
           {dictList}
