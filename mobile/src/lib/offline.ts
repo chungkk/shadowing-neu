@@ -14,6 +14,8 @@ import { forgetStudy, loadPoints, loadProgress, rememberPoints, type PointsSnaps
  */
 
 export type OfflineText = { tr: Record<string, string>; phr: Record<string, Phrase[]> };
+/** Nội dung lesson.json; trAt = lần cuối lấy đủ bản dịch + cụm từ từ server */
+type SavedLesson = OfflineText & { lesson: Lesson; trAt?: number };
 type Item = {
   id: number;
   owner: number | null; // tài khoản đã tải (null = khách → ai dùng máy cũng thấy)
@@ -103,10 +105,15 @@ export function readOffline(id: number, user: number | null): (OfflineText & { l
   }
 }
 
-/** Vừa mở bài đã tải lúc có mạng → cập nhật phụ đề / tiêu đề mới cho lần mở sau (audio giữ nguyên) */
+/** Vừa mở bài đã tải lúc có mạng → cập nhật phụ đề / tiêu đề / bản dịch mới cho lần mở sau (audio giữ nguyên) */
 export function refreshOffline(lesson: Lesson, user: number | null) {
   const key = findKey(lesson.id, user);
   if (!key) return;
+  refreshLesson(key, lesson);
+  void refreshText(key, lesson, user);
+}
+
+function refreshLesson(key: string, lesson: Lesson) {
   try {
     const file = new File(dirOf(key), "lesson.json");
     const d = JSON.parse(file.textSync()) as OfflineText & { lesson: Lesson };
@@ -117,6 +124,45 @@ export function refreshOffline(lesson: Lesson, user: number | null) {
     // Giữ bản cũ
   }
 }
+
+const TR_REFRESH_MS = 24 * 60 * 60_000;
+const refreshingTr = new Set<string>();
+
+/** Bản dịch + cụm từ trên server được soát / sửa sau khi tải → lấy lại, nhiều nhất 1 lần / ngày; câu nào không lấy được thì giữ bản cũ */
+async function refreshText(key: string, lesson: Lesson, user: number | null) {
+  const at = state.items[key]?.at;
+  if (at === undefined || refreshingTr.has(key)) return;
+  const gone = () => state.items[key]?.at !== at; // đã xoá hoặc tải lại giữa chừng
+  refreshingTr.add(key);
+  try {
+    const file = new File(dirOf(key), "lesson.json");
+    const read = () => JSON.parse(file.textSync()) as SavedLesson;
+    if (Date.now() - (read().trAt ?? 0) < TR_REFRESH_MS) return;
+    const texts = sentencesOf(lesson);
+    const lang = currentLang();
+    const got = await collect(texts, 40, gone, fetchTranslations);
+    const phrases = user === null ? null : await collect(texts, 40, gone, (list) => fetchPhrases(list, lang));
+    if (gone()) return;
+    const fresh = Object.fromEntries(Object.entries(got).filter(([, v]) => v));
+    const d = read();
+    const done = texts.every((x) => x in got && (!phrases || x in phrases));
+    file.writeSync(
+      JSON.stringify({ ...d, tr: { ...d.tr, ...fresh }, phr: { ...d.phr, ...withLang(phrases ?? {}, lang) }, ...(done ? { trAt: Date.now() } : {}) }),
+    );
+  } catch {
+    // Giữ bản cũ
+  } finally {
+    refreshingTr.delete(key);
+  }
+}
+
+const sentencesOf = (lesson: Lesson) => [...new Set(mergeIntoSentences(lesson.segments).map((s) => s.text))].filter((x) => x.length <= 500);
+const fetchTranslations = (sentences: string[]) =>
+  api<{ translations: string[] }>("/translate", { method: "POST", body: { sentences } }).then((r) => r.translations);
+
+const fetchPhrases = (sentences: string[], lang: string) =>
+  api<{ phrases: Phrase[][] }>("/phrases", { method: "POST", body: { sentences, lang } }).then((r) => r.phrases);
+const withLang = (phrases: Record<string, Phrase[]>, lang: string) => Object.fromEntries(Object.entries(phrases).map(([x, v]) => [`${lang}|${x}`, v]));
 
 function summarize({ segments, ...l }: Lesson): LessonSummary {
   const texts = mergeIntoSentences(segments).map((s) => s.text);
@@ -195,17 +241,13 @@ export async function downloadLesson(id: number, user: number | null): Promise<v
       }
     }
 
-    const texts = [...new Set(mergeIntoSentences(lesson.segments).map((s) => s.text))].filter((x) => x.length <= 500);
+    const texts = sentencesOf(lesson);
     const lang = currentLang();
     const [tr, phrases] = await Promise.all([
-      collect(texts, 40, stopped, (sentences) =>
-        api<{ translations: string[] }>("/translate", { method: "POST", body: { sentences } }).then((r) => r.translations),
-      ),
+      collect(texts, 40, stopped, fetchTranslations),
       user === null
         ? ({} as Record<string, Phrase[]>)
-        : collect(texts, 40, stopped, (sentences) =>
-            api<{ phrases: Phrase[][] }>("/phrases", { method: "POST", body: { sentences, lang } }).then((r) => r.phrases),
-          ),
+        : collect(texts, 40, stopped, (list) => fetchPhrases(list, lang)),
     ]);
     if (stopped()) return;
     setActive(key, 97);
@@ -218,7 +260,7 @@ export async function downloadLesson(id: number, user: number | null): Promise<v
     }
     if (stopped()) return;
 
-    const text: OfflineText = { tr, phr: Object.fromEntries(Object.entries(phrases).map(([x, v]) => [`${lang}|${x}`, v])) };
+    const text: OfflineText = { tr, phr: withLang(phrases, lang) };
     new File(dir, "lesson.json").writeSync(JSON.stringify({ lesson, ...text }));
     setItems({
       ...state.items,

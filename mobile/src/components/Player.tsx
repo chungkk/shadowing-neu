@@ -113,6 +113,8 @@ function StreakChip({ streak, bonus }: { streak: number; bonus: number }) {
 const RATES = [0.5, 0.75, 0.85, 1, 1.25] as const;
 /** Sau khi bấm phát, bỏ qua tin "paused" đến trễ trong khoảng này */
 const START_GRACE_MS = 1500;
+/** Tua tới câu mới mà quá chừng này vẫn chưa thấy giờ phát vào câu thì thôi chờ, tin giờ đọc được */
+const LANDING_MAX_MS = 4000;
 const SETTINGS_KEY = "player-settings";
 
 type PlayerSettings = {
@@ -548,8 +550,9 @@ export default function Player({
   const ytRef = useRef<YoutubeIframeRef | MediaHandle | null>(null);
   const listRef = useRef<FlatList<Segment>>(null);
   const stopAt = useRef<number | null>(null);
-  const armAtRef = useRef(0);
-  const armDelay = useRef(0);
+  // Vừa tua tới câu này: chưa thấy giờ phát vào trong câu thì chưa tin giờ đọc được (còn là chỗ cũ, hoặc khoảng phát sớm
+  // trước đầu câu) — tin ngay thì câu đang chọn nhảy về câu trước rồi mới sang câu mới
+  const landing = useRef<{ idx: number; since: number; before: boolean } | null>(null);
   // Vừa bấm phát: tới mốc này mà trình phát báo "paused" thì là tin trễ (lần dừng trước / tua lúc đang dừng) → không tắt lệnh phát
   const startingUntil = useRef(0);
   const mediaPaused = useRef(false);
@@ -639,6 +642,7 @@ export default function Player({
     playingRef.current = true;
     mediaPaused.current = false;
     startingUntil.current = Date.now() + START_GRACE_MS;
+    if (landing.current) landing.current.since = Date.now();
     clearTimeout(startTimer.current);
     // Hết thời gian chờ mà vẫn đang dừng thật → trả nút về ▶
     startTimer.current = setTimeout(() => {
@@ -650,7 +654,7 @@ export default function Player({
     coachDone("play"); // tiếng chạy thật rồi mới tính, video bị chặn thì gợi ý còn nguyên
     mediaPaused.current = false;
     startingUntil.current = 0;
-    armAtRef.current = Math.min(armAtRef.current, Date.now() + armDelay.current);
+    if (landing.current) landing.current.since = Date.now();
     setPlaying(true);
   };
   const onMediaPaused = () => {
@@ -667,10 +671,7 @@ export default function Player({
       setLessonEnded(false);
       setIdx(i);
       markSeen(i);
-      const durMs = Math.max(0, ((s.end - s.start) / Math.max(0.5, live.current.rate)) * 1000);
-      armDelay.current = Math.min(900, Math.max(200, durMs * 0.45));
-      // Đang dừng: chờ trình phát chạy thật rồi mới xét hết câu — trước đó giờ đọc được còn là mốc cũ ở cuối câu
-      armAtRef.current = Date.now() + (playingRef.current ? armDelay.current : 4000);
+      landing.current = { idx: i, since: Date.now(), before: false };
       ytRef.current?.seekTo(playFrom(segments, i), true);
       stopAt.current = stop ? s.end : null;
       startPlaying();
@@ -812,12 +813,18 @@ export default function Player({
         // YouTube trong WebView trả thời gian qua cầu nối (trễ vài chục ms) → cộng nửa thời gian hỏi-đáp để bù,
         // cắt câu sát mốc như web (web đọc thời gian tức thì, 40ms/lần)
         const now = raw + (Math.min(400, Date.now() - askedAt) / 2000) * live.current.rate;
-        if (stopAt.current !== null) {
-          const curSeg = segments[live.current.idx];
-          if (curSeg && now >= curSeg.start - 0.3 && now < stopAt.current - 0.15) {
-            armAtRef.current = 0;
+        const land = landing.current;
+        const to = land && segments[land.idx];
+        if (land && to && Date.now() - land.since < LANDING_MAX_MS) {
+          if (now < to.start) {
+            land.before = true;
+            return;
           }
-          if (Date.now() < armAtRef.current) return;
+          // Đã đi từ trước câu vào → tới nơi (kể cả câu quá ngắn, vượt luôn qua cuối câu giữa hai lần hỏi)
+          if (!land.before && now >= to.end - 0.03) return;
+        }
+        landing.current = null;
+        if (stopAt.current !== null) {
           if (now > stopAt.current + 1) {
             stopAt.current = null;
           } else if (now >= stopAt.current - 0.03) {
@@ -1187,6 +1194,7 @@ export default function Player({
     if (i !== idx) checkLeaveDraft(idx);
     stopAt.current = null;
     setIdx(i);
+    landing.current = { idx: i, since: Date.now(), before: false };
     ytRef.current?.seekTo(playFrom(segments, i), true);
   };
   const roundStart = (round: number[]) => (round.includes(idx) ? idx : (round.find((k) => !dictComplete[k]) ?? round[0]));
@@ -1626,6 +1634,7 @@ export default function Player({
     const round = dictation ? pickDictation(texts, {}) : [];
     const target = round.length ? round[0] : 0;
     setIdx(target);
+    landing.current = { idx: target, since: Date.now(), before: false };
     ytRef.current?.seekTo(segments[target] ? playFrom(segments, target) : 0, true);
     setSeen(new Set());
     setDictDone({});
@@ -2124,8 +2133,9 @@ export default function Player({
     <FlatList
       ref={listRef}
       data={dictation ? [] : segments}
-      onScrollToIndexFailed={({ index, averageItemLength }) => {
-        listRef.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
+      onScrollToIndexFailed={({ index, averageItemLength, highestMeasuredFrameIndex }) => {
+        // Câu ngay dưới phần đã dựng: chỉ chờ dựng xong — nhảy theo chiều cao ước lượng sẽ giật ngược lên trên
+        if (index - highestMeasuredFrameIndex > 3) listRef.current?.scrollToOffset({ offset: index * averageItemLength, animated: false });
         setTimeout(() => {
           if (index < live.current.listCount) listRef.current?.scrollToIndex({ index, viewPosition: 0.3, animated: true });
         }, 100);

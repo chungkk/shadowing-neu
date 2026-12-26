@@ -381,7 +381,7 @@ export default function ShadowPlayer({
   const stopAtRef = useRef<number | null>(null);
   // Sau khi seek, YouTube còn trả về vị trí cũ (vd. cuối câu vừa phát) một lúc trong khi tải → chỉ kiểm tra điểm dừng
   // khi đã thấy thời gian nằm trong câu mới (hoặc quá hạn chờ), tránh dừng ngay khiến phải bấm phát lần nữa
-  const armAtRef = useRef<{ start: number; since: number } | null>(null);
+  const armAtRef = useRef<{ start: number; since: number; seg?: number } | null>(null);
   const seekTargetRef = useRef<{ time: number; at: number } | null>(null);
   const repeatCountRef = useRef(0);
   const listRef = useRef<HTMLDivElement>(null);
@@ -487,7 +487,7 @@ export default function ShadowPlayer({
       h.setRate(settings.rate);
       const from = playFrom(segments, i);
       h.seek(from);
-      armAtRef.current = { start: from, since: Date.now() };
+      armAtRef.current = { start: from, since: Date.now(), seg: i };
       seekTargetRef.current = null;
       // Chính tả luôn dừng sau mỗi câu
       stopAtRef.current = settings.mode === "free" && !live.current.dictation ? null : s.end;
@@ -595,7 +595,10 @@ export default function ShadowPlayer({
       const arm = armAtRef.current;
       if (arm) {
         // Chưa thấy thời gian về đầu câu → chưa tin getTime (quá 3 giây thì thôi chờ)
-        if (t >= arm.start - 0.5 && (stopAtRef.current === null || t < stopAtRef.current - 0.03)) armAtRef.current = null;
+        // Nghe liền mạch: phát sớm hơn đầu câu một chút → chờ vào hẳn trong câu, không thì nhảy về câu trước rồi mới sang câu mới
+        const seg = stopAtRef.current === null && arm.seg !== undefined ? segments[arm.seg] : undefined;
+        const arrived = seg ? t >= seg.start && t < (segments[arm.seg! + 1]?.start ?? Infinity) : t >= arm.start - 0.5;
+        if (arrived && (stopAtRef.current === null || t < stopAtRef.current - 0.03)) armAtRef.current = null;
         else if (Date.now() - arm.since > 3000) armAtRef.current = null;
         else return;
       }

@@ -18,6 +18,9 @@ export type PodcastState = "playing" | "paused" | "ended";
 /** Chiều cao thẻ podcast (Player tính chỗ cho khung media) */
 export const PODCAST_PLAYER_HEIGHT = 60;
 
+/** Chờ tua xong lâu nhất chừng này rồi phát luôn */
+const SEEK_WAIT_MS = 1200;
+
 /**
  * Trình phát bài podcast trong app: expo-audio phát thẳng file gốc từ máy chủ podcast (như web, không qua server HalloVN).
  * Điều khiển giống YoutubePlayer: prop play / playbackRate, ref seekTo / getCurrentTime, báo trạng thái qua onChangeState.
@@ -54,7 +57,12 @@ export const PodcastPlayer = forwardRef<
   const wantPlay = useRef(play);
   wantPlay.current = play;
   const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // Đang dừng mà tua: chờ tua xong mới phát, không thì nghe lọt đoạn cũ trước khi sang câu mới
+  const seeking = useRef(0); // số thứ tự lần tua đang chờ, 0 = không chờ
+  const seekSeq = useRef(0);
+  const seekTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const ensurePlaying = useCallback(() => {
+    if (seeking.current) return; // tua xong sẽ tự phát
     clearTimeout(retryTimer.current);
     player.play();
     void setIsAudioActiveAsync(true)
@@ -72,15 +80,32 @@ export const PodcastPlayer = forwardRef<
       }
     }, 350);
   }, [player]);
-  useEffect(() => () => clearTimeout(retryTimer.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(retryTimer.current);
+      clearTimeout(seekTimer.current);
+      seeking.current = 0;
+    },
+    [],
+  );
 
   useImperativeHandle(
     ref,
     () => ({
       seekTo: (t) => {
-        void player.seekTo(Math.max(0, t)).catch(() => {});
-        // Nghe lại câu khi player đã bị ngắt mà prop play không đổi (vẫn true) → effect bên dưới không chạy lại
-        if (wantPlay.current && !player.playing) ensurePlaying();
+        const seq = ++seekSeq.current;
+        seeking.current = player.playing ? 0 : seq;
+        clearTimeout(seekTimer.current);
+        const done = () => {
+          if (seeking.current !== seq) return;
+          seeking.current = 0;
+          clearTimeout(seekTimer.current);
+          // Cả khi player đã bị ngắt mà prop play không đổi (vẫn true) → effect bên dưới không chạy lại
+          if (wantPlay.current && !player.playing) ensurePlaying();
+        };
+        // Sai số 0: mặc định iOS được tua lệch tuỳ ý, có thể rơi vào câu trước
+        void player.seekTo(Math.max(0, t), 0, 0).then(done, done);
+        seekTimer.current = setTimeout(done, SEEK_WAIT_MS); // máy không báo tua xong → vẫn phát
       },
       getCurrentTime: async () => player.currentTime,
     }),
@@ -93,7 +118,7 @@ export const PodcastPlayer = forwardRef<
     if (!status.isLoaded || readyFor.current === src) return;
     readyFor.current = src;
     if (pendingSeek.current !== null) {
-      void player.seekTo(pendingSeek.current).catch(() => {});
+      void player.seekTo(pendingSeek.current, 0, 0).catch(() => {});
       pendingSeek.current = null;
     }
     cb.current.onReady();
