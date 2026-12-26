@@ -54,6 +54,7 @@ export function Button({
       }}
       disabled={off}
       accessibilityRole="button"
+      accessibilityLabel={title}
       accessibilityState={{ disabled: !!disabled, busy: !!loading }}
       style={({ pressed }) => [
         styles.btn,

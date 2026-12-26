@@ -35,9 +35,10 @@ import { useYtHidden } from "@/lib/videoPref";
 import YoutubePlayer, { PLAYER_STATES, type YoutubeIframeRef } from "react-native-youtube-iframe";
 import { comboGain, comboMilestone, comboPoints, dictationWordCount, hasWords, hasWrongSlot, normalizeDictLevel, pickDictation, slotsFromInput, type DictationLevel } from "@shared/dictation";
 import { SHADOW_MIN_DURATION_MS } from "@shared/milestones";
-import { calcDictationPercent, hasStartedDictation } from "@shared/dictation-progress";
+import { calcDictationPercent, dictSections, hardSentences, hasStartedDictation } from "@shared/dictation-progress";
 import { tokenize, type Phrase } from "@shared/phrase-match";
 import { isSentence } from "@shared/review";
+import { SHADOW_PICK_COUNT } from "@shared/shadow-pick";
 import { formatTime, mergeIntoSentences, playFrom, type Segment } from "@shared/subtitles";
 import { api, fileForm, type DictResult, type Points, type VocabItem } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -51,7 +52,7 @@ import type { OfflineText } from "@/lib/offline";
 import { loadPoints, loadProgress, persistStudy, postQueued, rememberPoints, resetProgress, saveProgress, type PointsSnapshot, type ProgressBody } from "@/lib/study-sync";
 import { noteProgress, progressSaved, readMobileGuestDictSession, resetMobileGuestDictSession, saveMobileGuestDictSession } from "@/lib/progress";
 import { prefetchGerman } from "@/lib/speak";
-import { SPEAK_PASS_SCORE, compareSpeech, liveMatch, type SpeechCheck } from "@/lib/speech-check";
+import { SPEAK_PASS_SCORE, compareSpeech, liveMatch, speechPassed, type SpeechCheck } from "@/lib/speech-check";
 import { C, R, alpha, isDark } from "@/lib/theme";
 import { CoachLine, CoachStrip, coachDone, useCoach } from "./CoachHint";
 import { DictationList } from "./DictationList";
@@ -61,6 +62,7 @@ import { Mascot } from "./Mascot";
 import { PODCAST_PLAYER_HEIGHT, PodcastPlayer, type MediaHandle } from "./PodcastPlayer";
 import { ExpIcon, PointsPill, useReduceMotion } from "./Points";
 import LiveSpeech from "./LiveSpeech";
+import { ShadowDrill, type DrillPlayEvent, type SpeakCheck } from "./ShadowDrill";
 import { Text } from "./Text";
 import { WordSheet } from "./WordSheet";
 import { Button, Label, Segmented } from "./ui";
@@ -269,7 +271,8 @@ function SpeechResult({
     );
   if ("error" in check) return <Text style={{ color: C.muted, fontSize: fs(13), lineHeight: fs(18), paddingTop: 4 }}>⚠ {check.error}</Text>;
   const { score, words, heard } = check.result;
-  const tone = score >= (inline ? SPEAK_PASS_SCORE : 90) ? C.okText : score >= 60 ? C.amber : C.redText;
+  const passed = speechPassed(check.result);
+  const tone = (inline ? passed : score >= 90) ? C.okText : score >= 60 ? C.amber : C.redText;
   const wrong = words.filter((w) => !w.ok).length;
   if (inline) {
     const counted = words.filter((w) => /[\p{L}\p{N}]/u.test(w.word));
@@ -281,8 +284,10 @@ function SpeechResult({
             {!heard ? t("player.speechNothing") : t("player.speechScore", { c: right, n: counted.length })}
           </Text>
           {!!heard &&
-            (score < SPEAK_PASS_SCORE ? (
-              <Text style={{ color: C.muted, fontSize: fs(12.5), flexShrink: 1 }}>{t("player.speechRetry", { n: SPEAK_PASS_SCORE })}</Text>
+            (!passed ? (
+              <Text style={{ color: C.muted, fontSize: fs(12.5), flexShrink: 1 }}>
+                {score < SPEAK_PASS_SCORE ? t("player.speechRetry", { n: SPEAK_PASS_SCORE }) : t("player.speechNegation")}
+              </Text>
             ) : (
               wrong > 0 && <Text style={{ color: C.muted, fontSize: fs(12.5), flexShrink: 1 }}>{t("player.speechMarked")}</Text>
             ))}
@@ -293,7 +298,7 @@ function SpeechResult({
             {t("player.speechYou")}{" "}
             {liveMatch(target, heard).words.map((w, k) => (
               <Fragment key={k}>
-                <Text style={w.ok ? { color: C.text } : { color: C.redText, fontWeight: "700" }}>{w.word}</Text>
+                <Text style={w.ok || !wrong ? { color: C.text } : { color: C.redText, fontWeight: "700" }}>{w.word}</Text>
                 {" "}
               </Fragment>
             ))}
@@ -505,12 +510,19 @@ export default function Player({
   const [recordings, setRecordings] = useState<Record<number, string>>({});
   const recordingsRef = useRef<Record<number, string>>({});
   // Máy nghe lại câu vừa ghi (Whisper trên server) → so với câu gốc: đang chấm / kết quả / lỗi
-  const [checks, setChecks] = useState<Record<number, { loading: true } | { result: SpeechCheck } | { error: string }>>({});
+  const [checks, setChecks] = useState<Record<number, SpeakCheck>>({});
   // Nhận dạng trực tiếp trên máy lúc đang ghi: chữ nghe được của câu đang ghi (hiện ngay từng từ)
   const [liveHeard, setLiveHeard] = useState<{ idx: number; text: string } | null>(null);
   const [srOn, setSrOn] = useState(false);
   const srOnRef = useRef(false);
   const [micLevel] = useState(() => new Animated.Value(0));
+  // Shadowing "Luyện 5 câu" mở đè lên màn học: câu đang chép, bản nháp và tiến độ giữ nguyên bên dưới
+  const [drill, setDrill] = useState<{ scope: { name: string; ids: number[] } | null } | null>(null);
+  const [drillRate, setDrillRate] = useState(1);
+  const [drillCover, setDrillCover] = useState(false);
+  const drillPlay = useRef<{ i: number; from: number; moved: boolean; onEvent: (e: DrillPlayEvent) => void } | null>(null); // câu ShadowDrill đang nhờ phát
+  const drillQueue = useRef<(() => void) | null>(null); // bấm phát khi trình phát chưa tải xong → onReady phát ngay
+  const [cardTop, setCardTop] = useState<number | null>(null); // câu vừa chép làm xong cả đoạn → thẻ mời luyện nói hiện ngay trên đầu
   const [ytErrState, setYtErrState] = useState<{ videoId: string; msg: string } | null>(null);
   const ytErr = ytErrState?.videoId === videoId ? ytErrState.msg : "";
   const ytReadyRef = useRef(false);
@@ -567,7 +579,7 @@ export default function Player({
   const toggleMedia = () => (podcast ? setHideMedia((v) => !v) : setYtHidden((v) => !v));
   const starredOnly = !!user && starFilter && !dictation;
   // Hai cột chỉ khi cột trái có gì để hiện: Chính tả luôn có danh sách câu, còn bài chỉ nghe – nói mà ẩn video thì gộp một cột
-  const cols = split && (dictation || !mediaHidden);
+  const cols = split && (drill ? !mediaHidden : dictation || !mediaHidden);
   // Không phụ thuộc mediaHidden → ẩn / hiện video không đổi cỡ WebView
   const mediaW = Math.round(width * (split ? (dictation ? 0.55 : 0.58) : tablet && dictation ? 0.6 : 1));
   const leftW = dictation && mediaHidden ? Math.min(480, Math.max(360, Math.round(width * 0.4))) : mediaW;
@@ -577,10 +589,10 @@ export default function Player({
   const playingRef = useRef(false);
   // Số câu đang có trong danh sách: đang ở Chính tả — kể cả khi bị khoá — thì danh sách rỗng, scrollToIndex sẽ ném lỗi làm hỏng cả màn
   const listCount = dictation ? 0 : segments.length;
-  const live = useRef({ dictation, autoStop, starredOnly, split, tablet, autoNext, rate, idx, kbOpen, listCount });
+  const live = useRef({ dictation, autoStop, starredOnly, split, tablet, autoNext, rate: drill ? drillRate : rate, idx, kbOpen, listCount, drill: !!drill });
   useEffect(() => {
     playingRef.current = playing;
-    live.current = { dictation, autoStop, starredOnly, split, tablet, autoNext, rate, idx, kbOpen, listCount };
+    live.current = { dictation, autoStop, starredOnly, split, tablet, autoNext, rate: drill ? drillRate : rate, idx, kbOpen, listCount, drill: !!drill };
   });
 
   const heardNow = useRef(new Set<number>()); // câu nghe từ lần gửi trước, kể cả câu cũ nghe lại
@@ -625,6 +637,14 @@ export default function Player({
     [dictDrafts, texts, dictDone, dictLevel, dictBreakStreak],
   );
 
+  const endDrillPlay = useCallback((e: "done" | "stopped") => {
+    const d = drillPlay.current;
+    drillPlay.current = null;
+    drillQueue.current = null;
+    if (!d) return;
+    stopAt.current = null;
+    d.onEvent(e);
+  }, []);
   const stopsAtEnd = autoStop || dictation;
   const startPlaying = useCallback(() => {
     playingRef.current = true;
@@ -633,10 +653,12 @@ export default function Player({
     clearTimeout(startTimer.current);
     // Hết thời gian chờ mà vẫn đang dừng thật → trả nút về ▶
     startTimer.current = setTimeout(() => {
-      if (mediaPaused.current) setPlaying(false);
+      if (!mediaPaused.current) return;
+      setPlaying(false);
+      endDrillPlay("stopped");
     }, START_GRACE_MS);
     setPlaying(true);
-  }, []);
+  }, [endDrillPlay]);
   const onMediaPlaying = () => {
     coachDone("play"); // tiếng chạy thật rồi mới tính, video bị chặn thì gợi ý còn nguyên
     mediaPaused.current = false;
@@ -648,6 +670,7 @@ export default function Player({
     mediaPaused.current = true;
     if (playingRef.current && Date.now() < startingUntil.current) return;
     setPlaying(false);
+    endDrillPlay("stopped");
   };
   const playSegment = useCallback(
     (i: number, stop = stopsAtEnd) => {
@@ -672,7 +695,40 @@ export default function Player({
   const pause = useCallback(() => {
     playingRef.current = false;
     setPlaying(false);
-  }, []);
+    endDrillPlay("stopped");
+  }, [endDrillPlay]);
+  /** Phát 1 câu cho ShadowDrill: như playSegment nhưng không đổi câu đang học, không tính là đã nghe */
+  const playDrill = useCallback(
+    (i: number, r: number, onEvent: (e: DrillPlayEvent) => void) => {
+      const s = segments[i];
+      if (!s) return false;
+      peekUnplayed.current = false;
+      const from = playFrom(segments, i);
+      const d = { i, from, moved: false, onEvent };
+      drillPlay.current = d;
+      setDrillRate(r);
+      const go = () => {
+        ytRef.current?.seekTo(from, true);
+        stopAt.current = s.end;
+        startPlaying();
+      };
+      drillQueue.current = null;
+      if (ytReadyRef.current) go();
+      else drillQueue.current = go;
+      // Quảng cáo / mạng chậm: báo cho người học, lượt phát vẫn chờ chạy tiếp
+      setTimeout(() => {
+        if (drillPlay.current === d && !d.moved) onEvent("blocked");
+      }, 5000);
+      return true;
+    },
+    [segments, startPlaying],
+  );
+  const onMediaReady = () => {
+    ytReadyRef.current = true;
+    const go = drillQueue.current;
+    drillQueue.current = null;
+    go?.();
+  };
   const togglePlay = () => {
     if (playing) pause();
     else if (!peekUnplayed.current && (stopAt.current !== null || !stopsAtEnd)) {
@@ -748,6 +804,16 @@ export default function Player({
   const starredIdx = useMemo(() => segments.flatMap((s, i) => (stars.has(s.text.toLowerCase()) ? [i] : [])), [segments, stars]);
   // Chính tả: mọi câu chép được (cả câu đã chép ở lượt trước — vuốt / bấm tới để nghe lại, luyện nói)
   const dictAll = useMemo(() => texts.flatMap((x, i) => (hasWords(x) ? [i] : [])), [texts]);
+  // Bài dài chia đoạn ~10 câu: xong mỗi đoạn thì mời luyện nói các câu khó của đoạn đó
+  const sections = useMemo(() => dictSections(dictAll), [dictAll]);
+  const sectionNo = Math.max(0, sections.findIndex((s) => s.includes(idx)));
+  const section = sections[sectionNo] ?? [];
+  const sectionDone = section.length > 0 && section.every((k) => dictDone[k]);
+  const nextSectionIdx = dictAll.find((k) => k > (section.at(-1) ?? -1) && !dictDone[k]) ?? dictAll.find((k) => !dictDone[k]);
+  const hard = useMemo(() => hardSentences(dictDone), [dictDone]);
+  const starredSet = useMemo(() => new Set(starredIdx), [starredIdx]);
+  // Đã bắt đầu chép → Shadowing tránh các câu chưa chép (bước 1 hiện nguyên câu = lộ đáp án)
+  const untyped = useMemo(() => (dictation && writtenCount ? new Set(dictAll.filter((k) => !dictDone[k])) : undefined), [dictation, writtenCount, dictAll, dictDone]);
   // Danh sách câu trên iPad: chỉ hiện chữ câu đã chép ở mức này (cùng luật với thẻ câu — đổi sang mức khó hơn thì che lại)
   const dictShown = useMemo(
     () => new Set(dictAll.filter((i) => dictDone[i] && dictDone[i].total >= dictationWordCount(texts[i], dictLevel))),
@@ -777,13 +843,14 @@ export default function Player({
     stopAt.current = null;
     playingRef.current = false;
     setPlaying(false);
-    if (live.current.dictation) return;
+    if (drillPlay.current) return endDrillPlay("done");
+    if (live.current.drill || live.current.dictation) return;
     const nIdx = nextIdxRef.current;
     if (nIdx === undefined && !live.current.starredOnly) setLessonEnded(true);
     if (live.current.autoNext && nIdx !== undefined) {
       playSegment(nIdx);
     }
-  }, [playSegment]);
+  }, [playSegment, endDrillPlay]);
 
   // Theo dõi thời gian & xử lý Shadowing autoNext
   useEffect(() => {
@@ -804,9 +871,19 @@ export default function Player({
         // cắt câu sát mốc như web (web đọc thời gian tức thì, 40ms/lần)
         const now = raw + (Math.min(400, Date.now() - askedAt) / 2000) * live.current.rate;
         if (stopAt.current !== null) {
-          const curSeg = segments[live.current.idx];
+          const d = drillPlay.current;
+          const curSeg = segments[d ? d.i : live.current.idx];
           if (curSeg && now >= curSeg.start - 0.3 && now < stopAt.current - 0.15) {
             armAtRef.current = 0;
+            if (d && raw > d.from + 0.1) d.moved = true;
+          }
+          // Lượt của ShadowDrill: chờ tiếng chạy thật trong câu — không tính một lần phát im lặng là đã nghe
+          if (d) {
+            if (d.moved && now >= stopAt.current - 0.03) {
+              stopped = true;
+              onSegmentEnd();
+            }
+            return;
           }
           if (Date.now() < armAtRef.current) return;
           if (now > stopAt.current + 1) {
@@ -817,6 +894,7 @@ export default function Player({
           }
           return;
         }
+        if (live.current.drill) return;
         // Giống web: khoảng lặng giữa 2 câu vẫn tính cho câu trước
         const i = segments.findIndex((s, k) => now >= s.start && now < (segments[k + 1]?.start ?? Infinity));
         if (i >= 0 && i !== live.current.idx) {
@@ -839,7 +917,49 @@ export default function Player({
   const recStartedAt = useRef(0);
   const recBusy = useRef(false);
   // Lưu bản ghi của câu i: thay bản cũ, gửi máy chấm (Whisper), tính tiến độ nói theo
+  const scoreRecording = (i: number, uri: string) => {
+    const target = segments[i]?.text;
+    if (!target) return;
+    setChecks((c) => ({ ...c, [i]: { loading: true } }));
+    api<{ text: string }>("/speech", { method: "POST", body: fileForm(uri), timeoutMs: 60_000 })
+      .then(({ text }) => {
+        // Ghi lại câu này trong lúc chờ → bỏ kết quả của bản ghi cũ
+        if (recordingsRef.current[i] !== uri) return;
+        const result = compareSpeech(target, text);
+        setChecks((c) => ({ ...c, [i]: { result } }));
+        if (speechPassed(result)) setSpoken((s) => (s && !s.includes(i) ? [...s, i] : s));
+      })
+      .catch((e: Error) => {
+        if (recordingsRef.current[i] === uri) setChecks((c) => ({ ...c, [i]: { error: e.message } }));
+      });
+  };
+  /** Bỏ bản ghi + kết quả chấm của các câu (ShadowDrill bắt đầu nói lại) */
+  const clearSpeech = (ids: number[]) => {
+    const drop = <V,>(m: Record<number, V>) => Object.fromEntries(Object.entries(m).filter(([k]) => !ids.includes(Number(k)))) as Record<number, V>;
+    try {
+      playback.pause();
+    } catch {}
+    for (const i of ids) {
+      const uri = recordingsRef.current[i];
+      if (!uri) continue;
+      try {
+        new File(uri).delete();
+      } catch {}
+    }
+    recordingsRef.current = drop(recordingsRef.current);
+    setRecordings(drop);
+    setChecks(drop);
+    setLiveHeard((h) => (h && ids.includes(h.idx) ? null : h));
+  };
   const saveRecording = (i: number, uri: string, durationMs: number) => {
+    if (live.current.drill && durationMs < SPEECH_CHECK_MIN_MS) {
+      try {
+        new File(uri).delete();
+      } catch {}
+      setLiveHeard(null);
+      setChecks((c) => ({ ...c, [i]: { error: t("drill.tooShort") } }));
+      return;
+    }
     const prevUri = recordingsRef.current[i];
     if (prevUri && prevUri !== uri) {
       try {
@@ -849,21 +969,8 @@ export default function Player({
     recordingsRef.current = { ...recordingsRef.current, [i]: uri };
     setRecordings((r) => ({ ...r, [i]: uri }));
     coachDone("speak");
-    const target = segments[i]?.text;
-    if (user && target && durationMs >= SPEECH_CHECK_MIN_MS) {
-      setChecks((c) => ({ ...c, [i]: { loading: true } }));
-      api<{ text: string }>("/speech", { method: "POST", body: fileForm(uri), timeoutMs: 60_000 })
-        .then(({ text }) => {
-          // Ghi lại câu này trong lúc chờ → bỏ kết quả của bản ghi cũ
-          if (recordingsRef.current[i] !== uri) return;
-          const result = compareSpeech(target, text);
-          setChecks((c) => ({ ...c, [i]: { result } }));
-          if (result.score >= SPEAK_PASS_SCORE) setSpoken((s) => (s && !s.includes(i) ? [...s, i] : s));
-        })
-        .catch((e: Error) => {
-          if (recordingsRef.current[i] === uri) setChecks((c) => ({ ...c, [i]: { error: e.message } }));
-        });
-    } else
+    if (user && durationMs >= SPEECH_CHECK_MIN_MS) scoreRecording(i, uri);
+    else
       setChecks((c) => {
         const { [i]: _old, ...rest } = c;
         return rest;
@@ -949,7 +1056,7 @@ export default function Player({
     }
   };
 
-  const toggleRecord = async () => {
+  const toggleRecord = async (i = idx) => {
     if (recState.isRecording || recorder.isRecording || srOnRef.current) return stopRecording();
     if (recBusy.current) return;
     recBusy.current = true;
@@ -962,10 +1069,10 @@ export default function Player({
           try {
             playback.pause();
           } catch {}
-          recIdx.current = idx;
+          recIdx.current = i;
           srText.current = "";
           srStartedAt.current = Date.now();
-          setLiveHeard({ idx, text: "" });
+          setLiveHeard({ idx: i, text: "" });
           srOnRef.current = true;
           setSrOn(true);
           ExpoSpeechRecognitionModule.start({
@@ -990,7 +1097,7 @@ export default function Player({
       try {
         playback.pause();
       } catch {}
-      recIdx.current = idx;
+      recIdx.current = i;
       setLiveHeard(null);
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();
@@ -1056,12 +1163,12 @@ export default function Player({
     pause();
     if (recorder.isRecording || srOnRef.current) void stopRecording();
   };
-  const pickWord = (w: string) => {
+  const pickWord = (w: string, context = current?.text) => {
     const word = cleanWord(w);
-    if (!word || !current) return;
+    if (!word || !context) return;
     coachDone("tap");
     quiet();
-    setPicked({ word, context: current.text });
+    setPicked({ word, context });
   };
   const pickPhrase = (p: Phrase, context: string) => {
     coachDone("tap");
@@ -1188,13 +1295,6 @@ export default function Player({
       setIdx(roundStart(round));
     }
   }
-  const newRound = () => {
-    const round = pickDictation(texts, dictComplete);
-    setDictPick(round);
-    setDictDrafts({});
-    setEarned({});
-    if (round.length) select(round[0]);
-  };
   const toNearestStarred = () => {
     const i = starredIdx.find((k) => k >= idx) ?? starredIdx.at(-1);
     if (i !== undefined && i !== idx) select(i);
@@ -1202,6 +1302,27 @@ export default function Player({
   const toggleStarredOnly = () => {
     setStarFilter(!starFilter);
     if (!starFilter) toNearestStarred();
+  };
+
+  const openDrill = (scope: { name: string; ids: number[] } | null) => {
+    commitDraft();
+    Keyboard.dismiss();
+    quiet();
+    stopAt.current = null;
+    try {
+      playback.pause();
+    } catch {}
+    setDrill({ scope });
+  };
+  /** Luyện nói xong → về bài; câu vừa chép đã xong thì chép tiếp câu chưa chép */
+  const closeDrill = () => {
+    quiet();
+    try {
+      playback.pause();
+    } catch {}
+    setDrill(null);
+    setCardTop(null);
+    select(dictation && dictDone[idx] && nextSectionIdx !== undefined ? nextSectionIdx : idx);
   };
 
   const [swipeX] = useState(() => new Animated.Value(0));
@@ -1254,13 +1375,11 @@ export default function Player({
         setServerCompleted(Boolean(p.completed));
         const done = Object.fromEntries(Object.entries(p.dictDone).filter(([k]) => Number(k) < segments.length));
         const said = p.spoken ? p.spoken.filter((k) => k < segments.length) : null;
-        const saidSet = said && new Set(said);
-        const complete = saidSet ? Object.fromEntries(Object.entries(done).filter(([k]) => saidSet.has(Number(k)))) : done;
         const dict = allowDictation;
         const pick = (p.dictPick ?? []).filter((k) => k < segments.length && hasWords(texts[k]));
-        const round = withFocus(pick.length || dict ? [...new Set([...pick, ...pickDictation(texts, complete)])].sort((a, b) => a - b) : pick);
+        const round = withFocus(pick.length || dict ? [...new Set([...pick, ...pickDictation(texts, done)])].sort((a, b) => a - b) : pick);
         let i = Math.min(p.idx, segments.length - 1);
-        if (dict && round.length && !round.includes(i)) i = round.find((k) => !complete[k]) ?? round[0];
+        if (dict && round.length && !round.includes(i)) i = round.find((k) => !done[k]) ?? round[0];
         if (focus !== undefined) i = focus;
         setIdx(i);
         setDictPick(round);
@@ -1423,7 +1542,15 @@ export default function Player({
     return gain;
   };
 
-  const dictFinished = (i: number, correct: number, total: number) => setDictDone((d) => ({ ...d, [i]: { correct, total } }));
+  const dictFinished = (i: number, correct: number, total: number) => {
+    setDictDone((d) => ({ ...d, [i]: { correct, total } }));
+    // Câu cuối của đoạn / của bài: cất bàn phím, đưa thẻ "Xong đoạn" lên đầu
+    if (dictDone[i] || !section.every((k) => k === i || dictDone[k])) return;
+    setCardTop(i);
+    Keyboard.dismiss();
+    if (split) rightRef.current?.scrollTo({ y: 0, animated: true });
+    else listRef.current?.scrollToOffset({ offset: 0, animated: true });
+  };
   const dictHint = (i: number, n: number) => {
     streakBrokenLocally.current = true;
     streakRef.current = 0;
@@ -1607,14 +1734,10 @@ export default function Player({
     setResumed(null);
   };
 
-  /** Dịch câu i (hoặc batch 20 câu) — hoạt động cho cả khách */
-  const translateFrom = useCallback(
-    async (i: number, singleOnly = false) => {
-      const missing = (from: number, n: number) =>
-        segments.slice(from, from + n).map((s) => s.text).filter((x) => !(x in tr) && !trPending.current.has(x));
-      // Còn đủ bản dịch cho 5 câu tới → chưa gọi; gọi thì lấy cả lô (không gọi 1 câu mỗi lần sang câu mới)
-      if (!missing(i, singleOnly ? 1 : 6).length) return;
-      const list = missing(i, 20);
+  const translateTexts = useCallback(
+    async (wanted: string[]) => {
+      const list = wanted.filter((x) => !(x in tr) && !trPending.current.has(x));
+      if (!list.length) return;
       list.forEach((x) => trPending.current.add(x));
       try {
         const r = await api<{ translations: string[] }>("/translate", { method: "POST", body: { sentences: list } });
@@ -1626,7 +1749,18 @@ export default function Player({
         list.forEach((x) => trPending.current.delete(x));
       }
     },
-    [segments, tr],
+    [tr],
+  );
+  /** Dịch câu i (hoặc batch 20 câu) — hoạt động cho cả khách */
+  const translateFrom = useCallback(
+    async (i: number, singleOnly = false) => {
+      const missing = (from: number, n: number) =>
+        segments.slice(from, from + n).map((s) => s.text).filter((x) => !(x in tr) && !trPending.current.has(x));
+      // Còn đủ bản dịch cho 5 câu tới → chưa gọi; gọi thì lấy cả lô (không gọi 1 câu mỗi lần sang câu mới)
+      if (!missing(i, singleOnly ? 1 : 6).length) return;
+      await translateTexts(missing(i, 20));
+    },
+    [segments, tr, translateTexts],
   );
   useEffect(() => {
     const activeTr = dictation ? dictTrOn : showTr;
@@ -1693,6 +1827,43 @@ export default function Player({
     opacity: pressed ? 0.7 : 1,
   });
   // Chính tả: [ Dễ | Khó ] giãn đều cả hàng · nút ẩn video / chỉ nghe · nút cài đặt (hiện tốc độ khi khác 1×)
+  const mediaBtn = (
+    <Pressable
+      onPress={() => {
+        haptic.select();
+        toggleMedia();
+      }}
+      hitSlop={4}
+      accessibilityRole="switch"
+      accessibilityLabel={podcast ? (mediaHidden ? t("player.showPlayer") : t("player.hidePlayer")) : mediaHidden ? t("player.showMedia") : t("player.hideMedia")}
+      accessibilityState={{ checked: mediaHidden }}
+      style={barBtn(mediaHidden)}
+    >
+      <SymbolView
+        name={podcast ? (mediaHidden ? "eye.slash" : "eye") : mediaHidden ? "video.slash" : "video"}
+        size={16}
+        tintColor={mediaHidden ? C.accentText : C.muted}
+        weight="semibold"
+      />
+    </Pressable>
+  );
+  const practiceBar = (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingTop: 10, backgroundColor: C.background }}>
+      <Segmented
+        fill
+        options={[
+          ["lesson", allowDictation ? t("drill.tabDict") : t("drill.tabAll")],
+          ["drill", allowDictation ? t("today.shadow") : t("drill.title", { n: SHADOW_PICK_COUNT })],
+        ]}
+        value={drill ? "drill" : "lesson"}
+        onChange={(v) => {
+          if (v === "drill" && !drill) openDrill(null);
+          else if (v === "lesson" && drill) closeDrill();
+        }}
+      />
+      {!!drill && mediaBtn}
+    </View>
+  );
   const modeBar = dictation ? (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 4, backgroundColor: C.background }}>
       <Segmented
@@ -1707,24 +1878,7 @@ export default function Player({
           setDictLevel(l);
         }}
       />
-      <Pressable
-        onPress={() => {
-          haptic.select();
-          toggleMedia();
-        }}
-        hitSlop={4}
-        accessibilityRole="switch"
-        accessibilityLabel={podcast ? (mediaHidden ? t("player.showPlayer") : t("player.hidePlayer")) : mediaHidden ? t("player.showMedia") : t("player.hideMedia")}
-        accessibilityState={{ checked: mediaHidden }}
-        style={barBtn(mediaHidden)}
-      >
-        <SymbolView
-          name={podcast ? (mediaHidden ? "eye.slash" : "eye") : mediaHidden ? "video.slash" : "video"}
-          size={16}
-          tintColor={mediaHidden ? C.accentText : C.muted}
-          weight="semibold"
-        />
-      </Pressable>
+      {mediaBtn}
       <Pressable
         onPress={() => setSettingsOpen(true)}
         hitSlop={4}
@@ -1764,30 +1918,43 @@ export default function Player({
     </View>
   );
 
-  const roundScore = dictPick.reduce((a, k) => ({ c: a.c + (dictDone[k]?.correct ?? 0), n: a.n + (dictDone[k]?.total ?? 0) }), { c: 0, n: 0 });
-  const roundPoints = dictPick.reduce((p, k) => p + (earned[k] ?? 0), 0);
+  // Xong 1 đoạn / cả bài → điểm + mời luyện nói các câu khó
   const left = dictTotal - doneCount;
-  const roundCard = dictation && progressLoadedState && (roundDone || !dictPick.length) && (
-    <View style={{ gap: 10, padding: 16, borderRadius: R.lg, backgroundColor: C.card, borderWidth: 1, borderColor: C.line }}>
-      {roundDone && (
-        <Text style={{ color: C.text, fontSize: 16, fontWeight: "800" }}>
-          {t("dict.roundDone", { n: dictPick.length, p: roundScore.n ? Math.round((roundScore.c / roundScore.n) * 100) : 0 })}
-        </Text>
-      )}
-      {roundDone && roundPoints !== 0 && (
+  const allTyped = dictTotal > 0 && left <= 0;
+  const cardIds = allTyped ? dictAll : section;
+  const cardScore = cardIds.reduce((a, k) => ({ c: a.c + (dictDone[k]?.correct ?? 0), n: a.n + (dictDone[k]?.total ?? 0) }), { c: 0, n: 0 });
+  const cardPoints = cardIds.reduce((p, k) => p + (earned[k] ?? 0), 0);
+  const cardHard = cardIds.filter((k) => hard.includes(k)).length;
+  const sectionName = t("drill.section", { i: sectionNo + 1 });
+  const sectionCard = dictation && progressLoadedState && (allTyped || sectionDone) && (
+    <View style={{ gap: 10, padding: 16, borderRadius: R.lg, backgroundColor: C.okSoft, borderWidth: 1, borderColor: alpha(C.ok, 0.35) }}>
+      <Text style={{ color: C.text, fontSize: 16, lineHeight: 22, fontWeight: "800" }}>
+        {t(allTyped ? "dict.allDone" : "dict.sectionDone", {
+          i: sectionNo + 1,
+          n: allTyped ? dictTotal : sections.length,
+          p: cardScore.n ? Math.round((cardScore.c / cardScore.n) * 100) : 100,
+        })}
+      </Text>
+      {cardPoints > 0 && (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <ExpIcon size={22} />
-          <Text style={{ color: C.gem, fontSize: 15, fontWeight: "800" }}>{t("dict.roundPoints", { n: roundPoints > 0 ? `+${roundPoints}` : `−${-roundPoints}` })}</Text>
+          <Text style={{ color: C.gem, fontSize: 15, fontWeight: "800" }}>+{cardPoints} Exp</Text>
         </View>
       )}
-      <Text style={{ color: C.muted, fontSize: 14 }}>{left > 0 ? t("dict.lessonLeft", { d: doneCount, n: dictTotal }) : t("dict.lessonAllShadow", { n: dictTotal })}</Text>
-      {left > 0 ? (
-        <Button title={t("dict.newRound")} variant="primary" onPress={newRound} />
-      ) : (
+      <Text style={{ color: C.muted, fontSize: 14, lineHeight: 20 }}>{cardHard ? t("dict.hardInvite", { n: cardHard }) : t("dict.easyInvite")}</Text>
+      <Button
+        title={cardHard ? t("dict.speakHard") : t("dict.speakTitle")}
+        variant="primary"
+        icon={<SymbolView name="mic.fill" size={16} tintColor={C.onAccent} />}
+        onPress={() => openDrill(allTyped ? null : { name: sectionName, ids: section })}
+      />
+      {allTyped ? (
         <View style={{ flexDirection: "row", gap: 8 }}>
-          <Button title={t("player.goBack")} variant="primary" onPress={() => router.back()} style={{ flex: 1 }} />
+          <Button title={t("player.goBack")} onPress={() => router.back()} style={{ flex: 1 }} />
           <Button title={t("player.restart")} onPress={restart} style={{ flex: 1 }} />
         </View>
+      ) : (
+        <Button title={t("dict.nextSection")} onPress={() => nextSectionIdx !== undefined && playSegment(nextSectionIdx)} />
       )}
     </View>
   );
@@ -1917,6 +2084,7 @@ export default function Player({
 
   const controls = (
     <View style={{ width: "100%", maxWidth: CONTENT_MAX, alignSelf: "center", paddingVertical: 14, gap: 14 }}>
+      {cardTop === idx && sectionCard}
       {current && dictation && hasWords(current.text) && (dictPick.length > 0 || !!dictDone[idx]) && (
         <Animated.View {...swipe} onLayout={(e) => (dictPanelY.current.block = e.nativeEvent.layout.y)} style={{ gap: typing ? 10 : 12, transform: [{ translateX: swipeX }] }}>
           <View style={{ gap: 8 }}>
@@ -1961,6 +2129,11 @@ export default function Player({
                 <View style={{ width: `${dictPct}%`, height: "100%", borderRadius: 2, backgroundColor: doneInQueue === queue!.length ? C.ok : C.accent }} />
               </View>
             )}
+            {!typing && sections.length > 1 && (
+              <Text style={{ color: C.muted, fontSize: 12.5, fontWeight: "600", fontVariant: ["tabular-nums"] }}>
+                {t("drill.sectionOf", { i: sectionNo + 1, n: sections.length, d: section.filter((k) => dictDone[k]).length, m: section.length })}
+              </Text>
+            )}
           </View>
 
           <View onLayout={(e) => (dictPanelY.current.panel = e.nativeEvent.layout.y)}>
@@ -1993,15 +2166,14 @@ export default function Player({
           </View>
         </Animated.View>
       )}
-      {roundCard}
+      {cardTop !== idx && sectionCard}
       {!cols && !dictation && <Label>{t("player.transcript")}</Label>}
     </View>
   );
 
   const onYtError = (codeStr: string) => {
     const code = codeStr ? Number(codeStr) : NaN;
-    playingRef.current = false;
-    setPlaying(false);
+    pause();
     const msg =
       codeStr === "embed_not_allowed" || code === 101 || code === 150
         ? t("player.ytBlocked", { code: Number.isFinite(code) ? code : 150 })
@@ -2024,11 +2196,9 @@ export default function Player({
         coverUrl={podcast.coverUrl}
         width={mediaW}
         play={playing}
-        playbackRate={rate}
+        playbackRate={drill ? drillRate : rate}
         lessonId={lessonId}
-        onReady={() => {
-          ytReadyRef.current = true;
-        }}
+        onReady={onMediaReady}
         onError={(msg) => {
           playingRef.current = false;
           setPlaying(false);
@@ -2049,7 +2219,7 @@ export default function Player({
         width={mediaW}
         videoId={videoId}
         play={playing}
-        playbackRate={rate}
+        playbackRate={drill ? drillRate : rate}
         initialPlayerParams={{ rel: false, controls: false, modestbranding: true, iv_load_policy: 3, showClosedCaptions: false, preventFullScreen: true }}
         webViewProps={{
           injectedJavaScript: YT_COMMAND_SHIM,
@@ -2057,9 +2227,7 @@ export default function Player({
           allowsInlineMediaPlayback: true,
           mediaPlaybackRequiresUserAction: false,
         }}
-        onReady={() => {
-          ytReadyRef.current = true;
-        }}
+        onReady={onMediaReady}
         onError={onYtError}
         onChangeState={(s: PLAYER_STATES) => {
           if (s === PLAYER_STATES.PLAYING) {
@@ -2072,6 +2240,12 @@ export default function Player({
           else if (s === PLAYER_STATES.ENDED) onSegmentEnd();
         }}
       />
+      {/* Shadowing: chặn chạm vào video (phát ngoài lượt); bước ẩn chữ thì che hình vì nhiều video in sẵn phụ đề */}
+      {!!drill && !mediaHidden && (
+        <View style={[StyleSheet.absoluteFill, drillCover && { backgroundColor: "#09090b", alignItems: "center", justifyContent: "center" }]}>
+          {drillCover && <SymbolView name="eye.slash" size={28} tintColor="#a1a1aa" />}
+        </View>
+      )}
       {!!ytErr && !mediaHidden && (
         <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(9,9,11,0.92)", alignItems: "center", justifyContent: "center", padding: 16 }]}>
           <Text style={{ color: "#fafafa", fontSize: 13, textAlign: "center", lineHeight: 19 }}>{ytErr}</Text>
@@ -2237,6 +2411,67 @@ export default function Player({
     />
   );
 
+  const starButton = (i: number) => {
+    const text = segments[i].text;
+    const on = stars.has(text.toLowerCase());
+    return (
+      <Pressable onPress={() => toggleStar(text)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("player.starSentence")} accessibilityState={{ checked: on }}>
+        <SymbolView name={on ? "star.fill" : "star"} size={18} tintColor={on ? C.amber : C.muted} />
+      </Pressable>
+    );
+  };
+  const drillView = drill && (
+    <ShadowDrill
+      key={drill.scope?.name ?? "all"}
+      segments={segments}
+      loggedIn={!!user}
+      ready={progressLoadedState}
+      starred={starredSet}
+      hard={hard}
+      avoid={untyped}
+      scope={drill.scope}
+      dictLabel={!allowDictation ? t("drill.toLesson") : allTyped ? undefined : !writtenCount ? t("drill.toDict") : drill.scope ? t("dict.nextSection") : t("drill.toDictMore")}
+      bottomInset={insets.bottom}
+      scale={cardScale}
+      mediaError={mediaHidden ? ytErr : ""}
+      translations={tr}
+      translationError={trError}
+      requestTranslations={(list) => void translateTexts(list)}
+      renderText={(i, size) => (
+        <Text style={{ color: C.text, fontSize: size, lineHeight: Math.round(size * 1.4), fontWeight: "700" }}>
+          {segments[i].text.split(/\s+/).map((w, k) => (
+            <Fragment key={k}>
+              {k > 0 && " "}
+              <Text onPress={() => pickWord(w, segments[i].text)} style={saved.has(cleanWord(w).toLowerCase()) ? { color: C.amber } : undefined}>
+                {w}
+              </Text>
+            </Fragment>
+          ))}
+        </Text>
+      )}
+      renderStar={user ? starButton : undefined}
+      renderSpeech={(i) => {
+        const check = checks[i];
+        return liveHeard?.idx === i && (recording || (!!check && "loading" in check)) ? (
+          <LiveSpeech target={segments[i].text} heard={liveHeard.text} level={micLevel} listening={recording} checking={!recording} fs={fs} />
+        ) : (
+          check && <SpeechResult check={check} fs={fs} hidden={false} inline target={segments[i].text} />
+        );
+      }}
+      play={playDrill}
+      pause={pause}
+      recording={recording}
+      recordings={recordings}
+      checks={checks}
+      onRecord={(i) => void toggleRecord(i)}
+      onPlayMine={(i) => void playRecording(i)}
+      onRescore={(i) => recordingsRef.current[i] && scoreRecording(i, recordingsRef.current[i])}
+      onClearSpeech={clearSpeech}
+      onCover={setDrillCover}
+      onExit={allowDictation && allTyped ? () => router.back() : closeDrill}
+    />
+  );
+
   const navSize = typing ? 40 : tablet ? 50 : 44;
   const replaySize = typing ? 42 : tablet ? 54 : 48;
   const playSize = dictation ? (typing ? 46 : tablet ? 62 : 52) : tablet ? 68 : 60;
@@ -2315,7 +2550,7 @@ export default function Player({
     </View>
   );
 
-  const dictList = dictation && tablet && (
+  const dictList = dictation && tablet && !drill && (
     <View style={{ flex: 1, minHeight: typing ? 0 : 144, width: "100%", maxWidth: CONTENT_MAX, alignSelf: "center" }}>
       <DictationList
         rows={dictAll}
@@ -2346,16 +2581,19 @@ export default function Player({
         <View style={cols ? { width: leftW, overflow: "hidden", borderRightWidth: 1, borderRightColor: C.border } : { flex: 1 }}>
           {topBanner}
           {video}
-          {resumeBanner}
-          {!typing && modeBar}
-          {!cols && transcript}
+          {!drill && resumeBanner}
+          {!typing && practiceBar}
+          {!typing && !drill && modeBar}
+          {!cols && (drillView || transcript)}
           {dictList}
-          {cols && !dictation && <View style={{ flex: 1 }} />}
-          {!(cols && dictation) && dock}
+          {cols && (!dictation || !!drill) && <View style={{ flex: 1 }} />}
+          {!drill && !(cols && dictation) && dock}
         </View>
         {cols && (
           <View style={{ flex: 1 }}>
-            {dictation ? (
+            {drill ? (
+              drillView
+            ) : dictation ? (
               <>
                 <ScrollView
                   ref={rightRef}
