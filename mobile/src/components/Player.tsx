@@ -1208,7 +1208,7 @@ export default function Player({
   };
 
   /** Đổi Chính tả ↔ Shadowing: dừng mọi tiếng, giữ nguyên phần đang chép dở */
-  const switchPractice = (to: "shadow" | "dictation", at?: number) => {
+  const switchPractice = (to: "shadow" | "dictation") => {
     if ((to === "dictation") === dictation) return;
     commitDraft();
     Keyboard.dismiss();
@@ -1221,7 +1221,7 @@ export default function Player({
     setCardTop(null);
     if (to === "shadow") setShadow({ from: idx });
     else setShadow(null);
-    select(at ?? studyAt);
+    select(studyAt);
   };
 
   const [swipeX] = useState(() => new Animated.Value(0));
@@ -1810,7 +1810,7 @@ export default function Player({
     </View>
   );
 
-  // Chép xong cả bài → điểm + mời sang Shadowing
+  // Chép xong cả bài → điểm số
   const doneScore = dictAll.reduce((a, k) => ({ c: a.c + (dictDone[k]?.correct ?? 0), n: a.n + (dictDone[k]?.total ?? 0) }), { c: 0, n: 0 });
   const donePoints = dictAll.reduce((p, k) => p + (earned[k] ?? 0), 0);
   const doneCard = dictation && progressLoadedState && allTyped && (
@@ -1824,13 +1824,6 @@ export default function Player({
           <Text style={{ color: C.gem, fontSize: 15, fontWeight: "800" }}>+{donePoints} Exp</Text>
         </View>
       )}
-      <Text style={{ color: C.muted, fontSize: 14, lineHeight: 20 }}>{t("dict.shadowInvite")}</Text>
-      <Button
-        title={t("dict.goShadow")}
-        variant="primary"
-        icon={<SymbolView name="mic.fill" size={16} tintColor={C.onAccent} />}
-        onPress={() => switchPractice("shadow", 0)}
-      />
       <View style={{ flexDirection: "row", gap: 8 }}>
         <Button title={t("player.goBack")} onPress={() => router.back()} style={{ flex: 1 }} />
         <Button title={t("player.restart")} onPress={restart} style={{ flex: 1 }} />

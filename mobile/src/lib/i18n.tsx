@@ -429,8 +429,6 @@ const vi = {
   "player.speechShort": "Bản ghi quá ngắn, bạn nói lại nhé.",
   "player.dictation": "Chính tả",
   "player.shadowing": "Shadowing",
-  "dict.goShadow": "Sang Shadowing",
-  "dict.shadowInvite": "Giờ nghe lại từng câu và nói theo cho quen miệng nhé.",
   "dict.allDone": "Đã chép xong cả bài ({n} câu), đúng {p}% số từ",
 
   // Từ vựng
@@ -1271,8 +1269,6 @@ const de: Dict = {
   "player.speechShort": "Die Aufnahme ist zu kurz, sprich noch einmal.",
   "player.dictation": "Diktat",
   "player.shadowing": "Shadowing",
-  "dict.goShadow": "Zum Shadowing",
-  "dict.shadowInvite": "Hör dir jetzt jeden Satz noch einmal an und sprich ihn nach.",
   "dict.allDone": "Ganze Lektion geschrieben ({n} Sätze), {p} % der Wörter richtig",
 
   "vocab.title": "Vokabelheft",

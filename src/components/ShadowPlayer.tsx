@@ -1277,11 +1277,6 @@ export default function ShadowPlayer({
     if (v === "dict") setIdx(resumeIdx.current);
     setStoredView(v === defaultView ? null : { lessonId, day: todayKey(), view: v });
   };
-  /** Chép xong cả bài → nói theo từ câu đầu */
-  const shadowFromStart = () => {
-    switchView("shadow");
-    select(0);
-  };
 
   const restartProgress = () => {
     pause();
@@ -1331,7 +1326,7 @@ export default function ShadowPlayer({
       <p className={`${cls} ${tr[text] ? "text-muted" : "text-red-400"}`}>{trText(text)}</p>
     );
 
-  // Chép xong cả bài → điểm + mời sang Shadowing
+  // Chép xong cả bài → điểm số
   const left = dictTotal - doneCount;
   const allTyped = dictTotal > 0 && left <= 0;
   const cardScore = dictAll.reduce((a, k) => ({ c: a.c + (dictDone[k]?.correct ?? 0), n: a.n + (dictDone[k]?.total ?? 0) }), { c: 0, n: 0 });
@@ -1841,12 +1836,8 @@ export default function ShadowPlayer({
                 <ExpIcon className="size-5" /> +{cardPoints} Exp
               </p>
             )}
-            <p className="text-sm text-muted">Giờ nghe lại từng câu và nói theo cho quen miệng nhé.</p>
             <div className="grid gap-2 sm:grid-cols-2">
-              <Button variant="primary" size="lg" className="sm:col-span-2" onClick={shadowFromStart}>
-                <Mic className="size-5 shrink-0" /> Sang Shadowing
-              </Button>
-              <ButtonLink href={backHref} size="lg">
+              <ButtonLink href={backHref} variant="primary" size="lg">
                 Chọn bài khác <ChevronRight className="size-5" />
               </ButtonLink>
               <Button size="lg" onClick={restartProgress}>
