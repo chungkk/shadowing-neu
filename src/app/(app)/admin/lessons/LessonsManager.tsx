@@ -38,7 +38,7 @@ const LEVEL_COLORS: Record<string, string> = {
   C: "border border-grape/25 bg-grape-soft text-grape-text",
 };
 
-export type Filter = "all" | "published" | "draft" | "no_dict" | "open" | "locked";
+export type Filter = "all" | "published" | "draft" | "open" | "locked";
 export type MediaFilter = "all" | "video" | "podcast";
 export type SortMode = "newest" | "oldest" | "title" | "level" | "sentences" | "duration";
 export type PageSize = (typeof PAGE_SIZES)[number];
@@ -51,7 +51,6 @@ export type AdminLessonItem = {
   coverUrl: string | null;
   level: Level;
   published: boolean;
-  dictation: boolean;
   open: boolean;
   channel: string | null;
   channelUrl: string | null;
@@ -78,7 +77,6 @@ const FILTERS: { id: Filter; label: string }[] = [
   { id: "draft", label: "Nháp" },
   { id: "open", label: "Đang mở" },
   { id: "locked", label: "Đang khoá" },
-  { id: "no_dict", label: "Tắt Dictation" },
 ];
 
 const SORTS: { id: SortMode; label: string }[] = [
@@ -161,7 +159,6 @@ const matchesFilter: Record<Filter, (l: AdminLessonItem) => boolean> = {
   all: () => true,
   published: (l) => l.published,
   draft: (l) => !l.published,
-  no_dict: (l) => !l.dictation,
   open: (l) => l.open,
   locked: (l) => !l.open,
 };
@@ -359,10 +356,8 @@ export default function LessonsManager({
   );
   const selectedPubCount = selectedLessons.filter((l) => l.published).length;
   const selectedDraftCount = selectedLessons.length - selectedPubCount;
-  const selectedDictCount = selectedLessons.filter((l) => l.dictation).length;
   const selectedOpenCount = selectedLessons.filter((l) => l.open).length;
   const selectedLockedCount = selectedLessons.length - selectedOpenCount;
-  const selectedNoDictCount = selectedLessons.length - selectedDictCount;
 
   const hasFilters = Boolean(q.trim() || filter !== "all" || lv || media !== "all" || activeChannelName);
 
@@ -444,7 +439,7 @@ export default function LessonsManager({
     setPage(1);
   };
 
-  const runPatch = (ids: number[], patch: { published?: boolean; dictation?: boolean; open?: boolean; level?: Level }) => {
+  const runPatch = (ids: number[], patch: { published?: boolean; open?: boolean; level?: Level }) => {
     if (!ids.length) return;
     setPendingIds((prev) => new Set([...prev, ...ids]));
     startTransition(async () => {
@@ -982,18 +977,6 @@ export default function LessonsManager({
                         <button
                           type="button"
                           disabled={busy}
-                          aria-pressed={l.dictation}
-                          title={l.dictation ? "Đang bật Dictation — bấm để tắt" : "Đang tắt Dictation — bấm để bật"}
-                          onClick={() => runPatch([l.id], { dictation: !l.dictation })}
-                          className={`badge min-h-7 cursor-pointer px-2 transition-shadow hover:ring-1 hover:ring-current/40 disabled:cursor-wait disabled:opacity-60 ${
-                            l.dictation ? "badge-gem" : "badge-muted opacity-70"
-                          }`}
-                        >
-                          {l.dictation ? "Dictation" : "Tắt Dict"}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
                           aria-pressed={l.published}
                           title={l.published ? "Bấm để chuyển về bản nháp" : "Bấm để đăng công khai"}
                           onClick={() => onTogglePublishOne(l)}
@@ -1164,24 +1147,6 @@ export default function LessonsManager({
                   onClick={() => runPatch(selectedLessons.filter((l) => l.open).map((l) => l.id), { open: false })}
                 >
                   <Lock className="size-3.5" aria-hidden /> Khoá ({selectedOpenCount})
-                </Button>
-              )}
-              {selectedNoDictCount > 0 && (
-                <Button
-                  size="sm"
-                  disabled={isBulkPending}
-                  onClick={() => runPatch(selectedLessons.filter((l) => !l.dictation).map((l) => l.id), { dictation: true })}
-                >
-                  Bật Dictation ({selectedNoDictCount})
-                </Button>
-              )}
-              {selectedDictCount > 0 && (
-                <Button
-                  size="sm"
-                  disabled={isBulkPending}
-                  onClick={() => runPatch(selectedLessons.filter((l) => l.dictation).map((l) => l.id), { dictation: false })}
-                >
-                  Tắt Dictation ({selectedDictCount})
                 </Button>
               )}
               <select

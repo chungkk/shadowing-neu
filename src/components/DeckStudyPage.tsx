@@ -262,7 +262,7 @@ export default async function DeckStudyPage({ slug, topic }: { slug: string; top
                 <Link href={lessonPath(l.slug)} className="surface card-link flex h-full flex-col gap-1 p-3">
                   <span className="line-clamp-2 text-sm font-bold">{l.title}</span>
                   <span className="mt-auto text-xs text-muted">
-                    {l.sentenceCount ?? l.segmentCount} câu · Shadowing{l.dictation ? " & Dictation" : ""}
+                    {l.sentenceCount ?? l.segmentCount} câu · Shadowing & Dictation
                   </span>
                 </Link>
               </li>

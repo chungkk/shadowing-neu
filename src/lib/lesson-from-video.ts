@@ -15,7 +15,6 @@ export async function createLessonFromVideo(v: {
   level: Level;
   description?: string;
   published: boolean;
-  dictation: boolean;
   whisper: boolean;
   background?: boolean; // gọi ngoài request (bộ tự đăng chạy nền)
 }): Promise<number> {
@@ -30,7 +29,6 @@ export async function createLessonFromVideo(v: {
     description: v.description ?? "",
     level: v.level,
     published: v.published,
-    dictation: v.dictation,
     segments,
   });
   prewarmPhrases(segments); // phân tích sẵn cụm từ → mở bài là có tô sáng ngay

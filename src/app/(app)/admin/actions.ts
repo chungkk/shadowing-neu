@@ -208,7 +208,6 @@ export async function saveLesson(_: FormState, formData: FormData): Promise<Form
   const description = String(formData.get("description") ?? "").trim();
   const level = String(formData.get("level")) as Level;
   const published = formData.get("published") === "on";
-  const dictation = formData.get("dictation") === "on";
   const srt = String(formData.get("srt") ?? "");
   const track = String(formData.get("track") ?? "").trim();
   const fixed = formData.get("fixed") === "1"; // SRT là các câu admin đã cố định (thẻ Chỉnh thời gian)
@@ -266,7 +265,7 @@ export async function saveLesson(_: FormState, formData: FormData): Promise<Form
     channel: podcastRef.channel,
     channelUrl: podcastRef.channelUrl,
   };
-  const lesson = { title, slug, videoId, description, level, published, dictation, segments, podcast };
+  const lesson = { title, slug, videoId, description, level, published, segments, podcast };
   if (id) updateLesson(id, lesson);
   else {
     createLesson(lesson);
@@ -364,7 +363,7 @@ export async function bulkDeleteLessons(ids: number[]) {
 
 export async function bulkUpdateLessons(
   ids: number[],
-  patch: { published?: boolean; dictation?: boolean; open?: boolean; level?: Level },
+  patch: { published?: boolean; open?: boolean; level?: Level },
 ) {
   await requireAdmin();
   if (!Array.isArray(ids) || !ids.length) return;
@@ -476,7 +475,6 @@ export async function saveAutoPost(id: number, _: AutoPostState, formData: FormD
     enabled,
     level,
     published: formData.get("published") === "on",
-    dictation: formData.get("dictation") === "on",
     whisper: formData.get("whisper") === "on",
     minSec,
     maxSec,

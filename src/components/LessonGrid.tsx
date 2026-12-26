@@ -20,7 +20,6 @@ import {
   ChristmasChatIcon as MessageSquare,
   ChristmasCocoaIcon as Coffee,
   ChristmasGrammarIcon as GraduationCap,
-  ChristmasMicIcon as Mic,
   ChristmasNewsIcon as Newspaper,
   ChristmasOrnamentIcon as Film,
   ChristmasWorkIcon as Briefcase,
@@ -48,7 +47,6 @@ type Item = {
   sentences: number;
   dictSentences?: number;
   duration: number;
-  dictation: boolean;
   locked?: boolean; // phải trả Exp để mở
   percent: number; // % đã học (lượt đang học) — 0: chưa học
   dictPercent?: number; // % chính tả đã chép xong
@@ -238,14 +236,6 @@ export function VideoCard({
         </div>
 
         <div className="mt-auto flex flex-col gap-2 pt-1">
-          {!l.dictation && (
-            <div className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-muted">
-              <span className="inline-flex items-center gap-1 rounded-md border border-line bg-sidebar px-1.5 py-0.5 text-foreground/85">
-                <Mic className="size-3 text-accent-text" aria-hidden /> Chỉ Shadowing
-              </span>
-            </div>
-          )}
-
           <div className="flex min-h-5 items-center gap-2 text-xs tabular-nums">
             <span className="shrink-0 font-mono text-muted">{l.sentences} câu</span>
             {isDone ? (
@@ -430,11 +420,7 @@ function PodcastEpisodeRow({
             </span>
           )}
 
-          {!l.dictation ? (
-            <span className="inline-flex items-center gap-0.5 text-foreground/80">
-              · <Mic className="size-3 text-accent-text" aria-hidden /> Shadowing
-            </span>
-          ) : isDone ? (
+          {isDone ? (
             <span className="font-semibold text-ok-text">
               · {effectivePercent > 0 && effectivePercent < 100 ? `Học lại ${effectivePercent}%` : "Đã xong"}
             </span>

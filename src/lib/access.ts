@@ -13,10 +13,10 @@ import { mergeIntoSentences } from "./subtitles";
 
 /** Quyền xem và học từng bài (luật khoá: lib/lesson-lock.ts) */
 
-/** Tổng Exp cơ bản kiếm được từ các bài đang mở có bật Chính tả — dưới LESSON_PRICE thì người mới khó mở được bài đầu tiên */
+/** Tổng Exp cơ bản kiếm được từ các bài đang mở — dưới LESSON_PRICE thì người mới khó mở được bài đầu tiên */
 export function earnableFreePoints(): number {
   return listLessons()
-    .filter((l) => l.dictation && l.open)
+    .filter((l) => l.open)
     .reduce((n, l) => n + (l.wordCount ?? 0) * POINTS_CORRECT, 0);
 }
 
@@ -33,20 +33,20 @@ export function lessonsFor(userId: number | null) {
 }
 
 /**
- * Câu idx (sau khi gộp, như màn học) của bài có bật Chính tả mà người này được học (đã mở khoá) — null = không có. Để server chấm lại trước khi cộng điểm.
+ * Câu idx (sau khi gộp, như màn học) của bài mà người này được học (đã mở khoá) — null = không có. Để server chấm lại trước khi cộng điểm.
  * Bài riêng (tự tạo) không tính Exp xếp hạng để đảm bảo công bằng trên bảng xếp hạng.
  */
 export function dictationSentenceFor(user: User, lessonId: number, idx: number): string | null {
   const l = getLesson(lessonId);
-  return l?.dictation && !l.ownerId && canViewLesson(user, l) && accessOf(user)(l) !== "locked" ? (mergeIntoSentences(l.segments)[idx]?.text ?? null) : null;
+  return l && !l.ownerId && canViewLesson(user, l) && accessOf(user)(l) !== "locked" ? (mergeIntoSentences(l.segments)[idx]?.text ?? null) : null;
 }
 
-/** Nguồn này có tính Exp chính tả không (chỉ bài của site có bật Chính tả — bài riêng thì không) */
+/** Nguồn này có tính Exp chính tả không (chỉ bài của site — bài riêng thì không) */
 export function sourceEarnsPoints(source: string): boolean {
   const [, kind, id] = source.split("/");
   if (kind !== "lesson" || !/^\d+$/.test(id)) return false;
   const l = getLesson(Number(id));
-  return !!l?.dictation && !l.ownerId;
+  return !!l && !l.ownerId;
 }
 
 /** Tra quyền từng bài của 1 người (đọc DB 1 lần — dùng cho cả danh sách bài). Admin và chủ bài riêng học được mọi lúc */

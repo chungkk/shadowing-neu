@@ -131,7 +131,7 @@ async function Overview() {
           label="Bài học Tiếng Đức"
           icon={<ListVideo className="size-4" aria-hidden />}
           value={`${fmt(stats.lessons.published)}/${fmt(stats.lessons.total)}`}
-          sub={`${fmt(stats.lessons.channels)} kênh · ${fmt(stats.lessons.dictation)} Dictation · ${fmt(stats.lessons.ownTotal)} bài riêng`}
+          sub={`${fmt(stats.lessons.channels)} kênh · ${fmt(stats.lessons.ownTotal)} bài riêng`}
         />
         <KpiCard
           href="/admin/catalog"

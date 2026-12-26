@@ -145,7 +145,7 @@ export default function LessonScreen() {
         downloaded={downloaded}
         offlineText={offline}
         sourceUrl={`/lesson/${lesson.id}`}
-        allowDictation={lesson.dictation}
+        allowDictation
         earnPoints={!isOwn}
         initialMode={mode === "dictation" ? "dictation" : undefined}
         topBanner={

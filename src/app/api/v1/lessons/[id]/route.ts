@@ -29,14 +29,14 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/api/v1/lessons/[
   return Response.json({ lesson: { ...lesson, segments: mergeIntoSentences(lesson.segments).map((s) => ({ ...s, fixed: true })) } });
 }
 
-/** PATCH { title?, level?, description?, published?, dictation?, open? } — admin sửa thông tin bài (phụ đề giữ nguyên) */
+/** PATCH { title?, level?, description?, published?, open? } — admin sửa thông tin bài (phụ đề giữ nguyên) */
 export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/v1/lessons/[id]">) {
   const admin = await apiAdmin();
   if (admin instanceof Response) return admin;
   const lesson = getLesson(Number((await ctx.params).id));
   if (!lesson) return fail("Không tìm thấy bài học", 404);
 
-  const b = await body<{ title: string; level: string; description: string; published: boolean; dictation: boolean; open: boolean }>(req);
+  const b = await body<{ title: string; level: string; description: string; published: boolean; open: boolean }>(req);
   const title = b.title === undefined ? lesson.title : str(b.title).trim().slice(0, 200);
   const level = (b.level === undefined ? lesson.level : str(b.level)) as Level;
   if (!title) return fail("Nhập tiêu đề bài học");
@@ -48,7 +48,6 @@ export async function PATCH(req: NextRequest, ctx: RouteContext<"/api/v1/lessons
     segments: lesson.segments,
     description: b.description === undefined ? lesson.description : str(b.description).trim().slice(0, 2000),
     published: typeof b.published === "boolean" ? b.published : lesson.published,
-    dictation: typeof b.dictation === "boolean" ? b.dictation : lesson.dictation,
   });
   if (typeof b.open === "boolean") bulkPatchLessons([lesson.id], { open: b.open });
   const { segments, ...summary } = getLesson(lesson.id)!;

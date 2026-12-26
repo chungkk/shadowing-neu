@@ -259,7 +259,7 @@ export default function ShadowPlayer({
   loggedIn?: boolean; // đã đăng nhập → tra từ, cụm từ, lưu từ / đánh dấu câu, đồng bộ tiến độ
   vocabAutoSave?: boolean; // cài đặt cá nhân: bấm tra từ là tự lưu vào sổ từ vựng
   sourceUrl?: string | null; // trang hiện tại (/lesson/1), lưu kèm từ vựng để mở lại
-  allowDictation?: boolean; // bài admin bật Chính tả; video tự dán chỉ Shadowing
+  allowDictation?: boolean; // bài học luôn bật cả Chính tả + Shadowing
   earnPoints?: boolean; // false: bài riêng — chép chính tả không được / không mất Exp
   videoId: string;
   podcast?: { audioUrl: string; coverUrl: string | null; channel: string | null; sourceHref: string | null } | null; // bài podcast → phát audio thay video YouTube

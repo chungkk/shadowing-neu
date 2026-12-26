@@ -14,7 +14,7 @@
         "tinted": "./assets/images/icon-tinted.png"
       },
       "bundleIdentifier": "com.chungkk.hallovn",
-      "buildNumber": "52",
+      "buildNumber": "54",
       "supportsTablet": true,
       "infoPlist": {
         "CFBundleDevelopmentRegion": "vi",

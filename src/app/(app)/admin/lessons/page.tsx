@@ -20,7 +20,7 @@ import LessonsManager, {
 const fmt = (n: number) => n.toLocaleString("vi-VN");
 const NO_CHANNEL = "Chưa rõ kênh";
 
-const VALID_FILTERS = new Set<Filter>(["all", "published", "draft", "no_dict", "open", "locked"]);
+const VALID_FILTERS = new Set<Filter>(["all", "published", "draft", "open", "locked"]);
 const VALID_MEDIA = new Set<MediaFilter>(["all", "video", "podcast"]);
 const VALID_SORTS = new Set<SortMode>(["newest", "oldest", "title", "level", "sentences", "duration"]);
 const VALID_PER = new Set<PageSize>([20, 50, 100]);
@@ -57,9 +57,7 @@ async function LessonsContent({ searchParams }: { searchParams: Promise<Record<s
 
   const publishedCount = lessons.filter((l) => l.published).length;
   const draftCount = lessons.length - publishedCount;
-  const publishedDictCount = lessons.filter((l) => l.published && l.dictation).length;
   const publishedOpen = lessons.filter((l) => l.published && l.open).length;
-  const publishedNoDict = publishedCount - publishedDictCount;
 
   const channelKinds = new Map<string, boolean>();
   for (const l of lessons) {
@@ -78,7 +76,6 @@ async function LessonsContent({ searchParams }: { searchParams: Promise<Record<s
     coverUrl: l.coverUrl ?? null,
     level: l.level,
     published: l.published,
-    dictation: l.dictation,
     open: l.open,
     channel: l.channel ?? null,
     channelUrl: l.channelUrl ?? null,
@@ -104,22 +101,10 @@ async function LessonsContent({ searchParams }: { searchParams: Promise<Record<s
         }
       />
 
-      {/* 4 KPI chuẩn hoá */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {/* KPI chuẩn hoá */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <KpiCard tone="de" label="Đã đăng" value={publishedCount} sub={`${fmt(publishedOpen)} bài mở · ${fmt(publishedCount - publishedOpen)} bài khoá`} />
         <KpiCard tone="laixe" label="Bản nháp" value={draftCount} sub="Ẩn với người học" />
-        <KpiCard
-          tone="gem"
-          label="Bật Dictation"
-          value={publishedDictCount}
-          sub={
-            publishedNoDict > 0
-              ? `${fmt(publishedNoDict)} bài đã đăng đang tắt`
-              : publishedCount > 0
-                ? "Mọi bài đã đăng đều bật"
-                : "Chưa có bài đã đăng"
-          }
-        />
         <KpiCard tone="ink" label="Nguồn kênh" value={channelKinds.size} sub={`${fmt(ytChannelCount)} YouTube · ${fmt(podChannelCount)} Podcast`} />
       </div>
 

@@ -56,10 +56,6 @@ export default function AutoPostForm({
             Đăng công khai ngay (bỏ chọn = lưu nháp để mình duyệt trước)
           </label>
           <label className="check text-sm text-foreground">
-            <input type="checkbox" name="dictation" defaultChecked={config.dictation} />
-            Cho luyện Chính tả (Dictation)
-          </label>
-          <label className="check text-sm text-foreground">
             <input type="checkbox" name="whisper" defaultChecked={config.whisper} />
             {podcast
               ? "Tập chưa có transcript tiếng Đức trong RSS → tạo ngay bằng Whisper (tốn phí). Bỏ chọn = chờ RSS có transcript rồi mới đăng"

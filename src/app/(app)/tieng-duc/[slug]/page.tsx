@@ -84,7 +84,7 @@ function LessonJsonLd({ lesson }: { lesson: Lesson }) {
         inLanguage: ["de", "vi"],
         educationalLevel: lesson.level,
         learningResourceType: lesson.audioUrl ? "Podcast lesson" : "Video lesson",
-        teaches: `Nghe hiểu, từ vựng, Shadowing${lesson.dictation ? " và Dictation" : ""} tiếng Đức ${lesson.level}`,
+        teaches: `Nghe hiểu, từ vựng, Shadowing và Dictation tiếng Đức ${lesson.level}`,
         ...(timeRequired ? { timeRequired } : {}),
         isAccessibleForFree: lesson.open,
         provider: { "@id": ORGANIZATION_ID },
@@ -187,7 +187,7 @@ function LessonStudyGuide({ lesson }: { lesson: Lesson }) {
           ) : (
             <p className="text-sm leading-relaxed text-muted">
               {lesson.audioUrl ? "Podcast" : "Video"} luyện nghe nói tiếng Đức trình độ <b>{lesson.level}</b> gồm {sentences.length} câu hội thoại thực tế
-              {lesson.channel ? ` từ kênh ${lesson.channel}` : ""}: nghe từng câu, nói theo (shadowing){lesson.dictation ? ", chép chính tả" : ""} và bấm vào từ bất kỳ trong phụ đề để xem nghĩa tiếng Việt.
+              {lesson.channel ? ` từ kênh ${lesson.channel}` : ""}: nghe từng câu, nói theo (shadowing), chép chính tả và bấm vào từ bất kỳ trong phụ đề để xem nghĩa tiếng Việt.
             </p>
           )}
         </div>
@@ -291,7 +291,7 @@ function LessonStudyGuide({ lesson }: { lesson: Lesson }) {
                 <div className="flex flex-1 flex-col gap-1 p-3">
                   <h3 className="line-clamp-2 text-sm leading-snug font-semibold group-hover:text-accent-text">{r.title}</h3>
                   <p className="mt-auto text-xs text-muted">
-                    {r.sentenceCount ?? r.segmentCount} câu{r.dictation ? " · Chính tả" : ""}
+                    {r.sentenceCount ?? r.segmentCount} câu
                   </p>
                 </div>
               </Link>
@@ -316,7 +316,7 @@ async function LessonView({ params, searchParams }: PageProps<"/tieng-duc/[slug]
   if (access(lesson) === "locked") {
     const { id, title, level, videoId, coverUrl, description } = lesson;
     const openLessons = listLessons()
-      .filter((l) => l.dictation && access(l) !== "locked")
+      .filter((l) => access(l) !== "locked")
       .slice(0, 4)
       .map((l) => ({ title: l.title, slug: l.slug }));
     return <LockedLesson lesson={{ id, title, level, videoId, coverUrl, description }} lock={lockInfo(user)} openLessons={openLessons} />;
@@ -345,7 +345,7 @@ async function LessonView({ params, searchParams }: PageProps<"/tieng-duc/[slug]
         vocabAutoSave={!!user && getVocabAutoSave(user.id)}
         // Khoá tiến độ / nguồn từ vựng vẫn theo id (dữ liệu cũ + app dùng) — không đổi theo slug
         sourceUrl={`/lesson/${lesson.id}`}
-        allowDictation={lesson.dictation}
+        allowDictation
         earnPoints={!own}
         editHref={user?.role === "admin" && !own ? `/admin/${lesson.id}?back=${encodeURIComponent(`/tieng-duc/${lesson.slug}`)}` : undefined}
       >

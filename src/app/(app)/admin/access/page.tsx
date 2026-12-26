@@ -20,14 +20,11 @@ async function AccessContent() {
   const admin = await requireAdmin();
   const lessons = listLessons({ includeDrafts: false });
   const earnable = earnableFreePoints();
-  const dictLessons = lessons.filter((l) => l.dictation).length;
   const openCount = lessons.filter((l) => l.open).length;
   const sales = lessonSalesStats();
   const board = getLeaderboard(admin.id, 10);
 
-  const sorted = [...lessons].sort(
-    (a, b) => (b.dictation ? b.wordCount ?? 0 : 0) - (a.dictation ? a.wordCount ?? 0 : 0),
-  );
+  const sorted = [...lessons].sort((a, b) => (b.wordCount ?? 0) - (a.wordCount ?? 0));
 
   return (
     <>
@@ -49,7 +46,7 @@ async function AccessContent() {
             <LockOpen className="size-4" aria-hidden /> Chọn bài để mở khoá
           </ButtonLink>
         }
-        description="Exp kiếm được khi chép chính tả: đúng 1 từ +1, chuỗi đúng liên tiếp thưởng tới +4/từ (3–4: +2, 5–9: +3, 10+: +4), sai hoặc bấm xem từ sẽ reset chuỗi, từ đã xem không được Exp."
+        description="Exp kiếm được khi chép chính tả: đúng 1 từ +1, chuỗi đúng liên tiếp thưởng tới +4/từ (3–4: +2, 5–9: +3, 10+: +4), sai hoặc bấm xem từ sẽ reset chuỗi, từ đã xem không được Exp. Shadowing không tính Exp."
       >
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="badge badge-ok gap-1.5">
@@ -59,7 +56,6 @@ async function AccessContent() {
             <Lock className="size-3.5" aria-hidden /> {fmt(lessons.length - openCount)} bài khoá
           </span>
           <span className="badge badge-muted">{fmt(sales.count)} lượt mua · {fmt(sales.spent)} Exp đã tiêu</span>
-          <span className="badge badge-gem">{fmt(dictLessons)} bài có tính điểm Dictation</span>
         </div>
       </SectionCard>
 
@@ -83,7 +79,7 @@ async function AccessContent() {
         {sorted.length ? (
           <ul className="divide-y divide-line">
             {sorted.map((l) => {
-              const pts = l.dictation ? (l.wordCount ?? 0) * POINTS_CORRECT : 0;
+              const pts = (l.wordCount ?? 0) * POINTS_CORRECT;
               return (
                 <li key={l.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 transition-colors hover:bg-card-2/50">
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -96,11 +92,7 @@ async function AccessContent() {
                       <span className="font-mono tabular-nums">{l.sentenceCount} câu</span>
                     </div>
                   </div>
-                  {l.dictation ? (
-                    <span className="badge badge-gem font-mono tabular-nums">+{fmt(pts)} <ExpIcon className="size-3.5" /></span>
-                  ) : (
-                    <span className="badge badge-muted">Tắt Dictation (0 Exp)</span>
-                  )}
+                  <span className="badge badge-gem font-mono tabular-nums">+{fmt(pts)} <ExpIcon className="size-3.5" /></span>
                 </li>
               );
             })}

@@ -167,7 +167,7 @@ export default function AdminDashboard() {
               <Kpi
                 label={t("admin.kpiLessons")}
                 value={fmt(s.lessons.published)}
-                sub={t("admin.kpiLessonsSub", { total: fmt(s.lessons.total), d: fmt(s.lessons.dictation) })}
+                sub={t("admin.kpiLessonsSub", { total: fmt(s.lessons.total) })}
                 onPress={() => router.push("/admin/lessons")}
               />
               <Kpi

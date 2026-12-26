@@ -14,8 +14,8 @@ import { CONTENT_MAX } from "@/lib/layout";
 import { C } from "@/lib/theme";
 
 const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
-type Filter = "all" | "published" | "draft" | "noDict";
-const isFilter = (v: unknown): v is Filter => v === "all" || v === "published" || v === "draft" || v === "noDict";
+type Filter = "all" | "published" | "draft";
+const isFilter = (v: unknown): v is Filter => v === "all" || v === "published" || v === "draft";
 
 /** Chip lọc trình độ (cuộn ngang) */
 function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
@@ -31,7 +31,7 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
   );
 }
 
-/** Admin: mọi bài học (cả nháp) — tìm, lọc, đăng / ẩn, bật / tắt Chính tả, xoá (giống /admin/lessons trên web) */
+/** Admin: mọi bài học (cả nháp) — tìm, lọc, đăng / ẩn, mở / khoá, xoá (giống /admin/lessons trên web) */
 export default function AdminLessonsScreen() {
   const { isAdmin } = useAdminGuard();
   const { t } = useI18n();
@@ -67,7 +67,6 @@ export default function AdminLessonsScreen() {
       .filter((l) => {
         if (filter === "published" && !l.published) return false;
         if (filter === "draft" && l.published) return false;
-        if (filter === "noDict" && (!l.published || l.dictation)) return false;
         if (level && l.level !== level) return false;
         return !s || l.title.toLowerCase().includes(s) || (l.channel ?? "").toLowerCase().includes(s);
       })
@@ -77,7 +76,7 @@ export default function AdminLessonsScreen() {
   if (!isAdmin) return <View style={styles.screen} />;
 
   const draftCount = library.filter((l) => !l.published).length;
-  const patch = (l: LessonSummary, body: Partial<Pick<LessonSummary, "published" | "dictation" | "open">>) => {
+  const patch = (l: LessonSummary, body: Partial<Pick<LessonSummary, "published" | "open">>) => {
     setLessons((list) => list?.map((x) => (x.id === l.id ? { ...x, ...body } : x)) ?? null); // đổi ngay, lỗi thì trả lại
     api(`/lessons/${l.id}`, { method: "PATCH", body }).catch((e: Error) => {
       setLessons((list) => list?.map((x) => (x.id === l.id ? l : x)) ?? null);
@@ -137,7 +136,6 @@ export default function AdminLessonsScreen() {
                 ["all", `${t("lessons.all")} · ${library.length}`],
                 ["published", t("admin.fPublished")],
                 ["draft", `${t("admin.fDraft")} · ${draftCount}`],
-                ["noDict", t("admin.fNoDict")],
               ]}
               value={filter}
               onChange={setFilter}
@@ -171,7 +169,6 @@ export default function AdminLessonsScreen() {
                 )}
                 {l.open === false && <SymbolView name="lock.fill" size={12} tintColor={C.muted} />}
                 {l.audioUrl ? <SymbolView name="headphones" size={12} tintColor={C.muted} /> : null}
-                {!l.dictation && <SymbolView name="pencil.slash" size={12} tintColor={C.muted} />}
                 <Text style={[styles.muted, { fontSize: 13, flexShrink: 1 }]} numberOfLines={1}>
                   {[l.channel, t("sentences", { n: l.sentenceCount ?? l.segmentCount })].filter(Boolean).join(" · ")}
                 </Text>
@@ -206,11 +203,6 @@ export default function AdminLessonsScreen() {
                   label: menuFor.open === false ? t("admin.lessonOpen") : t("admin.lessonLock", { price: LESSON_PRICE }),
                   icon: menuFor.open === false ? "lock.open" : "lock",
                   onPress: () => patch(menuFor, { open: menuFor.open === false }),
-                },
-                {
-                  label: menuFor.dictation ? t("admin.dictOff") : t("admin.dictOn"),
-                  icon: menuFor.dictation ? "pencil.slash" : "pencil",
-                  onPress: () => patch(menuFor, { dictation: !menuFor.dictation }),
                 },
                 { label: t("admin.deleteLesson"), icon: "trash", destructive: true, onPress: afterMenu(() => remove(menuFor)) },
               ]

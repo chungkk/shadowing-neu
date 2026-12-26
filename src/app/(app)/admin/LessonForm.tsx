@@ -23,7 +23,6 @@ export type LessonFormValues = {
   description: string;
   level: string;
   published: boolean;
-  dictation: boolean;
   srt: string;
   segments?: Segment[];
   fixed?: boolean; // các dòng là câu admin đã cố định
@@ -68,7 +67,6 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
   const [level, setLevel] = useState(initial?.level ?? "A1");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [published, setPublished] = useState(initial?.published ?? true);
-  const [dictation, setDictation] = useState(initial?.dictation ?? true);
   // Các câu người học sẽ thấy (giữ thời gian từng từ cho dòng không sửa, giống hệt lúc lưu & phát)
   const counts = useMemo(() => {
     const lines = fixed ? parseFixedSrt(srt) : keepWordTimings(parseSubtitleFile(srt), baseSegments);
@@ -321,10 +319,6 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
         <label className="check text-sm font-semibold text-foreground">
           <input type="checkbox" name="published" checked={published} onChange={(e) => setPublished(e.target.checked)} />
           Đăng công khai (bỏ chọn = bản nháp)
-        </label>
-        <label className="check text-sm font-semibold text-foreground">
-          <input type="checkbox" name="dictation" checked={dictation} onChange={(e) => setDictation(e.target.checked)} />
-          Cho luyện Dictation (bỏ chọn = chỉ Shadowing)
         </label>
       </div>
 

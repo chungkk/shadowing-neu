@@ -11,12 +11,12 @@ import { useI18n } from "@/lib/i18n";
 import { FORM_MAX } from "@/lib/layout";
 import { C, LEVEL_COLORS, LEVELS, themed } from "@/lib/theme";
 
-type Editable = Pick<LessonSummary, "id" | "title" | "level" | "description" | "published" | "dictation">;
+type Editable = Pick<LessonSummary, "id" | "title" | "level" | "description" | "published">;
 
 /**
  * Admin: thêm bài từ video đang xem, hoặc sửa thông tin bài (giống trang admin trên web).
  * - Thêm (`lesson` trống): phụ đề do server lấy (bản đã lưu khi mở video), app chỉ gửi tiêu đề / cấp độ / mô tả.
- * - Sửa (`lesson` có id): đổi tiêu đề / cấp độ / mô tả / trạng thái đăng / Chính tả; phụ đề giữ nguyên.
+ * - Sửa (`lesson` có id): đổi tiêu đề / cấp độ / mô tả / trạng thái đăng; phụ đề giữ nguyên.
  */
 export function LessonSheet({
   visible,
@@ -40,11 +40,10 @@ export function LessonSheet({
   const [level, setLevel] = useState<string>(lesson?.level ?? "B1");
   const [description, setDescription] = useState(lesson?.description ?? "");
   const [published, setPublished] = useState(lesson?.published ?? true);
-  const [dictation, setDictation] = useState(lesson?.dictation ?? true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  const syncKey = `${visible ? 1 : 0}|${lesson?.id ?? 0}|${videoId}|${lesson?.title ?? defaultTitle}|${lesson?.level ?? "B1"}|${lesson?.description ?? ""}|${lesson?.published ?? true}|${lesson?.dictation ?? true}`;
+  const syncKey = `${visible ? 1 : 0}|${lesson?.id ?? 0}|${videoId}|${lesson?.title ?? defaultTitle}|${lesson?.level ?? "B1"}|${lesson?.description ?? ""}|${lesson?.published ?? true}`;
   const [prevSyncKey, setPrevSyncKey] = useState(syncKey);
   if (prevSyncKey !== syncKey) {
     setPrevSyncKey(syncKey);
@@ -53,7 +52,6 @@ export function LessonSheet({
       setLevel(lesson?.level ?? "B1");
       setDescription(lesson?.description ?? "");
       setPublished(lesson?.published ?? true);
-      setDictation(lesson?.dictation ?? true);
       setError("");
     }
   }
@@ -72,13 +70,13 @@ export function LessonSheet({
       if (lesson) {
         const r = await api<{ lesson: LessonSummary }>(`/lessons/${lesson.id}`, {
           method: "PATCH",
-          body: { title, level, description, published, dictation },
+          body: { title, level, description, published },
         });
         onSaved?.(r.lesson);
         onClose();
         return;
       }
-      const r = await api<{ id: number }>("/lessons", { method: "POST", body: { videoId, title, level, description, published, dictation } });
+      const r = await api<{ id: number }>("/lessons", { method: "POST", body: { videoId, title, level, description, published } });
       onClose();
       // Đợi modal đóng hoàn toàn trên iOS rồi mới mở Alert
       setTimeout(() => {
@@ -191,14 +189,6 @@ export function LessonSheet({
               <Text style={styles.muted}>{t("addLesson.publishHint")}</Text>
             </View>
             <Switch value={published} onValueChange={setPublished} trackColor={{ true: C.accent }} />
-          </View>
-
-          <View style={[styles.card, { flexDirection: "row", alignItems: "center", gap: 12 }]}>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ color: C.text, fontSize: 16, fontWeight: "700" }}>{t("addLesson.dictation")}</Text>
-              <Text style={styles.muted}>{t("addLesson.dictationHint")}</Text>
-            </View>
-            <Switch value={dictation} onValueChange={setDictation} trackColor={{ true: C.accent }} />
           </View>
 
           <ErrorText>{error}</ErrorText>

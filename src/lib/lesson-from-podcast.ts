@@ -15,7 +15,6 @@ export async function createLessonFromEpisode(v: {
   level: Level;
   description?: string;
   published: boolean;
-  dictation: boolean;
   whisper: boolean;
 }): Promise<number> {
   const { feed, episode: ep } = v;
@@ -27,7 +26,6 @@ export async function createLessonFromEpisode(v: {
     description: v.description ?? "",
     level: v.level,
     published: v.published,
-    dictation: v.dictation,
     segments: t.segments,
     podcast: {
       audioUrl: ep.audioUrl,

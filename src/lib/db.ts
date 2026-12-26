@@ -23,7 +23,7 @@ export type Lesson = {
   level: Level;
   segments: Segment[];
   published: boolean;
-  dictation: boolean; // luyện Chính tả cho bài này (bài mới mặc định bật, admin có thể tắt)
+  dictation: boolean; // luôn true: bài nào cũng có đủ Chính tả + Shadowing — giữ trường này cho app bản cũ
   open: boolean; // ai cũng học được; false = khoá, phải trả Exp để mở (lib/lesson-lock.ts)
   channel: string | null; // tên kênh YouTube của video (lấy dần qua oEmbed — lib/channels.ts) · null = chưa biết
   channelUrl: string | null; // https://www.youtube.com/@ten-kenh
@@ -449,7 +449,7 @@ function open() {
   if (!userCols.some((c) => c.name === "session_version")) db.exec("ALTER TABLE users ADD COLUMN session_version INTEGER NOT NULL DEFAULT 0");
   // Chuỗi từ chép chính tả đúng liên tiếp hiện tại (để tính thưởng combo xuyên qua các câu/bài; sai hoặc xem từ → về 0)
   if (!userCols.some((c) => c.name === "dict_streak")) db.exec("ALTER TABLE users ADD COLUMN dict_streak INTEGER NOT NULL DEFAULT 0");
-  // Bài có luyện Chính tả không (admin bật khi thêm / sửa bài; bài cũ mặc định tắt)
+  // Cột cũ: từng cho tắt Chính tả theo bài. Nay bài nào cũng mở cả hai chế độ, code không đọc cột này nữa
   const lessonCols = db.prepare("PRAGMA table_info(lessons)").all() as { name: string }[];
   if (!lessonCols.some((c) => c.name === "dictation")) db.exec("ALTER TABLE lessons ADD COLUMN dictation INTEGER NOT NULL DEFAULT 0");
   // Đường dẫn đẹp cho SEO (hallovn.de/<slug>); bài chưa có slug → tạo từ tiêu đề
@@ -673,7 +673,7 @@ const toSummary = (r: Row): LessonSummary => ({
   description: r.description,
   level: r.level,
   published: !!r.published,
-  dictation: !!r.dictation,
+  dictation: true,
   open: r.open === null ? r.level === OPEN_LEVEL : !!r.open,
   channel: r.channel_title ?? null,
   channelUrl: r.channel_url ?? null,
@@ -780,7 +780,7 @@ export type PodcastSource = {
 };
 export type LessonInput = Omit<
   Lesson,
-  "id" | "createdAt" | "slug" | "open" | "ownerId" | "channel" | "channelUrl" | "audioUrl" | "coverUrl" | "sourceUrl" | "feedUrl" | "episodeGuid"
+  "dictation" | "id" | "createdAt" | "slug" | "open" | "ownerId" | "channel" | "channelUrl" | "audioUrl" | "coverUrl" | "sourceUrl" | "feedUrl" | "episodeGuid"
 > & { slug?: string; podcast?: PodcastSource | null };
 
 const podcastCols = (p: PodcastSource | null | undefined) =>
@@ -794,7 +794,7 @@ export function createLesson(l: LessonInput): number {
          audio_url, cover_url, source_url, feed_url, episode_guid, channel_title, channel_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
-      l.title, uniqueSlug(db, l.slug || l.title, null), l.videoId, l.description, l.level, JSON.stringify(l.segments), l.published ? 1 : 0, l.dictation ? 1 : 0,
+      l.title, uniqueSlug(db, l.slug || l.title, null), l.videoId, l.description, l.level, JSON.stringify(l.segments), l.published ? 1 : 0, 1,
       ...podcastCols(l.podcast), l.podcast?.channel ?? null, l.podcast?.channelUrl ?? null,
     );
   invalidateLessonsCache();
@@ -806,8 +806,8 @@ export function updateLesson(id: number, l: LessonInput) {
   // Đổi video → kênh cũ không còn đúng, lấy lại (SET dùng giá trị cũ của dòng nên so được video_id cũ)
   db.prepare(
     `UPDATE lessons SET channel_title = CASE WHEN video_id = ? THEN channel_title END, channel_url = CASE WHEN video_id = ? THEN channel_url END,
-       title = ?, video_id = ?, description = ?, level = ?, segments = ?, published = ?, dictation = ? WHERE id = ?`,
-  ).run(l.videoId, l.videoId, l.title, l.videoId, l.description, l.level, JSON.stringify(l.segments), l.published ? 1 : 0, l.dictation ? 1 : 0, id);
+       title = ?, video_id = ?, description = ?, level = ?, segments = ?, published = ? WHERE id = ?`,
+  ).run(l.videoId, l.videoId, l.title, l.videoId, l.description, l.level, JSON.stringify(l.segments), l.published ? 1 : 0, id);
   if (l.slug !== undefined) db.prepare("UPDATE lessons SET slug = ? WHERE id = ?").run(uniqueSlug(db, l.slug || l.title, id), id);
   // podcast: undefined = giữ nguyên (API sửa bài không đụng tới nguồn) · null = bài YouTube · có giá trị = ghi nguồn podcast + kênh từ RSS
   if (l.podcast !== undefined) {
@@ -1075,7 +1075,6 @@ export type AutoPostConfig = {
   enabled: boolean;
   level: Level;
   published: boolean; // false = lưu nháp để admin duyệt
-  dictation: boolean;
   whisper: boolean; // video chưa có phụ đề tiếng Đức → tạo bằng Whisper (tốn phí) thay vì chờ phụ đề
   minSec: number; // 0 = không giới hạn
   maxSec: number; // 0 = không giới hạn
@@ -1139,7 +1138,6 @@ const toChannel = (r: ChannelRow): YtChannel => ({
     enabled: !!r.auto_post,
     level: (LEVELS as readonly string[]).includes(r.auto_level) ? (r.auto_level as Level) : "B1",
     published: !!r.auto_published,
-    dictation: !!r.auto_dictation,
     whisper: !!r.auto_whisper,
     minSec: r.auto_min_sec,
     maxSec: r.auto_max_sec,
@@ -1238,10 +1236,10 @@ export function setChannelAutoPost(id: number, c: AutoPostConfig) {
   const was = db.prepare("SELECT auto_post FROM yt_channels WHERE id = ?").get(id) as { auto_post: number } | undefined;
   if (!was) return;
   db.prepare(
-    `UPDATE yt_channels SET auto_post = ?, auto_level = ?, auto_published = ?, auto_dictation = ?, auto_whisper = ?, auto_min_sec = ?, auto_max_sec = ?,
+    `UPDATE yt_channels SET auto_post = ?, auto_level = ?, auto_published = ?, auto_whisper = ?, auto_min_sec = ?, auto_max_sec = ?,
        auto_baseline_at = CASE WHEN ? = 1 AND auto_post = 0 THEN NULL ELSE auto_baseline_at END, auto_error = CASE WHEN ? = 1 THEN auto_error ELSE '' END
      WHERE id = ?`,
-  ).run(c.enabled ? 1 : 0, c.level, c.published ? 1 : 0, c.dictation ? 1 : 0, c.whisper ? 1 : 0, c.minSec, c.maxSec, c.enabled ? 1 : 0, c.enabled ? 1 : 0, id);
+  ).run(c.enabled ? 1 : 0, c.level, c.published ? 1 : 0, c.whisper ? 1 : 0, c.minSec, c.maxSec, c.enabled ? 1 : 0, c.enabled ? 1 : 0, id);
   // Bật lại: video còn đang chờ từ lần bật trước được coi như có sẵn
   if (c.enabled && !was.auto_post) db.prepare("UPDATE auto_post_videos SET status = 'baseline', updated_at = ? WHERE channel_id = ? AND status = 'pending'").run(Date.now(), id);
 }
@@ -2256,8 +2254,8 @@ export function setLessonPublished(id: number, published: boolean) {
   invalidateLessonsCache();
 }
 
-/** Cập nhật nhanh trạng thái đăng / Dictation / trình độ cho 1 hoặc nhiều bài học trong 1 transaction */
-export function bulkPatchLessons(ids: number[], patch: { published?: boolean; dictation?: boolean; open?: boolean; level?: Level }): number {
+/** Cập nhật nhanh trạng thái đăng / mở khoá / trình độ cho 1 hoặc nhiều bài học trong 1 transaction */
+export function bulkPatchLessons(ids: number[], patch: { published?: boolean; open?: boolean; level?: Level }): number {
   const clean = [...new Set(ids.filter((n) => Number.isInteger(n) && n > 0))];
   if (!clean.length) return 0;
   const sets: string[] = [];
@@ -2265,10 +2263,6 @@ export function bulkPatchLessons(ids: number[], patch: { published?: boolean; di
   if (patch.published !== undefined) {
     sets.push("published = ?");
     vals.push(patch.published ? 1 : 0);
-  }
-  if (patch.dictation !== undefined) {
-    sets.push("dictation = ?");
-    vals.push(patch.dictation ? 1 : 0);
   }
   if (patch.open !== undefined) {
     // Trùng với mặc định của trình độ → NULL, để sau này đổi trình độ thì bài theo luật của trình độ mới
@@ -3453,7 +3447,7 @@ export function adminDashboardStats(now = Date.now()): AdminDashboardStats {
          SUM(CASE WHEN owner_id IS NULL THEN 1 ELSE 0 END) AS total,
          SUM(CASE WHEN owner_id IS NULL AND published = 1 THEN 1 ELSE 0 END) AS published,
          SUM(CASE WHEN owner_id IS NULL AND published = 0 THEN 1 ELSE 0 END) AS draft,
-         SUM(CASE WHEN owner_id IS NULL AND dictation = 1 THEN 1 ELSE 0 END) AS dictation,
+         SUM(CASE WHEN owner_id IS NULL THEN 1 ELSE 0 END) AS dictation,
          SUM(CASE WHEN owner_id IS NOT NULL THEN 1 ELSE 0 END) AS own_total
        FROM lessons`,
     )

@@ -36,7 +36,6 @@ function toItems(user: User | null, lessons: LessonSummary[]) {
       sentences: l.sentenceCount ?? l.segmentCount,
       dictSentences,
       duration: l.duration ?? 0,
-      dictation: l.dictation,
       locked: access(l) === "locked",
       percent: p ? percent(p, lessonDictTotal(l)) : 0,
       dictPercent: p ? calcDictationPercent(dictDoneCount, dictSentences) : 0,

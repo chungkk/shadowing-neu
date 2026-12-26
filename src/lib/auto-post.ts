@@ -84,7 +84,6 @@ async function checkPodcastChannel(ch: YtChannel, budget: { left: number }): Pro
         episode: ep,
         level: ch.auto.level,
         published: ch.auto.published,
-        dictation: ch.auto.dictation,
         whisper: ch.auto.whisper,
       });
       upsertAutoPost({ ...base, status: "posted", lessonId, reason: "", attempts });
@@ -154,7 +153,6 @@ async function checkChannel(ch: YtChannel, budget: { left: number }): Promise<{ 
         title: v.title.trim().slice(0, 200) || v.id,
         level: ch.auto.level,
         published: ch.auto.published,
-        dictation: ch.auto.dictation,
         whisper: ch.auto.whisper,
         background: true,
       });

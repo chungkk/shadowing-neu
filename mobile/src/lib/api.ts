@@ -30,7 +30,7 @@ export type LessonSummary = {
   description: string;
   level: string;
   published: boolean;
-  dictation: boolean; // admin bật luyện Chính tả cho bài (tắt = chỉ Shadowing)
+  dictation: boolean; // luôn true: bài nào cũng có Chính tả + Shadowing
   ownerId?: number | null;
   channel?: string;
   channelUrl?: string | null;
