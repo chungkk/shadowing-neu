@@ -4,12 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
  * Ghi âm giọng người học, lưu theo chỉ số câu. `onRecorded(idx, durationMs, blob)` gọi khi bản ghi kết thúc.
- * `onError`: không mở được micro (không truyền → hộp thoại của trình duyệt).
- * `releaseMic`: tắt micro sau mỗi bản ghi — để mở thì iOS phát video nhỏ tiếng / rè.
+ * Tắt micro sau mỗi bản ghi — để mở thì iOS phát video nhỏ tiếng / rè.
  */
 export function useRecorder(
   onRecorded?: (key: number, durationMs: number, blob: Blob) => void,
-  { onError, releaseMic = false }: { onError?: () => void; releaseMic?: boolean } = {},
 ) {
   const [opening, setOpening] = useState(false); // đang mở micro (có thể đang hỏi quyền) — chưa ghi
   const [recordingKey, setRecordingKey] = useState<number | null>(null);
@@ -22,10 +20,8 @@ export function useRecorder(
   const openingRef = useRef(false); // đang chờ người học cho phép micro
   const cancelsRef = useRef(0); // huỷ trong lúc đang chờ micro → mở xong thì không ghi nữa
   const onRecordedRef = useRef(onRecorded);
-  const onErrorRef = useRef(onError);
   useEffect(() => {
     onRecordedRef.current = onRecorded;
-    onErrorRef.current = onError;
   });
 
   const closeMic = useCallback(() => {
@@ -69,8 +65,7 @@ export function useRecorder(
         streamRef.current ??= await navigator.mediaDevices.getUserMedia({ audio: true });
       } catch {
         if (!mountedRef.current || cancels !== cancelsRef.current) return false;
-        if (onErrorRef.current) onErrorRef.current();
-        else alert("Không truy cập được micro. Hãy cho phép quyền micro trong trình duyệt.");
+        alert("Không truy cập được micro. Hãy cho phép quyền micro trong trình duyệt.");
         return false;
       } finally {
         openingRef.current = false;
@@ -86,7 +81,7 @@ export function useRecorder(
       rec.ondataavailable = (e) => chunks.push(e.data);
       rec.onstop = () => {
         if (recorderRef.current === rec) recorderRef.current = null;
-        if (releaseMic) closeMic();
+        closeMic();
         if (!mountedRef.current) return;
         const durationMs = Date.now() - startedAt;
         const blob = new Blob(chunks, { type: rec.mimeType });
@@ -102,7 +97,7 @@ export function useRecorder(
       setRecordingKey(key);
       return true;
     },
-    [stop, stopPlay, closeMic, releaseMic],
+    [stop, stopPlay, closeMic],
   );
 
   const play = useCallback(

@@ -37,7 +37,7 @@ import { clientApi } from "@/lib/client-api";
 import { isSentence } from "@/lib/review";
 import { emitPoints } from "@/lib/points";
 import { prefetchGerman } from "@/lib/speak";
-import { calcDictationPercent, dictSections, hardSentences, hasStartedDictation, readGuestDictSession, resetGuestDictSession, saveGuestDictSession } from "@/lib/dictation-progress";
+import { calcDictationPercent, hasStartedDictation, readGuestDictSession, resetGuestDictSession, saveGuestDictSession } from "@/lib/dictation-progress";
 import { useRecorder } from "@/hooks/useRecorder";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { CUES_KEY } from "@/lib/cues";
@@ -46,9 +46,8 @@ import { useBackHref } from "@/hooks/useBackHref";
 import YouTubePlayer, { type YouTubePlayState } from "./YouTubePlayer";
 import PodcastAudioPlayer from "./PodcastAudioPlayer";
 import LevelBadge from "./LevelBadge";
-import DictationPanel, { type DictDraft, type SpeakCheck } from "./DictationPanel";
+import DictationPanel, { SpeakResult, type DictDraft, type SpeakCheck } from "./DictationPanel";
 import { compareSpeech, speechPassed } from "@/lib/speech-check";
-import ShadowDrill, { type DrillPlayEvent } from "./ShadowDrill";
 import { transcribeRecording } from "@/lib/speech-client";
 import Mascot from "./Mascot";
 import StudyTimer from "./StudyTimer";
@@ -85,6 +84,7 @@ const DEFAULTS: Settings = {
 };
 
 const SETTINGS_KEY = "shadow-settings";
+const MIN_SCORE_MS = 800; // ngắn hơn thì chưa kịp nói gì, không gửi đi chấm
 const NO_SETTINGS: Partial<Settings> = {};
 const RATES = [0.5, 0.75, 0.85, 1, 1.25];
 const LANG = "vi"; // ngôn ngữ nghĩa cụm từ (giao diện web chỉ có tiếng Việt)
@@ -97,7 +97,7 @@ type Progress = {
   dictLevel: string;
   dictDone: Record<string, DictResult>;
   seen?: number[];
-  spoken?: number[]; // Chính tả: các câu đã luyện nói đạt — chỉ để hiện dấu Đạt
+  spoken?: number[]; // các câu đã nói đạt — chỉ để hiện dấu Đạt
   dictPick?: number[];
   dictRoundPts?: Record<number, number>;
   dictRoundSpent?: Record<number, number>;
@@ -158,19 +158,14 @@ function Segmented<T extends string>({
   );
 }
 
-/** Màn học: Chính tả · Shadowing "Luyện 5 câu" (ShadowDrill) · Shadowing "Cả bài" (nghe – nói từng câu theo transcript) */
-type View = "dict" | "drill" | "free";
+/** Màn học: Chính tả · Shadowing (hiện cả transcript, nghe rồi ghi âm từng câu, máy chấm) */
+type View = "dict" | "shadow";
 /** Lựa chọn màn học chỉ nhớ cho 1 bài, trong ngày (F5 không mất) — bài khác / hôm sau vẫn mở Chính tả */
 const VIEW_KEY = "lesson-shadow";
 const PRACTICES = [
   ["dict", "Chính tả", "Nghe và chép từng câu"],
   ["shadow", "Shadowing", "Nghe và nói theo, không cần chép"],
 ] as const;
-const SHADOW_VIEWS = [
-  ["drill", "Luyện 5 câu", "App chọn 5 câu, mỗi câu 4 bước"],
-  ["free", "Cả bài", "Tự chọn câu trong transcript"],
-] as const;
-
 const DICT_LEVELS = [
   ["cloze", "Dễ", "Ẩn các từ mang nghĩa, hiện sẵn từ dễ (ich, du, der, und…) và tên riêng, không gợi ý"],
   ["hard", "Khó", "Hiện từ đầu câu và tên riêng, không gợi ý"],
@@ -352,18 +347,25 @@ export default function ShadowPlayer({
     },
     [loggedIn, sourceUrl],
   );
+  const speakTry = useRef<Record<number, number>>({}); // lần ghi mới nhất của từng câu — kết quả chấm của bản ghi cũ về muộn thì bỏ
   const recorder = useRecorder((recKey, durationMs, blob) => {
-    // Chính tả: chấm câu vừa nói (Whisper nghe → so với câu gốc)
+    // Chấm câu vừa nói (Whisper nghe → so với câu gốc)
     const target = segments[recKey]?.text;
-    if (loggedIn && dictation && target && durationMs >= 800) {
-      setSpeakChecks((c) => ({ ...c, [recKey]: { loading: true } }));
-      transcribeRecording(blob)
-        .then((text) => {
-          const result = compareSpeech(target, text);
-          setSpeakChecks((c) => ({ ...c, [recKey]: { result } }));
-          if (speechPassed(result)) markSpoken(recKey);
-        })
-        .catch((e: Error) => setSpeakChecks((c) => ({ ...c, [recKey]: { error: e.message || "Không chấm được" } })));
+    if (loggedIn && target) {
+      const attempt = (speakTry.current[recKey] ?? 0) + 1;
+      speakTry.current[recKey] = attempt;
+      const show = (check: SpeakCheck) => speakTry.current[recKey] === attempt && setSpeakChecks((c) => ({ ...c, [recKey]: check }));
+      if (durationMs < MIN_SCORE_MS) show({ error: "Bản ghi quá ngắn, bạn nói lại nhé." });
+      else {
+        show({ loading: true });
+        transcribeRecording(blob)
+          .then((text) => {
+            const result = compareSpeech(target, text);
+            show({ result });
+            if (speechPassed(result)) markSpoken(recKey);
+          })
+          .catch((e: Error) => show({ error: e.message || "Không chấm được" }));
+      }
     }
     if (!loggedIn || !sourceUrl || durationMs < SHADOW_MIN_DURATION_MS) return;
     clientApi<{ dayStreak: number; studiedToday: boolean }>("/progress/shadow", {
@@ -391,28 +393,14 @@ export default function ShadowPlayer({
   const loadKey = `${sourceUrl}|${segments.length}`;
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const ready = !syncProgress || loadedKey === loadKey; // đã tải xong tiến độ (hoặc không cần tải)
-  // Mặc định Chính tả (bài chưa bật Chính tả → Shadowing cả bài); người học tự chuyển sang Shadowing. "Xem câu" (?cau=) luôn là cả bài
-  const defaultView: View = allowDictation ? "dict" : "free";
+  // Mặc định Chính tả (bài chưa bật Chính tả → Shadowing); người học tự chuyển. "Xem câu" (?cau=) luôn là Shadowing
+  const defaultView: View = allowDictation ? "dict" : "shadow";
   const [storedView, setStoredView] = useLocalStorage<{ lessonId?: number; day?: string; view: View } | null>(VIEW_KEY, null);
   const savedView = storedView && storedView.lessonId === lessonId && storedView.day === todayKey() ? storedView.view : null;
-  const view: View = peek ? "free" : savedView === "drill" || savedView === "free" ? savedView : defaultView;
+  const view: View = peek || (savedView && savedView !== "dict") ? "shadow" : defaultView;
   const dictation = view === "dict";
-  const drill = view === "drill";
   // Shadowing của bài có Chính tả KHÔNG lưu tiến độ bài: server ghi đè câu đang chép dở + chế độ, và có thể tính nhầm là đã học xong
   const side = allowDictation && !dictation && !peek;
-  const [drillBusy, setDrillBusy] = useState(false);
-  const [drillCover, setDrillCover] = useState(false); // che hình video ở bước ẩn chữ
-  const [drillScope, setDrillScope] = useState<{ name: string; ids: number[] } | null>(null); // luyện nói riêng đoạn vừa chép
-  // Câu ShadowDrill đang nhờ phát (không đổi câu đang học của bài)
-  const drillPlayRef = useRef<{ rate: number; from: number; since: number; moved: boolean; warned: boolean; onEvent: (e: DrillPlayEvent) => void } | null>(null);
-  // Bấm phát khi trình phát chưa tải xong → giữ lại, onReady phát ngay
-  const drillQueueRef = useRef<(() => void) | null>(null);
-  const playDrillRef = useRef<((i: number, rate: number, onEvent: (e: DrillPlayEvent) => void) => boolean) | null>(null);
-  const endDrillPlay = useCallback((e: "done" | "stopped") => {
-    const d = drillPlayRef.current;
-    drillPlayRef.current = null;
-    d?.onEvent(e);
-  }, []);
   const dictKey = podcast ? "dictHideMedia" : "dictHideVideo";
   const mediaHidden = dictation ? settings[dictKey] : settings.hideMedia;
   const starredOnly = starFilter && loggedIn && !dictation; // Chính tả luôn theo lượt (lần lượt cả bài), không lọc câu ⭐
@@ -421,15 +409,6 @@ export default function ShadowPlayer({
   // Chính tả: mọi câu chép được (cả câu đã chép ở lượt trước — bấm vào để nghe lại / luyện nói), bỏ câu chỉ có ký hiệu
   const dictAll = useMemo(() => texts.flatMap((t, i) => (hasWords(t) ? [i] : [])), [texts]);
   const queue = starredOnly ? starredIdx : dictation ? dictAll : null; // null = mọi câu
-  const starredSet = useMemo(() => new Set(starredIdx), [starredIdx]);
-  // Bài dài chia đoạn ~10 câu: xong mỗi đoạn thì mời luyện nói các câu khó của đoạn đó
-  const sections = useMemo(() => dictSections(dictAll), [dictAll]);
-  const sectionNo = Math.max(0, sections.findIndex((s) => s.includes(idx)));
-  const section = sections[sectionNo] ?? [];
-  const sectionDone = section.length > 0 && section.every((k) => dictDone[k]);
-  const hard = useMemo(() => hardSentences(dictDone), [dictDone]);
-  // Đã bắt đầu chép → Shadowing tránh các câu chưa chép (bước 1 hiện nguyên câu = lộ đáp án)
-  const untyped = useMemo(() => (doneCount ? new Set(dictAll.filter((k) => !dictDone[k])) : undefined), [doneCount, dictAll, dictDone]);
   const inQueue = useMemo(() => queue && new Set(queue), [queue]);
   const nextIdx = queue ? queue.find((i) => i > idx) : idx < segments.length - 1 ? idx + 1 : undefined;
   const prevIdx = queue ? queue.findLast((i) => i < idx) : idx > 0 ? idx - 1 : undefined;
@@ -437,9 +416,9 @@ export default function ShadowPlayer({
   // Ref luôn giữ giá trị mới nhất để dùng trong interval/timer
   // Chính tả: chỉ câu đã chép xong mới ghi âm (luyện nói) được
   const speakable = !dictation || !!dictDone[idx];
-  const live = useRef({ settings, stored, segments, idx, recorder, nextIdx, prevIdx, picked, dictation, drill, speakable });
+  const live = useRef({ settings, stored, segments, idx, recorder, nextIdx, prevIdx, picked, dictation, speakable });
   useEffect(() => {
-    live.current = { settings, stored, segments, idx, recorder, nextIdx, prevIdx, picked, dictation, drill, speakable };
+    live.current = { settings, stored, segments, idx, recorder, nextIdx, prevIdx, picked, dictation, speakable };
     draftsRef.current = dictDrafts;
     peekRef.current = peek;
   });
@@ -536,43 +515,7 @@ export default function ShadowPlayer({
     seekTargetRef.current = null;
     playingRef.current = false;
     setPlaying(false);
-    drillQueueRef.current = null;
-    endDrillPlay("stopped");
-  }, [endDrillPlay]);
-
-  /** Phát 1 câu cho ShadowDrill: như playSegment nhưng không đổi câu đang học / không tính là đã nghe. false = không phát được */
-  const playDrill = useCallback(
-    (i: number, rate: number, onEvent: (e: DrillPlayEvent) => void): boolean => {
-      const h = handleRef.current;
-      const { segments } = live.current;
-      const s = segments[i];
-      if (!s) return false;
-      if (!h) {
-        drillQueueRef.current = () => void (playDrillRef.current?.(i, rate, onEvent) || onEvent("stopped"));
-        return true;
-      }
-      live.current.recorder.stopPlay();
-      if (!guestOpen(`${videoId}:${i}`)) {
-        pause();
-        return false;
-      }
-      const from = playFrom(segments, i);
-      drillPlayRef.current = { rate, from, since: Date.now(), moved: false, warned: false, onEvent };
-      h.setRate(rate);
-      h.seek(from);
-      armAtRef.current = { start: from, since: Date.now() };
-      seekTargetRef.current = null;
-      stopAtRef.current = s.end;
-      playingRef.current = true;
-      setPlaying(true);
-      h.play();
-      return true;
-    },
-    [guestOpen, pause, videoId],
-  );
-  useEffect(() => {
-    playDrillRef.current = playDrill;
-  }, [playDrill]);
+  }, []);
 
   /** Tua đoạn audio của câu hiện tại tiến / lùi `delta` giây (kẹp trong [s.start, s.end]) */
   const seekBy = useCallback(
@@ -649,33 +592,23 @@ export default function ShadowPlayer({
       if (!h) return;
       const t = h.getTime();
       const { settings, segments, idx } = live.current;
-      const d = drillPlayRef.current;
-      if (d && !d.moved) {
-        if (!armAtRef.current && t > d.from + 0.1) d.moved = true;
-        else if (!d.warned && Date.now() - d.since > 4000) {
-          d.warned = true;
-          d.onEvent("blocked"); // quảng cáo / trình duyệt chặn tự phát — bấm ▶ trên video vẫn chạy tiếp lượt này
-        }
-      }
       const arm = armAtRef.current;
       if (arm) {
         // Chưa thấy thời gian về đầu câu → chưa tin getTime (quá 3 giây thì thôi chờ)
         if (t >= arm.start - 0.5 && (stopAtRef.current === null || t < stopAtRef.current - 0.03)) armAtRef.current = null;
-        // Lượt của ShadowDrill thì chờ tới khi chạy thật — không tính một lần phát im lặng (quảng cáo, mạng chậm) là đã nghe
-        else if (!d && Date.now() - arm.since > 3000) armAtRef.current = null;
+        else if (Date.now() - arm.since > 3000) armAtRef.current = null;
         else return;
       }
       if (stopAtRef.current !== null) {
         // Kiểm tra 40 ms/lần → trung bình trễ nửa nhịp: dừng sớm nửa nhịp (theo tốc độ phát) để khỏi lấn sang câu sau
-        if (t >= stopAtRef.current - 0.03 - 0.02 * (d?.rate ?? settings.rate)) {
+        if (t >= stopAtRef.current - 0.03 - 0.02 * settings.rate) {
           h.pause();
           stopAtRef.current = null;
           playingRef.current = false;
           setPlaying(false);
-          if (d) endDrillPlay("done");
-          else onSegmentEnd();
+          onSegmentEnd();
         }
-      } else if (settings.mode === "free" && !live.current.drill) {
+      } else if (settings.mode === "free") {
         let i = segments.findIndex((s, k) => t >= s.start && t < (segments[k + 1]?.start ?? Infinity));
         if (i === -1) i = 0;
         if (i !== idx) {
@@ -691,13 +624,16 @@ export default function ShadowPlayer({
       }
     }, 40);
     return () => clearInterval(timer);
-  }, [onSegmentEnd, endDrillPlay, markSeen, guestOpen, videoId]);
+  }, [onSegmentEnd, markSeen, guestOpen, videoId]);
 
-  /** Dịch các câu chưa có bản dịch / chưa đang dịch; server có kho bản dịch dùng chung */
-  const translateTexts = useCallback(
-    async (texts: string[]) => {
-      const list = texts.filter((t) => !(t in tr) && !trPending.current.has(t));
-      if (!list.length) return;
+  /** Dịch câu i và ~20 câu kế tiếp (chỉ những câu chưa có / chưa đang dịch); server có kho bản dịch dùng chung */
+  const translateFrom = useCallback(
+    async (i: number) => {
+      const missing = (n: number) =>
+        segments.slice(i, i + n).map((s) => s.text).filter((t) => !(t in tr) && !trPending.current.has(t));
+      // Còn đủ bản dịch cho 5 câu tới → chưa gọi; gọi thì lấy cả lô (không gọi 1 câu mỗi lần sang câu mới)
+      if (!missing(6).length) return;
+      const list = missing(20);
       list.forEach((t) => trPending.current.add(t));
       try {
         const data = await clientApi<{ translations: string[] }>("/translate", { method: "POST", body: { sentences: list } });
@@ -709,20 +645,12 @@ export default function ShadowPlayer({
         list.forEach((t) => trPending.current.delete(t));
       }
     },
-    [tr],
-  );
-  /** Dịch câu i và ~20 câu kế tiếp */
-  const translateFrom = useCallback(
-    async (i: number) => {
-      const near = (n: number) => segments.slice(i, i + n).map((s) => s.text);
-      // Còn đủ bản dịch cho 5 câu tới → chưa gọi; gọi thì lấy cả lô (không gọi 1 câu mỗi lần sang câu mới)
-      if (near(6).some((t) => !(t in tr) && !trPending.current.has(t))) await translateTexts(near(20));
-    },
-    [segments, tr, translateTexts],
+    [segments, tr],
   );
 
   // Bật bản dịch → dịch trước các câu sắp học
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- gọi API; setState chỉ chạy sau khi có kết quả
     if (settings.showTranslation) void translateFrom(idx);
   }, [settings.showTranslation, idx, translateFrom]);
 
@@ -775,7 +703,7 @@ export default function ShadowPlayer({
   const toggleHideText = useCallback(() => {
     update({ hideText: !live.current.settings.hideText });
     setRevealed(new Set());
-  }, [update, setRevealed]);
+  }, [update]);
 
   // Phím tắt (tắt khi đang mở bảng tra từ)
   useEffect(() => {
@@ -785,7 +713,7 @@ export default function ShadowPlayer({
       // Space / Enter trên nút đang được focus → để nút tự xử lý (không phát video thay vì bấm nút)
       if (e.code === "Space" && (e.target as HTMLElement).closest("button, a, [role=button]")) return;
       const { idx, recorder, nextIdx, prevIdx, picked } = live.current;
-      if (picked || live.current.drill) return; // ShadowDrill có phím tắt riêng
+      if (picked) return;
       const dictating = live.current.dictation; // chính tả: ↑ ↓ đổi câu, ← → tua ±1 giây
       if (e.code === "Space") {
         e.preventDefault();
@@ -825,9 +753,6 @@ export default function ShadowPlayer({
 
   const onReady = useCallback((h: PlayerHandle) => {
     handleRef.current = h;
-    const queued = drillQueueRef.current;
-    drillQueueRef.current = null;
-    queued?.();
   }, []);
 
   /** Đồng bộ khi người học bấm phát/dừng trực tiếp trên khung YouTube (hoặc video chạy tới hết) */
@@ -840,8 +765,7 @@ export default function ShadowPlayer({
         seekTargetRef.current = null;
         playingRef.current = false;
         setPlaying(false);
-        if (drillPlayRef.current) endDrillPlay("done");
-        else if (hadStop) onSegmentEnd();
+        if (hadStop) onSegmentEnd();
         return;
       }
       if (state === "paused") {
@@ -855,15 +779,14 @@ export default function ShadowPlayer({
         stopAtRef.current = null;
         playingRef.current = false;
         setPlaying(false);
-        endDrillPlay("stopped");
         return;
       }
       if (playingRef.current) return;
       const h = handleRef.current;
       const { segments, settings, idx, recorder } = live.current;
       if (!h || !segments.length) return;
-      // Luyện 5 câu: video chỉ chạy theo từng bước, không phát tự do
-      if (live.current.drill) return h.pause();
+      // Vừa bấm phát đã bấm ghi âm: YouTube tải xong mới chạy → dừng lại, không để tiếng video lẫn vào bản ghi / nhảy câu
+      if (recorder.opening || recorder.recordingKey !== null) return h.pause();
       recorder.stopPlay();
       const t = h.getTime();
       // Xem câu từ kết quả tra từ mà bấm thẳng nút ▶ của YouTube: video còn ở 0:00 → phát đúng câu đang xem
@@ -887,7 +810,7 @@ export default function ShadowPlayer({
       playingRef.current = true;
       setPlaying(true);
     },
-    [guestOpen, markSeen, onSegmentEnd, endDrillPlay, playSegment, videoId],
+    [guestOpen, markSeen, onSegmentEnd, playSegment, videoId],
   );
 
   const current = segments[idx];
@@ -1013,8 +936,6 @@ export default function ShadowPlayer({
     setDictPick(round);
     return round;
   };
-  /** Câu chưa chép kế tiếp sau đoạn đang học (hết phía sau thì quay lại câu đã bỏ qua) */
-  const nextSectionIdx = dictAll.find((k) => k > (section.at(-1) ?? -1) && !dictDone[k]) ?? dictAll.find((k) => !dictDone[k]);
   /** Thôi xem câu → vào học bài (Chính tả nếu bài có): về câu đang dở */
   const leavePeek = () => {
     setPeek(false);
@@ -1070,15 +991,13 @@ export default function ShadowPlayer({
         if (!p) return;
         const done = Object.fromEntries(Object.entries(p.dictDone).filter(([k]) => Number(k) < segments.length));
         const said = p.spoken ? p.spoken.filter((k) => k < segments.length) : null;
-        const saidSet = said && new Set(said);
-        const complete = saidSet ? Object.fromEntries(Object.entries(done).filter(([k]) => saidSet.has(Number(k)))) : done;
         const dict = allowDictation;
         // Lượt chính tả đã lưu (chưa có mà đang ở Chính tả → chọn lượt mới)
         const pick = (p.dictPick ?? []).filter((k) => k < segments.length && hasWords(texts[k]));
         // Lượt cũ (5–10 câu ngẫu nhiên) → nối thêm mọi câu chưa chép để làm lần lượt tới cuối bài
-        const round = pick.length || dict ? [...new Set([...pick, ...pickDictation(texts, complete)])].sort((a, b) => a - b) : pick;
+        const round = pick.length || dict ? [...new Set([...pick, ...pickDictation(texts, done)])].sort((a, b) => a - b) : pick;
         let i = Math.min(p.idx, segments.length - 1);
-        if (dict && round.length && !round.includes(i)) i = round.find((k) => !complete[k]) ?? round[0];
+        if (dict && round.length && !round.includes(i)) i = round.find((k) => !done[k]) ?? round[0];
         resumeIdx.current = i;
         if (!peekRef.current) setIdx(i);
         setDictPick(round);
@@ -1357,17 +1276,11 @@ export default function ShadowPlayer({
     if (dictation) resumeIdx.current = idx;
     if (v === "dict") setIdx(resumeIdx.current);
     setStoredView(v === defaultView ? null : { lessonId, day: todayKey(), view: v });
-    setDrillScope(null);
   };
-  /** Chép xong đoạn (scope) / cả bài (null) → luyện nói, ưu tiên các câu khó */
-  const drillAfterDictation = (scope: { name: string; ids: number[] } | null) => {
-    switchView("drill");
-    setDrillScope(scope);
-  };
-  /** Luyện nói xong → chép tiếp câu chưa chép, không quay về câu vừa làm */
-  const backToDictation = () => {
-    if (nextSectionIdx !== undefined && dictDone[resumeIdx.current]) resumeIdx.current = nextSectionIdx;
-    switchView("dict");
+  /** Chép xong cả bài → nói theo từ câu đầu */
+  const shadowFromStart = () => {
+    switchView("shadow");
+    select(0);
   };
 
   const restartProgress = () => {
@@ -1418,14 +1331,11 @@ export default function ShadowPlayer({
       <p className={`${cls} ${tr[text] ? "text-muted" : "text-red-400"}`}>{trText(text)}</p>
     );
 
-  // Xong 1 đoạn / cả bài → điểm + mời luyện nói các câu khó
+  // Chép xong cả bài → điểm + mời sang Shadowing
   const left = dictTotal - doneCount;
   const allTyped = dictTotal > 0 && left <= 0;
-  const cardIds = allTyped ? dictAll : section;
-  const cardScore = cardIds.reduce((a, k) => ({ c: a.c + (dictDone[k]?.correct ?? 0), n: a.n + (dictDone[k]?.total ?? 0) }), { c: 0, n: 0 });
-  const cardPoints = cardIds.reduce((p, k) => p + (earned[k] ?? 0), 0);
-  const cardHard = cardIds.filter((k) => hard.includes(k)).length;
-  const sectionName = `đoạn ${sectionNo + 1}`;
+  const cardScore = dictAll.reduce((a, k) => ({ c: a.c + (dictDone[k]?.correct ?? 0), n: a.n + (dictDone[k]?.total ?? 0) }), { c: 0, n: 0 });
+  const cardPoints = dictAll.reduce((p, k) => p + (earned[k] ?? 0), 0);
 
   const starButton = (text: string, size = "size-5") => {
     const on = stars.has(text.toLowerCase());
@@ -1497,7 +1407,13 @@ export default function ShadowPlayer({
     pause();
     recorder.play(i);
   };
-  const recordLabel = isRecording ? "Dừng ghi" : hasRec ? "Ghi lại" : "Ghi âm";
+  const recordLabel = recorder.opening ? "Đang mở micro…" : isRecording ? "Dừng ghi" : hasRec ? "Ghi lại" : "Ghi âm";
+  /** Shadowing: kết quả chấm câu i (khách: ghi âm xong thì mời đăng nhập để được chấm) */
+  const speakResult = (i: number) => {
+    const check = speakChecks[i];
+    if (check) return <SpeakResult check={check} target={segments[i].text} />;
+    return !loggedIn && recorder.recordings[i] ? <p className="text-sm text-muted">Đăng nhập để máy chấm câu bạn nói. Giờ bạn nghe lại bản ghi rồi tự so sánh nhé.</p> : null;
+  };
   const step = dictation ? "dict" : isRecording ? "speak" : playing ? "listen" : recorder.recordings[idx] ? "compare" : seen.has(idx) ? "speak" : "listen";
   // Mỗi bước chỉ 1 nút tô màu: nghe → "Phát" xanh · nói → "Ghi âm" hồng · so sánh → "Câu tiếp theo" xanh
   const recordVariant = isRecording ? "recording" : hasRec ? undefined : step === "speak" ? "record" : "soft";
@@ -1580,7 +1496,7 @@ export default function ShadowPlayer({
         </h1>
         {/* Tập trung + Chính tả: ẩn bằng CSS chứ không gỡ — đồng hồ vẫn phải tiếp tục tính giờ học */}
         <div className={focus && dictation ? "hidden" : "contents"}>
-          <StudyTimer source={syncProgress ? sourceUrl : null} busy={playing || isRecording || drillBusy} />
+          <StudyTimer source={syncProgress ? sourceUrl : null} busy={playing || isRecording} />
           {level && <LevelBadge level={level} />}
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -1620,10 +1536,9 @@ export default function ShadowPlayer({
         )}
       </div>
 
-      {!peek && (
+      {!peek && allowDictation && (
         <div className={typing || (focus && dictation) ? "hidden" : "flex flex-wrap items-center gap-2"}>
-          {allowDictation && <Segmented small options={PRACTICES} value={dictation ? "dict" : "shadow"} onChange={(v) => switchView(v === "dict" ? "dict" : dictation ? "drill" : view)} label="Cách học" />}
-          {!dictation && <Segmented small options={SHADOW_VIEWS} value={drill ? "drill" : "free"} onChange={switchView} label="Kiểu Shadowing" />}
+          <Segmented small options={PRACTICES} value={view} onChange={switchView} label="Cách học" />
         </div>
       )}
 
@@ -1638,7 +1553,7 @@ export default function ShadowPlayer({
       )}
       <GuestWall area="shadow" quota={quota} backHref={backHref} onBack={quota.dismiss} />
 
-      <div className={`grid grid-cols-1 gap-4 lg:grid-cols-2 ${(focus && dictation) || drill ? "" : "xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,0.9fr)]"}`}>
+      <div className={`grid grid-cols-1 gap-4 lg:grid-cols-2 ${focus && dictation ? "" : "xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,0.9fr)]"}`}>
         {/* Cột 1: video + điều khiển */}
         {/* Điện thoại: bỏ khung (contents) để video dính trên cùng suốt khi cuộn xuống câu / transcript */}
         <div className="card flex flex-col gap-3 self-start max-md:contents sm:gap-4 xl:self-stretch">
@@ -1657,7 +1572,6 @@ export default function ShadowPlayer({
             <div role="group" aria-label="Tuỳ chọn video" className="tabs tabs-sm">
               <button
                 type="button"
-                hidden={drill}
                 className={`tab tabular-nums ${settings.rate !== 1 ? "tab-on" : ""}`}
                 title={`Tốc độ phát ${settings.rate}× — bấm để đổi (${RATES.map((r) => `${r}×`).join(" · ")})`}
                 aria-label={`Tốc độ phát ${settings.rate}×, bấm để đổi`}
@@ -1666,7 +1580,7 @@ export default function ShadowPlayer({
                 {settings.rate}×
               </button>
               {videoToggle(true)}
-              {!dictation && !drill && (
+              {!dictation && (
                 <button
                   type="button"
                   className={`tab ${settingsOpen ? "tab-on" : ""}`}
@@ -1702,12 +1616,7 @@ export default function ShadowPlayer({
             />
           ) : (
             /* Chính tả: tắt phụ đề YouTube (phụ đề = đáp án) */
-            <YouTubePlayer videoId={videoId} onReady={onReady} onStateChange={onPlayerState} captions={!dictation && !drill} />
-          )}
-          {drill && drillCover && !podcast && (
-            <p className="absolute inset-0 z-10 flex items-center justify-center gap-2 bg-card-2 text-center text-sm font-semibold text-muted">
-              <EyeOff className="size-5 shrink-0" aria-hidden /> Che hình để không lộ chữ
-            </p>
+            <YouTubePlayer videoId={videoId} onReady={onReady} onStateChange={onPlayerState} captions={!dictation} />
           )}
         </div>
         {mediaHidden && (
@@ -1717,7 +1626,7 @@ export default function ShadowPlayer({
         )}
         {/* Thanh điều khiển ngay dưới video: phát / nghe lại (Shadowing thêm ⚙ cho tốc độ, lặp, nghỉ…) */}
         {/* Chính tả trên điện thoại cảm ứng: ô chép đã có "Nghe lại" ngay dưới → bỏ hàng này cho ô gõ lên cao */}
-        <div className={drill ? "hidden" : `flex gap-2 sm:gap-3 ${dictation ? "max-md:pointer-coarse:hidden" : ""}`}>
+        <div className={`flex gap-2 sm:gap-3 ${dictation ? "max-md:pointer-coarse:hidden" : ""}`}>
           {/* Điện thoại (Shadowing): nút phát nằm ở thanh dưới đáy */}
           <Button size="lg" variant={playVariant} className={`flex-1 ${dictation ? "" : "max-md:hidden"}`} title="Phát / dừng (Space)" onClick={togglePlay}>
             {playing ? <Pause className="size-5" /> : <Play className="size-5" />} {playing ? "Dừng" : "Phát"}
@@ -1754,7 +1663,7 @@ export default function ShadowPlayer({
           )}
         </div>
 
-        {!dictation && !drill && panel === "settings" && (
+        {!dictation && panel === "settings" && (
           <div className="surface rise-in grid grid-cols-1 gap-3 text-sm min-[400px]:grid-cols-2 sm:p-4">
             <p className="label text-muted min-[400px]:col-span-2">Cài đặt luyện nói</p>
             {/* Điện thoại: các nút bật/tắt của đầu màn chuyển vào đây */}
@@ -1815,9 +1724,9 @@ export default function ShadowPlayer({
 
       {/* Cột 2: luyện tập câu hiện tại */}
       {/* Điện thoại (Shadowing): bỏ khung, ẩn header + câu hiện tại — câu đang học hiện ngay trong transcript (dạng thẻ) */}
-      <div className={`card flex flex-col gap-3 self-start max-sm:p-3 sm:gap-4 xl:self-stretch ${dictation || drill ? "" : "max-md:contents"}`}>
+      <div className={`card flex flex-col gap-3 self-start max-sm:p-3 sm:gap-4 xl:self-stretch ${dictation ? "" : "max-md:contents"}`}>
         {/* Header cột: trái = câu đang học (‹ Câu x/y ›), phải = mức chính tả / công tắc Shadow + đánh dấu câu */}
-        <div className={drill ? "hidden" : `pane-head ${dictation ? "max-sm:gap-x-1.5" : "max-md:hidden"}`}>
+        <div className={`pane-head ${dictation ? "max-sm:gap-x-1.5" : "max-md:hidden"}`}>
           {(dictation && current && dictTotal > 0) || (!dictation && current) ? (
             <div className="flex min-w-0 items-center gap-0.5">
               <IconButton className={dictation ? "max-sm:size-7" : "max-md:hidden"} title="Câu trước (↑)" aria-label="Câu trước" onClick={prev} disabled={prevIdx === undefined}>
@@ -1853,7 +1762,7 @@ export default function ShadowPlayer({
           </div>
         )}
 
-        {resumed !== null && !side && !drill && (
+        {resumed !== null && !side && (
           <div className="alert alert-ok items-center py-1.5 pr-1.5">
             <span className="flex-1">
               Tiếp tục từ câu {resumed + 1}/{segments.length}
@@ -1876,7 +1785,7 @@ export default function ShadowPlayer({
                   <div className="progress-bar h-full" style={{ width: `${progress}%` }} />
                 </div>
                 <span className="shrink-0 font-semibold text-foreground tabular-nums">
-                  {sections.length > 1 && `${section.filter((k) => dictDone[k]).length}/${section.length} câu ${sectionName} · `}Cả bài {progress}%
+                  Cả bài {progress}%
                 </span>
               </div>
             </div>
@@ -1921,71 +1830,33 @@ export default function ShadowPlayer({
           </>
         )}
 
-        {dictation && ready && (allTyped || sectionDone) && (
+        {dictation && ready && allTyped && (
           <div className="rise-in flex flex-col gap-2.5 rounded-[var(--radius-lg)] border border-[color-mix(in_srgb,var(--ok)_35%,transparent)] bg-ok-soft p-4">
             <p className="flex items-start gap-2 font-display text-lg leading-snug font-bold text-ok-text">
               <CircleCheck className="mt-0.5 size-5 shrink-0" />
-              {allTyped ? `Đã chép xong cả bài (${dictTotal} câu)` : `Xong ${sectionName}/${sections.length}`} — đúng {cardScore.n ? Math.round((cardScore.c / cardScore.n) * 100) : 100}% số từ
+              Đã chép xong cả bài ({dictTotal} câu) — đúng {cardScore.n ? Math.round((cardScore.c / cardScore.n) * 100) : 100}% số từ
             </p>
             {cardPoints > 0 && (
               <p className="badge badge-gem gap-2 self-start py-1 pr-3 pl-1.5 text-sm">
                 <ExpIcon className="size-5" /> +{cardPoints} Exp
               </p>
             )}
-            <p className="text-sm text-muted">
-              {cardHard ? `Có ${cardHard} câu bạn phải xem từ. Luyện nói các câu đó cho quen tai, quen miệng nhé.` : "Bạn tự chép được hết. Giờ luyện nói vài câu cho quen miệng nhé."}
-              {!allTyped && ` Cả bài: đã chép ${doneCount}/${dictTotal} câu.`}
-            </p>
+            <p className="text-sm text-muted">Giờ nghe lại từng câu và nói theo cho quen miệng nhé.</p>
             <div className="grid gap-2 sm:grid-cols-2">
-              <Button variant="primary" size="lg" className={allTyped ? "sm:col-span-2" : ""} onClick={() => drillAfterDictation(allTyped ? null : { name: sectionName, ids: section })}>
-                <Mic className="size-5 shrink-0" /> {cardHard ? "Luyện nói câu khó" : "Luyện nói"}
+              <Button variant="primary" size="lg" className="sm:col-span-2" onClick={shadowFromStart}>
+                <Mic className="size-5 shrink-0" /> Sang Shadowing
               </Button>
-              {allTyped ? (
-                <>
-                  <ButtonLink href={backHref} size="lg">
-                    Chọn bài khác <ChevronRight className="size-5" />
-                  </ButtonLink>
-                  <Button size="lg" onClick={restartProgress}>
-                    Chép lại từ đầu
-                  </Button>
-                </>
-              ) : (
-                <Button size="lg" onClick={() => nextSectionIdx !== undefined && go(nextSectionIdx)}>
-                  Chép đoạn tiếp <ChevronRight className="size-5" />
-                </Button>
-              )}
+              <ButtonLink href={backHref} size="lg">
+                Chọn bài khác <ChevronRight className="size-5" />
+              </ButtonLink>
+              <Button size="lg" onClick={restartProgress}>
+                Chép lại từ đầu
+              </Button>
             </div>
           </div>
         )}
 
-        {drill && (
-          <ShadowDrill
-            segments={segments}
-            loggedIn={loggedIn}
-            sourceUrl={sourceUrl}
-            ready={ready}
-            starred={starredSet}
-            hard={hard}
-            avoid={untyped}
-            scope={drillScope}
-            dictLabel={!doneCount ? "Chép chính tả bài này" : drillScope ? "Chép đoạn tiếp theo" : "Chép tiếp chính tả"}
-            lookupOpen={!!picked}
-            translations={tr}
-            translationError={trError}
-            requestTranslations={translateTexts}
-            renderText={(i) => <SentenceText text={segments[i].text} phrases={phr[segments[i].text] ?? []} saved={saved} onWord={(w) => pickWord(w, segments[i].text)} onPhrase={(p) => pickPhrase(p, segments[i].text)} />}
-            renderStar={loggedIn ? (i) => starButton(segments[i].text, "size-[18px]") : undefined}
-            play={playDrill}
-            pause={pause}
-            onBusy={setDrillBusy}
-            onCover={setDrillCover}
-            onSpoken={markSpoken}
-            onFree={() => switchView("free")}
-            onDictation={allowDictation && !allTyped ? backToDictation : undefined}
-          />
-        )}
-
-        {!dictation && !drill && (
+        {!dictation && (
           <>
             {/* Câu hiện tại: bấm vào từ để tra / lưu, bấm cụm từ (xanh) để xem cả cụm */}
             <div className="flex min-h-40 flex-col gap-3 max-md:hidden sm:min-h-48">
@@ -2055,6 +1926,9 @@ export default function ShadowPlayer({
                 <Volume2 className="size-5" /> Nghe bản ghi
               </Button>
             </div>
+            <div aria-live="polite" className="empty:hidden max-md:hidden">
+              {!isRecording && speakResult(idx)}
+            </div>
 
             {lessonDone ? (
               // Câu cuối đã nghe → khép vòng học: chép chính tả bài này / ôn từ đã lưu / chọn bài khác
@@ -2097,7 +1971,7 @@ export default function ShadowPlayer({
       </div>
 
         {/* Điện thoại: thanh điều khiển dưới đáy (thay thanh điều hướng) — ngón cái với tới, không phải cuộn tìm nút */}
-        {!dictation && !drill && (
+        {!dictation && (
           <div data-lesson-bar className="fixed inset-x-0 bottom-0 z-40 flex h-[calc(4rem+env(safe-area-inset-bottom))] items-center gap-1 border-t border-line bg-sidebar/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
             <IconButton className="shrink-0" aria-label="Câu trước" onClick={prev} disabled={prevIdx === undefined}>
               <ChevronLeft className="size-6" />
@@ -2126,13 +2000,13 @@ export default function ShadowPlayer({
         {/* Cột 3: transcript sạch, dính gọn dưới header sticky.
             Màn rộng: khung ngoài không góp chiều cao (contain: size) → cao bằng 2 cột kia (tối thiểu 30rem), danh sách cuộn bên trong,
             thay vì kéo dài theo số câu / chiều cao màn hình */}
-        <div className={(focus && dictation) || drill ? "hidden" : `min-w-0 lg:col-span-2 xl:col-span-1 xl:flex xl:min-h-[30rem] xl:flex-col xl:[contain:size] ${dictation ? "max-md:hidden" : ""}`}>
+        <div className={focus && dictation ? "hidden" : `min-w-0 lg:col-span-2 xl:col-span-1 xl:flex xl:min-h-[30rem] xl:flex-col xl:[contain:size] ${dictation ? "max-md:hidden" : ""}`}>
           <div className={`card flex max-h-[75dvh] min-h-0 min-w-0 flex-col gap-2.5 max-md:max-h-none max-sm:p-3 ${dictation ? "" : "max-md:border-0 max-md:bg-transparent max-md:p-0 max-md:shadow-none"} xl:sticky xl:top-20 xl:max-h-[calc(100vh-6.5rem)]`}>
           {/* Header cột: tên danh sách + số câu đã xong (Chính tả) / tuỳ chọn hiển thị (Bản dịch, Ẩn chữ, Câu đánh dấu) */}
           <div className="pane-head">
             <h2 className="label flex min-w-0 items-center gap-1.5 truncate text-foreground">
               <SoundMark className="text-base" />
-              {dictation ? (sections.length > 1 ? `Chính tả · ${sectionName}/${sections.length}` : "Chính tả") : starredOnly ? "Câu đã đánh dấu" : "Transcript"}
+              {dictation ? "Chính tả" : starredOnly ? "Câu đã đánh dấu" : "Transcript"}
             </h2>
             <div className="flex items-center gap-2">
               {/* Điện thoại (Shadowing): các nút này nằm trong ⚙ */}
@@ -2239,6 +2113,12 @@ export default function ShadowPlayer({
                           </div>
                         ) : null}
                       </div>
+                    )}
+                    {!dictation && !(isRecording && i === idx) && <div className="mt-2 empty:hidden md:hidden">{speakResult(i)}</div>}
+                    {!dictation && spoken?.includes(i) && (
+                      <span className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-ok-text">
+                        <Check className="size-3.5" /> Nói đạt
+                      </span>
                     )}
                     {dictation && dictDone[i] && (
                       <span className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-ok-text">

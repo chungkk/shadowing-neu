@@ -39,27 +39,6 @@ export function hasStartedDictation(doneCount: number, draftCount: number): bool
   return doneCount > 0 || draftCount > 0;
 }
 
-// ---- Đoạn: bài dài chia thành từng đoạn ngắn, xong mỗi đoạn thì luyện nói ----
-
-export const DICT_SECTION_SIZE = 10;
-
-/** Chia các câu chép được (`all`: số thứ tự) thành đoạn khoảng 10 câu; đoạn cuối quá ngắn (< 5 câu) thì gộp vào đoạn trước */
-export function dictSections(all: number[], size = DICT_SECTION_SIZE): number[][] {
-  const out: number[][] = [];
-  for (let k = 0; k < all.length; k += size) out.push(all.slice(k, k + size));
-  if (out.length > 1 && out.at(-1)!.length < size / 2) out.at(-2)!.push(...out.pop()!);
-  return out;
-}
-
-/** Các câu phải bấm xem từ, câu xem nhiều nhất trước (câu chép xong thì từ nào không tính đúng là từ đã xem) */
-export function hardSentences(done: Record<number, { correct: number; total: number }>): number[] {
-  const miss = (d: { correct: number; total: number }) => (d.total ? (d.total - d.correct) / d.total : 0);
-  return Object.entries(done)
-    .filter(([, d]) => miss(d) > 0)
-    .sort(([a, x], [b, y]) => miss(y) - miss(x) || Number(a) - Number(b))
-    .map(([k]) => Number(k));
-}
-
 // ---- Bộ lưu trữ localStorage (chỉ chạy trên trình duyệt, an toàn khi gọi từ client) ----
 
 const GUEST_DICT_KEY = "hallovn-guest-dict";
