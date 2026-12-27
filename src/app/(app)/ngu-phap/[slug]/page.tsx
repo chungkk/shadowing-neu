@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
+import BlogBacklinks from "@/components/blog/BlogBacklinks";
 import { ListSkeleton } from "@/components/Skeleton";
 import GrammarLessonView from "@/components/grammar/GrammarLessonView";
 import {
@@ -138,6 +139,10 @@ async function GrammarLessonContent({ params }: PageProps) {
           </ul>
         </section>
       )}
+
+      <Suspense fallback={null}>
+        <BlogBacklinks path={`/ngu-phap/${lesson.slug}`} />
+      </Suspense>
 
       {/* Liên kết nội bộ sang video luyện nghe & kho từ vựng cùng trình độ */}
       <p className="max-w-3xl text-sm leading-relaxed text-muted">

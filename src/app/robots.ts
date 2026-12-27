@@ -33,7 +33,7 @@ export default function robots(): MetadataRoute.Robots {
           "/leben-in-deutschland/cai-dat",
         ],
       },
-      { userAgent: AI_SEARCH_BOTS, allow: ["/cam-nang"], disallow: "/" },
+      { userAgent: AI_SEARCH_BOTS, allow: ["/cam-nang", "/blog"], disallow: "/" },
       { userAgent: AI_SCRAPER_BOTS, disallow: "/" },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,

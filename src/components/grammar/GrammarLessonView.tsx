@@ -4,8 +4,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Square, Volume2, X } from "lucide-react";
 import { CaseLegend, GrammarText } from "@/components/grammar/GrammarText";
-import { stripGrammarMarkup, type GrammarBlock, type GrammarLesson } from "@/lib/grammar";
-import type { GrammarExercise, GrammarMistake } from "@/content/grammar/types";
+import { stripGrammarMarkup } from "@/lib/grammar-markup";
+import type { GrammarBlock, GrammarExercise, GrammarLesson, GrammarMistake } from "@/content/grammar/types";
 import GrammarExercises from "@/components/grammar/GrammarExercises";
 import { useGrammarDone } from "@/lib/grammar-progress";
 import { speakGerman, stopSpeaking } from "@/lib/speak";
@@ -73,7 +73,8 @@ function Spoken({ id, de, children, playingKey, onSpeak }: Speech & { id: string
   );
 }
 
-function GrammarBlockRenderer({ block, blockKey, ...speech }: Speech & { block: GrammarBlock; blockKey: string }) {
+/** Một khối nội dung (đoạn chữ, bảng, ví dụ có nút nghe…) — bài Ngữ pháp và bài Góc tiếng Đức dùng chung */
+export function GrammarBlockRenderer({ block, blockKey, ...speech }: Speech & { block: GrammarBlock; blockKey: string }) {
   switch (block.type) {
     case "text":
       return (
@@ -106,7 +107,7 @@ function GrammarBlockRenderer({ block, blockKey, ...speech }: Speech & { block: 
             </figcaption>
           )}
           <div className="overflow-x-auto rounded-2xl border border-line bg-card" tabIndex={0} role="group" aria-label={block.caption ? stripGrammarMarkup(block.caption) : "Bảng ngữ pháp"}>
-            <table className="w-full min-w-[440px] border-collapse text-left text-[0.9375rem]">
+            <table className={`w-full border-collapse text-left text-[0.9375rem] ${block.headers.length > 2 && block.rows.some((r) => r.some((c) => c.length > 24)) ? "min-w-[440px]" : ""}`}>
               <thead>
                 <tr>
                   {block.headers.map((header, i) => (

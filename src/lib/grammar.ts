@@ -106,21 +106,4 @@ export function getRelatedLessons(slug: string, max = 4): GrammarLesson[] {
     .sort((a, b) => a.order - b.order);
 }
 
-/**
- * Loại bỏ các thẻ đánh dấu cách {nom:...}, {akk:...}, {dat:...}, {gen:...}
- * và markdown in đậm/nghiêng để phát âm TTS hoặc tạo đoạn mô tả thuần.
- */
-export function stripGrammarMarkup(text: string): string {
-  let out = text;
-  // Lặp để bóc lồng nhau nếu có (vd: **{dat:...}**)
-  let prev = "";
-  while (out !== prev) {
-    prev = out;
-    out = out.replace(/\{(?:nom|akk|dat|gen):([^{}]*)\}/g, "$1");
-  }
-  return out
-    .replace(/\*\*(.+?)\*\*/g, "$1")
-    .replace(/\*(.+?)\*/g, "$1")
-    .replace(/\s+/g, " ")
-    .trim();
-}
+export { stripGrammarMarkup } from "@/lib/grammar-markup";

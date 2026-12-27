@@ -10,8 +10,8 @@ import {
   FileText,
   HelpCircle,
   ListChecks,
+  MessageCircle,
   LogOut,
-  Megaphone,
   TextSearch,
 } from "lucide-react";
 import {
@@ -72,6 +72,7 @@ const DEUTSCH_SUBMENU_GROUPS: SubmenuGroup[] = [
       { href: "/ngu-phap", label: "Ngữ pháp A1–B2", desc: "58 bài giải thích tiếng Việt", icon: GraduationCap },
       { href: "/vocab", label: "Kho từ vựng", desc: "Bộ từ Goethe A1–C1 & chuyên đề", icon: BookMarked },
       { href: "/tra-cau", label: "Tra câu", desc: "Từ bạn tìm trong câu thật, nghe ngay", icon: TextSearch },
+      { href: "/blog", label: "Góc tiếng Đức", desc: "Cụm từ, câu nói & lỗi hay gặp", icon: MessageCircle },
     ],
   },
 ];
@@ -97,7 +98,6 @@ const GUIDE_SUBMENU_GROUPS: SubmenuGroup[] = [
       { href: "/cam-nang", label: "Hướng dẫn", desc: "Bài thủ tục tại Đức đối chiếu điều luật gốc", icon: BookOpen },
       { href: "/cam-nang/moi-den", label: "Mới sang Đức", desc: "Checklist 14 thủ tục theo thứ tự năm đầu", icon: ListChecks },
       { href: "/cam-nang/hoi-dap", label: "Hỏi đáp", desc: "Giải đáp tình huống cư trú, thuế & lao động", icon: HelpCircle },
-      { href: "/cam-nang/cap-nhat", label: "Cập nhật luật", desc: "Thay đổi quy định & mức mới 2025–2027", icon: Megaphone },
       { href: "/cam-nang/mau-thu", label: "Mẫu thư & tờ khai", desc: "Mẫu thư DIN 5008, CV & hướng dẫn điền đơn", icon: FileText },
     ],
   },
@@ -105,7 +105,6 @@ const GUIDE_SUBMENU_GROUPS: SubmenuGroup[] = [
 const GUIDE_SUB_ROUTES = [
   "/cam-nang/moi-den",
   "/cam-nang/hoi-dap",
-  "/cam-nang/cap-nhat",
   "/cam-nang/mau-thu",
 ] as const;
 const REVIEW: Item = { href: "/vocab/notebook", label: "Ôn tập", icon: Layers };
@@ -124,6 +123,7 @@ const LEARN_QUICK: Item[] = [
   { href: "/ngu-phap", label: "Ngữ pháp A1–B2", icon: GraduationCap },
   { href: "/vocab", label: "Kho từ vựng", icon: BookMarked },
   { href: "/tra-cau", label: "Tra câu", icon: TextSearch },
+  { href: "/blog", label: "Góc tiếng Đức", icon: MessageCircle },
 ];
 const GUIDE_QUICK: Item[] = [
   { href: "/cam-nang", label: "Cẩm nang tại Đức", icon: Compass },
@@ -202,6 +202,7 @@ function activeDeutschSub(pathname: string): string | undefined {
   if (pathname === "/vocab/notebook" || pathname.startsWith("/vocab/notebook/")) return "/vocab/notebook";
   if (pathname === "/vocab" || pathname.startsWith("/vocab/")) return "/vocab";
   if (pathname === "/tra-cau") return "/tra-cau";
+  if (pathname === "/blog" || pathname.startsWith("/blog/")) return "/blog";
   if (pathname === "/tieng-duc" || pathname.startsWith("/tieng-duc/")) return "/tieng-duc";
   return undefined;
 }

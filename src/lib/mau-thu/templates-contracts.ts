@@ -598,12 +598,11 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
       },
       {
         id: "reason",
-        label: "Lý do ngắn (không bắt buộc — có nút AI dịch sang tiếng Đức)",
+        label: "Lý do ngắn, viết tiếng Đức (không bắt buộc)",
         germanHint: "Kurze Begründung (optional)",
         placeholder: "Aufgrund meiner derzeitigen Ausbildungssituation kann ich den Betrag nicht in einer Summe begleichen.",
         type: "textarea",
         section: "details",
-        translateToGerman: true,
       },
     ],
     render: (v, todayDe) => {
@@ -727,13 +726,12 @@ export const CONTRACT_TEMPLATES: LetterTemplateDefinition[] = [
       },
       {
         id: "reason",
-        label: "Lý do phản đối (viết tiếng Đức hoặc tiếng Việt rồi bấm AI dịch)",
+        label: "Lý do phản đối (viết tiếng Đức)",
         germanHint: "Begründung des Widerspruchs auf Deutsch",
         placeholder: "Zwischen mir und dem angeblichen Auftraggeber besteht kein wirksamer Vertrag (bzw. die Hauptforderung wurde bereits am … vollständig beglichen).",
         type: "textarea",
         section: "details",
         required: true,
-        translateToGerman: true,
       },
     ],
     render: (v, todayDe) => {

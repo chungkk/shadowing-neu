@@ -20,7 +20,7 @@ export const DEFAULT_GROQ_WHISPER_MODELS = ["whisper-large-v3", "whisper-large-v
 export const DEFAULT_OPENAI_MODEL = "gpt-5.4-mini"; // gpt-5-mini đã bị OpenAI gỡ (404)
 // Gói miễn phí AI Studio: flash-lite tắt suy nghĩ trả lời ~1 s; gemini-3.5-flash hay quá tải (503) hoặc chậm 30 s+
 // Chỉ cho chữ của bài học (dịch phụ đề, dấu câu, thuyết minh; tra từ chỉ khi Groq cạn — flash-lite từng dịch sai chính tả)
-// — KHÔNG cho luyện câu / trợ lý / thư: dữ liệu người dùng, gói miễn phí Google có thể dùng để huấn luyện
+// — KHÔNG cho luyện câu: dữ liệu người dùng, gói miễn phí Google có thể dùng để huấn luyện
 export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 export type ProviderVendor = "groq" | "gemini" | "openai";
@@ -122,7 +122,7 @@ function openaiConfig(env: EnvLike): { url: string; keys: string[] } | null {
 
 /**
  * OpenAI cho việc chữ (dịch, thuyết minh, từ điển…) — trả phí nên mặc định TẮT (đã có Groq, Gemini);
- * OPENAI_API_KEY vẫn dùng cho giọng đọc (tts.ts) và đọc thư từ ảnh / PDF (openaiAttachmentProviders).
+ * OPENAI_API_KEY vẫn dùng cho giọng đọc (tts.ts).
  * Bật lại bằng OPENAI_TEXT_FALLBACK=1.
  */
 function openaiTextConfig(env: EnvLike): { url: string; keys: string[] } | null {
@@ -418,8 +418,8 @@ export function lessonBackgroundProviders(review = false, env: EnvLike = process
 }
 
 /**
- * Danh sách nhà cung cấp cho `chatJson` (từ điển, chi tiết từ, cụm từ, luyện câu, trợ lý) — KHÔNG dùng Gemini:
- * - prefer "groq":   chỉ Groq: 120b → 20b (tra từ, luyện câu, dịch đoạn ngắn trong mẫu thư)
+ * Danh sách nhà cung cấp cho `chatJson` (từ điển, chi tiết từ, cụm từ, luyện câu) — KHÔNG dùng Gemini:
+ * - prefer "groq":   chỉ Groq: 120b → 20b (tra từ, luyện câu)
  * - prefer "large":  Groq 120b → OpenAI (nếu bật) → Groq 20b
  * - mặc định:        Groq 20b → Groq 120b → OpenAI (nếu bật)
  */
@@ -476,12 +476,6 @@ export function nextDubProviders(env: EnvLike = process.env, now = Date.now()): 
  */
 export function geminiFallbackProviders(env: EnvLike = process.env): LlmProvider[] {
   return buildGeminiProviders(geminiConfig(env), env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL, "large", 0.2);
-}
-
-/** Chỉ OpenAI đọc được ảnh / PDF đính kèm (trợ lý đọc thư) — luôn bật khi có OPENAI_API_KEY, kể cả khi tắt OpenAI cho chữ. */
-export function openaiAttachmentProviders(env: EnvLike = process.env, now = Date.now()): LlmProvider[] {
-  const model = env.OPENAI_TRANSLATE_MODEL ?? DEFAULT_OPENAI_MODEL;
-  return demoteCoolingDown(buildOpenAIProviders(openaiConfig(env), model, openaiExtra(model)), now);
 }
 
 /** Mọi key + model đang cấu hình, để trang Sức khoẻ AI gọi thử từng cái (KHÔNG tăng bộ đếm round-robin của Groq / Whisper) */

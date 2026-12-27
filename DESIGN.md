@@ -35,7 +35,7 @@ Nền trang (`data-zone` trên `<html>`) và màu nhận diện (`data-sec` trê
 
 | Khu | Đường dẫn | Nền trang sáng / tối | Ô icon `--sec-tile` · nét `--on-sec-tile` (sáng) | Tiêu đề `--sec-ink` (sáng) |
 |---|---|---|---|---|
-| Tiếng Đức (`de`) | `/tieng-duc` `/vocab` `/ngu-phap` `/tra-cau` `/sprechen` | `#E5EDE2` / `#0B1610` | `#0F3F2A` · `#86EFAC` | `#0F3F2A` |
+| Tiếng Đức (`de`) | `/tieng-duc` `/vocab` `/ngu-phap` `/tra-cau` `/blog` `/sprechen` | `#E5EDE2` / `#0B1610` | `#0F3F2A` · `#86EFAC` | `#0F3F2A` |
 | Lái xe (`laixe`) | `/lai-xe` | `#E8E9E9` / `#101212` | `#23282A` · `#FCD34D` | `#23282A` |
 | Leben in DE (`lid`) | `/leben-in-deutschland` | `#F3E9DE` / `#160F0C` | `#5A2C19` · `#FDBA74` | `#5A2C19` |
 | Cẩm nang (`guide`) | `/cam-nang` | `#EEE8F0` / `#140F18` | `#46205A` · `#E2B8F5` | `#46205A` |

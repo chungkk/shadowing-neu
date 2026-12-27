@@ -8,6 +8,7 @@ import { lessonGridItems } from "@/lib/lesson-items";
 import { fillLessonChannels } from "@/lib/channels";
 import { JsonLd, breadcrumbLd, faqLd } from "@/lib/laixe/seo";
 import LessonGrid from "@/components/LessonGrid";
+import BlogTeaser from "@/components/blog/BlogTeaser";
 import ContinueLearning from "@/components/ContinueLearning";
 import InfoList from "@/components/InfoList";
 import PageHeader from "@/components/PageHeader";
@@ -133,6 +134,8 @@ export default function DeutschPage() {
       <Suspense fallback={<LessonGridSkeleton />}>
         <DeutschContent />
       </Suspense>
+
+      <BlogTeaser />
 
       <InfoList id="de-faq" items={[...METHOD, ...DEUTSCH_FAQ]} />
     </main>

@@ -256,13 +256,12 @@ export const AUTHORITY_TEMPLATES: LetterTemplateDefinition[] = [
       },
       {
         id: "reason",
-        label: "Lý do ngắn gọn (viết tiếng Đức hoặc tiếng Việt rồi bấm AI dịch)",
+        label: "Lý do ngắn gọn (viết tiếng Đức)",
         germanHint: "Kurze Begründung auf Deutsch",
         placeholder: "Die erforderliche Bescheinigung meines Arbeitgebers liegt mir trotz rechtzeitiger Anfrage noch nicht vor.",
         type: "textarea",
         section: "details",
         required: true,
-        translateToGerman: true,
       },
     ],
     render: (v, todayDe) => {
@@ -497,12 +496,11 @@ export const AUTHORITY_TEMPLATES: LetterTemplateDefinition[] = [
       },
       {
         id: "urgencyNote",
-        label: "Lý do cần biết tiến độ (tuỳ chọn — có nút AI dịch sang tiếng Đức)",
+        label: "Lý do cần biết tiến độ (tuỳ chọn, viết tiếng Đức)",
         germanHint: "Optionaler Hinweis auf Dringlichkeit",
         placeholder: "Mein Arbeitgeber benötigt eine Rückmeldung zur weiteren Beschäftigung ab dem 01.03.2027.",
         type: "textarea",
         section: "details",
-        translateToGerman: true,
       },
     ],
     render: (v, todayDe) => {
@@ -652,12 +650,11 @@ export const AUTHORITY_TEMPLATES: LetterTemplateDefinition[] = [
       },
       {
         id: "reason",
-        label: "Lý do ngắn (không bắt buộc — có thể gửi giải trình chi tiết sau; có nút AI dịch)",
+        label: "Lý do ngắn, viết tiếng Đức (không bắt buộc — có thể gửi giải trình chi tiết sau)",
         germanHint: "Kurze Begründung (optional)",
         placeholder: "Die vorgelegten Einkommensnachweise wurden bei der Berechnung nicht vollständig berücksichtigt.",
         type: "textarea",
         section: "details",
-        translateToGerman: true,
       },
     ],
     render: (v, todayDe) => {

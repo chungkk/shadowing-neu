@@ -62,7 +62,7 @@ export default function MauThuIndexPage() {
         <PageHeader
           sec="guide"
           title="Mẫu thư tiếng Đức & Hướng dẫn tờ khai"
-          sub="Điền bằng tiếng Việt, nhận thư tiếng Đức chuẩn DIN 5008 để in hoặc gửi email."
+          sub="Hướng dẫn bằng tiếng Việt, thư tiếng Đức chuẩn DIN 5008 để in hoặc gửi email. Phần lý do bạn tự viết bằng tiếng Đức."
         >
           <CamNangSubnav active="templates" />
         </PageHeader>

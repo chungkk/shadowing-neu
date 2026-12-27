@@ -145,6 +145,15 @@ const body: Record<Locale, LegalSection[]> = {
             ],
         },
         {
+            id: 'comments',
+            title: 'Kommentare in „Góc tiếng Đức“',
+            blocks: [
+                'Wenn Sie einen Beitrag unter [/blog](/blog) kommentieren, speichern wir Ihren Text, den Zeitpunkt und die Verbindung zu Ihrem Konto. Text, Datum und Ihr Kontoname sind für alle Besucher und für Suchmaschinen sichtbar; Ihre E-Mail-Adresse und Ihr Profilbild zeigen wir dort nicht. Über neue Kommentare werden wir per E-Mail benachrichtigt.',
+                'Kommentare mit Links prüfen wir vor der Veröffentlichung. Wir können Kommentare ausblenden oder löschen, zum Beispiel bei Spam oder Beleidigungen; jeder Besucher kann einen Kommentar melden.',
+                'Sie können eigene Kommentare jederzeit direkt am Kommentar löschen. Mit dem Konto werden auch Ihre Kommentare gelöscht; haben andere darauf geantwortet, bleibt nur ein leerer Platzhalter ohne Text und Namen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, für die Prüfung unser berechtigtes Interesse an einem sicheren Kommentarbereich (Art. 6 Abs. 1 lit. f DSGVO).',
+            ],
+        },
+        {
             id: 'ads',
             title: 'Werbung mit Google AdSense und Google AdMob',
             blocks: [
@@ -328,6 +337,15 @@ const body: Record<Locale, LegalSection[]> = {
             ],
         },
         {
+            id: 'comments',
+            title: 'Comments in “Góc tiếng Đức”',
+            blocks: [
+                'If you comment on a post under [/blog](/blog), we store your text, the time and the link to your account. The text, date and your account name are visible to all visitors and to search engines; we do not show your email address or profile picture there. We are notified of new comments by email.',
+                'We review comments containing links before they are published. We may hide or delete comments, for example spam or insults; any visitor can report a comment.',
+                'You can delete your own comments at any time, directly at the comment. Deleting your account also deletes your comments; if others have replied, only an empty placeholder without text or name remains. The legal basis is Art. 6(1)(b) GDPR and, for moderation, our legitimate interest in a safe comment section (Art. 6(1)(f) GDPR).',
+            ],
+        },
+        {
             id: 'ads',
             title: 'Advertising with Google AdSense and Google AdMob',
             blocks: [
@@ -508,6 +526,15 @@ const body: Record<Locale, LegalSection[]> = {
                 'Chúng tôi chỉ gửi email cần cho tài khoản hoặc do bạn yêu cầu: mã xác nhận, mã đặt lại mật khẩu, thông báo khi mật khẩu hoặc email thay đổi và, khi bạn yêu cầu, bản sao dữ liệu. Chúng tôi không gửi email quảng cáo hay bản tin. Email được gửi qua dịch vụ SMTP của Google (Gmail/Google Workspace).',
                 'Khi bạn viết cho chúng tôi qua biểu mẫu hỗ trợ trên trang web hoặc “Gửi góp ý” trong ứng dụng, chúng tôi lưu nội dung, loại yêu cầu, email của bạn (nếu bạn nhập, hoặc email tài khoản), tên nếu bạn ghi và thông tin kỹ thuật cơ bản (ví dụ hệ điều hành, đời máy, phiên bản ứng dụng). Chúng tôi cũng nhận thông báo qua email.',
                 'Cơ sở pháp lý là Điều 6 khoản 1 điểm b GDPR hoặc lợi ích hợp pháp của chúng tôi trong việc giải quyết yêu cầu (Điều 6 khoản 1 điểm f GDPR).',
+            ],
+        },
+        {
+            id: 'comments',
+            title: 'Bình luận ở Góc tiếng Đức',
+            blocks: [
+                'Khi bạn bình luận dưới một bài ở [/blog](/blog), chúng tôi lưu nội dung, thời điểm và liên kết với tài khoản của bạn. Nội dung, ngày và tên tài khoản hiện công khai với mọi người xem và công cụ tìm kiếm; email và ảnh đại diện của bạn không hiện ở đó. Chúng tôi nhận thông báo qua email khi có bình luận mới.',
+                'Bình luận có link được duyệt trước khi hiện. Chúng tôi có thể ẩn hoặc xoá bình luận, ví dụ khi là quảng cáo rác hoặc xúc phạm; ai cũng có thể báo cáo một bình luận.',
+                'Bạn xoá được bình luận của mình bất cứ lúc nào, ngay tại bình luận đó. Xoá tài khoản thì bình luận cũng bị xoá; nếu có người khác đã trả lời thì chỉ còn chỗ trống, không có nội dung và tên. Cơ sở pháp lý là Điều 6 khoản 1 điểm b GDPR; với việc kiểm duyệt là lợi ích hợp pháp của chúng tôi trong việc giữ khu bình luận an toàn (Điều 6 khoản 1 điểm f GDPR).',
             ],
         },
         {

@@ -192,7 +192,7 @@ async function MauThuDetailContent({ params }: PageProps) {
       {tpl.format === "form-guide" && tpl.formGuide ? (
         <FormGuideView guide={tpl.formGuide} />
       ) : tpl.format === "bewerbung" ? (
-        <CvBuilderWorkspace template={tpl} />
+        <CvBuilderWorkspace />
       ) : (
         <LetterWorkspace template={tpl} />
       )}

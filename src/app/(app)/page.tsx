@@ -12,6 +12,7 @@ import { APP_STORE_URL, CHROME_EXTENSION_URL, SHOW_CAM_NANG } from "@/lib/site";
 import { buttonVariants } from "@/components/ui/Button";
 import { getCurrentUser } from "@/lib/auth";
 import { teaserQuestions } from "@/lib/lid";
+import BlogTeaser from "@/components/blog/BlogTeaser";
 import TodayPanel from "@/components/home/TodayPanel";
 import TryQuestion from "@/components/home/TryQuestion";
 
@@ -218,6 +219,9 @@ function HomeRest({ showFaq }: { showFaq: boolean }) {
           ))}
         </ul>
       </section>
+
+      {/* ── 2b. Bài mới của Góc tiếng Đức ── */}
+      <BlogTeaser titleClass="home-title" />
 
       {/* ── 3. Công cụ: app iPhone + tiện ích thuyết minh YouTube ── */}
       <section aria-labelledby="sec-tools" className="flex flex-col gap-6">

@@ -1,14 +1,12 @@
 "use client";
 
 import { Fragment, useMemo, useState, useSyncExternalStore } from "react";
-import Link from "next/link";
-import { AlertTriangle, Check, Copy, Eye, Languages, Loader2, Mail, Printer, RotateCcw, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Check, Copy, Eye, Mail, Printer, RotateCcw, ShieldCheck } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/Button";
 import {
   buildDin5008PrintHtml,
   formatEmailBodyOnly,
   formatRenderedAsPlainText,
-  maskPiiForAi,
   renderLetterBySlug,
   todayGermanDate,
   type Din5008Document,
@@ -189,9 +187,6 @@ export default function LetterWorkspace({ template }: { template: LetterTemplate
   const fields = useMemo(() => template.fields ?? [], [template.fields]);
   const [overrides, setOverrides] = useState<Record<string, string>>({});
   const [copiedMode, setCopiedMode] = useState<"full" | "subject" | null>(null);
-  const [trBusy, setTrBusy] = useState<string | null>(null);
-  const [trMap, setTrMap] = useState<Record<string, { source: string; german: string }>>({});
-  const [trError, setTrError] = useState<{ fieldId: string; msg: string; login?: boolean } | null>(null);
 
   const todayDe = useSyncExternalStore(emptySubscribe, todayGermanDate, () => "04.12.2026");
   const savedRaw = useSyncExternalStore(subscribeSenderStorage, readSavedSenderRaw, () => null);
@@ -209,31 +204,6 @@ export default function LetterWorkspace({ template }: { template: LetterTemplate
 
   const fieldLabel = (f: TemplateField) =>
     lang === "en" ? (f.labelEn ?? f.label) : lang === "de" ? (f.labelDe ?? f.germanHint ?? f.label) : f.label;
-
-  async function translateField(field: TemplateField, rawText: string) {
-    const clean = rawText.trim();
-    if (!clean) return;
-    setTrBusy(field.id);
-    setTrError(null);
-    try {
-      const r = await fetch("/api/v1/tro-ly", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode: "to_de", text: maskPiiForAi(clean), context: "letter_field" }),
-      });
-      const data = (await r.json().catch(() => ({}))) as { result?: { german?: string }; error?: string };
-      if (r.status === 401) {
-        setTrError({ fieldId: field.id, msg: "Đăng nhập (miễn phí) để dùng AI dịch sang tiếng Đức.", login: true });
-        return;
-      }
-      if (!r.ok || !data.result?.german) throw new Error(data.error || "Không dịch được lúc này.");
-      setTrMap((prev) => ({ ...prev, [field.id]: { source: clean, german: data.result!.german! } }));
-    } catch (e) {
-      setTrError({ fieldId: field.id, msg: (e as Error).message });
-    } finally {
-      setTrBusy(null);
-    }
-  }
 
   const values = useMemo(() => {
     const merged: Record<string, string> = {};
@@ -405,8 +375,6 @@ export default function LetterWorkspace({ template }: { template: LetterTemplate
                   field.id === "oldAddress" ||
                   field.id === "recipientContact";
                 const curVal = values[field.id] ?? "";
-                const trimmedVal = curVal.trim();
-                const trHit = trMap[field.id]?.source === trimmedVal ? trMap[field.id].german : "";
                 return (
                   <div key={field.id} className={`flex flex-col gap-1.5 ${isWide ? "sm:col-span-2" : ""}`}>
                     <label className="field">
@@ -451,66 +419,6 @@ export default function LetterWorkspace({ template }: { template: LetterTemplate
                         />
                       )}
                     </label>
-
-                    {field.translateToGerman && trimmedVal && (
-                      <div className="flex flex-col gap-1.5">
-                        {trimmedVal.length > 600 ? (
-                          <span className="text-xs text-muted">{ui.translateTooLong}</span>
-                        ) : (
-                          <div>
-                            <Button
-                              type="button"
-                              variant="default"
-                              size="sm"
-                              disabled={trBusy !== null}
-                              onClick={() => translateField(field, trimmedVal)}
-                            >
-                              {trBusy === field.id ? (
-                                <Loader2 className="size-3.5 animate-spin" aria-hidden />
-                              ) : (
-                                <Languages className="size-3.5" aria-hidden />
-                              )}
-                              {trBusy === field.id ? ui.translatingBtn : ui.translateBtn}
-                            </Button>
-                          </div>
-                        )}
-                        {trError?.fieldId === field.id && (
-                          <p className="text-xs text-red-400">
-                            {trError.msg}{" "}
-                            {trError.login && (
-                              <Link href={`/login?next=/cam-nang/mau-thu/${template.id}`} className="font-bold underline">
-                                Đăng nhập
-                              </Link>
-                            )}
-                          </p>
-                        )}
-                        {trHit && (
-                          <div className="card flex flex-col gap-2 border-accent/30 bg-sidebar p-3 text-xs">
-                            <span className="font-semibold text-accent-text">{ui.translatedBadge}</span>
-                            <p lang="de" className="leading-relaxed whitespace-pre-wrap text-foreground">
-                              {trHit}
-                            </p>
-                            <div>
-                              <Button
-                                type="button"
-                                variant="primary"
-                                size="sm"
-                                onClick={() => {
-                                  updateField(field, trHit);
-                                  setTrMap((prev) => {
-                                    const copy = { ...prev };
-                                    delete copy[field.id];
-                                    return copy;
-                                  });
-                                }}
-                              >
-                                {ui.useTranslation}
-                              </Button>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
                   </div>
                 );
               })}

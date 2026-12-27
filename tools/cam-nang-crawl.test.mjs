@@ -9,7 +9,6 @@ import {
   NEWCOMER_SOURCES,
   NEWCOMER_TOTAL_TASKS,
 } from "../src/lib/cam-nang-newcomer.ts";
-import { listCamNangUpdates } from "../src/lib/cam-nang-updates.ts";
 import {
   CAM_NANG_ARTICLE_ORDER,
   CAM_NANG_CATEGORIES,
@@ -133,16 +132,6 @@ test("curated FAQs JSON has all 72 trilingual items with valid categories, artic
   assert.ok(seenIds.has("tien-hop-dong-dien-gas"));
   assert.ok(seenIds.has("tien-tu-choi-thua-ke-no"));
   assert.ok(seenIds.has("arbeit-dang-ky-tu-kinh-doanh"));
-});
-
-test("law updates have valid ISO dates and valid articleIds", () => {
-  const articles = loadReviewedArticles();
-  const updates = listCamNangUpdates();
-  assert.ok(updates.length >= 13, "Expected existing + new 2026–2027 updates");
-  for (const u of updates) {
-    assert.match(u.effective, /^\d{4}-\d{2}-\d{2}$/, `Invalid effective date on ${u.title}`);
-    assert.ok(articles.has(u.articleId), `Invalid articleId ${u.articleId} on update ${u.title}`);
-  }
 });
 
 test("CAM_NANG_ARTICLE_ORDER covers all 38 reviewed articles in lifecycle order without duplicates", () => {

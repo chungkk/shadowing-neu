@@ -1,0 +1,117 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { registerHooks } from "node:module";
+
+registerHooks({
+  resolve(spec, ctx, next) {
+    if (spec.startsWith("@/")) spec = new URL(`../src/${spec.slice(2)}`, import.meta.url).href;
+    if ((spec.startsWith(".") || spec.startsWith("file:")) && !/\.[a-z]+$/.test(spec)) {
+      const base = new URL(spec, ctx.parentURL);
+      const file = new URL(`${base.href}.ts`);
+      spec = fs.existsSync(file) ? file.href : `${base.href}/index.ts`;
+    }
+    return next(spec, ctx);
+  },
+});
+process.env.DATABASE_PATH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "hallovn-blog-test-")), "test.db");
+const { BLOG_POSTS } = await import("../src/content/blog/index.ts");
+const { ALL_GRAMMAR_LESSONS } = await import("../src/lib/grammar.ts");
+
+test("mỗi bài đủ phần, đúng độ dài SEO, không trùng địa chỉ và tiêu đề", () => {
+  assert.equal(new Set(BLOG_POSTS.map((p) => p.slug)).size, BLOG_POSTS.length);
+  assert.equal(new Set(BLOG_POSTS.map((p) => p.seoTitle)).size, BLOG_POSTS.length);
+  for (const p of BLOG_POSTS) {
+    assert.match(p.slug, /^[a-z0-9-]+$/);
+    assert.ok(p.seoTitle.length <= 58, `${p.slug}: tiêu đề ${p.seoTitle.length} ký tự`);
+    assert.ok(p.description.length >= 90 && p.description.length <= 160, `${p.slug}: mô tả ${p.description.length} ký tự`);
+    assert.match(p.published, /^\d{4}-\d{2}-\d{2}$/);
+    assert.ok(p.updated >= p.published, p.slug);
+    assert.ok(p.sections.length >= 3 && p.quiz.length >= 3 && p.links.length >= 1, p.slug);
+    assert.equal(new Set(p.sections.map((s) => s.id)).size, p.sections.length, p.slug);
+    for (const q of p.quiz) assert.ok(q.answer >= 0 && q.answer < q.options.length, `${p.slug}: ${q.question}`);
+  }
+});
+
+test("link nội bộ sang bài blog và ngữ pháp đều có thật", () => {
+  const known = new Set([...BLOG_POSTS.map((p) => `/blog/${p.slug}`), ...ALL_GRAMMAR_LESSONS.map((l) => `/ngu-phap/${l.slug}`)]);
+  for (const p of BLOG_POSTS)
+    for (const l of p.links) if (/^\/(blog|ngu-phap)\//.test(l.href)) assert.ok(known.has(l.href) && l.href !== `/blog/${p.slug}`, `${p.slug}: ${l.href}`);
+});
+
+const { parseBlogForm, toBlogForm } = await import("../src/lib/blog-form.ts");
+const { stripGrammarMarkup } = await import("../src/lib/grammar-markup.ts");
+const blog = await import("../src/lib/blog.ts");
+const { isBlogSlug } = await import("../src/lib/blog-routes.ts");
+const cm = await import("../src/lib/blog-comments.ts");
+const db = await import("../src/lib/db.ts");
+
+test("mở bài có sẵn trong trình soạn rồi lưu lại thì không mất gì", () => {
+  for (const p of BLOG_POSTS) {
+    const { post, errors } = parseBlogForm(toBlogForm(p, "Lisa"));
+    assert.deepEqual(errors, [], p.slug);
+    assert.deepEqual({ ...post, published: p.published, updated: p.updated }, { ...p, author: "Lisa" });
+  }
+});
+
+test("mọi loại khối đọc đúng, viết sai thì báo lỗi", () => {
+  const base = { ...toBlogForm(BLOG_POSTS[0], ""), mistakes: "", quiz: "", links: "" };
+  const body = "## Một\n\n### Các bước\n1. A | B | C.\n2. D | E\n\n!sosanh L | R\n- a | b\n- c |\n\n!congthuc T | F\n\n### Bảng\n| x | y |\n|---|---|\n| 1 | 2 |\n\n- p\n- q\n\n## Một\n\nchữ\nhai dòng";
+  const { post, errors } = parseBlogForm({ ...base, body });
+  assert.deepEqual(errors, []);
+  assert.deepEqual(post.sections.map((s) => s.id), ["mot", "mot-2"]);
+  assert.deepEqual(post.sections[0].blocks.map((b) => b.type), ["steps", "compare", "rule", "table", "list"]);
+  assert.deepEqual(post.sections[0].blocks[1].leftItems, ["a", "c"]);
+  assert.deepEqual(post.sections[0].blocks[3].rows, [["1", "2"]]);
+  for (const bad of ["không có mục", "## A", "## A\n\n> chỉ có câu Đức", "## A\n\n!la gì", "## A\n\n| a | b |\n| 1 |"]) assert.ok(parseBlogForm({ ...base, body: bad }).errors.length, bad);
+  assert.ok(parseBlogForm({ ...base, quiz: "Hỏi?\n- a\n- b\n= vì" }).errors.length);
+  assert.ok(parseBlogForm({ ...base, links: "https://evil.example | x" }).errors.length);
+  assert.ok(parseBlogForm({ ...base, links: "//evil.example | x" }).errors.length);
+});
+
+test("bỏ định dạng gồm cả link (để đọc thành tiếng)", () => {
+  assert.equal(stripGrammarMarkup("Xem **{dat:mir}** ở [bài *này*](/ngu-phap/x)."), "Xem mir ở bài này.");
+});
+
+test("bài trong DB thay bài trong mã nguồn; nháp và đã xoá thì không hiện", () => {
+  const p = BLOG_POSTS[0];
+  assert.equal(blog.listBlogSummaries().length, BLOG_POSTS.length);
+  blog.saveStoredPost({ ...p, title: "Tên mới" }, "published");
+  assert.equal(blog.getBlogPost(p.slug).title, "Tên mới");
+  blog.saveStoredPost({ ...p, slug: "bai-nhap", published: "", updated: "" }, "draft");
+  assert.equal(blog.getBlogPost("bai-nhap"), null);
+  assert.equal(blog.getStoredPost("bai-nhap").status, "draft");
+  blog.deleteStoredPost(BLOG_POSTS[1].slug);
+  assert.equal(blog.getStoredPost(BLOG_POSTS[1].slug), null);
+  assert.ok(blog.blogSlugTaken(BLOG_POSTS[1].slug));
+  assert.deepEqual([p.slug, "bai-nhap", BLOG_POSTS[1].slug, "la"].map(isBlogSlug), [true, false, false, false]);
+  assert.ok(blog.postsLinkingTo("/ngu-phap/tieu-tu-va-tieu-tu-tinh-thai-modalpartikel").some((x) => x.slug === p.slug));
+});
+
+test("bình luận: chờ duyệt chỉ người viết thấy, xoá tài khoản thì xoá chữ và tên", () => {
+  const user = (n) => db.createUser({ email: `${n}@example.com`, name: n, passwordHash: "x", role: "user" });
+  const [a, b] = [user("An"), user("Binh")];
+  const add = (userId, body, parentId = null, status = "visible") => cm.addComment({ slug: "s", userId, parentId, body, status });
+  const root = add(a, "gốc của An");
+  assert.equal(add(a, "gốc của An"), null); // bấm hai lần
+  add(b, "Binh trả lời", root);
+  add(a, "An trả lời", root);
+  const wait = add(b, "có link", null, "pending");
+  const shown = (viewer) => cm.commentThreads("s", viewer).map((t) => [t.body, t.replies.map((r) => r.body)]);
+  assert.deepEqual(shown(null), [["gốc của An", ["Binh trả lời", "An trả lời"]]]);
+  assert.equal(shown(b).length, 2);
+  assert.equal(shown(a).length, 1);
+  assert.equal(db.adminSidebarCounts().pendingComments, 1);
+  cm.setCommentStatus(wait, "hidden");
+  assert.equal(shown(b).length, 1);
+
+  assert.equal(db.exportUserData(a).blogComments.length, 2);
+  db.deleteUser(a);
+  const [t] = cm.commentThreads("s", null);
+  assert.deepEqual([t.status, t.body, t.userName, t.replies.map((r) => r.body)], ["removed", "", "", ["Binh trả lời"]]);
+  cm.deleteComment(t.replies[0].id); // câu trả lời cuối → dọn cả chỗ trống
+  assert.deepEqual(shown(null), []);
+  assert.equal(cm.getComment(root), null);
+});

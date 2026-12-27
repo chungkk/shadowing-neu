@@ -6,7 +6,6 @@ import {
   formatMonthYearDe,
   isBeforeThirdBirthday,
   linesFromTextarea,
-  maskPiiForAi,
   valOrBlank,
 } from "./helpers";
 
@@ -17,7 +16,6 @@ export {
   formatMonthYearDe,
   isBeforeThirdBirthday,
   linesFromTextarea,
-  maskPiiForAi,
   valOrBlank,
 };
 
@@ -102,8 +100,6 @@ export type TemplateField = {
   required?: boolean;
   defaultValue?: string;
   persistKey?: PersistKey;
-  /** Cho phép người dùng viết tiếng Việt rồi bấm nút AI dịch sang tiếng Đức ngay trong ô nhập */
-  translateToGerman?: boolean;
 };
 
 export type Din5008Document = {

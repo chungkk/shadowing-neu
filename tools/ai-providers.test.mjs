@@ -14,7 +14,6 @@ import {
   isProviderCoolingDown,
   noteHang,
   markProviderFailure,
-  openaiAttachmentProviders,
   nextChatJsonProviders,
   nextDubProviders,
   nextPunctuateProviders,
@@ -162,14 +161,12 @@ test("describeActiveTranslateProviders summarizes setup without exposing keys", 
   assert.equal(describeActiveTranslateProviders({}), "Groq · Gemini · OpenAI");
 });
 
-test("OpenAI is off for text by default but still serves attachments (letter OCR)", () => {
+test("OpenAI is off for text by default", () => {
   resetProviderStateForTests();
   const env = { GROQ_API_KEYS: "gsk_a", OPENAI_API_KEY: "sk_test" };
   for (const list of [nextTranslateProviders(false, env), nextChatJsonProviders(undefined, env), nextChatJsonProviders("large", env), nextDubProviders(env)])
     assert.equal(list.some((p) => p.vendor === "openai"), false);
   assert.equal(hasAnyTranslateProvider({ OPENAI_API_KEY: "sk_test" }), false);
-  assert.deepEqual(openaiAttachmentProviders(env).map((p) => p.name), ["openai"]);
-  assert.deepEqual(openaiAttachmentProviders({ GROQ_API_KEYS: "gsk_a" }), []);
 });
 
 test("Gemini: lesson content (translate, dub, punctuate), not plain chatJson; reasoning off; depleted key benched", () => {

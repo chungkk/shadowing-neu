@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import Link from "next/link";
 
 type CaseTag = "nom" | "akk" | "dat" | "gen";
 
@@ -98,6 +99,22 @@ function parseInline(text: string, keyPrefix: string): ReactNode[] {
       }
     }
 
+    // Link nội bộ: [chữ](/duong-dan)
+    if (text[i] === "[") {
+      const m = text.slice(i).match(/^\[([^\]]+)\]\((\/[^)\s]*)\)/);
+      if (m) {
+        flush();
+        const k = `${keyPrefix}-a-${keyCounter++}`;
+        nodes.push(
+          <Link key={k} href={m[2]} className="font-semibold text-accent-text underline underline-offset-4">
+            {parseInline(m[1], k)}
+          </Link>,
+        );
+        i += m[0].length;
+        continue;
+      }
+    }
+
     // 2. In đậm: **...** („***“ mở đầu = nghiêng bọc ngoài đậm → để bước 3)
     if (text.startsWith("**", i) && (text[i + 2] !== "*" || findItalicEnd(text, i) === -1)) {
       let end = text.indexOf("**", i + 2);
@@ -144,7 +161,7 @@ function parseInline(text: string, keyPrefix: string): ReactNode[] {
 /**
  * Hiển thị chuỗi ngữ pháp có hỗ trợ:
  * - Màu 4 cách: {nom:...}, {akk:...}, {dat:...}, {gen:...}
- * - **in đậm**, *in nghiêng*, và xuống dòng (\n)
+ * - **in đậm**, *in nghiêng*, link nội bộ [chữ](/duong-dan) và xuống dòng (\n)
  */
 export function GrammarText({ text, className }: { text: string; className?: string }) {
   const lines = text.split("\n");

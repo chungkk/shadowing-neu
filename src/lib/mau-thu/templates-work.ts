@@ -83,12 +83,11 @@ export const WORK_TEMPLATES: LetterTemplateDefinition[] = [
       },
       {
         id: "extraNote",
-        label: "Lý do / ghi chú thêm (viết tiếng Việt hoặc tiếng Đức — có nút AI dịch)",
+        label: "Lý do / ghi chú thêm (viết tiếng Đức)",
         germanHint: "Weitere Angaben / Begründung (optional)",
-        placeholder: "Tôi muốn làm thêm cuối tuần để trang trải sinh hoạt phí, không ảnh hưởng lịch học nghề.",
+        placeholder: "Ich möchte am Wochenende arbeiten, um meinen Lebensunterhalt zu sichern. Meine Ausbildung wird dadurch nicht beeinträchtigt.",
         type: "textarea",
         section: "details",
-        translateToGerman: true,
       },
     ],
     render: (v, todayDe) => {

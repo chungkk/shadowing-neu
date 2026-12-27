@@ -12,7 +12,6 @@ import {
   nextChatJsonProviders,
   nextDubProviders,
   nextTranslateProviders,
-  openaiAttachmentProviders,
   type LlmProvider,
 } from "./ai-providers";
 import { getTranslationProviders, getTranslations, saveTranslations } from "./db";
@@ -1226,17 +1225,13 @@ export async function chatJson<T>(
     timeoutMs?: number;
     providersList?: Provider[];
     signal?: AbortSignal;
-    /** Ảnh/PDF dạng data URL gửi kèm (chỉ OpenAI đọc được) */
-    attachments?: string[];
     /** Thêm Gemini sau Groq khi Groq cạn — CHỈ cho chữ của bài học (tra từ), không cho dữ liệu người dùng */
     geminiFallback?: boolean;
   } = {},
 ): Promise<T & { provider: string }> {
-  const files = opts.attachments ?? [];
-  const list = files.length
-    ? (opts.providersList ?? openaiAttachmentProviders()).filter((p) => p.vendor === "openai")
-    : (opts.providersList ??
-      demoteCoolingDown([...nextChatJsonProviders(opts.prefer), ...(opts.geminiFallback ? geminiFallbackProviders() : [])]));
+  const list =
+    opts.providersList ??
+    demoteCoolingDown([...nextChatJsonProviders(opts.prefer), ...(opts.geminiFallback ? geminiFallbackProviders() : [])]);
   if (!list.length) throw new Error("Server chưa cấu hình AI để dịch.");
   const stuck = new Set<string>(); // model đang treo → bỏ qua các key còn lại của nó
   for (const p of list) {
@@ -1252,19 +1247,7 @@ export async function chatJson<T>(
           response_format: { type: "json_object" },
           messages: [
             { role: "system", content: system },
-            {
-              role: "user",
-              content: files.length
-                ? [
-                    { type: "text", text: JSON.stringify(user) },
-                    ...files.map((url, i) =>
-                      url.startsWith("data:application/pdf")
-                        ? { type: "file", file: { filename: `thu-${i + 1}.pdf`, file_data: url } }
-                        : { type: "image_url", image_url: { url } },
-                    ),
-                  ]
-                : JSON.stringify(user),
-            },
+            { role: "user", content: JSON.stringify(user) },
           ],
           ...p.extra,
         },

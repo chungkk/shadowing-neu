@@ -6,7 +6,7 @@ import { ADSENSE_CLIENT } from "@/lib/site";
 
 /**
  * Chỉ nạp quảng cáo tự động (Auto ads) trên các trang công khai giàu nội dung biên tập tự viết của HalloVN:
- * trang chủ, chuyên mục Ngữ pháp (58 bài), danh mục bài theo trình độ, kho từ vựng & trang bộ từ (đã có bảng tra cứu SSR),
+ * trang chủ, chuyên mục Ngữ pháp (58 bài), Góc tiếng Đức (/blog), danh mục bài theo trình độ, kho từ vựng & trang bộ từ (đã có bảng tra cứu SSR),
  * trang tổng quan / chủ đề Lái xe & LiD và trang Giới thiệu.
  * Không nạp trên trang chủ đề con /vocab/decks/<slug>/<topic>, trang làm bài/thi thử, trang khoá sau đăng nhập,
  * trang phát lại video YouTube của người khác (/tieng-duc/<slug>, /thuyet-minh), trang cá nhân, quản trị và pháp lý.
@@ -15,6 +15,7 @@ import { ADSENSE_CLIENT } from "@/lib/site";
 const AD_PAGES = [
   /^\/$/,
   /^\/ngu-phap(\/[^/]+)?$/,
+  /^\/blog(\/[^/]+)?$/,
   /^\/cam-nang(\/.*)?$/,
   /^\/tieng-duc(\/trinh-do\/[^/]+)?$/,
   /^\/vocab(\/decks\/[^/]+)?$/,

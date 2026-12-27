@@ -1,18 +1,15 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore } from "react";
-import Link from "next/link";
-import { Check, Copy, Languages, Loader2, Plus, Printer, RotateCcw, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
+import { Check, Copy, Plus, Printer, RotateCcw, ShieldCheck, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import {
   buildSalutation,
   extractCity,
   formatRenderedAsPlainText,
   linesFromTextarea,
-  maskPiiForAi,
   todayGermanDate,
   type Din5008Document,
-  type LetterTemplateMeta,
 } from "@/lib/mau-thu";
 import {
   buildCvPrintHtml,
@@ -28,15 +25,6 @@ const CV_STORAGE_KEY = "hallovn:cv-builder";
 const CV_EVENT = "hallovn:cv-builder-change";
 const SENDER_STORAGE_KEY = "hallovn:letter-sender";
 const emptySubscribe = () => () => {};
-
-type AiCoverVersion = {
-  focus: "sachlich" | "persoenlich" | "kurz";
-  label: string;
-  subject: string;
-  salutation: string;
-  bodyParagraphs: string[];
-  vietnamese: string;
-};
 
 function subscribeCv(cb: () => void) {
   window.addEventListener("storage", cb);
@@ -125,24 +113,15 @@ function printHtmlViaIframe(html: string) {
   }, 150);
 }
 
-export default function CvBuilderWorkspace({ template }: { template: LetterTemplateMeta }) {
+export default function CvBuilderWorkspace() {
   const rawCv = useSyncExternalStore(subscribeCv, readCvRaw, () => "");
   const cv = useMemo(() => parseCv(rawCv), [rawCv]);
   const todayDe = useSyncExternalStore(emptySubscribe, todayGermanDate, () => "04.12.2026");
 
-  // AI dịch từng mục kinh nghiệm / học tập / kỹ năng
-  const [trBusy, setTrBusy] = useState<string | null>(null);
-  const [trResults, setTrResults] = useState<Record<string, { source: string; german: string }>>({});
-  const [trError, setTrError] = useState<{ key: string; msg: string; login?: boolean } | null>(null);
-
-  // Anschreiben · Thư xin việc (ghép cục bộ + AI 3 phiên bản)
+  // Anschreiben · Thư xin việc (ghép ngay trên trình duyệt)
   const [companyBlock, setCompanyBlock] = useState("");
-  const [jobAd, setJobAd] = useState("");
+  const [position, setPosition] = useState("");
   const [motivation, setMotivation] = useState("");
-  const [aiVersions, setAiVersions] = useState<AiCoverVersion[]>([]);
-  const [pickedVersion, setPickedVersion] = useState(0);
-  const [coverBusy, setCoverBusy] = useState(false);
-  const [coverError, setCoverError] = useState<{ msg: string; login?: boolean } | null>(null);
   const [copied, setCopied] = useState(false);
   const [previewTab, setPreviewTab] = useState<"cv" | "anschreiben">("cv");
 
@@ -155,78 +134,7 @@ export default function CvBuilderWorkspace({ template }: { template: LetterTempl
     updateCv({ [listKey]: next });
   };
 
-  async function translateToGerman(key: string, sourceText: string) {
-    const clean = sourceText.trim();
-    if (!clean) return;
-    setTrBusy(key);
-    setTrError(null);
-    try {
-      const r = await fetch("/api/v1/tro-ly", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode: "to_de", text: maskPiiForAi(clean), context: "cv_details" }),
-      });
-      const data = (await r.json().catch(() => ({}))) as { result?: { german?: string }; error?: string };
-      if (r.status === 401) {
-        setTrError({ key, msg: "Đăng nhập (miễn phí) để dùng AI dịch sang tiếng Đức.", login: true });
-        return;
-      }
-      if (!r.ok || !data.result?.german) throw new Error(data.error || "Không dịch được lúc này.");
-      setTrResults((prev) => ({ ...prev, [key]: { source: clean, german: data.result!.german! } }));
-    } catch (e) {
-      setTrError({ key, msg: (e as Error).message });
-    } finally {
-      setTrBusy(null);
-    }
-  }
-
-  async function generateCoverLetters() {
-    setCoverBusy(true);
-    setCoverError(null);
-    try {
-      const cvSummaryParts: string[] = [];
-      const exp = cv.experience
-        .filter((e) => e.title.trim() || e.org.trim())
-        .map((e) => `${formatCvPeriod(e.from, e.to)}: ${e.title} (${e.org}) ${e.details}`.trim());
-      if (exp.length) cvSummaryParts.push(`Berufserfahrung:\n${exp.join("\n")}`);
-      const edu = cv.education
-        .filter((e) => e.title.trim() || e.org.trim())
-        .map((e) => `${formatCvPeriod(e.from, e.to)}: ${e.title} (${e.org})`.trim());
-      if (edu.length) cvSummaryParts.push(`Ausbildung:\n${edu.join("\n")}`);
-      const langs = cv.languages
-        .filter((l) => l.lang.trim())
-        .map((l) => `${l.lang.trim()} (${l.level.trim()})`)
-        .join(", ");
-      if (langs) cvSummaryParts.push(`Sprachen: ${langs}`);
-      if (cv.skills.trim()) cvSummaryParts.push(`Kenntnisse: ${cv.skills.trim()}`);
-
-      const r = await fetch("/api/v1/tro-ly", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          mode: "cover_letter",
-          text: maskPiiForAi(jobAd),
-          motivation: maskPiiForAi(motivation),
-          cvSummary: maskPiiForAi(cvSummaryParts.join("\n\n")),
-        }),
-      });
-      const data = (await r.json().catch(() => ({}))) as { result?: { versions?: AiCoverVersion[] }; error?: string };
-      if (r.status === 401) {
-        setCoverError({ msg: "Đăng nhập (miễn phí) để AI soạn 3 bản Anschreiben theo tin tuyển dụng.", login: true });
-        return;
-      }
-      if (!r.ok || !data.result?.versions?.length) throw new Error(data.error || "Không soạn được thư lúc này.");
-      setAiVersions(data.result.versions);
-      setPickedVersion(0);
-      setPreviewTab("anschreiben");
-    } catch (e) {
-      setCoverError({ msg: (e as Error).message });
-    } finally {
-      setCoverBusy(false);
-    }
-  }
-
-  // Ghép Anschreiben DIN 5008 cục bộ trên trình duyệt (từ AI version đang chọn hoặc mẫu tĩnh dự phòng)
+  // Ghép Anschreiben DIN 5008 trên trình duyệt
   const anschreibenDoc: Din5008Document = useMemo(() => {
     const senderName = cv.name.trim() || "[Vor- und Nachname]";
     const street = cv.street.trim() || "[Straße und Hausnummer]";
@@ -236,7 +144,6 @@ export default function CvBuilderWorkspace({ template }: { template: LetterTempl
     if (cv.email.trim()) senderLines.push(`E-Mail: ${cv.email.trim()}`);
     const recipientLines = linesFromTextarea(companyBlock);
     const contactLine = recipientLines.find((l) => /^(frau|herrn?)\s+\S/i.test(l));
-    const chosen = aiVersions[pickedVersion];
 
     return {
       kind: "din5008",
@@ -246,20 +153,18 @@ export default function CvBuilderWorkspace({ template }: { template: LetterTempl
       recipientLines: recipientLines.length ? recipientLines : ["[Unternehmen]", "[Straße und Hausnummer]", "[PLZ Ort]"],
       metaLines: [{ label: "Datum", value: todayDe }],
       cityDateLine: `${extractCity(cv.city, "[Ort]")}, ${todayDe}`,
-      subject: chosen?.subject || "Bewerbung als [Stelle / Ausbildungsplatz]",
-      salutation: contactLine ? buildSalutation(contactLine) : chosen?.salutation || "Sehr geehrte Damen und Herren,",
-      bodyParagraphs: chosen?.bodyParagraphs?.length
-        ? chosen.bodyParagraphs
-        : [
-            "mit großem Interesse bewerbe ich mich bei Ihnen um die ausgeschriebene Stelle.",
-            motivation.trim() || "[Dán tin tuyển dụng & bấm „Soạn 3 bản Anschreiben bằng AI“ để AI viết thư riêng cho bạn.]",
-            "Über eine Einladung zu einem persönlichen Vorstellungsgespräch freue ich mich sehr.",
-          ],
+      subject: `Bewerbung als ${position.trim() || "[Stelle / Ausbildungsplatz]"}`,
+      salutation: contactLine ? buildSalutation(contactLine) : "Sehr geehrte Damen und Herren,",
+      bodyParagraphs: [
+        "mit großem Interesse bewerbe ich mich bei Ihnen um die ausgeschriebene Stelle.",
+        ...(linesFromTextarea(motivation).length ? linesFromTextarea(motivation) : ["[Ihre Motivation und Erfahrung]"]),
+        "Über eine Einladung zu einem persönlichen Vorstellungsgespräch freue ich mich sehr.",
+      ],
       closing: "Mit freundlichen Grüßen",
       signatureName: senderName,
       attachments: ["Tabellarischer Lebenslauf", "Zeugnisse & Sprachzertifikat"],
     };
-  }, [cv, companyBlock, aiVersions, pickedVersion, todayDe, motivation]);
+  }, [cv, companyBlock, position, todayDe, motivation]);
 
   const handleCopyCover = async () => {
     try {
@@ -279,9 +184,6 @@ export default function CvBuilderWorkspace({ template }: { template: LetterTempl
         </div>
         <div className="flex flex-col gap-4">
           {entries.map((entry, idx) => {
-            const trKey = `${listKey}:${idx}`;
-            const trimmedDetails = entry.details.trim();
-            const trHit = trResults[trKey]?.source === trimmedDetails ? trResults[trKey].german : "";
             return (
               <div key={idx} className="surface flex flex-col gap-3 p-3.5">
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -341,65 +243,16 @@ export default function CvBuilderWorkspace({ template }: { template: LetterTempl
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <label className="field">
-                    <span className="text-xs font-semibold">Việc chính (mỗi dòng 1 ý — viết tiếng Việt hoặc tiếng Đức)</span>
+                    <span className="text-xs font-semibold">Việc chính (tiếng Đức, mỗi dòng 1 ý)</span>
                     <textarea
                       rows={2}
                       maxLength={1500}
                       value={entry.details}
-                      placeholder="Phục vụ khách hàng, thu ngân, dọn dẹp quầy bar…"
+                      placeholder="Gäste bedienen, kassieren, Theke reinigen"
                       onChange={(e) => updateListEntry(listKey, idx, { details: e.target.value })}
                       className="input min-h-20 w-full resize-y"
                     />
                   </label>
-                  {trimmedDetails && trimmedDetails.length <= 600 && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Button
-                        type="button"
-                        variant="default"
-                        size="sm"
-                        disabled={trBusy !== null}
-                        onClick={() => translateToGerman(trKey, trimmedDetails)}
-                      >
-                        {trBusy === trKey ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Languages className="size-3.5" aria-hidden />}
-                        {trBusy === trKey ? "Đang dịch…" : "Viết sang tiếng Đức (AI)"}
-                      </Button>
-                    </div>
-                  )}
-                  {trError?.key === trKey && (
-                    <p className="text-xs text-red-400">
-                      {trError.msg}{" "}
-                      {trError.login && (
-                        <Link href={`/login?next=/cam-nang/mau-thu/${template.id}`} className="font-bold underline">
-                          Đăng nhập
-                        </Link>
-                      )}
-                    </p>
-                  )}
-                  {trHit && (
-                    <div className="card flex flex-col gap-2 border-accent/30 bg-sidebar p-3 text-xs">
-                      <span className="font-semibold text-accent-text">AI viết sang tiếng Đức · Đọc lại trước khi dùng</span>
-                      <pre lang="de" className="font-sans whitespace-pre-wrap text-foreground">
-                        {trHit}
-                      </pre>
-                      <div>
-                        <Button
-                          type="button"
-                          variant="primary"
-                          size="sm"
-                          onClick={() => {
-                            updateListEntry(listKey, idx, { details: trHit });
-                            setTrResults((prev) => {
-                              const copy = { ...prev };
-                              delete copy[trKey];
-                              return copy;
-                            });
-                          }}
-                        >
-                          Dùng bản này
-                        </Button>
-                      </div>
-                    </div>
-                  )}
                 </div>
                 {entries.length > 1 && (
                   <div>
@@ -430,7 +283,7 @@ export default function CvBuilderWorkspace({ template }: { template: LetterTempl
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-7">
-      {/* Cột trái: Trình soạn CV từng mục + AI Anschreiben */}
+      {/* Cột trái: Trình soạn CV từng mục + Anschreiben */}
       <div className="mau-thu-no-print flex min-w-0 flex-col gap-4">
         <div className="card flex flex-wrap items-center justify-between gap-2 p-4">
           <span className="text-xs text-muted">CV tự động lưu ngay trên trình duyệt của bạn, tạo PDF miễn phí 100%.</span>
@@ -597,7 +450,7 @@ export default function CvBuilderWorkspace({ template }: { template: LetterTempl
         <section className="card flex flex-col gap-3 p-4 sm:p-5">
           <h2 className="text-sm font-bold text-foreground">5. Kenntnisse · Kỹ năng &amp; bằng lái</h2>
           <label className="field">
-            <span className="text-xs font-semibold">Mỗi dòng một ý (viết tiếng Việt hoặc tiếng Đức)</span>
+            <span className="text-xs font-semibold">Viết tiếng Đức, mỗi dòng một ý</span>
             <textarea
               rows={3}
               maxLength={2000}
@@ -607,45 +460,6 @@ export default function CvBuilderWorkspace({ template }: { template: LetterTempl
               className="input min-h-22 w-full resize-y"
             />
           </label>
-          {cv.skills.trim() && cv.skills.trim().length <= 600 && (
-            <div>
-              <Button
-                type="button"
-                variant="default"
-                size="sm"
-                disabled={trBusy !== null}
-                onClick={() => translateToGerman("skills", cv.skills)}
-              >
-                {trBusy === "skills" ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Languages className="size-3.5" aria-hidden />}
-                {trBusy === "skills" ? "Đang dịch…" : "Viết sang tiếng Đức (AI)"}
-              </Button>
-            </div>
-          )}
-          {trResults.skills?.source === cv.skills.trim() && (
-            <div className="card flex flex-col gap-2 border-accent/30 bg-sidebar p-3 text-xs">
-              <span className="font-semibold text-accent-text">AI viết sang tiếng Đức · Đọc lại trước khi dùng</span>
-              <pre lang="de" className="font-sans whitespace-pre-wrap text-foreground">
-                {trResults.skills.german}
-              </pre>
-              <div>
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  onClick={() => {
-                    updateCv({ skills: trResults.skills.german });
-                    setTrResults((prev) => {
-                      const copy = { ...prev };
-                      delete copy.skills;
-                      return copy;
-                    });
-                  }}
-                >
-                  Dùng bản này
-                </Button>
-              </div>
-            </div>
-          )}
         </section>
 
         {/* 6. Kiểu Lebenslauf (PDF) */}
@@ -672,80 +486,57 @@ export default function CvBuilderWorkspace({ template }: { template: LetterTempl
           </p>
         </section>
 
-        {/* 7. Anschreiben · Thư xin việc (AI 3 phiên bản) */}
+        {/* 7. Anschreiben · Thư xin việc */}
         <section className="card flex flex-col gap-3.5 p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-1.5 text-sm font-bold text-foreground">
-              <Sparkles className="size-4 text-accent-text" aria-hidden /> 7. Anschreiben · Thư xin việc bằng AI (3 bản)
-            </h2>
-            <span className="badge badge-accent text-[11px]">Miễn phí</span>
-          </div>
-          <p className="text-xs leading-relaxed text-muted">
-            AI đọc phần kinh nghiệm/học tập trong CV của bạn (KHÔNG gửi tên, địa chỉ, SĐT, email) cùng tin tuyển dụng để soạn 3 bản thư tiếng Đức (Trang trọng · Nêu động lực · Ngắn gọn).
-          </p>
+          <h2 className="text-sm font-bold text-foreground">7. Anschreiben · Thư xin việc</h2>
           <label className="field">
-            <span className="text-xs font-semibold">Công ty, người nhận, địa chỉ (mỗi dòng 1 ý — chỉ ghép cục bộ trên máy)</span>
+            <span className="text-xs font-semibold">Công ty, người nhận, địa chỉ (mỗi dòng 1 ý)</span>
             <textarea
               rows={3}
               maxLength={300}
               value={companyBlock}
               placeholder={"Muster Klinik GmbH\nFrau Weber\nKlinikstraße 1\n10115 Berlin"}
-              onChange={(e) => setCompanyBlock(e.target.value)}
+              onChange={(e) => {
+                setCompanyBlock(e.target.value);
+                setPreviewTab("anschreiben");
+              }}
               className="input min-h-20 w-full resize-y"
             />
           </label>
           <label className="field">
-            <span className="text-xs font-semibold">Tin tuyển dụng (dán nguyên văn tiếng Đức hoặc mô tả vị trí) *</span>
+            <span className="text-xs font-semibold">Vị trí ứng tuyển (tiếng Đức)</span>
+            <input
+              type="text"
+              maxLength={160}
+              value={position}
+              placeholder="Auszubildender zum Pflegefachmann"
+              onChange={(e) => {
+                setPosition(e.target.value);
+                setPreviewTab("anschreiben");
+              }}
+              className="input w-full"
+            />
+          </label>
+          <label className="field">
+            <span className="text-xs font-semibold">Vì sao bạn hợp với công việc này (tiếng Đức, mỗi dòng một đoạn)</span>
             <textarea
               rows={5}
-              maxLength={8000}
-              value={jobAd}
-              placeholder="Dán tin tuyển dụng (Stellenanzeige) vào đây (ít nhất 20 ký tự)…"
-              onChange={(e) => setJobAd(e.target.value)}
+              maxLength={3000}
+              value={motivation}
+              placeholder="Während meines sechsmonatigen Praktikums im Seniorenheim habe ich gemerkt, dass mir die Arbeit mit älteren Menschen liegt."
+              onChange={(e) => {
+                setMotivation(e.target.value);
+                setPreviewTab("anschreiben");
+              }}
               className="input min-h-28 w-full resize-y"
             />
           </label>
-          <label className="field">
-            <span className="text-xs font-semibold">Vì sao bạn muốn công việc này? (viết tiếng Việt hay tiếng Đức đều được)</span>
-            <textarea
-              rows={3}
-              maxLength={3000}
-              value={motivation}
-              placeholder="Ví dụ: Tôi yêu thích chăm sóc người cao tuổi, đã thực tập 6 tháng, chịu khó và muốn gắn bó lâu dài tại Đức…"
-              onChange={(e) => setMotivation(e.target.value)}
-              className="input min-h-20 w-full resize-y"
-            />
-          </label>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="primary"
-              size="sm"
-              disabled={coverBusy || jobAd.trim().length < 20}
-              onClick={generateCoverLetters}
-            >
-              {coverBusy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Sparkles className="size-4" aria-hidden />}
-              {coverBusy ? "Đang soạn 3 bản…" : "Soạn 3 bản Anschreiben bằng AI"}
-            </Button>
-          </div>
-          {coverError && (
-            <p role="alert" className="alert alert-err text-xs">
-              <span>
-                {coverError.msg}{" "}
-                {coverError.login && (
-                  <Link href={`/login?next=/cam-nang/mau-thu/${template.id}`} className="font-bold underline">
-                    Đăng nhập
-                  </Link>
-                )}
-              </span>
-            </p>
-          )}
         </section>
 
         <div className="alert alert-info text-xs leading-relaxed">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent-text" aria-hidden />
           <span>
-            <b>Bảo mật:</b> Tên, địa chỉ, điện thoại, email của bạn được lưu cục bộ trên trình duyệt và chỉ ghép trực tiếp vào bản PDF trên máy — không gửi lên máy chủ AI.
+            <b>Bảo mật:</b> Tên, địa chỉ, điện thoại, email của bạn được lưu cục bộ trên trình duyệt và chỉ ghép trực tiếp vào bản PDF trên máy, không gửi lên máy chủ.
           </span>
         </div>
       </div>
@@ -792,7 +583,7 @@ export default function CvBuilderWorkspace({ template }: { template: LetterTempl
               className="tab"
               onClick={() => setPreviewTab("anschreiben")}
             >
-              Anschreiben {aiVersions.length > 0 ? `(${aiVersions.length} bản AI)` : ""}
+              Anschreiben
             </button>
           </div>
           {previewTab === "anschreiben" && (
@@ -802,23 +593,6 @@ export default function CvBuilderWorkspace({ template }: { template: LetterTempl
             </Button>
           )}
         </div>
-
-        {/* Chọn 1 trong 3 bản AI Anschreiben */}
-        {previewTab === "anschreiben" && aiVersions.length > 1 && (
-          <div className="mau-thu-no-print flex flex-wrap items-center gap-2" role="group" aria-label="Chọn bản Anschreiben">
-            {aiVersions.map((ver, idx) => (
-              <button
-                key={ver.focus}
-                type="button"
-                aria-pressed={pickedVersion === idx}
-                onClick={() => setPickedVersion(idx)}
-                className="chip text-xs"
-              >
-                {ver.label}
-              </button>
-            ))}
-          </div>
-        )}
 
         {/* Khung xem trước giấy */}
         <div className="mau-thu-paper overflow-hidden">
@@ -999,11 +773,6 @@ export default function CvBuilderWorkspace({ template }: { template: LetterTempl
                 <div className="mau-thu-sig-line" aria-hidden />
                 <div className="font-medium">{anschreibenDoc.signatureName}</div>
               </div>
-              {aiVersions[pickedVersion]?.vietnamese && (
-                <div lang="vi" className="mt-2 rounded-lg border border-line bg-sidebar p-3 text-xs text-muted">
-                  <b className="text-foreground">Tóm tắt bản này (tiếng Việt):</b> {aiVersions[pickedVersion].vietnamese}
-                </div>
-              )}
             </div>
           )}
         </div>

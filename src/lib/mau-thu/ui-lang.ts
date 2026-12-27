@@ -69,11 +69,6 @@ export const MAU_THU_UI: Record<
     privacyTitle: string;
     privacyBody: string;
     wetSigPrefix: string;
-    translateBtn: string;
-    translatingBtn: string;
-    translatedBadge: string;
-    useTranslation: string;
-    translateTooLong: string;
     fgAuthority: string;
     fgWhen: string;
     fgWho: string;
@@ -121,11 +116,6 @@ export const MAU_THU_UI: Record<
     privacyBody:
       "Mọi thông tin bạn nhập (họ tên, địa chỉ, ngày sinh, IBAN, mã hồ sơ…) chỉ được ghép thư trực tiếp ngay trên trình duyệt của bạn — không gửi lên máy chủ và không lưu vào cơ sở dữ liệu HalloVN.",
     wetSigPrefix: "Bắt buộc bản giấy & chữ ký tay:",
-    translateBtn: "Dịch sang tiếng Đức (AI)",
-    translatingBtn: "Đang dịch…",
-    translatedBadge: "AI dịch sang tiếng Đức · Đọc lại trước khi gửi",
-    useTranslation: "Dùng bản dịch này",
-    translateTooLong: "Tối đa 600 ký tự để dịch tự động.",
     fgAuthority: "Nộp ở đâu",
     fgWhen: "Khi nào & chi phí",
     fgWho: "Ai nộp / ai được nhận",
@@ -173,11 +163,6 @@ export const MAU_THU_UI: Record<
     privacyBody:
       "All personal details you type (name, address, date of birth, IBAN, file number…) stay in your browser — never sent to or stored on HalloVN servers.",
     wetSigPrefix: "Paper & handwritten signature required:",
-    translateBtn: "Translate into German (AI)",
-    translatingBtn: "Translating…",
-    translatedBadge: "AI German translation · Review before sending",
-    useTranslation: "Use this translation",
-    translateTooLong: "Maximum 600 characters for AI translation.",
     fgAuthority: "Where to submit",
     fgWhen: "When & fees",
     fgWho: "Who applies / eligible",
@@ -225,11 +210,6 @@ export const MAU_THU_UI: Record<
     privacyBody:
       "Alle persönlichen Angaben (Name, Anschrift, Geburtsdatum, IBAN, Aktenzeichen…) werden ausschließlich lokal im Browser zusammengesetzt und nicht auf dem Server gespeichert.",
     wetSigPrefix: "Schriftform mit eigenhändiger Unterschrift nötig:",
-    translateBtn: "Ins Deutsche übersetzen (KI)",
-    translatingBtn: "Wird übersetzt…",
-    translatedBadge: "KI-Übersetzung · Vor dem Absenden prüfen",
-    useTranslation: "Übersetzung übernehmen",
-    translateTooLong: "Maximal 600 Zeichen für die Übersetzung.",
     fgAuthority: "Zuständige Stelle",
     fgWhen: "Frist & Kosten",
     fgWho: "Wer beantragt / Anspruch",

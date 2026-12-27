@@ -41,6 +41,7 @@ const ZONE_PATHS: [string, Zone][] = [
   ["/vocab", "de"],
   ["/ngu-phap", "de"],
   ["/tra-cau", "de"],
+  ["/blog", "de"],
   ["/sprechen", "de"],
   ["/lai-xe", "laixe"],
   ["/leben-in-deutschland", "lid"],

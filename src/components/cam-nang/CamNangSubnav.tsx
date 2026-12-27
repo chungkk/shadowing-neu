@@ -4,7 +4,6 @@ import {
   FileText,
   HelpCircle,
   ListChecks,
-  Megaphone,
   type LucideIcon,
 } from "lucide-react";
 
@@ -12,7 +11,6 @@ export type CamNangSection =
   | "guides"
   | "newcomer"
   | "faq"
-  | "updates"
   | "templates";
 
 type TabDef = { id: CamNangSection; href: string; label: string; Icon: LucideIcon };
@@ -22,7 +20,6 @@ const KNOWLEDGE_TABS: TabDef[] = [
   { id: "guides", href: "/cam-nang", label: "Hướng dẫn", Icon: BookOpen },
   { id: "newcomer", href: "/cam-nang/moi-den", label: "Mới sang Đức", Icon: ListChecks },
   { id: "faq", href: "/cam-nang/hoi-dap", label: "Hỏi đáp", Icon: HelpCircle },
-  { id: "updates", href: "/cam-nang/cap-nhat", label: "Cập nhật luật", Icon: Megaphone },
 ];
 
 /** Cụm 2 — Công cụ xử lý giấy tờ & Dịch vụ kết nối */

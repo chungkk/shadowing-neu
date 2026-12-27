@@ -73,35 +73,3 @@ export function isBeforeThirdBirthday(birthIso?: string, startIso?: string): boo
   const startUtc = Date.UTC(startYear, startMonth - 1, startDay);
   return startUtc < thirdBirthdayUtc;
 }
-
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const DE_DATE_RE = /^\d{2}\.\d{2}\.\d{4}$/;
-
-/**
- * Che thông tin nhạy cảm (IBAN, email, số điện thoại, dãy số định danh >= 8 chữ số)
- * trước khi gửi văn bản người dùng tới AI. Giữ nguyên ngày tháng (DD.MM.YYYY / YYYY-MM-DD) và số tiền ngắn.
- */
-export function maskPiiForAi(raw: string): string {
-  let out = raw;
-  // 1. IBAN (vd DE89 3704 0044 0532 0130 00)
-  out = out.replace(/\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,4})?\b/gi, "[IBAN]");
-  // 2. Email
-  out = out.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[E-Mail]");
-  // 3. Số điện thoại (có dấu + hoặc (0...) hoặc >= 8 chữ số với phân cách -, /, khoảng trắng)
-  out = out.replace(/(?:\+\d{1,3}[\s/-]?)?(?:\(?\d{2,5}\)?[\s/-]?){2,5}\d{2,5}/g, (match) => {
-    const trimmed = match.trim();
-    if (ISO_DATE_RE.test(trimmed) || DE_DATE_RE.test(trimmed)) return match;
-    const digits = trimmed.replace(/\D/g, "");
-    if (digits.length < 8) return match;
-    if (trimmed.startsWith("+") || trimmed.startsWith("0") || trimmed.includes("(")) return "[Telefon]";
-    return "[Nummer]";
-  });
-  // 4. Dãy số dài còn sót (>= 8 chữ số, vd Steuer-ID 11 số, Beitragsnummer 9 số)
-  out = out.replace(/\b\d[\d\s/-]{6,}\d\b/g, (match) => {
-    const trimmed = match.trim();
-    if (ISO_DATE_RE.test(trimmed) || DE_DATE_RE.test(trimmed)) return match;
-    const digits = trimmed.replace(/\D/g, "");
-    return digits.length >= 8 ? "[Nummer]" : match;
-  });
-  return out;
-}

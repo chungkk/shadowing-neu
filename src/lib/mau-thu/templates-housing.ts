@@ -231,13 +231,12 @@ export const HOUSING_TEMPLATES: LetterTemplateDefinition[] = [
       },
       {
         id: "defectDesc",
-        label: "Mô tả hư hỏng (viết tiếng Đức hoặc tiếng Việt rồi bấm AI dịch)",
+        label: "Mô tả hư hỏng (viết tiếng Đức)",
         germanHint: "Beschreibung des Mangels (Raum, Art, Ausmaß)",
         placeholder: "Die Heizung im Wohnzimmer und Schlafzimmer bleibt seit dem 02.12.2026 vollständig kalt (Raumtemperatur unter 16 °C).",
         type: "textarea",
         section: "details",
         required: true,
-        translateToGerman: true,
       },
       {
         id: "fixDeadline",
@@ -766,13 +765,12 @@ export const HOUSING_TEMPLATES: LetterTemplateDefinition[] = [
       },
       {
         id: "reason",
-        label: "Lý do chính đáng mới phát sinh sau khi ký hợp đồng (có nút AI dịch sang tiếng Đức)",
+        label: "Lý do chính đáng mới phát sinh sau khi ký hợp đồng (viết tiếng Đức)",
         germanHint: "Berechtigtes Interesse auf Deutsch",
         placeholder: "Aufgrund eines sechsmonatigen Pflichtpraktikums in einer anderen Stadt möchte ich ein Zimmer vorübergehend untervermieten.",
         type: "textarea",
         section: "details",
         required: true,
-        translateToGerman: true,
       },
     ],
     render: (v, todayDe) => {

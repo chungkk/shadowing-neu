@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { connection } from "next/server";
 import { listLessons } from "@/lib/db";
 import { listDecks } from "@/lib/decks";
+import { blogOgImage, blogPath, blogUpdated, listBlogPosts } from "@/lib/blog";
 import { ALL_GRAMMAR_LESSONS, GRAMMAR_UPDATED } from "@/lib/grammar";
 import { CAM_NANG_CATEGORIES, camNangCategoryPath, listCamNangSummaries } from "@/lib/cam-nang";
 import { listLetterTemplateSlugs } from "@/lib/mau-thu";
@@ -41,6 +42,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "monthly" as const,
       priority: 0.8,
     })),
+    { url: `${SITE_URL}/blog`, lastModified: blogUpdated(), changeFrequency: "weekly", priority: 0.85 },
+    ...listBlogPosts().map((p) => ({
+      url: SITE_URL + blogPath(p.slug),
+      lastModified: p.updated,
+      images: [SITE_URL + blogOgImage(p)],
+      changeFrequency: "monthly" as const,
+      priority: 0.8,
+    })),
     { url: `${SITE_URL}/cam-nang`, changeFrequency: "weekly", priority: 0.9 },
     ...CAM_NANG_CATEGORIES.map((c) => ({
       url: SITE_URL + camNangCategoryPath(c.id),
@@ -56,7 +65,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/cam-nang/moi-den`, changeFrequency: "monthly", priority: 0.88 },
     { url: `${SITE_URL}/cam-nang/mau-thu`, changeFrequency: "weekly", priority: 0.88 },
     { url: `${SITE_URL}/cam-nang/hoi-dap`, changeFrequency: "weekly", priority: 0.8 },
-    { url: `${SITE_URL}/cam-nang/cap-nhat`, changeFrequency: "weekly", priority: 0.75 },
     ...listLetterTemplateSlugs().map((slug) => ({
       url: `${SITE_URL}/cam-nang/mau-thu/${slug}`,
       changeFrequency: "monthly" as const,

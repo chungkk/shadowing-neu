@@ -428,6 +428,27 @@ function open() {
       updated_at INTEGER NOT NULL -- ms
     );
     CREATE INDEX IF NOT EXISTS corpus_items_channel ON corpus_items (channel_id, status);
+    -- Góc tiếng Đức: bài viết / sửa ở /admin/blog (thay bài cùng địa chỉ trong content/blog — xem lib/blog.ts)
+    CREATE TABLE IF NOT EXISTS blog_posts (
+      slug TEXT PRIMARY KEY,
+      status TEXT NOT NULL, -- 'published' | 'draft' | 'deleted'
+      data TEXT NOT NULL, -- JSON BlogPost
+      created_at INTEGER NOT NULL, -- ms
+      updated_at INTEGER NOT NULL
+    );
+    -- Bình luận dưới bài (lib/blog-comments.ts)
+    CREATE TABLE IF NOT EXISTS blog_comments (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      slug TEXT NOT NULL,
+      parent_id INTEGER, -- bình luận gốc, NULL = chính nó là gốc
+      user_id INTEGER, -- NULL = đã xoá
+      body TEXT NOT NULL,
+      status TEXT NOT NULL, -- 'visible' | 'pending' | 'hidden' | 'removed'
+      at INTEGER NOT NULL -- ms
+    );
+    CREATE INDEX IF NOT EXISTS blog_comments_slug ON blog_comments (slug, status);
+    CREATE INDEX IF NOT EXISTS blog_comments_parent ON blog_comments (parent_id);
+    CREATE INDEX IF NOT EXISTS blog_comments_user ON blog_comments (user_id);
   `);
   // Phụ đề YouTube trước đây chỉ lưu 7 ngày → giờ lưu vĩnh viễn
   db.exec("UPDATE transcript_cache SET expires_at = NULL WHERE key LIKE 'ytp:%' AND expires_at IS NOT NULL");
@@ -1584,6 +1605,11 @@ export function deleteUser(id: number) {
     conn().prepare("DELETE FROM lesson_unlocks WHERE user_id = ?").run(id);
     for (const r of conn().prepare("SELECT id FROM lessons WHERE owner_id = ?").all(id) as { id: number }[]) deleteLesson(r.id); // bài riêng của người này
     conn().prepare("UPDATE feedback SET user_id = NULL, email = '' WHERE user_id = ?").run(id); // giữ nội dung góp ý, bỏ liên kết người gửi
+    // Bình luận: xoá hẳn; cái có người khác trả lời thì chỉ còn chỗ trống, không chữ, không tên
+    conn()
+      .prepare("DELETE FROM blog_comments WHERE user_id = ? AND NOT EXISTS (SELECT 1 FROM blog_comments r WHERE r.parent_id = blog_comments.id AND r.user_id IS NOT ?)")
+      .run(id, id);
+    conn().prepare("UPDATE blog_comments SET user_id = NULL, body = '', status = 'removed' WHERE user_id = ?").run(id);
     conn().prepare("DELETE FROM users WHERE id = ?").run(id);
     db.exec("COMMIT");
   } catch (e) {
@@ -1628,6 +1654,7 @@ export function exportUserData(id: number): Record<string, unknown> | null {
     studyHistory: rows("SELECT source, idx, kind, correct, at FROM study_events WHERE user_id = ? ORDER BY at"),
     lessonUnlocks: rows("SELECT lesson_id, kind, cost, at FROM lesson_unlocks WHERE user_id = ?"),
     feedback: rows("SELECT kind, message, created_at FROM feedback WHERE user_id = ? ORDER BY id"),
+    blogComments: rows("SELECT slug, body, status, at FROM blog_comments WHERE user_id = ? ORDER BY id"),
   };
 }
 
@@ -3401,11 +3428,12 @@ export function userLastActive(userId: number): number | null {
 // ---- Admin: tổng quan, kho nội dung chuẩn & hệ thống ----
 
 /** Badge đếm nhanh trên Admin Sidebar */
-export function adminSidebarCounts(): { draftLessons: number; openFeedback: number } {
+export function adminSidebarCounts(): { draftLessons: number; openFeedback: number; pendingComments: number } {
   const db = conn();
   const draftLessons = (db.prepare("SELECT COUNT(*) AS n FROM lessons WHERE owner_id IS NULL AND published = 0").get() as { n: number }).n;
   const openFeedback = (db.prepare("SELECT COUNT(*) AS n FROM feedback WHERE status != 'resolved'").get() as { n: number }).n;
-  return { draftLessons, openFeedback };
+  const pendingComments = (db.prepare("SELECT COUNT(*) AS n FROM blog_comments WHERE status = 'pending'").get() as { n: number }).n;
+  return { draftLessons, openFeedback, pendingComments };
 }
 
 export type AdminDashboardStats = {
@@ -3630,6 +3658,7 @@ export function adminSystemStats() {
     { name: "quiz_exams", label: "Đề thi thử đã nộp", count: countOf("quiz_exams") },
     { name: "lesson_unlocks", label: "Lượt mở khoá bài", count: countOf("lesson_unlocks") },
     { name: "feedback", label: "Góp ý & báo lỗi", count: countOf("feedback") },
+    { name: "blog_comments", label: "Bình luận Góc tiếng Đức", count: countOf("blog_comments") },
   ];
   const byProvider = db
     .prepare("SELECT COALESCE(NULLIF(provider, ''), 'khác') AS provider, COUNT(*) AS count FROM translations GROUP BY provider ORDER BY count DESC")

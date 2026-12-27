@@ -108,7 +108,7 @@ export const AI_BOTS = [
   "serpstatbot",
 ];
 
-/** Bot tìm kiếm AI có trích dẫn link nguồn (không train model) → mở riêng /cam-nang để hỗ trợ GEO */
+/** Bot tìm kiếm AI có trích dẫn link nguồn (không train model) → mở riêng /cam-nang và /blog để hỗ trợ GEO */
 export const AI_SEARCH_BOTS = ["OAI-SearchBot", "ChatGPT-User", "PerplexityBot"];
 
 /** Bot AI huấn luyện mô hình & bot SEO cào dữ liệu → chặn toàn site trong robots.txt */
