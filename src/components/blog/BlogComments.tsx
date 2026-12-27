@@ -31,8 +31,8 @@ export default async function BlogComments({ slug }: { slug: string }) {
   const viewer = user && { id: user.id, admin: user.role === "admin" };
 
   return (
-    <section id="binh-luan" aria-labelledby="tieu-de-binh-luan" className="flex max-w-[46rem] scroll-mt-20 flex-col gap-6">
-      <h2 id="tieu-de-binh-luan" className="font-display text-xl leading-snug font-bold tracking-[-0.025em] text-foreground sm:text-2xl">
+    <section id="binh-luan" aria-labelledby="tieu-de-binh-luan" className="blog-col flex scroll-mt-20 flex-col gap-6">
+      <h2 id="tieu-de-binh-luan" className="blog-h2">
         Bình luận{count > 0 && ` (${count})`}
       </h2>
       <CommentBox slug={slug} userName={user?.name ?? null} />

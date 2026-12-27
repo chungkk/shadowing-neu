@@ -3,13 +3,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import LevelBadge from "@/components/LevelBadge";
-import PageHeader from "@/components/PageHeader";
 import { ListSkeleton } from "@/components/Skeleton";
 import BlogCard from "@/components/blog/BlogCard";
 import BlogComments from "@/components/blog/BlogComments";
 import BlogPostView from "@/components/blog/BlogPostView";
+import { TocRail } from "@/components/blog/BlogToc";
 import { commentThreads } from "@/lib/blog-comments";
 import {
   BLOG_NAME,
@@ -27,6 +27,9 @@ import {
 import { pageMeta } from "@/lib/page-meta";
 import { ORGANIZATION_ID, serializeJsonLd } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
+
+/** Tờ giấy trắng; điện thoại tràn sát hai mép màn hình để chữ không bị bóp hẹp */
+const SHEET = "card blog-sheet px-4 py-7 max-sm:-mx-4 max-sm:rounded-none max-sm:border-x-0 max-sm:shadow-none sm:p-8 lg:px-10 lg:py-12";
 
 type PageProps = { params: Promise<{ slug: string }> };
 
@@ -59,6 +62,7 @@ async function PostContent({ params }: PageProps) {
     .flatMap((t) => [t, ...t.replies])
     .filter((c) => c.status === "visible");
   const related = relatedPosts(post);
+  const toc = blogToc(post);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -107,58 +111,75 @@ async function PostContent({ params }: PageProps) {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
-      <div className="flex flex-col gap-4">
-        <Link href="/blog" className="inline-flex min-h-10 w-fit items-center gap-1.5 text-sm font-semibold text-muted transition-colors hover:text-foreground">
-          <ArrowLeft className="size-4" aria-hidden /> {BLOG_NAME}
-        </Link>
-        <PageHeader
-          sec="de"
-          compact
-          title={post.title}
-          sub={
-            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-              <LevelBadge level={post.level} />
-              <span>
-                <b className="font-semibold text-foreground">{author}</b> viết
-              </span>
-              <span aria-hidden>·</span>
-              <span>
-                {post.updated > post.published && "cập nhật "}
-                <time dateTime={post.updated}>{blogDate(post.updated)}</time>
-              </span>
-              <span aria-hidden>·</span>
-              <span>đọc {blogReadMinutes(post)} phút</span>
-            </span>
-          }
-        />
+      <Link href="/blog" className="-mb-4 inline-flex min-h-10 w-fit items-center gap-1.5 text-sm font-semibold text-muted transition-colors hover:text-foreground">
+        <ArrowLeft className="size-4" aria-hidden /> {BLOG_NAME}
+      </Link>
+
+      <div className="grid grid-cols-1 gap-12 lg:grid-cols-[minmax(0,1fr)_14rem] lg:items-start">
+        <div className="flex min-w-0 flex-col gap-3 sm:gap-6">
+          <article className={SHEET}>
+            <div className="blog-col flex flex-col gap-8">
+              <header className="flex flex-col gap-4 border-b border-line pb-6">
+                {/* số đi liền chữ sau nó: không ngắt dòng "6 / cách dùng" */}
+                <h1 className="blog-title">{post.title.replace(/(\d) /g, "$1\u00a0")}</h1>
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted sm:gap-x-2">
+                  <LevelBadge level={post.level} />
+                  <span>{blogKindLabel(post.kind)}</span>
+                  <span aria-hidden className="max-sm:hidden">
+                    ·
+                  </span>
+                  <span>
+                    <b className="font-semibold text-foreground">{author}</b> viết
+                  </span>
+                  <span aria-hidden className="max-sm:hidden">
+                    ·
+                  </span>
+                  <span>
+                    {post.updated > post.published && "cập nhật "}
+                    <time dateTime={post.updated}>{blogDate(post.updated)}</time>
+                  </span>
+                  <span aria-hidden className="max-sm:hidden">
+                    ·
+                  </span>
+                  <span>đọc {blogReadMinutes(post)} phút</span>
+                </p>
+              </header>
+
+              <BlogPostView key={post.slug} post={post} toc={toc} />
+
+              {post.links.length > 0 && (
+                <section aria-labelledby="doc-tiep" className="mt-4 flex flex-col gap-3 border-t border-line pt-8 sm:mt-8">
+                  <h2 id="doc-tiep" className="blog-h2">
+                    Đọc tiếp
+                  </h2>
+                  <ul className="flex flex-col divide-y divide-line text-base">
+                    {post.links.map((l) => (
+                      <li key={l.href}>
+                        <Link href={l.href} className="group flex min-h-12 items-center justify-between gap-4 py-2.5 leading-snug font-semibold text-foreground transition-colors hover:text-accent-text">
+                          {l.label}
+                          <ArrowRight className="size-4 shrink-0 text-muted transition-colors group-hover:text-accent-text" aria-hidden />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </div>
+          </article>
+
+          <div className={SHEET}>
+            <Suspense fallback={<div className="blog-col skeleton h-48 rounded-[var(--radius)]" />}>
+              <BlogComments slug={post.slug} />
+            </Suspense>
+          </div>
+        </div>
+
+        {toc.length > 2 && <TocRail items={toc} />}
       </div>
-
-      <BlogPostView key={post.slug} post={post} toc={blogToc(post)} />
-
-      {post.links.length > 0 && (
-        <section aria-labelledby="doc-tiep" className="flex max-w-3xl flex-col gap-3">
-          <h2 id="doc-tiep" className="text-base font-bold text-foreground">
-            Đọc tiếp
-          </h2>
-          <ul className="flex flex-col gap-1 text-[0.9375rem]">
-            {post.links.map((l) => (
-              <li key={l.href}>
-                <Link href={l.href} className="inline-block py-1 leading-snug text-accent-text underline-offset-4 hover:underline">
-                  {l.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <Suspense fallback={<div className="skeleton h-48 max-w-[46rem] rounded-[var(--radius)]" />}>
-        <BlogComments slug={post.slug} />
-      </Suspense>
 
       {related.length > 0 && (
         <section aria-labelledby="bai-khac" className="flex flex-col gap-4">
-          <h2 id="bai-khac" className="text-base font-bold text-foreground">
+          <h2 id="bai-khac" className="section-title">
             Bài khác trong {BLOG_NAME}
           </h2>
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

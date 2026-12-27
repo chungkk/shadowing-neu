@@ -13,11 +13,12 @@ import { Button } from "@/components/ui/Button";
 
 type Speech = { playingKey: string | null; onSpeak: (key: string, text: string, slow?: boolean) => void };
 
-const BODY = "text-base leading-relaxed text-foreground";
+// Biến --prose-*: trang bài blog đặt cỡ chữ riêng (styles/pages/blog.css); mặc định = text-base, leading-relaxed
+const BODY = "text-[length:var(--prose-size,1rem)] leading-[var(--prose-leading,1.625)] text-foreground";
 
 function BlockTitle({ text }: { text?: string }) {
   return text ? (
-    <h3 className="text-base leading-snug font-bold text-foreground">
+    <h3 className="text-[length:var(--prose-h3,1rem)] leading-snug font-bold text-foreground">
       <GrammarText text={text} />
     </h3>
   ) : null;
@@ -108,7 +109,7 @@ export function GrammarBlockRenderer({ block, blockKey, ...speech }: Speech & { 
           )}
           <div className="overflow-x-auto rounded-2xl border border-line bg-card" tabIndex={0} role="group" aria-label={block.caption ? stripGrammarMarkup(block.caption) : "Bảng ngữ pháp"}>
             <table className={`w-full border-collapse text-left text-[0.9375rem] ${block.headers.length > 2 && block.rows.some((r) => r.some((c) => c.length > 24)) ? "min-w-[440px]" : ""}`}>
-              <thead>
+              <thead className="bg-[var(--prose-thead,transparent)]">
                 <tr>
                   {block.headers.map((header, i) => (
                     <th key={i} scope="col" className="px-4 pt-3.5 pb-2 text-[13px] font-semibold whitespace-nowrap text-muted">

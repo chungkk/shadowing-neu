@@ -42,6 +42,7 @@ styles/
     ├── stats.css              Thành tích                .stats-*
     ├── leaderboard.css        Bảng xếp hạng             .g-rank-*
     ├── info.css               Thông tin & pháp lý       .info-page .faq-* .legal-*
+    ├── blog.css               Bài viết Góc tiếng Đức    .blog-*
     ├── admin.css              Quản trị /admin           .admin-*
     └── mau-thu.css            Cẩm nang › mẫu thư        .mau-thu-*
 ```

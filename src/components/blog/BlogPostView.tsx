@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, X } from "lucide-react";
+import { TocFold, type TocItem } from "@/components/blog/BlogToc";
 import { SentenceList, useSentenceSearch } from "@/components/SentenceSearch";
 import { GrammarText } from "@/components/grammar/GrammarText";
 import { GrammarBlockRenderer } from "@/components/grammar/GrammarLessonView";
@@ -9,7 +10,7 @@ import type { GrammarMistake, GrammarQuizItem } from "@/content/grammar/types";
 import type { BlogPost } from "@/lib/blog-meta";
 import { speakGerman, stopSpeaking } from "@/lib/speak";
 
-const H2 = "font-display text-xl leading-snug font-bold tracking-[-0.025em] text-foreground sm:text-2xl";
+const BODY = "text-[length:var(--prose-size,1rem)] leading-[var(--prose-leading,1.625)] text-foreground";
 
 /** Câu người Đức nói thật, lấy từ kho Tra câu. Tải sau khi mở trang; không có kết quả thì ẩn cả mục */
 function RealSentences({ q, intro }: BlogPost["realQuery"]) {
@@ -17,8 +18,8 @@ function RealSentences({ q, intro }: BlogPost["realQuery"]) {
   if (!loading && !data?.items.length) return null;
   return (
     <section id="cau-that" className="flex scroll-mt-20 flex-col gap-4">
-      <h2 className={H2}>Nghe trong video thật</h2>
-      <p className="text-base leading-relaxed text-foreground">{intro}</p>
+      <h2 className="blog-h2">Nghe trong video thật</h2>
+      <p className={BODY}>{intro}</p>
       {data ? <SentenceList key={q} q={q} data={data} limit={4} /> : <div className="skeleton h-64 rounded-[var(--radius)]" />}
     </section>
   );
@@ -27,7 +28,7 @@ function RealSentences({ q, intro }: BlogPost["realQuery"]) {
 function Mistakes({ items }: { items: GrammarMistake[] }) {
   return (
     <section id="loi-hay-mac" className="flex scroll-mt-20 flex-col gap-2">
-      <h2 className={H2}>Lỗi người Việt hay mắc</h2>
+      <h2 className="blog-h2">Lỗi người Việt hay mắc</h2>
       <ul className="divide-y divide-line">
         {items.map((m) => (
           <li key={m.wrong} className="flex flex-col gap-1 py-4 text-base leading-relaxed">
@@ -60,7 +61,7 @@ function QuizItem({ item, n }: { item: GrammarQuizItem; n: number }) {
       <div className="flex flex-col gap-2">
         {item.options.map((opt, i) => {
           const style = !done
-            ? "cursor-pointer border-line bg-card text-foreground hover:border-accent"
+            ? "cursor-pointer border-border bg-card text-foreground hover:border-accent hover:bg-accent-soft"
             : i === item.answer
               ? "border-ok/50 bg-ok-soft font-semibold text-ok-text"
               : i === picked
@@ -86,7 +87,7 @@ function QuizItem({ item, n }: { item: GrammarQuizItem; n: number }) {
 }
 
 /** Thân bài: trả lời ngắn → nội dung → câu thật → lỗi hay mắc → tự kiểm tra */
-export default function BlogPostView({ post, toc = [] }: { post: BlogPost; toc?: { id: string; label: string }[] }) {
+export default function BlogPostView({ post, toc = [] }: { post: BlogPost; toc?: TocItem[] }) {
   const [playingKey, setPlayingKey] = useState<string | null>(null);
   useEffect(() => () => stopSpeaking(), []);
 
@@ -101,31 +102,18 @@ export default function BlogPostView({ post, toc = [] }: { post: BlogPost; toc?:
   };
 
   return (
-    <article className="flex max-w-[46rem] min-w-0 flex-col gap-12 sm:gap-14">
-      <p className="rounded-[var(--radius-lg)] bg-accent-soft p-5 text-base leading-relaxed text-foreground sm:p-6 sm:text-lg sm:leading-relaxed">
-        <GrammarText text={post.answer} />
-      </p>
+    <div className="flex min-w-0 flex-col gap-12 sm:gap-16">
+      <div className="flex flex-col gap-4">
+        <p className={`rounded-2xl bg-accent-soft p-5 sm:p-6 ${BODY}`}>
+          <GrammarText text={post.answer} />
+        </p>
 
-      {toc.length > 2 && (
-        <nav aria-labelledby="muc-luc" className="flex flex-col gap-2">
-          <h2 id="muc-luc" className="text-base font-bold text-foreground">
-            Trong bài này
-          </h2>
-          <ul className="flex flex-col text-[0.9375rem]">
-            {toc.map((t) => (
-              <li key={t.id}>
-                <a href={`#${t.id}`} className="inline-block py-1.5 leading-snug text-accent-text underline-offset-4 hover:underline">
-                  {t.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      )}
+        {toc.length > 2 && <TocFold items={toc} />}
+      </div>
 
       {post.sections.map((s) => (
         <section key={s.id} id={s.id} className="flex scroll-mt-20 flex-col gap-6">
-          <h2 className={H2}>{s.heading}</h2>
+          <h2 className="blog-h2 -mb-2">{s.heading}</h2>
           {s.blocks.map((block, b) => (
             <GrammarBlockRenderer key={b} block={block} blockKey={`${s.id}-${b}`} playingKey={playingKey} onSpeak={onSpeak} />
           ))}
@@ -137,7 +125,7 @@ export default function BlogPostView({ post, toc = [] }: { post: BlogPost; toc?:
 
       {post.quiz.length > 0 && (
         <section id="tu-kiem-tra" className="flex scroll-mt-20 flex-col gap-6">
-          <h2 className={H2}>Tự kiểm tra</h2>
+          <h2 className="blog-h2">Tự kiểm tra</h2>
           <ol className="flex flex-col gap-8">
             {post.quiz.map((item, i) => (
               <QuizItem key={item.question} item={item} n={i + 1} />
@@ -145,6 +133,6 @@ export default function BlogPostView({ post, toc = [] }: { post: BlogPost; toc?:
           </ol>
         </section>
       )}
-    </article>
+    </div>
   );
 }
