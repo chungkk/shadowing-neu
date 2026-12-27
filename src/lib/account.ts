@@ -422,7 +422,8 @@ export async function oauthSignIn(input: {
         markEmailVerified(userId);
       }
     } else {
-      const name = (input.name?.trim() || profile.name || email.split("@")[0]).slice(0, 60);
+      // Tên hiện công khai (bình luận, bảng xếp hạng) → không lấy phần đầu email làm tên
+      const name = (input.name?.trim() || profile.name || "Bạn học").slice(0, 60);
       try {
         userId = createUser({
           email,

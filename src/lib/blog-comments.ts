@@ -1,4 +1,5 @@
 import "server-only";
+import { BLOG_AUTHOR } from "@/lib/blog-meta";
 import { dbConn } from "@/lib/db";
 
 /**
@@ -20,6 +21,19 @@ export type BlogComment = {
 export type CommentThread = BlogComment & { replies: BlogComment[] };
 
 export const COMMENT_MAX = 2000;
+/** Số bình luận gốc hiện dưới một bài (mới nhất) */
+const MAX_THREADS = 200;
+
+/** Có địa chỉ web → chờ admin duyệt (rác quảng cáo hầu như luôn kèm link): https…, www…, ten.com, bit.ly/abc */
+const HAS_LINK = /https?:|www\.|\b[a-z0-9-]+\.(?:com|net|org|vn|de|eu|info|shop|xyz|top|online|site|club|io|me|ru|cn|co|app|pro|gg|ly|link)\b|\b[a-z0-9-]+\.[a-z]{2,}\/\S/i;
+export const hasLink = (text: string) => HAS_LINK.test(text);
+
+/** Người đọc đặt tên trùng tác giả / trang → ghi rõ là người đọc. Làm lúc hiện nên đổi tên sau khi bình luận cũng không lách được */
+export function publicName(name: string, isAdmin: boolean): string {
+  if (isAdmin) return name;
+  const plain = name.normalize("NFKD").replace(/[^\p{L}]/gu, "").toLowerCase();
+  return plain === BLOG_AUTHOR.toLowerCase() || /hallovn|admin|quantri/.test(plain) ? `${name} (người đọc)` : name;
+}
 
 type Row = { id: number; slug: string; parent_id: number | null; user_id: number | null; name: string | null; role: string | null; body: string; status: CommentStatus; at: number };
 const SELECT = "SELECT c.id, c.slug, c.parent_id, c.user_id, c.body, c.status, c.at, u.name, u.role FROM blog_comments c LEFT JOIN users u ON u.id = c.user_id";
@@ -28,7 +42,7 @@ const toComment = (r: Row): BlogComment => ({
   slug: r.slug,
   parentId: r.parent_id,
   userId: r.user_id,
-  userName: r.name ?? "",
+  userName: publicName(r.name ?? "", r.role === "admin"),
   isAdmin: r.role === "admin",
   body: r.body,
   status: r.status,
@@ -44,8 +58,9 @@ export function getComment(id: number): BlogComment | null {
 export function commentThreads(slug: string, viewerId: number | null): CommentThread[] {
   const rows = (
     dbConn()
-      .prepare(`${SELECT} WHERE c.slug = ? AND (c.status IN ('visible', 'removed') OR (c.status = 'pending' AND c.user_id = ?)) ORDER BY c.id`)
-      .all(slug, viewerId ?? -1) as Row[]
+      .prepare(`${SELECT} WHERE c.slug = ? AND (c.status IN ('visible', 'removed') OR (c.status = 'pending' AND c.user_id = ?))
+         AND COALESCE(c.parent_id, c.id) IN (SELECT id FROM blog_comments WHERE slug = ? AND parent_id IS NULL ORDER BY id DESC LIMIT ${MAX_THREADS}) ORDER BY c.id`)
+      .all(slug, viewerId ?? -1, slug) as Row[]
   ).map(toComment);
   const roots = rows.filter((c) => c.parentId === null).map((c) => ({ ...c, replies: rows.filter((r) => r.parentId === c.id) }));
   return roots.filter((c) => c.status !== "removed" || c.replies.length).reverse();

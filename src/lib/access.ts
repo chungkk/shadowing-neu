@@ -41,6 +41,13 @@ export function dictationSentenceFor(user: User, lessonId: number, idx: number):
   return l && !l.ownerId && canViewLesson(user, l) && accessOf(user)(l) !== "locked" ? (mergeIntoSentences(l.segments)[idx]?.text ?? null) : null;
 }
 
+/** Số câu của bài "/lesson/<id>" mà người này xem được; null = không có bài. Để không ai ghi tiến độ cho bài bịa */
+export function progressSentenceCount(user: User, source: string): number | null {
+  const id = /^\/lesson\/(\d+)$/.exec(source)?.[1];
+  const l = id ? getLesson(Number(id)) : null;
+  return l && canViewLesson(user, l) ? mergeIntoSentences(l.segments).length : null;
+}
+
 /** Nguồn này có tính Exp chính tả không (chỉ bài của site — bài riêng thì không) */
 export function sourceEarnsPoints(source: string): boolean {
   const [, kind, id] = source.split("/");

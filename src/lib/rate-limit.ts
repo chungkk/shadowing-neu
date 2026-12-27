@@ -34,7 +34,7 @@ export function aiAllowed(user: { id: number; role?: string }): boolean {
  * → chặn tổng chi phí AI từ khách. Hết trần thì khách phải đăng nhập (người đã đăng nhập vẫn tính hạn mức riêng theo tài khoản).
  * Chỉ gọi khi hạn mức theo IP đã qua, để lượt bị chặn theo IP không ăn vào trần chung.
  */
-const GUEST_DAILY_CAP = { dub: 150, translate: 1500 } as const;
+const GUEST_DAILY_CAP = { dub: 150, translate: 1500, channel: 300 } as const;
 export function guestAiAllowed(kind: keyof typeof GUEST_DAILY_CAP): boolean {
   return allow(`guest:${kind}:day`, GUEST_DAILY_CAP[kind], 24 * 3600_000);
 }

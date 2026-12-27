@@ -180,6 +180,7 @@ function open() {
       at INTEGER NOT NULL -- ms
     );
     CREATE INDEX IF NOT EXISTS study_events_user_at ON study_events (user_id, at);
+    CREATE INDEX IF NOT EXISTS study_events_sentence ON study_events (user_id, source, idx, at); -- tra "câu này vừa nghe chưa"
     -- Lịch sử ôn: mỗi lần ôn 1 dòng (không ghi đè) → đo độ chính xác nhớ lại, còn nhớ sau 7/30 ngày, hiệu quả từng dạng bài
     CREATE TABLE IF NOT EXISTS review_events (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -2933,10 +2934,18 @@ export function recordStudyEvents(
   const db = conn();
   const add = db.prepare("INSERT INTO study_events (user_id, source, idx, kind, correct, at) VALUES (?, ?, ?, ?, ?, ?)");
   const recent = db.prepare("SELECT 1 FROM study_events WHERE user_id = ? AND at > ? AND source = ? AND idx = ? AND kind = 'heard' LIMIT 1");
-  for (const i of new Set(heard)) if (!recent.get(userId, now - HEARD_AGAIN_MS, source, i)) add.run(userId, source, i, "heard", 0, now);
-  for (const [k, r] of Object.entries(dictDone)) {
-    const old = prevDone[k];
-    if (r.correct > 0 && (old?.correct !== r.correct || old.total !== r.total)) add.run(userId, source, Number(k), "dict", r.correct, now);
+  // Một giao dịch cho cả lượt: ghi từng dòng riêng thì vài nghìn câu làm cả server đứng nhiều giây
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    for (const i of new Set(heard)) if (!recent.get(userId, now - HEARD_AGAIN_MS, source, i)) add.run(userId, source, i, "heard", 0, now);
+    for (const [k, r] of Object.entries(dictDone)) {
+      const old = prevDone[k];
+      if (r.correct > 0 && (old?.correct !== r.correct || old.total !== r.total)) add.run(userId, source, Number(k), "dict", r.correct, now);
+    }
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
   }
 }
 

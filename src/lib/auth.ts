@@ -13,6 +13,7 @@ export { AuthBusyError };
 export type { User };
 
 const COOKIE = "session";
+const BEARER_RE = /^Bearer\s+(\S+)$/i;
 const MAX_AGE = 60 * 60 * 24 * 30; // 30 ngày
 const RENEW_BEFORE_MS = 15 * 24 * 60 * 60 * 1000; // cookie web còn dưới 15 ngày → gia hạn
 
@@ -82,9 +83,11 @@ const safeEqual = (a: string, b: string) => {
 // Chống dò mật khẩu (lưu trong RAM, đủ cho 1 server; để ở globalThis → dùng chung giữa các route):
 // - mỗi IP 30 lần thử / 10 phút, bất kể email nào (chặn thử 1 mật khẩu trên nhiều email, spam băm tốn CPU)
 // - sai 5 lần từ cùng IP → khoá cặp email + IP đó, người khác không khoá được chủ tài khoản đang ở IP khác
-// - sai 50 lần trên 1 email từ mọi IP cộng lại → khoá email đó (dò mật khẩu từ nhiều IP)
-const g = globalThis as unknown as { __loginFailures?: Map<string, { count: number; until: number }>; __loginFailuresPrune?: { lastPrune: number } };
+// - sai 50 lần trên 1 email từ mọi IP cộng lại → khoá email đó (dò mật khẩu từ nhiều IP), trừ IP đã từng đăng nhập đúng email này
+//   → người khác cố tình gõ sai cũng không khoá được chủ tài khoản ở máy quen
+const g = globalThis as unknown as { __loginFailures?: Map<string, { count: number; until: number }>; __loginFailuresPrune?: { lastPrune: number }; __loginTrusted?: Map<string, number> };
 const failures = (g.__loginFailures ??= new Map());
+const trusted = (g.__loginTrusted ??= new Map());
 const failuresPrune = (g.__loginFailuresPrune ??= { lastPrune: 0 });
 const MAX_IP_TRIES = 30;
 const MAX_PAIR_FAILS = 5;
@@ -103,7 +106,7 @@ export async function authenticate(email: string, password: string): Promise<num
   const pair = `${email}|${ip}`;
   const counters = [
     { key: pair, max: MAX_PAIR_FAILS },
-    { key: email, max: MAX_EMAIL_FAILS },
+    ...((trusted.get(pair) ?? 0) > now ? [] : [{ key: email, max: MAX_EMAIL_FAILS }]),
   ].map((c) => {
     const f = failures.get(c.key);
     return { ...c, prev: f && f.until > now ? f.count : 0 };
@@ -149,7 +152,11 @@ export async function authenticate(email: string, password: string): Promise<num
 
   if (userId === null) return "Sai email hoặc mật khẩu";
   failures.delete(pair);
-  const emailFail = failures.get(email);
+  trusted.delete(pair); // ghi lại ở cuối Map → đầy thì bỏ mục cũ nhất
+  if (trusted.size >= 20_000) trusted.delete(trusted.keys().next().value!);
+  trusted.set(pair, now + 90 * 24 * 60 * 60 * 1000);
+  // Chỉ hoàn lại lượt vừa đếm; máy quen không đếm theo email nên không được làm bộ đếm lùi
+  const emailFail = counters.length > 1 ? failures.get(email) : undefined;
   if (emailFail) {
     if (emailFail.count <= 1) failures.delete(email);
     else failures.set(email, { count: emailFail.count - 1, until: emailFail.until });
@@ -212,7 +219,7 @@ export const getCurrentUser = cache(async (): Promise<User | null> => {
   await connection(); // chỉ chạy lúc request (dùng Date.now() để kiểm tra hạn)
   if (!secret()) return null;
   const h = await headers();
-  const bearer = h.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
+  const bearer = h.get("authorization")?.match(BEARER_RE)?.[1];
   if (bearer) return userFromToken(bearer);
   if (
     !isSameOriginCookieAllowed({
@@ -231,7 +238,7 @@ export const getCurrentUser = cache(async (): Promise<User | null> => {
 
 /** Token mới để trả trong JSON, chỉ cho app (gửi Bearer). Web dùng cookie httpOnly: không để script trên trang đọc được token */
 export async function tokenForApp(userId: number): Promise<string | null | undefined> {
-  return (await headers()).has("authorization") ? createToken(userId) : undefined;
+  return BEARER_RE.test((await headers()).get("authorization") ?? "") ? createToken(userId) : undefined;
 }
 
 /** Cookie đăng nhập của web có sắp hết hạn không */

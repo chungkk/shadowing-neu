@@ -101,7 +101,7 @@ function parseInline(text: string, keyPrefix: string): ReactNode[] {
 
     // Link nội bộ: [chữ](/duong-dan)
     if (text[i] === "[") {
-      const m = text.slice(i).match(/^\[([^\]]+)\]\((\/[^)\s]*)\)/);
+      const m = text.slice(i).match(/^\[([^\]]+)\]\((\/(?![/\\])[^)\s]*)\)/);
       if (m) {
         flush();
         const k = `${keyPrefix}-a-${keyCounter++}`;

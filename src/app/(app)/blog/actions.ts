@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { envAdminEmail, getCurrentUser } from "@/lib/auth";
 import { blogPath, getBlogPost } from "@/lib/blog";
-import { COMMENT_MAX, addComment, deleteComment, getComment } from "@/lib/blog-comments";
+import { COMMENT_MAX, addComment, deleteComment, getComment, hasLink } from "@/lib/blog-comments";
 import { saveFeedback } from "@/lib/db";
 import { mailConfigured, sendMail } from "@/lib/mail";
 import { allow, clientIp } from "@/lib/rate-limit";
@@ -12,8 +12,6 @@ import { SITE_URL } from "@/lib/site";
 export type CommentResult = { error?: string; ok?: string };
 
 const MIN = 60_000;
-/** Có địa chỉ web → chờ admin duyệt (rác quảng cáo hầu như luôn kèm link) */
-const HAS_LINK = /https?:|www\.|\b[a-z0-9-]+\.(?:com|net|org|vn|de|info|shop|xyz|top|online|site|club|io|me|ru|cn|link)\b/i;
 
 export async function postComment(input: { slug: string; parentId: number | null; body: string }): Promise<CommentResult> {
   const user = await getCurrentUser();
@@ -39,18 +37,19 @@ export async function postComment(input: { slug: string; parentId: number | null
   if (!admin && (!allow(`comment:u:${user.id}`, 5, 10 * MIN) || !allow(`comment:day:${user.id}`, 40, 24 * 60 * MIN) || !allow(`comment:ip:${await clientIp()}`, 15, 10 * MIN)))
     return { error: "Bạn viết hơi nhanh, chờ ít phút rồi gửi tiếp nhé." };
 
-  const status = !admin && HAS_LINK.test(body) ? "pending" : "visible";
+  const status = !admin && hasLink(body) ? "pending" : "visible";
   const id = addComment({ slug: post.slug, userId: user.id, parentId, body, status });
   const adminEmail = envAdminEmail();
-  if (id !== null && !admin && adminEmail && mailConfigured()) {
-    const esc = (v: string) => v.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-    const meta = `${user.name} · ${post.title}\n${SITE_URL}/admin/blog/binh-luan`;
+  // Trần chung 20 mail / giờ: mail này dùng chung hộp thư gửi mã đăng ký, không để bình luận dồn dập làm cạn hạn mức.
+  // Không chép tên và nội dung vào mail: người viết xoá bình luận thì không còn bản sao nào
+  if (id !== null && !admin && adminEmail && mailConfigured() && allow("comment-mail:all", 20, 60 * MIN)) {
+    const text = `Bài: ${post.title}\n${SITE_URL}/admin/blog/binh-luan`;
     // Gửi nền: lỗi gửi mail không làm hỏng việc lưu bình luận
     sendMail({
       to: adminEmail,
       subject: status === "pending" ? "[Bình luận] Có bình luận chờ duyệt" : "[Bình luận] Có bình luận mới",
-      text: `${body}\n\n—\n${meta}`,
-      html: `<p style="white-space:pre-wrap">${esc(body)}</p><hr><p style="white-space:pre-line;color:#555;font-size:13px">${esc(meta)}</p>`,
+      text,
+      html: `<p style="white-space:pre-line">${text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!)}</p>`,
     }).catch((e) => console.error("[mail] báo bình luận thất bại:", e));
   }
   refresh();
@@ -76,7 +75,8 @@ export async function reportComment(id: number): Promise<CommentResult> {
   saveFeedback({
     userId: user?.id ?? null,
     kind: "content",
-    message: `Báo cáo bình luận #${c.id} của ${c.userName} ở ${blogPath(c.slug)}:\n“${c.body}”\nXử lý ở /admin/blog/binh-luan`,
+    // Chỉ ghi mã: chép tên và nội dung vào đây thì chúng còn lại sau khi người viết xoá bình luận hoặc tài khoản
+    message: `Báo cáo bình luận #${c.id} ở ${blogPath(c.slug)}. Xem và xử lý ở /admin/blog/binh-luan`,
     email: user?.email ?? "",
     device: "",
   });

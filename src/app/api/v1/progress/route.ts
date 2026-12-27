@@ -1,8 +1,10 @@
 import type { NextRequest } from "next/server";
 import { addSpoken, dictCompleteCount, getProgress, getRoundPoints, listProgress, recordStudyEvents, resetProgress, saveProgress, type DictDraft, type DictResult } from "@/lib/db";
 import { normalizeDictLevel } from "@/lib/dictation";
+import { progressSentenceCount } from "@/lib/access";
 import { apiUser, body, fail, str } from "@/lib/api";
 import { percent } from "@/lib/progress";
+import { allow } from "@/lib/rate-limit";
 
 /** Luật "tối đa 3 bài Chính tả" đã bỏ — app bản cũ trên App Store vẫn đọc 2 trường này nên giữ, luôn rỗng */
 const LEGACY_LOCK_FIELDS = { dictationBlockers: [], dictationBlocker: null };
@@ -12,6 +14,11 @@ const LEGACY_LOCK_FIELDS = { dictationBlockers: [], dictationBlocker: null };
  * source: "/lesson/<id>" (giống link lưu kèm từ vựng).
  */
 const SOURCE_RE = /^\/lesson\/[\w-]{1,64}$/;
+/** Lưu dồn (đổi câu liên tục, app gửi bù nhiều bài sau khi mất mạng) vẫn dưới mức này; 429 thì app tự gửi lại sau */
+const saveAllowed = (userId: number) => allow(`progress:u:${userId}`, 240, 60_000);
+const TOO_FAST = "Lưu tiến độ quá nhanh, thử lại sau ít phút.";
+/** Tổng số chữ gõ dở giữ cho một bài */
+const DRAFT_CHARS = 200_000;
 const int = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : null);
 
 /** GET ?source=… → { progress } (null nếu chưa học), kèm điểm của lượt chính tả đang làm · không có source → { progress: [...] } mọi bài, mới nhất trước */
@@ -53,12 +60,17 @@ export async function GET(req: NextRequest) {
 export async function PUT(req: Request) {
   const user = await apiUser();
   if (user instanceof Response) return user;
+  if (!saveAllowed(user.id)) return fail(TOO_FAST, 429);
   const b = await body<{ source: string; title: string; idx: number; total: number; mode: string; dictLevel: string; dictDone: unknown; seen: unknown; heard: unknown; spoken: unknown; dictPick: unknown; dictDrafts: unknown }>(req);
   const source = str(b.source);
   if (!SOURCE_RE.test(source)) return fail("source không hợp lệ");
-  const total = int(b.total);
+  const sentences = progressSentenceCount(user, source);
+  if (sentences === null) return fail("Không tìm thấy bài học", 404);
+  const sentTotal = int(b.total);
   const idx = int(b.idx);
-  if (total === null || total > 10000 || idx === null) return fail("Tiến độ không hợp lệ");
+  if (sentTotal === null || sentTotal > 10000 || idx === null) return fail("Tiến độ không hợp lệ");
+  // App có thể còn giữ cách ngắt câu cũ của bài (nhiều câu hơn) → chừa rộng, chỉ chặn con số bịa
+  const total = Math.min(sentTotal, sentences * 2 + 50);
 
   const incoming: Record<string, DictResult> = {};
   if (b.dictDone && typeof b.dictDone === "object") {
@@ -84,15 +96,19 @@ export async function PUT(req: Request) {
   let dictDrafts: Record<string, DictDraft> = sameRound ? prev.dictDrafts : {};
   if (b.dictDrafts && typeof b.dictDrafts === "object") {
     dictDrafts = {};
+    let chars = 0;
     for (const [k, v] of Object.entries(b.dictDrafts as Record<string, DictDraft>).slice(0, 2000)) {
       const i = Number(k);
       if (!Number.isInteger(i) || i < 0 || i >= total || typeof v?.input !== "string" || !Array.isArray(v.revealed)) continue;
       const revealed = [...new Set(v.revealed.slice(0, 500).filter((r) => int(r) !== null))];
-      if (v.input.trim() || revealed.length) dictDrafts[i] = { input: v.input.slice(0, 2000), revealed };
+      const input = v.input.slice(0, 2000);
+      if ((chars += input.length) > DRAFT_CHARS) break;
+      if (input.trim() || revealed.length) dictDrafts[i] = { input, revealed };
     }
   }
   // Web và app bản cũ không gửi `heard` → lấy các câu lần đầu nghe
-  const heard = Array.isArray(b.heard) ? (b.heard.slice(0, 10000).filter((v) => int(v) !== null && v < total) as number[]) : [...seen].filter((i) => !prev?.seen.includes(i));
+  const before = new Set(prev?.seen);
+  const heard = Array.isArray(b.heard) ? (b.heard.slice(0, 10000).filter((v) => int(v) !== null && v < total) as number[]) : [...seen].filter((i) => !before.has(i));
   recordStudyEvents(user.id, source, heard, incoming, prev?.dictDone);
   saveProgress(user.id, {
     source,
@@ -118,6 +134,7 @@ export async function PUT(req: Request) {
 export async function PATCH(req: Request) {
   const user = await apiUser();
   if (user instanceof Response) return user;
+  if (!saveAllowed(user.id)) return fail(TOO_FAST, 429);
   const b = await body<{ source: string; spoken: unknown }>(req);
   const source = str(b.source);
   if (!SOURCE_RE.test(source) || !Array.isArray(b.spoken)) return fail("Tiến độ không hợp lệ");

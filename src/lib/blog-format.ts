@@ -203,7 +203,7 @@ export function parseLinks(text: string): { items: { href: string; label: string
   const errors: string[] = [];
   const items = nonEmptyLines(text).map((l) => {
     const [href = "", label = ""] = cells(l);
-    if (!/^\/(?!\/)\S*$/.test(href) || !label) errors.push(`Đọc tiếp “${l}”: viết “/duong-dan | chữ hiện ra”, chỉ dùng trang trong web.`);
+    if (!/^\/(?![/\\])\S*$/.test(href) || !label) errors.push(`Đọc tiếp “${l}”: viết “/duong-dan | chữ hiện ra”, chỉ dùng trang trong web.`);
     return { href, label };
   });
   return { items, errors };

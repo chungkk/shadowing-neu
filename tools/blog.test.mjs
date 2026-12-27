@@ -115,3 +115,11 @@ test("bình luận: chờ duyệt chỉ người viết thấy, xoá tài khoả
   assert.deepEqual(shown(null), []);
   assert.equal(cm.getComment(root), null);
 });
+
+test("link rút gọn cũng chờ duyệt, câu thường thì không; tên giả tác giả bị ghi rõ", () => {
+  for (const s of ["https://a.b", "bit.ly/abc", "discord.gg/x1", "shop.eu", "mua ở abc.com"]) assert.ok(cm.hasLink(s), s);
+  for (const s of ["z.B. so", "Hay quá...cảm ơn", "ngày 27.12.2026", "der/die/das", "A2.Mình học"]) assert.ok(!cm.hasLink(s), s);
+  for (const n of ["Lisa", "l i s a", "Lisa ✔", "Hallo VN", "Admin1"]) assert.match(cm.publicName(n, false), /người đọc/, n);
+  assert.equal(cm.publicName("Lisa", true), "Lisa");
+  assert.equal(cm.publicName("Lisa Nguyen", false), "Lisa Nguyen");
+});

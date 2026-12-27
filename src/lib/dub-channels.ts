@@ -161,6 +161,15 @@ export function getCachedDubChannelVideos(videosUrl: string, limit = DEFAULT_DUB
   return hit?.data ?? null;
 }
 
+/** Số yt-dlp chạy cùng lúc cho trang Thuyết minh: nhiều người mở kênh lạ một lượt không làm VPS hết RAM */
+const MAX_RUNNING = 3;
+let running = 0;
+export class ChannelBusyError extends Error {
+  constructor() {
+    super("Nhiều người đang tải danh sách kênh, thử lại sau ít giây nhé.");
+  }
+}
+
 async function fetchRssFallback(videosUrl: string, explicitChannelId: string | undefined, limit: number): Promise<ChannelListing | null> {
   const cid = explicitChannelId || videosUrl.match(/\/channel\/(UC[\w-]{22})/)?.[1];
   if (!cid) return null;
@@ -195,7 +204,13 @@ export async function fetchDubChannelVideos(opts: {
       if (clearMemCache) clearChannelCache(videosUrl);
       let listing: ChannelListing;
       try {
-        listing = await ytdlpChannel(videosUrl, limit);
+        if (running >= MAX_RUNNING) throw new ChannelBusyError();
+        running++;
+        try {
+          listing = await ytdlpChannel(videosUrl, limit);
+        } finally {
+          running--;
+        }
       } catch (err) {
         const rss = await fetchRssFallback(videosUrl, channelId, limit).catch(() => null);
         if (!rss) throw err;
