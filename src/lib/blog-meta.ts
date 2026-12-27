@@ -40,6 +40,9 @@ export const blogWordCount = (post: BlogPost) => blogPlainText(post).split(/\s+/
 /** Phút đọc: 200 chữ / phút */
 export const blogReadMinutes = (post: BlogPost) => Math.max(1, Math.round(blogWordCount(post) / 200));
 
+/** 4.75 → "4,8" · 5 → "5" */
+export const formatStars = (avg: number) => avg.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
+
 /** Mục lục: các phần có trên trang, đúng thứ tự BlogPostView hiện */
 export const blogToc = (post: BlogPost) => [
   ...post.sections.map((s) => ({ id: s.id, label: stripGrammarMarkup(s.heading) })),

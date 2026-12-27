@@ -13,7 +13,7 @@ import type { Locale } from '@/components/company/LocaleContext';
  * - KI: src/lib/translate.ts, word.ts, punctuate.ts, whisper.ts · Sprachausgabe: src/lib/tts.ts
  * - Sprechräume (WebRTC, STUN von Google, optional TURN): src/lib/sprechen.ts
  * - E-Mail (SMTP, Standard Gmail): src/lib/mail.ts · Feedback/Support-Formular: /api/v1/feedback
- * - Cookies: session, lx_class, lx_lang, lid_state · AdSense: (app)/layout.tsx · AdMob (App, nur iOS): mobile/src/lib/ads.ts
+ * - Cookies: session, lx_class, lx_lang, lid_state, blog_reader · AdSense: (app)/layout.tsx · AdMob (App, nur iOS): mobile/src/lib/ads.ts
  * - Backups: scripts/backup (täglich, 7 Stände auf dem Server, bis zu 60 Stände als Kopie beim Betreiber)
  */
 
@@ -151,6 +151,7 @@ const body: Record<Locale, LegalSection[]> = {
                 'Wenn Sie einen Beitrag unter [/blog](/blog) kommentieren, speichern wir Ihren Text, den Zeitpunkt und die Verbindung zu Ihrem Konto. Text, Datum und Ihr Kontoname sind für alle Besucher und für Suchmaschinen sichtbar; Ihre E-Mail-Adresse und Ihr Profilbild zeigen wir dort nicht. Über neue Kommentare werden wir per E-Mail benachrichtigt.',
                 'Kommentare mit Links prüfen wir vor der Veröffentlichung. Wir können Kommentare ausblenden oder löschen, zum Beispiel bei Spam oder Beleidigungen; jeder Besucher kann einen Kommentar melden.',
                 'Sie können eigene Kommentare jederzeit direkt am Kommentar löschen. Mit dem Konto werden auch Ihre Kommentare gelöscht; haben andere darauf geantwortet, bleibt nur ein leerer Platzhalter ohne Text und Namen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, für die Prüfung unser berechtigtes Interesse an einem sicheren Kommentarbereich (Art. 6 Abs. 1 lit. f DSGVO).',
+                '**Sternebewertung:** Wenn Sie einen Beitrag bewerten, speichern wir die Sternezahl, den Zeitpunkt und Ihr Konto bzw. ohne Anmeldung die zufällige Kennung aus dem Cookie „blog_reader“. Öffentlich sichtbar sind nur Durchschnitt und Anzahl. Ihre IP-Adresse nutzen wir kurzzeitig im Arbeitsspeicher, um Mehrfachbewertungen zu begrenzen. Mit dem Konto werden auch Ihre Bewertungen gelöscht. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b und f DSGVO.',
             ],
         },
         {
@@ -174,6 +175,7 @@ const body: Record<Locale, LegalSection[]> = {
                     list: [
                         '„session“: hält Sie angemeldet (30 Tage).',
                         '„lx_class“, „lx_lang“, „lid_state“: gewählte Führerscheinklasse, Sprache der Fragen und Bundesland (1 Jahr).',
+                        '„blog_reader“: zufällige Kennung, damit Ihre Sternebewertung eines Beitrags nur einmal zählt und Sie sie ändern können; wird erst gesetzt, wenn Sie ohne Anmeldung bewerten (1 Jahr).',
                     ],
                 },
                 'Im lokalen Speicher Ihres Browsers bzw. der App legen wir Einstellungen ab, z. B. Sprache, helles/dunkles Design, Lerneinstellungen und noch nicht übertragene Antworten. Diese Daten verlassen Ihr Gerät nicht, solange Sie nicht angemeldet sind.',
@@ -343,6 +345,7 @@ const body: Record<Locale, LegalSection[]> = {
                 'If you comment on a post under [/blog](/blog), we store your text, the time and the link to your account. The text, date and your account name are visible to all visitors and to search engines; we do not show your email address or profile picture there. We are notified of new comments by email.',
                 'We review comments containing links before they are published. We may hide or delete comments, for example spam or insults; any visitor can report a comment.',
                 'You can delete your own comments at any time, directly at the comment. Deleting your account also deletes your comments; if others have replied, only an empty placeholder without text or name remains. The legal basis is Art. 6(1)(b) GDPR and, for moderation, our legitimate interest in a safe comment section (Art. 6(1)(f) GDPR).',
+                '**Star ratings:** When you rate a post, we store the number of stars, the time and your account or, without signing in, the random identifier from the “blog_reader” cookie. Only the average and the number of ratings are public. We briefly use your IP address in memory to limit repeated ratings. Deleting your account also deletes your ratings. The legal basis is Art. 6(1)(b) and (f) GDPR.',
             ],
         },
         {
@@ -366,6 +369,7 @@ const body: Record<Locale, LegalSection[]> = {
                     list: [
                         '“session”: keeps you signed in (30 days).',
                         '“lx_class”, “lx_lang”, “lid_state”: chosen licence class, question language and federal state (1 year).',
+                        '“blog_reader”: a random identifier so that your star rating of a post counts only once and you can change it; only set when you rate without signing in (1 year).',
                     ],
                 },
                 'In your browser’s or the app’s local storage we keep settings such as language, light/dark theme, learning preferences and answers not yet synced. This data does not leave your device unless you are signed in.',
@@ -535,6 +539,7 @@ const body: Record<Locale, LegalSection[]> = {
                 'Khi bạn bình luận dưới một bài ở [/blog](/blog), chúng tôi lưu nội dung, thời điểm và liên kết với tài khoản của bạn. Nội dung, ngày và tên tài khoản hiện công khai với mọi người xem và công cụ tìm kiếm; email và ảnh đại diện của bạn không hiện ở đó. Chúng tôi nhận thông báo qua email khi có bình luận mới.',
                 'Bình luận có link được duyệt trước khi hiện. Chúng tôi có thể ẩn hoặc xoá bình luận, ví dụ khi là quảng cáo rác hoặc xúc phạm; ai cũng có thể báo cáo một bình luận.',
                 'Bạn xoá được bình luận của mình bất cứ lúc nào, ngay tại bình luận đó. Xoá tài khoản thì bình luận cũng bị xoá; nếu có người khác đã trả lời thì chỉ còn chỗ trống, không có nội dung và tên. Cơ sở pháp lý là Điều 6 khoản 1 điểm b GDPR; với việc kiểm duyệt là lợi ích hợp pháp của chúng tôi trong việc giữ khu bình luận an toàn (Điều 6 khoản 1 điểm f GDPR).',
+                '**Chấm sao:** Khi bạn chấm sao một bài, chúng tôi lưu số sao, thời điểm và tài khoản của bạn, hoặc mã ngẫu nhiên trong cookie “blog_reader” nếu bạn không đăng nhập. Chỉ điểm trung bình và số lượt chấm hiện công khai. Địa chỉ IP chỉ được giữ tạm trong bộ nhớ để hạn chế chấm nhiều lần. Xoá tài khoản thì lượt chấm của bạn cũng bị xoá. Cơ sở pháp lý là Điều 6 khoản 1 điểm b và f GDPR.',
             ],
         },
         {
@@ -558,6 +563,7 @@ const body: Record<Locale, LegalSection[]> = {
                     list: [
                         '“session”: giữ bạn đăng nhập (30 ngày).',
                         '“lx_class”, “lx_lang”, “lid_state”: hạng bằng lái, ngôn ngữ câu hỏi và bang bạn đã chọn (1 năm).',
+                        '“blog_reader”: mã ngẫu nhiên để lượt chấm sao một bài chỉ tính một lần và bạn đổi lại được; chỉ đặt khi bạn chấm mà không đăng nhập (1 năm).',
                     ],
                 },
                 'Trong bộ nhớ cục bộ của trình duyệt hoặc ứng dụng, chúng tôi lưu các cài đặt như ngôn ngữ, giao diện sáng/tối, tuỳ chọn học và câu trả lời chưa kịp đồng bộ. Khi bạn chưa đăng nhập, các dữ liệu này không rời khỏi thiết bị.',

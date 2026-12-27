@@ -4,6 +4,8 @@ import { ExternalLink, Eye, EyeOff, PenLine, Plus } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { BLOG_NAME, blogAuthor, blogDate, blogKindLabel, blogPath, blogWordCount, listStoredPosts } from "@/lib/blog";
 import { commentCountBySlug } from "@/lib/blog-comments";
+import { formatStars } from "@/lib/blog-meta";
+import { ratingBySlug } from "@/lib/blog-ratings";
 import LevelBadge from "@/components/LevelBadge";
 import { ListSkeleton } from "@/components/Skeleton";
 import { Button, ButtonLink } from "@/components/ui/Button";
@@ -15,6 +17,11 @@ async function PostList() {
   await requireAdmin("/admin/blog");
   const posts = listStoredPosts();
   const comments = commentCountBySlug();
+  const ratings = ratingBySlug();
+  const stars = (slug: string) => {
+    const r = ratings.get(slug);
+    return r ? `${formatStars(r.avg)} sao (${r.count} lượt)` : "Chưa ai chấm sao";
+  };
   return (
     <>
       <AdminPageHeader
@@ -45,6 +52,7 @@ async function PostList() {
                     {post.updated && <span>{blogDate(post.updated)}</span>}
                     <span>{blogWordCount(post).toLocaleString("vi-VN")} chữ</span>
                     <span>{comments.get(post.slug) ?? 0} bình luận</span>
+                    <span>{stars(post.slug)}</span>
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-1.5">
@@ -69,7 +77,7 @@ async function PostList() {
                       )}
                     </Button>
                   </form>
-                  <DeleteButton action={removePost.bind(null, post.slug)} confirmText={`Xoá bài “${post.title}” và mọi bình luận của bài? Không lấy lại được. Chỉ muốn tạm cất thì bấm Ẩn.`} />
+                  <DeleteButton action={removePost.bind(null, post.slug)} confirmText={`Xoá bài “${post.title}” cùng mọi bình luận và lượt chấm sao của bài? Không lấy lại được. Chỉ muốn tạm cất thì bấm Ẩn.`} />
                 </div>
               </li>
             ))}

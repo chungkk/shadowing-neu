@@ -450,6 +450,16 @@ function open() {
     CREATE INDEX IF NOT EXISTS blog_comments_slug ON blog_comments (slug, status);
     CREATE INDEX IF NOT EXISTS blog_comments_parent ON blog_comments (parent_id);
     CREATE INDEX IF NOT EXISTS blog_comments_user ON blog_comments (user_id);
+    -- Chấm sao bài (lib/blog-ratings.ts): mỗi người một lượt cho mỗi bài
+    CREATE TABLE IF NOT EXISTS blog_ratings (
+      slug TEXT NOT NULL,
+      voter TEXT NOT NULL, -- 'u:<id>' | 'g:<mã trong cookie của khách>'
+      user_id INTEGER, -- NULL = khách
+      stars INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5),
+      at INTEGER NOT NULL, -- ms
+      PRIMARY KEY (slug, voter)
+    );
+    CREATE INDEX IF NOT EXISTS blog_ratings_user ON blog_ratings (user_id);
   `);
   // Phụ đề YouTube trước đây chỉ lưu 7 ngày → giờ lưu vĩnh viễn
   db.exec("UPDATE transcript_cache SET expires_at = NULL WHERE key LIKE 'ytp:%' AND expires_at IS NOT NULL");
@@ -1606,6 +1616,7 @@ export function deleteUser(id: number) {
     conn().prepare("DELETE FROM lesson_unlocks WHERE user_id = ?").run(id);
     for (const r of conn().prepare("SELECT id FROM lessons WHERE owner_id = ?").all(id) as { id: number }[]) deleteLesson(r.id); // bài riêng của người này
     conn().prepare("UPDATE feedback SET user_id = NULL, email = '' WHERE user_id = ?").run(id); // giữ nội dung góp ý, bỏ liên kết người gửi
+    conn().prepare("DELETE FROM blog_ratings WHERE user_id = ?").run(id);
     // Bình luận: xoá hẳn; cái có người khác trả lời thì chỉ còn chỗ trống, không chữ, không tên
     conn()
       .prepare("DELETE FROM blog_comments WHERE user_id = ? AND NOT EXISTS (SELECT 1 FROM blog_comments r WHERE r.parent_id = blog_comments.id AND r.user_id IS NOT ?)")
@@ -1655,6 +1666,7 @@ export function exportUserData(id: number): Record<string, unknown> | null {
     studyHistory: rows("SELECT source, idx, kind, correct, at FROM study_events WHERE user_id = ? ORDER BY at"),
     lessonUnlocks: rows("SELECT lesson_id, kind, cost, at FROM lesson_unlocks WHERE user_id = ?"),
     feedback: rows("SELECT kind, message, created_at FROM feedback WHERE user_id = ? ORDER BY id"),
+    blogRatings: rows("SELECT slug, stars, at FROM blog_ratings WHERE user_id = ? ORDER BY at"),
     blogComments: rows("SELECT slug, body, status, at FROM blog_comments WHERE user_id = ? ORDER BY id"),
   };
 }

@@ -123,3 +123,23 @@ test("link rút gọn cũng chờ duyệt, câu thường thì không; tên gi�
   assert.equal(cm.publicName("Lisa", true), "Lisa");
   assert.equal(cm.publicName("Lisa Nguyen", false), "Lisa Nguyen");
 });
+
+const rt = await import("../src/lib/blog-ratings.ts");
+test("chấm sao: mỗi người một lượt, chấm lại thì thay, đăng nhập thì gộp lượt khách, xoá tài khoản thì mất lượt", () => {
+  const id = db.createUser({ email: "sao@example.com", name: "Sao", passwordHash: "x", role: "user" });
+  const guest = rt.guestVoter("123e4567-e89b-12d3-a456-426614174000");
+  assert.equal(rt.guestVoter("u:1"), null);
+  assert.deepEqual(rt.ratingOf("r"), { avg: 0, count: 0 });
+  const save = (userId, g, stars) => rt.saveRating({ slug: "r", userId, guest: g, stars });
+  save(null, guest, 2);
+  save(null, guest, 4);
+  assert.deepEqual(rt.ratingOf("r"), { avg: 4, count: 1 });
+  save(id, guest, 5);
+  assert.deepEqual(rt.ratingOf("r"), { avg: 5, count: 1 });
+  save(null, guest, 2);
+  assert.deepEqual(rt.ratingBySlug().get("r"), { avg: 3.5, count: 2 });
+  assert.throws(() => save(null, guest, 6));
+  assert.equal(db.exportUserData(id).blogRatings.length, 1);
+  db.deleteUser(id);
+  assert.deepEqual(rt.ratingOf("r"), { avg: 2, count: 1 });
+});

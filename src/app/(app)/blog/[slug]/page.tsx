@@ -3,11 +3,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, Star } from "lucide-react";
 import LevelBadge from "@/components/LevelBadge";
 import { ListSkeleton } from "@/components/Skeleton";
 import BlogCard from "@/components/blog/BlogCard";
 import BlogComments from "@/components/blog/BlogComments";
+import BlogRating from "@/components/blog/BlogRating";
 import BlogPostView from "@/components/blog/BlogPostView";
 import { TocRail } from "@/components/blog/BlogToc";
 import { commentThreads } from "@/lib/blog-comments";
@@ -21,9 +22,11 @@ import {
   blogReadMinutes,
   blogToc,
   blogWordCount,
+  formatStars,
   getBlogPost,
   relatedPosts,
 } from "@/lib/blog";
+import { ratingOf } from "@/lib/blog-ratings";
 import { pageMeta } from "@/lib/page-meta";
 import { ORGANIZATION_ID, serializeJsonLd } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
@@ -63,6 +66,7 @@ async function PostContent({ params }: PageProps) {
     .filter((c) => c.status === "visible");
   const related = relatedPosts(post);
   const toc = blogToc(post);
+  const rating = ratingOf(post.slug);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -142,10 +146,20 @@ async function PostContent({ params }: PageProps) {
                     ·
                   </span>
                   <span>đọc {blogReadMinutes(post)} phút</span>
+                  {rating.count > 0 && (
+                    <a href="#danh-gia" aria-label={`${formatStars(rating.avg)} trên 5 sao, ${rating.count} lượt chấm`} className="inline-flex items-center gap-1 hover:text-foreground sm:ml-1">
+                      <Star className="size-4 fill-gold text-gold" aria-hidden />
+                      <b className="font-semibold text-foreground">{formatStars(rating.avg)}</b> ({rating.count.toLocaleString("vi-VN")})
+                    </a>
+                  )}
                 </p>
               </header>
 
               <BlogPostView key={post.slug} post={post} toc={toc} />
+
+              <Suspense fallback={<div className="skeleton h-20 rounded-[var(--radius)]" />}>
+                <BlogRating slug={post.slug} />
+              </Suspense>
 
               {post.links.length > 0 && (
                 <section aria-labelledby="doc-tiep" className="mt-4 flex flex-col gap-3 border-t border-line pt-8 sm:mt-8">

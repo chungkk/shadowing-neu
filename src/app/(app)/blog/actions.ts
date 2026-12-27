@@ -1,9 +1,12 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { refresh } from "next/cache";
+import { cookies } from "next/headers";
 import { envAdminEmail, getCurrentUser } from "@/lib/auth";
 import { blogPath, getBlogPost } from "@/lib/blog";
 import { COMMENT_MAX, addComment, deleteComment, getComment, hasLink } from "@/lib/blog-comments";
+import { READER_COOKIE, guestVoter, saveRating, starsBy } from "@/lib/blog-ratings";
 import { saveFeedback } from "@/lib/db";
 import { mailConfigured, sendMail } from "@/lib/mail";
 import { allow, clientIp } from "@/lib/rate-limit";
@@ -54,6 +57,32 @@ export async function postComment(input: { slug: string; parentId: number | null
   }
   refresh();
   return { ok: status === "pending" ? "Đã gửi. Bình luận có link nên sẽ hiện sau khi được duyệt." : "Đã đăng bình luận." };
+}
+
+/** Chấm 1–5 sao, khách cũng chấm được. Admin không chấm: điểm phải là của người đọc */
+export async function rateBlogPost(slug: string, stars: number): Promise<CommentResult> {
+  if (!Number.isInteger(stars) || stars < 1 || stars > 5) return { error: "Chọn từ 1 đến 5 sao nhé." };
+  const user = await getCurrentUser();
+  if (user?.role === "admin") return { error: "Tài khoản quản trị không chấm bài của trang mình." };
+  const post = getBlogPost(String(slug));
+  if (!post) return { error: "Bài này không còn nữa." };
+
+  const jar = await cookies();
+  let guest = guestVoter(jar.get(READER_COOKIE)?.value);
+  const ip = await clientIp();
+  const isNew = starsBy(post.slug, user ? `u:${user.id}` : guest) === null;
+  // Xoá cookie rồi chấm lại thì thành "khách mới" → mỗi mạng tối đa 5 lượt khách mới cho một bài mỗi ngày
+  if (!allow(`rate:ip:${ip}`, 30, 10 * MIN) || (!user && isNew && !allow(`rate:new:${ip}:${post.slug}`, 5, 24 * 60 * MIN)))
+    return { error: "Mạng này vừa chấm khá nhiều, thử lại sau nhé." };
+
+  if (!user && !guest) {
+    const id = randomUUID();
+    jar.set(READER_COOKIE, id, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 365 * 24 * 3600 });
+    guest = guestVoter(id);
+  }
+  saveRating({ slug: post.slug, userId: user?.id ?? null, guest, stars });
+  refresh();
+  return {};
 }
 
 /** Người viết tự xoá, hoặc admin xoá */

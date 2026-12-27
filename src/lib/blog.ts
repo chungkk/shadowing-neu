@@ -70,7 +70,7 @@ export function saveStoredPost(post: BlogPost, status: BlogStatus) {
     .run(post.slug, status, JSON.stringify(post), Date.now(), Date.now());
 }
 
-/** Xoá bài cùng mọi bình luận của bài */
+/** Xoá bài cùng mọi bình luận và lượt chấm sao của bài */
 export function deleteStoredPost(slug: string) {
   const stored = getStoredPost(slug);
   if (!stored) return;
@@ -78,6 +78,7 @@ export function deleteStoredPost(slug: string) {
   db.exec("BEGIN IMMEDIATE");
   try {
     db.prepare("DELETE FROM blog_comments WHERE slug = ?").run(slug);
+    db.prepare("DELETE FROM blog_ratings WHERE slug = ?").run(slug);
     db.prepare(
       `INSERT INTO blog_posts (slug, status, data, created_at, updated_at) VALUES (?, 'deleted', '{}', ?, ?)
        ON CONFLICT (slug) DO UPDATE SET status = 'deleted', data = '{}', updated_at = excluded.updated_at`,
