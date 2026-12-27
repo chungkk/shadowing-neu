@@ -8,7 +8,14 @@ ARG BGUTIL_VERSION=2.0.2
 FROM node:24-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci
+# Mạng VPS có lúc đứt giữa chừng (ECONNRESET, vd. onnxruntime-node ~115 MB) mà npm không tự tải lại gói bị đứt:
+# giữ cache npm giữa các lần build (gói đã tải không tải lại) và thử tối đa 4 lần; vẫn lỗi → dừng build.
+RUN --mount=type=cache,target=/root/.npm \
+    for i in 1 2 3 4; do \
+      npm ci --prefer-offline && exit 0; \
+      echo "npm ci lỗi (lần $i), thử lại sau $((i * 10))s…"; sleep $((i * 10)); \
+    done; \
+    exit 1
 
 FROM node:24-slim AS build
 WORKDIR /app
