@@ -1,58 +1,44 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Copy, ExternalLink, Loader2, X } from "lucide-react";
 import { Button, IconButton, buttonVariants } from "@/components/ui/Button";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { clientApi } from "@/lib/client-api";
-import { buildGeminiPrompt, sentencesOfLesson, wordsOfLesson, type PromptWord } from "@/lib/gemini-prompt";
-import { isSentence } from "@/lib/review";
 
-type VocabRow = PromptWord & { sourceUrl: string | null; examples: { context: string; sourceUrl: string | null }[] };
-type SavedItems = { words: PromptWord[]; sentences: string[] };
-const NOTHING: SavedItems = { words: [], sentences: [] };
+type Practice = { prompt: string; words: number; sentences: number };
 
-/** "Luyện nói với Gemini" (chỉ người đã đăng nhập): ghép câu lệnh + từ / câu đã lưu trong bài + phụ đề → chép rồi dán vào Gemini */
-export default function GeminiPromptDialog({
-  title,
-  level,
-  texts,
-  sourceUrl,
-  onClose,
-}: {
-  title: string;
-  level?: string;
-  texts: string[];
-  sourceUrl: string | null;
-  onClose: () => void;
-}) {
+/** "Luyện nói với Gemini" (chỉ người đã đăng nhập): câu lệnh do server ghép (luật + từ / câu đã lưu trong bài + phụ đề) → chép rồi dán vào Gemini */
+export default function GeminiPromptDialog({ lessonId, onClose }: { lessonId: number; onClose: () => void }) {
   const panel = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   useDialogFocus(panel, true);
-  const canLoad = !!sourceUrl;
-  const [items, setItems] = useState<SavedItems | null>(canLoad ? null : NOTHING);
+  const [data, setData] = useState<Practice | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
 
   // Tải lại mỗi lần mở để có cả từ / câu vừa lưu
   useEffect(() => {
-    if (!canLoad) return;
     let alive = true;
-    Promise.all([clientApi<{ vocab: VocabRow[] }>("/vocab"), clientApi<{ stars: { text: string }[] }>("/stars")])
-      .then(([{ vocab }, { stars }]) => {
-        if (alive) setItems({ words: wordsOfLesson(vocab.filter((v) => !isSentence(v)), sourceUrl!), sentences: sentencesOfLesson(stars, texts) });
-      })
+    clientApi<Practice>(`/lessons/${lessonId}/practice-prompt`)
+      .then((r) => alive && setData(r))
       .catch((e) => {
         if (!alive) return;
-        setError(`Chưa lấy được từ và câu đã lưu: ${(e as Error).message}. Câu lệnh bên dưới chỉ có nội dung bài.`);
-        setItems(NOTHING);
+        setError(`Chưa tạo được câu lệnh: ${(e as Error).message}`);
+        setFailed(true);
       });
     return () => {
       alive = false;
     };
-  }, [canLoad, sourceUrl, texts]);
-
-  const prompt = useMemo(() => (items ? buildGeminiPrompt({ title, level, texts, ...items }) : ""), [items, title, level, texts]);
+  }, [lessonId, tries]);
+  const retry = () => {
+    setFailed(false);
+    setError("");
+    setTries((n) => n + 1);
+  };
+  const prompt = data?.prompt ?? "";
 
   const copy = async () => {
     try {
@@ -84,15 +70,15 @@ export default function GeminiPromptDialog({
           </IconButton>
         </div>
         <div className="dialog-body">
-          <p className="text-sm text-muted">Chép câu lệnh, dán vào Gemini rồi gửi. Sau đó bật chế độ nói (Live) ngay trong cuộc trò chuyện đó.</p>
+          <p className="text-sm text-muted">Chép câu lệnh, dán vào Gemini rồi gửi. Khi Gemini báo sẵn sàng, bật chế độ nói (Live) rồi nói “bắt đầu”.</p>
           <p className="text-sm font-semibold" aria-live="polite">
-            {!items ? (
+            {failed ? null : !data ? (
               <span className="flex items-center gap-2 text-muted">
-                <Loader2 className="size-4 animate-spin" /> Đang lấy từ và câu đã lưu…
+                <Loader2 className="size-4 animate-spin" /> Đang tạo câu lệnh…
               </span>
-            ) : items.words.length + items.sentences.length > 0 ? (
-              `Bài này có ${items.words.length} từ và ${items.sentences.length} câu đã lưu`
-            ) : error ? null : (
+            ) : data.words + data.sentences > 0 ? (
+              `Bài này có ${data.words} từ và ${data.sentences} câu đã lưu`
+            ) : (
               "Bạn chưa lưu từ hay câu nào trong bài này, Gemini sẽ tự chọn từ trong bài."
             )}
           </p>
@@ -103,9 +89,15 @@ export default function GeminiPromptDialog({
             </p>
           )}
           <div className="grid gap-2 sm:grid-cols-2">
-            <Button size="lg" variant={copied ? undefined : "primary"} disabled={!items} onClick={copy}>
-              {copied ? <Check className="size-5" /> : <Copy className="size-5" />} {copied ? "Đã chép" : "Chép câu lệnh"}
-            </Button>
+            {failed ? (
+              <Button size="lg" variant="primary" onClick={retry}>
+                Thử lại
+              </Button>
+            ) : (
+              <Button size="lg" variant={copied ? undefined : "primary"} disabled={!data} onClick={copy}>
+                {copied ? <Check className="size-5" /> : <Copy className="size-5" />} {copied ? "Đã chép" : "Chép câu lệnh"}
+              </Button>
+            )}
             <a href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" className={buttonVariants({ size: "lg", variant: copied ? "primary" : undefined })}>
               Mở Gemini <ExternalLink className="size-5" />
             </a>

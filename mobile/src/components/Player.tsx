@@ -2598,9 +2598,7 @@ export default function Player({
         </View>
       </Modal>
 
-      {geminiOpen && !!user && (
-        <GeminiSheet title={title} level={earnPoints ? lessonLevel : undefined} texts={texts} sourceUrl={sourceUrl} onClose={() => setGeminiOpen(false)} />
-      )}
+      {geminiOpen && !!user && lessonId !== undefined && <GeminiSheet lessonId={lessonId} onClose={() => setGeminiOpen(false)} />}
 
       <WordSheet
         word={picked?.word ?? null}

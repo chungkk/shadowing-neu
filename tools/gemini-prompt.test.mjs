@@ -33,3 +33,11 @@ test("bài dài bị cắt ở câu trọn vẹn, từ lấy mục mới nhất"
   assert.equal(p.match(/^- w\d+\.$/gm).length, MAX_WORDS);
   assert.ok(p.includes("- w0.") && !p.includes("- w59."));
 });
+
+test("luật cho lúc nói: chờ 'bắt đầu', lượt ngắn, không lộ từ, nghe không rõ thì hỏi", () => {
+  const p = buildGeminiPrompt(base);
+  for (const r of [/Chưa ra đề/, /Khi tôi nói "bắt đầu": ra đề đầu tiên theo kiểu 1/, /tối đa 3–4 câu ngắn/, /tối đa 2 lỗi/, /Không nói trước từ/, /thì hỏi lại, đừng đoán/, /ra đề bằng tiếng Việt/, /trình độ A2/]) assert.match(p, r);
+  const noLevel = buildGeminiPrompt({ ...base, level: undefined });
+  assert.match(noLevel, /hỏi trình độ của tôi/);
+  assert.doesNotMatch(noLevel, /undefined/);
+});
