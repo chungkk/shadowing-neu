@@ -3,6 +3,7 @@
 import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 import { BLOG_POSTS } from "@/content/blog";
+import { todayBerlin } from "@/lib/tz";
 
 const DB_PATH = process.env.DATABASE_PATH ?? path.join(process.cwd(), "data", "shadow.db");
 const TTL_MS = 3_000; // bài admin vừa đăng chỉ 404 tối đa vài giây
@@ -12,11 +13,12 @@ let cache: { at: number; slugs: Set<string> } | null = null;
 
 export function isBlogSlug(slug: string): boolean {
   if (!cache || Date.now() - cache.at >= TTL_MS) {
-    const slugs = new Set(BLOG_POSTS.map((p) => p.slug));
+    const today = todayBerlin(); // bài hẹn ngày: chưa tới ngày thì 404
+    const slugs = new Set(BLOG_POSTS.filter((p) => p.published <= today).map((p) => p.slug));
     try {
       db ??= new DatabaseSync(DB_PATH, { readOnly: true, timeout: 2000 });
-      for (const r of db.prepare("SELECT slug, status FROM blog_posts").all() as { slug: string; status: string }[]) {
-        if (r.status === "published") slugs.add(r.slug);
+      for (const r of db.prepare("SELECT slug, status, json_extract(data, '$.published') AS published FROM blog_posts").all() as { slug: string; status: string; published: string | null }[]) {
+        if (r.status === "published" && (r.published ?? "") <= today) slugs.add(r.slug);
         else slugs.delete(r.slug);
       }
     } catch {

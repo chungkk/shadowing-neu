@@ -11,3 +11,6 @@ export function berlinOffset(now = new Date()): number {
   const mins = Number(m[2]) * 60 + Number(m[3] ?? 0);
   return m[1] === "+" ? -mins : mins;
 }
+
+/** Hôm nay theo giờ Đức, dạng YYYY-MM-DD */
+export const todayBerlin = (now = new Date()): string => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(now);

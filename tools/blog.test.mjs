@@ -19,6 +19,14 @@ registerHooks({
 process.env.DATABASE_PATH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "hallovn-blog-test-")), "test.db");
 const { BLOG_POSTS } = await import("../src/content/blog/index.ts");
 const { ALL_GRAMMAR_LESSONS } = await import("../src/lib/grammar.ts");
+const { parseBlogForm, toBlogForm } = await import("../src/lib/blog-form.ts");
+const { stripGrammarMarkup } = await import("../src/lib/grammar-markup.ts");
+const blog = await import("../src/lib/blog.ts");
+const { isBlogSlug } = await import("../src/lib/blog-routes.ts");
+const { todayBerlin } = await import("../src/lib/tz.ts");
+const cm = await import("../src/lib/blog-comments.ts");
+const db = await import("../src/lib/db.ts");
+const { dbConn } = db;
 
 test("mỗi bài đủ phần, đúng độ dài SEO, không trùng địa chỉ và tiêu đề", () => {
   assert.equal(new Set(BLOG_POSTS.map((p) => p.slug)).size, BLOG_POSTS.length);
@@ -35,18 +43,24 @@ test("mỗi bài đủ phần, đúng độ dài SEO, không trùng địa chỉ
   }
 });
 
+test("bài hẹn ngày: chưa tới ngày thì không hiện ở đâu, mỗi bài chỉ link sang bài đăng trước nó", () => {
+  const day = new Map(BLOG_POSTS.map((p) => [`/blog/${p.slug}`, p.published]));
+  for (const p of BLOG_POSTS) for (const [, h] of JSON.stringify(p).matchAll(/(\/blog\/[a-z0-9-]+)/g)) assert.ok(day.get(h) <= p.published, `${p.slug} → ${h}`);
+  const later = { ...BLOG_POSTS[0], slug: "hen-ngay", published: "2999-01-01", updated: "2999-01-01" };
+  blog.saveStoredPost(later, "published");
+  assert.equal(blog.getBlogPost("hen-ngay"), null);
+  assert.ok(!blog.listBlogPosts().some((p) => p.slug === "hen-ngay"));
+  assert.ok(blog.isScheduled(blog.getStoredPost("hen-ngay")));
+  dbConn().prepare("DELETE FROM blog_posts WHERE slug = 'hen-ngay'").run();
+  assert.equal(todayBerlin(new Date("2026-12-29T23:30:00Z")), "2026-12-30");
+});
+
 test("link nội bộ sang bài blog và ngữ pháp đều có thật", () => {
   const known = new Set([...BLOG_POSTS.map((p) => `/blog/${p.slug}`), ...ALL_GRAMMAR_LESSONS.map((l) => `/ngu-phap/${l.slug}`)]);
   for (const p of BLOG_POSTS)
     for (const l of p.links) if (/^\/(blog|ngu-phap)\//.test(l.href)) assert.ok(known.has(l.href) && l.href !== `/blog/${p.slug}`, `${p.slug}: ${l.href}`);
 });
 
-const { parseBlogForm, toBlogForm } = await import("../src/lib/blog-form.ts");
-const { stripGrammarMarkup } = await import("../src/lib/grammar-markup.ts");
-const blog = await import("../src/lib/blog.ts");
-const { isBlogSlug } = await import("../src/lib/blog-routes.ts");
-const cm = await import("../src/lib/blog-comments.ts");
-const db = await import("../src/lib/db.ts");
 
 test("mở bài có sẵn trong trình soạn rồi lưu lại thì không mất gì", () => {
   for (const p of BLOG_POSTS) {
@@ -77,7 +91,10 @@ test("bỏ định dạng gồm cả link (để đọc thành tiếng)", () => 
 
 test("bài trong DB thay bài trong mã nguồn; nháp và đã xoá thì không hiện", () => {
   const p = BLOG_POSTS[0];
-  assert.equal(blog.listBlogSummaries().length, BLOG_POSTS.length);
+  const today = todayBerlin();
+  assert.equal(blog.listBlogSummaries().length, BLOG_POSTS.filter((x) => x.published <= today).length);
+  const live = BLOG_POSTS.filter((x) => x.published <= "2026-12-27");
+  assert.ok(live.length >= 3);
   blog.saveStoredPost({ ...p, title: "Tên mới" }, "published");
   assert.equal(blog.getBlogPost(p.slug).title, "Tên mới");
   blog.saveStoredPost({ ...p, slug: "bai-nhap", published: "", updated: "" }, "draft");
@@ -86,6 +103,8 @@ test("bài trong DB thay bài trong mã nguồn; nháp và đã xoá thì không
   blog.deleteStoredPost(BLOG_POSTS[1].slug);
   assert.equal(blog.getStoredPost(BLOG_POSTS[1].slug), null);
   assert.ok(blog.blogSlugTaken(BLOG_POSTS[1].slug));
+  blog.saveStoredPost({ ...p, slug: "hen-proxy", published: "2999-01-01" }, "published");
+  assert.equal(isBlogSlug("hen-proxy"), false);
   assert.deepEqual([p.slug, "bai-nhap", BLOG_POSTS[1].slug, "la"].map(isBlogSlug), [true, false, false, false]);
   assert.ok(blog.postsLinkingTo("/ngu-phap/tieu-tu-va-tieu-tu-tinh-thai-modalpartikel").some((x) => x.slug === p.slug));
 });

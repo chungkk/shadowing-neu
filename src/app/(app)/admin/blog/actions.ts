@@ -3,16 +3,16 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
-import { BLOG_KINDS, BLOG_AUTHOR, blogSlugTaken, deleteStoredPost, getStoredPost, listStoredPosts, saveStoredPost, type BlogPost, type BlogStatus } from "@/lib/blog";
+import { BLOG_KINDS, BLOG_AUTHOR, blogDate, blogSlugTaken, deleteStoredPost, getStoredPost, listStoredPosts, saveStoredPost, type BlogPost, type BlogStatus } from "@/lib/blog";
 import { deleteComment, setCommentStatus } from "@/lib/blog-comments";
 import { BLOG_LEVELS, parseBlogForm, type BlogForm } from "@/lib/blog-form";
 import { ALL_GRAMMAR_LESSONS } from "@/lib/grammar";
+import { todayBerlin } from "@/lib/tz";
 
 export type SaveResult = { errors?: string[]; ok?: string };
 
 /** Trùng đường dẫn cố định dưới /admin/blog hoặc /blog */
 const RESERVED = new Set(["moi", "binh-luan", "rss"]);
-const todayBerlin = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date()); // YYYY-MM-DD
 
 /** Link sang bài blog / ngữ pháp không có thật → báo ngay lúc lưu, tránh link gãy trên trang */
 function deadLinks(post: BlogPost): string[] {
@@ -39,10 +39,11 @@ export async function savePost(slug: string | null, form: BlogForm, status: Blog
   const today = todayBerlin();
   const published = old?.post.published || (status === "published" ? today : "");
   // Ngày sửa chỉ tính từ lúc đăng; bài đăng lần đầu thì trùng ngày đăng
-  const updated = !published ? "" : !old?.post.published || bump ? today : old.post.updated;
+  const updated = !published ? "" : !old?.post.published || bump ? (published > today ? published : today) : old.post.updated;
   saveStoredPost({ ...parsed, author: parsed.author || BLOG_AUTHOR, published, updated }, status);
   if (!old) redirect(`/admin/blog/${parsed.slug}`);
   refresh();
+  if (status === "published" && published > today) return { ok: `Đã lưu. Bài tự hiện trên web ngày ${blogDate(published)}.` };
   return { ok: status === "published" ? "Đã lưu và đang hiện trên web." : "Đã lưu bản nháp, chưa hiện trên web." };
 }
 
@@ -52,6 +53,15 @@ export async function setPostStatus(slug: string, status: BlogStatus) {
   if (!stored || (status !== "published" && status !== "draft")) return;
   const post = stored.post.published || status === "draft" ? stored.post : { ...stored.post, published: todayBerlin(), updated: todayBerlin() };
   saveStoredPost(post, status);
+  refresh();
+}
+
+/** Bài đang hẹn ngày → hiện luôn từ hôm nay */
+export async function publishNow(slug: string) {
+  await requireAdmin();
+  const stored = getStoredPost(slug);
+  if (!stored) return;
+  saveStoredPost({ ...stored.post, published: todayBerlin(), updated: todayBerlin() }, "published");
   refresh();
 }
 

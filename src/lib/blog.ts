@@ -1,6 +1,7 @@
 import "server-only";
 import { BLOG_POSTS } from "@/content/blog";
 import { dbConn } from "@/lib/db";
+import { todayBerlin } from "@/lib/tz";
 import type { BlogPost, BlogStatus, BlogSummary } from "@/lib/blog-meta";
 
 /**
@@ -25,7 +26,13 @@ function allPosts(): StoredPost[] {
   return list.sort((a, b) => b.post.published.localeCompare(a.post.published));
 }
 
-const livePosts = () => allPosts().filter((p) => p.status === "published").map((p) => p.post);
+/** Đã bật đăng nhưng chưa tới ngày hẹn */
+export const isScheduled = ({ post, status }: StoredPost, today = todayBerlin()) => status === "published" && post.published > today;
+
+function livePosts(): BlogPost[] {
+  const today = todayBerlin();
+  return allPosts().filter((p) => p.status === "published" && !isScheduled(p, today)).map((p) => p.post);
+}
 const summary = ({ slug, kind, level, title, description, published, updated }: BlogPost): BlogSummary => ({ slug, kind, level, title, description, published, updated });
 
 export const listBlogPosts = livePosts;

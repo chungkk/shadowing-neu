@@ -23,7 +23,7 @@ export type BlogPost = {
   seoTitle: string;
   /** Mô tả trên Google và trên thẻ bài, 90–160 ký tự */
   description: string;
-  /** YYYY-MM-DD; bản nháp chưa đăng lần nào thì để "" */
+  /** YYYY-MM-DD, ngày tương lai = hẹn ngày đăng; bản nháp chưa đăng lần nào thì để "" */
   published: string;
   updated: string;
   /** Câu trả lời ngắn ngay đầu bài; hỗ trợ **đậm** và *nghiêng* */

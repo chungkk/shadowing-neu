@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { ExternalLink, Eye, EyeOff, PenLine, Plus } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
-import { BLOG_NAME, blogAuthor, blogDate, blogKindLabel, blogPath, blogWordCount, listStoredPosts } from "@/lib/blog";
+import { BLOG_NAME, blogAuthor, blogDate, blogKindLabel, blogPath, blogWordCount, isScheduled, listStoredPosts } from "@/lib/blog";
 import { commentCountBySlug } from "@/lib/blog-comments";
 import { formatStars } from "@/lib/blog-meta";
 import { ratingBySlug } from "@/lib/blog-ratings";
@@ -11,11 +11,11 @@ import { ListSkeleton } from "@/components/Skeleton";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import DeleteButton from "../DeleteButton";
 import AdminPageHeader from "../_components/AdminPageHeader";
-import { removePost, setPostStatus } from "./actions";
+import { publishNow, removePost, setPostStatus } from "./actions";
 
 async function PostList() {
   await requireAdmin("/admin/blog");
-  const posts = listStoredPosts();
+  const posts = listStoredPosts().map((p) => ({ ...p, scheduled: isScheduled(p) }));
   const comments = commentCountBySlug();
   const ratings = ratingBySlug();
   const stars = (slug: string) => {
@@ -38,25 +38,32 @@ async function PostList() {
       <div className="card overflow-hidden p-0">
         {posts.length ? (
           <ul className="divide-y divide-line">
-            {posts.map(({ post, status }) => (
+            {posts.map(({ post, status, scheduled }) => (
               <li key={post.slug} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex min-w-0 flex-col gap-1.5">
                   <Link href={`/admin/blog/${post.slug}`} className="text-base leading-snug font-semibold text-foreground hover:underline">
                     {post.title}
                   </Link>
                   <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted">
-                    {status === "published" ? <span className="badge badge-ok">Đang hiện</span> : <span className="badge badge-gold">Nháp</span>}
+                    {scheduled ? <span className="badge badge-accent">Hẹn {blogDate(post.published)}</span> : status === "published" ? <span className="badge badge-ok">Đang hiện</span> : <span className="badge badge-gold">Nháp</span>}
                     <LevelBadge level={post.level} />
                     <span>{blogKindLabel(post.kind)}</span>
                     <span>{blogAuthor(post)}</span>
-                    {post.updated && <span>{blogDate(post.updated)}</span>}
+                    {post.updated && !scheduled && <span>{blogDate(post.updated)}</span>}
                     <span>{blogWordCount(post).toLocaleString("vi-VN")} chữ</span>
                     <span>{comments.get(post.slug) ?? 0} bình luận</span>
                     <span>{stars(post.slug)}</span>
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                  {status === "published" && (
+                  {scheduled && (
+                    <form action={publishNow.bind(null, post.slug)}>
+                      <Button type="submit" size="sm" variant="ghost">
+                        <Eye className="size-3.5" aria-hidden /> Đăng ngay
+                      </Button>
+                    </form>
+                  )}
+                  {status === "published" && !scheduled && (
                     <ButtonLink href={blogPath(post.slug)} size="sm" variant="ghost">
                       <ExternalLink className="size-3.5" aria-hidden /> Xem
                     </ButtonLink>
