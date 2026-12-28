@@ -35,7 +35,7 @@ export function CoachStrip({ dictation, busy, canType, canTap }: { dictation: bo
   const tap = useCoach("tap");
   const style: ViewStyle = { width: "100%", maxWidth: 460, alignSelf: "center", marginBottom: 8 };
   if (play) return busy ? null : <CoachLine icon="play.fill" text={t("coach.play")} style={style} />;
-  // Chép chính tả: bước chạm từ và nói theo nằm ngay trong thẻ câu (DictationPanel, khối Luyện nói)
+  // Chép chính tả: bước chạm từ nằm ngay trong thẻ câu (DictationPanel); không có bước nói theo
   if (dictation) return type && canType ? <CoachLine icon="keyboard" text={t("coach.type")} style={style} /> : null;
   if (busy) return null;
   if (speak) return <CoachLine icon="mic.fill" text={t("coach.speak")} style={style} />;

@@ -51,9 +51,9 @@ import type { OfflineText } from "@/lib/offline";
 import { loadPoints, loadProgress, persistStudy, postQueued, rememberPoints, resetProgress, saveProgress, type PointsSnapshot, type ProgressBody } from "@/lib/study-sync";
 import { noteProgress, progressSaved, readMobileGuestDictSession, resetMobileGuestDictSession, saveMobileGuestDictSession } from "@/lib/progress";
 import { prefetchGerman } from "@/lib/speak";
-import { SPEAK_PASS_SCORE, compareSpeech, liveMatch, speechPassed, type SpeechCheck } from "@/lib/speech-check";
+import { SPEAK_PASS_SCORE, compareSpeech, speechPassed, type SpeechCheck } from "@/lib/speech-check";
 import { C, R, alpha, isDark } from "@/lib/theme";
-import { CoachLine, CoachStrip, coachDone, useCoach } from "./CoachHint";
+import { CoachStrip, coachDone } from "./CoachHint";
 import { DictationList } from "./DictationList";
 import { DictationPanel, type DictDraft } from "./DictationPanel";
 import { GeminiSheet } from "./GeminiSheet";
@@ -246,21 +246,15 @@ const SPEECH_CHECK_MIN_MS = 800;
 
 /**
  * Dưới câu Shadowing vừa ghi: % nói đúng, câu gốc tô xanh (đúng) / đỏ gạch chân (sai, thiếu), và câu máy nghe được.
- * `inline` (Chính tả): từ nói sai đã gạch đỏ ngay trên các ô từ của thẻ câu → chỉ còn "Nói đúng c/n từ" (cùng kiểu với điểm viết),
- * không in lại câu; "Máy nghe được" chỉ hiện khi điểm thấp (máy hay "sửa" thành từ có thật nên dễ gây hiểu nhầm).
  */
 function SpeechResult({
   check,
   fs,
   hidden,
-  inline = false,
-  target = "",
 }: {
   check: { loading: true } | { result: SpeechCheck } | { error: string };
   fs: (n: number) => number;
   hidden: boolean;
-  inline?: boolean;
-  target?: string; // câu gốc — để tô từ máy nghe được (inline)
 }) {
   const { t } = useI18n();
   if ("loading" in check)
@@ -273,41 +267,8 @@ function SpeechResult({
   if ("error" in check) return <Text style={{ color: C.muted, fontSize: fs(13), lineHeight: fs(18), paddingTop: 4 }}>⚠ {check.error}</Text>;
   const { score, words, heard } = check.result;
   const passed = speechPassed(check.result);
-  const tone = passed && (inline || score >= 90) ? C.okText : score >= 60 ? C.amber : C.redText;
+  const tone = passed && score >= 90 ? C.okText : score >= 60 ? C.amber : C.redText;
   const wrong = words.filter((w) => !w.ok).length;
-  if (inline) {
-    const counted = words.filter((w) => /[\p{L}\p{N}]/u.test(w.word));
-    const right = counted.filter((w) => w.ok).length;
-    return (
-      <View style={{ gap: 4 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Text style={{ color: tone, fontSize: fs(14), fontWeight: "800", fontVariant: ["tabular-nums"] }}>
-            {!heard ? t("player.speechNothing") : t("player.speechScore", { c: right, n: counted.length })}
-          </Text>
-          {!!heard &&
-            (!passed ? (
-              <Text style={{ color: C.muted, fontSize: fs(12.5), flexShrink: 1 }}>
-                {score < SPEAK_PASS_SCORE ? t("player.speechRetry", { n: SPEAK_PASS_SCORE }) : t("player.speechNegation")}
-              </Text>
-            ) : (
-              wrong > 0 && <Text style={{ color: C.muted, fontSize: fs(12.5), flexShrink: 1 }}>{t("player.speechMarked")}</Text>
-            ))}
-        </View>
-        {/* "Bạn nói": câu máy nghe được, đặt ngay dưới để so với câu gốc — từ không khớp câu gốc tô đỏ */}
-        {!!heard && (
-          <Text style={{ color: C.muted, fontSize: fs(14), lineHeight: fs(20) }}>
-            {t("player.speechYou")}{" "}
-            {liveMatch(target, heard).words.map((w, k) => (
-              <Fragment key={k}>
-                <Text style={w.ok || !wrong ? { color: C.text } : { color: C.redText, fontWeight: "700" }}>{w.word}</Text>
-                {" "}
-              </Fragment>
-            ))}
-          </Text>
-        )}
-      </View>
-    );
-  }
   return (
     <View style={{ gap: 6, marginTop: 4, paddingTop: 8, borderTopWidth: 1, borderTopColor: C.line }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -456,7 +417,7 @@ export default function Player({
   }, [settingsLoaded, rate, hideText, autoStop, trOn, dictTrOn, autoNext, hideMedia, dictLevel]);
 
   const [dictDone, setDictDone] = useState<Record<number, DictResult>>(() => initialGuestDone);
-  // Chính tả: các câu đã luyện nói đạt (≥ SPEAK_PASS_SCORE %) — chỉ để hiện dấu Đạt, câu chép xong là xong.
+  // Các câu đã nói đạt (≥ SPEAK_PASS_SCORE %), lưu cùng tiến độ — không ảnh hưởng % bài.
   // null = không xét phần nói (khách: không chấm nói được; tiến độ cũ chưa có spoken)
   const [spoken, setSpoken] = useState<number[] | null>(() => (user ? [] : null));
   const dictComplete = dictDone;
@@ -1890,8 +1851,6 @@ export default function Player({
     if (lessonFinished) closeFirstLesson();
   }, [lessonFinished]);
 
-  const coachTap = useCoach("tap");
-  const coachSpeak = useCoach("speak");
   // Khách ghi âm xong: máy chủ chỉ chấm cho tài khoản → nói rõ, đừng để tưởng app hỏng
   const guestNote = !user && !!recordings[idx] && !recording && (
     <Pressable
@@ -1911,82 +1870,6 @@ export default function Player({
   const curScored = pointIdx.has(idx) && !openPointIdx.has(idx);
   const curStarred = !!current && stars.has(current.text.toLowerCase());
   const comboBonus = earnPoints && user ? comboPoints(dictStreak) : 1;
-
-  // Câu Chính tả đã chép xong → luyện nói ngay dưới câu: mic (nhận dạng trực tiếp nếu máy hỗ trợ), nghe bản ghi, chấm % nói đúng
-  const speakCheck = checks[idx];
-  const speakBlock = dictation && current && (
-    <View
-      style={{
-        gap: 8,
-        padding: 12,
-        borderRadius: R.lg,
-        backgroundColor: C.card,
-        borderWidth: 1,
-        borderColor: recording ? alpha(C.red, 0.55) : C.line,
-      }}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={{ color: C.text, fontSize: 14, fontWeight: "800" }}>
-            {t("dict.speakTitle")}
-            {spoken?.includes(idx) && <Text style={{ color: C.okText, fontSize: 12.5, fontWeight: "700" }}>{`  ✓ ${t("dict.speakPassed")}`}</Text>}
-          </Text>
-          {!!spoken && !spoken.includes(idx) && !speakCheck && !recording && (
-            <Text style={{ color: C.muted, fontSize: 12, lineHeight: 17 }}>{t("dict.speakHint", { n: SPEAK_PASS_SCORE })}</Text>
-          )}
-        </View>
-        {recordings[idx] && !recording && (
-          <Pressable
-            onPress={() => playRecording(idx)}
-            hitSlop={6}
-            accessibilityRole="button"
-            accessibilityLabel={t("player.a11yPlayRecording")}
-            style={({ pressed }) => ({ height: 36, paddingHorizontal: 12, borderRadius: 18, flexDirection: "row", gap: 6, backgroundColor: C.card2, borderWidth: 1, borderColor: C.line, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.65 : 1 })}
-          >
-            <SymbolView name="play.fill" size={11} tintColor={C.text} />
-            <Text maxFontSizeMultiplier={1.2} style={{ color: C.text, fontSize: 12.5, fontWeight: "700" }}>
-              {t("dict.myVoice")}
-            </Text>
-          </Pressable>
-        )}
-        <Pressable
-          onPress={() => {
-            haptic.firm();
-            Keyboard.dismiss();
-            void toggleRecord();
-          }}
-          hitSlop={6}
-          accessibilityRole="button"
-          accessibilityLabel={recording ? t("player.a11yStopRecord") : t("player.a11yRecord")}
-          style={({ pressed }) => ({
-            width: 52,
-            height: 52,
-            borderRadius: 26,
-            backgroundColor: recording ? (isDark() ? C.redDark : C.red) : C.coralBtn,
-            alignItems: "center",
-            justifyContent: "center",
-            transform: [{ scale: pressed ? 0.92 : 1 }],
-          })}
-        >
-          <SymbolView name={recording ? "stop.fill" : "mic.fill"} size={20} tintColor="#ffffff" />
-        </Pressable>
-      </View>
-      {liveHeard?.idx === idx && (recording || !speakCheck || "loading" in speakCheck) ? (
-        <LiveSpeech
-          target={current.text}
-          heard={liveHeard.text}
-          level={micLevel}
-          listening={recording}
-          checking={!!speakCheck && "loading" in speakCheck}
-          fs={fs}
-        />
-      ) : (
-        speakCheck && <SpeechResult check={speakCheck} fs={fs} hidden={false} inline target={current.text} />
-      )}
-      {coachSpeak && !coachTap && !recording && <CoachLine icon="mic.fill" text={t("coach.speak")} />}
-      {guestNote}
-    </View>
-  );
 
   const controls = (
     <View style={{ width: "100%", maxWidth: CONTENT_MAX, alignSelf: "center", paddingVertical: 14, gap: 14 }}>
@@ -2061,8 +1944,6 @@ export default function Player({
               draft={dictDrafts[idx]}
               saved={dictDone[idx]}
               onDraft={(d) => queueDraft(idx, d)}
-              speak={speakBlock}
-              speech={speakCheck && "result" in speakCheck && speakCheck.result.heard ? speakCheck.result.words : undefined}
             />
           </View>
         </Animated.View>

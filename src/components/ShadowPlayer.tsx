@@ -417,11 +417,9 @@ export default function ShadowPlayer({
   const prevIdx = queue ? queue.findLast((i) => i < idx) : idx > 0 ? idx - 1 : undefined;
 
   // Ref luôn giữ giá trị mới nhất để dùng trong interval/timer
-  // Chính tả: chỉ câu đã chép xong mới ghi âm (luyện nói) được
-  const speakable = !dictation || !!dictDone[idx];
-  const live = useRef({ settings, stored, segments, idx, recorder, nextIdx, prevIdx, picked, dictation, speakable });
+  const live = useRef({ settings, stored, segments, idx, recorder, nextIdx, prevIdx, picked, dictation });
   useEffect(() => {
-    live.current = { settings, stored, segments, idx, recorder, nextIdx, prevIdx, picked, dictation, speakable };
+    live.current = { settings, stored, segments, idx, recorder, nextIdx, prevIdx, picked, dictation };
     draftsRef.current = dictDrafts;
     peekRef.current = peek;
   });
@@ -734,7 +732,7 @@ export default function ShadowPlayer({
       } else if (e.key === (dictating ? "ArrowDown" : "ArrowRight")) {
         if (dictating) e.preventDefault();
         if (nextIdx !== undefined) go(nextIdx);
-      } else if ((e.key === "r" || e.key === "R") && live.current.speakable) {
+      } else if ((e.key === "r" || e.key === "R") && !dictating) {
         if (recorder.recordingKey !== null) recorder.stop();
         else {
           handleRef.current?.pause();
@@ -745,7 +743,7 @@ export default function ShadowPlayer({
           setPlaying(false);
           void recorder.start(idx);
         }
-      } else if (e.key === "p" || e.key === "P") {
+      } else if ((e.key === "p" || e.key === "P") && !dictating) {
         if (recorder.recordings[idx]) {
           pause();
           recorder.play(idx);
@@ -1821,14 +1819,6 @@ export default function ShadowPlayer({
               onWord={(w) => pickWord(w)}
               onTyping={setTyping}
               translation={settings.showTranslation ? trText(current.text) : undefined}
-              speak={{
-                recording: isRecording,
-                hasRec,
-                onToggle: toggleRecord,
-                onPlay: () => playRecording(idx),
-                check: speakChecks[idx],
-                passed: spoken ? spoken.includes(idx) : undefined,
-              }}
               onDraft={(d) =>
                 setDictDrafts((prev) => {
                   const drafts = { ...prev };
@@ -2150,7 +2140,7 @@ export default function ShadowPlayer({
                   <div className="flex shrink-0 flex-col items-end gap-1">
                     <span className="font-mono text-xs leading-5 text-muted tabular-nums">{formatTime(s.start)}</span>
                     <div className="flex items-center gap-1.5">
-                      {recorder.recordings[i] && (
+                      {!dictation && recorder.recordings[i] && (
                         <button
                           className="cursor-pointer text-link hover:text-foreground"
                           title="Nghe bản ghi của bạn"
