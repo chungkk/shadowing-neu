@@ -5,7 +5,9 @@ import ConsentSettings from "@/components/company/ConsentSettings";
 import { SITE } from "@/lib/company/site";
 import { APP_STORE_URL, CHROME_EXTENSION_URL, SHOW_CAM_NANG } from "@/lib/site";
 import { SEASONAL_THEME } from "@/lib/theme";
+import AppleLogo from "./AppleLogo";
 import { ChristmasTreeIcon } from "./FestiveIcons";
+import { buttonVariants } from "./ui/Button";
 
 /** Lối vào chính đã có ở header; chân trang chỉ giữ thông tin & pháp lý (bắt buộc ở Đức) */
 const LINKS = [
@@ -39,9 +41,9 @@ export default function SiteFooter() {
                 <br />
                 <span className="text-accent-text">bạn cũng thế.</span>
               </p>
-              <div className="flex flex-wrap items-center gap-x-5 text-sm font-semibold">
-                <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" className={linkClass}>
-                  App iPhone
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold">
+                <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "primary", size: "lg" })}>
+                  <AppleLogo className="size-6 shrink-0 fill-current" /> Tải trên App Store
                 </a>
                 <a href={CHROME_EXTENSION_URL} target="_blank" rel="noopener noreferrer" className={linkClass}>
                   Tiện ích Chrome
