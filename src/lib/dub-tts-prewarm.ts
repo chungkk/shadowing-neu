@@ -14,16 +14,9 @@ import {
   isServerPiperVoice,
   synthesizePiperDub,
 } from "./piper-tts";
+import { estimateViDurSec, MAX_FIT_SPEED } from "./dub";
 import { toForeignLang } from "./kokoro-vi/frontend";
 import { allow } from "./rate-limit";
-
-const MAX_FIT_SPEED = 1.45;
-
-export function estimateViDurSec(text: string, speed: number): number {
-  const words = text.trim().split(/\s+/).filter(Boolean).length;
-  const pauses = (text.match(/[,;:.!?…]/g) ?? []).length;
-  return (words * 0.27 + pauses * 0.14 + 0.18) / Math.max(0.75, speed);
-}
 
 export function truncateTtsText(text: string, maxChars = EDGE_TTS_MAX_CHARS): string {
   const clean = text.trim();

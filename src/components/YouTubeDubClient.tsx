@@ -82,9 +82,9 @@ type PrepareResult = {
 const VOICE_PILLS: { id: LiveVoiceId; name: string; tag: string }[] = [
   // { id: "edge:vi-VN-NamMinhNeural", name: "Nam Minh", tag: "Nam · Tự nhiên" },
   // { id: "edge:vi-VN-HoaiMyNeural", name: "Hoài My", tag: "Nữ · Tự nhiên" },
-  { id: "piper:adam_bua", name: "Adam", tag: "Nam · Trình duyệt" },
-  // { id: "piper:lac_phi", name: "Lạc Phi", tag: "Thuyết minh · Trình duyệt" },
-  { id: "piper:vtv2_thuyetminh", name: "Eva", tag: "Thuyết minh · Trình duyệt" },
+  { id: "piper:adam_bua", name: "Adam", tag: "Nam" },
+  // { id: "piper:lac_phi", name: "Lạc Phi", tag: "Thuyết minh" },
+  { id: "piper:vtv2_thuyetminh", name: "Eva", tag: "Thuyết minh" },
 ];
 
 /** @handle hiển thị dễ đọc: giải mã ký tự %C3%A4 → ä */
@@ -289,6 +289,7 @@ function YouTubeDubClientInner({
   const chSectionRef = useRef<HTMLElement | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const autoLoadedRef = useRef("");
+  const inFlightRef = useRef(false);
   const voiceIdRef = useRef<LiveVoiceId>(voiceId);
   const speedRef = useRef<number>(speed);
   const prepPctRef = useRef(0);
@@ -348,6 +349,8 @@ function YouTubeDubClientInner({
   useEffect(() => {
     return () => {
       abortRef.current?.abort();
+      // Rời trang lúc đang tải rồi quay lại (Next giữ nguyên component) → cho phép tự tải lại link ?v=…
+      if (inFlightRef.current) autoLoadedRef.current = "";
       chAbortRef.current?.abort();
     };
   }, []);
@@ -483,6 +486,7 @@ function YouTubeDubClientInner({
       abortRef.current?.abort();
       const ac = new AbortController();
       abortRef.current = ac;
+      inFlightRef.current = true;
       const isActive = () => abortRef.current === ac && !ac.signal.aborted;
 
       loadStartRef.current = Date.now();
@@ -597,7 +601,7 @@ function YouTubeDubClientInner({
               continue;
             }
             if (becameReady) {
-              throw new Error("Mất kết nối khi dịch phần còn lại. Hãy bấm tải lại video để cập nhật đủ phụ đề.");
+              throw new Error("Mất kết nối khi dịch phần còn lại. Bấm “Tải tiếp” dưới video để lấy đủ phụ đề.");
             }
             throw streamErr;
           }
@@ -627,6 +631,7 @@ function YouTubeDubClientInner({
         }
       } finally {
         if (abortRef.current === ac) {
+          inFlightRef.current = false;
           setLoading(false);
           setLoadingVideoId(null);
           setPrep(null);
@@ -671,6 +676,7 @@ function YouTubeDubClientInner({
   const cancelLoad = (clearAndFocus = true) => {
     abortRef.current?.abort();
     abortRef.current = null;
+    inFlightRef.current = false;
     setLoading(false);
     setLoadingVideoId(null);
     setPrep(null);

@@ -14,8 +14,25 @@ const MAX_SUB_FILE_BYTES = 2 * 1024 * 1024;
 const $ = (id) => document.getElementById(id);
 let activeTabId = null;
 
+// Trạng thái tab được hỏi lại mỗi giây → lỗi của thao tác trong popup phải giữ riêng, không để lần hỏi sau xoá mất
+let actionError = "";
+let tabError = "";
+
 function showError(msg) {
-  const el = $("errBox");
+  actionError = msg || "";
+  renderError();
+}
+
+function showTabError(msg) {
+  tabError = msg || "";
+  renderError();
+}
+
+function renderError() {
+  setAlert($("errBox"), actionError || tabError);
+}
+
+function setAlert(el, msg) {
   if (!msg) {
     el.classList.add("hidden");
     el.textContent = "";
@@ -32,6 +49,7 @@ function renderStatus(st) {
   dot.className = "dot";
 
   if (!st || !st.ok) {
+    showTabError("");
     btn.disabled = true;
     btn.classList.remove("active");
     btn.textContent = "Mở trang có video để bật";
@@ -39,8 +57,7 @@ function renderStatus(st) {
     return;
   }
 
-  if (st.error) showError(st.error);
-  else showError("");
+  showTabError(st.error);
 
   if (st.loading) {
     dot.classList.add("loading");
@@ -229,6 +246,7 @@ async function init() {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file || !activeTabId) return;
+    showError("");
     if (file.size > MAX_SUB_FILE_BYTES) {
       showError("File phụ đề quá lớn (tối đa 2 MB).");
       return;
@@ -245,12 +263,12 @@ async function init() {
 
   $("loginForm").addEventListener("submit", async (e) => {
     e.preventDefault();
-    showError("");
+    setAlert($("loginErr"), "");
     const email = $("loginEmail").value.trim();
     const password = $("loginPass").value;
     const res = await chrome.runtime.sendMessage({ type: "hvn:login", email, password });
     if (!res?.ok) {
-      showError(res?.error || "Đăng nhập thất bại.");
+      setAlert($("loginErr"), res?.error || "Đăng nhập thất bại.");
       return;
     }
     $("loginPass").value = "";

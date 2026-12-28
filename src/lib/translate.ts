@@ -15,6 +15,7 @@ import {
   type LlmProvider,
 } from "./ai-providers";
 import { getTranslationProviders, getTranslations, saveTranslations } from "./db";
+import { estimateViDurSec, MAX_FIT_SPEED } from "./dub";
 import { REVIEW_PROMPT, isReview, safeFix } from "./translation-review";
 
 /**
@@ -892,6 +893,7 @@ export function pickStyleExamples(
  * - Bước 2: Sau khi mở phát, sinh Style Bible từ toàn bộ phụ đề (kèm `openingExamples` từ lô đầu) theo đúng model thuyết minh;
  *           nếu phát hiện lô đầu đoán lệch xưng hô (`openingMismatch`), tự động dịch lại lô 0 theo Style Bible.
  * - Bước 3: Dịch các lô 25 câu còn lại (tuần tự nếu ≤ 4 lô để mọi lô đều có `prevVi` liền kề; tối đa 2 luồng nếu video dài).
+ * - Bước 4: Rút gọn riêng các câu quá dài so với khung thời gian, gửi bản mới qua `onChunk`.
  */
 export async function translateForDubbingSmart(
   items: DubTranslateItem[],
@@ -1014,7 +1016,79 @@ export async function translateForDubbingSmart(
     );
   }
 
+  await shortenOverlong(items, out, (idx) => {
+    onChunk?.({ start: idx, translations: [out[idx]], done: doneCount, total: items.length });
+  });
+
   return { translations: out, style };
+}
+
+/** Câu đọc ở tốc độ tối đa vẫn lố quá chừng này giây thì mới rút gọn (lố ít hơn trình phát tự bắt kịp được) */
+const SHORTEN_SLACK_SEC = 0.3;
+const SHORTEN_TIMEOUT_MS = 12_000;
+
+const SHORTEN_SYSTEM =
+  "Bạn biên tập lời thuyết minh video tiếng Việt. Mỗi câu trong `items` quá dài so với thời gian đọc. " +
+  '`max` = số từ tối đa (từ = cụm cách nhau bởi dấu cách), "goc" = câu gốc, "vi" = bản dịch hiện tại.\n' +
+  "Viết lại `vi` cho gọn còn tối đa `max` từ: bỏ từ đệm, từ lặp, cách nói vòng. " +
+  "GIỮ ý chính, phủ định, tên riêng, mọi con số và đúng cách xưng hô đang dùng; vẫn là một câu văn nói tự nhiên, trọn vẹn. " +
+  "Không thể gọn tới `max` mà vẫn đủ ý thì gọn nhất có thể.\n" +
+  'Trả về đúng JSON {"t": {"1": "...", "2": "..."}} với đủ các khoá của `items`, không giải thích.';
+
+const isShortened = (x: unknown): x is { t: Record<string, unknown> } =>
+  !!x && typeof x === "object" && !!(x as { t?: unknown }).t && typeof (x as { t?: unknown }).t === "object";
+
+/** Bản rút gọn dùng được: ngắn hơn hẳn, không cụt lủn, còn đủ các con số, vẫn là tiếng Việt */
+function acceptShortened(orig: string, old: string, next: string): boolean {
+  const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
+  const nums = (s: string) => s.match(/\d+/g) ?? [];
+  const kept = new Set(nums(next));
+  return (
+    !isDubSkip(next) &&
+    estimateViDurSec(next, 1) < estimateViDurSec(old, 1) &&
+    words(next) >= Math.max(2, words(old) * 0.35) &&
+    nums(old).every((n) => kept.has(n)) &&
+    looksTranslated(orig, next)
+  );
+}
+
+/**
+ * Rút gọn các câu mà đọc nhanh hết cỡ vẫn không kịp (nếu không, trình phát phải cắt ngang câu). Chạy sau khi đã dịch
+ * và phát cả bài, chỉ gửi đúng các câu đó; AI lỗi hoặc quá giờ thì giữ nguyên bản dịch cũ. Sửa thẳng vào `out`.
+ */
+async function shortenOverlong(items: DubTranslateItem[], out: string[], onFixed: (index: number) => void): Promise<void> {
+  const long = items.flatMap((it, i) =>
+    out[i] && !isDubSkip(out[i]) && estimateViDurSec(out[i], MAX_FIT_SPEED) > it.availSec + SHORTEN_SLACK_SEC ? [i] : [],
+  );
+  const groups: number[][] = [];
+  for (let i = 0; i < long.length; i += NEXT_DUB_BATCH) groups.push(long.slice(i, i + NEXT_DUB_BATCH));
+  const signal = AbortSignal.timeout(SHORTEN_TIMEOUT_MS);
+  let cursor = 0;
+  await Promise.all(
+    Array.from({ length: Math.min(2, groups.length) }, async () => {
+      while (cursor < groups.length && !signal.aborted) {
+        const g = groups[cursor++];
+        const payload = Object.fromEntries(
+          g.map((i, k) => {
+            const pauses = (out[i].match(/[,;:.!?…]/g) ?? []).length;
+            const max = Math.max(3, Math.floor((items[i].availSec * MAX_FIT_SPEED - 0.18 - pauses * 0.14) / 0.27));
+            return [k + 1, { max, goc: items[i].text, vi: out[i] }];
+          }),
+        );
+        const res = await chatJson(SHORTEN_SYSTEM, { items: payload }, isShortened, {
+          providersList: nextDubProviders(),
+          timeoutMs: SHORTEN_TIMEOUT_MS,
+          signal,
+        }).catch(() => null);
+        g.forEach((i, k) => {
+          const next = res?.t[String(k + 1)];
+          if (typeof next !== "string" || !acceptShortened(items[i].text, out[i], next.trim())) return;
+          out[i] = next.trim();
+          onFixed(i);
+        });
+      }
+    }),
+  );
 }
 
 /**

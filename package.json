@@ -12,6 +12,7 @@
     "test:translate": "node --test --conditions=react-server tools/translate.test.mjs",
     "test:punctuate": "node --test --conditions=react-server tools/punctuate.test.mjs",
     "test:dub": "node --test --conditions=react-server tools/dub.test.mjs",
+    "test:ext": "node --test tools/extension.test.mjs",
     "test:order": "node --test tools/lesson-order.test.mjs",
     "test:lock": "node --test --conditions=react-server tools/lesson-lock.test.mjs",
     "test:first": "node --test tools/first-lesson.test.mjs",

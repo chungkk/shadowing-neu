@@ -47,6 +47,10 @@
     video: null,
     savedOrigVol: null,
     savedMuted: null,
+    // Âm lượng gốc do người dùng tự chỉnh trên trình phát ({ volume, muted }) → ưu tiên hơn mức trong cài đặt
+    userVol: null,
+    appliedVol: null, // mức tiện ích vừa đặt — để phân biệt với người dùng chỉnh tay
+    adShowing: false, // YouTube đang phát quảng cáo trong chính thẻ <video> này
     // Web Audio
     ctx: null,
     gain: null,
@@ -124,6 +128,18 @@
     } catch {
       return null;
     }
+  }
+
+  /** Quảng cáo YouTube dùng chung thẻ <video> với phim: currentTime lúc đó là thời gian của quảng cáo, không phải của phim. */
+  function isYtAdShowing() {
+    if (!isYouTubeHost()) return false;
+    const player = document.getElementById("movie_player");
+    return Boolean(player && (player.classList.contains("ad-showing") || player.classList.contains("ad-interrupting")));
+  }
+
+  /** Vị trí đang xem trong phim (ms); đang có quảng cáo → coi như đầu phim */
+  function contentTimeMs() {
+    return state.video && !isYtAdShowing() ? state.video.currentTime * 1000 : 0;
   }
 
   function findBestVideo() {
@@ -562,7 +578,7 @@
     const ctx = getAudioCtx();
     const gain = state.gain;
     const pb = state.playback;
-    if (!gain || !pb || pb.pausedOffset === null || !state.video) return;
+    if (!gain || !pb || pb.pausedOffset === null || !state.video || isYtAdShowing()) return;
 
     const { voiceId: vId, speed: spd } = state.settings;
     const cue = state.cues[pb.cueIndex];
@@ -609,7 +625,7 @@
 
   async function speakCue(cueIndex, isSeek) {
     const video = state.video;
-    if (!state.enabled || !video || video.paused || video.ended) return;
+    if (!state.enabled || !video || video.paused || video.ended || state.adShowing) return;
     const { voiceId: vId, speed: spd } = state.settings;
     const myStopGen = state.stopGen;
 
@@ -686,13 +702,71 @@
     }
     if (state.video && state.enabled && !state.loading) {
       const targetVol = Math.min(1, Math.max(0, state.settings.origVol / 100));
-      if (targetVol <= 0) {
+      if (state.userVol) {
+        state.video.volume = state.userVol.volume;
+        state.video.muted = state.userVol.muted;
+      } else if (targetVol <= 0) {
         state.video.muted = true;
       } else {
         state.video.muted = false;
         state.video.volume = targetVol;
       }
+      state.appliedVol = { volume: state.video.volume, muted: state.video.muted };
     }
+  }
+
+  // YouTube tự đặt lại âm lượng khi đổi nguồn phát / hết quảng cáo → trên YouTube chỉ coi là người dùng chỉnh
+  // khi vừa kéo thanh âm lượng hoặc bấm phím âm lượng.
+  let volDragging = false;
+  let volGestureAt = 0;
+  window.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (!e.target?.closest?.(".ytp-volume-area, .ytp-mute-button, .ytp-volume-panel")) return;
+      volDragging = true;
+      volGestureAt = Date.now();
+    },
+    { passive: true, capture: true },
+  );
+  for (const type of ["pointerup", "pointercancel"]) {
+    window.addEventListener(
+      type,
+      () => {
+        if (volDragging) volGestureAt = Date.now();
+        volDragging = false;
+      },
+      { passive: true, capture: true },
+    );
+  }
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      if (["m", "M", "ArrowUp", "ArrowDown"].includes(e.key)) volGestureAt = Date.now();
+    },
+    { passive: true, capture: true },
+  );
+
+  function onVolumeChange() {
+    const video = state.video;
+    if (!video) return;
+    const now = { volume: video.volume, muted: video.muted };
+    const own = state.appliedVol;
+    if (own && Math.abs(own.volume - now.volume) < 0.005 && own.muted === now.muted) return;
+    if (isYouTubeHost() && !volDragging && Date.now() - volGestureAt > 800) return;
+    // Tắt thuyết minh thì giữ mức người dùng vừa chọn, không trả về mức cũ hơn
+    state.savedOrigVol = now.volume;
+    state.savedMuted = now.muted;
+    if (state.enabled && !state.loading) {
+      state.userVol = now;
+      state.appliedVol = now;
+    }
+  }
+
+  /** Phát lại video nếu chính tiện ích đã tạm dừng nó để chờ tải (người dùng tự bấm phát/dừng thì cờ đã tắt). */
+  function resumeAfterLoad() {
+    const video = state.video;
+    if (state.pausedForLoad && video) video.play().catch(() => {});
+    state.pausedForLoad = false;
   }
 
   function attachVideo(video) {
@@ -701,6 +775,9 @@
     state.video = video;
     state.savedOrigVol = video.volume;
     state.savedMuted = video.muted;
+    state.userVol = null;
+    state.appliedVol = null;
+    state.adShowing = false;
 
     const onPlay = () => {
       state.lastPollWall = 0;
@@ -717,6 +794,11 @@
     };
     const onWaiting = () => {
       pauseSpeech();
+    };
+    // Hết khựng mạng trình duyệt chỉ báo `playing`, không báo `play` → đọc nốt câu đang dở
+    const onPlaying = () => {
+      state.lastPollWall = 0;
+      if (!state.loading) resumeSpeech();
     };
     const onSeeked = () => {
       stopSpeech();
@@ -735,6 +817,8 @@
     video.addEventListener("play", onPlay);
     video.addEventListener("pause", onPause);
     video.addEventListener("waiting", onWaiting);
+    video.addEventListener("playing", onPlaying);
+    video.addEventListener("volumechange", onVolumeChange);
     video.addEventListener("seeked", onSeeked);
     video.addEventListener("ended", onEnded);
     video.addEventListener("ratechange", onRateChange);
@@ -743,6 +827,8 @@
       video.removeEventListener("play", onPlay);
       video.removeEventListener("pause", onPause);
       video.removeEventListener("waiting", onWaiting);
+      video.removeEventListener("playing", onPlaying);
+      video.removeEventListener("volumechange", onVolumeChange);
       video.removeEventListener("seeked", onSeeked);
       video.removeEventListener("ended", onEnded);
       video.removeEventListener("ratechange", onRateChange);
@@ -764,6 +850,9 @@
     }
     state.savedOrigVol = null;
     state.savedMuted = null;
+    state.userVol = null;
+    state.appliedVol = null;
+    state.adShowing = false;
     state.video = null;
   }
 
@@ -1287,7 +1376,7 @@
 
   function syncActiveCueFromVideo() {
     if (!state.video || !state.cues.length) return;
-    const idx = findCueIndexAt(state.video.currentTime * 1000);
+    const idx = findCueIndexAt(contentTimeMs());
     if (idx !== -1) state.activeCueIdx = idx;
   }
 
@@ -1323,7 +1412,7 @@
 
     const activateWhenAudioReady = (isDone) => {
       if (audioActivated || activatingAudio || state.streamRunId !== runId || !state.enabled) return;
-      const curMs = state.video ? state.video.currentTime * 1000 : 0;
+      const curMs = contentTimeMs();
       const curMatch = state.cues.findIndex((c) => curMs <= c.end_ms + 800);
       const start = Math.max(0, curMatch >= 0 ? curMatch : 0);
       const targetCue = state.cues[start];
@@ -1360,10 +1449,7 @@
         }
         updateYtButton();
         renderHud();
-        if (state.pausedForLoad && state.video) {
-          state.pausedForLoad = false;
-          state.video.play().catch(() => {});
-        }
+        resumeAfterLoad();
       })();
     };
 
@@ -1500,10 +1586,10 @@
           }
           state.loading = false;
           state.loadingStage = "";
-          state.pausedForLoad = false;
           state.bgProgress = null;
           state.error = msg.error || "Mất kết nối tới máy chủ thuyết minh.";
           if (!becameReady) state.enabled = false;
+          resumeAfterLoad();
           updateYtButton();
           renderHud();
         }
@@ -1531,10 +1617,10 @@
         }
         state.loading = false;
         state.loadingStage = "";
-        state.pausedForLoad = false;
         state.bgProgress = null;
         state.error = "Kết nối thuyết minh bị gián đoạn, hãy bấm thử lại.";
         if (!becameReady) state.enabled = false;
+        resumeAfterLoad();
         updateYtButton();
         renderHud();
       });
@@ -1546,7 +1632,7 @@
           voiceId: state.settings.voiceId,
           speed: state.settings.speed,
           playbackRate: state.video ? state.video.playbackRate || 1 : 1,
-          startMs: state.video ? Math.round(state.video.currentTime * 1000) : 0,
+          startMs: Math.round(contentTimeMs()),
         },
       });
     };
@@ -1562,6 +1648,10 @@
       return { ok: false, error: state.error };
     }
 
+    // Lượt mới: mọi việc còn chờ của lượt trước (lấy phụ đề, luồng dịch) hết hiệu lực
+    const runId = ++state.streamRunId;
+    const isStale = () => state.streamRunId !== runId;
+
     getAudioCtx();
     attachVideo(video);
     if (!video.paused && !video.ended) {
@@ -1569,14 +1659,15 @@
       try {
         video.pause();
       } catch {}
-    } else {
+    } else if (!state.loading) {
+      // Đang tải dở mà bắt đầu lại (nạp .srt…) thì video vẫn do tiện ích dừng → giữ cờ để còn phát lại
       state.pausedForLoad = false;
     }
 
     if (customSubText) {
       const cues = parseSubtitleText(customSubText);
       if (!cues.length) {
-        state.pausedForLoad = false;
+        resumeAfterLoad();
         state.error = "File phụ đề không hợp lệ (.srt / .vtt).";
         renderHud();
         return { ok: false, error: state.error };
@@ -1600,12 +1691,18 @@
       state.loadingStartedAt = Date.now();
       state.loadingStage = "";
       state.error = "";
+      state.sourceKey = `yt:${ytId}`;
       updateYtButton();
       renderHud();
 
       // Ưu tiên lấy phụ đề trực tiếp từ trình duyệt (vượt 100% lỗi chặn vùng ARD/WDR/ZDF & không bị chặn IP server)
       const browserSubs = await extractYouTubeSubtitlesFromBrowser(ytId);
-      if (!state.enabled) return { ok: false };
+      if (isStale()) return { ok: false };
+      // Đã sang video khác trong lúc chờ → bỏ, đừng gắn phụ đề này vào video mới
+      if (getYouTubeVideoId() !== ytId) {
+        stopDubbing({ resume: false });
+        return { ok: false };
+      }
 
       if (browserSubs && browserSubs.cues.length) {
         startDubStream(
@@ -1640,10 +1737,11 @@
     renderHud();
 
     const extracted = await extractWebSubtitles(video);
+    if (isStale()) return { ok: false };
     if (!extracted || !extracted.cues.length) {
       state.enabled = false;
       state.loading = false;
-      state.pausedForLoad = false;
+      resumeAfterLoad();
       detachVideo();
       state.error = "Video trên trang này không có phụ đề sẵn. Bạn có thể dán hoặc nạp file .SRT/.VTT trong biểu tượng tiện ích.";
       renderHud();
@@ -1659,13 +1757,14 @@
     return { ok: true };
   }
 
-  function stopDubbing() {
+  function stopDubbing({ resume = true } = {}) {
     state.streamRunId += 1;
     closePort();
     stopSpeech();
     state.enabled = false;
     state.loading = false;
     state.loadingStage = "";
+    if (resume) resumeAfterLoad();
     state.pausedForLoad = false;
     state.bgProgress = null;
     state.error = "";
@@ -1717,6 +1816,24 @@
       return;
     }
 
+    if (isYtAdShowing()) {
+      if (!state.adShowing) {
+        state.adShowing = true;
+        stopSpeech();
+        state.activeCueIdx = -1;
+        renderHud();
+      }
+      state.lastPollWall = 0;
+      return;
+    }
+    const afterAd = state.adShowing;
+    if (afterAd) {
+      state.adShowing = false;
+      state.lastSpokenIdx = -1;
+      state.lastVideoTime = video.currentTime;
+      applyVolumes();
+    }
+
     const nowWall = performance.now();
     const dtWall = state.lastPollWall > 0 ? Math.max(0, (nowWall - state.lastPollWall) / 1000) : 0;
     state.lastPollWall = nowWall;
@@ -1729,7 +1846,7 @@
 
     const seekedBack = dtVideo < -0.5;
     const seekedForward = dtVideo > Math.max(1.5, dtWall * rate + 1.2);
-    const jumped = seekedBack || seekedForward;
+    const jumped = seekedBack || seekedForward || afterAd;
 
     if (seekedBack) {
       stopSpeech();
@@ -1982,7 +2099,7 @@
     if (sameKey) return;
 
     if (state.enabled || state.loading) {
-      stopDubbing();
+      stopDubbing({ resume: false }); // YouTube tự phát video mới
     }
     if (isYouTubeHost()) {
       setTimeout(() => {
@@ -2029,6 +2146,7 @@
       if (k !== "apiBase" && k in DEFAULT_SETTINGS && newValue !== undefined) {
         const v = k === "voiceId" ? normVoice(newValue) : newValue;
         if (k === "voiceId" && state.settings.voiceId !== v) voiceChanged = true;
+        if (k === "origVol") state.userVol = null; // vừa kéo thanh trong popup → theo popup
         state.settings[k] = v;
       }
     }

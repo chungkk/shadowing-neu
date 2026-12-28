@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Check,
   Captions,
+  Download,
   ListMusic,
   Loader2,
   Pause,
@@ -50,9 +51,9 @@ export type LiveVoiceId =
 export const LIVE_VOICES: { id: LiveVoiceId; label: string; short: string }[] = [
   // { id: "edge:vi-VN-NamMinhNeural", label: "Nam Minh (Nam · Tự nhiên)", short: "Nam Minh (Nam · Tự nhiên)" },
   // { id: "edge:vi-VN-HoaiMyNeural", label: "Hoài My (Nữ · Tự nhiên)", short: "Hoài My (Nữ · Tự nhiên)" },
-  { id: "piper:adam_bua", label: "Adam (Nam · Trình duyệt)", short: "Adam (Nam · Trình duyệt)" },
-  // { id: "piper:lac_phi", label: "Lạc Phi (Nam · Thuyết minh · Trình duyệt)", short: "Lạc Phi (Thuyết minh · Trình duyệt)" },
-  { id: "piper:vtv2_thuyetminh", label: "Eva (Nữ · Thuyết minh · Trình duyệt)", short: "Eva (Thuyết minh · Trình duyệt)" },
+  { id: "piper:adam_bua", label: "Adam (Nam)", short: "Adam (Nam)" },
+  // { id: "piper:lac_phi", label: "Lạc Phi (Nam · Thuyết minh)", short: "Lạc Phi (Thuyết minh)" },
+  { id: "piper:vtv2_thuyetminh", label: "Eva (Nữ · Thuyết minh)", short: "Eva (Thuyết minh)" },
 ];
 
 function resolveInitialVoice(v?: LiveVoiceId): LiveVoiceId {
@@ -350,7 +351,8 @@ export default function KokoroLivePlayer({
   shareUrl?: string;
   showDebugMeta?: boolean;
   bgProgress?: { pct: number; done: number; total: number; reconnecting?: boolean } | null;
-  onRetranslate?: (mode: "repair" | "force") => void;
+  /** "resume" = tải nốt phần còn thiếu khi luồng dịch bị đứt */
+  onRetranslate?: (mode: "repair" | "force" | "resume") => void;
   canForceRetranslate?: boolean;
   retranslating?: boolean;
   autoPlay?: boolean;
@@ -381,6 +383,8 @@ export default function KokoroLivePlayer({
   const [voiceId, setVoiceId] = useState<LiveVoiceId>(() => resolveInitialVoice(initialVoice));
   const [readyEngines, setReadyEngines] = useState<Partial<Record<PiperVoiceKey, boolean>>>({});
   const [progress, setProgress] = useState<KokoroProgress>({ stage: "Đang khởi tạo giọng đọc AI…", pct: 0 });
+  // Giọng đọc chạy ngay trên máy (tối đa ~80 MB): chỉ tải khi người dùng bấm, đã tải rồi thì tự dùng
+  const [offline, setOffline] = useState<{ key: PiperVoiceKey; status: "missing" | "loading" | "failed" } | null>(null);
   const [engineErr, setEngineErr] = useState("");
   const [audioBlocked, setAudioBlocked] = useState(false);
 
@@ -405,6 +409,7 @@ export default function KokoroLivePlayer({
   const voiceReady = true;
   const hasOrig = cues.some((c) => Boolean(c.orig));
   const untranslatedCount = cues.filter((c) => c.untranslated).length;
+  const pendingCount = cues.filter((c) => c.pending).length;
   const activeCue = activeCueIdx >= 0 ? cues[activeCueIdx] : null;
 
   // Ngôn ngữ gốc video → Piper đọc tên riêng / từ nước ngoài kiểu Đức hay Anh
@@ -618,16 +623,19 @@ export default function KokoroLivePlayer({
       /** Tổng hợp 1 câu ở tốc độ `speed` (WASM cục bộ nếu đã tải xong, còn lại dùng server native C++ / Edge TTS) */
       const synthAt = async (speed: number): Promise<AudioBuffer | null> => {
         if (engKey && stateRef.current.localWasmReady) {
+          // Giọng trên máy lỗi (hết bộ nhớ…) → đọc câu này bằng máy chủ
           const synth = await synthesizePiper(cue.text, engKey, speed, {
             priority: urgent ? "urgent" : "normal",
             foreignLang: stateRef.current.foreignLang,
-          });
-          setLastSynthMs(synth.synthMs);
-          if (!synth.pcm.length) return null;
-          const ctx = getAudioCtx();
-          const buf = ctx.createBuffer(1, synth.pcm.length, synth.sampleRate);
-          buf.getChannelData(0).set(synth.pcm);
-          return buf;
+          }).catch(() => null);
+          if (synth) {
+            setLastSynthMs(synth.synthMs);
+            if (!synth.pcm.length) return null;
+            const ctx = getAudioCtx();
+            const buf = ctx.createBuffer(1, synth.pcm.length, synth.sampleRate);
+            buf.getChannelData(0).set(synth.pcm);
+            return buf;
+          }
         }
         // Server TTS: Edge Neural (MP3) hoặc Piper C++ native (WAV)
         const t0 = performance.now();
@@ -771,7 +779,9 @@ export default function KokoroLivePlayer({
     };
   }, [voiceId, cues, getCueBuffer, prefetchAfter]);
 
-  // Trì hoãn tải WASM (79.5 MB nếu chưa có trong Cache API) để không tranh băng thông với YouTube và audio mở đầu
+  // Giọng đã tải về máy từ trước → nạp để đọc tại chỗ (trễ chút để không tranh với YouTube và audio mở đầu).
+  // Chưa tải thì KHÔNG tự tải ~80 MB: máy chủ vẫn đọc, người dùng muốn thì bấm "Tải giọng về máy".
+  const startLoadRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (!localEngineKey || readyEngines[localEngineKey]) return;
     let active = true;
@@ -789,19 +799,23 @@ export default function KokoroLivePlayer({
     }
     const startLoad = () => {
       if (!active) return;
+      setOffline({ key: localEngineKey, status: "loading" });
       ensurePiperLoaded(localEngineKey, (p) => {
         if (active) setProgress(p);
       })
         .then(() => {
           if (active) {
+            setOffline(null);
             setReadyEngines((prev) => (prev[localEngineKey] ? prev : { ...prev, [localEngineKey]: true }));
             stateRef.current.localWasmReady = true;
           }
         })
         .catch(() => {
-          // Không chặn hay báo lỗi nếu tải WASM nền thất bại vì server Piper C++ vẫn đang phát bình thường
+          // Không chặn việc xem: máy chủ vẫn đọc bình thường
+          if (active) setOffline({ key: localEngineKey, status: "failed" });
         });
     };
+    startLoadRef.current = startLoad;
 
     void isPiperCachedLocally(localEngineKey).then((cached) => {
       if (!active) return;
@@ -809,15 +823,12 @@ export default function KokoroLivePlayer({
         timer = setTimeout(startLoad, 400);
         return;
       }
-      const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-      if (conn?.saveData || conn?.effectiveType === "2g" || conn?.effectiveType === "slow-2g") {
-        return;
-      }
-      timer = setTimeout(startLoad, 6000);
+      setOffline({ key: localEngineKey, status: "missing" });
     });
 
     return () => {
       active = false;
+      startLoadRef.current = null;
       if (timer) clearTimeout(timer);
     };
   }, [localEngineKey, readyEngines]);
@@ -1361,6 +1372,20 @@ export default function KokoroLivePlayer({
             </Button>
           )}
 
+          {offline && offline.key === localEngineKey && offline.status !== "loading" && (
+            <Button
+              type="button"
+              size="sm"
+              className="max-sm:hidden"
+              onClick={() => startLoadRef.current?.()}
+              title="Tải giọng đọc về máy (tối đa khoảng 80 MB, một lần) để không phụ thuộc máy chủ. Không tải vẫn nghe bình thường."
+              aria-label="Tải giọng đọc về máy"
+            >
+              <Download className="size-3.5" />
+              <span>{offline.status === "failed" ? "Tải lại giọng" : "Tải giọng về máy"}</span>
+            </Button>
+          )}
+
           {shareUrl && (
             <Button type="button" size="sm" onClick={() => void copyShare()} title="Chép link xem thuyết minh">
               {copied ? <Check className="size-3.5 text-ok-text" /> : <Share2 className="size-3.5" />}
@@ -1445,7 +1470,19 @@ export default function KokoroLivePlayer({
             </button>
           )}
 
-          {untranslatedCount > 0 && onRetranslate && !bgProgress && !retranslating && (
+          {/* Luồng dịch đã đứt hẳn mà vẫn còn câu chưa về */}
+          {pendingCount > 0 && onRetranslate && !bgProgress && !retranslating && (
+            <button
+              type="button"
+              onClick={() => onRetranslate("resume")}
+              className="alert alert-warn items-center justify-center py-2 text-xs font-medium transition hover:opacity-90"
+            >
+              <RefreshCw className="size-3.5 shrink-0" />
+              <span>Còn {pendingCount} câu chưa tải — Bấm để tải tiếp</span>
+            </button>
+          )}
+
+          {pendingCount === 0 && untranslatedCount > 0 && onRetranslate && !bgProgress && !retranslating && (
             <button
               type="button"
               onClick={() => {

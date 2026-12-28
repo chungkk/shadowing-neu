@@ -6,7 +6,7 @@ File đóng gói chuẩn Store được tạo bằng lệnh:
 npm run pack:ext
 ```
 
-Kết quả nằm tại: `dist/hallovn-extension-v1.0.0.zip` (chỉ chứa file chạy thực tế, đã bỏ `README.md`, `STORE_LISTING.md` và `localhost`).
+Kết quả nằm tại: `dist/hallovn-extension-v1.0.9.zip` (chỉ chứa file chạy thực tế, đã bỏ `README.md`, `STORE_LISTING.md` và `localhost`).
 
 ---
 
@@ -29,7 +29,7 @@ HalloVN giúp bạn xem video tiếng nước ngoài (Đức, Anh, Pháp, Nhật
 TÍNH NĂNG CHÍNH:
 • Nút "VI" tích hợp thẳng trên thanh điều khiển trình phát YouTube — bấm 1 chạm là nghe thuyết minh tiếng Việt ngay.
 • 2 giọng đọc tiếng Việt tự nhiên: Adam và Eva.
-• Tự động hạ nhỏ tiếng gốc (ducking) và giữ đồng bộ mượt khi bạn tua, tạm dừng hoặc đổi tốc độ video.
+• Hạ nhỏ tiếng gốc trong lúc thuyết minh (tự chọn mức) và giữ đồng bộ mượt khi bạn tua, tạm dừng hoặc đổi tốc độ video.
 • Hỗ trợ phụ đề tiếng Việt & phụ đề song ngữ (kèm câu gốc) ngay trên video.
 • Hỗ trợ cả video giới hạn vùng địa lý (như ARD, WDR, ZDF…) bằng cách đọc phụ đề trực tiếp từ trình phát trên máy bạn.
 • Hỗ trợ video trên các trang web khác có phụ đề HTML5 (<track>), hoặc nạp trực tiếp file phụ đề .SRT / .VTT.
@@ -66,14 +66,15 @@ Translate video subtitles and play synchronized Vietnamese voice-over dubbing di
   ```
 - **`host_permissions` (`https://hallovn.de/*`)**:
   ```text
-  Communicates exclusively with the HalloVN backend API (hallovn.de) to translate subtitle cues into Vietnamese, synthesize Vietnamese voice-over audio, and authenticate optional user accounts.
+  Communicates exclusively with the HalloVN backend API (hallovn.de) to translate subtitle cues into Vietnamese (sending the subtitles and title of the activated video, plus video ID, channel name and description on YouTube, as translation context), synthesize Vietnamese voice-over audio, and authenticate optional user accounts.
   ```
 - **Are you using remote code?** → Chọn **No, I am not using Remote code**.
 
 ### Data Usage (Khai báo dữ liệu)
-Tích chọn **2 mục**:
-- **Website content** *(chỉ đọc phụ đề của video mà người dùng chủ động bấm bật thuyết minh)*
-- **Authentication information** *(chỉ khi người dùng tự đăng nhập tài khoản HalloVN trong popup)*
+Tích chọn **3 mục**:
+- **Website content** *(chỉ với video mà người dùng chủ động bấm bật thuyết minh: phụ đề, tiêu đề; trên YouTube thêm mã video, tên kênh, mô tả video)*
+- **Authentication information** *(mật khẩu / mã đăng nhập — chỉ khi người dùng tự đăng nhập tài khoản HalloVN trong popup)*
+- **Personally identifiable information** *(địa chỉ email — chỉ khi đăng nhập như trên)*
 
 Không tích lịch sử duyệt web, vị trí, sức khỏe, tài chính… và tích đầy đủ 3 cam kết Limited Use (không bán dữ liệu, chỉ dùng cho tính năng cốt lõi, không dùng cho quảng cáo/tín dụng).
 
@@ -88,6 +89,6 @@ Không tích lịch sử duyệt web, vị trí, sức khỏe, tài chính… v�
 ## 4. Các bước tải lên
 
 1. Đăng ký tài khoản **Chrome Web Store Developer** tại https://chrome.google.com/webstore/devconsole (phí 1 lần $5).
-2. Vào **Items → New Item** → tải lên `dist/hallovn-extension-v1.0.0.zip`.
+2. Vào **Items → New Item** → tải lên `dist/hallovn-extension-v1.0.9.zip`.
 3. Điền các mục **Store listing**, **Privacy practices**, tải ảnh chụp màn hình.
 4. Chọn **Public** (công khai cho mọi người tải) hoặc **Unlisted** (chỉ ai có link mới cài được) → bấm **Submit for review**.

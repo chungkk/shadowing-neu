@@ -46,10 +46,14 @@ registerHooks({
 });
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "hallovn-dub-test-"));
 process.env.DATABASE_PATH = path.join(tmpDir, "test.db");
+for (const k of Object.keys(process.env)) if (/GROQ|GEMINI|OPENAI|TRANSCRIBE|TRANSLATE|PUNCTUATE/.test(k)) delete process.env[k];
+process.env.GROQ_API_KEYS = "gsk_1";
 
 const db = await import("../src/lib/db.ts");
 const dub = await import("../src/lib/dub.ts");
 const live = await import("../src/lib/dub-live.ts");
+const translate = await import("../src/lib/translate.ts");
+const providers = await import("../src/lib/ai-providers.ts");
 const channels = await import("../src/lib/dub-channels.ts");
 
 test.after(() => {
@@ -97,4 +101,55 @@ test("Danh sách kênh thuyết minh không có podcast", () => {
   db.saveChannel({ channelId: "UC5jjaOwaYKbVzbJRQ9QjWTA", title: "37 Grad", handle: "@37Grad", avatar: "" });
   db.saveChannel({ channelId: "pod:421b733359db", title: "Podcast", handle: "", avatar: "", kind: "podcast", feedUrl: "https://example.com/rss" });
   assert.deepEqual(channels.listDubChannels().map((c) => c.title), ["37 Grad"]);
+});
+
+/** Giả AI: `vi(text)` = bản dịch từng câu, `short` = trả lời cho lượt rút gọn (hàm nhận items) */
+async function dubWith(items, vi, short) {
+  providers.resetProviderStateForTests();
+  const shortenCalls = [];
+  const chunks = [];
+  const realFetch = globalThis.fetch;
+  const realError = console.error;
+  console.error = () => {};
+  globalThis.fetch = async (_url, init) => {
+    const { items } = JSON.parse(JSON.parse(init.body).messages.at(-1).content);
+    const first = Object.values(items ?? {})[0];
+    if (first?.vi) {
+      shortenCalls.push(items);
+      const t = short(items);
+      return typeof t === "number" ? new Response("lỗi", { status: t }) : Response.json({ choices: [{ message: { content: JSON.stringify({ t }) } }] });
+    }
+    const t = Object.fromEntries(Object.entries(items ?? {}).map(([k, it]) => [k, vi(it.text)]));
+    return Response.json({ choices: [{ message: { content: JSON.stringify({ t }) } }] });
+  };
+  try {
+    const res = await translate.translateForDubbingSmart(items, { sourceLang: "de", onChunk: (c) => chunks.push(c) });
+    return { out: res.translations, shortenCalls, chunks };
+  } finally {
+    globalThis.fetch = realFetch;
+    console.error = realError;
+  }
+}
+const item = (text, sec) => ({ text, durationSec: sec, availSec: sec });
+const LONG = "Vậy nên mỗi người trong gia đình đều tham gia một cách nào đó, mỗi người làm một việc gì đó cho cả nhà.";
+const VI = { "Kurz und gut gesagt.": "Nói ngắn gọn là vậy.", "Also jeder macht 3 Dinge.": LONG.replace("một việc", "3 việc") };
+
+test("Câu đọc không kịp được rút gọn, câu vừa khung không bị đụng tới", async () => {
+  const { out, shortenCalls, chunks } = await dubWith(
+    [item("Kurz und gut gesagt.", 3), item("Also jeder macht 3 Dinge.", 2.4)],
+    (t) => VI[t],
+    () => ({ 1: "Trong nhà ai cũng góp phần, mỗi người làm 3 việc." }),
+  );
+  assert.deepEqual(out, ["Nói ngắn gọn là vậy.", "Trong nhà ai cũng góp phần, mỗi người làm 3 việc."]);
+  assert.equal(shortenCalls.length, 1);
+  assert.deepEqual(Object.keys(shortenCalls[0]), ["1"]);
+  assert.ok(shortenCalls[0][1].max >= 3 && shortenCalls[0][1].max < 15);
+  assert.deepEqual({ ...chunks.at(-1) }, { start: 1, translations: ["Trong nhà ai cũng góp phần, mỗi người làm 3 việc."], done: 2, total: 2 });
+});
+
+test("Bản rút gọn mất con số, dài hơn, hoặc AI lỗi → giữ bản dịch cũ", async () => {
+  for (const short of [() => ({ 1: "Trong nhà ai cũng góp sức." }), () => ({ 1: `${VI["Also jeder macht 3 Dinge."]} Thêm nữa.` }), () => 500]) {
+    const { out } = await dubWith([item("Also jeder macht 3 Dinge.", 2.4)], (t) => VI[t], short);
+    assert.deepEqual(out, [VI["Also jeder macht 3 Dinge."]]);
+  }
 });

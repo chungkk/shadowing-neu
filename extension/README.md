@@ -14,4 +14,4 @@ Tiện ích Chrome (Manifest V3) tích hợp trực tiếp hệ thống thuyết
 3. Bấm **Load unpacked** (Tải tiện ích đã giải nén) và chọn thư mục `extension/` này.
 4. Mở bất kỳ video YouTube nào → bấm nút **VI** trên thanh player (hoặc bấm biểu tượng HalloVN trên thanh công cụ Chrome).
 
-> **Lưu ý khi test local:** Mở popup → **Tài khoản HalloVN & Máy chủ** → đổi sang `localhost:3000 (Dev)` khi chạy `npm run dev`.
+Kiểm tra tự động (Chrome thật, trang YouTube giả): `npm run test:ext`. Đóng gói để nộp cửa hàng: `npm run pack:ext`.

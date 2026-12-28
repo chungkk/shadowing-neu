@@ -453,6 +453,16 @@ function mergeTinySentences(groups: DubTok[][], isCjk: boolean): DubTok[][] {
   return out;
 }
 
+/** Trần tốc độ giọng đọc mà trình phát (web, tiện ích) tự đẩy tới để kịp câu sau */
+export const MAX_FIT_SPEED = 1.45;
+
+/** Ước lượng thời gian đọc một câu tiếng Việt — cùng công thức với trình phát web và tiện ích */
+export function estimateViDurSec(text: string, speed: number): number {
+  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  const pauses = (text.match(/[,;:.!?…]/g) ?? []).length;
+  return (words * 0.27 + pauses * 0.14 + 0.18) / Math.max(0.75, speed);
+}
+
 /**
  * Chặn phụ đề quá dài TRƯỚC khi gọi AI: bước thêm dấu câu gọi AI theo số từ và chạy trước khi biết số câu,
  * nên chỉ giới hạn số câu sau khi gộp thì một phụ đề khổng lồ vẫn tốn cả nghìn lượt AI rồi mới bị từ chối.
