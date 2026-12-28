@@ -106,4 +106,4 @@ export function getRelatedLessons(slug: string, max = 4): GrammarLesson[] {
     .sort((a, b) => a.order - b.order);
 }
 
-export { stripGrammarMarkup } from "@/lib/grammar-markup";
+export { stripGrammarMarkup } from "./grammar-markup";
