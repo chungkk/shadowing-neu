@@ -29,6 +29,7 @@ import {
   ChristmasVocabIcon as BookMarked,
 } from "./FestiveIcons";
 import type { ComponentType, ReactNode } from "react";
+import { greetingAt } from "@/lib/greeting";
 import { SHOW_CAM_NANG } from "@/lib/site";
 import { logout } from "@/app/(app)/auth-actions";
 import Avatar, { type AvatarUser } from "./Avatar";
@@ -466,13 +467,7 @@ export function HeaderNavFrame({ current, interactive, due }: { current?: string
   );
 }
 
-function greetingNow() {
-  const h = new Date().getHours();
-  if (h >= 5 && h < 11) return "Chào buổi sáng";
-  if (h >= 11 && h < 13) return "Chào buổi trưa";
-  if (h >= 13 && h < 18) return "Chào buổi chiều";
-  return "Chào buổi tối";
-}
+const greetingNow = () => greetingAt(new Date().getHours());
 const subscribeMinute = (cb: () => void) => {
   const id = setInterval(cb, 60_000);
   return () => clearInterval(id);

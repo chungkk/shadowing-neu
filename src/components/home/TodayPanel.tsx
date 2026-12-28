@@ -4,6 +4,8 @@ import Mascot from "@/components/Mascot";
 import { buttonVariants } from "@/components/ui/Button";
 import { DAILY_GOALS, getDailyGoal, getPoints, streakInfo, type User } from "@/lib/db";
 import GoalRing from "./GoalRing";
+import TodayDate from "./TodayDate";
+import { todayGreeting } from "@/lib/greeting";
 import { berlinOffset } from "@/lib/tz";
 import { listReminders, type Reminder, type ReminderSection } from "@/lib/reminders";
 
@@ -55,6 +57,7 @@ function TaskRow({ r }: { r: Task }) {
  */
 export default function TodayPanel({ user }: { user: User }) {
   const tz = berlinOffset();
+  const { hello, vi, de } = todayGreeting();
   const { streak, studiedToday } = streakInfo(user.id, tz);
   const points = getPoints(user.id, tz);
   const goal = getDailyGoal(user.id);
@@ -86,8 +89,11 @@ export default function TodayPanel({ user }: { user: User }) {
             <Mascot animated className={`size-20 sm:size-24 ${mood}`} />
             <div className="flex flex-col gap-1">
               <h1 id="sec-today" className="home-title text-white">
-                Chào {callName(user.name)}
+                {hello}, {callName(user.name)}
               </h1>
+              <p className="text-sm font-medium text-muted">
+                <TodayDate vi={vi} de={de} />
+              </p>
               <p className="text-base text-muted">{sub}</p>
             </div>
           </div>

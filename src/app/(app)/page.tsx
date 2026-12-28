@@ -12,8 +12,10 @@ import AppleLogo from "@/components/AppleLogo";
 import { APP_STORE_URL, CHROME_EXTENSION_URL, SHOW_CAM_NANG } from "@/lib/site";
 import { buttonVariants } from "@/components/ui/Button";
 import { getCurrentUser } from "@/lib/auth";
+import { todayGreeting } from "@/lib/greeting";
 import { teaserQuestions } from "@/lib/lid";
 import BlogTeaser from "@/components/blog/BlogTeaser";
+import TodayDate from "@/components/home/TodayDate";
 import TodayPanel from "@/components/home/TodayPanel";
 import TryQuestion from "@/components/home/TryQuestion";
 
@@ -150,6 +152,7 @@ export default async function Home() {
 }
 
 function GuestIntro() {
+  const { hello, vi, de } = todayGreeting();
   return (
     <>
       {/* ── 1. Khối giới thiệu ── */}
@@ -157,6 +160,10 @@ function GuestIntro() {
         <NoelHeroBeams />
         <div className="relative z-10 flex flex-col gap-9 px-6 py-9 sm:px-12 sm:py-12 lg:max-w-[64%] lg:gap-12 lg:py-14">
           <div className="flex flex-col items-start gap-5">
+            <p className="text-sm leading-relaxed text-muted sm:text-base">
+              <b className="block font-semibold text-foreground">{hello}, bạn!</b>
+              <TodayDate vi={vi} de={de} />
+            </p>
             <h1 className="noel-headline display">
               Học tiếng Đức <br />
               <span className="text-accent-text">bằng tiếng Việt.</span>
