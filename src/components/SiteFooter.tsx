@@ -10,29 +10,32 @@ import { ChristmasTreeIcon } from "./FestiveIcons";
 import { buttonVariants } from "./ui/Button";
 
 /** Lối vào chính đã có ở header; chân trang chỉ giữ thông tin & pháp lý (bắt buộc ở Đức) */
-const LINKS = [
+const CONTENT_LINKS = [
   { href: "/blog", label: "Góc tiếng Đức" },
   ...(SHOW_CAM_NANG ? [{ href: "/cam-nang", label: "Cẩm nang Đức" }] : []),
   { href: "/about", label: "Giới thiệu" },
   { href: "/support", label: "Hỗ trợ" },
+];
+const LEGAL_LINKS = [
   { href: "/terms", label: "Điều khoản" },
-  { href: "/privacy", label: "Bảo mật" },
+  { href: "/privacy", label: "Chính sách bảo mật" },
   { href: "/impressum", label: "Impressum" },
 ];
 
 // min-h: vùng bấm ≥24px trên desktop, ≥40px trên điện thoại
 const linkClass = "inline-flex min-h-6 items-center max-md:min-h-10 text-muted underline-offset-4 transition-colors hover:text-foreground hover:underline";
+const rowClass = "flex flex-wrap items-center gap-x-4 gap-y-0 md:gap-y-2";
 
 async function CurrentYear() {
   await connection();
   return new Date().getFullYear();
 }
 
-/** Chân trang: một khối xanh đậm bo góc nằm trong trang — câu thương hiệu bên trái, liên kết bên phải */
+/** Chân trang: một khối xanh đậm bo góc nằm trong trang — tầng trên: câu thương hiệu + link app; tầng dưới: hai hàng liên kết (nội dung, pháp lý) + email, bản quyền */
 export default function SiteFooter() {
   return (
     <footer className="site-footer mt-16 pb-6">
-      <div className="share-gutter">
+      <div className="footer-gutter">
         <div className="mx-auto w-full max-w-6xl px-4 md:px-6">
           <div className="site-footer-panel on-band flex flex-col gap-8 px-6 py-8 text-[13px] sm:px-10 sm:py-10">
             <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
@@ -51,29 +54,40 @@ export default function SiteFooter() {
               </div>
             </div>
             <div className="flex flex-col gap-3 border-t border-line pt-5 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
-              <nav aria-label="Thông tin & pháp lý" className="flex flex-wrap items-center gap-x-4 gap-y-0 md:gap-y-2">
-                {LINKS.map((l) => (
-                  <Link key={l.href} href={l.href} className={linkClass}>
-                    {l.label}
-                  </Link>
-                ))}
-                <ConsentSettings label="Quyền riêng tư" className={`${linkClass} cursor-pointer text-left`} />
+              <nav aria-label="Thông tin & pháp lý" className="flex flex-col md:gap-y-2">
+                <div className={rowClass}>
+                  {CONTENT_LINKS.map((l) => (
+                    <Link key={l.href} href={l.href} className={linkClass}>
+                      {l.label}
+                    </Link>
+                  ))}
+                </div>
+                <div className={rowClass}>
+                  {LEGAL_LINKS.map((l) => (
+                    <Link key={l.href} href={l.href} className={linkClass}>
+                      {l.label}
+                    </Link>
+                  ))}
+                  <ConsentSettings label="Cài đặt quảng cáo" className={`${linkClass} cursor-pointer text-left`} />
+                </div>
+              </nav>
+              <div className="flex shrink-0 flex-col items-start md:gap-y-2 lg:items-end">
                 <a href={`mailto:${SITE.contactEmail}`} className={`${linkClass} break-all`}>
                   {SITE.contactEmail}
                 </a>
-              </nav>
-              <p className="flex shrink-0 flex-wrap items-center gap-1.5 text-muted">
-                ©{" "}
-                <Suspense>
-                  <CurrentYear />
-                </Suspense>{" "}
-                HalloVN · Video thuộc về tác giả trên YouTube
-                {SEASONAL_THEME === "noel" && (
-                  <span className="ml-1 inline-flex items-center gap-1">
-                    <ChristmasTreeIcon className="size-3.5" /> Giáng Sinh an lành
-                  </span>
-                )}
-              </p>
+                <p className="flex min-h-6 flex-wrap items-center gap-1.5 text-muted">
+                  ©{" "}
+                  <Suspense>
+                    <CurrentYear />
+                  </Suspense>{" "}
+                  HalloVN · Video thuộc về tác giả trên YouTube
+                  {SEASONAL_THEME === "noel" && (
+                    <span className="ml-1 inline-flex items-center gap-1">
+                      <ChristmasTreeIcon className="size-3.5" /> Giáng Sinh an lành
+                    </span>
+                  )}
+                </p>
+              </div>
             </div>
           </div>
         </div>

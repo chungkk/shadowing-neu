@@ -86,7 +86,7 @@ Header và nội dung chung một nền (`--background`, nhuộm nhẹ theo khu)
 - **Danh sách Góc tiếng Đức** (`/blog`, `BlogCard`): bài mới nhất là thẻ lớn ở đầu, các bài còn lại hai cột. Thẻ nào cũng có ảnh bìa, tiêu đề, mô tả, người viết, ngày đăng, phút đọc. Ảnh bìa (`BlogCover`) = cụm tiếng Đức + hình trong `public/emoji` trên nền màu theo dạng bài; bài phân biệt chia đôi hai vế. Khai ở `cover` của bài hoặc trong trang soạn bài.
 - **Thẻ chính** (`BigCard primary`): nền `--band` đặc, chữ trắng — khối đậm duy nhất cho hành động chính của trang tổng quan (ô icon và 4 ô chọn khu ở trang chủ được dùng màu đậm của khu).
 - **Thanh dưới điện thoại**: nền `--card`, mục đang mở = chữ đậm + vạch `--sec` (màu khu) ở mép trên.
-- **Footer** (`SiteFooter`): khối `.site-footer-panel` nền `--band` bo góc: câu thương hiệu, link app / tiện ích, rồi một dòng liên kết thông tin/pháp lý + bản quyền.
+- **Footer** (`SiteFooter`): khối `.site-footer-panel` nền `--band` bo góc: câu thương hiệu, link app / tiện ích, rồi hai hàng liên kết (nội dung, pháp lý) bên trái, email + bản quyền bên phải. Từ 80rem luôn thẳng mép với header.
 
 - **Bảng xếp hạng** (`/leaderboard`): người đã đăng nhập thấy “Tuần này của bạn” (Exp tuần này so với tuần trước + cột 8 tuần, `weeklyPoints`). Bảng chung chỉ hiện khi có ≥ 10 người có Exp (`MIN_PLAYERS`); chưa đủ thì không nói “cộng đồng” hay “đua Top”.
 

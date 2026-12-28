@@ -87,6 +87,17 @@
   }
 }
 
+/* Footer chỉ chừa lề khi màn hẹp hơn 80rem; từ 80rem khối max-w-6xl không chạm thanh chia sẻ → căn giữa thẳng với header */
+@media (min-width: 48rem) and (max-width: 79.99rem) {
+  body:has([data-share-open]) .footer-gutter {
+    padding-right: 4rem;
+  }
+
+  body:has([data-share-collapsed]):has(.lesson) .footer-gutter {
+    padding-right: 2.5rem;
+  }
+}
+
 /* Màn học / màn làm bài thi: ẩn bottom-nav điện thoại, thu gọn footer */
 body:has(.lesson) .bottom-nav,
 body:has(.quiz-session) .bottom-nav {
