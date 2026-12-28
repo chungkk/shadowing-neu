@@ -39,7 +39,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "Mã kênh không hợp lệ." }, { status: 400 });
     }
     const dbChannel = getChannel(numId);
-    if (!dbChannel) {
+    if (!dbChannel || dbChannel.kind === "podcast") {
       return NextResponse.json({ error: "Không tìm thấy kênh YouTube này." }, { status: 404 });
     }
     videosUrl = channelIdVideosUrl(dbChannel.channelId);

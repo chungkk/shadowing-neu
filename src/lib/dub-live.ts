@@ -1,7 +1,7 @@
 import "server-only";
 import { connection } from "next/server";
 import { getCached, setCached } from "./db";
-import { cleanDubCues, dubEnabled, dubJson, guessSourceLang, mergeDubCues, type DubCue, type DubCueInput } from "./dub";
+import { assertDubInputSize, cleanDubCues, dubEnabled, dubJson, guessSourceLang, mergeDubCues, type DubCue, type DubCueInput } from "./dub";
 import { addPunctuation, lacksPunctuation, punctuationEnabled } from "./punctuate";
 import { cleanSubtitleText, type Segment } from "./subtitles";
 import {
@@ -183,10 +183,17 @@ function segmentsToCues(segments: Segment[]): DubCueInput[] {
 
 /**
  * Lưu bản thuyết minh đã hoàn tất vào kho cache dùng chung theo `videoId`.
+ * Trả về bản đang nằm trong kho sau khi lưu (bản cũ nếu bản mới dịch thiếu nhiều câu hơn).
  * Chỉ gọi với dữ liệu do server tự xác minh hoặc từ admin đã xác thực để tránh cache poisoning toàn hệ thống.
  */
-export function saveCachedLiveDub(videoId: string, result: LiveDubResult): void {
-  setCached(`${CACHE_PREFIX}${videoId}`, finalizeLiveDubResult(result), null);
+export function saveCachedLiveDub(videoId: string, result: LiveDubResult): LiveDubResult {
+  const missing = (r: LiveDubResult) => r.cues.filter((c) => c.untranslated).length;
+  // AI hỏng giữa chừng → bản mới thiếu nhiều câu hơn bản đang lưu: giữ bản cũ cho mọi người
+  const current = readCachedLiveDub(videoId);
+  if (current && missing(result) > missing(current)) return current;
+  const saved = finalizeLiveDubResult(result);
+  setCached(`${CACHE_PREFIX}${videoId}`, saved, null);
+  return saved;
 }
 
 /** Nếu phụ đề thiếu dấu chấm câu → bổ sung dấu câu đa ngôn ngữ trước khi sắp xếp thành từng câu trọn vẹn */
@@ -392,8 +399,7 @@ export async function prepareLiveDub(
     if (!force) {
       const stale = readCachedLiveDub(videoId);
       if (stale && hasUntranslated(stale) && translationEnabled()) {
-        const repaired = await repairLiveDubCues(stale, { emitProgress, broadcast, entry });
-        setCached(`${CACHE_PREFIX}${videoId}`, repaired, null);
+        const repaired = saveCachedLiveDub(videoId, await repairLiveDubCues(stale, { emitProgress, broadcast, entry }));
         emitProgress({ pct: 100, stage: "Hoàn tất!" });
         return repaired;
       }
@@ -479,6 +485,8 @@ export async function prepareLiveDub(
           : "Video này chưa có phụ đề trên YouTube. Bạn hãy chọn video có bật phụ đề (CC) hoặc đăng nhập để tạo bằng AI.",
       );
     }
+
+    assertDubInputSize(rawCues, maxCues);
 
     // Bước 1: Thêm dấu câu nếu phụ đề bị thiếu (kể cả phụ đề thường không có dấu), rồi sắp xếp thành từng câu trọn vẹn
     const punctuated = await ensurePunctuatedCues(rawCues, sourceLang, emitProgress);
@@ -589,7 +597,7 @@ export async function prepareLiveDub(
       });
     }
 
-    const result = finalizeLiveDubResult({
+    const result = saveCachedLiveDub(videoId, {
       videoId,
       title: title || videoId,
       ...(channel ? { channel } : {}),
@@ -598,7 +606,6 @@ export async function prepareLiveDub(
       style,
       cues,
     });
-    setCached(`${CACHE_PREFIX}${videoId}`, result, null);
     emitProgress({ pct: 100, stage: "Hoàn tất!" });
     return result;
   })().finally(() => {

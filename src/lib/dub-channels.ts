@@ -86,6 +86,7 @@ export function listDubChannels(): DubChannelInfo[] {
   const seenTitles = new Set<string>();
 
   for (const c of listChannels()) {
+    if (c.kind === "podcast") continue; // thuyết minh chỉ cho video YouTube
     const handle = c.handle.trim();
     const title = c.title.trim() || c.channelId;
     seenIds.add(c.channelId);

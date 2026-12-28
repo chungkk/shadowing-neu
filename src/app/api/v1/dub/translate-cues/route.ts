@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { fail, str } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth";
 import { getCached, setCached } from "@/lib/db";
-import { cleanDubCues, guessSourceLang, mergeDubCues, type DubCue, type DubCueInput } from "@/lib/dub";
+import { assertDubInputSize, cleanDubCues, guessSourceLang, mergeDubCues, type DubCue, type DubCueInput } from "@/lib/dub";
 import {
   buildTranslateItems,
   ensurePunctuatedCues,
@@ -234,9 +234,14 @@ export async function POST(req: Request) {
 
   const rawCues = cleanDubCues(parseRawCues(b.cues));
   if (!rawCues.length) return fail("Không tìm thấy phụ đề hợp lệ để thuyết minh.");
-  triggerWarmup();
 
   const maxCues = isAdmin ? 2500 : 1800;
+  try {
+    assertDubInputSize(rawCues, maxCues);
+  } catch (e) {
+    return fail((e as Error).message, 413);
+  }
+  triggerWarmup();
 
   const hash = createHash("sha1")
     // Có dấu đổi người nói thì đưa vào khoá → video hội thoại dịch lại có nhãn người nói, video thường giữ cache cũ

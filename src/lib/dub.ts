@@ -453,6 +453,27 @@ function mergeTinySentences(groups: DubTok[][], isCjk: boolean): DubTok[][] {
   return out;
 }
 
+/**
+ * Chặn phụ đề quá dài TRƯỚC khi gọi AI: bước thêm dấu câu gọi AI theo số từ và chạy trước khi biết số câu,
+ * nên chỉ giới hạn số câu sau khi gộp thì một phụ đề khổng lồ vẫn tốn cả nghìn lượt AI rồi mới bị từ chối.
+ * 20 từ (≤ 10 ký tự/từ) mỗi câu: 1800 câu ≈ 36.000 từ ≈ hơn 3 giờ nói liên tục.
+ */
+export function assertDubInputSize(cues: DubCueInput[], maxCues: number): void {
+  const maxWords = maxCues * 20;
+  const maxChars = maxWords * 10;
+  let words = 0;
+  let chars = 0;
+  for (const c of cues) {
+    // `words` do client gửi có thể không khớp `text` → tính bản nào lớn hơn
+    const timed = c.words?.map(([, w]) => w).join(" ") ?? "";
+    words += Math.max(c.text.split(/\s+/).length, timed ? timed.split(/\s+/).length : 0);
+    chars += Math.max(c.text.length, timed.length);
+    if (words > maxWords || chars > maxChars) {
+      throw new Error("Phụ đề video quá dài. Hãy chọn video ngắn hơn nhé.");
+    }
+  }
+}
+
 /** Làm sạch các cue phụ đề đầu vào: bỏ mô tả nhạc, tiếng động, giọng đọc, chú thích phụ đề; khớp lại `words` nếu có. */
 export function cleanDubCues(raw: DubCueInput[]): DubCueInput[] {
   const out: DubCueInput[] = [];
