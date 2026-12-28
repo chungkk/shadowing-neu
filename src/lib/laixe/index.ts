@@ -40,6 +40,11 @@ const BY_ID = new Map(ALL.map((q) => [q.id, q]));
 const CLASS_IDS = new Map<ClassId, Raw[]>(CLASS_ORDER.map((c) => [c, ALL.filter((q) => q.cls.split(",").includes(c))]));
 
 export const hasQuestion = (id: string) => BY_ID.has(id);
+/** Tóm tắt 1 câu cho trang quản trị */
+export const questionBrief = (id: string) => {
+  const q = BY_ID.get(id);
+  return q ? { q: q.q, vi: q.vi?.q ?? "", chapter: q.chapter, theme: q.theme, points: q.points } : null;
+};
 export const isGrund = (id: string) => id.startsWith("1.");
 export const classQuestions = (cls: ClassId) => CLASS_IDS.get(cls)!;
 export const classQuestionIds = (cls: ClassId) => classQuestions(cls).map((q) => q.id);

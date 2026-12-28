@@ -3,12 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { envAdminEmail, requireAdmin } from "@/lib/auth";
 import {
+  adminActivityDays,
   getStats,
   getUserById,
   listProgress,
   listStarred,
-  QUIZ_MODULES,
-  userActivityDays,
   userFeedback,
   userLastActive,
   userOAuthAccounts,
@@ -17,6 +16,8 @@ import {
   type FeedbackKind,
   type QuizModule,
 } from "@/lib/db";
+import { grammarRows, learningFeed, studySeconds } from "@/lib/admin-learning";
+import { getGrammarLesson } from "@/lib/grammar";
 import { ListSkeleton } from "@/components/Skeleton";
 import Avatar from "@/components/Avatar";
 import { ExpIcon } from "@/components/PointsBadge";
@@ -24,7 +25,9 @@ import {
   ArrowLeft,
   BadgeCheck,
   BookOpen,
+  Car,
   Download,
+  Landmark,
   LayoutGrid,
   LogOut,
   RotateCcw,
@@ -39,8 +42,10 @@ import ConfirmButton from "../ConfirmButton";
 import EditUserForm from "../EditUserForm";
 import AdminPageHeader from "../../_components/AdminPageHeader";
 import KpiCard from "../../_components/KpiCard";
-import MiniBarChart from "../../_components/MiniBarChart";
+import DashboardActivityChart from "../../_components/DashboardActivityChart";
+import LearningFeed from "../../_components/LearningFeed";
 import SectionCard from "../../_components/SectionCard";
+import QuizDetail from "./QuizDetail";
 import { ago, dateTime, nowMs, PROVIDER_LABEL, sqlTime } from "../format";
 import { Button, ButtonLink, buttonVariants } from "@/components/ui/Button";
 
@@ -59,14 +64,18 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-type UserTab = "overview" | "learning" | "manage";
+const TABS = ["overview", "learning", "laixe", "lid", "manage"] as const;
+type UserTab = (typeof TABS)[number];
+
+const minutes = (sec: number) => (sec >= 3600 ? `${Math.floor(sec / 3600)} giờ ${Math.round((sec % 3600) / 60)} phút` : `${Math.max(1, Math.round(sec / 60))} phút`);
 
 async function Detail({ params, searchParams }: PageProps<"/admin/users/[id]">) {
   const me = await requireAdmin();
   const user = getUserById(Number((await params).id));
   if (!user) notFound();
   const sp = await searchParams;
-  const tab: UserTab = sp.tab === "learning" || sp.tab === "manage" ? sp.tab : "overview";
+  const tab: UserTab = TABS.find((t) => t === sp.tab) ?? "overview";
+  const quizTab: QuizModule | null = tab === "laixe" ? "fuehrerschein" : tab === "lid" ? "lid" : null;
   const locked = user.id === me.id || user.email === envAdminEmail();
   const now = nowMs();
 
@@ -77,7 +86,10 @@ async function Detail({ params, searchParams }: PageProps<"/admin/users/[id]">) 
   const feedback = userFeedback(user.id);
   const unlocks = userUnlockSummary(user.id);
   const starred = listStarred(user.id).length;
-  const activity = userActivityDays(user.id, 30, now);
+  const activity = adminActivityDays(30, now, user.id);
+  const seconds = studySeconds(user.id);
+  const totalSeconds = [...seconds.values()].reduce((a, b) => a + b, 0);
+  const grammar = tab === "learning" ? grammarRows(user.id) : [];
   const words = Object.values(stats.mastery).reduce((a, b) => a + b, 0);
   const sentences = progress.reduce((n, p) => n + Object.keys(p.dictDone).length, 0);
   const lastActive = userLastActive(user.id);
@@ -141,18 +153,26 @@ async function Detail({ params, searchParams }: PageProps<"/admin/users/[id]">) 
               : undefined
           }
         />
-        <KpiCard tone="laixe" label="Chuỗi ngày học" value={stats.streak} sub={stats.studiedToday ? "Hôm nay đã học" : "Hôm nay chưa học"} />
+        <KpiCard tone="laixe" label="Chuỗi ngày Tiếng Đức" value={stats.streak} sub={stats.studiedToday ? "Hôm nay đã học" : "Hôm nay chưa học"} />
         <KpiCard tone="de" label="Sổ từ vựng" value={words} sub={`${stats.dueToday} từ đến hạn ôn`} />
-        <KpiCard tone="ink" label="Bài / video học" value={progress.length} sub={`${sentences} câu chép chính tả`} />
+        <KpiCard tone="ink" label="Bài / video học" value={progress.length} sub={`${sentences} câu chép${totalSeconds ? ` · ${minutes(totalSeconds)}` : ""}`} />
       </div>
 
-      {/* 3 tab con rõ ràng */}
-      <div className="tabs-line">
+      {/* Tab con: tổng quan, 3 mảng học, quản trị */}
+      <div className="tabs-line scroll-row">
         <Link href={base} className="tab" aria-current={tab === "overview" ? "page" : undefined}>
           <LayoutGrid className="size-4" aria-hidden /> Tổng quan
         </Link>
         <Link href={`${base}?tab=learning`} className="tab" aria-current={tab === "learning" ? "page" : undefined}>
-          <BookOpen className="size-4" aria-hidden /> Tiến độ học
+          <BookOpen className="size-4" aria-hidden /> Tiếng Đức
+        </Link>
+        <Link href={`${base}?tab=laixe`} className="tab" aria-current={tab === "laixe" ? "page" : undefined}>
+          <Car className="size-4" aria-hidden /> Lái xe
+          {quiz.fuehrerschein.answered > 0 && <span className="font-mono text-xs opacity-70 tabular-nums">{quiz.fuehrerschein.answered}</span>}
+        </Link>
+        <Link href={`${base}?tab=lid`} className="tab" aria-current={tab === "lid" ? "page" : undefined}>
+          <Landmark className="size-4" aria-hidden /> Leben in Deutschland
+          {quiz.lid.answered > 0 && <span className="font-mono text-xs opacity-70 tabular-nums">{quiz.lid.answered}</span>}
         </Link>
         <Link href={`${base}?tab=manage`} className="tab" aria-current={tab === "manage" ? "page" : undefined}>
           <Settings2 className="size-4" aria-hidden /> Góp ý & Quản trị
@@ -162,11 +182,15 @@ async function Detail({ params, searchParams }: PageProps<"/admin/users/[id]">) 
 
       {tab === "overview" && (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          <SectionCard title="Hoạt động 30 ngày" description="Ôn từ, chép chính tả, học bộ từ và thi thử (UTC).">
-            <MiniBarChart data={activity.map((d) => ({ day: d.day, value: d.n }))} barClass="bg-sec" unit="lượt" heightClass="h-32" />
+          <SectionCard title="Hoạt động 30 ngày" description="Câu nghe, chính tả, từ vựng, ngữ pháp, câu Lái xe / LiD và bài thi thử (UTC).">
+            <DashboardActivityChart days={activity} />
           </SectionCard>
 
-          <SectionCard title="Thông tin tài khoản">
+          <SectionCard title="Vừa học gì" description="Cả 3 mảng, gom theo ngày, mới nhất trước." className="xl:row-span-2" flush>
+            <LearningFeed items={learningFeed({ userId: user.id, limit: 20, now })} now={now} />
+          </SectionCard>
+
+          <SectionCard title="Thông tin tài khoản" className="self-start">
             <dl className="divide-y divide-line">
               <Row label="ID">#{user.id}</Row>
               <Row label="Đăng ký">
@@ -227,49 +251,27 @@ async function Detail({ params, searchParams }: PageProps<"/admin/users/[id]">) 
             </dl>
           </SectionCard>
 
-          <SectionCard title="Lái xe · Leben in Deutschland">
-            <div className="grid gap-3 sm:grid-cols-2">
-              {QUIZ_MODULES.map((m) => {
-                const s = quiz[m];
-                return (
-                  <div key={m} className="surface flex flex-col gap-2 p-3.5">
-                    <div className="font-bold text-foreground">{MODULE_LABEL[m]}</div>
-                    <div className="font-mono text-xs leading-relaxed tabular-nums">
-                      {s.answered} câu đã làm · đúng {pct(s.ok, s.answered)}
-                      <br />
-                      {s.exams} bài thi · đậu {s.passed} · {s.bookmarks} câu ⭐
-                    </div>
-                    <div className="text-xs text-muted">{s.lastAt ? `Làm gần nhất ${ago(s.lastAt, now)}` : "Chưa làm"}</div>
-                    {!locked && (s.answered > 0 || s.exams > 0 || s.bookmarks > 0) && (
-                      <ConfirmButton
-                        action={resetUserQuiz.bind(null, user.id, m, true)}
-                        title={`Xoá tiến độ ${MODULE_LABEL[m]} của ${user.name}?`}
-                        text="Xoá mọi câu đã làm, câu đánh dấu và lịch sử thi. Không hoàn tác được."
-                        ok="Xoá tiến độ"
-                        tone="red"
-                        className={buttonVariants({ size: "sm", className: "mt-1 self-start" })}
-                      >
-                        <RotateCcw className="size-3.5" aria-hidden /> Xoá tiến độ
-                      </ConfirmButton>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </SectionCard>
-
-          <SectionCard title="Bài học & video gần đây" aside={<span className="font-mono text-xs text-muted tabular-nums">{progress.length}</span>} flush>
+          <SectionCard title="Bài học & video" aside={<span className="font-mono text-xs text-muted tabular-nums">{progress.length}</span>} flush>
             {progress.length ? (
-              <ul className="divide-y divide-line">
-                {progress.slice(0, 20).map((p) => {
-                  const done = p.total ? Math.min(100, Math.round((p.seen.length / p.total) * 100)) : 0;
+              <ul className="max-h-[36rem] divide-y divide-line overflow-y-auto">
+                {progress.map((p) => {
+                  const dict = Object.keys(p.dictDone).length;
+                  const done = p.total ? Math.min(100, Math.round((Math.max(p.seen.length, dict) / p.total) * 100)) : 0;
+                  const sec = seconds.get(p.source);
                   return (
                     <li key={p.source} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
-                      <Link href={p.source} className="min-w-0 flex-1 truncate font-semibold hover:text-sec-text hover:underline">
-                        {p.title || p.source}
-                      </Link>
+                      <div className="min-w-0 flex-1 basis-60">
+                        <Link href={p.source} className="block truncate font-semibold hover:text-sec-text hover:underline">
+                          {p.title || p.source}
+                        </Link>
+                        <span className="text-xs text-muted tabular-nums">
+                          nghe {p.seen.length}/{p.total} · chép {dict} câu
+                          {sec ? ` · ${minutes(sec)}` : ""}
+                          {p.completed > 0 ? ` · học xong ${p.completed} lần` : ""}
+                        </span>
+                      </div>
                       <span className="badge badge-muted">{p.mode === "dictation" ? "Chính tả" : "Shadowing"}</span>
-                      <div className="progress w-24" aria-label={`${done}%`}>
+                      <div className="progress w-24" role="img" aria-label={`${done}%`}>
                         <div className="progress-bar" style={{ width: `${done}%` }} />
                       </div>
                       <span className="w-24 text-right font-mono text-xs text-muted tabular-nums">{ago(p.updatedAt, now)}</span>
@@ -281,7 +283,50 @@ async function Detail({ params, searchParams }: PageProps<"/admin/users/[id]">) 
               <p className="p-4 text-sm text-muted">Chưa học bài nào.</p>
             )}
           </SectionCard>
+
+          <SectionCard title="Ngữ pháp" aside={<span className="font-mono text-xs text-muted tabular-nums">{grammar.filter((g) => g.done).length} bài xong</span>} flush>
+            {grammar.length ? (
+              <ul className="max-h-96 divide-y divide-line overflow-y-auto">
+                {grammar.map((g) => (
+                  <li key={g.slug} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
+                    <span className="min-w-0 flex-1 truncate font-semibold">{getGrammarLesson(g.slug)?.title ?? g.slug}</span>
+                    {g.total > 0 && (
+                      <span className="font-mono text-xs text-muted tabular-nums">
+                        đúng {g.best}/{g.total}
+                      </span>
+                    )}
+                    <span className={`badge ${g.done ? "badge-ok" : "badge-muted"}`}>{g.done ? "Xong" : "Chưa đạt"}</span>
+                    <span className="w-24 text-right font-mono text-xs text-muted tabular-nums">{ago(g.at, now)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="p-4 text-sm text-muted">Chưa học bài ngữ pháp nào.</p>
+            )}
+          </SectionCard>
         </div>
+      )}
+
+      {quizTab && (
+        <QuizDetail
+          userId={user.id}
+          module={quizTab}
+          now={now}
+          actions={
+            !locked && (
+              <ConfirmButton
+                action={resetUserQuiz.bind(null, user.id, quizTab, true)}
+                title={`Xoá tiến độ ${MODULE_LABEL[quizTab]} của ${user.name}?`}
+                text="Xoá mọi câu đã làm, câu đánh dấu và lịch sử thi. Không hoàn tác được."
+                ok="Xoá tiến độ"
+                tone="red"
+                className={buttonVariants({ size: "sm" })}
+              >
+                <RotateCcw className="size-3.5" aria-hidden /> Xoá tiến độ
+              </ConfirmButton>
+            )
+          }
+        />
       )}
 
       {tab === "manage" && (

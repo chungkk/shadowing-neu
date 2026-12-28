@@ -63,6 +63,11 @@ export const generalIds = () => GENERAL.map((x) => x.q.id);
 export const stateIds = (code: string) => (STATE_QS[code] ?? []).map((x) => x.q.id);
 export const generalCount = () => GENERAL.length;
 export const hasQuestion = (id: string) => ALL.has(id);
+/** Tóm tắt 1 câu cho trang quản trị (topic null = câu riêng của bang) */
+export const questionBrief = (id: string) => {
+  const x = ALL.get(id);
+  return x ? { q: x.q.q, vi: x.q.qVi, topic: x.general ? (x.q.topic ?? null) : null } : null;
+};
 export const isGeneral = (id: string) => ALL.get(id)?.general ?? false;
 
 // ---- Lựa chọn của người học (cookie): bang + ngôn ngữ bản dịch (dùng chung với tab Lái xe) ----

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, HeartPulse, Menu, MessagesSquare, Mic, PenLine, X } from "lucide-react";
+import { ArrowLeft, GraduationCap, HeartPulse, Menu, MessagesSquare, Mic, PenLine, X } from "lucide-react";
 import {
   ChristmasAdminIcon as ShieldCheck,
   ChristmasCaptionsIcon as Captions,
@@ -106,6 +106,11 @@ const GROUPS: NavGroup[] = [
         href: "/admin/users",
         label: "Người dùng",
         icon: Users,
+      },
+      {
+        href: "/admin/learning",
+        label: "Đang học gì",
+        icon: GraduationCap,
       },
       {
         href: "/admin/blog/binh-luan",

@@ -156,11 +156,11 @@ async function Overview() {
         <SectionCard
           className="xl:col-span-2"
           title="Hoạt động học tập 30 ngày"
-          description="Tổng hợp lượt ôn từ vựng, chép chính tả, học bộ từ, trả lời câu hỏi & thi thử (UTC)."
+          description="Câu nghe, chính tả, từ vựng, ngữ pháp, câu Lái xe / LiD và bài thi thử (UTC)."
           aside={
-            <span className="font-mono text-xs text-muted tabular-nums">
-              {fmt(stats.learning.vocabTotal)} từ · {fmt(stats.learning.reviewEvents30)} lượt ôn/30n
-            </span>
+            <Link href="/admin/learning" className="text-xs font-semibold text-link hover:underline">
+              Ai đang học gì →
+            </Link>
           }
         >
           <DashboardActivityChart days={days} />

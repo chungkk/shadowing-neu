@@ -135,7 +135,7 @@ test("Đạt 80% mới tính xong; Exp cộng đúng 1 lần và vào tổng, b�
 
   assert.equal(db.exportUserData(id).grammarProgress.length, 2);
   db.adminListUsers();
-  db.userActivityDays(id);
+  db.adminActivityDays(30, Date.now(), id);
   db.adminActivityDays();
   db.adminSystemStats();
   db.hasLearned(id);

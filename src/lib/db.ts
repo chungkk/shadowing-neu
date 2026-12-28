@@ -3377,27 +3377,6 @@ export function userOAuthAccounts(userId: number): { provider: OAuthProvider; em
   ).map((r) => ({ provider: r.provider, email: r.email, createdAt: r.created_at }));
 }
 
-/** Số lượt hoạt động mỗi ngày (UTC) trong `days` ngày gần nhất: ôn từ, chép chính tả được điểm, học bộ từ, thi thử */
-export function userActivityDays(userId: number, days = 30, now = Date.now()): { day: string; n: number }[] {
-  const since = now - days * DAY;
-  const rows = conn()
-    .prepare(
-      `SELECT date(at / 1000, 'unixepoch') AS day, COUNT(*) AS n FROM (
-         SELECT at FROM review_events WHERE user_id = ? AND at >= ?
-         UNION ALL SELECT at FROM dict_points WHERE user_id = ? AND at >= ?
-         UNION ALL SELECT at FROM deck_learned WHERE user_id = ? AND at >= ?
-         UNION ALL SELECT at FROM quiz_exams WHERE user_id = ? AND at >= ?
-         UNION ALL SELECT at FROM grammar_progress WHERE user_id = ? AND at >= ?
-       ) GROUP BY day`,
-    )
-    .all(userId, since, userId, since, userId, since, userId, since, userId, since) as { day: string; n: number }[];
-  const map = new Map(rows.map((r) => [r.day, r.n]));
-  return Array.from({ length: days }, (_, i) => {
-    const day = new Date(now - (days - 1 - i) * DAY).toISOString().slice(0, 10);
-    return { day, n: map.get(day) ?? 0 };
-  });
-}
-
 /** Lái xe / LiD của 1 người: số câu đã làm, đang đúng, số bài thi, số bài đậu */
 export function userQuizSummary(userId: number): Record<QuizModule, { answered: number; ok: number; exams: number; passed: number; bookmarks: number; lastAt: number | null }> {
   const out = {} as Record<QuizModule, { answered: number; ok: number; exams: number; passed: number; bookmarks: number; lastAt: number | null }>;
@@ -3572,28 +3551,34 @@ export function adminDashboardStats(now = Date.now()): AdminDashboardStats {
 
 export type AdminActivityDay = { day: string; deutsch: number; laixe: number; lid: number; total: number };
 
-/** Số lượt học toàn hệ thống mỗi ngày (UTC) trong `days` ngày gần nhất, tách theo 3 trụ cột */
-export function adminActivityDays(days = 30, now = Date.now()): AdminActivityDay[] {
+/**
+ * Lượt học mỗi ngày theo 3 mảng (UTC); có userId → chỉ của người đó.
+ * Lái xe / LiD: mỗi câu tính vào ngày trả lời gần nhất (quiz_answers chỉ giữ 1 dòng / câu) + mỗi bài thi 1 lượt.
+ */
+export function adminActivityDays(days = 30, now = Date.now(), userId?: number): AdminActivityDay[] {
   const db = conn();
   const since = now - days * DAY;
+  const where = userId === undefined ? "at >= ?" : "at >= ? AND user_id = ?";
+  const args = userId === undefined ? [since] : [since, userId];
   const deRows = db
     .prepare(
       `SELECT date(at / 1000, 'unixepoch') AS day, COUNT(*) AS n FROM (
-         SELECT at FROM review_events WHERE at >= ?
-         UNION ALL SELECT at FROM dict_points WHERE at >= ?
-         UNION ALL SELECT at FROM deck_learned WHERE at >= ?
-         UNION ALL SELECT at FROM grammar_progress WHERE at >= ?
+         SELECT at FROM review_events WHERE ${where}
+         UNION ALL SELECT at FROM dict_points WHERE ${where}
+         UNION ALL SELECT at FROM deck_learned WHERE ${where}
+         UNION ALL SELECT at FROM grammar_progress WHERE ${where}
+         UNION ALL SELECT at FROM study_events WHERE kind = 'heard' AND ${where}
        ) GROUP BY day`,
     )
-    .all(since, since, since, since) as { day: string; n: number }[];
+    .all(...args, ...args, ...args, ...args, ...args) as { day: string; n: number }[];
   const quizRows = db
     .prepare(
       `SELECT date(at / 1000, 'unixepoch') AS day, module, COUNT(*) AS n FROM (
-         SELECT at, module FROM quiz_answers WHERE at >= ?
-         UNION ALL SELECT at, module FROM quiz_exams WHERE at >= ?
+         SELECT at, module FROM quiz_answers WHERE ${where}
+         UNION ALL SELECT at, module FROM quiz_exams WHERE ${where}
        ) GROUP BY day, module`,
     )
-    .all(since, since) as { day: string; module: QuizModule; n: number }[];
+    .all(...args, ...args) as { day: string; module: QuizModule; n: number }[];
 
   const deMap = new Map(deRows.map((r) => [r.day, r.n]));
   const lxMap = new Map<string, number>();

@@ -22,6 +22,7 @@
     "test:tts": "node --test --conditions=react-server tools/tts-providers.test.mjs",
     "test:security": "node --test --conditions=react-server tools/security-concurrency.test.mjs",
     "test:today": "node --test --conditions=react-server tools/study-today.test.mjs",
+    "test:learning": "node --test --conditions=react-server tools/admin-learning.test.mjs",
     "test:streak": "node --test --conditions=react-server tools/shadow-streak.test.mjs",
     "test:grammar": "node --test --conditions=react-server tools/grammar.test.mjs",
     "test:blog": "node --test --conditions=react-server tools/blog.test.mjs",

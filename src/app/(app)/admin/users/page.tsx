@@ -181,7 +181,8 @@ async function Users({ searchParams }: PageProps<"/admin/users">) {
                         </span>
                       </td>
                       <td className="px-3 py-3 font-mono text-xs text-muted whitespace-nowrap tabular-nums">
-                        {u.vocab} từ · {u.lessons} bài{u.quiz > 0 ? ` · ${u.quiz} thi` : ""}
+                        {u.vocab} từ · {u.lessons} bài{u.quiz > 0 ? ` · ${u.quiz} câu lái xe/LiD` : ""}
+                        {u.exams > 0 ? ` · ${u.exams} bài thi` : ""}
                         {u.feedback > 0 ? ` · ${u.feedback} góp ý` : ""}
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">
@@ -221,6 +222,7 @@ async function Users({ searchParams }: PageProps<"/admin/users">) {
                         </span>
                         <span className="text-muted">{u.vocab} từ</span>
                         <span className="text-muted">{u.lessons} bài</span>
+                        {u.quiz > 0 && <span className="text-muted">{u.quiz} câu lái xe/LiD</span>}
                       </div>
                     </div>
                     <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
