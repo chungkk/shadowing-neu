@@ -4,6 +4,7 @@ export const ZUR_VERFUEGUNG: BlogPost = {
   slug: "zur-verfuegung-stehen-hay-stellen",
   kind: "phan-biet",
   level: "B1",
+  cover: { text: "zur Verfügung stehen | zur Verfügung stellen", emoji: "🛎️ 📦" },
   title: "Zur Verfügung stehen hay zur Verfügung stellen?",
   seoTitle: "Zur Verfügung stellen là gì? Khác stehen ra sao",
   description:

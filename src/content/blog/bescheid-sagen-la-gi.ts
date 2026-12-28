@@ -4,6 +4,7 @@ export const BESCHEID: BlogPost = {
   slug: "bescheid-sagen-la-gi",
   kind: "cum-tu",
   level: "B1",
+  cover: { text: "Bescheid sagen", emoji: "📣" },
   title: "Bescheid sagen, Bescheid geben, Bescheid wissen là gì?",
   seoTitle: "Bescheid sagen là gì? So với Bescheid geben, wissen",
   description:

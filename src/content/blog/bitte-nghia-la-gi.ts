@@ -4,6 +4,7 @@ export const BITTE: BlogPost = {
   slug: "bitte-nghia-la-gi",
   kind: "tu-nho",
   level: "A1",
+  cover: { text: "Bitte!", emoji: "😊" },
   title: "Bitte nghĩa là gì? 6 cách dùng hằng ngày",
   seoTitle: "Bitte nghĩa là gì? 6 cách dùng trong tiếng Đức",
   description:

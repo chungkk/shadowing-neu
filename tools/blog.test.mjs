@@ -37,6 +37,9 @@ test("mỗi bài đủ phần, đúng độ dài SEO, không trùng địa chỉ
     assert.ok(p.description.length >= 90 && p.description.length <= 160, `${p.slug}: mô tả ${p.description.length} ký tự`);
     assert.match(p.published, /^\d{4}-\d{2}-\d{2}$/);
     assert.ok(p.updated >= p.published, p.slug);
+    const emojis = blog.coverEmojis(p.cover.emoji);
+    assert.equal(emojis.length, p.cover.text.split("|").length, `${p.slug}: mỗi vế trên bìa một hình`);
+    for (const e of emojis) assert.ok(fs.existsSync(new URL(`../public${blog.emojiSrc(e)}`, import.meta.url)), `${p.slug}: không có hình ${e}`);
     assert.ok(p.sections.length >= 3 && p.quiz.length >= 3 && p.links.length >= 1, p.slug);
     assert.equal(new Set(p.sections.map((s) => s.id)).size, p.sections.length, p.slug);
     for (const q of p.quiz) assert.ok(q.answer >= 0 && q.answer < q.options.length, `${p.slug}: ${q.question}`);

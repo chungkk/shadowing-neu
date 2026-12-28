@@ -15,6 +15,8 @@ export type BlogPost = {
   slug: string;
   kind: BlogKind;
   level: GrammarLevel;
+  /** Ảnh bìa: cụm tiếng Đức ngắn + hình có trong public/emoji. Bài phân biệt: hai vế "kennen | wissen", hai hình cách nhau dấu cách */
+  cover?: { text: string; emoji: string };
   /** Tên người viết hiện trên bài; bỏ trống = BLOG_AUTHOR (lib/blog-meta.ts) */
   author?: string;
   /** Tiêu đề trên trang (h1), viết giống câu người ta gõ tìm */

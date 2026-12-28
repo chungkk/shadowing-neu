@@ -4,6 +4,7 @@ export const XIN_LOI: BlogPost = {
   slug: "xin-loi-tieng-duc",
   kind: "tinh-huong",
   level: "A1",
+  cover: { text: "Tut mir leid!", emoji: "🙇" },
   title: "Xin lỗi tiếng Đức: Entschuldigung hay Tut mir leid?",
   seoTitle: "Xin lỗi tiếng Đức: Entschuldigung hay Tut mir leid?",
   description:

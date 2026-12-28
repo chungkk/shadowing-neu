@@ -4,6 +4,7 @@ export const SICH_FREUEN: BlogPost = {
   slug: "sich-freuen-auf-hay-uber",
   kind: "phan-biet",
   level: "B1",
+  cover: { text: "freuen auf | freuen über", emoji: "📆 🎁" },
   title: "Sich freuen auf hay über?",
   seoTitle: "Sich freuen auf hay über? Cách phân biệt dễ nhớ",
   description:

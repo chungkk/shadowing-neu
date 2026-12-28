@@ -1,9 +1,11 @@
 "use server";
 
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
-import { BLOG_KINDS, BLOG_AUTHOR, blogDate, blogSlugTaken, deleteStoredPost, getStoredPost, listStoredPosts, saveStoredPost, type BlogPost, type BlogStatus } from "@/lib/blog";
+import { BLOG_KINDS, BLOG_AUTHOR, blogDate, blogSlugTaken, coverEmojis, deleteStoredPost, emojiSrc, getStoredPost, listStoredPosts, saveStoredPost, type BlogPost, type BlogStatus } from "@/lib/blog";
 import { deleteComment, setCommentStatus } from "@/lib/blog-comments";
 import { BLOG_LEVELS, parseBlogForm, type BlogForm } from "@/lib/blog-form";
 import { ALL_GRAMMAR_LESSONS } from "@/lib/grammar";
@@ -33,6 +35,8 @@ export async function savePost(slug: string | null, form: BlogForm, status: Blog
   if (old) parsed.slug = old.post.slug; // địa chỉ đã có thì không đổi
   else if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(parsed.slug) || parsed.slug.length > 80) errors.push("Địa chỉ bài chỉ gồm chữ thường không dấu, số và dấu gạch ngang.");
   else if (RESERVED.has(parsed.slug) || blogSlugTaken(parsed.slug)) errors.push("Địa chỉ bài này đã được dùng, chọn địa chỉ khác.");
+  for (const e of coverEmojis(parsed.cover?.emoji ?? ""))
+    if (!existsSync(path.join(process.cwd(), "public", "emoji", path.basename(emojiSrc(e))))) errors.push(`Ảnh bìa: chưa có hình cho ${e}, chọn emoji khác.`);
   for (const h of deadLinks(parsed)) errors.push(`Link ${h} không có thật.`);
   if (errors.length) return { errors };
 

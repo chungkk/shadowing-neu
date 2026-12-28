@@ -4,6 +4,7 @@ export const KEINE_AHNUNG: BlogPost = {
   slug: "keine-ahnung-nghia-la-gi",
   kind: "cum-tu",
   level: "A2",
+  cover: { text: "Keine Ahnung!", emoji: "🤷" },
   title: "Keine Ahnung nghĩa là gì?",
   seoTitle: "Keine Ahnung nghĩa là gì? Cách nói “không biết”",
   description:

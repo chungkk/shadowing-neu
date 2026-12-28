@@ -4,6 +4,7 @@ export const NAM_MOI: BlogPost = {
   slug: "chuc-mung-nam-moi-tieng-duc",
   kind: "tinh-huong",
   level: "A1",
+  cover: { text: "Guten Rutsch!", emoji: "🥂" },
   title: "Chúc mừng năm mới tiếng Đức nói thế nào?",
   seoTitle: "Chúc mừng năm mới tiếng Đức: câu chúc và mẫu tin nhắn",
   description:

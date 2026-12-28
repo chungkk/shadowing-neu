@@ -2,7 +2,7 @@ import "server-only";
 import { BLOG_POSTS } from "@/content/blog";
 import { dbConn } from "@/lib/db";
 import { todayBerlin } from "@/lib/tz";
-import type { BlogPost, BlogStatus, BlogSummary } from "@/lib/blog-meta";
+import { blogAuthor, blogReadMinutes, type BlogPost, type BlogStatus, type BlogSummary } from "@/lib/blog-meta";
 
 /**
  * Bài của Góc tiếng Đức — chỉ dùng ở server, đọc DB nên trang gọi phải `await connection()` trước (lúc build chưa có DB thật).
@@ -19,7 +19,12 @@ function allPosts(): StoredPost[] {
   const rows = dbConn().prepare("SELECT slug, status, data FROM blog_posts ORDER BY created_at DESC").all() as { slug: string; status: string; data: string }[];
   const stored = new Set(rows.map((r) => r.slug));
   const list: StoredPost[] = [
-    ...rows.filter((r) => r.status !== "deleted").map((r) => ({ post: JSON.parse(r.data) as BlogPost, status: r.status as BlogStatus })),
+    ...rows.filter((r) => r.status !== "deleted").map((r) => {
+      const post = JSON.parse(r.data) as BlogPost;
+      // Bài lưu trước khi có ảnh bìa: lấy bìa của bài cùng địa chỉ trong mã nguồn
+      const cover = post.cover ?? BLOG_POSTS.find((p) => p.slug === r.slug)?.cover;
+      return { post: cover ? { ...post, cover } : post, status: r.status as BlogStatus };
+    }),
     ...BLOG_POSTS.filter((p) => !stored.has(p.slug)).map((post) => ({ post, status: "published" as const })),
   ];
   // Mới nhất trước; cùng ngày thì bài viết trên web trước, rồi theo thứ tự trong content/blog/index.ts
@@ -33,7 +38,10 @@ function livePosts(): BlogPost[] {
   const today = todayBerlin();
   return allPosts().filter((p) => p.status === "published" && !isScheduled(p, today)).map((p) => p.post);
 }
-const summary = ({ slug, kind, level, title, description, published, updated }: BlogPost): BlogSummary => ({ slug, kind, level, title, description, published, updated });
+const summary = (p: BlogPost): BlogSummary => {
+  const { slug, kind, level, title, description, published, updated, cover } = p;
+  return { slug, kind, level, title, description, published, updated, cover, author: blogAuthor(p), minutes: blogReadMinutes(p) };
+};
 
 export const listBlogPosts = livePosts;
 export const listBlogSummaries = (): BlogSummary[] => livePosts().map(summary);

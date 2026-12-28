@@ -4,6 +4,7 @@ export const XIN_CHAO: BlogPost = {
   slug: "xin-chao-tieng-duc",
   kind: "tinh-huong",
   level: "A1",
+  cover: { text: "Hallo!", emoji: "👋" },
   title: "Xin chào tiếng Đức: Hallo, Guten Tag hay Moin?",
   seoTitle: "Xin chào tiếng Đức: Hallo, Guten Tag, Moin, Servus",
   description:

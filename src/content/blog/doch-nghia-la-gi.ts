@@ -4,6 +4,7 @@ export const DOCH: BlogPost = {
   slug: "doch-nghia-la-gi",
   kind: "tu-nho",
   level: "A2",
+  cover: { text: "Doch!", emoji: "☝️" },
   title: "Doch nghĩa là gì? 6 cách dùng hay gặp",
   seoTitle: "Doch nghĩa là gì? 6 cách dùng hay gặp kèm ví dụ",
   description:

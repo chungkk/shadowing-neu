@@ -43,3 +43,81 @@
   letter-spacing: -0.025em;
   text-wrap: balance;
 }
+
+/* Ảnh bìa (BlogCover): màu nền theo dạng bài, giống nhau ở sáng và tối. Cỡ chữ và hình tính theo bề ngang bìa (cqw). Nằm trong @layer để thẻ bài đổi được bề ngang bằng class Tailwind. */
+@layer components {
+  .blog-cover {
+    --cover: #14532d;
+    --cover-2: #1c6b3c;
+    container-type: inline-size;
+    display: flex;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: var(--cover);
+    color: #fff;
+  }
+
+  .blog-cover[data-kind="phan-biet"] {
+    --cover: #5a2c19;
+    --cover-2: #8a4320;
+  }
+
+  .blog-cover[data-kind="tu-nho"] {
+    --cover: #7a4a06;
+    --cover-2: #935c0c;
+  }
+
+  .blog-cover[data-kind="tinh-huong"] {
+    --cover: #0f4f4a;
+    --cover-2: #17685f;
+  }
+
+  .blog-cover[data-kind="loi-hay-gap"] {
+    --cover: #7f2331;
+    --cover-2: #9a3342;
+  }
+
+  .blog-cover-side {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 3cqw;
+    min-width: 0;
+    padding: 7cqw;
+  }
+
+  .blog-cover-text {
+    min-width: 0;
+    font-family: var(--font-display);
+    font-size: var(--cover-size);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+
+  .blog-cover-img {
+    width: 29cqw;
+    height: auto;
+    max-width: 11rem;
+    flex-shrink: 0;
+  }
+
+  /* Hai vế để so sánh: chia đôi bìa, hình nằm trên chữ */
+  .blog-cover[data-pair] .blog-cover-side {
+    flex-direction: column-reverse;
+    justify-content: center;
+    padding: 4cqw;
+    text-align: center;
+  }
+
+  .blog-cover[data-pair] .blog-cover-side + .blog-cover-side {
+    background: var(--cover-2);
+  }
+
+  .blog-cover[data-pair] .blog-cover-img {
+    width: 20cqw;
+  }
+}

@@ -39,7 +39,7 @@ export default function BlogTeaser({ titleClass = "section-title" }: { titleClas
         fallback={
           <div className={GRID} aria-hidden>
             {[0, 1, 2].map((i) => (
-              <div key={i} className={`skeleton h-44 rounded-[var(--radius)] ${third(i)}`} />
+              <div key={i} className={`skeleton h-96 rounded-[var(--radius)] ${third(i)}`} />
             ))}
           </div>
         }

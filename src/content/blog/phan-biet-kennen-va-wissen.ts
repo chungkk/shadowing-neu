@@ -4,6 +4,7 @@ export const KENNEN_WISSEN: BlogPost = {
   slug: "phan-biet-kennen-va-wissen",
   kind: "phan-biet",
   level: "A2",
+  cover: { text: "kennen | wissen", emoji: "🤝 🧠" },
   title: "Kennen và wissen khác nhau thế nào?",
   seoTitle: "Kennen và wissen khác nhau thế nào? Cách phân biệt",
   description:

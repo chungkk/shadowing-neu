@@ -2,6 +2,7 @@
 
 import { useDeferredValue, useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { Check, CircleAlert } from "lucide-react";
+import BlogCover from "@/components/blog/BlogCover";
 import BlogPostView from "@/components/blog/BlogPostView";
 import { Button } from "@/components/ui/Button";
 import { BLOG_LEVELS, parseBlogForm, type BlogForm } from "@/lib/blog-form";
@@ -141,6 +142,14 @@ export default function BlogEditor({ slug, initial, status }: { slug: string | n
             <input {...text("author")} maxLength={60} />
           </Field>
         </div>
+        <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
+          <Field id="f-coverText" label="Chữ trên ảnh bìa" hint="Cụm tiếng Đức ngắn. Bài phân biệt viết hai vế: kennen | wissen. Bỏ trống thì dùng tiêu đề.">
+            <input {...text("coverText")} maxLength={60} />
+          </Field>
+          <Field id="f-coverEmoji" label="Hình trên ảnh bìa" hint="Một emoji; hai vế thì hai emoji cách nhau dấu cách.">
+            <input {...text("coverEmoji")} maxLength={30} />
+          </Field>
+        </div>
         <Field id="f-seoTitle" label="Tiêu đề trên Google" hint="Bỏ trống thì dùng tiêu đề ở trên.">
           <input {...text("seoTitle")} />
         </Field>
@@ -233,6 +242,7 @@ export default function BlogEditor({ slug, initial, status }: { slug: string | n
               ))}
             </ul>
           )}
+          <BlogCover post={post} className="rounded-[var(--radius)]" />
           {post.title && <p className="font-display text-2xl leading-tight font-bold text-foreground">{post.title}</p>}
           <BlogPostView post={{ ...post, realQuery: { q: "", intro: "" } }} />
         </section>

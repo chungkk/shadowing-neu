@@ -4,6 +4,7 @@ export const TAM_BIET: BlogPost = {
   slug: "tam-biet-tieng-duc",
   kind: "tinh-huong",
   level: "A1",
+  cover: { text: "Tschüss!", emoji: "🚶" },
   title: "Tạm biệt tiếng Đức: Tschüss, Auf Wiedersehen và hơn thế",
   seoTitle: "Tạm biệt tiếng Đức: Tschüss, Auf Wiedersehen, Bis dann",
   description:

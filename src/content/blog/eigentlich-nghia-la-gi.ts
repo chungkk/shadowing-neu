@@ -4,6 +4,7 @@ export const EIGENTLICH: BlogPost = {
   slug: "eigentlich-nghia-la-gi",
   kind: "tu-nho",
   level: "B1",
+  cover: { text: "eigentlich", emoji: "🤔" },
   title: "Eigentlich nghĩa là gì? 4 cách dùng",
   seoTitle: "Eigentlich nghĩa là gì? 4 cách dùng kèm ví dụ",
   description:

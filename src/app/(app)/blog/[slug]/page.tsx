@@ -6,8 +6,10 @@ import { connection } from "next/server";
 import { ArrowLeft, ArrowRight, Star } from "lucide-react";
 import LevelBadge from "@/components/LevelBadge";
 import { ListSkeleton } from "@/components/Skeleton";
+import { AuthorMark } from "@/components/blog/BlogByline";
 import BlogCard from "@/components/blog/BlogCard";
 import BlogComments from "@/components/blog/BlogComments";
+import BlogCover from "@/components/blog/BlogCover";
 import BlogRating from "@/components/blog/BlogRating";
 import BlogPostView from "@/components/blog/BlogPostView";
 import { TocRail } from "@/components/blog/BlogToc";
@@ -20,6 +22,7 @@ import {
   blogOgImage,
   blogPath,
   blogReadMinutes,
+  blogTitleText,
   blogToc,
   blogWordCount,
   formatStars,
@@ -123,36 +126,33 @@ async function PostContent({ params }: PageProps) {
         <div className="flex min-w-0 flex-col gap-3 sm:gap-6">
           <article className={SHEET}>
             <div className="blog-col flex flex-col gap-8">
-              <header className="flex flex-col gap-4 border-b border-line pb-6">
-                {/* số đi liền chữ sau nó: không ngắt dòng "6 / cách dùng" */}
-                <h1 className="blog-title">{post.title.replace(/(\d) /g, "$1\u00a0")}</h1>
-                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted sm:gap-x-2">
+              <header className="flex flex-col gap-4">
+                <p className="flex items-center gap-2 text-sm font-medium text-muted">
                   <LevelBadge level={post.level} />
-                  <span>{blogKindLabel(post.kind)}</span>
-                  <span aria-hidden className="max-sm:hidden">
-                    ·
-                  </span>
-                  <span>
-                    <b className="font-semibold text-foreground">{author}</b> viết
-                  </span>
-                  <span aria-hidden className="max-sm:hidden">
-                    ·
-                  </span>
-                  <span>
-                    {post.updated > post.published && "cập nhật "}
-                    <time dateTime={post.updated}>{blogDate(post.updated)}</time>
-                  </span>
-                  <span aria-hidden className="max-sm:hidden">
-                    ·
-                  </span>
-                  <span>đọc {blogReadMinutes(post)} phút</span>
-                  {rating.count > 0 && (
-                    <a href="#danh-gia" aria-label={`${formatStars(rating.avg)} trên 5 sao, ${rating.count} lượt chấm`} className="inline-flex items-center gap-1 hover:text-foreground sm:ml-1">
-                      <Star className="size-4 fill-gold text-gold" aria-hidden />
-                      <b className="font-semibold text-foreground">{formatStars(rating.avg)}</b> ({rating.count.toLocaleString("vi-VN")})
-                    </a>
-                  )}
+                  {blogKindLabel(post.kind)}
                 </p>
+                <h1 className="blog-title">{blogTitleText(post.title)}</h1>
+                <div className="flex items-center gap-3 text-sm text-muted">
+                  <AuthorMark name={author} className="size-11 text-base" />
+                  <div className="flex min-w-0 flex-col gap-0.5">
+                    <b className="font-semibold text-foreground">{author}</b>
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span>
+                        {post.updated > post.published && "cập nhật "}
+                        <time dateTime={post.updated}>{blogDate(post.updated)}</time>
+                      </span>
+                      <span aria-hidden>·</span>
+                      <span>đọc {blogReadMinutes(post)} phút</span>
+                      {rating.count > 0 && (
+                        <a href="#danh-gia" aria-label={`${formatStars(rating.avg)} trên 5 sao, ${rating.count} lượt chấm`} className="inline-flex items-center gap-1 hover:text-foreground sm:ml-1">
+                          <Star className="size-4 fill-gold text-gold" aria-hidden />
+                          <b className="font-semibold text-foreground">{formatStars(rating.avg)}</b> ({rating.count.toLocaleString("vi-VN")})
+                        </a>
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <BlogCover post={post} eager className="mt-2 rounded-[var(--radius)]" />
               </header>
 
               <BlogPostView key={post.slug} post={post} toc={toc} />

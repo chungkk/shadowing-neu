@@ -4,6 +4,7 @@ export const VIEL_VIELE: BlogPost = {
   slug: "phan-biet-viel-va-viele",
   kind: "phan-biet",
   level: "A1",
+  cover: { text: "viel | viele", emoji: "💧 🍇" },
   title: "Viel, viele và sehr khác nhau thế nào?",
   seoTitle: "Phân biệt viel và viele (và sehr) trong tiếng Đức",
   description:

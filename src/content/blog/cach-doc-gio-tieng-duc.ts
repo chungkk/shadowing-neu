@@ -4,6 +4,7 @@ export const DOC_GIO: BlogPost = {
   slug: "cach-doc-gio-tieng-duc",
   kind: "loi-hay-gap",
   level: "A1",
+  cover: { text: "halb acht", emoji: "⏰" },
   title: "Cách đọc giờ tiếng Đức: halb acht là mấy giờ?",
   seoTitle: "Cách đọc giờ tiếng Đức: halb acht là 7:30",
   description:

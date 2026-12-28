@@ -4,6 +4,7 @@ export const IN_FRAGE: BlogPost = {
   slug: "in-frage-kommen-la-gi",
   kind: "cum-tu",
   level: "B1",
+  cover: { text: "in Frage kommen", emoji: "❓" },
   title: "In Frage kommen là gì? Và “Das kommt nicht in Frage!”",
   seoTitle: "In Frage kommen là gì? Kommt nicht in Frage",
   description:

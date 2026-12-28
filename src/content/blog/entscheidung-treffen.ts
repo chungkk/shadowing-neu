@@ -4,6 +4,7 @@ export const ENTSCHEIDUNG: BlogPost = {
   slug: "entscheidung-treffen-hay-sich-entscheiden",
   kind: "phan-biet",
   level: "B1",
+  cover: { text: "Entscheidung treffen | sich entscheiden", emoji: "⚖️ ✅" },
   title: "Eine Entscheidung treffen hay sich entscheiden?",
   seoTitle: "Entscheidung treffen là gì? So với sich entscheiden",
   description:

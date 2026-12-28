@@ -4,6 +4,7 @@ export const DAS_IST_MIR_WURST: BlogPost = {
   slug: "das-ist-mir-wurst-nghia-la-gi",
   kind: "cum-tu",
   level: "B1",
+  cover: { text: "Das ist mir wurst", emoji: "🌭" },
   title: "“Das ist mir wurst” nghĩa là gì?",
   seoTitle: "Das ist mir wurst nghĩa là gì? Dùng khi nào?",
   description:

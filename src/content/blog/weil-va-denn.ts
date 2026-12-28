@@ -4,6 +4,7 @@ export const WEIL_DENN: BlogPost = {
   slug: "weil-va-denn-khac-nhau-the-nao",
   kind: "phan-biet",
   level: "A2",
+  cover: { text: "weil | denn", emoji: "🔗 💡" },
   title: "Weil và denn khác nhau thế nào?",
   seoTitle: "Weil và denn khác nhau thế nào? Khi nào dùng từ nào",
   description:

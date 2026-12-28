@@ -4,6 +4,7 @@ export const DU_SIE: BlogPost = {
   slug: "du-va-sie-trong-tieng-duc",
   kind: "tinh-huong",
   level: "A2",
+  cover: { text: "du | Sie", emoji: "😄 👔" },
   title: "Du và Sie: khi nào xưng thế nào?",
   seoTitle: "Du và Sie trong tiếng Đức: khi nào dùng từ nào?",
   description:

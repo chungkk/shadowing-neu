@@ -4,6 +4,7 @@ export const SINH_NHAT: BlogPost = {
   slug: "chuc-mung-sinh-nhat-tieng-duc",
   kind: "tinh-huong",
   level: "A1",
+  cover: { text: "Alles Gute!", emoji: "🎂" },
   title: "Chúc mừng sinh nhật tiếng Đức nói thế nào?",
   seoTitle: "Chúc mừng sinh nhật tiếng Đức: câu chúc và mẫu thiệp",
   description:

@@ -12,12 +12,18 @@ export const blogAuthor = (post: Pick<BlogPost, "author">) => post.author || BLO
 
 export type BlogStatus = "published" | "draft";
 
-export type BlogSummary = Pick<BlogPost, "slug" | "kind" | "level" | "title" | "description" | "published" | "updated">;
+export type BlogSummary = Pick<BlogPost, "slug" | "kind" | "level" | "title" | "description" | "published" | "updated" | "cover"> & { author: string; minutes: number };
 
 export const blogPath = (slug: string) => `/blog/${slug}`;
 export const blogKindLabel = (kind: BlogKind) => BLOG_KINDS.find((k) => k.id === kind)!.label;
+/** "👋" → /emoji/1f44b.webp (Fluent Emoji 3D trong public/) */
+export const emojiSrc = (emoji: string) => `/emoji/${[...emoji].map((c) => c.codePointAt(0)!.toString(16).padStart(4, "0")).join("-")}.webp`;
+export const coverEmojis = (emoji: string) => emoji.trim().split(/\s+/).filter(Boolean).slice(0, 2);
+
 /** Ảnh chia sẻ; ?v= đổi khi sửa bài để mạng xã hội và CDN lấy ảnh mới */
 export const blogOgImage = (post: Pick<BlogPost, "slug" | "updated">) => `/og/blog/${post.slug}?v=${post.updated}`;
+/** Số đi liền chữ sau nó: không ngắt dòng "6 / cách dùng" */
+export const blogTitleText = (title: string) => title.replace(/(\d) /g, "$1\u00a0");
 /** 2026-12-27 → 27.12.2026 */
 export const blogDate = (iso: string) => iso.split("-").reverse().join(".");
 

@@ -4,6 +4,7 @@ export const NOMEN_VERB: BlogPost = {
   slug: "nomen-verb-verbindungen-la-gi",
   kind: "cum-tu",
   level: "B2",
+  cover: { text: "Nomen + Verb", emoji: "🧩" },
   title: "Nomen-Verb-Verbindungen là gì? 36 cụm hay gặp",
   seoTitle: "Nomen-Verb-Verbindungen là gì? 36 cụm hay gặp",
   description:

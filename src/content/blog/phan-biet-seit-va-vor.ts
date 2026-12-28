@@ -4,6 +4,7 @@ export const SEIT_VOR: BlogPost = {
   slug: "phan-biet-seit-va-vor",
   kind: "phan-biet",
   level: "A2",
+  cover: { text: "seit | vor", emoji: "⏳ 📅" },
   title: "Seit và vor khác nhau thế nào?",
   seoTitle: "Phân biệt seit và vor trong tiếng Đức, dễ nhớ",
   description:

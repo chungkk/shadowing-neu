@@ -4,7 +4,7 @@ import { linksToText, mistakesToText, parseLinks, parseMistakes, parseQuiz, pars
 /** Form soạn bài ở /admin/blog: mọi ô là chữ. Trình duyệt dùng để xem trước, server dùng lại đúng hàm này lúc lưu */
 export const BLOG_LEVELS: readonly BlogPost["level"][] = ["A1", "A2", "B1", "B2"];
 
-export const FORM_KEYS = ["slug", "kind", "level", "author", "title", "seoTitle", "description", "answer", "body", "mistakes", "quiz", "links", "queryText", "queryIntro"] as const;
+export const FORM_KEYS = ["slug", "kind", "level", "author", "coverText", "coverEmoji", "title", "seoTitle", "description", "answer", "body", "mistakes", "quiz", "links", "queryText", "queryIntro"] as const;
 export type BlogForm = Record<(typeof FORM_KEYS)[number], string>;
 
 export const emptyBlogForm = (author: string): BlogForm => ({
@@ -12,6 +12,8 @@ export const emptyBlogForm = (author: string): BlogForm => ({
   kind: "cum-tu",
   level: "A2",
   author,
+  coverText: "",
+  coverEmoji: "",
   title: "",
   seoTitle: "",
   description: "",
@@ -29,6 +31,8 @@ export const toBlogForm = (p: BlogPost, author: string): BlogForm => ({
   kind: p.kind,
   level: p.level,
   author,
+  coverText: p.cover?.text ?? "",
+  coverEmoji: p.cover?.emoji ?? "",
   title: p.title,
   seoTitle: p.seoTitle,
   description: p.description,
@@ -58,6 +62,7 @@ export function parseBlogForm(form: BlogForm): { post: BlogPost; errors: string[
       kind: v("kind") as BlogKind,
       level: v("level") as BlogPost["level"],
       author: v("author"),
+      ...(v("coverText") || v("coverEmoji") ? { cover: { text: v("coverText"), emoji: v("coverEmoji") } } : {}),
       title: v("title"),
       seoTitle: v("seoTitle") || v("title"),
       description: v("description"),

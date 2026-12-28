@@ -4,6 +4,7 @@ export const CAM_ON: BlogPost = {
   slug: "cam-on-tieng-duc",
   kind: "tinh-huong",
   level: "A1",
+  cover: { text: "Danke schön!", emoji: "🙏" },
   title: "Cảm ơn tiếng Đức nói thế nào cho đúng lúc?",
   seoTitle: "Cảm ơn tiếng Đức: cách nói, cách đọc và cách đáp lại",
   description:

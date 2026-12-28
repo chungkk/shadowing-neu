@@ -4,6 +4,7 @@ export const CUM_NEHMEN: BlogPost = {
   slug: "cum-tu-voi-nehmen",
   kind: "cum-tu",
   level: "B2",
+  cover: { text: "nehmen", emoji: "✋" },
   title: "10 cụm với nehmen: Rücksicht nehmen, in Kauf nehmen…",
   seoTitle: "Rücksicht nehmen, in Kauf nehmen là gì? 10 cụm nehmen",
   description:
