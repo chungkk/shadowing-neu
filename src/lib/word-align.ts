@@ -194,6 +194,28 @@ export function findGaps(segs: Segment[], silences: Silence[], duration: number)
     .sort((x, y) => x[0] - y[0]);
 }
 
+const SUSPECT_MAX = 12; // số câu nghe kiểm tra tối đa mỗi bài
+
+/**
+ * Câu nghi bịa trên nền nhạc / tiếng động: câu ngắn nằm sát một khoảng trống dài, hoặc câu đứng một mình giữa hai khoảng trống.
+ * Trả về chỉ số dòng, nghi nhất (khoảng trống dài nhất) trước.
+ */
+export function findSuspects(segs: Segment[], duration: number): number[] {
+  const from = (s: Segment) => s.words?.[0]?.[0] ?? s.start;
+  const to = (s: Segment) => s.words?.at(-1)?.[2] ?? s.end;
+  return segs
+    .map((s, i) => {
+      const before = from(s) - (i ? to(segs[i - 1]) : 0);
+      const after = (segs[i + 1] ? from(segs[i + 1]) : duration) - to(s);
+      const n = s.text.split(/\s+/).filter(Boolean).length;
+      return { i, gap: Math.max(before, after), suspect: (n <= 4 && Math.max(before, after) >= 3) || (n <= 12 && Math.min(before, after) >= 4) };
+    })
+    .filter((x) => x.suspect)
+    .sort((x, y) => y.gap - x.gap)
+    .slice(0, SUSPECT_MAX)
+    .map((x) => x.i);
+}
+
 const FILL_MIN_WORDS = 4; // ít từ hơn → nhiều khả năng là câu bịa trên nền nhạc ("Vielen Dank.")
 
 /** Ghép câu nghe lại được của 1 khoảng trống vào bài; kết quả quá ít chữ hoặc nằm ngoài khoảng trống → bỏ. */

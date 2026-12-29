@@ -56,14 +56,16 @@ export function whisperFilename(head: Uint8Array, filename: string, mime: string
  *  `words`: lấy thời gian TỪNG TỪ + thời điểm hết từ (mặc định) → cắt câu chính xác; chỉ cần chữ (chấm nói) thì tắt.
  *  KHÔNG gửi tiêu đề video làm `prompt`: đo trên 9 video có phụ đề người làm (scripts/eval-whisper.mts), Whisper bắt chước
  *  văn phong của prompt → sai chữ tăng 8% → 19%, chấm câu ít đi rõ rệt.
+ *  `only`: chỉ dùng model có tên khớp (kiểm tra câu nghi bịa cần đúng bản turbo).
  *  `language`: mặc định "de" (bài học tiếng Đức); truyền `null` để Whisper tự nhận diện ngôn ngữ (thuyết minh đa ngôn ngữ). */
 export async function transcribeAudio(
   audio: Blob,
   filename: string,
   offset = 0,
-  { prompt, words = true, language = "de", quick = false }: { prompt?: string; words?: boolean; language?: string | null; quick?: boolean } = {},
+  { prompt, words = true, language = "de", quick = false, only }: { prompt?: string; words?: boolean; language?: string | null; quick?: boolean; only?: RegExp } = {},
 ): Promise<{ segments: Segment[] }> {
-  const list = nextWhisperProviders();
+  const pool = () => nextWhisperProviders().filter((p) => !only || only.test(p.name));
+  const list = pool();
   if (!list.length) throw new Error("Chưa cấu hình Whisper trong .env.local (xem README).");
 
   const head = new Uint8Array(await audio.slice(0, 16).arrayBuffer());
@@ -82,7 +84,7 @@ export async function transcribeAudio(
   // Mọi nhà cung cấp đều báo hết hạn mức tạm thời (vd. Groq: 30 phút audio / giờ / model / key, "try again in 1m51s")
   // → chờ đúng khoảng đó rồi thử lại thay vì báo lỗi; chờ quá lâu (hết hạn mức ngày) thì báo lỗi như cũ
   for (let round = 0; ; round++) {
-    const providers = round ? nextWhisperProviders() : list;
+    const providers = round ? pool() : list;
     let shortestWait = Infinity;
     let onlyRateLimits = true;
     for (let idx = 0; idx < providers.length; idx++) {
@@ -228,7 +230,7 @@ type RawSegment = {
 
 // Câu Whisper hay "bịa" khi gặp nhạc / im lặng (học từ phụ đề TV Đức trong dữ liệu huấn luyện)
 const CREDITS =
-  /untertitel(ung)?\s*(:|von|des|der|im\s+auftrag|by|erstellt|wurden)|amara\.org|copyright\s+(wdr|swr|ndr|br|zdf|ard)|(wdr|swr|ndr|zdf|ard|funk)\s*(mediathek|,)?\s*20\d\d|www\.|\.(de|com|org)\b/i;
+  /vertraue und glaube, es hilft|live untertitelt|untertitel(ung)?\s*(:|von|des|der|im\s+auftrag|by|erstellt|wurden)|amara\.org|copyright\s+(wdr|swr|ndr|br|zdf|ard)|(wdr|swr|ndr|zdf|ard|funk)\s*(mediathek|,)?\s*20\d\d|www\.|\.(de|com|org)\b/i;
 const NOISE_ONLY = /^[\s\p{P}\p{S}]*(musik|applaus|gelächter|lachen|stille|\.{3}|…)?[\s\p{P}\p{S}]*$/iu;
 const OUTRO = /^(vielen\s+)?dank(e)?\s+(fürs|für's|für das|für ihre|für eure)\s+(zuschauen|zuhören|aufmerksamkeit)[.!]*$/i;
 

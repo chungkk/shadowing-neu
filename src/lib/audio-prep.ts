@@ -8,7 +8,7 @@ import { whisperSafeMaxBytes } from "./ai-providers";
 import { transcribeAudio, WHISPER_MAX_BYTES } from "./whisper";
 import type { Segment } from "./subtitles";
 import { findCutRuns, heardSame, replaceCutRun } from "./cut-text";
-import { clampLongWords, findGaps, insertGap, parseSilences, planChunksAtSilences, snapToSilences, type Silence } from "./word-align";
+import { clampLongWords, findGaps, findSuspects, insertGap, parseSilences, planChunksAtSilences, snapToSilences, type Silence } from "./word-align";
 
 /**
  * Chuẩn bị audio dài cho Whisper (dùng chung cho podcast và video YouTube):
@@ -131,6 +131,43 @@ export async function repairCutText(input: string, segments: Segment[], opts: { 
   }
 }
 
+const CHECK_PAD = 1.2; // giây mỗi bên khi nghe kiểm tra
+const CHECK_PARALLEL = 3;
+
+/**
+ * Câu nghi bịa → cắt riêng cho bản turbo nghe lại: chỉ có nhạc thì turbo trả "Musik" (bị lọc → rỗng), còn large-v3 bịa ra
+ * "Vielen Dank." / "Amen.". Đo trên 12 đoạn nhạc + 8 câu thật: bắt 10 / 12, không mất câu thật nào.
+ * Chỉ bỏ khi nghe lại KHÔNG có lời nào; nghe ra chữ khác, hết hạn mức hay lỗi → giữ.
+ */
+async function dropInvented(input: string, segs: Segment[], duration: number, opts: { language?: string | null }): Promise<Segment[]> {
+  const todo = findSuspects(segs, duration);
+  if (!todo.length) return segs;
+  const drop = new Set<number>();
+  const dir = await mkdtemp(path.join(tmpdir(), "hallovn-check-"));
+  try {
+    const next = async (): Promise<void> => {
+      for (let i = todo.shift(); i !== undefined; i = todo.shift()) {
+        const s = segs[i];
+        const start = Math.max(0, s.start - CHECK_PAD);
+        try {
+          const clip = path.join(dir, `${i}.mp3`);
+          await encode(input, clip, start, s.end + CHECK_PAD - start);
+          const r = await transcribeAudio(new Blob([new Uint8Array(await readFile(clip))], { type: "audio/mpeg" }), "audio.mp3", start, { ...opts, words: false, quick: true, only: /turbo/ });
+          if (r.segments.length) continue;
+          drop.add(i);
+          console.log(`[whisper] bỏ câu bịa ${s.start.toFixed(1)}s: ${s.text.slice(0, 80)}`);
+        } catch (e) {
+          console.error(`[whisper] không kiểm tra được câu ${s.start.toFixed(1)}s:`, e instanceof Error ? e.message.slice(0, 200) : e);
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: CHECK_PARALLEL }, next));
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
+  return drop.size ? segs.filter((_, i) => !drop.has(i)) : segs;
+}
+
 /**
  * Sửa kết quả Whisper theo audio thật: đoạn cụt chữ → nghe lại; đoạn có tiếng mà không có chữ → cắt riêng gửi lại rồi ghép vào,
  * sau đó canh đầu câu theo khoảng lặng. Không có ffmpeg / lỗi giữa chừng → giữ những gì đã có.
@@ -166,7 +203,7 @@ async function refineWithAudio(
         console.error(`[whisper] không nghe lại được đoạn ${from.toFixed(1)}–${to.toFixed(1)}s:`, e instanceof Error ? e.message.slice(0, 200) : e);
       }
     }
-    return snapToSilences(out, silences);
+    return await dropInvented(input, snapToSilences(out, silences), duration, opts);
   } catch (e) {
     console.error("[whisper] không đối chiếu được với audio:", e instanceof Error ? e.message.slice(0, 200) : e);
     return out;

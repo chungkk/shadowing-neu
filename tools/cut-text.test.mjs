@@ -94,3 +94,9 @@ test("dropLoops: bỏ chuỗi lặp trên nền nhạc, giữ câu thật và ng
   const real = ["Nein, nein, nein, nein, nein!", "Ja ja ja", "Die"];
   assert.deepEqual(t(...real), real);
 });
+
+test("chỗ nối chép lặp (hết câu rồi viết thường) → nghe lại; viết tắt thì không", () => {
+  const seam = "Doch, doch. gefunden doch doch ich hatte arbeit aber weißt du";
+  assert.deepEqual(findCutRuns([lesson[0], seg(2, seam), lesson[4]]), [[1, 1]]);
+  assert.deepEqual(findCutRuns([lesson[0], seg(2, "Das kostet ca. zehn Euro bzw. elf, sagt Dr. med. Klein."), lesson[4]]), []);
+});

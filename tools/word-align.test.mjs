@@ -215,3 +215,9 @@ test("câu 17–20 từ vừa 8 giây để nguyên; số câu cũ (ngưỡng 16
   assert.deepEqual([0, 1, 2, 3].map(m.to), [0, 0, 1, 2]);
   assert.deepEqual([0, 1, 2].map(m.from), [[0, 1], [2], [3]]);
 });
+
+test("findSuspects: câu ngắn sát khoảng trống dài / câu đơn độc giữa nhạc; câu trong hội thoại liền thì không", () => {
+  const s = (start, end, text) => ({ start, end, text });
+  const segs = [s(5, 8, "Das ist ein ganz normaler Satz im Gespräch."), s(8.2, 9, "Danke."), s(9.2, 10, "Bitte."), s(30, 31, "Vielen Dank."), s(50, 53, "Vertrauen Sie auf die Kraft der Musik."), s(70, 74, "So, jetzt geht es weiter mit dem Unterricht.")];
+  assert.deepEqual(wa.findSuspects(segs, 75), [2, 3, 4]);
+});

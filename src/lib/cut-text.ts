@@ -76,11 +76,19 @@ export function dropLoops<T extends { text: string }>(segs: T[]): T[] {
   return out.filter((_, i) => !drop.has(i));
 }
 
-/** Các đoạn [dòng đầu, dòng cuối] nghi bị cụt chữ */
+/** Hết câu rồi viết thường: chỗ nối của Groq chép lặp lời hai bên ("Doch, doch. gefunden doch doch ich hatte arbeit"); bỏ qua viết tắt (z. B., bzw., Dr.) */
+const ABBR = /(^|[^\p{L}])(bzw|usw|evtl|ggf|inkl|ca|etc|vgl|str|prof|dr|nr|hr|fr|st)$/iu;
+const garbled = (text: string) => [...text.matchAll(/(?<=\p{L}{2})[.!?] (?=\p{Ll})/gu)].some((m) => !ABBR.test(text.slice(0, m.index)));
+
+/** Các đoạn [dòng đầu, dòng cuối] nghi bị cụt chữ / lẫn chữ ở chỗ nối */
 export function findCutRuns(segs: Segment[]): [from: number, to: number][] {
   if (segs.filter((s) => /[.,!?…]/.test(s.text)).length < segs.length * MIN_PUNCTUATED) return [];
   const runs: [number, number][] = [];
   for (let i = 0; i < segs.length; i++) {
+    if (garbled(segs[i].text)) {
+      runs.push([i, i]);
+      continue;
+    }
     if (!bare(segs[i].text)) continue;
     let j = i;
     while (j + 1 < segs.length && bare(segs[j + 1].text)) j++;
