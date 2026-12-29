@@ -6,11 +6,14 @@ import { Headphones, Pause, Play, RotateCcw, TriangleAlert } from "lucide-react"
 import { slugify } from "@/lib/slug";
 import { formatTime, keepWordTimings, mergeIntoSentences, parseFixedSrt, parseSubtitleFile, toSrt, type Segment } from "@/lib/subtitles";
 import { extractVideoId } from "@/lib/youtube-id";
-import { fetchPodcastSubtitles, fetchSubtitles, lookupPodcastEpisodes, saveLesson, type FetchResult, type PodcastEpisodeOption, type PodcastRef } from "./actions";
+import { checkWithFile, fetchPodcastSubtitles, fetchSubtitles, lookupPodcastEpisodes, saveLesson, type FetchResult, type PodcastEpisodeOption, type PodcastRef } from "./actions";
 import { PODCAST_FALLBACK_THUMB } from "@/lib/media";
 import { LessonPreviewPanel, useLessonPreview } from "./LessonPreview";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import SrtTimingEditor from "./SrtTimingEditor";
+import SubCheckPanel from "./SubCheckPanel";
+import type { SubCheck, SubFix } from "@/lib/sub-check";
+import { swapText } from "@/lib/sub-compare";
 import { trackKey, WHISPER_KEY } from "@/lib/track-key";
 
 const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
@@ -112,6 +115,27 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
   const [fetchError, setFetchError] = useState("");
   const [wanted, setWanted] = useState(""); // bản vừa chọn, đang tải → ô chọn hiện đúng mục đó thay vì nhảy về bản cũ
 
+  // Đối chiếu Whisper với phụ đề khác (YouTube: làm sẵn lúc lấy phụ đề · file tải lên: bấm chọn file)
+  const [checks, setChecks] = useState<SubCheck[]>([]);
+  const [checking, startCheck] = useTransition();
+  const checkFile = (file: File | undefined) => {
+    if (!file) return;
+    startCheck(async () => {
+      setFetchError("");
+      const lines = keepWordTimings(parseSubtitleFile(srt), baseSegments);
+      const res = await checkWithFile(info?.videoId ?? ytId, lines, await file.text(), title);
+      if ("error" in res) return setFetchError(res.error);
+      setSrt(res.srt);
+      setBaseSegments(res.segments);
+      setChecks([res.check]);
+    });
+  };
+  const applyDoubt = (f: SubFix) => {
+    const next = swapText(parseSubtitleFile(srt), f.time, f.heard, f.now);
+    if (next) setSrt(toSrt(next));
+    return !!next;
+  };
+
   /** Đưa phụ đề vừa lấy vào form */
   const applySubs = (res: Extract<FetchResult, { srt: string }>) => {
     const lines = initial?.id ? keepLines : res.lang === WHISPER_KEY;
@@ -121,6 +145,7 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
     setKeepLines(lines);
     setSnapshot({ srt: res.srt, fixed: false, keepLines: lines });
     setBaseSegments(res.segments);
+    setChecks(res.checks ?? []);
   };
 
   const load = (lang?: string, ref: PodcastRef | null = podcast) =>
@@ -498,6 +523,22 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
           <label className="check text-sm font-semibold text-foreground">
             <input type="checkbox" checked={keepLines} onChange={(e) => setKeepLines(e.target.checked)} />
             Giữ đúng từng dòng SRT (mỗi dòng là một câu, máy không tự gộp / tách)
+          </label>
+        )}
+        {checks.length > 0 && !fixed && <SubCheckPanel key={checks.map((c) => `${c.ref}${c.fixes.length}/${c.doubts.length}`).join()} checks={checks} onUse={applyDoubt} />}
+        {counts && !fixed && (
+          <label className="field-hint flex flex-wrap items-center gap-2">
+            Có sẵn phụ đề người làm (.srt, .vtt)? Tải lên để sửa tên riêng và từ nghe sai:
+            <input
+              type="file"
+              accept=".srt,.vtt"
+              disabled={checking}
+              onChange={(e) => {
+                checkFile(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+            {checking && <span role="status">Đang đối chiếu…</span>}
           </label>
         )}
         {initial?.id && keepLines !== (initial.keepLines ?? false) && !fixed && (

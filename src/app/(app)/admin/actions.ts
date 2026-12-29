@@ -7,6 +7,7 @@ import { refresh } from "next/cache";
 import { adminSetPassword, envAdminEmail, requireAdmin } from "@/lib/auth";
 import { bulkPatchLessons, createLesson, type PodcastSource, deleteFeedback, deleteLessons, getLesson, getUserById, LEVELS, listLessons, deleteSavedTranscripts, getCached, savedTranscriptKeys, setCached, setFeedbackStatus, setUserRole, updateLesson, bumpSessionVersion, emailTaken, resetQuiz, setUserEmailVerified, setVerifiedEmail, updateUserName, QUIZ_MODULES, type FeedbackStatus, type Level, type QuizModule, type Role } from "@/lib/db";
 import { trackKey } from "@/lib/track-key";
+import { checkWithSubtitles, secondEarKey, type SubCheck } from "@/lib/sub-check";
 import { extractVideoId, getYouTubeTranscript, isWhisper, type Transcript } from "@/lib/youtube";
 import { keepWordTimings, parseFixedSrt, parseSubtitleFile, toSrt, type Segment } from "@/lib/subtitles";
 import { prewarmPhrases } from "@/lib/phrases";
@@ -174,7 +175,26 @@ export type FetchResult =
       srt: string;
       segments: Segment[];
       podcast?: PodcastRef; // có = bài podcast
+      checks?: SubCheck[]; // Whisper: chỗ đã sửa / nghi ngờ khi đối chiếu với phụ đề YouTube
     };
+
+/** Đối chiếu phụ đề đang soạn với file .srt / .vtt admin tải lên (phụ đề người làm: tên riêng, chính tả đáng tin) */
+export async function checkWithFile(
+  videoId: string | null,
+  lines: Segment[],
+  file: string,
+  title: string,
+): Promise<{ error: string } | { srt: string; segments: Segment[]; check: SubCheck }> {
+  await requireAdmin();
+  if (typeof file !== "string" || file.length > 2_000_000) return { error: "File phụ đề quá lớn (tối đa 2 MB)." };
+  if (!Array.isArray(lines) || !lines.length) return { error: "Chưa có phụ đề để đối chiếu — bấm Lấy phụ đề trước." };
+  const ref = parseSubtitleFile(file);
+  if (!ref.length) return { error: "Không đọc được file — cần phụ đề .srt hoặc .vtt có mốc thời gian." };
+  const again = videoId ? getCached<Segment[]>(secondEarKey(videoId)) : null;
+  const r = await checkWithSubtitles(lines, ref, { kind: "human", again, title: String(title).slice(0, 300) });
+  if (!r) return { error: "File này khác quá nhiều so với phụ đề đang có — kiểm tra xem có đúng video, đúng tiếng Đức và đúng giờ không." };
+  return { srt: toSrt(r.segments), segments: r.segments, check: r.check };
+}
 
 /** Admin dán link → lấy phụ đề YouTube về dạng SRT để xem / chỉnh sửa trước khi lưu */
 export async function fetchSubtitles(url: string, lang?: string): Promise<FetchResult> {
@@ -193,6 +213,7 @@ export async function fetchSubtitles(url: string, lang?: string): Promise<FetchR
       // gộp sẵn rồi lưu thì lúc phát bị gộp lần nữa → khác bản admin đã xem
       srt: toSrt(d.segments),
       segments: d.segments,
+      checks: d.checks,
     };
   } catch (e) {
     return { error: (e as Error).message };

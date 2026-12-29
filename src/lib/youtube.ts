@@ -3,9 +3,10 @@ import { connection } from "next/server";
 import { parseYouTubeXml, type Segment } from "./subtitles";
 import { getCached, setCached } from "./db";
 import { whisperEnabled } from "./whisper";
-import { maxSourceBytes, transcribeLongAudio } from "./audio-prep";
+import { listenAgain, maxSourceBytes, transcribeLongAudio } from "./audio-prep";
 import { isPodcastId } from "./media";
 import { addPunctuation, ensurePunctuation, lacksPunctuation, punctuationEnabled, punctuationIncomplete } from "./punctuate";
+import { checkWithSubtitles, secondEarKey, type SubCheck } from "./sub-check";
 import { trackKey, WHISPER_KEY } from "./track-key";
 import { YtdlpMissingError, ytdlpAudio, ytdlpCaptions, ytdlpVideo } from "./ytdlp";
 import { allow } from "./rate-limit";
@@ -25,6 +26,7 @@ export type Transcript = {
   track: Track; // track đang dùng (languageCode = WHISPER nếu do Whisper tạo)
   tracks: Track[]; // các track có thể chọn (đã gồm Whisper nếu được cấu hình)
   segments: Segment[];
+  checks?: SubCheck[]; // Whisper: những chỗ đã sửa / nghi ngờ khi đối chiếu với phụ đề YouTube
 };
 
 const UA = "com.google.android.youtube/20.10.38 (Linux; U; Android 14)";
@@ -449,7 +451,7 @@ async function fetchTranscript(
 ): Promise<Transcript> {
 
   // IP server (VPS) bị YouTube chặn ("…kein Bot…") → dùng yt-dlp + PO token
-  const { title, duration, tracks: allTracks, audio } = await orYtdlp(
+  const { title, duration, description, tracks: allTracks, audio } = await orYtdlp(
     () => fromInnertube(videoId),
     () => fromYtdlp(videoId),
   );
@@ -469,9 +471,24 @@ async function fetchTranscript(
     const r = await transcribeLongAudio(blob, filename);
     // Whisper đôi khi viết liền một mạch, ít dấu chấm → không cắt được câu. Thêm dấu câu bằng LLM
     // (giữ nguyên chữ + thời gian từng từ), giống phụ đề tự động của YouTube
-    const segments = await ensurePunctuation(r.segments);
+    let segments = await ensurePunctuation(r.segments);
     if (!segments.length) throw new Error("Whisper không nhận dạng được câu nào.");
-    const result = { videoId, title, track: WHISPER_TRACK, tracks, segments };
+    // Đối chiếu với phụ đề có sẵn của video để sửa tên riêng / từ nghe sai: bản tự động trước, rồi bản kênh đăng.
+    // Chỉ là phần thêm → không lấy được phụ đề hay lượt nghe thứ hai thì giữ chữ Whisper
+    const checks: SubCheck[] = [];
+    const refs = [de.find((t) => t.track.auto), de.find((t) => !t.track.auto)].filter((t) => !!t);
+    if (refs.length) {
+      const [again, ...loaded] = await Promise.all([listenAgain(blob, filename, r.model), ...refs.map((t) => t.load().catch(() => null))]);
+      if (again) setCached(secondEarKey(videoId), again, null);
+      for (const [i, ref] of loaded.entries()) {
+        const c = ref?.length ? await checkWithSubtitles(segments, ref, { kind: refs[i].track.auto ? "auto" : "human", again, title, about: description }) : null;
+        if (!c) continue;
+        segments = c.segments;
+        checks.push(c.check);
+      }
+      console.log(`[whisper] ${videoId}: đối chiếu ${checks.length} phụ đề, sửa ${checks.flatMap((c) => c.fixes).length} chỗ, nghi ngờ ${checks.flatMap((c) => c.doubts).length} chỗ`);
+    }
+    const result: Transcript = { videoId, title, track: WHISPER_TRACK, tracks, segments, checks };
     setCached(`yt:${videoId}:${WHISPER}`, result, null);
     return result;
   };

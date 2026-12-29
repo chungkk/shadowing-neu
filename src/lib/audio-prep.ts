@@ -263,14 +263,32 @@ export async function transcribeLongAudio(
   audio: Blob,
   filename: string,
   opts: { language?: string | null } = {},
-): Promise<{ segments: Segment[] }> {
+): Promise<{ segments: Segment[]; model: string }> {
   const chunks = await prepareAudio(audio, filename);
   const segments: Segment[] = [];
+  let model = "";
   for (const c of chunks) {
     const r = await transcribeAudio(c.blob, c.filename, c.offset, opts);
     segments.push(...r.segments);
+    model ||= r.model;
   }
   if (chunks.length > 1) segments.sort((a, b) => a.start - b.start);
   // Kẹp từ dài bất thường (Whisper nuốt nhạc nền vào từ) sau khi đã canh theo khoảng lặng
-  return { segments: clampLongWords(await refineWithAudio(audio, segments, opts)) };
+  return { segments: clampLongWords(await refineWithAudio(audio, segments, opts)), model };
+}
+
+/**
+ * Nghe lại cả bài bằng model Whisper KHÁC `model` để làm phiếu thứ ba khi đối chiếu phụ đề (sub-check.ts).
+ * Không canh giờ, không sửa gì. Hết hạn mức / chỉ có 1 model → null, đối chiếu vẫn chạy nhưng ít chỗ dám sửa hơn.
+ */
+export async function listenAgain(audio: Blob, filename: string, model: string): Promise<Segment[] | null> {
+  try {
+    const segments: Segment[] = [];
+    const only = /turbo/.test(model) ? /whisper-large-v3$/ : /turbo/;
+    for (const c of await prepareAudio(audio, filename)) segments.push(...(await transcribeAudio(c.blob, c.filename, c.offset, { only, noWait: true })).segments);
+    return segments.sort((a, b) => a.start - b.start);
+  } catch (e) {
+    console.error("[whisper] không có lượt nghe thứ hai:", e instanceof Error ? e.message.slice(0, 200) : e);
+    return null;
+  }
 }

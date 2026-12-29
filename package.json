@@ -28,6 +28,7 @@
     "test:blog": "node --test --conditions=react-server tools/blog.test.mjs",
     "test:podcast": "node --test tools/podcast.test.mjs",
     "test:align": "node --test tools/word-align.test.mjs tools/cut-text.test.mjs",
+    "test:compare": "node --test tools/sub-compare.test.mjs",
     "test:mouth": "node --test tools/mouth.test.mjs",
     "test:forms": "node --test tools/german-forms.test.mjs",
     "test:laixe": "node --test tools/laixe.test.mjs",

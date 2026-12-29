@@ -57,13 +57,14 @@ export function whisperFilename(head: Uint8Array, filename: string, mime: string
  *  KHÔNG gửi tiêu đề video làm `prompt`: đo trên 9 video có phụ đề người làm (scripts/eval-whisper.mts), Whisper bắt chước
  *  văn phong của prompt → sai chữ tăng 8% → 19%, chấm câu ít đi rõ rệt.
  *  `only`: chỉ dùng model có tên khớp (kiểm tra câu nghi bịa cần đúng bản turbo).
+ *  `noWait`: hết hạn mức thì báo lỗi ngay thay vì chờ (lượt nghe phụ, không có cũng được).
  *  `language`: mặc định "de" (bài học tiếng Đức); truyền `null` để Whisper tự nhận diện ngôn ngữ (thuyết minh đa ngôn ngữ). */
 export async function transcribeAudio(
   audio: Blob,
   filename: string,
   offset = 0,
-  { prompt, words = true, language = "de", quick = false, only }: { prompt?: string; words?: boolean; language?: string | null; quick?: boolean; only?: RegExp } = {},
-): Promise<{ segments: Segment[] }> {
+  { prompt, words = true, language = "de", quick = false, noWait = false, only }: { prompt?: string; words?: boolean; language?: string | null; quick?: boolean; noWait?: boolean; only?: RegExp } = {},
+): Promise<{ segments: Segment[]; model: string }> {
   const pool = () => nextWhisperProviders().filter((p) => !only || only.test(p.name));
   const list = pool();
   if (!list.length) throw new Error("Chưa cấu hình Whisper trong .env.local (xem README).");
@@ -102,7 +103,7 @@ export async function transcribeAudio(
       try {
         const raw = await callOpenAiMultipart(p, audio, name, words, cleanPrompt, language, quick ? QUICK_CALL_MS : CALL_MS);
 
-        return { segments: buildSegments(raw, offset, cleanPrompt) };
+        return { segments: buildSegments(raw, offset, cleanPrompt), model: p.model };
       } catch (e) {
         lastErr = e instanceof Error ? e : new Error(String(e));
         if (noteHang(p, e)) stuck.add(p.name);
@@ -114,7 +115,7 @@ export async function transcribeAudio(
         }
       }
     }
-    if (quick || !onlyRateLimits || round >= RATE_LIMIT_ROUNDS || shortestWait > RATE_LIMIT_MAX_WAIT_MS) {
+    if (quick || noWait || !onlyRateLimits || round >= RATE_LIMIT_ROUNDS || shortestWait > RATE_LIMIT_MAX_WAIT_MS) {
       if (onlyRateLimits && shortestWait !== Infinity) {
         const min = Math.ceil(shortestWait / 60_000);
         throw new Error(`Whisper đang hết hạn mức miễn phí (Groq: 30 phút audio mỗi giờ cho mỗi model và mỗi key) — thử lại sau khoảng ${min} phút. Chi tiết: ${lastErr.message}`);

@@ -1400,8 +1400,8 @@ export function savedTranscriptKeys(videoId: string): string[] {
 }
 
 export function deleteSavedTranscripts(videoId: string) {
-  // "yt:…:whisper" = Whisper v1 cũ (không còn dùng) → dọn luôn
-  for (const key of [...savedTranscriptKeys(videoId), `yt:${videoId}:whisper`]) conn().prepare("DELETE FROM transcript_cache WHERE key = ?").run(key);
+  // "yt:…:whisper" = Whisper v1 cũ (không còn dùng), "ear:…" = lượt nghe thứ hai (lib/sub-check.ts) → dọn luôn
+  for (const key of [...savedTranscriptKeys(videoId), `yt:${videoId}:whisper`, `ear:${videoId}`]) conn().prepare("DELETE FROM transcript_cache WHERE key = ?").run(key);
 }
 
 export type Role = "user" | "admin";
