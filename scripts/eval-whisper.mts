@@ -6,7 +6,7 @@
  *
  * Chạy (cần yt-dlp + ffmpeg, key Whisper trong .env.local):
  *   node --conditions=react-server --env-file=.env.local scripts/eval-whisper.mts \
- *     [--clip 240] [--versions v1,v2] [--label truoc] [--prompt] [--mix] [--punctuate off|auto|always] <videoId> [videoId…]
+ *     [--clip 240] [--versions v1,v2] [--label truoc] [--prompt] [--yt] [--punctuate off|auto|always] <videoId> [videoId…]
  * Audio + phụ đề tải về lưu ở $TMPDIR/whisper-eval (chạy lại không tải lại). Kết quả: <label>.json cùng thư mục.
  */
 import { execFileSync } from "node:child_process";
@@ -29,9 +29,8 @@ const VERSIONS = opt("versions", "v1,v2").split(",") as WhisperVersion[];
 const LABEL = opt("label", "ketqua");
 // Thêm dấu câu bằng LLM cho kết quả v2: off | auto (như app: chỉ khi thiếu dấu câu) | always (để xem tác dụng)
 const PUNCTUATE = opt("punctuate", "off");
-// --mix: thêm 2 dòng so sánh cho mỗi video: "yt" = phụ đề tự động YouTube (Original) nguyên bản,
-// "mix" = Original + dấu câu Whisper v2 chèn vào câu quá dài, "mix-thay" = thay hết bằng dấu câu Whisper (src/lib/punct-transfer.ts)
-const MIX = argv.includes("--mix") && !!argv.splice(argv.indexOf("--mix"), 1);
+// --yt: thêm dòng so sánh "yt" = phụ đề tự động YouTube nguyên bản
+const YT = argv.includes("--yt") && !!argv.splice(argv.indexOf("--yt"), 1);
 // Code trong src/lib import không có đuôi (./subtitles) → cho Node tự thêm ".ts"
 register(
   "data:text/javascript," +
@@ -39,7 +38,6 @@ register(
       "export async function resolve(s, c, n) { try { return await n(s, c); } catch (e) { if (s.startsWith('.') && !/\\.\\w+$/.test(s)) return n(s + '.ts', c); throw e; } }",
     ),
 );
-const { transferPunctuation } = await import("../src/lib/punct-transfer.ts");
 // --prompt: gửi tiêu đề video làm prompt cho Whisper (app không làm vậy — thử thì thấy kém hơn)
 const PROMPT = argv.includes("--prompt") && !!argv.splice(argv.indexOf("--prompt"), 1);
 const ids = argv;
@@ -225,32 +223,12 @@ for (const id of ids) {
     rows.push(row);
     segsOut[`${id}:${version}`] = segs;
     console.log(id, version, JSON.stringify(row, (_, x) => (typeof x === "number" ? Math.round(x * 100) / 100 : x)));
-    if (MIX && r.version === "v2") {
-      const mix = transferPunctuation(v.auto, segs);
-      const mixr = transferPunctuation(v.auto, segs, { mode: "replace" });
-      const mixu = transferPunctuation(v.auto, segs, { mode: "union" });
-      // Mô phỏng video YouTube chấm câu kém: xoá hết dấu câu của bản Original rồi khôi phục bằng Whisper / LLM
-      const bare = v.auto.map((sg) => {
-        const st = (w: string) => w.replace(/[.,!?;:…]+(?=["»“”']?$)/u, "");
-        return sg.words ? { ...sg, words: sg.words.map(([t, w]) => [t, st(w)] as [number, string]), text: sg.text } : { ...sg, text: sg.text.split(" ").map(st).join(" ") };
-      }).map((sg) => (sg.words ? { ...sg, text: sg.words.map(([, w]) => w).join(" ") } : sg));
-      const mixBare = transferPunctuation(bare, segs);
-      const llmBare = await addPunctuation(bare);
-      for (const [name, sg] of [
-        ["yt", v.auto],
-        ["mix", mix.segments],
-        ["mix-thay", mixr.segments],
-        ["mix-hợp", mixu.segments],
-        ["trần", bare],
-        ["trần+whisper", mixBare.segments],
-        ["trần+LLM", llmBare],
-      ] as const) {
-        const row2 = { id, version: name, used: name === "yt" ? "yt" : `khớp ${Math.round(mix.matched * 100)}%`, ...evaluate(sg, v.man, v.auto) };
-        rows.push(row2);
-        segsOut[`${id}:${name}`] = sg;
-        console.log(id, name, JSON.stringify(row2, (_, x) => (typeof x === "number" ? Math.round(x * 100) / 100 : x)));
-      }
-    }
+  }
+  if (YT) {
+    const row = { id, version: "yt", used: "yt", ...evaluate(v.auto, v.man, v.auto) };
+    rows.push(row);
+    segsOut[`${id}:yt`] = v.auto;
+    console.log(id, "yt", JSON.stringify(row, (_, x) => (typeof x === "number" ? Math.round(x * 100) / 100 : x)));
   }
 }
 
@@ -258,7 +236,7 @@ const f = (x: number, d = 2) => (Number.isFinite(x) ? x.toFixed(d) : "–");
 const avg = (xs: number[]) => xs.filter(Number.isFinite).reduce((a, b) => a + b, 0) / xs.filter(Number.isFinite).length;
 console.log(`\n=== Trung bình (${new Set(rows.map((r) => r.id)).size} video, ${CLIP}s đầu mỗi video) ===`);
 console.log("bản | WER% | lệch từ (trung vị/p90) | từ ≤0.3s | lệch đầu câu (trung vị/p90) | đầu câu ≤0.3s | số câu | dài câu (s) | câu >8s | cuối câu→lời kế (s) | lấn câu sau | dấu chấm/100 từ (đáp án) | ngắt câu P/R/F1");
-for (const ver of [...VERSIONS, ...(MIX ? ["yt", "mix", "mix-thay", "mix-hợp", "trần", "trần+whisper", "trần+LLM"] : [])]) {
+for (const ver of [...VERSIONS, ...(YT ? ["yt"] : [])]) {
   const rs = rows.filter((r) => r.version === ver);
   const a = (k: keyof Row) => avg(rs.map((r) => r[k] as number));
   console.log(

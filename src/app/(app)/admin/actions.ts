@@ -221,7 +221,7 @@ export async function saveLesson(_: FormState, formData: FormData): Promise<Form
   const dup = listLessons({ includeDrafts: true }).find((l) => l.videoId === videoId && l.id !== id);
   if (dup) return { error: `${podcastRef ? "Tập podcast" : "Video"} này đã có bài “${dup.title}” (#${dup.id}).` };
 
-  // Dòng không sửa → giữ bản gốc có thời gian từng từ (ưu tiên track admin vừa chọn, bài đang sửa, rồi mọi bản đã cache của video — gồm cả Whisper v2 & Original + Whisper)
+  // Dòng không sửa → giữ bản gốc có thời gian từng từ (ưu tiên track admin vừa chọn, bài đang sửa, rồi mọi bản đã cache của video — gồm cả Whisper)
   const cached = savedTranscriptKeys(videoId)
     .map((k) => getCached<Transcript>(k))
     .filter((t): t is Transcript => !!t);

@@ -6,7 +6,6 @@ import { whisperEnabled, whisperVersion, type WhisperVersion } from "./whisper";
 import { maxSourceBytes, transcribeLongAudio } from "./audio-prep";
 import { isPodcastId } from "./media";
 import { addPunctuation, ensurePunctuation, lacksPunctuation, punctuationEnabled, punctuationIncomplete } from "./punctuate";
-import { MIN_MATCH, transferPunctuation } from "./punct-transfer";
 import { trackKey } from "./track-key";
 import { YtdlpMissingError, ytdlpAudio, ytdlpCaptions, ytdlpVideo } from "./ytdlp";
 import { allow } from "./rate-limit";
@@ -17,8 +16,6 @@ export { extractVideoId } from "./youtube-id";
 export const WHISPER = "whisper";
 export const WHISPER_V2 = "whisper-v2";
 export const isWhisper = (code?: string) => code === WHISPER || code === WHISPER_V2;
-/** "Original + Whisper": chữ + thời gian của phụ đề YouTube tiếng Đức, dấu câu chép từ Whisper v2 */
-export const ORIGINAL_WHISPER = "original-whisper";
 const whisperCode = (v: WhisperVersion) => (v === "v1" ? WHISPER : WHISPER_V2);
 /** Mã Whisper mặc định (theo WHISPER_VERSION) — dùng khi tự tạo phụ đề bằng Whisper */
 export const defaultWhisper = () => whisperCode(whisperVersion());
@@ -39,22 +36,20 @@ const isGerman = (t: Track) => t.languageCode.startsWith("de");
 
 /** Bản cache cũ có thể lẫn track ngôn ngữ khác → lọc lại; track đang dùng không phải tiếng Đức thì bỏ cache */
 function germanOnly(t: Transcript | null): Transcript | null {
-  if (!t || (!isWhisper(t.track.languageCode) && t.track.languageCode !== ORIGINAL_WHISPER && !isGerman(t.track))) return null;
+  if (!t || (!isWhisper(t.track.languageCode) && !isGerman(t.track))) return null;
   const hasWhisper = t.tracks.some((x) => isWhisper(x.languageCode));
-  const hasMix = t.tracks.some((x) => x.languageCode === ORIGINAL_WHISPER);
-  return {
-    ...t,
-    // Bản lưu cũ chỉ có 1 lựa chọn "Whisper (AI)" → luôn hiện đủ v1 + v2, tên track theo đúng phiên bản
-    track: isWhisper(t.track.languageCode) ? WHISPER_TRACKS[t.track.languageCode === WHISPER ? "v1" : "v2"] : t.track,
-    tracks: [...t.tracks.filter(isGerman), ...(hasMix ? [MIX_TRACK] : []), ...(hasWhisper ? Object.values(WHISPER_TRACKS) : [])],
-  };
+  // Bản lưu cũ có thể còn lựa chọn đã bỏ ("Original + Whisper", Whisper v1) → dựng lại danh sách, tên track theo đúng phiên bản
+  const track = isWhisper(t.track.languageCode) ? WHISPER_TRACKS[t.track.languageCode === WHISPER ? "v1" : "v2"] : t.track;
+  return { ...t, track, tracks: [...t.tracks.filter(isGerman), ...(hasWhisper ? whisperOptions(track) : [])] };
 }
 
-const WHISPER_TRACKS: Record<WhisperVersion, Track> = {
-  v1: { languageCode: WHISPER, name: "🤖 Whisper v1", auto: false },
-  v2: { languageCode: WHISPER_V2, name: "🤖 Whisper v2", auto: false },
+export const WHISPER_TRACKS: Record<WhisperVersion, Track> = {
+  v1: { languageCode: WHISPER, name: "🤖 Whisper (bản cũ)", auto: false },
+  v2: { languageCode: WHISPER_V2, name: "🤖 Whisper", auto: false },
 };
-const MIX_TRACK: Track = { languageCode: ORIGINAL_WHISPER, name: "🤖 Original + Whisper", auto: false };
+/** Chỉ cho chọn Whisper v2; v1 (giờ lệch nhiều hơn) chỉ hiện khi phụ đề đang dùng là v1 (bản lưu cũ / v2 lỗi) */
+export const whisperOptions = (current?: Track): Track[] =>
+  current?.languageCode === WHISPER ? [WHISPER_TRACKS.v2, WHISPER_TRACKS.v1] : [WHISPER_TRACKS.v2];
 
 type PlayerResponse = {
   playabilityStatus?: { status?: string; reason?: string };
@@ -470,11 +465,7 @@ async function fetchTranscript(
   const canWhisper = whisper && whisperEnabled();
   // App học tiếng Đức → chỉ dùng phụ đề tiếng Đức (bỏ các track ngôn ngữ khác)
   const de = allTracks.filter((t) => isGerman(t.track));
-  const tracks = [
-    ...de.map((t) => t.track),
-    ...(canWhisper && de.length ? [MIX_TRACK] : []),
-    ...(canWhisper ? Object.values(WHISPER_TRACKS) : []),
-  ];
+  const tracks = [...de.map((t) => t.track), ...(canWhisper ? whisperOptions() : [])];
 
   /** Chạy Whisper (tính hạn mức / ngày), lưu kết quả theo phiên bản thật đã dùng */
   const runWhisper = async (want: WhisperVersion): Promise<Transcript> => {
@@ -490,29 +481,11 @@ async function fetchTranscript(
     // (giữ nguyên chữ + thời gian từng từ), giống phụ đề tự động của YouTube. v1 giữ nguyên như cũ.
     if (version === "v2") segments = await ensurePunctuation(segments);
     if (!segments.length) throw new Error("Whisper không nhận dạng được câu nào.");
-    const result = { videoId, title, track: WHISPER_TRACKS[version], tracks, segments };
+    const track = WHISPER_TRACKS[version];
+    const result = { videoId, title, track, tracks: [...de.map((t) => t.track), ...whisperOptions(track)], segments };
     setCached(`yt:${videoId}:${whisperCode(version)}`, result, null);
     return result;
   };
-
-  // "Original + Whisper": phụ đề YouTube (ưu tiên bản tự động "Original") + dấu câu của Whisper v2
-  if (lang === ORIGINAL_WHISPER) {
-    const base = de.find((t) => t.track.auto) ?? de[0];
-    if (!base) throw new Error("Video này không có phụ đề YouTube tiếng Đức để kết hợp với Whisper.");
-    if (!whisper) throw new Error("Đăng nhập để dùng Original + Whisper.");
-    if (!whisperEnabled()) throw new Error("Whisper chưa được bật.");
-    const yt = await base.load();
-    if (!yt.length) throw new Error("Phụ đề YouTube rỗng hoặc không đọc được.");
-    // Đã có Whisper v2 của video → dùng lại, khỏi tốn lượt
-    const wh = germanOnly(getCached<Transcript>(`yt:${videoId}:${WHISPER_V2}`)) ?? (await runWhisper("v2"));
-    const { segments, matched } = transferPunctuation(yt, wh.segments);
-    if (matched < MIN_MATCH) {
-      throw new Error(`Whisper nghe khác phụ đề YouTube quá nhiều (chỉ khớp ${Math.round(matched * 100)}% số từ) — không ghép được.`);
-    }
-    const result = { videoId, title, track: MIX_TRACK, tracks, segments };
-    setCached(cacheKey, result, null);
-    return result;
-  }
 
   // Phụ đề YouTube có sẵn được ưu tiên (miễn phí, nhanh); Whisper chỉ là phương án sau
   let picked: (typeof de)[number] | undefined;

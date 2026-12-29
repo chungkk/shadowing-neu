@@ -109,7 +109,7 @@ TRANSCRIBE_MODEL=whisper-large-v3
 Khi đã cấu hình key:
 
 - **Video YouTube không có phụ đề** → server tự tải audio (m4a ~48kbps, tải theo khúc song song nên rất nhanh) và gửi Whisper. Giới hạn ~1 giờ video (25MB). Nếu YouTube chặn tải video dài (chỉ còn video < 3 phút chạy được) → xem [docs/youtube-audio-download.md](docs/youtube-audio-download.md).
-- Ô chọn phụ đề có thêm **🤖 Whisper (AI)** — dùng khi sub tự động của YouTube sai nhiều (Whisper có dấu câu, chính xác hơn).
+- Ô chọn phụ đề có thêm **🤖 Whisper** — phương án dự phòng khi video không có phụ đề hoặc sub tự động sai nhiều. Bình thường nên dùng phụ đề tự động của YouTube: đo trên video có phụ đề người làm thì đúng giờ và ngắt câu tốt hơn Whisper.
 
 Phụ đề được cache trong SQLite: Whisper chỉ chạy **1 lần** cho mỗi video, phụ đề YouTube cache 7 ngày.
 

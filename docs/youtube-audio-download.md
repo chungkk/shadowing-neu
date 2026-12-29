@@ -19,7 +19,7 @@ trả về `403`/`400`. Một số client (hiện là `VISIONOS`) tạm thời c
 
 ## Triệu chứng
 
-- Chọn **🤖 Whisper (AI)** với video dài báo lỗi:
+- Chọn **🤖 Whisper** với video dài báo lỗi:
   - `YouTube chặn tải audio của video này (hiện chỉ video ngắn dưới ~3 phút mới tải được)…`. Nghĩa là
     `VISIONOS` đã hỏng và code đang dùng phương án dự phòng `ANDROID`.
   - `YouTube chặn tải audio của video này…`. Nghĩa là `VISIONOS` vẫn trả về link nhưng link bị `403` giữa chừng.

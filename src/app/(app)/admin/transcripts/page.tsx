@@ -25,9 +25,9 @@ async function Transcripts() {
     };
     const label =
       r.languageCode === "whisper"
-        ? "Whisper v1 (AI)"
+        ? "Whisper (bản cũ)"
         : r.languageCode === "whisper-v2"
-          ? "Whisper v2 (AI)"
+          ? "Whisper"
           : `${r.trackName}${r.auto ? " (tự động)" : ""}`;
     if (!v.tracks.some((t) => t.label === label)) v.tracks.push({ label, lines: r.lines, isWhisper, auto: r.auto });
     if (isWhisper) v.hasWhisper = true;
