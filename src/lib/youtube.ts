@@ -502,7 +502,9 @@ async function fetchTranscript(
     } catch (e) {
       ytError = e as Error;
     }
-    if (!canWhisper) throw ytError; // phụ đề YouTube lỗi → thử Whisper nếu được phép
+    // Chọn đích danh một bản mà tải lỗi → báo lỗi, không lặng lẽ thay bằng bản khác. Tự chọn → thử Whisper nếu được phép
+    if (lang) throw new Error(`Chưa tải được “${picked.track.name}”: ${/429/.test(ytError.message) ? "YouTube đang từ chối vì quá nhiều yêu cầu, thử lại sau ít phút." : ytError.message}`);
+    if (!canWhisper) throw ytError;
   }
 
   // Không có phụ đề tiếng Đức (hoặc tải lỗi) → tạo bằng Whisper (Groq)

@@ -270,28 +270,52 @@ export async function ytdlpVideo(videoId: string): Promise<{
   };
 }
 
+/** Đường ra YouTube khác (proxy, cách nhau bằng dấu phẩy) để thử khi đường chính bị từ chối tải phụ đề (429) */
+const fallbackProxies = () => (process.env.YTDLP_FALLBACK_PROXIES ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+
 /** Tải 1 track phụ đề bằng yt-dlp */
 export function ytdlpCaptions(videoId: string, track: { languageCode: string; auto: boolean }): Promise<Segment[]> {
   return withUpdate(() => captions(videoId, track));
+}
+
+/** Chạy lại từ đầu qua từng đường dự phòng (info cũ gắn với IP của đường chính). Đường nào cũng hỏng → null */
+async function viaFallback(videoId: string, args: string[]) {
+  for (const proxy of fallbackProxies()) {
+    const dir = await mkdtemp(path.join(tmpdir(), `ytdlp-${videoId}-`));
+    try {
+      await run(["--proxy", proxy, "-o", path.join(dir, "out.%(ext)s"), ...args, `https://www.youtube.com/watch?v=${videoId}`], 45_000);
+      const name = (await readdir(dir)).find((f) => f.startsWith("out.") && !f.endsWith(".part"));
+      if (name) return { name, data: await readFile(path.join(dir, name)) };
+    } catch {
+      // run() đã ghi log → thử đường kế tiếp
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
+  return null;
 }
 
 async function captions(videoId: string, track: { languageCode: string; auto: boolean }): Promise<Segment[]> {
   const { info } = await getInfo(videoId);
   const t = listTracks(info).find((x) => x.languageCode === track.languageCode && x.auto === track.auto);
   if (!t) throw new YtdlpUserError("Không tìm thấy phụ đề này.");
-  const file = await runOnInfo(
-    videoId,
-    [
-      "--skip-download",
-      t.auto ? "--write-auto-subs" : "--write-subs",
-      "--sub-langs",
-      `^${t.key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
-      "--sub-format",
-      // srv3 trước: phụ đề tự động có mốc từng từ (srv1 không có → câu bị chia theo số ký tự)
-      "srv3/srv1/vtt/best",
-    ],
-    90_000,
-  );
+  const args = [
+    "--skip-download",
+    t.auto ? "--write-auto-subs" : "--write-subs",
+    "--sub-langs",
+    `^${t.key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
+    "--sub-format",
+    // srv3 trước: phụ đề tự động có mốc từng từ (srv1 không có → câu bị chia theo số ký tự)
+    "srv3/srv1/vtt/best",
+  ];
+  let file: Awaited<ReturnType<typeof runOnInfo>>;
+  try {
+    file = await runOnInfo(videoId, args, 90_000);
+  } catch (e) {
+    if (!/\b429\b/.test((e as Error).message)) throw e;
+    file = await viaFallback(videoId, args);
+    if (!file) throw e;
+  }
   if (!file) throw new Error("Không tải được phụ đề (yt-dlp).");
   const text = file.data.toString("utf8");
   return file.name.endsWith(".vtt") ? parseSubtitleFile(text) : parseYouTubeXml(text);

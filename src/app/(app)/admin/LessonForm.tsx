@@ -106,6 +106,7 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
   }, [preview.open, preview.activeIdx, bySentence]);
   const [info, setInfo] = useState<Extract<FetchResult, { srt: string }> | null>(null);
   const [fetchError, setFetchError] = useState("");
+  const [wanted, setWanted] = useState(""); // bản vừa chọn, đang tải → ô chọn hiện đúng mục đó thay vì nhảy về bản cũ
 
   const load = (lang?: string, ref: PodcastRef | null = podcast) =>
     startFetch(async () => {
@@ -193,7 +194,10 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
                 <Headphones className="size-4" aria-hidden /> {fetching ? "Đang tải…" : "Tải podcast"}
               </Button>
             ) : (
-              <Button type="button" className="shrink-0" disabled={!url || fetching} onClick={() => load()}>
+              <Button type="button" className="shrink-0" disabled={!url || fetching} onClick={() => {
+                setWanted("");
+                load();
+              }}>
                 {fetching ? "Đang lấy…" : "Lấy phụ đề"}
               </Button>
             )}
@@ -246,7 +250,10 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
         {info && (
           <div className="field-hint flex flex-wrap items-center gap-3">
             {info.tracks.length > 1 && (
-              <select className="input py-1.5 text-foreground" value={info.lang} onChange={(e) => load(e.target.value)}>
+              <select className="input py-1.5 text-foreground" value={(fetching && wanted) || info.lang} disabled={fetching} onChange={(e) => {
+                setWanted(e.target.value);
+                load(e.target.value);
+              }}>
                 {info.tracks.map((t) => (
                   <option key={trackKey(t)} value={trackKey(t)}>
                     {t.name}
@@ -256,7 +263,7 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
               </select>
             )}
             <span className="inline-flex flex-wrap items-center gap-x-1.5">
-              {srt.split("-->").length - 1} dòng phụ đề
+              {fetching ? "Đang tải phụ đề…" : `${srt.split("-->").length - 1} dòng phụ đề`}
               {info.auto && (
                 <span className="inline-flex items-center gap-1 font-semibold text-amber">
                   · <TriangleAlert className="size-3.5" aria-hidden /> sub tự động, nên kiểm tra lại chính tả và dấu câu

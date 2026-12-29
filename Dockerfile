@@ -61,7 +61,8 @@ ENV NODE_ENV=production \
     DATABASE_PATH=/app/data/shadow.db \
     YTDLP_PATH=/opt/yt-dlp/bin/yt-dlp \
     PATH=$PATH:/opt/yt-dlp/bin \
-    BGUTIL_SERVER_HOME=/opt/bgutil/server
+    BGUTIL_SERVER_HOME=/opt/bgutil/server \
+    YTDLP_FALLBACK_PROXIES=http://ovpn-2:1080,http://ovpn-1:1080,http://warp-3:1080,http://warp-2:1080,http://warp-1:1080
 
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
