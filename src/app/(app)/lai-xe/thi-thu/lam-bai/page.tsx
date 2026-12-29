@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { getCurrentUser } from "@/lib/auth";
 import { quizBookmarks } from "@/lib/db";
 import { classInfo, examQuestionIds, forClient, prefs } from "@/lib/laixe";
-import DrivingRunner from "@/components/laixe/DrivingRunner";
+import DrivingExam from "@/components/laixe/DrivingExam";
 import { ExamLoginGate } from "@/components/lid/LidParts";
 import { ListSkeleton } from "@/components/Skeleton";
 
@@ -25,9 +25,8 @@ async function Exam() {
   }
   const ids = examQuestionIds(cls);
   return (
-    <DrivingRunner
+    <DrivingExam
       key={ids.join()} // đề mới = màn mới (Activity giữ state — đáp án, đồng hồ — của lượt thi trước)
-      mode="exam"
       title={`Thi thử hạng ${cls}`}
       subtitle={`${info.exam.questions} câu · ${info.exam.minutes} phút · ≤ ${info.exam.maxErrorPoints} điểm lỗi`}
       backHref="/lai-xe/thi-thu"

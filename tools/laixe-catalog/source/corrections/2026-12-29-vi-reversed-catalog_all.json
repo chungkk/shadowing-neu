@@ -1,0 +1,313 @@
+{
+  "questionsVersion": "q-d8db7de0606204a70f0277371cfc05a2ebe1278288605f7102dfddb40576de31",
+  "translations": {
+    "vi": {
+      "1.1.09-024": {
+        "question_text": "Tại sao khả năng lái xe đã có thể bị ảnh hưởng chỉ bởi một lượng nhỏ rượu?",
+        "options": [
+          {
+            "letter": "A.",
+            "text": "Vì trường nhìn của mắt bị thu hẹp"
+          },
+          {
+            "letter": "B.",
+            "text": "Vì khả năng nhìn không gian bị giảm"
+          },
+          {
+            "letter": "C.",
+            "text": "Vì thời gian phản ứng được rút ngắn"
+          }
+        ],
+        "comment": "Chỉ một lượng nhỏ rượu đã ảnh hưởng tiêu cực đến thị lực, khả năng phản ứng cũng như khả năng nhận thức. Sự sẵn sàng hành động thiếu suy nghĩ tăng lên và cả việc ước lượng khoảng cách cũng như sự chú ý đều bị giảm sút."
+      },
+      "1.2.22-109": {
+        "question_text": "Bạn cần lưu ý điều gì khi chất hàng lên xe của mình?",
+        "options": [
+          {
+            "letter": "A.",
+            "text": "Xe của tôi không được vượt quá tải trọng trục cho phép"
+          },
+          {
+            "letter": "B.",
+            "text": "Tôi phải đảm bảo hàng hóa không bị trượt bằng các phương tiện thích hợp"
+          },
+          {
+            "letter": "C.",
+            "text": "Xe của tôi được phép vượt khối lượng toàn bộ cho phép tối đa 5 %"
+          }
+        ],
+        "comment": "Khi chất hàng lên xe của bạn, bạn không được vượt quá tải trọng trục cho phép. Bạn phải đảm bảo hàng hóa theo các quy tắc kỹ thuật đã được công nhận."
+      },
+      "1.2.36-004-B": {
+        "question_text": "Hành vi nào là đúng?",
+        "options": [
+          {
+            "letter": "A.",
+            "text": "Chiếc ô tô con màu vàng phải nhường đường tại nơi giao nhau"
+          },
+          {
+            "letter": "B.",
+            "text": "Tôi phải chuẩn bị cho việc tiếp tục di chuyển"
+          },
+          {
+            "letter": "C.",
+            "text": "Tôi được phép rẽ ngay bây giờ"
+          }
+        ],
+        "comment": "Cảnh sát giao thông đưa ra chỉ dẫn giao thông thông qua vị trí cơ thể và các động tác tay cụ thể. Một cánh tay giơ lên có nghĩa là: Tiếp tục di chuyển tại nơi giao nhau là không được phép đối với các tài xế đang đứng ở đó, các tài xế trước đó đã bị chặn phải chuẩn bị cho việc tiếp tục di chuyển. Để làm điều này, cảnh sát giang tay ra khỏi cơ thể hoặc giữ tay gần cơ thể, tùy theo chỉ dẫn. Nếu cảnh sát đứng với ngực hướng về phía tài xế, tài xế đó phải dừng lại. Nếu cảnh sát giao thông đứng bên hông và tài xế nhìn thấy hình dáng của họ, tài xế có thể tiếp tục di chuyển với tốc độ vừa phải."
+      },
+      "1.3.01-038-M": {
+        "question_text": "Hành vi nào là đúng?",
+        "options": [
+          {
+            "letter": "A.",
+            "text": "Tôi phải để xe mô tô đi qua"
+          },
+          {
+            "letter": "B.",
+            "text": "Tôi phải để ô tô con màu xanh đi qua"
+          },
+          {
+            "letter": "C.",
+            "text": "Tôi được phép đi trước ô tô con màu xanh"
+          }
+        ],
+        "comment": "Theo biển báo, người lái xe mô tô đang ở trên đường có quyền ưu tiên và do đó được phép đi trước. Cả tài xế ô tô con màu xanh và bạn đều đang ở trên một phần đường có biển báo \"nhường đường\". Vì không có quyền ưu tiên nào được xác định từ đây, quy tắc quyền ưu tiên \"phải nhường bên phải\" được áp dụng. Do đó, bạn phải để phương tiện khác đi qua."
+      },
+      "1.3.01-040-M": {
+        "question_text": "Hành vi nào là đúng ở đây?",
+        "options": [
+          {
+            "letter": "A.",
+            "text": "Ô tô con màu xanh được phép đi trước ô tô con màu đỏ"
+          },
+          {
+            "letter": "B.",
+            "text": "Tôi được phép đi trước ô tô con màu đỏ"
+          },
+          {
+            "letter": "C.",
+            "text": "Tôi được phép đi trước ô tô con màu xanh"
+          }
+        ],
+        "comment": "Ô tô con màu xanh và màu đỏ đang ở trên một con đường có quyền ưu tiên bị cong. Bạn đang ở trên con đường phụ. Ô tô con màu xanh vẫn ở trên con đường có quyền ưu tiên bị cong, điều này có nghĩa là ô tô con màu xanh được phép đi trước, sau đó là ô tô con màu đỏ và bạn được phép đi sau cùng."
+      },
+      "1.3.01-041-M": {
+        "question_text": "Hành vi nào là đúng ở đây?",
+        "options": [
+          {
+            "letter": "A.",
+            "text": "Tôi được phép đi trước ô tô con màu đỏ"
+          },
+          {
+            "letter": "B.",
+            "text": "Ô tô con màu vàng được phép đi trước ô tô con màu đỏ"
+          },
+          {
+            "letter": "C.",
+            "text": "Tôi được phép đi trước ô tô con màu vàng"
+          }
+        ],
+        "comment": "Bạn và ô tô con màu vàng đang ở trên một con đường có quyền ưu tiên bị cong. Ô tô con màu đỏ đang ở trên con đường phụ. Do ô tô con màu vàng vẫn ở trên con đường có quyền ưu tiên bị cong, nó được phép đi trước. Bạn được phép đi sau nó và ô tô con màu đỏ được phép đi sau cùng."
+      },
+      "1.3.01-050-M": {
+        "question_text": "Hành vi nào là đúng?",
+        "options": [
+          {
+            "letter": "A.",
+            "text": "Tôi được phép đi qua"
+          },
+          {
+            "letter": "B.",
+            "text": "Tôi phải nhường cho ô tô con màu xanh dương"
+          },
+          {
+            "letter": "C.",
+            "text": "Tôi phải nhường cho ô tô con màu xanh lá"
+          }
+        ],
+        "comment": "Khi bạn đang di chuyển trên một con đường ưu tiên, bạn thường được phép đi trước. Một ô tô con đến từ phía đối diện và muốn rẽ trái phải chờ. Nếu một tài xế xe cơ giới từ bên phải muốn vào đường của bạn, họ cũng phải nhường cho bạn, vì bạn đang ở trên một con đường ưu tiên."
+      },
+      "1.3.01-116": {
+        "question_text": "Hành vi nào là đúng?",
+        "options": [
+          {
+            "letter": "A.",
+            "text": "Tôi phải để cho người đi xe đạp đi qua"
+          },
+          {
+            "letter": "B.",
+            "text": "Tôi được phép rẽ trước người đi xe đạp"
+          },
+          {
+            "letter": "C.",
+            "text": "Xe tải màu xanh được phép đi trước"
+          }
+        ],
+        "comment": "Tại điểm này, quyền ưu tiên không được quy định bởi biển báo giao thông. Do đó, tại nơi giao nhau này, quy tắc phải trước trái được áp dụng. Người đi xe đạp đi thẳng có quyền ưu tiên trước bạn, vì bạn muốn rẽ. Xe tải đến từ bên trái được phép đi sau cùng."
+      },
+      "1.3.01-118-M": {
+        "question_text": "Hành vi nào là đúng?",
+        "options": [
+          {
+            "letter": "A.",
+            "text": "Tôi phải để cho người đi xe đạp nữ đi qua"
+          },
+          {
+            "letter": "B.",
+            "text": "Tôi được phép đi trước xe mô tô"
+          },
+          {
+            "letter": "C.",
+            "text": "Người đi xe đạp nữ phải để tôi đi qua"
+          }
+        ],
+        "comment": "Vì quyền ưu tiên ở đây không được quy định bởi biển báo giao thông, bạn phải tuân thủ quy tắc phải trước trái. Điều này có nghĩa là: Bạn phải dừng lại và nhường quyền ưu tiên cho phương tiện đến từ bên phải. Xe mô tô đến từ bên trái phải nhường cho bạn."
+      },
+      "1.3.01-120-M": {
+        "question_text": "Hành vi nào là đúng?",
+        "options": [
+          {
+            "letter": "A.",
+            "text": "Tôi phải nhường đường cho xe màu xanh dương"
+          },
+          {
+            "letter": "B.",
+            "text": "Tôi được phép rẽ trước xe màu xanh lá"
+          },
+          {
+            "letter": "C.",
+            "text": "Tôi phải để xe màu xanh lá đi qua"
+          }
+        ],
+        "comment": "Trong trường hợp đường ưu tiên bị cong, có một thứ tự quy định. Trước tiên, luôn luôn là những xe vẫn ở trên đường ưu tiên bị cong. Thứ hai là những xe đang ở trên đường ưu tiên bị cong và muốn rời khỏi đó, và cuối cùng là những xe không ở trên đường ưu tiên bị cong và muốn vào đó."
+      },
+      "2.1.03-029": {
+        "question_text": "Tại sao bạn nên phanh ngay bây giờ?",
+        "options": [
+          {
+            "letter": "A.",
+            "text": "- ô tô con màu xanh lá"
+          },
+          {
+            "letter": "B.",
+            "text": "- ô tô con màu xanh dương"
+          },
+          {
+            "letter": "C.",
+            "text": "- xe kéo"
+          }
+        ],
+        "comment": "Từ bên phải, mặc dù rất khó, có thể nhìn thấy một chiếc ô tô màu xanh. Hãy phanh kịp thời vì trong điều kiện đường này, quãng đường phanh có thể kéo dài nhiều lần."
+      },
+      "2.2.05-012": {
+        "question_text": "Bạn phải chuẩn bị cho điều gì bây giờ?",
+        "options": [
+          {
+            "letter": "A.",
+            "text": "- ô tô con màu xanh dương đang chuẩn bị vượt"
+          },
+          {
+            "letter": "B.",
+            "text": "- quá trình vượt của xe tải màu xanh lá cây kéo dài hơn"
+          },
+          {
+            "letter": "C.",
+            "text": "- xe tải màu trắng đang tăng tốc"
+          }
+        ],
+        "comment": "Bạn cần chuẩn bị cho khả năng không thể vượt qua, vì những người tham gia giao thông khác ngay lập tức đã tham gia vào các thao tác vượt. Đừng hành động vội vàng chỉ để hoàn thành quá trình vượt trong một đoạn đường cho phép. Một đường kẻ liền nghĩa là cấm vượt và tương đương với biển báo giao thông \"Cấm vượt\"."
+      },
+      "2.2.15-112": {
+        "question_text": "Ô tô con của bạn bị hỏng và không còn khả năng di chuyển. Cần lưu ý gì khi kéo xe?",
+        "options": [
+          {
+            "letter": "A.",
+            "text": "- cả hai xe đều phải bật đèn cảnh báo"
+          },
+          {
+            "letter": "B.",
+            "text": "- dây kéo phải được giữ càng căng càng tốt"
+          },
+          {
+            "letter": "C.",
+            "text": "- chỉ được sử dụng đường cao tốc như một lối tắt đến xưởng sửa chữa gần nhất"
+          }
+        ],
+        "comment": "Khi kéo xe, cả xe kéo và xe bị kéo đều phải bật đèn cảnh báo. Dây kéo phải được giữ càng căng càng tốt. Nếu sự cố không xảy ra trên đường cao tốc, cũng không được vào đường cao tốc trong khi đang kéo xe."
+      },
+      "2.2.18-009": {
+        "question_text": "Điều gì áp dụng trên đường dành riêng cho xe cơ giới?",
+        "options": [
+          {
+            "letter": "A.",
+            "text": "Cấm quay đầu xe"
+          },
+          {
+            "letter": "B.",
+            "text": "Chỉ được vào tại nơi giao nhau và nơi đường nhánh nhập vào đường chính"
+          },
+          {
+            "letter": "C.",
+            "text": "Khi trời tối được phép chạy nhanh hơn mức mà tầm chiếu của đèn chiếu gần cho phép"
+          }
+        ],
+        "comment": "Bạn chỉ được vào tại nơi giao nhau hoặc nơi đường nhánh nhập vào đường chính trên đường dành riêng cho xe cơ giới. Cấm quay đầu xe trên đường dành riêng cho xe cơ giới. Các quy định về tốc độ khác với những quy định áp dụng trên đường cao tốc. Trên đường dành riêng cho xe cơ giới, bạn không được chạy nhanh hơn giới hạn của đèn chiếu gần."
+      },
+      "2.2.22-122": {
+        "question_text": "Bạn cần lưu ý điều gì khi muốn vận chuyển hàng hóa?",
+        "options": [
+          {
+            "letter": "A.",
+            "text": "- phải được cố định"
+          },
+          {
+            "letter": "B.",
+            "text": "- không được gây ra tiếng ồn không cần thiết"
+          },
+          {
+            "letter": "C.",
+            "text": "- được phép nhô ra hai bên dưới dạng các thanh riêng lẻ"
+          }
+        ],
+        "comment": "Khi chất hàng lên xe của bạn, bạn cần đảm bảo rằng tải trọng được cố định an toàn. Các vật thể khó nhận biết cũng như cọc, thanh hoặc tấm không được nhô ra bên ngoài từ bên trong xe. Tải trọng phải được xếp gọn gàng để không gây ra tiếng ồn không cần thiết."
+      },
+      "2.4.42-101": {
+        "question_text": "Điều gì có hiệu lực theo biển báo giao thông này?",
+        "options": [
+          {
+            "letter": "A.",
+            "text": "Việc vượt không được thông báo bằng còi"
+          },
+          {
+            "letter": "B.",
+            "text": "Các ô tô con đỗ có thể được bảo vệ bằng đèn báo đỗ"
+          },
+          {
+            "letter": "C.",
+            "text": "Khi trời tối được phép lái xe chỉ với đèn vị trí"
+          }
+        ],
+        "comment": "Người lái xe nhận biết qua biển báo giao thông này rằng các quy định áp dụng cho giao thông trong khu vực đông dân cư. Họ không được thông báo việc vượt bằng còi ở đây, vì điều này chỉ được phép ngoài khu vực đông dân cư. Về nguyên tắc, việc đi với đèn vị trí là bị cấm. Các ô tô con đỗ có thể được bảo vệ bằng đèn báo đỗ."
+      },
+      "2.7.07-324": {
+        "question_text": "Bu lông nối của bạn có đường kính 38 mm khi mới. Bạn cần lưu ý điều gì khi bị mài mòn?",
+        "options": [
+          {
+            "letter": "A.",
+            "text": "Đường kính không được dưới 36,5 mm ở toàn bộ chu vi của bề mặt nối"
+          },
+          {
+            "letter": "B.",
+            "text": "Không được có độ chơi quá mức ở phần dẫn bu lông dưới"
+          },
+          {
+            "letter": "C.",
+            "text": "Đường kính bu lông nối được phép nhỏ hơn 36,5 mm ở một bên bề mặt nối"
+          }
+        ],
+        "comment": ""
+      }
+    }
+  }
+}

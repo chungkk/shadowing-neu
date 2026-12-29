@@ -5,7 +5,7 @@
   "questionCount": 1191,
   "translations": {
     "vi": {
-      "version": "t-eafd0c6a5ef223e5b37902f2c0eb1c16c7e602b9775c8be898fe2dbe262735b2",
+      "version": "t-1b25ae28b8c67d4418f9fa84b2de81680bcaed6c43707296e37d0621048376b8",
       "questionsVersion": "q-e78f4b7449419f407c2eec085c36bb30863e4f87b96a1b40ae6f0253fd6aea51",
       "count": 1191
     },
@@ -38,7 +38,7 @@
     "ru"
   ],
   "translationVersions": {
-    "vi": "t-eafd0c6a5ef223e5b37902f2c0eb1c16c7e602b9775c8be898fe2dbe262735b2",
+    "vi": "t-1b25ae28b8c67d4418f9fa84b2de81680bcaed6c43707296e37d0621048376b8",
     "en": "t-4d837f1cb20a4a4395be0f7bde6f48ea198cbce9eb5ee4115bf579a9e915b10f",
     "ar": "t-751595f23f7e5ec296e49db749722e0eaff5ad6ed11027a89158a47ea67904d3",
     "zh": "t-42b93073f4c27b47f5b6b172b22d2de9f4aa13b5c452a4ab14e55b7df3510304",

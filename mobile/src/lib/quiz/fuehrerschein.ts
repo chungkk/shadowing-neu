@@ -1,4 +1,5 @@
 import data from "@content/fuehrerschein/questions.json";
+import { drawExam } from "@shared/laixe/exam";
 import { NUM_HINTS } from "@shared/laixe/units";
 import type { DrivingQ, ExamConfig } from "@shared/laixe/rules";
 import { CLASS_IDS as LIGHT_CLASS_IDS } from "./ids";
@@ -97,17 +98,8 @@ export function scopeQuestions(scope: string, cls: ClassId): { title: string; su
 
 // ---- Đề thi ----
 
-/** Đề thi thử ngẫu nhiên của 1 hạng: `grundstoff` câu phần cơ bản + phần còn lại từ phần riêng (như web / đề chính thức) */
-export function examQuestionIds(cls: ClassId): string[] {
-  const { questions: total, grundstoff } = classInfo(cls).exam;
-  const qs = classQuestions(cls);
-  const grund = shuffle(qs.filter((q) => isGrund(q.id)));
-  const zusatz = shuffle(qs.filter((q) => !isGrund(q.id)));
-  const takeGrund = Math.min(grundstoff, grund.length, total);
-  const picked = [...grund.slice(0, takeGrund), ...zusatz.slice(0, total - takeGrund)];
-  for (const q of grund.slice(takeGrund)) if (picked.length < total) picked.push(q);
-  return picked.sort((a, b) => +isGrund(b.id) - +isGrund(a.id)).map((q) => q.id);
-}
+/** Đề thi thử ngẫu nhiên của 1 hạng, đúng cơ cấu đề chính thức — cùng cách bốc với web (@shared/laixe/exam) */
+export const examQuestionIds = (cls: ClassId): string[] => drawExam(cls, classQuestions(cls), classInfo(cls).exam);
 
 /** Đề mẫu chính thức hạng B (mỗi đề 20 câu cơ bản + 10 câu hạng B) */
 export const BOGEN_COUNT = data.musterboegen.length;

@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { quizBookmarks, quizStats } from "@/lib/db";
 import { WEB_BOGEN_LIMIT, bogenIds, classInfo, forClient, prefs } from "@/lib/laixe";
+import DrivingExam from "@/components/laixe/DrivingExam";
 import DrivingRunner from "@/components/laixe/DrivingRunner";
 import { ExamLoginGate } from "@/components/lid/LidParts";
 import { ListSkeleton } from "@/components/Skeleton";
@@ -39,22 +40,34 @@ async function Sheet({ params, searchParams }: P) {
     );
   }
   const exam = classInfo("B").exam;
+  const common = {
+    title: `Đề mẫu ${num}`,
+    backHref: "/lai-xe/de-mau",
+    questions: await forClient(ids, lang),
+    lang,
+    stats: user ? quizStats(user.id, "fuehrerschein") : {},
+    bookmarks: user ? quizBookmarks(user.id, "fuehrerschein") : [],
+  };
+  if (mode === "exam" && user)
+    return (
+      <DrivingExam
+        // Mỗi lần mở = lượt thi mới (Activity giữ state — đáp án, đồng hồ — của lượt trước); Back/Forward lấy lại từ cache nên vẫn giữ bài
+        key={`exam-${randomUUID()}`}
+        {...common}
+        subtitle={`Hạng B · 30 câu · ${exam.minutes} phút · ≤ ${exam.maxErrorPoints} điểm lỗi`}
+        userId={user.id}
+        exam={{ kind: "bogen", ref: String(num), cls: "B", minutes: exam.minutes, maxErrorPoints: exam.maxErrorPoints }}
+      />
+    );
   return (
     <DrivingRunner
-      // Thi: mỗi lần mở = lượt thi mới (Activity giữ state — đáp án, đồng hồ — của lượt trước); Back/Forward lấy lại từ cache nên vẫn giữ bài
-      key={mode === "exam" ? `exam-${randomUUID()}` : mode}
+      key={mode}
+      {...common}
       mode={mode}
-      title={`Đề mẫu ${num}`}
-      subtitle={mode === "exam" ? `Hạng B · 30 câu · ${exam.minutes} phút · ≤ ${exam.maxErrorPoints} điểm lỗi` : "Hạng B · 30 câu"}
-      backHref="/lai-xe/de-mau"
-      questions={await forClient(ids, lang)}
+      subtitle="Hạng B · 30 câu"
       userId={user?.id}
-      lang={lang}
-      stats={user ? quizStats(user.id, "fuehrerschein") : {}}
-      bookmarks={user ? quizBookmarks(user.id, "fuehrerschein") : []}
-      exam={mode === "exam" ? { kind: "bogen", ref: String(num), cls: "B", minutes: exam.minutes, maxErrorPoints: exam.maxErrorPoints } : undefined}
       modeLinks={{ lesen: `/lai-xe/de-mau/${num}?mode=lesen`, ueben: `/lai-xe/de-mau/${num}?mode=ueben` }}
-      resumeKey={mode !== "exam" ? `laixe:pos:bogen:${num}:${mode}` : undefined}
+      resumeKey={`laixe:pos:bogen:${num}:${mode}`}
     />
   );
 }

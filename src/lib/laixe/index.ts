@@ -2,7 +2,10 @@ import "server-only";
 import { cookies } from "next/headers";
 import { getCurrentUser } from "../auth";
 import { getQuizPref, setQuizPref } from "../db";
+import { shuffle } from "../review";
 import data from "@/content/fuehrerschein/questions.json";
+import { drawExam } from "./exam";
+import { laixeMediaPath } from "./media";
 import { NUM_HINTS } from "./units";
 import { isLang, type DrivingQ, type ExamConfig, type Lang } from "./rules";
 import { LAIXE_CHAPTERS, LAIXE_THEMES, WEB_BOGEN_LIMIT } from "./routes";
@@ -157,29 +160,8 @@ export function scopeQuestions(scope: string, cls: ClassId): { title: string; su
 
 // ---- Đề thi ----
 
-const shuffle = <T,>(xs: T[]) => {
-  const a = [...xs];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-};
-
-/**
- * Đề thi thử ngẫu nhiên của 1 hạng: `grundstoff` câu phần cơ bản + phần còn lại từ phần riêng (giống đề mẫu chính thức).
- * Thiếu câu ở 1 phần thì lấy bù từ phần kia. Phần cơ bản hiện trước. Gọi sau connection()/cookies() (dùng Math.random).
- */
-export function examQuestionIds(cls: ClassId): string[] {
-  const { questions: total, grundstoff } = classInfo(cls).exam;
-  const qs = classQuestions(cls);
-  const grund = shuffle(qs.filter((q) => isGrund(q.id)));
-  const zusatz = shuffle(qs.filter((q) => !isGrund(q.id)));
-  const takeGrund = Math.min(grundstoff, grund.length, total);
-  const picked = [...grund.slice(0, takeGrund), ...zusatz.slice(0, total - takeGrund)];
-  for (const q of grund.slice(takeGrund)) if (picked.length < total) picked.push(q);
-  return picked.sort((a, b) => +isGrund(b.id) - +isGrund(a.id)).map((q) => q.id);
-}
+/** Đề thi thử ngẫu nhiên của 1 hạng, đúng cơ cấu đề chính thức (exam.ts). Gọi sau connection()/cookies() (dùng Math.random). */
+export const examQuestionIds = (cls: ClassId): string[] => drawExam(cls, classQuestions(cls), classInfo(cls).exam);
 
 /** 99 đề mẫu chính thức hạng B (mỗi đề 20 câu cơ bản + 10 câu hạng B) */
 export const BOGEN_COUNT = data.musterboegen.length;
@@ -196,14 +178,8 @@ const optionOrder = (q: Raw, shuffled: boolean) => {
   return shuffled && q.options.length > 1 && q.options.every((o) => o.text.trim()) ? shuffle(idx) : idx;
 };
 
-// Media câu hỏi do chính hallovn.de phục vụ, không lấy từ ckk.biz (dự án riêng của 2 app):
-// - ảnh: public/ckk/images
-// - video (~400 MB): nginx ckk-downloads trên VPS, Traefik router hallovn-media = hallovn.de/download/media/ (docs/downloads.md)
-const CKK_IMAGES = "https://ckk.biz/ckk/images/";
-const CKK_MEDIA = "https://ckk.biz/download/media/";
-const VIDEO_BASE = "/download/media/";
-const localMedia = <T extends string | null>(url: T): T =>
-  (url?.startsWith(CKK_IMAGES) ? "/ckk/images/" + url.slice(CKK_IMAGES.length) : url?.startsWith(CKK_MEDIA) ? VIDEO_BASE + url.slice(CKK_MEDIA.length) : url) as T;
+// Media câu hỏi do chính hallovn.de phục vụ (media.ts)
+const localMedia = <T extends string | null>(url: T): T => (url ? laixeMediaPath(url) : url) as T;
 
 /**
  * Câu theo thứ tự `ids` (bỏ id không có), kèm bản dịch tiếng Việt và thứ tự lựa chọn.

@@ -33,7 +33,8 @@ import {
   ZoomIn,
 } from "lucide-react";
 import { clientApi } from "@/lib/client-api";
-import { sendAnswer, watchOutbox } from "@/lib/quiz/outbox";
+import { clearDraft, writeDraft, type ExamDraft } from "@/lib/quiz/exam-draft";
+import { sendAnswer, sendExam, watchOutbox } from "@/lib/quiz/outbox";
 import { FAIL_TEXT, grade, isRight, type DrivingQ, type ExamAnswer, type ExamResult, type Lang } from "@/lib/laixe/rules";
 import { stemVi } from "@/lib/laixe/stems-vi";
 import { NUM_PRE_VI, NUM_UNIT_VI } from "@/lib/laixe/units";
@@ -84,6 +85,8 @@ type Props = {
   modeLinks?: { lesen: string; ueben: string };
   /** Nhớ câu đang học (localStorage) để lần sau mở lại đúng chỗ — như app */
   resumeKey?: string;
+  /** exam: làm tiếp bài dở (DrivingExam đọc từ trình duyệt) — `questions` phải là câu của chính bài đó */
+  resume?: ExamDraft;
 };
 
 // Mặc định ổn định: so sánh với props trước đó (đồng bộ lại state) không được thấy giá trị mới mỗi lần render
@@ -107,6 +110,7 @@ export default function DrivingRunner({
   review,
   modeLinks,
   resumeKey,
+  resume,
 }: Props) {
   const cfg = MODULES[module];
   const loggedIn = userId !== undefined;
@@ -114,13 +118,14 @@ export default function DrivingRunner({
   const fs = module === "fuehrerschein";
   const pathname = usePathname();
   const router = useRouter();
-  const [rawIdx, setIdx] = useState(0);
+  const [rawIdx, setIdx] = useState(resume?.idx ?? 0);
   const idx = Math.min(rawIdx, Math.max(0, questions.length - 1));
-  const [picked, setPicked] = useState<Record<string, string[]>>(review?.picked ?? {});
+  const [picked, setPicked] = useState<Record<string, string[]>>(review?.picked ?? resume?.picked ?? {});
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [result, setResult] = useState<ExamResult | null>(review?.result ?? null);
   const [savedId, setSavedId] = useState<number | null>(null);
-  const [saveError, setSaveError] = useState("");
+  const [saveError, setSaveError] = useState<{ text: string; retry: boolean } | null>(null);
+  const examBody = useRef<Parameters<typeof sendExam>[1] | null>(null); // bài vừa nộp, để gửi lại
   const [local, setLocal] = useState(stats);
   const [marked, setMarked] = useState(() => new Set(bookmarks));
   // Server gửi số liệu mới (tải lại trang, đổi hạng, xoá tiến độ…) → cập nhật state đang giữ (như LidRunner)
@@ -131,13 +136,13 @@ export default function DrivingRunner({
     setMarked(new Set(bookmarks));
   }
   const markQueue = useRef<Promise<unknown>>(Promise.resolve());
-  const [videos, setVideos] = useState<Record<string, VideoState>>({});
+  const [videos, setVideos] = useState<Record<string, VideoState>>(resume?.videos ?? {});
   const [showExplain, setShowExplain] = useState(false);
   const [picker, setPicker] = useState(false);
   const [zoom, setZoom] = useState<{ src: string; alt: string } | null>(null);
   const [shake, setShake] = useState(0);
-  const [tab, setTab] = useState<"grund" | "zusatz">("grund");
-  const [startedAt] = useState(() => Date.now());
+  const [tab, setTab] = useState<"grund" | "zusatz">(resume && questions[resume.idx]?.grund === false ? "zusatz" : "grund");
+  const [startedAt] = useState(() => Date.now() - (resume?.elapsedMs ?? 0));
   const [ready, setReady] = useState(!resumeKey);
   // Bản dịch: luyện / đọc mặc định hiện, thi thử mặc định ẩn (như app)
   const prefix = module === "lid" ? "lid" : "lx";
@@ -305,7 +310,37 @@ export default function DrivingRunner({
 
   // Đang thi và đã làm câu nào (khách không thi được): hỏi trước khi rời trang bằng link, nút Back trình duyệt hay đóng tab.
   // Chưa làm câu nào thì cho đi thẳng, không hỏi thừa
-  useExamLeaveGuard(mode === "exam" && !submitted && !abandoned && loggedIn && answeredCount > 0, ask, backHref);
+  const taking = mode === "exam" && !submitted && !abandoned && loggedIn && answeredCount > 0;
+  useExamLeaveGuard(taking, ask, backHref, "Bài được giữ trên máy này trong 24 giờ, mở lại để làm tiếp.");
+
+  // Giữ bài đang làm trong trình duyệt: lưu ngay khi đổi câu / đáp án, thêm mỗi 5 giây để thời gian đã làm không lệch
+  useEffect(() => {
+    if (!taking || !exam || userId === undefined) return;
+    const save = () => writeDraft(userId, exam, { questions, picked, idx, videos, elapsedMs: Date.now() - startedAt });
+    save();
+    const t = setInterval(save, 5000);
+    window.addEventListener("pagehide", save);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("pagehide", save);
+    };
+  }, [taking, exam, userId, questions, picked, idx, videos, startedAt]);
+
+  const saveExam = useCallback(() => {
+    if (userId === undefined || !examBody.current) return;
+    setSaveError(null);
+    sendExam(userId, examBody.current)
+      .then((d) => setSavedId(d.id))
+      .catch((e: Error & { queued?: boolean }) => setSaveError({ text: e.message, retry: !!e.queued }));
+  }, [userId]);
+
+  // Nộp lúc rớt mạng: có mạng lại thì tự gửi
+  const waiting = !!saveError?.retry;
+  useEffect(() => {
+    if (!waiting) return;
+    window.addEventListener("online", saveExam);
+    return () => window.removeEventListener("online", saveExam);
+  }, [waiting, saveExam]);
 
   const submit = useCallback(() => {
     if (!exam || result || abandoned) return;
@@ -314,7 +349,8 @@ export default function DrivingRunner({
     setIdx(0);
     setTab("grund");
     top.current?.scrollIntoView({ block: "start", behavior: "smooth" });
-    if (!loggedIn) return;
+    if (userId === undefined) return;
+    clearDraft(userId, exam);
     const answers: ExamAnswer[] = questions.map((x) => ({ qid: x.id, picked: picked[x.id] ?? [], order: x.order }));
     if (autoMark)
       for (const x of questions) {
@@ -322,14 +358,9 @@ export default function DrivingRunner({
         const ok = isRight(x, picked[x.id]);
         if (marked.has(x.id) === ok) setMark(x.id, !ok).catch(() => {});
       }
-    clientApi<{ id: number }>("/quiz/exams", {
-      method: "POST",
-      body: { module, kind: exam.kind, ref: exam.ref, cls: exam.cls, durationS: (Date.now() - startedAt) / 1000, answers },
-      keepalive: true,
-    })
-      .then((d) => setSavedId(d.id))
-      .catch((e: Error) => setSaveError(e.message));
-  }, [exam, result, abandoned, questions, picked, loggedIn, startedAt, module, autoMark, marked]); // eslint-disable-line react-hooks/exhaustive-deps -- setMark chỉ gọi API
+    examBody.current = { module, kind: exam.kind, ref: exam.ref, cls: exam.cls, durationS: (Date.now() - startedAt) / 1000, answers };
+    saveExam();
+  }, [exam, result, abandoned, questions, picked, userId, startedAt, module, autoMark, marked, saveExam]); // eslint-disable-line react-hooks/exhaustive-deps -- setMark chỉ gọi API
 
   const askSubmit = async () => {
     const left = questions.length - answeredCount;
@@ -537,6 +568,7 @@ export default function DrivingRunner({
           maxErrorPoints={maxErrorPoints}
           savedId={savedId}
           saveError={saveError}
+          onRetrySave={saveExam}
           loggedIn={loggedIn}
           savingExam={mode === "exam" && loggedIn && !savedId && !saveError}
           onNewExam={startNewExam}
@@ -1792,7 +1824,8 @@ function Timer({ minutes, startedAt, onEnd }: { minutes: number; startedAt: numb
   const ss = Math.floor((left % 60_000) / 1000);
   return (
     <span className="quiz-timer" data-warn={left < 5 * 60_000} role="timer" aria-label="Thời gian còn lại">
-      <Clock className="size-4" /> {mm}:{String(ss).padStart(2, "0")}
+      {/* Server và trình duyệt dựng cách nhau vài giây → số giây lệch là bình thường */}
+      <Clock className="size-4" /> <span suppressHydrationWarning>{`${mm}:${String(ss).padStart(2, "0")}`}</span>
     </span>
   );
 }
@@ -1803,6 +1836,7 @@ function ResultBar({
   maxErrorPoints,
   savedId,
   saveError,
+  onRetrySave,
   loggedIn,
   savingExam,
   onNewExam,
@@ -1811,7 +1845,8 @@ function ResultBar({
   result: ExamResult;
   maxErrorPoints: number;
   savedId: number | null;
-  saveError: string;
+  saveError: { text: string; retry: boolean } | null;
+  onRetrySave: () => void;
   loggedIn: boolean;
   savingExam: boolean;
   onNewExam: () => void;
@@ -1873,7 +1908,8 @@ function ResultBar({
         <Button type="button" onClick={onNewExam} variant="primary">
           <RotateCw className="size-4" /> Thi đề mới
         </Button>
-        {loggedIn && wrongCount > 0 && (
+        {/* Chưa lưu được bài thì "bài gần nhất" trên server là bài cũ → không mở nhầm */}
+        {loggedIn && wrongCount > 0 && !saveError && (
           savingExam ? (
             <span className={buttonVariants({ className: "pointer-events-none opacity-60" })} aria-disabled="true">
               <RotateCcw className="size-4" /> Đang lưu câu sai…
@@ -1901,9 +1937,14 @@ function ResultBar({
         ) : null}
       </p>
       {saveError && (
-        <p className="alert alert-err" role="alert">
-          Không lưu được: {saveError}
-        </p>
+        <div className="alert alert-err flex-wrap items-center justify-between gap-2" role="alert">
+          <span>{saveError.retry ? "Chưa lưu được bài thi. Bài vẫn được giữ trên máy này và sẽ tự gửi lại khi có mạng." : `Không lưu được: ${saveError.text}`}</span>
+          {saveError.retry && (
+            <Button type="button" size="sm" onClick={onRetrySave}>
+              <RotateCw className="size-4" /> Gửi lại ngay
+            </Button>
+          )}
+        </div>
       )}
     </section>
   );

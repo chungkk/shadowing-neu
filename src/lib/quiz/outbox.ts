@@ -71,10 +71,62 @@ export function sendAnswer(userId: number, module: string, a: Answer) {
     });
 }
 
+// ---- Bài thi (lái xe): nộp lúc rớt mạng → giữ cả bài, gửi lại sau. Gửi trùng không sao: server nhận ra bài y hệt và trả id cũ ----
+
+type ExamBody = { answers: unknown[] } & Record<string, unknown>;
+const examKey = (userId: number) => `quiz-exam-outbox:u${userId}`;
+const MAX_EXAMS = 10;
+
+function readExams(userId: number): ExamBody[] {
+  try {
+    const l = JSON.parse(localStorage.getItem(examKey(userId)) ?? "[]");
+    return Array.isArray(l) ? l : [];
+  } catch {
+    return [];
+  }
+}
+function writeExams(userId: number, list: ExamBody[]) {
+  try {
+    if (list.length) localStorage.setItem(examKey(userId), JSON.stringify(list.slice(-MAX_EXAMS)));
+    else localStorage.removeItem(examKey(userId));
+  } catch {}
+}
+const same = (a: ExamBody, b: ExamBody) => JSON.stringify(a) === JSON.stringify(b);
+const dropExam = (userId: number, b: ExamBody) => writeExams(userId, readExams(userId).filter((x) => !same(x, b)));
+
+/** Lưu 1 bài thi. Lỗi tạm thời → xếp hàng gửi lại; vẫn ném lỗi (queued = true) để màn kết quả báo cho người học */
+export async function sendExam(userId: number, b: ExamBody): Promise<{ id: number }> {
+  try {
+    const r = await clientApi<{ id: number }>("/quiz/exams", { method: "POST", body: b, keepalive: true });
+    dropExam(userId, b);
+    return r;
+  } catch (e) {
+    const queued = retryable(e as Error);
+    if (queued) {
+      const list = readExams(userId);
+      if (!list.some((x) => same(x, b))) writeExams(userId, [...list, b]);
+    } else dropExam(userId, b);
+    throw Object.assign(e as Error, { queued });
+  }
+}
+
+async function flushExams(userId: number) {
+  for (const b of readExams(userId)) {
+    try {
+      await sendExam(userId, b);
+    } catch (e) {
+      if ((e as { queued?: boolean }).queued) return;
+    }
+  }
+}
+
 /** Gọi 1 lần khi mở màn học: gửi phần còn chờ + gửi lại khi có mạng */
 export function watchOutbox(userId: number): () => void {
-  void flushOutbox(userId);
-  const on = () => void flushOutbox(userId);
+  const on = () => {
+    void flushOutbox(userId);
+    void flushExams(userId);
+  };
+  on();
   window.addEventListener("online", on);
   return () => window.removeEventListener("online", on);
 }

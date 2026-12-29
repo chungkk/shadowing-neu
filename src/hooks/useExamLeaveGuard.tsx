@@ -25,7 +25,7 @@ const KEY = "__examGuard";
  * Trả về `leave(url)`: chủ động rời trang thi (vd. nộp bài xong chuyển sang trang kết quả) — thay mục chặn bằng trang mới
  * để lịch sử không còn mục thừa, và không hỏi.
  */
-export function useExamLeaveGuard(active: boolean, ask: Ask, fallbackHref: string) {
+export function useExamLeaveGuard(active: boolean, ask: Ask, fallbackHref: string, text = "Bài đang làm sẽ không được lưu.") {
   const router = useRouter();
   const [token] = useState(() => Math.random().toString(36).slice(2));
   const leaving = useRef(false);
@@ -38,7 +38,7 @@ export function useExamLeaveGuard(active: boolean, ask: Ask, fallbackHref: strin
   };
 
   const confirm = () =>
-    ask({ title: "Thoát bài thi?", text: "Bài đang làm sẽ không được lưu.", ok: "Thoát", cancel: "Làm tiếp", tone: "red", icon: <LogOut className="size-5" /> });
+    ask({ title: "Thoát bài thi?", text, ok: "Thoát", cancel: "Làm tiếp", tone: "red", icon: <LogOut className="size-5" /> });
 
   const onLink = useEffectEvent((e: MouseEvent) => {
     const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
