@@ -3,6 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import ConsentSettings from "@/components/company/ConsentSettings";
 import { SITE } from "@/lib/company/site";
+import { activeLearners7d } from "@/lib/db";
 import { APP_STORE_URL, CHROME_EXTENSION_URL, SHOW_CAM_NANG } from "@/lib/site";
 import { SEASONAL_THEME } from "@/lib/theme";
 import AppleLogo from "./AppleLogo";
@@ -31,6 +32,24 @@ async function CurrentYear() {
   return new Date().getFullYear();
 }
 
+/** Ít hơn mức này thì ẩn dòng "người học trong 7 ngày qua" */
+const MIN_ACTIVE_LEARNERS = 10;
+
+/** Số thật từ DB, không làm tròn lên */
+async function ActiveLearners() {
+  await connection();
+  const n = activeLearners7d();
+  if (n < MIN_ACTIVE_LEARNERS) return null;
+  return (
+    <p className="flex items-center gap-2 text-sm text-muted">
+      <span aria-hidden className="size-2 shrink-0 rounded-full bg-ok" />
+      <span>
+        <strong className="font-semibold text-foreground tabular-nums">{n.toLocaleString("vi-VN")}</strong> người học trong 7 ngày qua
+      </span>
+    </p>
+  );
+}
+
 /** Chân trang: một khối xanh đậm bo góc nằm trong trang — tầng trên: câu thương hiệu + link app; tầng dưới: hai hàng liên kết (nội dung, pháp lý) + email, bản quyền */
 export default function SiteFooter() {
   return (
@@ -39,11 +58,16 @@ export default function SiteFooter() {
         <div className="mx-auto w-full max-w-6xl px-4 md:px-6">
           <div className="site-footer-panel on-band flex flex-col gap-8 px-6 py-8 text-[13px] sm:px-10 sm:py-10">
             <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-              <p className="font-display text-2xl leading-tight font-extrabold tracking-[-0.035em] text-foreground sm:text-3xl">
-                Tôi dùng miễn phí,
-                <br />
-                <span className="text-accent-text">bạn cũng thế.</span>
-              </p>
+              <div className="flex flex-col gap-3">
+                <p className="font-display text-2xl leading-tight font-extrabold tracking-[-0.035em] text-foreground sm:text-3xl">
+                  Tôi dùng miễn phí,
+                  <br />
+                  <span className="text-accent-text">bạn cũng thế.</span>
+                </p>
+                <Suspense>
+                  <ActiveLearners />
+                </Suspense>
+              </div>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold">
                 <a href={APP_STORE_URL} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "primary", size: "lg" })}>
                   <AppleLogo className="size-6 shrink-0 fill-current" /> Tải trên App Store

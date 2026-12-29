@@ -3314,6 +3314,20 @@ const LAST_ACTIVE_SQL = `(SELECT MAX(t) FROM (
   UNION ALL SELECT MAX(updated_at) FROM crazy_reps WHERE user_id = u.id
 ))`;
 
+const ACTIVE_LEARNERS_TTL = 10 * 60_000;
+let activeLearnersCache: { n: number; at: number } | null = null;
+
+/** Số tài khoản có học trong 7 ngày qua (cùng cách tính với trang admin) — hiện ở chân trang mọi trang nên nhớ đệm 10 phút */
+export function activeLearners7d(): number {
+  const now = Date.now();
+  if (activeLearnersCache && now - activeLearnersCache.at < ACTIVE_LEARNERS_TTL) return activeLearnersCache.n;
+  const { n } = conn()
+    .prepare(`SELECT COUNT(*) AS n FROM users u WHERE ${LAST_ACTIVE_SQL} >= ?`)
+    .get(now - 7 * 86_400_000) as { n: number };
+  activeLearnersCache = { n, at: now };
+  return n;
+}
+
 export type AdminUserRow = User & {
   providers: OAuthProvider[]; // đăng nhập bằng Google / Apple
   lastActive: number | null; // ms, null = chưa học gì
