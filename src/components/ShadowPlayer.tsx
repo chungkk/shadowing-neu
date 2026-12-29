@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type React
 import {
   Check,
   CircleCheck,
+  CirclePause,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
@@ -1478,6 +1479,16 @@ export default function ShadowPlayer({
     update({ rate: r });
     handleRef.current?.setRate(r);
   };
+  // Tự dừng = hết câu thì đứng lại: không phát liên tục và cũng không tự sang câu tiếp
+  const autoStop = settings.mode === "segment" && !settings.autoNext;
+  /** Đổi dừng từng câu / phát liên tục; đang phát thì áp dụng ngay cho câu này */
+  const setPlayMode = (mode: Settings["mode"], patch: Partial<Settings> = {}) => {
+    update({ ...patch, mode });
+    repeatCountRef.current = 0;
+    if (playingRef.current) stopAtRef.current = mode === "free" ? null : (segments[idx]?.end ?? null);
+  };
+  const toggleAutoStop = () => (autoStop ? setPlayMode("free") : setPlayMode("segment", { autoNext: false }));
+  const autoStopTitle = autoStop ? "Tự dừng sau mỗi câu: đang bật, bấm để phát liên tục" : "Tự dừng sau mỗi câu: đang tắt, bấm để bật";
   const openGemini = () => {
     pause();
     setGeminiOpen(true);
@@ -1588,12 +1599,13 @@ export default function ShadowPlayer({
               >
                 {settings.rate}×
               </button>
+              {!dictation && <ViewToggle on={autoStop} onToggle={toggleAutoStop} icon={CirclePause} label="Tự dừng" title={autoStopTitle} />}
               {videoToggle(true)}
               {!dictation && (
                 <button
                   type="button"
                   className={`tab ${settingsOpen ? "tab-on" : ""}`}
-                  title="Cài đặt (tốc độ, lặp câu, nghỉ để nói…)"
+                  title="Cài đặt (tốc độ, lặp câu, tự sang câu…)"
                   aria-label="Cài đặt"
                   aria-expanded={settingsOpen}
                   onClick={toggleSettings}
@@ -1656,13 +1668,27 @@ export default function ShadowPlayer({
               Câu tiếp <ChevronRight className="size-5" />
             </Button>
           )}
+          {/* Tự dừng — điện thoại; màn ≥ md nằm ở header cột Video */}
+          {!dictation && (
+            <Button
+              size="lg"
+              variant={autoStop ? "soft" : undefined}
+              className="flex-1 md:hidden"
+              role="switch"
+              aria-checked={autoStop}
+              title={autoStopTitle}
+              onClick={toggleAutoStop}
+            >
+              <CirclePause className="size-5" /> Tự dừng
+            </Button>
+          )}
           {/* ⚙ — điện thoại để cạnh nút Nghe lại; màn ≥ md nằm ở header cột Video */}
           {!dictation && (
             <Button
               size="lg"
               variant={settingsOpen ? "soft" : undefined}
               className="size-12 shrink-0 p-0 md:hidden"
-              title="Cài đặt (tốc độ, lặp câu, nghỉ để nói…)"
+              title="Cài đặt (tốc độ, lặp câu, tự sang câu…)"
               aria-label="Cài đặt"
               aria-expanded={settingsOpen}
               onClick={toggleSettings}
@@ -1716,7 +1742,7 @@ export default function ShadowPlayer({
               <input
                 type="checkbox"
                 checked={settings.mode === "free"}
-                onChange={(e) => update({ mode: e.target.checked ? "free" : "segment" })}
+                onChange={(e) => setPlayMode(e.target.checked ? "free" : "segment")}
               />
               Phát liên tục (không dừng sau mỗi câu)
             </label>
@@ -1753,7 +1779,7 @@ export default function ShadowPlayer({
             </h2>
           )}
           <div className="flex items-center gap-2 sm:gap-3">
-            {/* Nghỉ để nói / lặp câu / phát liên tục: chỉnh trong ⚙ (bỏ công tắc "Chế độ Shadow") */}
+            {/* Lặp câu / tự sang câu: chỉnh trong ⚙; Tự dừng có nút riêng ở cột Video */}
             {dictation && <Segmented small options={DICT_LEVELS} value={settings.dictLevel} onChange={(l) => update({ dictLevel: l })} label="Mức chính tả" />}
             {!dictation && current && settings.hideText && revealButton(idx)}
             {current && loggedIn && (dictation ? !!dictDone[idx] : !curHidden) && starButton(current.text, "size-[18px]")}
