@@ -110,6 +110,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <SidebarWithUser />
         </Suspense>
         <div className="app-shell flex min-w-0 flex-1 flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
+          <p className="site-notice bg-accent-soft px-4 py-1.5 text-center text-xs leading-5 font-semibold text-accent-text sm:text-[13px]">
+            <span className="sm:hidden">Miễn phí · Nội dung mới và tốt hơn mỗi ngày</span>
+            <span className="max-sm:hidden">HalloVN miễn phí, và chúng tôi vẫn cập nhật mỗi ngày để nội dung tốt hơn cho bạn.</span>
+          </p>
           <header className="site-header sticky top-0 z-40">
             <div className="mx-auto flex h-14 w-full max-w-6xl items-center gap-3 px-4 md:gap-8 md:px-6">
               <Link href="/" aria-label="HalloVN — trang chủ" className="group flex shrink-0 items-center gap-1.5 rounded-lg">

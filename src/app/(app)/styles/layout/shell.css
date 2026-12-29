@@ -98,6 +98,20 @@
   }
 }
 
+/* Dải thông báo trên header (.site-notice): cuộn trôi theo trang; ẩn ở màn học, làm bài thi, quản trị và khi in */
+html[data-focus] .site-notice,
+body:has(.lesson) .site-notice,
+body:has(.quiz-session) .site-notice,
+body:has(.admin-shell) .site-notice {
+  display: none;
+}
+
+@media print {
+  .site-notice {
+    display: none;
+  }
+}
+
 /* Màn học / màn làm bài thi: ẩn bottom-nav điện thoại, thu gọn footer */
 body:has(.lesson) .bottom-nav,
 body:has(.quiz-session) .bottom-nav {
