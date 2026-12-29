@@ -51,27 +51,18 @@ export function whisperFilename(head: Uint8Array, filename: string, mime: string
   return ext ? `audio.${ext}` : null;
 }
 
-/**
- * Phiên bản Whisper (biến WHISPER_VERSION, mặc định "v2"):
- * - v1: code cũ, chỉ lấy thời gian theo đoạn (segment) → cắt câu chia thời gian theo số ký tự
- * - v2: lấy thêm thời gian TỪNG TỪ (+ thời điểm hết từ) → cắt câu chính xác như phụ đề tự động YouTube.
- *       v2 lỗi → tự chạy lại bằng v1.
- * KHÔNG gửi tiêu đề video làm `prompt`: đo trên 9 video có phụ đề người làm (scripts/eval-whisper.mts),
- * Whisper bắt chước văn phong của prompt (tiêu đề không dấu chấm, viết HOA…) → sai chữ tăng 8% → 19%,
- * chấm câu ít đi rõ rệt.
- */
-export type WhisperVersion = "v1" | "v2";
-export const whisperVersion = (): WhisperVersion => (process.env.WHISPER_VERSION === "v1" ? "v1" : "v2");
-
-/** Gửi 1 file audio lên Whisper (tự xoay vòng Groq v3 ↔ turbo), trả về segment có timestamp + phiên bản đã dùng.
+/** Gửi 1 file audio lên Whisper (tự xoay vòng Groq v3 ↔ turbo), trả về segment có timestamp.
  *  `quick`: có người đang chờ (chấm phát âm) → không ngồi chờ hạn mức hồi lại, và bỏ cuộc sau QUICK_TOTAL_MS thay vì treo.
+ *  `words`: lấy thời gian TỪNG TỪ + thời điểm hết từ (mặc định) → cắt câu chính xác; chỉ cần chữ (chấm nói) thì tắt.
+ *  KHÔNG gửi tiêu đề video làm `prompt`: đo trên 9 video có phụ đề người làm (scripts/eval-whisper.mts), Whisper bắt chước
+ *  văn phong của prompt → sai chữ tăng 8% → 19%, chấm câu ít đi rõ rệt.
  *  `language`: mặc định "de" (bài học tiếng Đức); truyền `null` để Whisper tự nhận diện ngôn ngữ (thuyết minh đa ngôn ngữ). */
 export async function transcribeAudio(
   audio: Blob,
   filename: string,
   offset = 0,
-  { prompt, version = whisperVersion(), language = "de", quick = false }: { prompt?: string; version?: WhisperVersion; language?: string | null; quick?: boolean } = {},
-): Promise<{ segments: Segment[]; version: WhisperVersion }> {
+  { prompt, words = true, language = "de", quick = false }: { prompt?: string; words?: boolean; language?: string | null; quick?: boolean } = {},
+): Promise<{ segments: Segment[] }> {
   const list = nextWhisperProviders();
   if (!list.length) throw new Error("Chưa cấu hình Whisper trong .env.local (xem README).");
 
@@ -107,9 +98,9 @@ export async function transcribeAudio(
       }
 
       try {
-        const raw = await callOpenAiMultipart(p, audio, name, version === "v2", cleanPrompt, language, quick ? QUICK_CALL_MS : CALL_MS);
+        const raw = await callOpenAiMultipart(p, audio, name, words, cleanPrompt, language, quick ? QUICK_CALL_MS : CALL_MS);
 
-        return buildWhisperResult(raw, offset, version, cleanPrompt);
+        return { segments: buildSegments(raw, offset, cleanPrompt) };
       } catch (e) {
         lastErr = e instanceof Error ? e : new Error(String(e));
         if (noteHang(p, e)) stuck.add(p.name);
@@ -195,7 +186,7 @@ async function callOpenAiMultipart(
   };
 
   let res = await send(wantWords);
-  // Server Whisper tự host có thể chưa hỗ trợ timestamp_granularities[]=word → thử lại v1 trên cùng server
+  // Server Whisper tự host có thể chưa hỗ trợ timestamp_granularities[]=word → thử lại không có giờ từng từ trên cùng server
   if (!res.ok && wantWords && p.vendor === "custom" && res.status === 400) {
     res = await send(false);
   }
@@ -209,43 +200,19 @@ async function callOpenAiMultipart(
   return { segments: data.segments ?? [], words: data.words ?? [] };
 }
 
-function buildWhisperResult(
-  raw: NormalizedWhisper,
-  offset: number,
-  version: WhisperVersion,
-  prompt: string | undefined,
-): { segments: Segment[]; version: WhisperVersion } {
+function buildSegments(raw: NormalizedWhisper, offset: number, prompt: string | undefined): Segment[] {
   // Whisper đôi khi chép lại nguyên prompt vào chỗ im lặng / có nhạc → bỏ
   const pn = prompt ? norm(prompt) : "";
   const segs = filterHallucinations(raw.segments).filter((s) => !pn || norm(s.text) !== pn);
-
-  if (version === "v2") {
-    const words = raw.words.filter((w) => w.word?.trim() && Number.isFinite(w.start));
-    if (words.length > 0) {
-      return {
-        version: "v2",
-        segments: alignSegments(dropLoops(restoreFromWords(segs, words)), words).map(({ start, end, text, words: ws }) => ({
-          start: start + offset,
-          end: end + offset,
-          text,
-          ...(ws ? { words: ws.map(([t, w, e]): Word => (e === undefined ? [t + offset, w] : [t + offset, w, e + offset])) } : {}),
-        })),
-      };
-    }
-    if (segs.length > 0) {
-      // Đã nhận được segments nhưng API không trả thời gian từng từ → trả v1 ngay, không cần upload lại audio
-      return {
-        version: "v1",
-        segments: segs.map((s) => ({ start: s.start + offset, end: s.end + offset, text: s.text.trim() })),
-      };
-    }
-    return { segments: [], version: "v2" };
-  }
-
-  return {
-    version: "v1",
-    segments: segs.map((s) => ({ start: s.start + offset, end: s.end + offset, text: s.text.trim() })),
-  };
+  const words = raw.words.filter((w) => w.word?.trim() && Number.isFinite(w.start));
+  // API không trả giờ từng từ → chỉ có giờ theo đoạn
+  if (!words.length) return dropLoops(segs).map((s) => ({ start: s.start + offset, end: s.end + offset, text: s.text.trim() }));
+  return alignSegments(dropLoops(restoreFromWords(segs, words)), words).map(({ start, end, text, words: ws }) => ({
+    start: start + offset,
+    end: end + offset,
+    text,
+    ...(ws ? { words: ws.map(([t, w, e]): Word => (e === undefined ? [t + offset, w] : [t + offset, w, e + offset])) } : {}),
+  }));
 }
 
 const norm = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");

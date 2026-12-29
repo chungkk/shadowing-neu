@@ -374,7 +374,7 @@ export async function bulkUpdateLessons(
 
 // ---- Phụ đề video YouTube đã lưu ----
 
-const WHISPER_KEY = /:whisper(-v2)?$/;
+const WHISPER_KEY = /:whisper-v2$/;
 
 /** Sửa phụ đề đã lưu: cập nhật mọi bản lưu cùng track của video (bản "mặc định" + theo mã track) */
 export async function saveTranscript(videoId: string, key: string, _: FormState, formData: FormData): Promise<FormState> {

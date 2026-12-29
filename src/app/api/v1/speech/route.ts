@@ -27,7 +27,7 @@ export async function POST(req: Request) {
 
   try {
     const name = file instanceof File && file.name ? file.name : "recording.m4a";
-    const { segments } = await transcribeAudio(file, name, 0, { version: "v1", quick: true });
+    const { segments } = await transcribeAudio(file, name, 0, { words: false, quick: true });
     const text = segments.map((s) => s.text).join(" ").replace(/\s+/g, " ").trim();
     return Response.json({ text });
   } catch (e) {

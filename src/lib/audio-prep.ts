@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { whisperSafeMaxBytes } from "./ai-providers";
-import { transcribeAudio, WHISPER_MAX_BYTES, type WhisperVersion } from "./whisper";
+import { transcribeAudio, WHISPER_MAX_BYTES } from "./whisper";
 import type { Segment } from "./subtitles";
 import { findCutRuns, heardSame, replaceCutRun } from "./cut-text";
 import { clampLongWords, findGaps, insertGap, parseSilences, planChunksAtSilences, snapToSilences, type Silence } from "./word-align";
@@ -98,7 +98,7 @@ async function detectSilences(input: string): Promise<{ silences: Silence[]; dur
 const CUT_PADS = [6, 3, 10];
 
 /** Đoạn Whisper trả về cụt chữ (xem cut-text.ts) → cắt riêng, nghe lại, thay vào. Nghe lại vẫn không ổn → giữ nguyên đoạn đó. */
-export async function repairCutText(input: string, segments: Segment[], opts: { version?: WhisperVersion; language?: string | null } = {}): Promise<Segment[]> {
+export async function repairCutText(input: string, segments: Segment[], opts: { language?: string | null } = {}): Promise<Segment[]> {
   let out = segments;
   const dir = await mkdtemp(path.join(tmpdir(), "hallovn-cut-"));
   try {
@@ -114,7 +114,7 @@ export async function repairCutText(input: string, segments: Segment[], opts: { 
           const clip = path.join(dir, "cut.mp3");
           await encode(input, clip, start, to + pad - start);
           const r = await transcribeAudio(new Blob([new Uint8Array(await readFile(clip))], { type: "audio/mpeg" }), "audio.mp3", start, opts);
-          fixed = r.version === "v2" ? replaceCutRun(out, run, r.segments) : null;
+          fixed = replaceCutRun(out, run, r.segments);
           intact = !fixed && heardSame(out, run, r.segments);
           if (fixed || intact) break;
         }
@@ -138,7 +138,7 @@ export async function repairCutText(input: string, segments: Segment[], opts: { 
 async function refineWithAudio(
   audio: Blob,
   segments: Segment[],
-  opts: { version?: WhisperVersion; language?: string | null },
+  opts: { language?: string | null },
 ): Promise<Segment[]> {
   if (!segments.length || !(await hasFfmpeg())) return segments;
   const dir = await mkdtemp(path.join(tmpdir(), "hallovn-refine-"));
@@ -156,7 +156,6 @@ async function refineWithAudio(
           const clip = path.join(dir, "gap.mp3");
           await encode(input, clip, start, to - start - 0.1);
           const r = await transcribeAudio(new Blob([new Uint8Array(await readFile(clip))], { type: "audio/mpeg" }), "audio.mp3", start, opts);
-          if (r.version !== "v2") break;
           const filled = insertGap(out, [from, to], r.segments);
           if (filled === out) continue;
           console.log(`[whisper] bù đoạn bị sót ${from.toFixed(1)}–${to.toFixed(1)}s: +${filled.length - out.length} dòng`);
@@ -221,22 +220,19 @@ export async function prepareAudio(audio: Blob, filename: string): Promise<Audio
 
 /**
  * Nhận dạng audio dài: nén / cắt khi cần rồi gửi lần lượt từng đoạn cho Whisper, ghép kết quả.
- * Phiên bản trả về = phiên bản thấp nhất đã dùng (1 đoạn rơi về v1 → cả bài coi là v1).
  */
 export async function transcribeLongAudio(
   audio: Blob,
   filename: string,
-  opts: { version?: WhisperVersion; language?: string | null } = {},
-): Promise<{ segments: Segment[]; version: WhisperVersion }> {
+  opts: { language?: string | null } = {},
+): Promise<{ segments: Segment[] }> {
   const chunks = await prepareAudio(audio, filename);
   const segments: Segment[] = [];
-  let version: WhisperVersion = "v2";
   for (const c of chunks) {
     const r = await transcribeAudio(c.blob, c.filename, c.offset, opts);
-    if (r.version === "v1") version = "v1";
     segments.push(...r.segments);
   }
   if (chunks.length > 1) segments.sort((a, b) => a.start - b.start);
   // Kẹp từ dài bất thường (Whisper nuốt nhạc nền vào từ) sau khi đã canh theo khoảng lặng
-  return { segments: version === "v2" ? clampLongWords(await refineWithAudio(audio, segments, opts)) : segments, version };
+  return { segments: clampLongWords(await refineWithAudio(audio, segments, opts)) };
 }

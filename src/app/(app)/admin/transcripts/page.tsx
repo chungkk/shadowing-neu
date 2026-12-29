@@ -12,7 +12,7 @@ async function Transcripts() {
   const videos = new Map<string, SavedVideo>();
   for (const r of rows) {
     if (!r.videoId) continue;
-    const isWhisper = r.languageCode === "whisper" || r.languageCode === "whisper-v2";
+    const isWhisper = r.languageCode === "whisper-v2";
     const v = videos.get(r.videoId) ?? {
       videoId: r.videoId,
       title: r.title,
@@ -24,9 +24,7 @@ async function Transcripts() {
       lessonId: null,
     };
     const label =
-      r.languageCode === "whisper"
-        ? "Whisper (bản cũ)"
-        : r.languageCode === "whisper-v2"
+      r.languageCode === "whisper-v2"
           ? "Whisper"
           : `${r.trackName}${r.auto ? " (tự động)" : ""}`;
     if (!v.tracks.some((t) => t.label === label)) v.tracks.push({ label, lines: r.lines, isWhisper, auto: r.auto });

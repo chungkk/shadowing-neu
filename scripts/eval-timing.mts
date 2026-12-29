@@ -5,7 +5,7 @@
  * Đo độ khớp giữa câu luyện và audio — KHÔNG gọi API nào (chạy lại thoải mái sau mỗi lần sửa).
  *
  * Dữ liệu: data/eval/timing-fixture.json = [{ videoId, whisper: Segment[], youtube: Segment[] }]
- *   - whisper: kết quả Whisper v2 đã lưu (transcript_cache `yt:<id>:whisper-v2` trên VPS)
+ *   - whisper: kết quả Whisper đã lưu (transcript_cache `yt:<id>:whisper-v2` trên VPS)
  *   - youtube: phụ đề tự động tiếng Đức của cùng video (có mốc bắt đầu từng từ) → làm mốc chuẩn gần đúng
  *   Xuất lại từ VPS (chỉ đọc): xem cuối file này.
  * Audio (tuỳ chọn, để đo khoảng lặng): data/eval/audio/<videoId>.m4a — tải: yt-dlp -f 139 -o 'data/eval/audio/%(id)s.%(ext)s' <id>

@@ -51,7 +51,7 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
   const [title, setTitle] = useState(initial?.title ?? "");
   const [slug, setSlug] = useState(initial?.slug ?? "");
   const [srt, setSrt] = useState(initial?.srt ?? "");
-  // Giữ bản gốc (có thời gian từng từ nếu là Whisper v2 / sub tự động YouTube) để tab "Xem theo câu" khớp đúng với lúc người học mở
+  // Giữ bản gốc (có thời gian từng từ nếu là Whisper / sub tự động YouTube) để tab "Xem theo câu" khớp đúng với lúc người học mở
   const [baseSegments, setBaseSegments] = useState<Segment[]>(initial?.segments ?? []);
   // Đã chỉnh ở thẻ "Chỉnh thời gian" → SRT là đúng các câu người học thấy, lưu kèm dấu cố định (không tự tách / gộp lại)
   const [fixed, setFixed] = useState(initial?.fixed ?? false);

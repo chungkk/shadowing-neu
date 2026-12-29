@@ -1364,7 +1364,7 @@ export function lessonsByVideoIds(videoIds: string[]): Map<string, { id: number;
 }
 
 // ---- Phụ đề video YouTube đã lưu (trang admin) ----
-// Khoá: "ytp:<videoId>:<default | mã track>" (phụ đề YouTube) và "yt:<videoId>:whisper" / ":whisper-v2" (Whisper v1 / v2)
+// Khoá: "ytp:<videoId>:<default | mã track>" (phụ đề YouTube) và "yt:<videoId>:whisper-v2" (Whisper)
 
 export type SavedTranscript = {
   key: string;
@@ -1377,7 +1377,7 @@ export type SavedTranscript = {
   updatedAt: number | null;
 };
 
-const SAVED_WHERE = "(key GLOB 'ytp:*' OR key GLOB 'yt:*:whisper' OR key GLOB 'yt:*:whisper-v2')";
+const SAVED_WHERE = "(key GLOB 'ytp:*' OR key GLOB 'yt:*:whisper-v2')";
 
 export function listSavedTranscripts(): SavedTranscript[] {
   const rows = conn()
@@ -1394,13 +1394,14 @@ export function listSavedTranscripts(): SavedTranscript[] {
 export function savedTranscriptKeys(videoId: string): string[] {
   return (
     conn()
-      .prepare(`SELECT key FROM transcript_cache WHERE ${SAVED_WHERE} AND (key GLOB ? OR key = ? OR key = ?)`)
-      .all(`ytp:${videoId}:*`, `yt:${videoId}:whisper`, `yt:${videoId}:whisper-v2`) as { key: string }[]
+      .prepare(`SELECT key FROM transcript_cache WHERE ${SAVED_WHERE} AND (key GLOB ? OR key = ?)`)
+      .all(`ytp:${videoId}:*`, `yt:${videoId}:whisper-v2`) as { key: string }[]
   ).map((r) => r.key);
 }
 
 export function deleteSavedTranscripts(videoId: string) {
-  for (const key of savedTranscriptKeys(videoId)) conn().prepare("DELETE FROM transcript_cache WHERE key = ?").run(key);
+  // "yt:…:whisper" = Whisper v1 cũ (không còn dùng) → dọn luôn
+  for (const key of [...savedTranscriptKeys(videoId), `yt:${videoId}:whisper`]) conn().prepare("DELETE FROM transcript_cache WHERE key = ?").run(key);
 }
 
 export type Role = "user" | "admin";

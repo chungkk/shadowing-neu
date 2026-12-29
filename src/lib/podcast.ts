@@ -2,10 +2,10 @@ import "server-only";
 import { lookup } from "node:dns/promises";
 import { getCached, setCached } from "./db";
 import { maxSourceBytes, transcribeLongAudio } from "./audio-prep";
-import { whisperEnabled, whisperVersion, type WhisperVersion } from "./whisper";
+import { whisperEnabled } from "./whisper";
 import { ensurePunctuation } from "./punctuate";
 import { parseSubtitleFile, type Segment } from "./subtitles";
-import { WHISPER, WHISPER_TRACKS, WHISPER_V2, isWhisper, whisperOptions, type Track, type Transcript } from "./youtube";
+import { WHISPER, WHISPER_TRACK, isWhisper, type Track, type Transcript } from "./youtube";
 import {
   classifyPodcastInput,
   isPublicIp,
@@ -272,7 +272,7 @@ const inflight = (gp.__podInflight ??= new Map());
 /**
  * Phụ đề tiếng Đức của 1 tập (cache vĩnh viễn như video YouTube, khoá theo mã "pod:…"):
  * - lang trống → transcript trong RSS nếu có, không có thì Whisper
- * - lang = "de" → transcript trong RSS · "whisper" / "whisper-v2" → Whisper
+ * - lang = "de" → transcript trong RSS · WHISPER → Whisper
  */
 export async function getPodcastTranscript(
   ep: PodcastEpisode,
@@ -281,23 +281,18 @@ export async function getPodcastTranscript(
   const videoId = podcastVideoId(ep);
   const ref = pickTranscriptRef(ep.transcripts, feedLanguage);
   const canWhisper = whisper && whisperEnabled();
-  const tracksFor = (track?: Track) => [...(ref ? [RSS_TRACK] : []), ...(canWhisper ? whisperOptions(track) : [])];
-  const withTracks = (t: Transcript): Transcript => {
-    // Bản lưu cũ mang tên "Whisper v1 / v2" → đổi theo tên hiện tại
-    const track = isWhisper(t.track.languageCode) ? WHISPER_TRACKS[t.track.languageCode === WHISPER ? "v1" : "v2"] : t.track;
-    return { ...t, track, tracks: tracksFor(track) };
-  };
+  const tracks = [...(ref ? [RSS_TRACK] : []), ...(canWhisper ? [WHISPER_TRACK] : [])];
+  const withTracks = (t: Transcript): Transcript => ({ ...t, track: isWhisper(t.track.languageCode) ? WHISPER_TRACK : t.track, tracks });
 
   const rssKey = `ytp:${videoId}:${RSS_TRACK_CODE}`;
-  const whisperKey = (v: WhisperVersion) => `yt:${videoId}:${v === "v1" ? WHISPER : WHISPER_V2}`;
-  const wanted: WhisperVersion = lang === WHISPER ? "v1" : lang === WHISPER_V2 ? "v2" : whisperVersion();
+  const whisperKey = `yt:${videoId}:${WHISPER}`;
 
   if (!isWhisper(lang)) {
     const c = getCached<Transcript>(rssKey);
     if (c) return withTracks(c);
   }
   if (isWhisper(lang) || !ref) {
-    const c = getCached<Transcript>(whisperKey(wanted)) ?? (lang ? null : getCached<Transcript>(whisperKey(wanted === "v1" ? "v2" : "v1")));
+    const c = getCached<Transcript>(whisperKey);
     if (c) return withTracks(c);
   }
 
@@ -309,7 +304,7 @@ export async function getPodcastTranscript(
       try {
         const segments = await loadRssTranscript(ref);
         if (segments.length) {
-          const result: Transcript = { videoId, title: ep.title, track: RSS_TRACK, tracks: tracksFor(), segments };
+          const result: Transcript = { videoId, title: ep.title, track: RSS_TRACK, tracks, segments };
           setCached(rssKey, result, null);
           setCached(`ytp:${videoId}:default`, result, null);
           return result;
@@ -323,13 +318,11 @@ export async function getPodcastTranscript(
       throw new PodcastError(whisper ? "Tập này không có transcript tiếng Đức, và Whisper chưa được bật." : "Tập này chưa có transcript tiếng Đức.");
     }
     const { blob, filename } = await downloadEpisodeAudio(ep.audioUrl, ep.audioType);
-    const r = await transcribeLongAudio(blob, filename, { version: wanted });
-    let { segments } = r;
-    if (r.version === "v2") segments = await ensurePunctuation(segments);
+    const r = await transcribeLongAudio(blob, filename);
+    const segments = await ensurePunctuation(r.segments);
     if (!segments.length) throw new PodcastError("Whisper không nhận dạng được câu nào.");
-    const track = WHISPER_TRACKS[r.version];
-    const result: Transcript = { videoId, title: ep.title, track, tracks: tracksFor(track), segments };
-    setCached(whisperKey(r.version), result, null);
+    const result: Transcript = { videoId, title: ep.title, track: WHISPER_TRACK, tracks, segments };
+    setCached(whisperKey, result, null);
     return result;
   };
   const p = run().finally(() => inflight.delete(flightKey));

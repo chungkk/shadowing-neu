@@ -158,10 +158,10 @@ Trong [`src/lib/youtube.ts`](../src/lib/youtube.ts):
 npx tsc --noEmit -p .
 # Xoá cache Whisper của video test (nếu đã có) rồi gọi API:
 node -e 'const {DatabaseSync}=require("node:sqlite");new DatabaseSync("data/shadow.db").prepare("DELETE FROM transcript_cache WHERE key LIKE ?").run("yt:RbtIMGCizu0:%")'
-curl -s "http://localhost:3000/api/youtube?url=RbtIMGCizu0&lang=whisper" | head -c 400
+curl -s "http://localhost:3000/api/youtube?url=RbtIMGCizu0&lang=whisper-v2" | head -c 400
 ```
 
-Kết quả đúng là JSON có `"track":{"languageCode":"whisper"…}` và khoảng 200 segment, phủ hết khoảng 925 giây.
+Kết quả đúng là JSON có `"track":{"languageCode":"whisper-v2"…}` và khoảng 200 segment, phủ hết khoảng 925 giây.
 
 ## Bước 3: Khi không còn client nào chạy được
 

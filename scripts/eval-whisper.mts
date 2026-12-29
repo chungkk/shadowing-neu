@@ -1,12 +1,12 @@
 /**
- * Đo chất lượng phụ đề Whisper (v1 / v2) trên video có sẵn phụ đề tiếng Đức:
+ * Đo chất lượng phụ đề Whisper trên video có sẵn phụ đề tiếng Đức:
  * - Chữ: tỉ lệ sai từ (WER) so với phụ đề DO NGƯỜI LÀM
  * - Thời gian: lệch đầu từ / đầu câu so với phụ đề TỰ ĐỘNG của YouTube (có thời gian từng từ, khá chuẩn)
  * - Câu: số câu, độ dài câu (giây), % câu quá dài — đúng như app cắt câu (mergeIntoSentences)
  *
  * Chạy (cần yt-dlp + ffmpeg, key Whisper trong .env.local):
  *   node --conditions=react-server --env-file=.env.local scripts/eval-whisper.mts \
- *     [--clip 240] [--versions v1,v2] [--label truoc] [--prompt] [--yt] [--punctuate off|auto|always] <videoId> [videoId…]
+ *     [--clip 240] [--label truoc] [--prompt] [--yt] [--punctuate off|auto|always] <videoId> [videoId…]
  * Audio + phụ đề tải về lưu ở $TMPDIR/whisper-eval (chạy lại không tải lại). Kết quả: <label>.json cùng thư mục.
  */
 import { execFileSync } from "node:child_process";
@@ -17,7 +17,7 @@ import path from "node:path";
 import { mergeIntoSentences, parseYouTubeXml, tokenize, type Segment, type Tok } from "../src/lib/subtitles.ts";
 import { register } from "node:module";
 import { addPunctuation, lacksPunctuation } from "../src/lib/punctuate.ts";
-import { transcribeAudio, type WhisperVersion } from "../src/lib/whisper.ts";
+import { transcribeAudio } from "../src/lib/whisper.ts";
 
 const argv = process.argv.slice(2);
 const opt = (name: string, def: string) => {
@@ -25,9 +25,9 @@ const opt = (name: string, def: string) => {
   return i >= 0 ? argv.splice(i, 2)[1] : def;
 };
 const CLIP = Number(opt("clip", "240"));
-const VERSIONS = opt("versions", "v1,v2").split(",") as WhisperVersion[];
+const VERSIONS = ["whisper"];
 const LABEL = opt("label", "ketqua");
-// Thêm dấu câu bằng LLM cho kết quả v2: off | auto (như app: chỉ khi thiếu dấu câu) | always (để xem tác dụng)
+// Thêm dấu câu bằng LLM cho kết quả Whisper: off | auto (như app: chỉ khi thiếu dấu câu) | always (để xem tác dụng)
 const PUNCTUATE = opt("punctuate", "off");
 // --yt: thêm dòng so sánh "yt" = phụ đề tự động YouTube nguyên bản
 const YT = argv.includes("--yt") && !!argv.splice(argv.indexOf("--yt"), 1);
@@ -212,14 +212,13 @@ for (const id of ids) {
   for (const version of VERSIONS) {
     const name = path.basename(v.audio);
     const r = await transcribeAudio(new Blob([buf], { type: name.endsWith(".webm") ? "audio/webm" : "audio/mp4" }), name, 0, {
-      version,
       prompt: PROMPT ? v.title : undefined,
     });
     let segs = r.segments;
-    if (r.version === "v2" && (PUNCTUATE === "always" || (PUNCTUATE === "auto" && lacksPunctuation(segs)))) {
+    if (PUNCTUATE === "always" || (PUNCTUATE === "auto" && lacksPunctuation(segs))) {
       segs = await addPunctuation(segs);
     }
-    const row = { id, version, used: r.version, ...evaluate(segs, v.man, v.auto) };
+    const row = { id, version, used: version, ...evaluate(segs, v.man, v.auto) };
     rows.push(row);
     segsOut[`${id}:${version}`] = segs;
     console.log(id, version, JSON.stringify(row, (_, x) => (typeof x === "number" ? Math.round(x * 100) / 100 : x)));
