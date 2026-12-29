@@ -194,6 +194,9 @@ export function findGaps(segs: Segment[], silences: Silence[], duration: number)
     .sort((x, y) => x[0] - y[0]);
 }
 
+/** Whisper hay chép thêm "Vielen Dank." vào phần đệm sau khi audio đã hết → bỏ câu bắt đầu ở sau điểm hết audio. Không biết thời lượng (0) → giữ nguyên */
+export const dropPastEnd = (segs: Segment[], duration: number): Segment[] => (duration > 0 ? segs.filter((s) => s.start < duration) : segs);
+
 const SUSPECT_MAX = 12; // số câu nghe kiểm tra tối đa mỗi bài
 
 /**

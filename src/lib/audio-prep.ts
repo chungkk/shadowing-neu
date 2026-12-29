@@ -8,7 +8,7 @@ import { whisperSafeMaxBytes } from "./ai-providers";
 import { transcribeAudio, WHISPER_MAX_BYTES } from "./whisper";
 import type { Segment } from "./subtitles";
 import { findCutRuns, heardSame, replaceCutRun } from "./cut-text";
-import { clampLongWords, findGaps, findSuspects, insertGap, parseSilences, planChunksAtSilences, snapToSilences, type Silence } from "./word-align";
+import { clampLongWords, dropPastEnd, findGaps, findSuspects, insertGap, parseSilences, planChunksAtSilences, snapToSilences, type Silence } from "./word-align";
 
 /**
  * Chuẩn bị audio dài cho Whisper (dùng chung cho podcast và video YouTube):
@@ -185,6 +185,7 @@ async function refineWithAudio(
     await writeFile(input, new Uint8Array(await audio.arrayBuffer()));
     out = await repairCutText(input, out, opts);
     const { silences, duration } = await detectSilences(input);
+    out = dropPastEnd(out, duration);
     for (const [from, to] of findGaps(out, silences, duration)) {
       try {
         // Lần 2 cắt sát chỗ có tiếng đầu tiên: Whisper hay bỏ luôn cả đoạn khi mở đầu bằng nhạc / khoảng lặng

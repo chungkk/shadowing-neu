@@ -221,3 +221,12 @@ test("findSuspects: câu ngắn sát khoảng trống dài / câu đơn độc g
   const segs = [s(5, 8, "Das ist ein ganz normaler Satz im Gespräch."), s(8.2, 9, "Danke."), s(9.2, 10, "Bitte."), s(30, 31, "Vielen Dank."), s(50, 53, "Vertrauen Sie auf die Kraft der Musik."), s(70, 74, "So, jetzt geht es weiter mit dem Unterricht.")];
   assert.deepEqual(wa.findSuspects(segs, 75), [2, 3, 4]);
 });
+
+test("dropPastEnd: bỏ câu nằm sau khi audio đã hết; không biết thời lượng thì giữ", () => {
+  const segs = [
+    { start: 100, end: 108, text: "Dann wird er es schon irgendwie schaffen." },
+    { start: 137.3, end: 138, text: "Vielen Dank." },
+  ];
+  assert.deepEqual(wa.dropPastEnd(segs, 109.1), segs.slice(0, 1));
+  assert.deepEqual(wa.dropPastEnd(segs, 0), segs);
+});
