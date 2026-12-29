@@ -18,6 +18,8 @@ Trước khi viết: xem mục Ngữ pháp đã có bài trùng chưa (nếu có
 | T7 2.1 | Eigentlich nghĩa là gì? | Cách đọc giờ tiếng Đức |
 | CN 3.1 | Tạm biệt tiếng Đức | Weil và denn |
 
+Bài thêm ngoài lịch: **Etwas mitgehen lassen nghĩa là gì?** (29.12).
+
 ## Tuần 2: cột 2 đã viết và hẹn ngày, cột 1 chưa viết
 
 | Ngày | Bài 1 | Bài 2 |

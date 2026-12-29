@@ -22,6 +22,7 @@ import { IN_FRAGE } from "./in-frage-kommen-la-gi";
 import { KEINE_AHNUNG } from "./keine-ahnung-nghia-la-gi";
 import { NOMEN_VERB } from "./nomen-verb-verbindungen";
 import { ZUR_VERFUEGUNG } from "./zur-verfuegung-stehen-stellen";
+import { MITGEHEN_LASSEN } from "./mitgehen-lassen-la-gi";
 import type { BlogPost } from "./types";
 
 /**
@@ -35,7 +36,7 @@ export const BLOG_POSTS: BlogPost[] = [
   DAS_IST_MIR_WURST,
   // Hẹn ngày, 2 bài mỗi ngày — kế hoạch cả tháng: docs/lich-bai-blog.md
   NAM_MOI, CAM_ON, // 28.12
-  BITTE, SEIT_VOR, // 29.12
+  MITGEHEN_LASSEN, BITTE, SEIT_VOR, // 29.12 (thêm một bài ngoài lịch)
   DU_SIE, XIN_LOI, // 30.12
   SINH_NHAT, SICH_FREUEN, // 31.12
   XIN_CHAO, VIEL_VIELE, // 1.1
