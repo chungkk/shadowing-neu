@@ -1,4 +1,5 @@
 import type { Segment, Word } from "./subtitles";
+import type { RawWord } from "./word-align";
 
 /**
  * Đoạn Whisper bị cụt chữ. Groq tự chia audio dài thành các phần đều nhau; ở chỗ nối (1/4, 1/2, 3/4 bài…) 10–25 giây chữ trả về
@@ -17,6 +18,63 @@ const count = (text: string) => text.split(/\s+/).filter(Boolean).length;
 const norm = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 /** Từ theo cách Groq cắt: chỉ còn a–z, 0–9 */
 const ascii = (text: string) => text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+
+/** Phần còn lại của một từ khi bị cụt: bỏ dấu câu, gạch nối; mất từ ä / ö / ü / ß trở đi ("müssen" → "m", "weißt" → "wei", "über" → "") */
+const cutForm = (w: string) => w.replace(/[\p{P}\p{S}\s]/gu, "").match(/^[A-Za-z0-9]*/)![0].toLowerCase();
+
+/**
+ * Groq chỉ làm cụt chữ theo DÒNG, còn danh sách TỪNG TỪ vẫn đủ chữ và dấu câu → dòng không có dấu câu / umlaut mà khớp chính xác
+ * với một dãy từ liền nhau (sau khi cắt cụt dãy đó y như Groq) thì lấy lại chữ từ dãy từ. Không khớp → để nguyên (repairCutText nghe lại).
+ */
+export function restoreFromWords<T extends { start: number; end: number; text: string }>(segs: T[], words: RawWord[]): T[] {
+  const forms = words.map((w) => cutForm(w.word));
+  let used = 0; // mỗi từ chỉ dùng cho một dòng
+  return segs.map((s) => {
+    if (!bare(s.text)) return s;
+    const want = cutForm(s.text);
+    if (!want) return s;
+    for (let i = used; i < words.length && words[i].start < s.end + 1; i++) {
+      if (words[i].start < s.start - 1 || !forms[i] || !want.startsWith(forms[i])) continue;
+      let got = "";
+      let j = i;
+      while (j < words.length && got.length < want.length && want.startsWith(got + forms[j])) got += forms[j++];
+      if (got !== want) continue;
+      // Từ mất hẳn ("über") ở đầu / cuối dòng
+      let from = i;
+      while (from > used && !forms[from - 1] && words[from - 1].start >= s.start - 0.3) from--;
+      while (j < words.length && !forms[j] && words[j].start < s.end) j++;
+      used = j;
+      return { ...s, text: words.slice(from, j).map((w) => w.word.trim()).join(" ") };
+    }
+    return s;
+  });
+}
+
+const LOOP_MIN = 5;
+
+/** Whisper bị kẹt trên nền nhạc: "Die Die Die Die Die Entschuldigung…" → bỏ chuỗi lặp, giữ phần còn lại; bỏ cả các dòng sát bên chỉ có đúng từ đó */
+export function dropLoops<T extends { text: string }>(segs: T[]): T[] {
+  const drop = new Set<number>();
+  const out = segs.map((s, i) => {
+    const toks = s.text.split(/\s+/).filter(Boolean);
+    const keep: string[] = [];
+    for (let a = 0; a < toks.length; ) {
+      let b = a + 1;
+      // Có dấu câu ở giữa ("nein, nein, nein") là người nói lặp thật
+      while (b < toks.length && toks[b].toLowerCase() === toks[a].toLowerCase() && /^\p{L}+$/u.test(toks[a])) b++;
+      if (b - a < LOOP_MIN) keep.push(...toks.slice(a, b));
+      else {
+        const only = (k: number) => !!segs[k] && norm(segs[k].text) === norm(toks[a]);
+        for (let k = i - 1; only(k); k--) drop.add(k);
+        for (let k = i + 1; only(k); k++) drop.add(k);
+      }
+      a = b;
+    }
+    if (!keep.length) drop.add(i);
+    return keep.length === toks.length ? s : { ...s, text: keep.join(" ") };
+  });
+  return out.filter((_, i) => !drop.has(i));
+}
 
 /** Các đoạn [dòng đầu, dòng cuối] nghi bị cụt chữ */
 export function findCutRuns(segs: Segment[]): [from: number, to: number][] {

@@ -2,6 +2,7 @@ import "server-only";
 import { hasAnyWhisperProvider, isKeyDisabled, markProviderFailure, nextWhisperProviders, noteHang, rateLimitWaitMs, type WhisperProvider } from "./ai-providers";
 import type { Segment, Word } from "./subtitles";
 import { alignSegments, type RawWord } from "./word-align";
+import { dropLoops, restoreFromWords } from "./cut-text";
 
 /**
  * Nhận dạng giọng nói (Whisper):
@@ -223,7 +224,7 @@ function buildWhisperResult(
     if (words.length > 0) {
       return {
         version: "v2",
-        segments: alignSegments(segs, words).map(({ start, end, text, words: ws }) => ({
+        segments: alignSegments(dropLoops(restoreFromWords(segs, words)), words).map(({ start, end, text, words: ws }) => ({
           start: start + offset,
           end: end + offset,
           text,

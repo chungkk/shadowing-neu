@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-const { findCutRuns, heardSame, keepOldWords, keptRatio, replaceCutRun } = await import(new URL("../src/lib/cut-text.ts", import.meta.url).href);
+const { dropLoops, findCutRuns, heardSame, keepOldWords, keptRatio, replaceCutRun, restoreFromWords } = await import(new URL("../src/lib/cut-text.ts", import.meta.url).href);
 
 /** Chữ → dòng phụ đề, mỗi từ 0,4 giây */
 const seg = (start, text) => {
@@ -68,4 +68,29 @@ test("bản nghe lại nghe sai từ không cụt → giữ từ cũ, vẫn lấ
   assert.equal(join("in den Bauchfragen sehr gut", "in den Bauch fragen, sehr gut"), "in den Bauch fragen, sehr gut");
   assert.equal(join("Die M dazu hat er", "Die Möglichkeit dazu hat er"), "Die Möglichkeit dazu hat er");
   assert.equal(join("der US unter seiner F ver hat", "der US-Außenpolitik unter seiner Führung verändert hat."), "der US-Außenpolitik unter seiner Führung verändert hat.");
+});
+
+const raw = (start, text) => text.split(" ").map((word, i) => ({ word, start: start + i * 0.4, end: start + i * 0.4 + 0.35 }));
+
+test("dòng cụt chữ → lấy lại từ danh sách từng từ của Groq (video xNQFX-wAuuc)", () => {
+  const words = [...raw(117.5, "Entschuldigung, Sie müssen sich erst anstellen."), ...raw(121.4, "Ah, danke."), ...raw(124, "Doch, doch. Aber weißt du, der Nächste über")];
+  const segs = [
+    { start: 90, end: 119.9, text: " Entschuldigung Sie m sich erst anstellen" },
+    { start: 121.4, end: 122.9, text: "Ah, danke." },
+    { start: 124, end: 128, text: "Doch doch Aber wei du der N" },
+  ];
+  assert.deepEqual(restoreFromWords(segs, words).map((s) => s.text), ["Entschuldigung, Sie müssen sich erst anstellen.", "Ah, danke.", "Doch, doch. Aber weißt du, der Nächste über"]);
+});
+
+test("dòng không khớp chính xác với danh sách từ → để nguyên", () => {
+  const segs = [{ start: 0, end: 3, text: "Ich gehe heute nach Hause" }];
+  assert.deepEqual(restoreFromWords(segs, raw(0, "Ich ging gestern nach Hause.")), segs);
+});
+
+test("dropLoops: bỏ chuỗi lặp trên nền nhạc, giữ câu thật và người nói lặp thật", () => {
+  const t = (...xs) => dropLoops(xs.map((text) => ({ text }))).map((s) => s.text);
+  assert.deepEqual(t("Bis dann.", "Die", "Die Die Die Die Die Die Die Entschuldigung, Sie müssen", "Ah, danke."), ["Bis dann.", "Entschuldigung, Sie müssen", "Ah, danke."]);
+  assert.deepEqual(t("Die Die Die Die Die"), []);
+  const real = ["Nein, nein, nein, nein, nein!", "Ja ja ja", "Die"];
+  assert.deepEqual(t(...real), real);
 });
