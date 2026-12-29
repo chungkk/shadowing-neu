@@ -51,8 +51,10 @@ export function restoreFromWords<T extends { start: number; end: number; text: s
 }
 
 const LOOP_MIN = 5;
+/** Từ không ai nói lặp nhiều lần liền → chắc chắn là kẹt; từ khác ("ganz ganz ganz…", "ja ja ja…") có thể là lời thật → giữ lại một từ */
+const NEVER_LOOPED = /^(der|die|das|den|dem|des|ein|eine|einen|einem|einer|und|oder|zu|in|im|an|am|von|mit|für|auf|ist|sich)$/i;
 
-/** Whisper bị kẹt trên nền nhạc: "Die Die Die Die Die Entschuldigung…" → bỏ chuỗi lặp, giữ phần còn lại; bỏ cả các dòng sát bên chỉ có đúng từ đó */
+/** Whisper bị kẹt trên nền nhạc: "Die Die Die Die Die Entschuldigung…" → bỏ chuỗi lặp, giữ phần còn lại (từ có thể nói lặp thật thì rút còn một); bỏ cả các dòng sát bên chỉ có đúng từ đó */
 export function dropLoops<T extends { text: string }>(segs: T[]): T[] {
   const drop = new Set<number>();
   const out = segs.map((s, i) => {
@@ -63,6 +65,7 @@ export function dropLoops<T extends { text: string }>(segs: T[]): T[] {
       // Có dấu câu ở giữa ("nein, nein, nein") là người nói lặp thật
       while (b < toks.length && toks[b].toLowerCase() === toks[a].toLowerCase() && /^\p{L}+$/u.test(toks[a])) b++;
       if (b - a < LOOP_MIN) keep.push(...toks.slice(a, b));
+      else if (!NEVER_LOOPED.test(toks[a])) keep.push(toks[a]);
       else {
         const only = (k: number) => !!segs[k] && norm(segs[k].text) === norm(toks[a]);
         for (let k = i - 1; only(k); k--) drop.add(k);

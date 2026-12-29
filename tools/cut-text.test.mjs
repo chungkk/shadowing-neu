@@ -91,6 +91,7 @@ test("dropLoops: bỏ chuỗi lặp trên nền nhạc, giữ câu thật và ng
   const t = (...xs) => dropLoops(xs.map((text) => ({ text }))).map((s) => s.text);
   assert.deepEqual(t("Bis dann.", "Die", "Die Die Die Die Die Die Die Entschuldigung, Sie müssen", "Ah, danke."), ["Bis dann.", "Entschuldigung, Sie müssen", "Ah, danke."]);
   assert.deepEqual(t("Die Die Die Die Die"), []);
+  assert.deepEqual(t("Na ja, also in ganz ganz ganz ganz ganz seltenen Fällen"), ["Na ja, also in ganz seltenen Fällen"]);
   const real = ["Nein, nein, nein, nein, nein!", "Ja ja ja", "Die"];
   assert.deepEqual(t(...real), real);
 });
