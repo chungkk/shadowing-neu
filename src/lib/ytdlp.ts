@@ -324,11 +324,13 @@ async function captions(videoId: string, track: { languageCode: string; auto: bo
 /**
  * Audio nhỏ nhất của track GỐC. Video được YouTube lồng tiếng AI có nhiều bản cùng itag ("139-0" tiếng Anh,
  * "139-1" tiếng Đức gốc…) và "139" trơn có thể khớp bản lồng tiếng → ưu tiên format_note có "original".
- * Video chỉ 1 track (không có "original") → 139 / 249 như cũ.
+ * Video chỉ 1 track (không có "original") → 249 / 139.
+ * 249 trước 139: yt-dlp lấy 139 qua client visionos, YouTube chặn ngẫu nhiên một phần link này
+ * (cho vài KB đầu rồi 403, yt-dlp #18323); 249 lấy qua client TV không bị.
  */
 export const AUDIO_FORMAT =
-  "ba[format_id^=139][format_note*=original]/ba[format_id^=249][format_note*=original][format_id!*=drc]/" +
-  "wa[format_note*=original][protocol^=http][format_id!*=drc]/139/249/wa[vcodec=none]/wa";
+  "ba[format_id^=249][format_note*=original][format_id!*=drc]/ba[format_id^=139][format_note*=original][format_id!*=drc]/" +
+  "wa[format_note*=original][protocol^=http][format_id!*=drc]/249/139/wa[vcodec=none]/wa";
 
 /** Tải audio nhỏ nhất bằng yt-dlp (có PO token nên tải được trọn file) */
 export function ytdlpAudio(videoId: string, maxBytes: number): Promise<{ blob: Blob; filename: string }> {
@@ -336,11 +338,13 @@ export function ytdlpAudio(videoId: string, maxBytes: number): Promise<{ blob: B
 }
 
 async function audio(videoId: string, maxBytes: number): Promise<{ blob: Blob; filename: string }> {
-  const file = await runOnInfo(
-    videoId,
-    ["-f", AUDIO_FORMAT, "--max-filesize", String(maxBytes)],
-    300_000,
-  );
+  const download = () => runOnInfo(videoId, ["-f", AUDIO_FORMAT, "--max-filesize", String(maxBytes)], 300_000);
+  // 403: link đã hỏng thì tải lại vẫn hỏng → lấy link mới (runOnInfo đã xoá info cũ), thử lại 1 lần
+  const file = await download().catch((e: Error) => {
+    if (!/HTTP Error 403\b/.test(e.message)) throw e;
+    console.warn(`[yt-dlp] ${videoId}: 403 khi tải audio → lấy link mới, thử lại`);
+    return download();
+  });
   // --max-filesize: file quá lớn thì yt-dlp bỏ qua, không báo lỗi
   if (!file) throw new YtdlpUserError("Video quá dài để tạo phụ đề bằng Whisper.");
   const webm = file.name.endsWith(".webm");
