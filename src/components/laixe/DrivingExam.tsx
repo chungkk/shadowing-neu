@@ -1,11 +1,8 @@
 "use client";
 
 import { useEffect, useState, type ComponentProps } from "react";
-import { Play, RotateCw } from "lucide-react";
 import DrivingRunner, { type ExamSetup } from "./DrivingRunner";
-import Mascot from "@/components/Mascot";
-import { Button } from "@/components/ui/Button";
-import { formatDuration } from "@/lib/laixe/rules";
+import ExamDraftPrompt from "@/components/quiz/ExamDraftPrompt";
 import { clearDraft, readDraft, type ExamDraft } from "@/lib/quiz/exam-draft";
 
 type Props = Omit<ComponentProps<typeof DrivingRunner>, "mode" | "resume" | "exam" | "userId"> & { exam: ExamSetup; userId: number };
@@ -25,30 +22,17 @@ export default function DrivingExam(props: Props) {
   if (!draft) return <DrivingRunner {...props} mode="exam" />;
   if (resumed) return <DrivingRunner key="resumed" {...props} mode="exam" questions={draft.questions} resume={draft} />;
 
-  const answered = draft.questions.filter((q) => draft.picked[q.id]?.length).length;
   return (
-    <section className="card flex flex-col items-center gap-4 text-center sm:p-8" aria-labelledby="lx-draft">
-      <Mascot className="size-20" />
-      <h1 id="lx-draft" className="page-title">
-        Bạn có bài thi đang làm dở
-      </h1>
-      <p className="text-muted tabular-nums">
-        {props.title} · đã làm {answered}/{draft.questions.length} câu · còn {formatDuration(minutes * 60 - draft.elapsedMs / 1000)}
-      </p>
-      <div className="flex flex-wrap justify-center gap-2">
-        <Button type="button" variant="primary" onClick={() => setResumed(true)}>
-          <Play className="size-4" /> Làm tiếp
-        </Button>
-        <Button
-          type="button"
-          onClick={() => {
-            clearDraft(userId, exam);
-            setDraft(null);
-          }}
-        >
-          <RotateCw className="size-4" /> {kind === "bogen" ? "Làm lại từ đầu" : "Thi đề mới"}
-        </Button>
-      </div>
-    </section>
+    <ExamDraftPrompt
+      title={props.title}
+      minutes={minutes}
+      draft={draft}
+      newLabel={kind === "bogen" ? "Làm lại từ đầu" : undefined}
+      onResume={() => setResumed(true)}
+      onNew={() => {
+        clearDraft(userId, exam);
+        setDraft(null);
+      }}
+    />
   );
 }

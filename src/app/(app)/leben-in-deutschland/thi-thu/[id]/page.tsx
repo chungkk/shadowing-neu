@@ -29,6 +29,7 @@ async function Review({ params }: PageProps<"/leben-in-deutschland/thi-thu/[id]"
       bookmarks={quizBookmarks(user.id, "lid")}
       exam={{ ref: exam.ref, cls: exam.cls, minutes: EXAM.minutes, maxWrong: exam.maxErrorPoints }}
       review={{
+        id: exam.id,
         picked: Object.fromEntries(exam.answers.map((a) => [a.qid, a.picked])),
         result: { correct: exam.correct, total: exam.total, errorPoints: exam.errorPoints, fiveWrong: 0, passed: exam.passed, failReason: exam.failReason },
       }}

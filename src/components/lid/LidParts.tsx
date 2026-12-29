@@ -16,10 +16,10 @@ export function LidShell({ children }: { children: ReactNode }) {
   );
 }
 
-/** Huy hiệu bang (ảnh từ app) */
+/** Huy hiệu bang. ?v: tăng khi thay ảnh (trình duyệt giữ ảnh cũ 1 tuần) */
 export function Wappen({ code, className = "h-10 w-8" }: { code: string; className?: string }) {
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={`/lid/wappen/${code}.png`} alt="" width={64} height={80} className={`${className} rounded-sm object-contain`} loading="lazy" />;
+  return <img src={`/lid/wappen/${code}.png?v=2`} alt="" width={64} height={80} className={`${className} rounded-sm object-contain`} loading="lazy" />;
 }
 
 /** Khách mở trang làm bài thi: mời đăng nhập ngay (không phát đề, không chạy đồng hồ) */

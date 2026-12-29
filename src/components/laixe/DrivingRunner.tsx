@@ -80,7 +80,7 @@ type Props = {
   bookmarks?: string[];
   exam?: ExamSetup;
   /** review: câu đã chọn + kết quả của bài thi đã lưu */
-  review?: { picked: Record<string, string[]>; result: ExamResult; maxErrorPoints: number };
+  review?: { id: number; picked: Record<string, string[]>; result: ExamResult; maxErrorPoints: number };
   /** Link đổi chế độ học (đọc ⇄ luyện) cho cùng nhóm câu */
   modeLinks?: { lesen: string; ueben: string };
   /** Nhớ câu đang học (localStorage) để lần sau mở lại đúng chỗ — như app */
@@ -567,6 +567,7 @@ export default function DrivingRunner({
           result={result}
           maxErrorPoints={maxErrorPoints}
           savedId={savedId}
+          examId={savedId ?? review?.id ?? null}
           saveError={saveError}
           onRetrySave={saveExam}
           loggedIn={loggedIn}
@@ -1835,6 +1836,7 @@ function ResultBar({
   result,
   maxErrorPoints,
   savedId,
+  examId,
   saveError,
   onRetrySave,
   loggedIn,
@@ -1845,6 +1847,8 @@ function ResultBar({
   result: ExamResult;
   maxErrorPoints: number;
   savedId: number | null;
+  /** Bài đang hiện kết quả (vừa lưu hoặc đang xem lại) → "Ôn lại câu sai" mở đúng bài này */
+  examId: number | null;
   saveError: { text: string; retry: boolean } | null;
   onRetrySave: () => void;
   loggedIn: boolean;
@@ -1915,7 +1919,7 @@ function ResultBar({
               <RotateCcw className="size-4" /> Đang lưu câu sai…
             </span>
           ) : (
-            <ButtonLink href={`${base}/cau-sai?tu=bai-thi`} prefetch={false}>
+            <ButtonLink href={`${base}/cau-sai?tu=bai-thi${examId ? `&bai=${examId}` : ""}`} prefetch={false}>
               <RotateCcw className="size-4" /> Ôn lại câu sai ({wrongCount})
             </ButtonLink>
           )

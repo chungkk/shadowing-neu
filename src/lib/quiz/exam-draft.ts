@@ -1,7 +1,7 @@
 import type { DrivingQ } from "../laixe/rules";
 
 /**
- * Bài thi lái xe đang làm dở, lưu trong trình duyệt: lỡ tải lại trang / đóng tab / rời trang thì vào lại làm tiếp được.
+ * Bài thi (lái xe, LiD) đang làm dở, lưu trong trình duyệt: lỡ tải lại trang / đóng tab / rời trang thì vào lại làm tiếp được.
  * Đề ngẫu nhiên do server bốc mới mỗi lần mở → phải lưu cả câu hỏi (kèm thứ tự lựa chọn), không chỉ đáp án.
  * Mỗi tài khoản + loại đề một bản nháp. Lưu thời gian ĐÃ LÀM chứ không lưu giờ bắt đầu: lúc đóng trang đồng hồ dừng.
  */

@@ -20,9 +20,11 @@ async function Wrong({ searchParams }: P) {
   const stats = quizStats(user.id, "lid");
   let ids: string[];
   let title = "Câu sai";
-  if ((await searchParams).tu === "bai-thi") {
-    const last = listQuizExams(user.id, "lid", 1)[0];
-    const exam = last ? getQuizExam(user.id, "lid", last.id) : null;
+  const { tu, bai } = await searchParams;
+  if (tu === "bai-thi") {
+    // &bai=<id>: bài đang xem lại; không có thì bài gần nhất
+    const examId = bai === undefined ? listQuizExams(user.id, "lid", 1)[0]?.id : Number(bai);
+    const exam = Number.isInteger(examId) ? getQuizExam(user.id, "lid", examId!) : null;
     const picked = Object.fromEntries((exam?.answers ?? []).map((a) => [a.qid, a.picked]));
     ids = exam ? gradable(exam.answers.map((a) => a.qid)).filter((q) => !isRight(q, picked[q.id])).map((q) => q.id) : [];
     title = "Câu sai bài thi";

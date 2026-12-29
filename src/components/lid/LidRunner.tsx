@@ -9,7 +9,8 @@ import Mascot from "../Mascot";
 import { clientApi } from "@/lib/client-api";
 import { isRight, type DrivingQ, type ExamAnswer, type ExamResult, type Lang } from "@/lib/laixe/rules";
 import type { QuizStat } from "@/lib/quiz/types";
-import { sendAnswer, watchOutbox } from "@/lib/quiz/outbox";
+import { clearDraft, writeDraft, type ExamDraft } from "@/lib/quiz/exam-draft";
+import { sendAnswer, sendExam, watchOutbox } from "@/lib/quiz/outbox";
 import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { GuestTrialNote, GuestWall, useGuestCount, useGuestQuota } from "../GuestQuota";
@@ -33,6 +34,8 @@ import { Button, ButtonLink, IconButton, IconButtonLink } from "@/components/ui/
  */
 export type LidMode = "lesen" | "ueben" | "exam" | "review";
 export type LidExam = { ref: string; cls: string; minutes: number; maxWrong: number };
+/** Khoá bản nháp bài thi trong trình duyệt (mỗi bang một bản) */
+export const lidDraftKey = (ref: string, minutes: number) => ({ kind: "lid", ref, minutes });
 
 type Props = {
   mode: LidMode;
@@ -48,7 +51,9 @@ type Props = {
   stats?: Record<string, QuizStat>;
   bookmarks?: string[];
   exam?: LidExam;
-  review?: { picked: Record<string, string[]>; result: ExamResult };
+  /** Thi tiếp bài đang làm dở (LidExam đọc từ trình duyệt) */
+  resume?: ExamDraft;
+  review?: { id: number; picked: Record<string, string[]>; result: ExamResult };
   /** Nhớ câu đang học để lần sau mở lại đúng chỗ (như app) */
   resumeKey?: string;
   modeLinks?: { lesen: string; ueben: string };
@@ -59,20 +64,22 @@ const NO_STATS: Record<string, QuizStat> = {};
 const NO_MARKS: string[] = [];
 const NO_FROM: readonly string[] = [];
 
-export default function LidRunner({ mode, title, backHref: defaultBack, backFrom = NO_FROM, questions, userId, stats = NO_STATS, bookmarks = NO_MARKS, exam, review, resumeKey, modeLinks }: Props) {
+export default function LidRunner({ mode, title, backHref: defaultBack, backFrom = NO_FROM, questions, userId, stats = NO_STATS, bookmarks = NO_MARKS, exam, resume, review, resumeKey, modeLinks }: Props) {
   const pathname = usePathname();
   const router = useRouter();
   const backHref = useBackHref(defaultBack, backFrom);
   const [ask, confirmDialog] = useConfirm();
-  const [rawIdx, setIdx] = useState(0);
+  const [rawIdx, setIdx] = useState(resume?.idx ?? 0);
   // Danh sách câu có thể ngắn lại khi trang được tải lại (vd. Ôn câu sai sau khi làm đúng) → giữ vị trí trong khoảng
   const idx = Math.min(rawIdx, Math.max(0, questions.length - 1));
   // Học: như app, mỗi lần mở câu là làm lại từ đầu → chỉ giữ đáp án của câu đang xem
   const [answer, setAnswer] = useState<string | null>(null);
   // Thi / xem lại: đáp án của cả bài
-  const [picked, setPicked] = useState<Record<string, string[]>>(review?.picked ?? {});
+  const [picked, setPicked] = useState<Record<string, string[]>>(review?.picked ?? resume?.picked ?? {});
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [queued, setQueued] = useState(false); // nộp lúc rớt mạng: bài đã chốt, chờ gửi lại
+  const examBody = useRef<Parameters<typeof sendExam>[1] | null>(null); // bài đã chốt để gửi lại y hệt (server nhận ra bài trùng)
   const [abandoned, setAbandoned] = useState(false); // rời bài thi rồi quay lại → đang tạo đề mới
   const [marked, setMarked] = useState(() => new Set(bookmarks));
   const [local, setLocal] = useState(stats);
@@ -85,7 +92,7 @@ export default function LidRunner({ mode, title, backHref: defaultBack, backFrom
   }
   const [picker, setPicker] = useState(false);
   const [zoom, setZoom] = useState<{ src: string; alt: string } | null>(null);
-  const [startedAt] = useState(() => Date.now());
+  const [startedAt] = useState(() => Date.now() - (resume?.elapsedMs ?? 0));
   const loggedIn = userId !== undefined;
   // Vị trí học dở trên máy: mỗi tài khoản một khoá riêng (2 người dùng chung trình duyệt không lẫn chỗ học)
   const posKey = resumeKey ? `pos:${loggedIn ? `u${userId}:` : ""}${resumeKey}` : null;
@@ -165,7 +172,23 @@ export default function LidRunner({ mode, title, backHref: defaultBack, backFrom
 
   // Đang thi và đã làm câu nào: hỏi trước khi rời trang bằng link (thanh dưới, đầu trang, nút ←), nút Back trình duyệt
   // hay đóng / tải lại tab. Chưa làm câu nào → rời trang không cần hỏi
-  const leave = useExamLeaveGuard(testing && answeredCount > 0, ask, backHref);
+  const taking = testing && !queued && answeredCount > 0;
+  const leave = useExamLeaveGuard(taking, ask, backHref, "Bài được giữ trên máy này trong 24 giờ, mở lại để làm tiếp.");
+
+  // Giữ bài đang làm trong trình duyệt (như Lái xe): lưu ngay khi đổi câu / đáp án, thêm mỗi 5 giây để thời gian đã làm không lệch
+  const examRef = exam?.ref;
+  const examMinutes = exam?.minutes;
+  useEffect(() => {
+    if (!taking || saving || examRef === undefined || examMinutes === undefined || userId === undefined) return;
+    const save = () => writeDraft(userId, lidDraftKey(examRef, examMinutes), { questions, picked, idx, videos: {}, elapsedMs: Date.now() - startedAt });
+    save();
+    const t = setInterval(save, 5000);
+    window.addEventListener("pagehide", save);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("pagehide", save);
+    };
+  }, [taking, saving, examRef, examMinutes, userId, questions, picked, idx, startedAt]);
 
   // Đánh dấu: gửi lần lượt theo thứ tự bấm (bấm nhanh 2 lần không bị server nhận ngược thứ tự)
   const setMark = (id: string, on: boolean) => {
@@ -196,6 +219,7 @@ export default function LidRunner({ mode, title, backHref: defaultBack, backFrom
   const choose = (key: string) => {
     if (!q || submitted || mode === "lesen" || blocked) return;
     if (testing) {
+      if (saving || queued) return; // bài đã chốt
       setPicked((p) => ({ ...p, [q.id]: [key] }));
       return;
     }
@@ -213,25 +237,36 @@ export default function LidRunner({ mode, title, backHref: defaultBack, backFrom
 
   // Nộp bài: server chấm (trình duyệt không có đáp án) → lưu lịch sử → mở trang xem lại bài
   const submit = useCallback(async () => {
-    if (!exam || saving || abandoned) return;
+    if (!exam || saving || abandoned || userId === undefined) return;
     setSaving(true);
     setSaveError("");
     try {
-      const answers: ExamAnswer[] = questions.map((x) => ({ qid: x.id, picked: picked[x.id] ?? [], order: x.order }));
-      const d = await clientApi<{ id: number; result: ExamResult; results: { qid: string; ok: boolean }[] }>("/quiz/exams", {
-        method: "POST",
-        body: { module: "lid", kind: "random", ref: exam.ref, cls: exam.cls, durationS: (Date.now() - startedAt) / 1000, answers },
-        keepalive: true,
-      });
+      if (!examBody.current) {
+        const answers: ExamAnswer[] = questions.map((x) => ({ qid: x.id, picked: picked[x.id] ?? [], order: x.order }));
+        examBody.current = { module: "lid", kind: "random", ref: exam.ref, cls: exam.cls, durationS: (Date.now() - startedAt) / 1000, answers };
+      }
+      const d = await sendExam<{ id: number; result: ExamResult; results: { qid: string; ok: boolean }[] }>(userId, examBody.current);
+      clearDraft(userId, lidDraftKey(exam.ref, exam.minutes));
       // Tự đánh dấu câu làm sai / bỏ đánh dấu câu làm đúng — chỉ câu đã trả lời (câu bỏ trống không phải câu "khó")
       if (autoMark) await Promise.allSettled((d.results ?? []).filter((r) => marked.has(r.qid) === r.ok).map((r) => setMark(r.qid, !r.ok)));
       setAbandoned(true); // tắt cảnh báo rời trang trước khi chuyển trang
       leave(`/leben-in-deutschland/thi-thu/${d.id}`); // trang kết quả thay chỗ mục chặn Back
     } catch (e) {
+      const wait = !!(e as { queued?: boolean }).queued;
+      if (wait) clearDraft(userId, lidDraftKey(exam.ref, exam.minutes)); // bài nằm trong hàng đợi gửi lại, không còn là bài làm dở
+      else examBody.current = null;
+      setQueued(wait);
       setSaveError((e as Error).message);
       setSaving(false);
     }
-  }, [exam, saving, abandoned, questions, picked, startedAt, autoMark, marked, leave]);
+  }, [exam, saving, abandoned, userId, questions, picked, startedAt, autoMark, marked, leave]);
+
+  // Nộp lúc rớt mạng: có mạng lại thì tự gửi rồi mở kết quả
+  useEffect(() => {
+    if (!queued) return;
+    window.addEventListener("online", submit);
+    return () => window.removeEventListener("online", submit);
+  }, [queued, submit]);
 
   const answeredNow = mode === "ueben" && answer !== null;
 
@@ -331,7 +366,7 @@ export default function LidRunner({ mode, title, backHref: defaultBack, backFrom
           <h1 className="page-title truncate">{title}</h1>
           {isExam && <p className="truncate text-sm text-muted">{testing ? `${questions.length} câu · ${exam?.minutes ?? 60} phút` : "Xem lại bài thi"}</p>}
         </div>
-        {testing && exam && <Timer minutes={exam.minutes} startedAt={startedAt} onEnd={submit} />}
+        {testing && !queued && exam && <Timer minutes={exam.minutes} startedAt={startedAt} onEnd={submit} />}
         {!testing && (
           <Button
             type="button"
@@ -407,7 +442,7 @@ export default function LidRunner({ mode, title, backHref: defaultBack, backFrom
               <RotateCw className="size-4" /> Thi đề mới
             </ButtonLink>
             {wrongCount > 0 && (
-              <ButtonLink href="/leben-in-deutschland/cau-sai?tu=bai-thi" prefetch={false}>
+              <ButtonLink href={`/leben-in-deutschland/cau-sai?tu=bai-thi&bai=${review!.id}`} prefetch={false}>
                 <RotateCcw className="size-4" /> Ôn lại câu sai ({wrongCount})
               </ButtonLink>
             )}
@@ -580,7 +615,7 @@ export default function LidRunner({ mode, title, backHref: defaultBack, backFrom
       {testing && (
         <div className={`alert flex-wrap items-center justify-between gap-2 ${saveError ? "alert-err" : left === 0 ? "alert-ok" : ""}`}>
           <span className="font-bold" aria-live="polite">
-            {saveError ? `Chưa nộp được: ${saveError}` : left === 0 ? "Đã làm hết các câu — có thể nộp bài." : `Đã làm ${answeredCount}/${questions.length} câu`}
+            {queued ? "Chưa nộp được vì mất kết nối. Bài đã được giữ trên máy này và sẽ tự gửi lại khi có mạng." : saveError ? `Chưa nộp được: ${saveError}` : left === 0 ? "Đã làm hết các câu — có thể nộp bài." : `Đã làm ${answeredCount}/${questions.length} câu`}
           </span>
           <Button
             type="button"

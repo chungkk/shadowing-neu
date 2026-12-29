@@ -36,6 +36,7 @@ async function Review({ params }: PageProps<"/lai-xe/thi-thu/[id]">) {
       bookmarks={quizBookmarks(user.id, "fuehrerschein")}
       exam={{ kind: exam.kind, ref: exam.ref, cls: exam.cls, minutes, maxErrorPoints: exam.maxErrorPoints }}
       review={{
+        id: exam.id,
         picked,
         maxErrorPoints: exam.maxErrorPoints,
         result: { correct: exam.correct, total: exam.total, errorPoints: exam.errorPoints, fiveWrong, passed: exam.passed, failReason: exam.failReason },

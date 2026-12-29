@@ -34,23 +34,34 @@ function write(userId: number, s: Store) {
 /** Lỗi tạm thời (mất mạng / 5xx) → nên giữ lại để gửi sau */
 const retryable = (e: Error) => /kết nối|máy chủ \(5\d\d\)/i.test(e.message);
 
+const nextBatch = (userId: number, module: string) => (read(userId).answers[module] ?? []).slice(0, 100);
+
+/** Bỏ các câu đã gửi khỏi hàng đợi — đọc lại hàng đợi: trong lúc gửi có thể đã có câu mới xếp thêm, không được ghi đè mất */
+function dropAnswers(userId: number, module: string, sent: Answer[]) {
+  const s = read(userId);
+  const list = s.answers[module] ?? [];
+  for (const a of sent) {
+    const i = list.findIndex((x) => JSON.stringify(x) === JSON.stringify(a));
+    if (i >= 0) list.splice(i, 1);
+  }
+  s.answers[module] = list;
+  write(userId, s);
+}
+
 let flushing: Promise<void> | null = null;
 
 /** Gửi các câu trả lời đang chờ của 1 tài khoản (mỗi lần tối đa 100 câu / module) */
 export function flushOutbox(userId: number): Promise<void> {
   if (flushing) return flushing;
   flushing = (async () => {
-    const s = read(userId);
-    for (const [module, list] of Object.entries(s.answers)) {
-      while (list.length) {
-        const batch = list.slice(0, 100);
+    for (const mod of Object.keys(read(userId).answers)) {
+      for (let batch = nextBatch(userId, mod); batch.length; batch = nextBatch(userId, mod)) {
         try {
-          await clientApi("/quiz", { method: "POST", body: { module, answers: batch } });
+          await clientApi("/quiz", { method: "POST", body: { module: mod, answers: batch } });
         } catch (e) {
-          if (retryable(e as Error)) return write(userId, s);
+          if (retryable(e as Error)) return; // vẫn còn nguyên trong hàng đợi
         }
-        list.splice(0, batch.length);
-        write(userId, s);
+        dropAnswers(userId, mod, batch);
       }
     }
   })().finally(() => (flushing = null));
@@ -71,7 +82,7 @@ export function sendAnswer(userId: number, module: string, a: Answer) {
     });
 }
 
-// ---- Bài thi (lái xe): nộp lúc rớt mạng → giữ cả bài, gửi lại sau. Gửi trùng không sao: server nhận ra bài y hệt và trả id cũ ----
+// ---- Bài thi (lái xe, LiD): nộp lúc rớt mạng → giữ cả bài, gửi lại sau. Gửi trùng không sao: server nhận ra bài y hệt và trả id cũ ----
 
 type ExamBody = { answers: unknown[] } & Record<string, unknown>;
 const examKey = (userId: number) => `quiz-exam-outbox:u${userId}`;
@@ -95,9 +106,9 @@ const same = (a: ExamBody, b: ExamBody) => JSON.stringify(a) === JSON.stringify(
 const dropExam = (userId: number, b: ExamBody) => writeExams(userId, readExams(userId).filter((x) => !same(x, b)));
 
 /** Lưu 1 bài thi. Lỗi tạm thời → xếp hàng gửi lại; vẫn ném lỗi (queued = true) để màn kết quả báo cho người học */
-export async function sendExam(userId: number, b: ExamBody): Promise<{ id: number }> {
+export async function sendExam<T extends { id: number } = { id: number }>(userId: number, b: ExamBody): Promise<T> {
   try {
-    const r = await clientApi<{ id: number }>("/quiz/exams", { method: "POST", body: b, keepalive: true });
+    const r = await clientApi<T>("/quiz/exams", { method: "POST", body: b, keepalive: true });
     dropExam(userId, b);
     return r;
   } catch (e) {

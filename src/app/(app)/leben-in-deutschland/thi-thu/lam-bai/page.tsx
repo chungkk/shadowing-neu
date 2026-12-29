@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { getCurrentUser } from "@/lib/auth";
 import { quizBookmarks } from "@/lib/db";
 import { EXAM, EXAM_MAX_WRONG, examQuestionIds, forClient, prefs } from "@/lib/lid";
-import LidRunner from "@/components/lid/LidRunner";
+import LidExam from "@/components/lid/LidExam";
 import { ExamLoginGate, LidShell } from "@/components/lid/LidParts";
 import { ListSkeleton } from "@/components/Skeleton";
 
@@ -16,9 +16,8 @@ async function Exam() {
   if (!user) return <ExamLoginGate next="/leben-in-deutschland/thi-thu" />;
   const ids = examQuestionIds(state.code);
   return (
-    <LidRunner
+    <LidExam
       key={ids.join()} // đề mới = màn mới (Activity giữ state của lượt thi trước)
-      mode="exam"
       title="Thi thử"
       backHref="/leben-in-deutschland/thi-thu"
       questions={await forClient(ids, { withAnswers: false })}
