@@ -390,7 +390,7 @@ export async function saveTranscript(videoId: string, key: string, _: FormState,
   for (const k of savedTranscriptKeys(videoId)) {
     const t = getCached<Transcript>(k);
     if (!t) continue;
-    const sameTrack = k === key || (!WHISPER_KEY.test(k) && !WHISPER_KEY.test(key) && t.track.languageCode === original.track.languageCode);
+    const sameTrack = k === key || (!WHISPER_KEY.test(k) && !WHISPER_KEY.test(key) && trackKey(t.track) === trackKey(original.track));
     setCached(k, sameTrack ? { ...t, title, segments } : { ...t, title }, null);
   }
   prewarmPhrases(segments);

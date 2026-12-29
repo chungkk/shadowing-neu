@@ -1,3 +1,4 @@
+import { trackKey } from "@/lib/track-key";
 import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowLeft, Play } from "lucide-react";
@@ -20,7 +21,7 @@ async function Edit({ params, searchParams }: PageProps<"/admin/transcripts/[vid
   const entries: { key: string; t: Transcript }[] = [];
   for (const key of savedTranscriptKeys(videoId).sort((a, b) => Number(b.endsWith(":default")) - Number(a.endsWith(":default")))) {
     const t = getCached<Transcript>(key);
-    if (t && !entries.some((e) => e.t.track.languageCode === t.track.languageCode)) entries.push({ key, t });
+    if (t && !entries.some((e) => trackKey(e.t.track) === trackKey(t.track))) entries.push({ key, t });
   }
   if (!entries.length) notFound();
   const current = entries.find((e) => e.key === wanted) ?? entries[0];

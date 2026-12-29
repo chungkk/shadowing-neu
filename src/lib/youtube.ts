@@ -404,7 +404,9 @@ export async function getYouTubeTranscript(
   // "ytp:" — bản có thêm dấu câu cho phụ đề tự động (đổi tiền tố để không dùng lại cache cũ chưa có dấu câu)
   const cacheKey = `ytp:${videoId}:${lang || "default"}`;
   const cached = germanOnly(getCached<Transcript>(cacheKey));
-  if (cached) return cached;
+  // Bản lưu cũ từng ghi nhầm phụ đề tự động vào khoá "de" của bản thủ công → video có đúng track đang hỏi thì bỏ qua, lấy lại
+  const wrongTrack = !!cached && !!lang && trackKey(cached.track) !== lang && cached.tracks.some((t) => trackKey(t) === lang);
+  if (cached && !wrongTrack) return cached;
 
   // Whisper đã từng chạy cho video này → dùng lại, khỏi tốn tiền
   if (isWhisper(lang) || !lang) {
@@ -506,7 +508,7 @@ async function fetchTranscript(
         // Còn đoạn thiếu dấu câu (AI hết lượt) → chỉ giữ tạm, lần sau lấy lại
         const ttl = picked.track.auto && punctuationIncomplete(segments) ? INCOMPLETE_TTL : null;
         setCached(cacheKey, result, ttl);
-        if (!lang) setCached(`ytp:${videoId}:${picked.track.languageCode}`, result, ttl);
+        if (!lang) setCached(`ytp:${videoId}:${trackKey(picked.track)}`, result, ttl);
         return result;
       }
       ytError = new Error("Phụ đề rỗng hoặc không đọc được.");
