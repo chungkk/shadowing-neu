@@ -958,7 +958,7 @@ function moveProgress(db: DatabaseSync, source: string, map: SentenceMap) {
   for (const r of rows) {
     const list = (json: string, need: "every" | "some") => {
       const has = new Set(JSON.parse(json || "[]") as number[]);
-      return JSON.stringify(news.filter(({ old }) => old[need]((i) => has.has(i))).map(({ k }) => k));
+      return JSON.stringify(news.filter(({ old }) => old.length > 0 && old[need]((i) => has.has(i))).map(({ k }) => k));
     };
     const done = JSON.parse(r.dict_done || "{}") as Record<string, DictResult>;
     const drafts = JSON.parse(r.dict_drafts || "{}") as Record<string, DictDraft>;
