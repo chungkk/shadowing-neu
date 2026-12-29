@@ -6,14 +6,14 @@ import { whisperEnabled } from "./whisper";
 import { maxSourceBytes, transcribeLongAudio } from "./audio-prep";
 import { isPodcastId } from "./media";
 import { addPunctuation, ensurePunctuation, lacksPunctuation, punctuationEnabled, punctuationIncomplete } from "./punctuate";
-import { trackKey } from "./track-key";
+import { trackKey, WHISPER_KEY } from "./track-key";
 import { YtdlpMissingError, ytdlpAudio, ytdlpCaptions, ytdlpVideo } from "./ytdlp";
 import { allow } from "./rate-limit";
 
 export { extractVideoId } from "./youtube-id";
 
 /** Giá trị `lang` đặc biệt: bỏ qua phụ đề YouTube, tạo bằng Whisper ("-v2": mã đã lưu trong DB, giữ nguyên; "whisper" = v1 cũ, không đọc nữa) */
-export const WHISPER = "whisper-v2";
+export const WHISPER = WHISPER_KEY;
 export const isWhisper = (code?: string) => code === WHISPER;
 
 export type Track = { languageCode: string; name: string; auto: boolean };

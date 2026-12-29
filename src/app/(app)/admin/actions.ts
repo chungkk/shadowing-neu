@@ -7,7 +7,7 @@ import { refresh } from "next/cache";
 import { adminSetPassword, envAdminEmail, requireAdmin } from "@/lib/auth";
 import { bulkPatchLessons, createLesson, type PodcastSource, deleteFeedback, deleteLessons, getLesson, getUserById, LEVELS, listLessons, deleteSavedTranscripts, getCached, savedTranscriptKeys, setCached, setFeedbackStatus, setUserRole, updateLesson, bumpSessionVersion, emailTaken, resetQuiz, setUserEmailVerified, setVerifiedEmail, updateUserName, QUIZ_MODULES, type FeedbackStatus, type Level, type QuizModule, type Role } from "@/lib/db";
 import { trackKey } from "@/lib/track-key";
-import { extractVideoId, getYouTubeTranscript, type Transcript } from "@/lib/youtube";
+import { extractVideoId, getYouTubeTranscript, isWhisper, type Transcript } from "@/lib/youtube";
 import { keepWordTimings, parseFixedSrt, parseSubtitleFile, toSrt, type Segment } from "@/lib/subtitles";
 import { prewarmPhrases } from "@/lib/phrases";
 import { removeAccount, validEmail } from "@/lib/account";
@@ -212,6 +212,8 @@ export async function saveLesson(_: FormState, formData: FormData): Promise<Form
   const track = String(formData.get("track") ?? "").trim();
   const fixed = formData.get("fixed") === "1"; // SRT là các câu admin đã cố định (thẻ Chỉnh thời gian)
 
+  let keepLines = formData.get("keepLines") === "1"; // mỗi dòng SRT = 1 câu
+
   const podcastRaw = String(formData.get("podcast") ?? "");
   const podcastRef = podcastRaw ? parsePodcastRef(podcastRaw) : null;
   if (podcastRaw && !podcastRef) return { error: "Tập podcast không hợp lệ — tải lại danh sách tập." };
@@ -240,6 +242,7 @@ export async function saveLesson(_: FormState, formData: FormData): Promise<Form
         ? await getPodcastTranscript(await resolveEpisode(podcastRef), { feedLanguage: podcastRef.feedLanguage })
         : await getYouTubeTranscript(videoId, undefined, { whisper: true });
       segments = d.segments;
+      if (!id) keepLines = isWhisper(d.track.languageCode); // bài mới lấy bằng Whisper → giữ đúng từng dòng, như lúc bấm Lấy phụ đề
       title ||= d.title;
     } catch (e) {
       return { error: (e as Error).message };
@@ -251,6 +254,8 @@ export async function saveLesson(_: FormState, formData: FormData): Promise<Form
     segments = segments.map((s) => {
       const c: Segment = { ...s };
       delete c.fixed;
+      delete c.line;
+      if (keepLines) c.line = true;
       return c;
     });
   if (!segments.length) return { error: "Phụ đề trống hoặc sai định dạng SRT" };

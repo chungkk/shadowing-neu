@@ -67,6 +67,7 @@ async function Edit({ params, searchParams }: PageProps<"/admin/[id]">) {
           srt: toSrt(lesson.segments),
           segments: lesson.segments,
           fixed: lesson.segments.length > 0 && lesson.segments.every((s) => s.fixed),
+          keepLines: lesson.segments.length > 0 && lesson.segments.every((s) => s.line),
         }}
       />
     </>

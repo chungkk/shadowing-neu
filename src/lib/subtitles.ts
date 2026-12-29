@@ -5,6 +5,7 @@ export type Segment = {
   words?: Word[]; // phụ đề tự động YouTube (srv3) có thời gian từng từ → cắt câu chính xác
   turn?: true; // dòng này mở đầu lượt người nói mới (`>>`, `- `, `Sprecher:`…) — dấu đã bị lọc khỏi `text`
   fixed?: true; // câu admin đã chỉnh thời gian (thẻ "Chỉnh thời gian") — mọi dòng đều có → dùng nguyên, không tự tách / gộp lại
+  line?: true; // giữ đúng từng dòng SRT (admin chọn, mặc định cho Whisper) — mọi dòng đều có → mỗi dòng 1 câu; giờ vẫn được canh tự động (khác `fixed`)
 };
 
 // end: thời điểm hết từ (chỉ Whisper v2 có). Không có → coi như kéo tới lúc bắt đầu từ kế tiếp
@@ -382,6 +383,14 @@ export function mergeIntoSentences(segs: Segment[], splitWords = SPLIT_WORDS): S
   // Admin đã cố định câu → người học thấy đúng các câu đó
   if (segs.length && segs.every((s) => s.fixed)) return segs.map((s) => ({ ...s }));
   const toks = tokenize(segs);
+  // Giữ đúng từng dòng: mỗi dòng 1 câu, không tách ở chỗ ngừng, không ghép câu ngắn
+  if (segs.length && segs.every((s) => s.line)) {
+    let k = 0;
+    return segs.flatMap((s) => {
+      const g = toks.slice(k, (k += s.words?.length ?? s.text.split(/\s+/).filter(Boolean).length));
+      return g.length ? [{ start: g[0].t, end: g[g.length - 1].end, text: g.map((x) => x.w).join(" ") }] : [];
+    });
+  }
   const groups: Tok[][] = [];
   let cur: Tok[] = [];
   for (const tok of toks) {

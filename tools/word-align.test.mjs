@@ -230,3 +230,20 @@ test("dropPastEnd: bỏ câu nằm sau khi audio đã hết; không biết thờ
   assert.deepEqual(wa.dropPastEnd(segs, 109.1), segs.slice(0, 1));
   assert.deepEqual(wa.dropPastEnd(segs, 0), segs);
 });
+
+test("giữ đúng từng dòng SRT: không tách ở chỗ ngừng, không ghép câu ngắn, canh giờ xong vẫn giữ", () => {
+  const segs = [
+    { start: 0.26, end: 5.92, text: "Ich heiße Nevin.", words: [[0.26, "Ich", 0.5], [0.5, "heiße", 1], [5.3, "Nevin.", 5.92]] },
+    { start: 9.88, end: 10.52, text: "Kenn ich Sie?", words: [[9.88, "Kenn", 10], [10, "ich", 10.2], [10.2, "Sie?", 10.52]] },
+    { start: 11, end: 13.64, text: "Nein, ich bin neu hier." }, // dòng admin sửa: không còn giờ từng từ
+  ];
+  const lines = segs.map((s) => ({ ...s, line: true }));
+  const texts = segs.map((s) => s.text);
+  assert.notDeepEqual(mergeIntoSentences(segs).map((s) => s.text), texts);
+  const out = mergeIntoSentences(lines);
+  assert.deepEqual(out.map((s) => s.text), texts);
+  assert.equal(out[0].start, 0.26);
+  assert.ok(out[1].end <= out[2].start);
+  const times = alignInput(lines).words.map(([t]) => [t, t + 0.2]);
+  assert.deepEqual(mergeIntoSentences(applyAlignment(lines, times)).map((s) => s.text), texts);
+});

@@ -11,7 +11,7 @@ import { PODCAST_FALLBACK_THUMB } from "@/lib/media";
 import { LessonPreviewPanel, useLessonPreview } from "./LessonPreview";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import SrtTimingEditor from "./SrtTimingEditor";
-import { trackKey } from "@/lib/track-key";
+import { trackKey, WHISPER_KEY } from "@/lib/track-key";
 
 const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
 
@@ -26,6 +26,7 @@ export type LessonFormValues = {
   srt: string;
   segments?: Segment[];
   fixed?: boolean; // các dòng là câu admin đã cố định
+  keepLines?: boolean; // mỗi dòng SRT = 1 câu
   podcast?: PodcastRef | null; // bài podcast đang sửa
 };
 
@@ -55,13 +56,16 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
   const [baseSegments, setBaseSegments] = useState<Segment[]>(initial?.segments ?? []);
   // Đã chỉnh ở thẻ "Chỉnh thời gian" → SRT là đúng các câu người học thấy, lưu kèm dấu cố định (không tự tách / gộp lại)
   const [fixed, setFixed] = useState(initial?.fixed ?? false);
+  // Mỗi dòng SRT = 1 câu. Whisper chia câu sẵn → bài mới bật sẵn; bài đã có thì giữ lựa chọn cũ (tiến độ học lưu theo số câu)
+  const [keepLines, setKeepLines] = useState(initial?.keepLines ?? false);
   // Bản lúc mở trang / vừa lấy phụ đề → nút "Đặt lại" khi chỉnh thời gian lung tung
-  const [snapshot, setSnapshot] = useState({ srt: initial?.srt ?? "", fixed: initial?.fixed ?? false });
-  const dirty = srt !== snapshot.srt || fixed !== snapshot.fixed;
+  const [snapshot, setSnapshot] = useState({ srt: initial?.srt ?? "", fixed: initial?.fixed ?? false, keepLines: initial?.keepLines ?? false });
+  const dirty = srt !== snapshot.srt || fixed !== snapshot.fixed || keepLines !== snapshot.keepLines;
   const resetSubs = () => {
     if (!window.confirm("Bỏ mọi thay đổi phụ đề / thời gian, quay về bản lúc mở trang?")) return;
     setSrt(snapshot.srt);
     setFixed(snapshot.fixed);
+    setKeepLines(snapshot.keepLines);
   };
   // Giữ trong state (không dùng defaultValue): React 19 reset form sau khi gửi → lưu lỗi sẽ mất các ô này
   const [level, setLevel] = useState(initial?.level ?? "A1");
@@ -73,10 +77,10 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
     if (!lines.length) return null;
     return {
       lines: lines.length,
-      sentences: mergeIntoSentences(lines),
+      sentences: mergeIntoSentences(keepLines && !fixed ? lines.map((s) => ({ ...s, line: true as const })) : lines.map((s) => ({ ...s, line: undefined }))),
       withWords: lines.filter((s) => s.words?.length).length,
     };
-  }, [srt, baseSegments, fixed]);
+  }, [srt, baseSegments, fixed, keepLines]);
   // Thẻ Chỉnh thời gian làm việc trên đúng các câu người học thấy; sửa lần đầu → SRT thành các câu đó + cố định
   const timingSrt = useMemo(() => (fixed ? srt : toSrt(counts?.sentences ?? [])), [fixed, srt, counts]);
   const changeTiming = (next: string) => {
@@ -108,17 +112,24 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
   const [fetchError, setFetchError] = useState("");
   const [wanted, setWanted] = useState(""); // bản vừa chọn, đang tải → ô chọn hiện đúng mục đó thay vì nhảy về bản cũ
 
+  /** Đưa phụ đề vừa lấy vào form */
+  const applySubs = (res: Extract<FetchResult, { srt: string }>) => {
+    const lines = initial?.id ? keepLines : res.lang === WHISPER_KEY;
+    setInfo(res);
+    setSrt(res.srt);
+    setFixed(false);
+    setKeepLines(lines);
+    setSnapshot({ srt: res.srt, fixed: false, keepLines: lines });
+    setBaseSegments(res.segments);
+  };
+
   const load = (lang?: string, ref: PodcastRef | null = podcast) =>
     startFetch(async () => {
       setFetchError("");
       const res = isPodcastUrl && ref ? await fetchPodcastSubtitles(ref, lang) : await fetchSubtitles(url, lang);
       if ("error" in res) return setFetchError(res.error);
       if (res.podcast) setPodcast(res.podcast);
-      setInfo(res);
-      setSrt(res.srt);
-      setFixed(false);
-      setSnapshot({ srt: res.srt, fixed: false });
-      setBaseSegments(res.segments);
+      applySubs(res);
       if (!title || title === info?.title) setTitle(res.title);
     });
 
@@ -138,11 +149,7 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
       const sub = await fetchPodcastSubtitles(pick.ref);
       if ("error" in sub) return setFetchError(sub.error);
       if (sub.podcast) setPodcast(sub.podcast);
-      setInfo(sub);
-      setSrt(sub.srt);
-      setFixed(false);
-      setSnapshot({ srt: sub.srt, fixed: false });
-      setBaseSegments(sub.segments);
+      applySubs(sub);
       setTitle((t) => t || sub.title);
     });
 
@@ -169,6 +176,7 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
       {backTo && <input type="hidden" name="back" value={backTo} />}
       {info?.lang && <input type="hidden" name="track" value={info.lang} />}
       {fixed && <input type="hidden" name="fixed" value="1" />}
+      {keepLines && !fixed && <input type="hidden" name="keepLines" value="1" />}
       {isPodcastUrl && podcast && <input type="hidden" name="podcast" value={JSON.stringify(podcast)} />}
 
       <div className="card flex flex-col gap-3">
@@ -486,9 +494,18 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
             spellCheck={false}
           />
         )}
+        {counts && !fixed && (
+          <label className="check text-sm font-semibold text-foreground">
+            <input type="checkbox" checked={keepLines} onChange={(e) => setKeepLines(e.target.checked)} />
+            Giữ đúng từng dòng SRT (mỗi dòng là một câu, máy không tự gộp / tách)
+          </label>
+        )}
+        {initial?.id && keepLines !== (initial.keepLines ?? false) && !fixed && (
+          <span className="field-hint text-amber">Bài đã có người học: đổi cách chia câu làm số câu thay đổi, tiến độ cũ của họ có thể lệch.</span>
+        )}
         {counts && (
           <span className="field-hint">
-            {counts.lines} dòng → người học thấy {counts.sentences.length} câu (tự gộp/tách theo dấu câu và chỗ ngừng
+            {counts.lines} dòng → người học thấy {counts.sentences.length} câu ({fixed ? "câu đã cố định" : keepLines ? "đúng từng dòng SRT" : "tự gộp/tách theo dấu câu và chỗ ngừng"}
             {counts.withWords > 0 ? " · có thời gian từng từ" : ""})
           </span>
         )}
