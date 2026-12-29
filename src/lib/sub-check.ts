@@ -1,7 +1,7 @@
 import "server-only";
 import { lessonBackgroundProviders, nextChatJsonProviders } from "./ai-providers";
 import type { Segment } from "./subtitles";
-import { applyChoices, bare, findConflicts, isCut, norm, soundsLike, votes, wordsOf, type Conflict } from "./sub-compare";
+import { applyChoices, bare, findConflicts, isCut, leaning, norm, soundsLike, votes, withinLine, wordsOf, type Conflict } from "./sub-compare";
 import { chatJson } from "./translate";
 
 /**
@@ -9,7 +9,8 @@ import { chatJson } from "./translate";
  * So từng từ → chỗ nào hai bên khác nhau thì phân xử, theo thứ tự:
  *   1. Lượt nghe thứ hai (model Whisper còn lại) nghe giống phụ đề kia → 2 / 3 → sửa.
  *   2. Whisper viết cụt chữ ("Repr" ↔ "Repräsentantenhaus") hoặc chữ kia có trong tiêu đề / mô tả video (tên riêng) → sửa.
- *   3. Còn lại hỏi AI. Phụ đề do NGƯỜI làm và nghe na ná → sửa. Phụ đề tự động → chỉ báo admin nghe lại.
+ *   3. Còn lại hỏi AI. AI chọn phụ đề kia → sửa nếu lượt nghe thứ hai cũng nghiêng về nó (`leaning`), hoặc phụ đề do NGƯỜI làm
+ *      và nghe na ná. Không thì chỉ báo admin nghe lại.
  * Đo 2026-12-29 (tools/sub-compare.test.mjs giữ lại các ca thật): để AI tự chọn trên phụ đề tự động thì lợi bất cập hại
  * ("Sanovo" → "Sanofi", "Dr. Kopf" → "Kopp"); bỏ phiếu 2 / 3 thì không sửa hỏng chỗ nào.
  */
@@ -101,11 +102,16 @@ export async function checkWithSubtitles(
     else rest.push(c);
   }
   const byAi = await judge(segs.flatMap((s) => wordsOf(s).map((w) => w[1])), rest, kind, title);
-  const sure = kind === "human" ? byAi.filter((p) => soundsLike(p.conflict)) : [];
+  const leans = again ? leaning(segs, conflicts, again) : new Set<Conflict>();
+  const sure = byAi.filter((p) => leans.has(p.conflict) || (kind === "human" && soundsLike(p.conflict)));
+  const fits = withinLine(segs, conflicts);
+  const chosen = [...picks, ...sure];
+  const fixes = chosen.filter((p) => fits.has(p.conflict));
+  const doubts = [...chosen.filter((p) => !fits.has(p.conflict)), ...byAi.filter((p) => !sure.includes(p))];
   const show = (list: Pick[]): SubFix[] =>
     list.map((p) => ({ time: p.conflict.time, heard: bare(p.conflict.heard), now: bare(p.text) })).sort((a, b) => a.time - b.time);
   return {
-    segments: applyChoices(segs, [...picks, ...sure]),
-    check: { ref: kind, fixes: show([...picks, ...sure]), doubts: show(byAi.filter((p) => !sure.includes(p))) },
+    segments: applyChoices(segs, fixes),
+    check: { ref: kind, fixes: show(fixes), doubts: show(doubts) },
   };
 }

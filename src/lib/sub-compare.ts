@@ -91,7 +91,7 @@ const styleOnly = (a: string[], b: string[]) =>
   (a.length === b.length && a.every((w, i) => norm(w) === norm(b[i]) || norm(w) === `${norm(b[i])}e` || norm(b[i]) === `${norm(w)}e`));
 
 /** Chỗ hai bản nghe khác nhau. `match` = tỉ lệ từ khớp (thấp → hai bản không cùng audio / ngôn ngữ, đừng dùng) */
-export function findConflicts(whisper: Segment[], ref: Segment[]): { conflicts: Conflict[]; match: number } {
+export function findConflicts(whisper: Segment[], ref: Segment[], maxWords = MAX_WORDS): { conflicts: Conflict[]; match: number } {
   const a = toks(whisper);
   const b = toks(ref).filter((t) => t.n);
   if (!a.length || !b.length) return { conflicts: [], match: 0 };
@@ -106,7 +106,7 @@ export function findConflicts(whisper: Segment[], ref: Segment[]): { conflicts: 
     const from = pi + 1;
     pi = i;
     pj = j;
-    if (!x.length || !y.length || x.length > MAX_WORDS || y.length > MAX_WORDS) continue;
+    if (!x.length || !y.length || x.length > maxWords || y.length > maxWords) continue;
     // Tiếng đệm chỉ một bên ghi lại ("Transferrin äh") → bỏ khỏi hai đầu
     while (y.length && HUM.test(y[0].n)) y.shift();
     while (y.length && HUM.test(y[y.length - 1].n)) y.pop();
@@ -156,11 +156,47 @@ export function votes(whisper: Segment[], conflicts: Conflict[], again: Segment[
   return out;
 }
 
+/**
+ * Chỗ hai lượt nghe của Whisper ra hai chữ khác nhau (Whisper không chắc) mà lượt hai nghe gần bản tham khảo hơn gần lượt đầu:
+ * "schön im Trag. Gibt es" / "Schön in Krag, dürft ihr" ↔ "Schönen guten Tag. Darf ich". Chưa đủ để tự sửa, phải có AI chọn cùng.
+ * Các chỗ khác nhau chồng lên nhau được xét chung cả cụm.
+ */
+export function leaning(whisper: Segment[], conflicts: Conflict[], again: Segment[]): Set<Conflict> {
+  const out = new Set<Conflict>();
+  const words = toks(whisper).map((t) => t.w);
+  const fill = (list: Conflict[], from: number, to: number) => {
+    const ws: string[] = [];
+    for (let i = from; i < to; ) {
+      const c = list.find((x) => x.from === i);
+      ws.push(...(c ? c.alt : [words[i]]));
+      i = c ? c.to : i + 1;
+    }
+    return joined(ws);
+  };
+  for (const o of findConflicts(whisper, again, MAX_WORDS * 2).conflicts) {
+    const near = conflicts.filter((c) => o.from < c.to && o.to > c.from);
+    if (!near.length) continue;
+    const from = Math.min(o.from, near[0].from);
+    const to = Math.max(o.to, near[near.length - 1].to);
+    const second = fill([o], from, to);
+    const toRef = distance(second, fill(near, from, to));
+    if (toRef <= LIKE && toRef < distance(second, joined(words.slice(from, to)))) for (const c of near) out.add(c);
+  }
+  return out;
+}
+
 const TAIL = /[.,!?…:;"»“”')]+$/;
 const HEAD = /^[„"»«“'(]+/;
 /** Chữ để hiện cho admin: bỏ dấu câu hai đầu */
 export const bare = (ws: string[]) => ws.join(" ").replace(TAIL, "").replace(HEAD, "");
 const upper = (w: string) => w.replace(/\p{L}/u, (c) => c.toUpperCase());
+
+/** Những chỗ nằm gọn trong một dòng: `applyChoices` chỉ thay được ở đó */
+export function withinLine(segs: Segment[], conflicts: Conflict[]): Set<Conflict> {
+  let k = 0;
+  const ends = segs.map((s) => (k += wordsOf(s).length));
+  return new Set(conflicts.filter((c) => !ends.some((e) => e > c.from && e < c.to)));
+}
 
 /** Thay chữ ở các chỗ đã chọn; dấu câu, dòng và khoảng giờ của Whisper giữ nguyên */
 export function applyChoices(segs: Segment[], picks: { conflict: Conflict; text: string[] }[]): Segment[] {
@@ -183,7 +219,7 @@ export function applyChoices(segs: Segment[], picks: { conflict: Conflict; text:
         const start = old[0][0];
         const last = old[len - 1];
         const end = last[2] ?? ws[i + len]?.[0] ?? s.end;
-        const text = p.text.map((w) => w.replace(TAIL, "").replace(HEAD, "")).filter(Boolean);
+        const text = bare(p.text).split(" ").filter(Boolean); // dấu câu ở giữa giữ lại ("guten Tag. Darf ich")
         text[0] = (old[0][1].match(HEAD)?.[0] ?? "") + (prevEnds ? upper(text[0]) : text[0]);
         text[text.length - 1] += last[1].match(TAIL)?.[0] ?? "";
         const total = text.reduce((n, w) => n + w.length + 1, 0);

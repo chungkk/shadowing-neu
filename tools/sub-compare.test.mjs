@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-const { applyChoices, findConflicts, isCut, soundsLike, swapText, votes } = await import(new URL("../src/lib/sub-compare.ts", import.meta.url).href);
+const { applyChoices, findConflicts, isCut, leaning, soundsLike, swapText, votes, withinLine } = await import(new URL("../src/lib/sub-compare.ts", import.meta.url).href);
 /** Mỗi dòng 1 câu, 0,4 giây / từ, dòng cách nhau 1 giây */
 const subs = (...lines) => {
   let t = 0;
@@ -48,6 +48,18 @@ test("lượt nghe thứ hai giống bản kia → sửa; giống chữ cũ → 
   ]);
 });
 
+test("hai lượt nghe khác nhau: lượt hai nghiêng về bản kia → được sửa; nghiêng về chữ cũ hoặc giống hệt chữ cũ → không", () => {
+  const a = subs("... schön im Trag. Gibt es Ihre Postezahl?", "Hier ist die Muskelschokolade aus Biomilch.", "Das zeigt ein Test von Sanovo aus Berlin.");
+  const ref = subs("Schönen guten Tag. Darf ich Ihre Postleitzahl wissen?", "Hier ist die Musso Schocola aus Biomilch.", "Das zeigt ein Test von Sanofi aus Berlin.");
+  const again = subs("Schön in Krag, dürft ihr die Postanzahl wissen?", "Hier ist die Mousse-Schokolade aus Biomilch.", "Das zeigt ein Test von Sanovo aus Berlin.");
+  const { conflicts } = findConflicts(a, ref);
+  assert.equal(conflicts.length, 4);
+  assert.equal(votes(a, conflicts, again).size, 0);
+  const lean = leaning(a, conflicts, again);
+  const out = applyChoices(a, conflicts.filter((c) => lean.has(c)).map((c) => ({ conflict: c, text: c.alt })));
+  assert.deepEqual(out.map((s) => s.text), ["Schönen guten Tag. Darf ich Ihre Postleitzahl wissen?", a[1].text, a[2].text]);
+});
+
 test("thay chữ giữ dấu câu, chữ hoa đầu câu, giờ của dòng và words khớp text", () => {
   const a = subs("Das war gut. Peter, so schnell geht das.");
   const [c] = findConflicts(a, subs("Das war gut. seht ihr? so schnell geht das.")).conflicts;
@@ -63,6 +75,7 @@ test("chỗ khác nhau vắt qua hai dòng → giữ nguyên", () => {
   const a = subs("Wir sehen den blauen", "Elefant im Zoo heute.");
   const conflicts = findConflicts(a, subs("Wir sehen den grauen", "Elefanten im Zoo heute.")).conflicts;
   assert.deepEqual(applyChoices(a, conflicts.map((c) => ({ conflict: c, text: c.alt }))).map((s) => s.text), a.map((s) => s.text));
+  assert.equal(withinLine(a, conflicts).size, 0);
 });
 
 test("chữ cụt và nghe na ná", () => {
