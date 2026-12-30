@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/auth";
 import { channelBack, lessonFormBack } from "@/lib/channel-back";
 import { getLesson } from "@/lib/db";
 import { polishReport, polishWaiting } from "@/lib/lesson-polish";
+import { isAdding } from "@/lib/lesson-adding";
 import { alignEnabled } from "@/lib/lesson-align";
 import { lessonPath } from "@/lib/slug";
 import { toSrt } from "@/lib/subtitles";
@@ -20,6 +21,7 @@ async function Edit({ params, searchParams }: PageProps<"/admin/[id]">) {
   const { back } = await searchParams;
   const backHref = channelBack(back);
   const polished = polishReport(lesson.id);
+  const adding = isAdding(lesson.id);
 
   return (
     <>
@@ -64,7 +66,8 @@ async function Edit({ params, searchParams }: PageProps<"/admin/[id]">) {
           slug: lesson.slug,
           description: lesson.description,
           level: lesson.level,
-          published: lesson.published,
+          published: lesson.published || adding,
+          adding,
           // Đúng các dòng đã lưu (người học thấy bản gộp câu của chúng) — không gộp sẵn ở đây,
           // vì gộp lại lần nữa khi lưu sẽ ra số câu khác → lệch tiến độ / điểm Dictation của người học
           srt: toSrt(lesson.segments),

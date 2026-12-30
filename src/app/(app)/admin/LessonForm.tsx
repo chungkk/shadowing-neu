@@ -27,6 +27,7 @@ export type LessonFormValues = {
   description: string;
   level: string;
   published: boolean;
+  adding?: boolean; // bài đang thêm: chưa hiện, xong thì tự hiện
   srt: string;
   segments?: Segment[];
   fixed?: boolean; // các dòng là câu admin đã cố định
@@ -362,7 +363,7 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
         </label>
         <label className="check text-sm font-semibold text-foreground">
           <input type="checkbox" name="published" checked={published} onChange={(e) => setPublished(e.target.checked)} />
-          Đăng công khai (bỏ chọn = bản nháp)
+          {initial?.adding ? "Xong thì tự hiện với người học (bỏ chọn = bản nháp)" : "Đăng công khai (bỏ chọn = bản nháp)"}
         </label>
       </div>
 

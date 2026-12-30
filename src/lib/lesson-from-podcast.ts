@@ -1,5 +1,6 @@
 import "server-only";
-import { createLesson, type Level } from "./db";
+import type { Level } from "./db";
+import { addLesson } from "./lesson-adding";
 import { getPodcastTranscript, type PodcastEpisode, type PodcastFeed } from "./podcast";
 import { prewarmPhrases } from "./phrases";
 
@@ -20,7 +21,7 @@ export async function createLessonFromEpisode(v: {
   const { feed, episode: ep } = v;
   const t = await getPodcastTranscript(ep, { feedLanguage: feed.language, whisper: v.whisper });
   if (!t.segments.length) throw new Error("Tập này không có phụ đề");
-  const id = createLesson({
+  const id = addLesson({
     title: (v.title ?? ep.title).trim().slice(0, 200) || ep.title,
     videoId: t.videoId,
     description: v.description ?? "",

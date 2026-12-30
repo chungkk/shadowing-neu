@@ -16,6 +16,7 @@ import {
   ChristmasUsersIcon as Users,
   ChristmasVideoIcon as ListVideo,
 } from "@/components/FestiveIcons";
+import { addingIds } from "@/lib/lesson-adding";
 import { crawlAlertCount } from "@/lib/access-log";
 import { requireAdmin } from "@/lib/auth";
 import {
@@ -88,11 +89,23 @@ async function Overview() {
       cta: "Xử lý",
     });
   }
-  if (stats.lessons.draft > 0) {
+  const adding = addingIds().size;
+  const drafts = stats.lessons.draft - adding;
+  if (adding > 0) {
+    queueItems.push({
+      id: "adding",
+      tone: "ink",
+      title: `${fmt(adding)} bài đang thêm`,
+      sub: "Các máy đang nghe và sửa phụ đề. Xong thì bài tự hiện với người học.",
+      href: "/admin/new-lessons",
+      cta: "Theo dõi",
+    });
+  }
+  if (drafts > 0) {
     queueItems.push({
       id: "draft",
       tone: "warn",
-      title: `${fmt(stats.lessons.draft)} bài học đang ở bản nháp`,
+      title: `${fmt(drafts)} bài học đang ở bản nháp`,
       sub: "Kiểm tra phụ đề, bật Dictation và đăng công khai khi sẵn sàng.",
       href: "/admin/lessons?f=draft",
       cta: "Xem nháp",

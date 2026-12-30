@@ -1,6 +1,7 @@
 import "server-only";
 import { lessonBackgroundProviders } from "./ai-providers";
 import { lessonsToTranslate } from "./db";
+import { isAdding } from "./lesson-adding";
 import { mergeIntoSentences, type Segment } from "./subtitles";
 import { reviewLessonLines, translateLessonLines, translationState } from "./translate";
 
@@ -56,6 +57,7 @@ async function translateLesson(id: number, texts: string[], lesson: string): Pro
 export function runLessonTranslate(): Promise<void> {
   return (g.__lessonTr ??= (async () => {
     for (const l of lessonsToTranslate(DAYS)) {
+      if (isAdding(l.id)) continue; // phụ đề còn đang được sửa → dịch khi bài đã xong
       const texts = mergeIntoSentences(JSON.parse(l.segments) as Segment[]).map((s) => s.text.trim()).filter(Boolean);
       if (!(await translateLesson(l.id, texts, [l.title, l.channel].filter(Boolean).join(" · ")))) return;
     }

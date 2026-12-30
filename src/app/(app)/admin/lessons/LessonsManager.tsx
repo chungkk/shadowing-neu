@@ -51,6 +51,7 @@ export type AdminLessonItem = {
   coverUrl: string | null;
   level: Level;
   published: boolean;
+  adding: boolean; // đang thêm: xong thì tự hiện
   open: boolean;
   channel: string | null;
   channelUrl: string | null;
@@ -158,7 +159,7 @@ function matchesQuery(l: AdminLessonItem, qNorm: string): boolean {
 const matchesFilter: Record<Filter, (l: AdminLessonItem) => boolean> = {
   all: () => true,
   published: (l) => l.published,
-  draft: (l) => !l.published,
+  draft: (l) => !l.published && !l.adding,
   open: (l) => l.open,
   locked: (l) => !l.open,
 };
@@ -978,10 +979,10 @@ export default function LessonsManager({
                           type="button"
                           disabled={busy}
                           aria-pressed={l.published}
-                          title={l.published ? "Bấm để chuyển về bản nháp" : "Bấm để đăng công khai"}
+                          title={l.published ? "Bấm để chuyển về bản nháp" : l.adding ? "Đang hoàn thiện phụ đề, xong sẽ tự hiện — bấm để hiện ngay" : "Bấm để đăng công khai"}
                           onClick={() => onTogglePublishOne(l)}
                           className={`badge hit-44 min-h-7 cursor-pointer gap-1 px-2.5 transition-shadow hover:ring-1 hover:ring-current/40 disabled:cursor-wait disabled:opacity-70 ${
-                            l.published ? "badge-ok" : "badge-muted"
+                            l.published ? "badge-ok" : l.adding ? "badge-gold" : "badge-muted"
                           }`}
                         >
                           {busy ? (
@@ -991,7 +992,7 @@ export default function LessonsManager({
                           ) : (
                             <Circle className="size-3.5" aria-hidden />
                           )}
-                          {busy ? "Đang lưu…" : l.published ? "Đã đăng" : "Nháp"}
+                          {busy ? "Đang lưu…" : l.published ? "Đã đăng" : l.adding ? "Đang thêm" : "Nháp"}
                         </button>
                         <ButtonLink href={lessonPath(l.slug)} variant="ghost" size="sm">
                           Xem

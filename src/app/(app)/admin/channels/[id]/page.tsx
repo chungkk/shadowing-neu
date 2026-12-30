@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, CircleCheck, ExternalLink, FileText, Headphones, RefreshCw, Tv } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
+import { addingIds } from "@/lib/lesson-adding";
 import { getChannel, LEVELS, lessonsByVideoIds, recentAutoPosts, saveChannel, type AutoPostStatus, type YtChannel } from "@/lib/db";
 import { fetchFeed, podcastVideoId } from "@/lib/podcast";
 import { isPodcastId, PODCAST_FALLBACK_THUMB } from "@/lib/media";
@@ -222,6 +223,7 @@ async function Episodes({ channel, limit, filter }: { channel: YtChannel; limit:
   const all = [...feed.episodes].sort((a, b) => (b.pubDate ?? 0) - (a.pubDate ?? 0));
   const episodes = all.slice(0, limit).map((e) => ({ ...e, id: podcastVideoId(e) }));
   const lessons = lessonsByVideoIds(episodes.map((e) => e.id));
+  const adding = addingIds();
   const base = channelPath(channel);
   const doneCount = episodes.filter((e) => lessons.has(e.id)).length;
   const shown = episodes.filter((e) => (filter === "all" ? true : filter === "done" ? lessons.has(e.id) : !lessons.has(e.id)));
@@ -295,7 +297,7 @@ async function Episodes({ channel, limit, filter }: { channel: YtChannel; limit:
                     <>
                       <span className="badge badge-ok gap-1">
                         <CircleCheck className="size-3.5" aria-hidden />
-                        {lesson.published ? "Đã có bài" : "Đã có bài (nháp)"}
+                        {lesson.published ? "Đã có bài" : adding.has(lesson.id) ? "Đang thêm" : "Đã có bài (nháp)"}
                       </span>
                       <ButtonLink href={`/admin/${lesson.id}`} size="sm" className="ml-auto">
                         Sửa bài
@@ -355,6 +357,7 @@ async function Videos({ params, searchParams }: PageProps<"/admin/channels/[id]"
   if (listing.title !== channel.title || listing.avatar !== channel.avatar || listing.handle !== channel.handle) saveChannel(listing);
 
   const lessons = lessonsByVideoIds(listing.videos.map((v) => v.id));
+  const adding = addingIds();
   const base = channelPath(channel);
   const doneCount = listing.videos.filter((v) => lessons.has(v.id)).length;
   const todoCount = listing.videos.length - doneCount;
@@ -421,7 +424,7 @@ async function Videos({ params, searchParams }: PageProps<"/admin/channels/[id]"
                     <>
                       <span className="badge badge-ok gap-1">
                         <CircleCheck className="size-3.5" aria-hidden />
-                        {lesson.published ? "Đã có bài" : "Đã có bài (nháp)"}
+                        {lesson.published ? "Đã có bài" : adding.has(lesson.id) ? "Đang thêm" : "Đã có bài (nháp)"}
                       </span>
                       <ButtonLink href={`/admin/${lesson.id}`} size="sm" className="ml-auto">
                         Sửa bài

@@ -5,13 +5,14 @@ import { fillChannelNow } from "@/lib/channels";
 import { redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { adminSetPassword, envAdminEmail, requireAdmin } from "@/lib/auth";
-import { bulkPatchLessons, createLesson, type PodcastSource, deleteFeedback, deleteLessons, getLesson, getUserById, LEVELS, listLessons, deleteSavedTranscripts, getCached, savedTranscriptKeys, setCached, setFeedbackStatus, setUserRole, updateLesson, bumpSessionVersion, emailTaken, resetQuiz, setUserEmailVerified, setVerifiedEmail, updateUserName, QUIZ_MODULES, type FeedbackStatus, type Level, type QuizModule, type Role } from "@/lib/db";
+import { bulkPatchLessons, type PodcastSource, deleteFeedback, deleteLessons, getLesson, getUserById, LEVELS, listLessons, deleteSavedTranscripts, getCached, savedTranscriptKeys, setCached, setFeedbackStatus, setUserRole, updateLesson, bumpSessionVersion, emailTaken, resetQuiz, setUserEmailVerified, setVerifiedEmail, updateUserName, QUIZ_MODULES, type FeedbackStatus, type Level, type QuizModule, type Role } from "@/lib/db";
 import { trackKey } from "@/lib/track-key";
 import { checkWithSubtitles, secondEarKey, type SubCheck } from "@/lib/sub-check";
 import { extractVideoId, getYouTubeTranscript, isWhisper, type Transcript } from "@/lib/youtube";
 import { keepWordTimings, parseFixedSrt, parseSubtitleFile, toSrt, type Segment } from "@/lib/subtitles";
 import { prewarmPhrases } from "@/lib/phrases";
 import { removeAccount, validEmail } from "@/lib/account";
+import { addLesson, cancelAdding, isAdding, showLesson } from "@/lib/lesson-adding";
 import { lessonFormBack } from "@/lib/channel-back";
 import { lessonPath, slugify } from "@/lib/slug";
 import { saveChannel, deleteChannel, getChannel, setChannelAutoPost } from "@/lib/db";
@@ -292,16 +293,27 @@ export async function saveLesson(_: FormState, formData: FormData): Promise<Form
     channelUrl: podcastRef.channelUrl,
   };
   const lesson = { title, slug, videoId, description, level, published, segments, podcast };
-  if (id) updateLesson(id, lesson);
+  if (id && isAdding(id)) {
+    // Đang thêm: "Đăng công khai" = xong thì tự hiện; bỏ chọn = thành bản nháp
+    updateLesson(id, { ...lesson, published: false });
+    if (!published) cancelAdding(id);
+  } else if (id) updateLesson(id, lesson);
   else {
-    createLesson(lesson);
+    addLesson(lesson);
     if (!podcast) await fillChannelNow(videoId); // kênh YouTube ngay lúc tạo (bài podcast đã có kênh từ RSS)
   }
   prewarmPhrases(segments);
   const back = lessonFormBack(formData.get("back"));
   // Mở từ trang học → về lại bài, theo slug hiện tại (có thể vừa đổi)
   const saved = id && back?.startsWith("/tieng-duc/") ? getLesson(id) : null;
-  redirect(saved ? lessonPath(saved.slug) : (back ?? "/admin/lessons"));
+  redirect(saved ? lessonPath(saved.slug) : (back ?? (!id && published ? "/admin/new-lessons" : "/admin/lessons")));
+}
+
+/** Bài đang thêm: cho hiện ngay với phụ đề đang có, máy vẫn sửa tiếp phía sau */
+export async function showLessonNow(id: number) {
+  await requireAdmin();
+  showLesson(id, "manual");
+  refresh();
 }
 
 /** Không cho sửa chính mình hoặc tài khoản admin cố định (ADMIN_EMAIL) */

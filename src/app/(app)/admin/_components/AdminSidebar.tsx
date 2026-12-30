@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, GraduationCap, HeartPulse, Menu, MessagesSquare, Mic, PenLine, ScanEye, X } from "lucide-react";
+import { ArrowLeft, GraduationCap, HeartPulse, ListChecks, Menu, MessagesSquare, Mic, PenLine, ScanEye, X } from "lucide-react";
 import {
   ChristmasAdminIcon as ShieldCheck,
   ChristmasCaptionsIcon as Captions,
@@ -22,6 +22,7 @@ import { Button, IconButton } from "@/components/ui/Button";
 
 export type SidebarCounts = {
   draftLessons: number;
+  addingLessons: number;
   openFeedback: number;
   pendingComments: number;
   crawlAlerts: number;
@@ -65,6 +66,12 @@ const GROUPS: NavGroup[] = [
           p === "/admin/new" ||
           /^\/admin\/\d+$/.test(p),
         badge: (c) => (c.draftLessons > 0 ? { text: `${c.draftLessons}`, tone: "warn" } : null),
+      },
+      {
+        href: "/admin/new-lessons",
+        label: "Bài mới thêm",
+        icon: ListChecks,
+        badge: (c) => (c.addingLessons > 0 ? { text: `${c.addingLessons}`, tone: "ok" } : null),
       },
       {
         href: "/admin/blog",

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { crawlAlertCount } from "@/lib/access-log";
 import { getCurrentUser } from "@/lib/auth";
 import { adminSidebarCounts } from "@/lib/db";
+import { addingIds } from "@/lib/lesson-adding";
 import AdminSidebar, { AdminSidebarSkeleton } from "./_components/AdminSidebar";
 
 export const metadata: Metadata = {
@@ -13,7 +14,9 @@ export const metadata: Metadata = {
 async function AdminSidebarData() {
   const user = await getCurrentUser();
   if (user?.role !== "admin") return null;
-  return <AdminSidebar counts={{ ...adminSidebarCounts(), crawlAlerts: await crawlAlertCount() }} />;
+  const counts = adminSidebarCounts();
+  const adding = addingIds().size;
+  return <AdminSidebar counts={{ ...counts, draftLessons: Math.max(0, counts.draftLessons - adding), addingLessons: adding, crawlAlerts: await crawlAlertCount() }} />;
 }
 
 export default function AdminLayout({ children }: { children: ReactNode }) {

@@ -121,6 +121,7 @@ export async function polishLesson(
   segs: Segment[],
   audio: { blob: Blob; filename: string },
   nano: (audio: Blob) => Promise<Word[]>,
+  onHeard?: () => void, // Nano nghe xong (phần lâu nhất)
 ): Promise<{ segments: Segment[]; commit: () => void }> {
   const { kind, edited } = originOf(l.videoId, segs);
   const about = `${l.title} ${(dbConn().prepare("SELECT description FROM lessons WHERE id = ?").get(l.id) as { description: string } | undefined)?.description ?? ""}`;
@@ -141,6 +142,7 @@ export async function polishLesson(
 
   return withAudioFile(audio.blob, async ({ dir, duration, silences, cut }) => {
     if (!heard.nano) keep("nano", wordLines(await nano(audio.blob)));
+    onHeard?.();
     await Promise.all([
       optional("whisper", async () => {
         if (heard.whisper || !whisperEnabled()) return;

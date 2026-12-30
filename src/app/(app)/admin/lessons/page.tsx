@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { Plus } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
+import { addingIds } from "@/lib/lesson-adding";
 import { fillLessonChannels } from "@/lib/channels";
 import { channelAvatarLookup, LEVELS, listLessons, type Level } from "@/lib/db";
 import { ListSkeleton } from "@/components/Skeleton";
@@ -56,7 +57,8 @@ async function LessonsContent({ searchParams }: { searchParams: Promise<Record<s
   const findAvatar = channelAvatarLookup();
 
   const publishedCount = lessons.filter((l) => l.published).length;
-  const draftCount = lessons.length - publishedCount;
+  const adding = addingIds();
+  const draftCount = lessons.length - publishedCount - adding.size;
   const publishedOpen = lessons.filter((l) => l.published && l.open).length;
 
   const channelKinds = new Map<string, boolean>();
@@ -76,6 +78,7 @@ async function LessonsContent({ searchParams }: { searchParams: Promise<Record<s
     coverUrl: l.coverUrl ?? null,
     level: l.level,
     published: l.published,
+    adding: adding.has(l.id),
     open: l.open,
     channel: l.channel ?? null,
     channelUrl: l.channelUrl ?? null,
@@ -104,7 +107,7 @@ async function LessonsContent({ searchParams }: { searchParams: Promise<Record<s
       {/* KPI chuẩn hoá */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <KpiCard tone="de" label="Đã đăng" value={publishedCount} sub={`${fmt(publishedOpen)} bài mở · ${fmt(publishedCount - publishedOpen)} bài khoá`} />
-        <KpiCard tone="laixe" label="Bản nháp" value={draftCount} sub="Ẩn với người học" />
+        <KpiCard tone="laixe" label="Bản nháp" value={draftCount} sub={adding.size ? `Ẩn với người học · thêm ${fmt(adding.size)} bài đang thêm` : "Ẩn với người học"} />
         <KpiCard tone="ink" label="Nguồn kênh" value={channelKinds.size} sub={`${fmt(ytChannelCount)} YouTube · ${fmt(podChannelCount)} Podcast`} />
       </div>
 

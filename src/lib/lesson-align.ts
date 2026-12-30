@@ -3,6 +3,7 @@ import { markLessonAlign, nextLessonToAlign, saveAlignedLesson } from "./db";
 import { MAX_SOURCE_BYTES } from "./audio-prep";
 import { downloadEpisodeAudio } from "./podcast";
 import { polishFailed, polishLesson, polishWaiting, preparePolish } from "./lesson-polish";
+import { setAddingStep, showReadyLessons } from "./lesson-adding";
 import { prewarmPhrases } from "./phrases";
 import { alignInput, applyAlignment, type Segment, type Word } from "./subtitles";
 import { ytdlpAudio } from "./ytdlp";
@@ -95,7 +96,9 @@ async function alignLesson(l: NonNullable<ReturnType<typeof nextLessonToAlign>>)
   let polished: (() => void) | null = null;
   if (polishWaiting(l.id)) {
     try {
-      const p = await polishLesson(l, segments, { blob, filename }, async (audio) => (await requestJob<{ words: Word[] }>({ transcribe: true }, audio)).words);
+      setAddingStep(l.id, "listen");
+      const nano = async (audio: Blob) => (await requestJob<{ words: Word[] }>({ transcribe: true }, audio)).words;
+      const p = await polishLesson(l, segments, { blob, filename }, nano, () => setAddingStep(l.id, "fix"));
       segments = p.segments;
       polished = p.commit;
     } catch (e) {
@@ -104,6 +107,7 @@ async function alignLesson(l: NonNullable<ReturnType<typeof nextLessonToAlign>>)
       console.error(`[polish] bài ${l.id}: bỏ qua hoàn thiện chữ:`, (e as Error).message.slice(0, 200));
     }
   }
+  setAddingStep(l.id, "time");
   const r = await requestJob<Result>(alignInput(segments), blob);
   const pct = `${Math.round(r.good * 100)}%`;
   if (r.good < MIN_GOOD) {
@@ -125,6 +129,7 @@ const g = globalThis as unknown as { __alignRunning?: Promise<void>; __alignServ
 export function runLessonAlign(): Promise<void> {
   if (!alignEnabled()) return Promise.resolve();
   preparePolish();
+  showReadyLessons();
   const fails = (g.__alignServiceFails ??= new Map());
   return (g.__alignRunning ??= (async () => {
     for (let l = nextLessonToAlign(); l; l = nextLessonToAlign()) {
@@ -142,7 +147,10 @@ export function runLessonAlign(): Promise<void> {
           fails.delete(l.id);
         }
         markLessonAlign(l.id, l.segments, "error", msg);
+      } finally {
+        setAddingStep(l.id, null);
       }
+      showReadyLessons(); // xong bài nào hiện bài đó, không chờ cả hàng
       await sleep(3_000);
     }
   })().finally(() => {

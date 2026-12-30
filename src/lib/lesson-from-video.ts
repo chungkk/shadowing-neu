@@ -1,5 +1,6 @@
 import "server-only";
-import { createLesson, type Level } from "./db";
+import type { Level } from "./db";
+import { addLesson } from "./lesson-adding";
 import { getSavedTranscript, getYouTubeTranscript } from "./youtube";
 import { prewarmPhrases } from "./phrases";
 import { fillChannelNow } from "./channels";
@@ -23,7 +24,7 @@ export async function createLessonFromVideo(v: {
   if (!segments?.length) segments = (await getYouTubeTranscript(v.videoId, undefined, { whisper: v.whisper, background })).segments;
   if (!segments.length) throw new Error("Video không có phụ đề");
 
-  const id = createLesson({
+  const id = addLesson({
     title: v.title,
     videoId: v.videoId,
     description: v.description ?? "",
