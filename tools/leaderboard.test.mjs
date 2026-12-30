@@ -43,6 +43,7 @@ test("Top 3 không tính admin, admin không có hạng", () => {
   assert.equal(db.getLeaderboard(admin, 3, true).top[0].name, "Lan1 Nguyễn");
   assert.deepEqual(lb.me, { rank: 4, total: 20 });
   assert.equal(lb.players, 13);
+  assert.deepEqual(db.getLeaderboard(0), { top: [], me: { rank: null, total: 0 }, players: 13 }, "khách không nhận danh sách");
   const all = db.getLeaderboard(a);
   assert.equal(all.top.length, 10, "mặc định 10 người");
   assert.equal(all.top.find((r) => r.id === mail).name, "minh.tran", "không lộ email");

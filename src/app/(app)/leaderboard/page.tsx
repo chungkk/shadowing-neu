@@ -126,7 +126,7 @@ async function Board() {
         </section>
       )}
 
-      {!open ? (
+      {!user ? null : !open ? (
         <div className="card empty">
           <Mascot className="size-16" />
           <p className="text-base font-semibold text-foreground">Bảng xếp hạng chung sắp mở</p>
@@ -144,7 +144,7 @@ async function Board() {
       ) : (
         <ol className="card divide-y divide-line overflow-hidden p-0">
           {top.map((r) => {
-            const mine = user ? r.id === user.id : false;
+            const mine = r.id === user.id;
             return (
               <li
                 key={r.id}
@@ -152,7 +152,7 @@ async function Board() {
                 className={`flex min-h-14 items-center gap-3 px-4 py-2.5 ${mine ? "g-rank-me" : ""}`}
               >
                 <span className={`g-rank ${PODIUM[r.rank - 1] ?? "text-muted"}`}>{r.rank}</span>
-                <Avatar user={{ id: r.id, name: r.name, avatarAt: mine && user ? user.avatarAt : null }} className="size-9 text-sm" />
+                <Avatar user={{ id: r.id, name: r.name, avatarAt: mine ? user.avatarAt : null }} className="size-9 text-sm" />
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold sm:text-[0.9375rem]">
                   {r.name}
                   {mine && <span className="badge badge-accent ml-2 align-middle">Bạn</span>}

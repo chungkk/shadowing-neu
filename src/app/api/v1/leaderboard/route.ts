@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getLeaderboard } from "@/lib/db";
 import { allow, clientIp } from "@/lib/rate-limit";
 
-/** GET → bảng xếp hạng điểm + hạng của người đang đăng nhập (khách vẫn xem được danh sách top) */
+/** GET → bảng xếp hạng điểm + hạng của người đang đăng nhập (khách: top rỗng, chỉ có số người) */
 export async function GET() {
   const user = await getCurrentUser();
   if (!user && !allow(`lb:ip:${await clientIp()}`, 120, 60_000)) {
