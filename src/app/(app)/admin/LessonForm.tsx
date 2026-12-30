@@ -34,6 +34,7 @@ export type LessonFormValues = {
   podcast?: PodcastRef | null; // bài podcast đang sửa
   checks?: SubCheck[]; // chỗ đã tự sửa / chưa chắc của lượt hoàn thiện chạy ngầm
   polish?: "waiting" | "done" | "none";
+  marks?: number; // số từ được chỉnh dấu câu / chữ hoa
 };
 
 const fmtDuration = (sec: number | null) => (sec ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}` : "");
@@ -528,7 +529,7 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
             Giữ đúng từng dòng SRT (mỗi dòng là một câu, máy không tự gộp / tách)
           </label>
         )}
-        {initial?.id && initial.polish && !fixed && <PolishButton id={initial.id} state={initial.polish} />}
+        {initial?.id && initial.polish && !fixed && <PolishButton id={initial.id} state={initial.polish} marks={initial.marks} />}
         {checks.length > 0 && !fixed && <SubCheckPanel key={checks.map((c) => `${c.ref}${c.fixes.length}/${c.doubts.length}`).join()} checks={checks} onUse={applyDoubt} />}
         {counts && !fixed && (
           <label className="field-hint flex flex-wrap items-center gap-2">

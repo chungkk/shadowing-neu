@@ -220,3 +220,35 @@ test("ba tai đều nghe khác bài, mỗi tai viết một kiểu → báo", as
   const r = await polishText(subs(say("halte")), [ear("whisper", say("halt's")), ear("nano", say("halte es")), ear("gemini", say("halts"))], { judge: async (items) => items.map(() => 1) });
   assert.deepEqual(r.doubts.map((d) => d.now), ["halte es"]);
 });
+
+// ---- Dấu câu (punct-vote.ts) ----
+const { votePunctuation } = await import(new URL("../src/lib/punct-vote.ts", import.meta.url).href);
+
+test("dấu câu: hai tai cùng ý → theo, chữ hoa / thường của từ sau đi theo; danh từ vẫn viết hoa", async () => {
+  const r = await votePunctuation(subs("Ich hatte schon Wehen. Und dann kam. Bruno auf die Welt, das war schön"), [
+    ear("whisper", "Ich hatte schon Wehen und dann kam Bruno auf die Welt. Das war schön"),
+    ear("nano", "Ich hatte schon Wehen und dann kam Bruno auf die Welt. Das war schön"),
+  ]);
+  assert.equal(textOf(r), "Ich hatte schon Wehen und dann kam Bruno auf die Welt. Das war schön");
+});
+
+test("dấu câu: máy khác bỏ sót tiếng đệm thì dấu cạnh đó không tính; dòng admin sửa giữ nguyên", async () => {
+  const text = "Das hat er für uns gemacht, ne? Und das ist schön.";
+  const ears = ["whisper", "nano"].map((n) => ear(n, "Das hat er für uns gemacht. Und das ist schön."));
+  assert.equal(textOf(await votePunctuation(subs(text), ears)), text);
+  const own = "Ich hatte Wehen. Und dann ging es los.";
+  const other = ["whisper", "nano"].map((n) => ear(n, "Ich hatte Wehen und dann ging es los."));
+  assert.equal(textOf(await votePunctuation(subs(own), other, { lockedLines: [true] })), own);
+});
+
+test("dấu câu: AI chỉ nối được chỗ các tai không thống nhất, và không được đổi từ", async () => {
+  const text = "Der Rückbau beginnt. Mit schwerem Gerät. Wegen der Geschichte mit Papa. Dass er das so arrangiert hat.";
+  const ears = [
+    ear("whisper", "Der Rückbau beginnt. Mit schwerem Gerät. Wegen der Geschichte mit Papa, dass er das so arrangiert hat."),
+    ear("nano", "Der Rückbau beginnt. Mit schwerem Gerät. Wegen der Geschichte mit Papa. Dass er das so arrangiert hat."),
+  ];
+  const good = async (list) => list.map((p) => p.text.replace("beginnt. Mit", "beginnt mit").replace("Papa. Dass", "Papa, dass"));
+  assert.equal(textOf(await votePunctuation(subs(text), ears, { ask: good })), "Der Rückbau beginnt. Mit schwerem Gerät. Wegen der Geschichte mit Papa, dass er das so arrangiert hat.");
+  const bad = async (list) => list.map((p) => p.text.replace("Papa. Dass", "Papa, weil"));
+  assert.equal(textOf(await votePunctuation(subs(text), ears, { ask: bad })), text);
+});

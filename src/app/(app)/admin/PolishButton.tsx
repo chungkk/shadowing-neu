@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 
 /** Trang Sửa bài: trạng thái lượt hoàn thiện phụ đề (lib/lesson-polish.ts) và nút cho nhiều máy nghe lại cả bài */
-export default function PolishButton({ id, state }: { id: number; state: "waiting" | "done" | "none" }) {
+export default function PolishButton({ id, state, marks = 0 }: { id: number; state: "waiting" | "done" | "none"; marks?: number }) {
   const [sent, setSent] = useState(state === "waiting");
   const [error, setError] = useState("");
   const start = async () => {
@@ -29,7 +29,7 @@ export default function PolishButton({ id, state }: { id: number; state: "waitin
       <Button type="button" variant="soft" size="sm" onClick={start}>
         Cho nhiều máy nghe lại phụ đề
       </Button>
-      <span className="field-hint">{state === "done" ? "Bài này đã được hoàn thiện một lần." : "Sửa từ nghe sai rồi canh lại giờ. Dòng bạn đã sửa tay được giữ nguyên."}</span>
+      <span className="field-hint">{state === "done" ? `Bài này đã được hoàn thiện một lần${marks ? `, chỉnh dấu câu / chữ hoa ở ${marks} từ` : ""}.` : "Sửa từ nghe sai rồi canh lại giờ. Dòng bạn đã sửa tay được giữ nguyên."}</span>
       {error && (
         <p role="alert" className="alert alert-err">
           {error}

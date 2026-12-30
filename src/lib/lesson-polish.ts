@@ -4,6 +4,8 @@ import { dbConn, getCached, savedTranscriptKeys, setCached } from "./db";
 import type { Ear } from "./ear-vote";
 import { geminiListen, judgeSpots } from "./gemini-ear";
 import { polishText } from "./polish-core";
+import { repunctuate } from "./punct-ai";
+import { votePunctuation } from "./punct-vote";
 import type { SubCheck } from "./sub-check";
 import { norm, wordsOf } from "./sub-compare";
 import type { Segment, Word } from "./subtitles";
@@ -15,14 +17,15 @@ import { getCorpusSubtitles, isWhisper, type Transcript } from "./youtube";
  *   1. Nhiều "tai" độc lập nghe cả bài: Whisper (Groq), Nano (máy của mình), Gemini, cộng phụ đề YouTube.
  *   2. Bỏ phiếu: ≥ 2 tai nghe giống nhau và đông hơn phe giữ chữ cũ mới được sửa (lib/ear-vote.ts).
  *   3. Trọng tài (Gemini nghe lại đúng đoạn đó; hết lượt thì Groq xét nghĩa) phải đồng ý (lib/polish-core.ts).
- *   4. Còn lại ghi "chưa chắc" để admin nghe lại ở trang Sửa bài.
+ *   4. Dấu câu: các tai bỏ phiếu, chỗ câu còn gãy thì AI đọc lại; không đổi từ nào (lib/punct-vote.ts).
+ *   5. Còn lại ghi "chưa chắc" để admin nghe lại ở trang Sửa bài.
  * Không tự đổi: phụ đề do người làm, dòng admin đã sửa tay, câu đã cố định giờ. Mỗi bài chỉ chạy 1 lần (chạy lại: nút ở trang Sửa bài).
  * Đo trên bài soát tay: #469 không có chỗ nào sửa hỏng so với phụ đề người làm của NDR.
  */
 const EARS_TTL = 3 * 24 * 3600_000; // lượt canh giờ lỗi giữa chừng → lần sau không phải nghe lại từ đầu
 const TRIES = 3;
 
-export type PolishReport = { match: Record<string, number>; check: SubCheck; note?: string };
+export type PolishReport = { match: Record<string, number>; check: SubCheck; marks?: number; note?: string };
 type Status = "old" | "done" | "error";
 
 const g = globalThis as unknown as { __polishReady?: boolean };
@@ -165,9 +168,11 @@ export async function polishLesson(
       readOnly: kind === "human",
       locked: (from, to) => touched.some((x) => x.from < Math.max(to, from + 1) && x.to > from),
     });
-    console.log(`[polish] bài ${l.id} (${kind}): ${ears.map((e) => `${e.name} ${Math.round((r.match[e.name] ?? 0) * 100)}%`).join(", ")} → sửa ${r.fixes.length}, chưa chắc ${r.doubts.length}`);
-    const report: PolishReport = { match: r.match, check: { ref: "ears", fixes: r.fixes, doubts: r.doubts }, ...(kind === "human" ? { note: "human" } : {}) };
-    return { segments: r.segments, commit: () => save(l.id, "done", 0, report) };
+    // Phụ đề YouTube tự động: dấu câu do AI thêm chứ không nghe được → không cho bỏ phiếu
+    const p = kind === "human" ? { segments: r.segments, changed: 0 } : await votePunctuation(r.segments, ears.filter((e) => e.name !== "youtube"), { ask: repunctuate(l.title), lockedLines: edited });
+    console.log(`[polish] bài ${l.id} (${kind}): ${ears.map((e) => `${e.name} ${Math.round((r.match[e.name] ?? 0) * 100)}%`).join(", ")} → sửa ${r.fixes.length}, chưa chắc ${r.doubts.length}, dấu câu ${p.changed}`);
+    const report: PolishReport = { match: r.match, check: { ref: "ears", fixes: r.fixes, doubts: r.doubts }, marks: p.changed, ...(kind === "human" ? { note: "human" } : {}) };
+    return { segments: p.segments, commit: () => save(l.id, "done", 0, report) };
   });
 }
 

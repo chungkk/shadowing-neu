@@ -72,6 +72,7 @@ async function Edit({ params, searchParams }: PageProps<"/admin/[id]">) {
           fixed: lesson.segments.length > 0 && lesson.segments.every((s) => s.fixed),
           keepLines: lesson.segments.length > 0 && lesson.segments.every((s) => s.line),
           checks: polished ? [polished.check] : [],
+          marks: polished?.marks,
           polish: !alignEnabled() ? undefined : polishWaiting(lesson.id) ? "waiting" : polished ? "done" : "none",
         }}
       />
