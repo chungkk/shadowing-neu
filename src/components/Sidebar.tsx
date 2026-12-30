@@ -26,6 +26,7 @@ import {
   ChristmasLidIcon as Landmark,
   ChristmasReviewIcon as Layers,
   ChristmasSettingsIcon as Settings,
+  ChristmasTrophyIcon as Trophy,
   ChristmasVocabIcon as BookMarked,
 } from "./FestiveIcons";
 import type { ComponentType, ReactNode } from "react";
@@ -108,19 +109,20 @@ const GUIDE_SUB_ROUTES = [
   "/cam-nang/hoi-dap",
   "/cam-nang/mau-thu",
 ] as const;
+const RANK: Item = { href: "/leaderboard", label: "Xếp hạng", icon: Trophy };
 const REVIEW: Item = { href: "/vocab/notebook", label: "Ôn tập", icon: Layers };
 /** Thanh dưới (mobile) chỉ giữ 3 trụ chính; Ôn tập/Ngữ pháp/Cẩm nang/Thuyết minh vẫn mở được từ trang khác */
 const GUEST_BAR: Item[] = ITEMS.slice(0, 4);
 const USER_BAR: Item[] = ITEMS.slice(1, 4);
-/** Máy tính bảng (768–1023px) cũng dùng thanh dưới (header chưa đủ chỗ cho menu chữ) — đủ rộng nên thêm 2 mục header có */
-const TABLET_BAR: Item[] = [...(SHOW_CAM_NANG ? [GUIDE_ITEM] : []), ITEMS[4]];
+/** Máy tính bảng (768–1023px) cũng dùng thanh dưới (header chưa đủ chỗ cho menu chữ) — đủ rộng nên thêm các mục header có */
+const TABLET_BAR: Item[] = [...(SHOW_CAM_NANG ? [GUIDE_ITEM] : []), ITEMS[4], RANK];
 const USER_ITEMS: Item[] = [
   { href: "/settings", label: "Hồ sơ & cài đặt", icon: Settings },
 ];
-/** Bảng xếp hạng (/leaderboard) tạm bỏ khỏi menu khi chưa có nhiều học viên — trang vẫn còn */
 const LEARN_QUICK: Item[] = [
   REVIEW,
   { href: "/tieng-duc/da-hoc-xong", label: "Bài đã học xong", icon: CircleCheck },
+  RANK,
   { href: "/ngu-phap", label: "Ngữ pháp A1–B2", icon: GraduationCap },
   { href: "/vocab", label: "Kho từ vựng", icon: BookMarked },
   { href: "/tra-cau", label: "Tra câu", icon: TextSearch },
@@ -185,10 +187,10 @@ export function SidebarSkeleton() {
   return <SidebarFrame />;
 }
 
-const HEADER_ITEMS = [ITEMS[1], ITEMS[2], ITEMS[3], ...(SHOW_CAM_NANG ? [GUIDE_ITEM] : []), ITEMS[4]];
+const HEADER_ITEMS = [ITEMS[1], ITEMS[2], ITEMS[3], ...(SHOW_CAM_NANG ? [GUIDE_ITEM] : []), ITEMS[4], RANK];
 
 export function HeaderNav({ due = 0 }: { due?: number }) {
-  const current = useCurrent([...ITEMS, GUIDE_ITEM, REVIEW, ...USER_ITEMS]);
+  const current = useCurrent([...ITEMS, GUIDE_ITEM, REVIEW, RANK, ...USER_ITEMS]);
   // Sổ từ / Ôn tập là trang con của tab Tiếng Đức (nằm trong menu xổ của nó) → sáng tab Tiếng Đức
   return <HeaderNavFrame current={current === REVIEW.href ? "/tieng-duc" : current} interactive due={due} />;
 }
