@@ -7,6 +7,15 @@ import type { Instrumentation } from "next";
  */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
+  // Nhật ký truy cập (lib/access-log.ts): chỉ ở production; dev đặt ACCESS_LOG=1 để thử, ACCESS_LOG=0 để tắt hẳn
+  const log = process.env.ACCESS_LOG;
+  if (log !== "0" && (process.env.NODE_ENV === "production" || log === "1")) {
+    try {
+      (await import("./lib/access-log")).startAccessLog();
+    } catch (e) {
+      console.error("[access-log] không bật được:", (e as Error).message);
+    }
+  }
   const flag = process.env.AUTO_POST;
   if (flag === "0" || (process.env.NODE_ENV !== "production" && flag !== "1")) return;
   const g = globalThis as unknown as { __autoPostToken?: string; __autoPostTimer?: ReturnType<typeof setInterval> };

@@ -1,3 +1,4 @@
+import { exportUserLog } from "@/lib/access-log";
 import { apiUser, fail } from "@/lib/api";
 import { exportUserData } from "@/lib/db";
 import { mailConfigured, sendMail } from "@/lib/mail";
@@ -40,7 +41,7 @@ export async function POST() {
       attachments: [
         {
           filename: `hallovn-${new Date().toISOString().slice(0, 10)}.json`,
-          content: JSON.stringify(data, null, 2),
+          content: JSON.stringify({ ...data, accessLog: exportUserLog(user.id) }, null, 2),
           contentType: "application/json",
         },
       ],

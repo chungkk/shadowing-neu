@@ -210,6 +210,9 @@ function userFromToken(token: string): User | null {
   return rest;
 }
 
+/** Chủ của phiên (đã kiểm tra chữ ký + hạn), cho nhật ký truy cập — không đọc được request nên không dùng getCurrentUser */
+export const userIdFromToken = (token: string): number | null => (secret() ? (userFromToken(token)?.id ?? null) : null);
+
 /**
  * Người dùng đang đăng nhập (đọc lại từ DB để quyền / xoá tài khoản có hiệu lực ngay), hoặc null.
  * App gửi "Authorization: Bearer <token>", web dùng cookie.

@@ -16,6 +16,7 @@ import {
   ChristmasUsersIcon as Users,
   ChristmasVideoIcon as ListVideo,
 } from "@/components/FestiveIcons";
+import { crawlAlertCount } from "@/lib/access-log";
 import { requireAdmin } from "@/lib/auth";
 import {
   adminActivityDays,
@@ -66,6 +67,17 @@ async function Overview() {
 
   const totalLevelLessons = Math.max(1, stats.lessons.total);
   const queueItems: { id: string; tone: "red" | "warn" | "ink"; title: string; sub: string; href: string; cta: string }[] = [];
+  const crawlers = await crawlAlertCount(now);
+  if (crawlers > 0) {
+    queueItems.push({
+      id: "crawl",
+      tone: "red",
+      title: `${fmt(crawlers)} tài khoản / IP mở bài hoặc tra câu nhiều bất thường`,
+      sub: "Trong 24 giờ qua. Có thể đang lấy dữ liệu hàng loạt.",
+      href: "/admin/access-log",
+      cta: "Xem",
+    });
+  }
   if (stats.feedback.open > 0) {
     queueItems.push({
       id: "fb",

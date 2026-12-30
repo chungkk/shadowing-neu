@@ -1,8 +1,9 @@
 import type { NextRequest } from "next/server";
 import { fail } from "@/lib/api";
+import { getCurrentUser } from "@/lib/auth";
 import { clientIp } from "@/lib/crawl-guard";
 import { searchSentences } from "@/lib/lesson-search";
-import { allow } from "@/lib/rate-limit";
+import { contentAllowed } from "@/lib/rate-limit";
 
 /**
  * GET /api/v1/sentences/search?q=auftauchen[&offset=20]
@@ -12,7 +13,7 @@ import { allow } from "@/lib/rate-limit";
  * Mỗi lần 20 nguồn; `de` bọc **…** quanh chỗ khớp. Không gọi AI, không cần đăng nhập.
  */
 export async function GET(req: NextRequest) {
-  if (!allow(`sentence-search:${clientIp(req)}`, 90, 60_000)) return fail("Quá nhiều lượt tìm, thử lại sau ít phút.", 429);
+  if (!contentAllowed("search", await getCurrentUser(), clientIp(req))) return fail("Quá nhiều lượt tìm, thử lại sau ít phút.", 429);
   const p = req.nextUrl.searchParams;
   const q = (p.get("q") ?? "").trim().slice(0, 80);
   if (q.length < 2) return Response.json({ word: q, sources: 0, sentences: 0, items: [] });

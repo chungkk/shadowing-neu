@@ -152,7 +152,7 @@ const verifiedPruneState = { lastPrune: 0 };
 const VERIFY_TTL_MS = 24 * 3600_000;
 
 /** Bot tìm kiếm thật? (reverse DNS + forward DNS, nhớ kết quả 1 ngày; lỗi DNS / quá 1,5 giây → coi như không phải) */
-async function isVerifiedSearchBot(ua: string, ip: string): Promise<boolean> {
+export async function isVerifiedSearchBot(ua: string, ip: string): Promise<boolean> {
   const bot = SEARCH_BOTS.find((b) => b.ua.test(ua));
   if (!bot || ip === "unknown") return false;
   const now = Date.now();

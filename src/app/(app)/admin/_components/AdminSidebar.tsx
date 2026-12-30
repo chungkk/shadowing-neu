@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowLeft, GraduationCap, HeartPulse, Menu, MessagesSquare, Mic, PenLine, X } from "lucide-react";
+import { ArrowLeft, GraduationCap, HeartPulse, Menu, MessagesSquare, Mic, PenLine, ScanEye, X } from "lucide-react";
 import {
   ChristmasAdminIcon as ShieldCheck,
   ChristmasCaptionsIcon as Captions,
@@ -24,6 +24,7 @@ export type SidebarCounts = {
   draftLessons: number;
   openFeedback: number;
   pendingComments: number;
+  crawlAlerts: number;
 };
 
 type NavItem = {
@@ -133,6 +134,12 @@ const GROUPS: NavGroup[] = [
         href: "/admin/access",
         label: "Khoá bài & Exp",
         icon: Trophy,
+      },
+      {
+        href: "/admin/access-log",
+        label: "Nhật ký truy cập",
+        icon: ScanEye,
+        badge: (c) => (c.crawlAlerts > 0 ? { text: `${c.crawlAlerts}`, tone: "red" } : null),
       },
       {
         href: "/admin/health",

@@ -6,6 +6,7 @@ import { createLessonFromVideo } from "@/lib/lesson-from-video";
 import { accessOf, lessonsFor, lockInfo } from "@/lib/access";
 import { fillLessonChannels } from "@/lib/channels";
 import { isPodcastId } from "@/lib/media";
+import { clientIp, contentAllowed } from "@/lib/rate-limit";
 import { fetchFeed, podcastVideoId } from "@/lib/podcast";
 import { createLessonFromEpisode } from "@/lib/lesson-from-podcast";
 
@@ -18,6 +19,7 @@ import { createLessonFromEpisode } from "@/lib/lesson-from-podcast";
 export async function GET(req: Request) {
   const withPodcast = new URL(req.url).searchParams.get("podcast") === "1";
   const user = await getCurrentUser();
+  if (!contentAllowed("list", user, await clientIp())) return fail("Quá nhiều yêu cầu, thử lại sau ít phút.", 429);
   fillLessonChannels();
   const findAvatar = channelAvatarLookup();
   const access = accessOf(user);

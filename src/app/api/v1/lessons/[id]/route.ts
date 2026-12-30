@@ -6,6 +6,7 @@ import { prewarmPhrases } from "@/lib/phrases";
 import { accessOf, canViewLesson, lockInfo } from "@/lib/access";
 import { LESSON_PRICE } from "@/lib/lesson-lock";
 import { isPodcastId } from "@/lib/media";
+import { clientIp, contentAllowed } from "@/lib/rate-limit";
 import { mergeIntoSentences } from "@/lib/subtitles";
 
 /**
@@ -16,6 +17,7 @@ import { mergeIntoSentences } from "@/lib/subtitles";
  */
 export async function GET(req: NextRequest, ctx: RouteContext<"/api/v1/lessons/[id]">) {
   const user = await getCurrentUser();
+  if (!contentAllowed("lesson", user, await clientIp())) return fail("Bạn mở quá nhiều bài trong thời gian ngắn, thử lại sau nhé.", 429);
   const lesson = getLesson(Number((await ctx.params).id));
   const withPodcast = req.nextUrl.searchParams.get("podcast") === "1";
   if (!lesson || !canViewLesson(user, lesson) || (!withPodcast && isPodcastId(lesson.videoId))) return fail("Không tìm thấy bài học", 404);

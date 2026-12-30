@@ -21,6 +21,21 @@ export async function clientIp(): Promise<string> {
 }
 
 /**
+ * Chống lấy hàng loạt nội dung bài học. Tính theo tài khoản, khách thì theo IP; admin không giới hạn.
+ * search: tra câu + tìm trong bài học gộp chung (cùng trả về câu của bài) · lesson: 1 bài kèm phụ đề · list: danh sách bài
+ */
+const CONTENT_LIMITS = {
+  search: [[90, 60_000], [400, 3600_000], [1500, 24 * 3600_000]],
+  lesson: [[60, 10 * 60_000], [120, 3600_000], [300, 24 * 3600_000]],
+  list: [[120, 10 * 60_000]],
+} as const;
+export function contentAllowed(kind: keyof typeof CONTENT_LIMITS, user: { id: number; role?: string } | null, ip: string): boolean {
+  if (user?.role === "admin") return true;
+  const who = user ? `u${user.id}` : ip;
+  return CONTENT_LIMITS[kind].every(([max, ms]) => allow(`content:${kind}:${ms}:${who}`, max, ms));
+}
+
+/**
  * Hạn mức chung cho mọi lời gọi AI theo yêu cầu của người dùng (tra từ, cụm từ, chia cụm, AI ghi nghĩa):
  * 200 lần / 10 phút và 2000 lần / ngày mỗi người. Admin không bị giới hạn.
  * Tài khoản tạo được dễ (Google) nên "cần đăng nhập" không đủ để chặn lạm dụng.

@@ -14,6 +14,7 @@ import type { Locale } from '@/components/company/LocaleContext';
  * - Sprechräume (WebRTC, STUN von Google, optional TURN): src/lib/sprechen.ts
  * - E-Mail (SMTP, Standard Gmail): src/lib/mail.ts · Feedback/Support-Formular: /api/v1/feedback
  * - Cookies: session, lx_class, lx_lang, lid_state, blog_reader · AdSense: (app)/layout.tsx · AdMob (App, nur iOS): mobile/src/lib/ads.ts
+ * - Zugriffsprotokoll (14 Tage, eigene Datei access-log.db, nicht im Backup): src/lib/access-log.ts
  * - Backups: scripts/backup (täglich, 7 Stände auf dem Server, bis zu 60 Stände als Kopie beim Betreiber)
  */
 
@@ -40,7 +41,7 @@ const body: Record<Locale, LegalSection[]> = {
             title: 'Hosting, Verbindungsdaten und Sicherheit',
             blocks: [
                 `Website, Schnittstelle der App und Datenbank laufen auf einem eigenen Server bei ${HOSTING.de}. Bei jedem Aufruf verarbeitet der Server technisch notwendige Daten: IP-Adresse, Datum und Uhrzeit, aufgerufene Adresse, Referrer, Browser bzw. App-Version und Betriebssystem.`,
-                'Die IP-Adresse nutzen wir nur kurzzeitig im Arbeitsspeicher, um Missbrauch, Spam und das massenhafte Auslesen der Fragenkataloge zu begrenzen (Zugriffslimits; bei Suchmaschinen-Bots eine DNS-Prüfung). Sie wird nicht in der Datenbank gespeichert. Technische Protokolle des Servers werden nach höchstens 30 Tagen gelöscht. Rechtsgrundlage ist unser berechtigtes Interesse an einem sicheren, stabilen Betrieb (Art. 6 Abs. 1 lit. f DSGVO).',
+                'Um Missbrauch, Spam und das massenhafte Auslesen von Lektionen und Fragenkatalogen zu begrenzen und aufzuklären, nutzen wir die IP-Adresse für Zugriffslimits (bei Suchmaschinen-Bots mit DNS-Prüfung) und führen ein Zugriffsprotokoll. Es enthält Zeitpunkt, IP-Adresse (IPv6 gekürzt auf das /64-Netz), bei angemeldeten Nutzern die Nutzer-ID, die aufgerufene Adresse ohne Suchbegriffe, den Antwortstatus und die Browserkennung. Die Einträge werden nach 14 Tagen gelöscht, bei Löschung des Kontos sofort, und sind nicht in unseren Sicherungskopien enthalten. Andere technische Protokolle des Servers werden nach höchstens 30 Tagen gelöscht. Rechtsgrundlage ist unser berechtigtes Interesse an einem sicheren, stabilen Betrieb (Art. 6 Abs. 1 lit. f DSGVO).',
                 'Alle Verbindungen sind verschlüsselt (HTTPS). Schriftarten liegen auf unserem Server. Einige Videos zu Führerscheinfragen werden von einem weiteren von uns betriebenen Medienserver geladen; dabei wird ebenfalls Ihre IP-Adresse verarbeitet.',
             ],
         },
@@ -234,7 +235,7 @@ const body: Record<Locale, LegalSection[]> = {
             title: 'Hosting, connection data and security',
             blocks: [
                 `The website, the app’s API and the database run on our own server at ${HOSTING.en}. With every request the server processes technically necessary data: IP address, date and time, requested address, referrer, browser or app version and operating system.`,
-                'We only use the IP address briefly in memory to limit abuse, spam and mass scraping of the question catalogues (rate limits; a DNS check for search engine bots). It is not stored in the database. Technical server logs are deleted after 30 days at most. The legal basis is our legitimate interest in secure, stable operation (Art. 6(1)(f) GDPR).',
+                'To limit and investigate abuse, spam and mass scraping of lessons and question catalogues, we use the IP address for rate limits (with a DNS check for search engine bots) and keep an access log. It contains the time, IP address (IPv6 shortened to the /64 network), the user ID if you are signed in, the requested address without search terms, the response status and the browser identifier. Entries are deleted after 14 days, or immediately when you delete your account, and are not included in our backups. Other technical server logs are deleted after 30 days at most. The legal basis is our legitimate interest in secure, stable operation (Art. 6(1)(f) GDPR).',
                 'All connections are encrypted (HTTPS). Fonts are served from our server. Some videos for driving theory questions are loaded from another media server we operate; your IP address is processed there as well.',
             ],
         },
@@ -428,7 +429,7 @@ const body: Record<Locale, LegalSection[]> = {
             title: 'Lưu trữ, dữ liệu kết nối và bảo mật',
             blocks: [
                 `Trang web, giao diện lập trình (API) của ứng dụng và cơ sở dữ liệu chạy trên máy chủ riêng tại ${HOSTING.vi}. Mỗi lần truy cập, máy chủ xử lý các dữ liệu kỹ thuật cần thiết: địa chỉ IP, ngày giờ, địa chỉ được truy cập, trang giới thiệu, phiên bản trình duyệt hoặc ứng dụng và hệ điều hành.`,
-                'Địa chỉ IP chỉ được dùng tạm thời trong bộ nhớ máy chủ để hạn chế lạm dụng, spam và việc tải hàng loạt bộ câu hỏi (giới hạn số lượt truy cập; với bot của công cụ tìm kiếm thì kiểm tra DNS). IP không được lưu vào cơ sở dữ liệu. Nhật ký kỹ thuật của máy chủ được xoá sau tối đa 30 ngày. Cơ sở pháp lý là lợi ích hợp pháp của chúng tôi trong việc vận hành an toàn, ổn định (Điều 6 khoản 1 điểm f GDPR).',
+                'Để hạn chế và điều tra lạm dụng, spam và việc tải hàng loạt bài học, bộ câu hỏi, chúng tôi dùng địa chỉ IP để giới hạn số lượt truy cập (với bot của công cụ tìm kiếm thì kiểm tra DNS) và ghi nhật ký truy cập. Nhật ký gồm thời điểm, địa chỉ IP (IPv6 rút gọn về dải /64), mã người dùng nếu bạn đã đăng nhập, địa chỉ được truy cập không kèm từ khoá tìm kiếm, mã trả về và tên trình duyệt. Các dòng này được xoá sau 14 ngày, hoặc ngay khi bạn xoá tài khoản, và không nằm trong bản sao lưu của chúng tôi. Nhật ký kỹ thuật khác của máy chủ được xoá sau tối đa 30 ngày. Cơ sở pháp lý là lợi ích hợp pháp của chúng tôi trong việc vận hành an toàn, ổn định (Điều 6 khoản 1 điểm f GDPR).',
                 'Mọi kết nối đều được mã hoá (HTTPS). Phông chữ được tải từ máy chủ của chúng tôi. Một số video của câu hỏi lái xe được tải từ một máy chủ media khác do chúng tôi vận hành; ở đó địa chỉ IP của bạn cũng được xử lý.',
             ],
         },

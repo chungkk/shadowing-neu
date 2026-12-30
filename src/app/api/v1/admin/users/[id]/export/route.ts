@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { exportUserLog } from "@/lib/access-log";
 import { exportUserData } from "@/lib/db";
 import { apiAdmin, fail } from "@/lib/api";
 
@@ -9,7 +10,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext<"/api/v1/admin/us
   const id = Number((await ctx.params).id);
   const data = exportUserData(id);
   if (!data) return fail("Không tìm thấy người dùng", 404);
-  return new Response(JSON.stringify(data, null, 2), {
+  return new Response(JSON.stringify({ ...data, accessLog: exportUserLog(id) }, null, 2), {
     headers: {
       "content-type": "application/json; charset=utf-8",
       "content-disposition": `attachment; filename="hallovn-user-${id}.json"`,

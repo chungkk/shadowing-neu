@@ -1,8 +1,9 @@
 import type { NextRequest } from "next/server";
 import { fail } from "@/lib/api";
+import { getCurrentUser } from "@/lib/auth";
 import { clientIp } from "@/lib/crawl-guard";
 import { searchLessons } from "@/lib/lesson-search";
-import { allow } from "@/lib/rate-limit";
+import { contentAllowed } from "@/lib/rate-limit";
 
 /**
  * GET /api/v1/lessons/search?q=auftauchen[&lemma=…][&not=<id bài đang mở>][&offset=20]
@@ -12,7 +13,7 @@ import { allow } from "@/lib/rate-limit";
  * lemma = dạng từ điển đã biết (bảng tra từ); không có thì tự đoán từ q.
  */
 export async function GET(req: NextRequest) {
-  if (!allow(`lesson-search:${clientIp(req)}`, 90, 60_000)) return fail("Quá nhiều lượt tìm, thử lại sau ít phút.", 429);
+  if (!contentAllowed("search", await getCurrentUser(), clientIp(req))) return fail("Quá nhiều lượt tìm, thử lại sau ít phút.", 429);
   const p = req.nextUrl.searchParams;
   const q = (p.get("q") ?? "").trim().slice(0, 80);
   if (q.length < 2) return Response.json({ word: q, lessons: 0, sentences: 0, items: [] });

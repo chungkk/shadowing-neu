@@ -1,4 +1,5 @@
 import "server-only";
+import { forgetUserLog } from "./access-log";
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { AuthBusyError, envAdminEmail, hashPassword, MAX_PASSWORD_LEN, signPurpose, verifyPassword, type User } from "./auth";
 import {
@@ -459,6 +460,7 @@ async function dropOAuthLinks(userId: number) {
 export async function removeAccount(userId: number) {
   const apple = appleRefreshTokens(userId);
   deleteUser(userId);
+  forgetUserLog(userId);
   await Promise.all(apple.map(revokeApple));
 }
 

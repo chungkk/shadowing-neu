@@ -21,6 +21,7 @@
     "test:health": "node --test --conditions=react-server tools/health.test.mjs",
     "test:tts": "node --test --conditions=react-server tools/tts-providers.test.mjs",
     "test:security": "node --test --conditions=react-server tools/security-concurrency.test.mjs",
+    "test:access-log": "node --test --conditions=react-server tools/access-log.test.mjs",
     "test:today": "node --test --conditions=react-server tools/study-today.test.mjs",
     "test:learning": "node --test --conditions=react-server tools/admin-learning.test.mjs",
     "test:streak": "node --test --conditions=react-server tools/shadow-streak.test.mjs",
