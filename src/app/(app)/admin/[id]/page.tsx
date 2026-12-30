@@ -4,6 +4,8 @@ import { ArrowLeft, ExternalLink } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { channelBack, lessonFormBack } from "@/lib/channel-back";
 import { getLesson } from "@/lib/db";
+import { polishReport, polishWaiting } from "@/lib/lesson-polish";
+import { alignEnabled } from "@/lib/lesson-align";
 import { lessonPath } from "@/lib/slug";
 import { toSrt } from "@/lib/subtitles";
 import LessonForm from "../LessonForm";
@@ -17,6 +19,7 @@ async function Edit({ params, searchParams }: PageProps<"/admin/[id]">) {
   if (!lesson) notFound();
   const { back } = await searchParams;
   const backHref = channelBack(back);
+  const polished = polishReport(lesson.id);
 
   return (
     <>
@@ -68,6 +71,8 @@ async function Edit({ params, searchParams }: PageProps<"/admin/[id]">) {
           segments: lesson.segments,
           fixed: lesson.segments.length > 0 && lesson.segments.every((s) => s.fixed),
           keepLines: lesson.segments.length > 0 && lesson.segments.every((s) => s.line),
+          checks: polished ? [polished.check] : [],
+          polish: !alignEnabled() ? undefined : polishWaiting(lesson.id) ? "waiting" : polished ? "done" : "none",
         }}
       />
     </>

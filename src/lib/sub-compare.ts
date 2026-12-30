@@ -5,7 +5,7 @@ import type { Segment, Word } from "./subtitles";
  * → tìm chỗ hai bên nghe khác nhau, và thay chữ tại đúng chỗ đó. Thuần tính toán → test: npm run test:compare
  */
 
-type Tok = { w: string; n: string; t: number };
+export type Tok = { w: string; n: string; t: number };
 /** Chỗ khác nhau: từ thứ [from, to) của Whisper ↔ `alt` của bản tham khảo */
 export type Conflict = { from: number; to: number; heard: string[]; alt: string[]; time: number };
 
@@ -16,7 +16,7 @@ export const wordsOf = (s: Segment): Word[] => {
   const step = (s.end - s.start) / Math.max(1, ws.length);
   return ws.map((w, i): Word => [s.start + i * step, w]);
 };
-const toks = (segs: Segment[]): Tok[] => segs.flatMap((s) => wordsOf(s).map(([t, w]) => ({ w, n: norm(w), t })));
+export const toks = (segs: Segment[]): Tok[] => segs.flatMap((s) => wordsOf(s).map(([t, w]) => ({ w, n: norm(w), t })));
 
 /** 0 = giống hệt, 1 = khác hẳn */
 export function distance(a: string, b: string): number {
@@ -30,19 +30,19 @@ export function distance(a: string, b: string): number {
   return row[b.length] / Math.max(1, a.length, b.length);
 }
 
-const BAND = 8; // giây: từ của hai bản lệch giờ nhau quá chừng này thì không thể là một
+export const BAND = 8; // giây: từ của hai bản lệch giờ nhau quá chừng này thì không thể là một
 const GAP = 0.7;
 const MAX_WORDS = 6; // khác nhau dài hơn → hai bản nói chuyện khác (đoạn sót, nhiều người nói chồng) → không đụng
 
 /** Căn hai dãy từ theo chữ + giờ; trả về các cặp đã ghép (cùng chữ hoặc thay nhau) */
-function pairUp(a: Tok[], b: Tok[]): [number, number][] {
+export function pairUp(a: Tok[], b: Tok[], band = BAND): [number, number][] {
   const n = a.length;
   const lo = new Int32Array(n + 1);
   const hi = new Int32Array(n + 1);
   for (let i = 0, l = 0, h = 0; i <= n; i++) {
     const t = a[Math.min(i, n - 1)].t;
-    while (l < b.length && b[l].t < t - BAND) l++;
-    while (h < b.length && b[h].t <= t + BAND) h++;
+    while (l < b.length && b[l].t < t - band) l++;
+    while (h < b.length && b[h].t <= t + band) h++;
     lo[i] = i ? l : 0;
     hi[i] = i === n ? b.length : Math.max(h, l);
   }
@@ -60,7 +60,7 @@ function pairUp(a: Tok[], b: Tok[]): [number, number][] {
       }
       const x = i ? a[i - 1].n : "";
       const y = j ? b[j - 1].n : "";
-      const sub = i && j && Math.abs(a[i - 1].t - b[j - 1].t) <= BAND ? at(j - 1) + (x === y ? 0 : 0.5 + 0.7 * distance(x, y)) : Infinity;
+      const sub = i && j && Math.abs(a[i - 1].t - b[j - 1].t) <= band ? at(j - 1) + (x === y ? 0 : 0.5 + 0.7 * distance(x, y)) : Infinity;
       const del = at(j) + GAP;
       const ins = k ? cost[k - 1] + GAP : Infinity;
       cost[k] = Math.min(sub, del, ins);
@@ -80,12 +80,12 @@ function pairUp(a: Tok[], b: Tok[]): [number, number][] {
   return pairs.reverse();
 }
 
-const HUM = /^(äh+m*|h?mm*h?m*|eh|öh|ah|oh|hui|hey|i+h*|ei+)$/;
-const joined = (ws: string[]) => ws.map(norm).join("");
+export const HUM = /^(äh+m*|h?mm*h?m*|eh|öh|ah|oh|hui|hey|i+h*|ei+)$/;
+export const joined = (ws: string[]) => ws.map(norm).join("");
 // Khác cách viết chứ không khác lời: số ("3" ↔ "drei"; nghe lệch số thì không đoán được), nói gọn ("hab" ↔ "habe",
 // "gibt's" ↔ "gibt es", "'n" ↔ "ein"), viết tắt ("z.B." ↔ "zum Beispiel")
 const SHORT = /['’]|^\p{L}{1,2}\.\p{L}|^(ml|km|kg|cm|usw|bzw|ca)\.?$/u;
-const styleOnly = (a: string[], b: string[]) =>
+export const styleOnly = (a: string[], b: string[]) =>
   /\d/.test(a.join("") + b.join("")) ||
   [...a, ...b].some((w) => SHORT.test(w)) ||
   (a.length === b.length && a.every((w, i) => norm(w) === norm(b[i]) || norm(w) === `${norm(b[i])}e` || norm(b[i]) === `${norm(w)}e`));

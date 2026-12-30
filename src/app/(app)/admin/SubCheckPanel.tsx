@@ -5,17 +5,18 @@ import { formatTime } from "@/lib/subtitles";
 import type { SubCheck, SubFix } from "@/lib/sub-check";
 import { Button } from "@/components/ui/Button";
 
-/** Kết quả đối chiếu Whisper với phụ đề khác: chỗ đã tự sửa (xem lại) và chỗ còn nghi ngờ (bấm để dùng chữ của bản kia) */
+/** Kết quả đối chiếu phụ đề (với bản khác lúc thêm bài, hoặc với các máy nghe lại): chỗ đã tự sửa (xem lại) và chỗ còn nghi ngờ (bấm để dùng chữ của bản kia) */
 export default function SubCheckPanel({ checks, onUse }: { checks: SubCheck[]; onUse: (f: SubFix) => boolean }) {
   const [done, setDone] = useState<Record<string, "ok" | "gone">>({});
   const fixes = checks.flatMap((c) => c.fixes);
   const doubts = checks.flatMap((c) => c.doubts);
-  if (!fixes.length && !doubts.length) return <p className="field-hint">Đã đối chiếu với phụ đề có sẵn: không thấy chỗ nào nghe sai.</p>;
+  const byEars = checks.some((c) => c.ref === "ears");
+  if (!fixes.length && !doubts.length) return <p className="field-hint">Đã đối chiếu {byEars ? "với các máy nghe lại" : "với phụ đề có sẵn"}: không thấy chỗ nào nghe sai.</p>;
   return (
     <div className="flex flex-col gap-2 text-sm">
       {fixes.length > 0 && (
         <details>
-          <summary className="cursor-pointer font-semibold text-foreground">Đã tự sửa {fixes.length} chỗ Whisper nghe sai</summary>
+          <summary className="cursor-pointer font-semibold text-foreground">Đã tự sửa {fixes.length} chỗ {byEars ? "" : "Whisper "}nghe sai</summary>
           <ul className="mt-2 flex max-h-60 flex-col gap-1 overflow-y-auto">
             {fixes.map((f, i) => (
               <li key={i} className="text-muted">
@@ -34,7 +35,7 @@ export default function SubCheckPanel({ checks, onUse }: { checks: SubCheck[]; o
               return (
                 <li key={key} className="flex flex-wrap items-center justify-between gap-2">
                   <span>
-                    <span className="tabular-nums text-muted">{formatTime(f.time)}</span> · đang ghi <b>{f.heard}</b>, bản kia ghi <b>{f.now}</b>
+                    <span className="tabular-nums text-muted">{formatTime(f.time)}</span> · đang ghi <b>{f.heard}</b>, {byEars ? "máy khác nghe" : "bản kia ghi"} <b>{f.now}</b>
                   </span>
                   {done[key] ? (
                     <span className="field-hint">{done[key] === "ok" ? "Đã thay" : "Không còn thấy chữ này"}</span>

@@ -19,7 +19,8 @@ const PARALLEL = 3;
 const CONTEXT = 14; // từ mỗi bên
 const MIN_MATCH = 0.6; // khớp ít hơn → bản tham khảo không cùng audio / ngôn ngữ
 
-export type RefKind = "auto" | "human";
+/** "ears": lượt hoàn thiện chạy ngầm, nhiều máy cùng nghe (lib/lesson-polish.ts) */
+export type RefKind = "auto" | "human" | "ears";
 export type SubFix = { time: number; heard: string; now: string };
 export type SubCheck = { ref: RefKind; fixes: SubFix[]; doubts: SubFix[] };
 /** Lượt nghe thứ hai lưu lại để đối chiếu tiếp với file admin tải lên mà không tốn thêm lượt Whisper */

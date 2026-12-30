@@ -1,7 +1,21 @@
 // Test đối chiếu Whisper với phụ đề khác (src/lib/sub-compare.ts). Chạy: npm run test:compare
 // Các ca lấy từ bài thật (#455 PULS, tin DW, tagesschau).
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { registerHooks } from "node:module";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+// ear-vote / polish-core import nhau không ghi đuôi .ts
+registerHooks({
+  resolve(spec, ctx, next) {
+    if (spec.startsWith("./") && !/\.[mc]?[tj]s$/.test(spec)) {
+      const u = new URL(`${spec}.ts`, ctx.parentURL);
+      if (existsSync(fileURLToPath(u))) return next(u.href, ctx);
+    }
+    return next(spec, ctx);
+  },
+});
 
 const { applyChoices, findConflicts, isCut, leaning, soundsLike, swapText, votes, withinLine } = await import(new URL("../src/lib/sub-compare.ts", import.meta.url).href);
 /** Mỗi dòng 1 câu, 0,4 giây / từ, dòng cách nhau 1 giây */
@@ -97,4 +111,112 @@ test("video 3 giờ (~27.000 từ) so trong vài giây", () => {
   const t = Date.now();
   assert.ok(findConflicts(subs(...long), subs(...long)).match > 0.99);
   assert.ok(Date.now() - t < 5_000);
+});
+
+// ---- Nhiều tai bỏ phiếu + trọng tài (ear-vote.ts, polish-core.ts). Ca thật từ #464, #469, #470 ----
+const { polishText, dropsWords } = await import(new URL("../src/lib/polish-core.ts", import.meta.url).href);
+const ear = (name, ...lines) => ({ name, segs: subs(...lines) });
+/** Trọng tài chọn phương án có chữ này; null = không hỏi được */
+const judge = (want) => async (items) => items.map((q) => (want === null ? null : q.options.findIndex((o) => o.includes(want)) + 1));
+const textOf = (r) => r.segments.map((s) => s.text).join(" | ");
+
+test("hai tai nghe giống nhau và trọng tài đồng ý → sửa; giữ dấu câu, giờ, tên riêng theo tiêu đề", async () => {
+  const base = subs("Das Haus ist komplett entkehrt.", "Wir sind in Meer rum heute.");
+  const ears = [ear("whisper", "Das Haus ist komplett entkernt.", "Wir sind in Mehrum heute."), ear("nano", "Das Haus ist komplett entkernt.", "Wir sind in mehrum heute."), ear("gemini", "Das Haus ist komplett entkehrt.", "Wir sind in Mehrum heute.")];
+  const r = await polishText(base, ears.slice(0, 2), { judge: judge("ntkernt"), about: "Sprengung in Mehrum" });
+  assert.equal(r.segments[0].text, "Das Haus ist komplett entkernt.");
+  assert.equal(r.segments[0].start, base[0].start);
+  const all = await polishText(base, ears, { judge: judge("ehrum"), about: "Sprengung in Mehrum" });
+  assert.equal(all.segments[1].text, "Wir sind in Mehrum heute.");
+});
+
+test("hai tai cùng nghe sai mà trọng tài không đồng ý (hoặc không hỏi được) → chỉ báo", async () => {
+  const base = subs("Noch eine Chemo möchte ich nicht.");
+  const ears = [ear("whisper", "Noch eine Schämung möchte ich nicht."), ear("nano", "Noch eine Schämung möchte ich nicht.")];
+  for (const j of [judge("Chemo"), judge(null), undefined]) {
+    const r = await polishText(base, ears, { judge: j });
+    assert.equal(textOf(r), "Noch eine Chemo möchte ich nicht.");
+    assert.equal(r.doubts.length, 1);
+  }
+});
+
+test("một tai nghe khác, tai kia nghe như bài → giữ, không báo", async () => {
+  const r = await polishText(subs("Ich habe zwei Katzen daheim."), [ear("whisper", "Ich habe drei Tatzen daheim."), ear("nano", "Ich habe zwei Katzen daheim.")], { judge: judge("Tatzen") });
+  assert.equal(textOf(r), "Ich habe zwei Katzen daheim.");
+  assert.equal(r.doubts.length, 0);
+});
+
+test("chữ bài thiếu được thêm vào; chữ của bài không tự bị xoá", async () => {
+  const add = await polishText(subs("Da muss man noch gucken."), [ear("whisper", "Da muss man noch mal gucken."), ear("nano", "Da muss man noch mal gucken.")], { judge: judge("mal") });
+  assert.equal(textOf(add), "Da muss man noch mal gucken.");
+  const cut = await polishText(subs("Er hat zugeschlagen Alter wirklich heute."), [ear("whisper", "Er hat zugeschlagen wirklich heute."), ear("nano", "Er hat zugeschlagen wirklich heute.")], { judge: judge("") });
+  assert.equal(textOf(cut), "Er hat zugeschlagen Alter wirklich heute.");
+  assert.ok(dropsWords(["Taman.", "Ist", "okay"], ["Das"]));
+  assert.ok(!dropsWords(["Meer", "rum"], ["Mehrum"]));
+});
+
+test("chỗ sai vắt qua hai dòng → chia chữ mới về đúng dòng", async () => {
+  const r = await polishText(subs("Wir fahren zum Schwer", "iner See hinaus jetzt."), [ear("whisper", "Wir fahren zum Schweriner Pinnower See hinaus jetzt."), ear("nano", "Wir fahren zum Schweriner Pinnower See hinaus jetzt.")], { judge: judge("Pinnower") });
+  assert.equal(r.segments.length, 2);
+  assert.equal(textOf(r).replace(" | ", " "), "Wir fahren zum Schweriner Pinnower See hinaus jetzt.");
+});
+
+test("phụ đề người làm và dòng admin đã sửa: không đổi chữ, chỉ báo", async () => {
+  const base = subs("Das Haus ist komplett entkehrt.");
+  const ears = [ear("whisper", "Das Haus ist komplett entkernt."), ear("nano", "Das Haus ist komplett entkernt.")];
+  for (const opt of [{ readOnly: true }, { locked: () => true }]) {
+    const r = await polishText(base, ears, { judge: judge("entkernt"), ...opt });
+    assert.equal(textOf(r), "Das Haus ist komplett entkehrt.");
+    assert.deepEqual(r.doubts.map((d) => d.now), ["entkernt"]);
+  }
+});
+
+test("tai nghe audio khác hẳn (sai video, sai tiếng) → không được bỏ phiếu", async () => {
+  const wrong = "Heute kochen wir gemeinsam eine leckere Suppe mit Kartoffeln.";
+  const r = await polishText(subs("Das Haus ist komplett entkehrt und leer."), [ear("whisper", wrong), ear("nano", wrong)], { judge: judge("Suppe") });
+  assert.equal(textOf(r), "Das Haus ist komplett entkehrt und leer.");
+});
+
+// Ca thật #467: bài bỏ qua 1 phút phỏng vấn tiếng Anh mà các tai vẫn chép → trước đây phép căn hỏng, mọi tai "khớp 0%"
+test("bài bỏ trống một đoạn dài mà các tai vẫn chép → vẫn căn được, không chèn đoạn đó vào bài", async () => {
+  const say = (from, text) => ({ start: from, end: from + 3, text });
+  const base = [say(0, "Ich wurde im Tal schon geröntscht."), say(90, "Danach war ich lange im Krankenhaus.")];
+  const english = Array.from({ length: 24 }, (_, i) => say(6 + i * 3.4, "I can not move my legs and she started crying"));
+  const heard = (name) => ({ name, segs: [say(0, "Ich wurde im Tal schon geröntgt."), ...english, say(90, "Danach war ich lange im Krankenhaus.")] });
+  const r = await polishText(base, [heard("whisper"), heard("nano")], { judge: judge("geröntgt") });
+  assert.ok(r.match.nano > 0.8);
+  assert.equal(textOf(r), "Ich wurde im Tal schon geröntgt. | Danach war ich lange im Krankenhaus.");
+});
+
+test("tai giống hệt bài trên bài dài = chính nguồn của bài → không tính là phiếu giữ", async () => {
+  const text = (w) => Array.from({ length: 80 }, (_, i) => `Satz nummer ${"abcdefgh"[i % 8]}${"klmnopqrst"[i % 10]} kommt ${i === 40 ? w : "jetzt"}.`);
+  const base = subs(...text("entkehrt"));
+  const r = await polishText(base, [{ name: "youtube", segs: base }, ear("whisper", ...text("entkernt")), ear("nano", ...text("entkernt"))], { judge: judge("entkernt") });
+  assert.equal(r.fixes.length, 1);
+});
+
+test("mỗi tai một kiểu, không tai nào nghe như bài: trọng tài không rõ → báo; trọng tài xác nhận bài → thôi", async () => {
+  const base = subs("Ich wurde im Tal schon geröntscht und operiert.");
+  const ears = [ear("whisper", "Ich wurde im Tal schon geröntgt und operiert."), ear("nano", "Ich wurde im Tal schon geröhnigt und operiert.")];
+  assert.equal((await polishText(base, ears, { judge: judge("xyz") })).doubts.length, 1);
+  assert.equal((await polishText(base, ears, { judge: judge("geröntscht") })).doubts.length, 0);
+});
+
+// Ca thật: video RTL Hessen v_9J8cTCgEs (phụ đề tự động + Gemini cùng một kiểu, Whisper + Nano kiểu kia)
+test("hoà phiếu 2–2 → hỏi trọng tài; tên riêng theo mô tả thì không cần hỏi", async () => {
+  const base = subs("Die Schwestern Melissa und Celina freuen sich.", "Das ist das Geschenk, dass sie sich wünschen.");
+  const right = ["Die Schwestern Melissa und Selina freuen sich.", "Das ist das Geschenk, das sie sich wünschen."];
+  const ears = [ear("whisper", ...right), ear("nano", ...right), ear("gemini", ...base.map((s) => s.text))];
+  const asked = [];
+  const r = await polishText(base, ears, { about: "Melissa und Selina aus Darmstadt", judge: async (items) => items.map((q) => (asked.push(q.options), 2)) });
+  assert.equal(textOf(r), right.join(" | "));
+  assert.deepEqual(asked, [["dass", "das"]]);
+  const keep = await polishText(base, ears, { judge: async (items) => items.map(() => 1) });
+  assert.equal(textOf(keep), base.map((s) => s.text).join(" | "));
+});
+
+test("ba tai đều nghe khác bài, mỗi tai viết một kiểu → báo", async () => {
+  const say = (w) => `Ich habe gedacht ich ${w} noch ein bisschen aus.`;
+  const r = await polishText(subs(say("halte")), [ear("whisper", say("halt's")), ear("nano", say("halte es")), ear("gemini", say("halts"))], { judge: async (items) => items.map(() => 1) });
+  assert.deepEqual(r.doubts.map((d) => d.now), ["halte es"]);
 });

@@ -11,6 +11,7 @@ import { PODCAST_FALLBACK_THUMB } from "@/lib/media";
 import { LessonPreviewPanel, useLessonPreview } from "./LessonPreview";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import SrtTimingEditor from "./SrtTimingEditor";
+import PolishButton from "./PolishButton";
 import SubCheckPanel from "./SubCheckPanel";
 import type { SubCheck, SubFix } from "@/lib/sub-check";
 import { swapText } from "@/lib/sub-compare";
@@ -31,6 +32,8 @@ export type LessonFormValues = {
   fixed?: boolean; // các dòng là câu admin đã cố định
   keepLines?: boolean; // mỗi dòng SRT = 1 câu
   podcast?: PodcastRef | null; // bài podcast đang sửa
+  checks?: SubCheck[]; // chỗ đã tự sửa / chưa chắc của lượt hoàn thiện chạy ngầm
+  polish?: "waiting" | "done" | "none";
 };
 
 const fmtDuration = (sec: number | null) => (sec ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}` : "");
@@ -116,7 +119,7 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
   const [wanted, setWanted] = useState(""); // bản vừa chọn, đang tải → ô chọn hiện đúng mục đó thay vì nhảy về bản cũ
 
   // Đối chiếu Whisper với phụ đề khác (YouTube: làm sẵn lúc lấy phụ đề · file tải lên: bấm chọn file)
-  const [checks, setChecks] = useState<SubCheck[]>([]);
+  const [checks, setChecks] = useState<SubCheck[]>(initial?.checks ?? []);
   const [checking, startCheck] = useTransition();
   const checkFile = (file: File | undefined) => {
     if (!file) return;
@@ -525,6 +528,7 @@ function LessonFormInner({ initial, presetUrl, presetGuid, backTo }: Props) {
             Giữ đúng từng dòng SRT (mỗi dòng là một câu, máy không tự gộp / tách)
           </label>
         )}
+        {initial?.id && initial.polish && !fixed && <PolishButton id={initial.id} state={initial.polish} />}
         {checks.length > 0 && !fixed && <SubCheckPanel key={checks.map((c) => `${c.ref}${c.fixes.length}/${c.doubts.length}`).join()} checks={checks} onUse={applyDoubt} />}
         {counts && !fixed && (
           <label className="field-hint flex flex-wrap items-center gap-2">

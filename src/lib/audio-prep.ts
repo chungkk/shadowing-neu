@@ -84,6 +84,24 @@ async function encode(input: string, output: string, start?: number, length?: nu
   );
 }
 
+/**
+ * Mở audio của bài ra thư mục tạm để cắt nhiều đoạn nhỏ (lib/lesson-polish.ts). `work` xong thì thư mục bị xoá.
+ */
+export async function withAudioFile<T>(
+  audio: Blob,
+  work: (a: { dir: string; duration: number; silences: Silence[]; cut: (from: number, to: number, out: string) => Promise<void> }) => Promise<T>,
+): Promise<T> {
+  const dir = await mkdtemp(path.join(tmpdir(), "hallovn-polish-"));
+  try {
+    const input = path.join(dir, "in.bin");
+    await writeFile(input, new Uint8Array(await audio.arrayBuffer()));
+    const { silences, duration } = await detectSilences(input);
+    return await work({ dir, duration, silences, cut: (from, to, out) => encode(input, out, from, Math.max(0.5, Math.min(to, duration || to) - from)) });
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
 /** Các khoảng lặng ≥ 0,25 giây + thời lượng audio */
 async function detectSilences(input: string): Promise<{ silences: Silence[]; duration: number }> {
   const { stderr } = await run(

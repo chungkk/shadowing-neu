@@ -1,6 +1,6 @@
 """HTTP nội bộ cho align.py. Mỗi lúc chạy 1 việc; kết quả giữ trong RAM 2 giờ.
 
-POST /jobs   header X-Api-Key, X-Meta-Length: N — body = N byte JSON {"words", "breaks"} rồi tới audio → {"id"}
+POST /jobs   header X-Api-Key, X-Meta-Length: N — body = N byte JSON {"words", "breaks"} (canh chữ) hoặc {"transcribe": true} (chép lời) rồi tới audio → {"id"}
 GET  /jobs/<id> → {"status": "queued|running|done|error", "result"?, "error"?}
 GET  /health
 """
@@ -35,9 +35,13 @@ def worker():
         job, t0 = jobs[jid], time.time()
         job["status"] = "running"
         try:
-            job["result"] = aligner.align(path, meta["words"], meta["breaks"])
+            if meta.get("transcribe"):
+                job["result"] = aligner.transcribe(path)
+                print(f"[nghe] {len(job['result']['words'])} từ, {time.time() - t0:.0f}s", flush=True)
+            else:
+                job["result"] = aligner.align(path, meta["words"], meta["breaks"])
+                print(f"[align] {len(meta['words'])} từ, chắc {job['result']['good']:.0%}, {time.time() - t0:.0f}s", flush=True)
             job["status"] = "done"
-            print(f"[align] {len(meta['words'])} từ, chắc {job['result']['good']:.0%}, {time.time() - t0:.0f}s", flush=True)
         except Exception as e:
             job.update(status="error", error=f"{type(e).__name__}: {e}"[:300])
             print("[align] lỗi", job["error"], flush=True)
@@ -47,6 +51,8 @@ def worker():
 
 
 def valid(meta):
+    if meta.get("transcribe") is True:
+        return True
     w, b = meta.get("words"), meta.get("breaks")
     return (
         isinstance(w, list) and 0 < len(w) <= 60_000

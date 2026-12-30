@@ -2,13 +2,16 @@ import "server-only";
 import { markLessonAlign, nextLessonToAlign, saveAlignedLesson } from "./db";
 import { MAX_SOURCE_BYTES } from "./audio-prep";
 import { downloadEpisodeAudio } from "./podcast";
-import { alignInput, applyAlignment, type Segment } from "./subtitles";
+import { polishFailed, polishLesson, polishWaiting, preparePolish } from "./lesson-polish";
+import { prewarmPhrases } from "./phrases";
+import { alignInput, applyAlignment, type Segment, type Word } from "./subtitles";
 import { ytdlpAudio } from "./ytdlp";
 
 /**
  * Canh từng từ của bài học theo audio thật (dịch vụ services/align trên VPS, gọi qua ALIGN_URL). Chạy nền sau khi bài được tạo
  * hoặc sửa phụ đề: bài dùng được ngay với giờ của Whisper / YouTube, vài phút sau thì giờ chính xác hơn. Chữ không đổi.
  * Lỗi hoặc audio không khớp chữ → bài giữ nguyên giờ cũ.
+ * Bài MỚI: trước khi canh, nhiều máy cùng nghe và sửa chữ (lib/lesson-polish.ts) — chữ đúng rồi mới canh giờ.
  */
 const base = () => (process.env.ALIGN_URL ?? "").replace(/\/+$/, "");
 export const alignEnabled = () => Boolean(base());
@@ -18,7 +21,7 @@ export const MIN_GOOD = 0.45;
 /** Audio itag 139 (HE-AAC) giải mã trễ hơn bản người học nghe trên YouTube (opus / AAC) */
 const HE_AAC_DELAY = 0.096;
 const POLL_MS = 5_000;
-const JOB_TIMEOUT_MS = 3 * 60 * 60_000; // VPS (1 nhân ARM) cần ~35–40 phút cho 1 giờ audio
+const JOB_TIMEOUT_MS = 3 * 60 * 60_000; // VPS (1 nhân ARM): canh ~21 phút cho 1 giờ audio; chép lời lâu hơn
 
 const MAX_LOST = 5; // hỏi trạng thái hỏng liên tiếp chừng này lần mới bỏ (deploy / mạng chập chờn)
 const MAX_SERVICE_FAILS = 3; // cùng 1 bài làm dịch vụ chết chừng này lần → tính là lỗi của bài, nhường bài khác
@@ -56,8 +59,9 @@ export async function alignHealthy(): Promise<{ ok: boolean; note: string }> {
   return res.status === 401 ? { ok: false, note: "Sai khoá ALIGN_KEY" } : { ok: true, note: "" };
 }
 
-async function requestAlignment(segments: Segment[], audio: Blob): Promise<Result> {
-  const meta = new Blob([JSON.stringify(alignInput(segments))]);
+/** Gửi audio cho dịch vụ và chờ kết quả: canh chữ ({words, breaks}) hoặc chép lời ({transcribe: true}) */
+async function requestJob<T>(input: object, audio: Blob): Promise<T> {
+  const meta = new Blob([JSON.stringify(input)]);
   const { id } = await call<{ id: string }>("/jobs", {
     method: "POST",
     headers: { "Content-Type": "application/octet-stream", "X-Meta-Length": String(meta.size) },
@@ -67,7 +71,7 @@ async function requestAlignment(segments: Segment[], audio: Blob): Promise<Resul
   let lost = 0;
   for (const end = Date.now() + JOB_TIMEOUT_MS; Date.now() < end; ) {
     await sleep(POLL_MS);
-    let job: { status: string; result?: Result; error?: string };
+    let job: { status: string; result?: T; error?: string };
     try {
       job = await call(`/jobs/${id}`);
       lost = 0;
@@ -83,19 +87,36 @@ async function requestAlignment(segments: Segment[], audio: Blob): Promise<Resul
 
 async function alignLesson(l: NonNullable<ReturnType<typeof nextLessonToAlign>>) {
   // Có bài bị lưu lệch thứ tự dòng (câu ở 8:29 đứng trước câu ở 8:08) → máy canh phải dồn chữ; xếp lại theo giờ
-  const segments = (JSON.parse(l.segments) as Segment[]).sort((a, b) => a.start - b.start);
+  let segments = (JSON.parse(l.segments) as Segment[]).sort((a, b) => a.start - b.start);
   if (!segments.length) return markLessonAlign(l.id, l.segments, "skipped", "Bài không có phụ đề");
   // Admin đã chỉnh giờ từng câu bằng tay → tôn trọng
   if (segments.some((s) => s.fixed)) return markLessonAlign(l.id, l.segments, "skipped", "Giờ do admin chỉnh tay");
   const { blob, filename } = l.audioUrl ? await downloadEpisodeAudio(l.audioUrl) : await ytdlpAudio(l.videoId, MAX_SOURCE_BYTES);
-  const r = await requestAlignment(segments, blob);
+  let polished: (() => void) | null = null;
+  if (polishWaiting(l.id)) {
+    try {
+      const p = await polishLesson(l, segments, { blob, filename }, async (audio) => (await requestJob<{ words: Word[] }>({ transcribe: true }, audio)).words);
+      segments = p.segments;
+      polished = p.commit;
+    } catch (e) {
+      // Còn lượt → thử lại cả bài sau; hết lượt → canh giờ với chữ đang có
+      if (e instanceof ServiceDownError || polishFailed(l.id)) throw e;
+      console.error(`[polish] bài ${l.id}: bỏ qua hoàn thiện chữ:`, (e as Error).message.slice(0, 200));
+    }
+  }
+  const r = await requestJob<Result>(alignInput(segments), blob);
   const pct = `${Math.round(r.good * 100)}%`;
   if (r.good < MIN_GOOD) {
     console.warn(`[align] bài ${l.id}: audio không khớp chữ (${pct}) → giữ giờ cũ`);
     return markLessonAlign(l.id, l.segments, "skipped", `Audio không khớp chữ (${pct})`, r.good);
   }
   const offset = !l.audioUrl && filename.endsWith(".m4a") ? -HE_AAC_DELAY : 0;
-  if (saveAlignedLesson(l.id, l.segments, applyAlignment(segments, r.words, offset), r.good)) console.log(`[align] bài ${l.id}: xong (${pct} từ chắc chắn)`);
+  if (!saveAlignedLesson(l.id, l.segments, applyAlignment(segments, r.words, offset), r.good)) return;
+  console.log(`[align] bài ${l.id}: xong (${pct} từ chắc chắn)`);
+  if (polished) {
+    polished();
+    prewarmPhrases(segments); // chữ đã đổi → phân tích lại cụm từ
+  }
 }
 
 const g = globalThis as unknown as { __alignRunning?: Promise<void>; __alignServiceFails?: Map<number, number> };
@@ -103,6 +124,7 @@ const g = globalThis as unknown as { __alignRunning?: Promise<void>; __alignServ
 /** Canh lần lượt mọi bài đang chờ. Đang chạy → dùng chung lượt đó */
 export function runLessonAlign(): Promise<void> {
   if (!alignEnabled()) return Promise.resolve();
+  preparePolish();
   const fails = (g.__alignServiceFails ??= new Map());
   return (g.__alignRunning ??= (async () => {
     for (let l = nextLessonToAlign(); l; l = nextLessonToAlign()) {

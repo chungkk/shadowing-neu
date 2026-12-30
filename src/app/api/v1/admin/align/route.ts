@@ -1,12 +1,16 @@
 import { internalOrAdmin } from "@/lib/api";
 import { retryAlignFailures } from "@/lib/db";
 import { runLessonAlign } from "@/lib/lesson-align";
+import { requestPolish } from "@/lib/lesson-polish";
 
-/** POST[?retry=1] → canh chữ theo audio cho các bài đang chờ (lib/lesson-align.ts); retry: cả bài đã lỗi hết lượt. Trả ngay 202, việc chạy nền */
+/** POST[?retry=1|?polish=<id bài>] → canh chữ theo audio cho các bài đang chờ (lib/lesson-align.ts); retry: cả bài đã lỗi hết lượt; polish: nhiều máy nghe lại bài này rồi canh lại. Trả ngay 202, việc chạy nền */
 export async function POST(req: Request) {
   const denied = await internalOrAdmin(req);
   if (denied) return denied;
-  if (new URL(req.url).searchParams.get("retry") === "1") retryAlignFailures();
+  const params = new URL(req.url).searchParams;
+  if (params.get("retry") === "1") retryAlignFailures();
+  const polish = Number(params.get("polish"));
+  if (Number.isInteger(polish) && polish > 0) requestPolish(polish);
   void runLessonAlign().catch((e) => console.error("[align]", e));
   return Response.json({ started: true }, { status: 202 });
 }
