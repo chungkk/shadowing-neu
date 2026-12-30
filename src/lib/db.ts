@@ -2638,17 +2638,17 @@ function rankForTotal(rows: LeaderboardEntry[], total: number): number {
   return lo + 1;
 }
 
-/** "Nguyễn Lan" → "N***" */
-const maskName = (name: string) => `${([...name.trim().normalize("NFC")][0] ?? "?").toUpperCase()}***`;
+/** "Lan Nguyễn" → "Lan": chỉ từ đầu của tên; ai đặt tên bằng email thì bỏ từ @ trở đi */
+const shortName = (name: string) => name.trim().split(/[\s@]+/).find(Boolean) ?? "?";
 
 /**
  * Bảng xếp hạng theo Exp kiếm được (getPoints().earned — mua bài không tụt hạng): chỉ người có điểm > 0, không tính admin (me.rank = null), bằng điểm thì cùng hạng.
  * Danh sách top được cache 15 giây trong RAM để tránh quét toàn bảng dưới tải cao; riêng điểm & hạng của user đang xem
- * luôn đọc tức thì theo index. Không có email; tên người khác chỉ còn chữ đầu ("N***"), trừ khi fullNames (chỉ dùng ở trang admin).
+ * luôn đọc tức thì theo index. Không có email; tên người khác chỉ còn từ đầu (shortName), trừ khi fullNames (chỉ dùng ở trang admin).
  */
-export function getLeaderboard(userId: number, limit = 50, fullNames = false): Leaderboard {
+export function getLeaderboard(userId: number, limit = 10, fullNames = false): Leaderboard {
   const snap = readLeaderboardSnapshot();
-  const top = snap.rows.slice(0, limit).map((r) => (fullNames || r.id === userId ? r : { ...r, name: maskName(r.name) }));
+  const top = snap.rows.slice(0, limit).map((r) => (fullNames || r.id === userId ? r : { ...r, name: shortName(r.name) }));
   if (userId <= 0) {
     return { top, me: { rank: null, total: 0 }, players: snap.rows.length };
   }

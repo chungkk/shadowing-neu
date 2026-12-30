@@ -26,20 +26,25 @@ const db = await import("../src/lib/db.ts");
 
 test("Top 3 không tính admin, admin không có hạng", () => {
   const add = (name, role, correct) => {
-    const id = db.createUser({ name, email: `${name}@example.com`, passwordHash: "x", role });
+    const id = db.createUser({ name, email: `${name.replace(" ", ".")}@example.com`, passwordHash: "x", role });
     if (correct) db.recordGrammarQuiz(id, "bai-thu", correct, correct);
     return id;
   };
   const admin = add("admin", "admin", 50);
-  const [a, b, c, d] = [10, 40, 20, 30].map((n, i) => add(`u${i}`, "user", n));
+  const [a, b, c, d] = [10, 40, 20, 30].map((n, i) => add(`Lan${i} Nguyễn`, "user", n));
+  const mail = add("minh.tran@example.com", "user", 5);
+  for (let i = 0; i < 8; i++) add(`x${i}`, "user", 1);
   add("zero", "user", 0);
 
   const lb = db.getLeaderboard(a, 3);
   assert.deepEqual(lb.top.map((r) => [r.rank, r.id, r.total]), [[1, b, 80], [2, d, 60], [3, c, 40]]);
-  assert.deepEqual(lb.top.map((r) => r.name), ["U***", "U***", "U***"]);
-  assert.equal(db.getLeaderboard(b, 3).top[0].name, "u1", "vẫn thấy tên mình");
-  assert.equal(db.getLeaderboard(admin, 3, true).top[0].name, "u1");
+  assert.deepEqual(lb.top.map((r) => r.name), ["Lan1", "Lan3", "Lan2"]);
+  assert.equal(db.getLeaderboard(b, 3).top[0].name, "Lan1 Nguyễn", "vẫn thấy tên mình");
+  assert.equal(db.getLeaderboard(admin, 3, true).top[0].name, "Lan1 Nguyễn");
   assert.deepEqual(lb.me, { rank: 4, total: 20 });
-  assert.equal(lb.players, 4);
+  assert.equal(lb.players, 13);
+  const all = db.getLeaderboard(a);
+  assert.equal(all.top.length, 10, "mặc định 10 người");
+  assert.equal(all.top.find((r) => r.id === mail).name, "minh.tran", "không lộ email");
   assert.deepEqual(db.getLeaderboard(admin, 3).me, { rank: null, total: 100 });
 });
