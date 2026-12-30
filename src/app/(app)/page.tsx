@@ -17,6 +17,7 @@ import { teaserQuestions } from "@/lib/lid";
 import BlogTeaser from "@/components/blog/BlogTeaser";
 import TodayDate from "@/components/home/TodayDate";
 import TodayPanel from "@/components/home/TodayPanel";
+import TopThree from "@/components/home/TopThree";
 import TryQuestion from "@/components/home/TryQuestion";
 
 // Trang chủ dựng theo từng lượt xem (đọc cookie đăng nhập):
@@ -144,7 +145,14 @@ export default async function Home() {
     <main className={`${wrap} flex flex-col gap-14 pt-3 sm:gap-20 sm:pt-5`}>
       <JsonLd data={faqLd(HOME_FAQ)} />
 
-      {user ? <TodayPanel user={user} /> : <GuestIntro />}
+      {user ? (
+        <>
+          <TodayPanel user={user} />
+          <TopThree user={user} />
+        </>
+      ) : (
+        <GuestIntro />
+      )}
 
       <HomeRest showFaq={!user} />
     </main>

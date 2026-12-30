@@ -26,6 +26,7 @@
     "test:learning": "node --test --conditions=react-server tools/admin-learning.test.mjs",
     "test:streak": "node --test --conditions=react-server tools/shadow-streak.test.mjs",
     "test:grammar": "node --test --conditions=react-server tools/grammar.test.mjs",
+    "test:leaderboard": "node --test --conditions=react-server tools/leaderboard.test.mjs",
     "test:blog": "node --test --conditions=react-server tools/blog.test.mjs",
     "test:podcast": "node --test tools/podcast.test.mjs",
     "test:align": "node --test tools/word-align.test.mjs tools/cut-text.test.mjs",

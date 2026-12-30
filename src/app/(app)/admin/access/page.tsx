@@ -22,7 +22,7 @@ async function AccessContent() {
   const earnable = earnableFreePoints();
   const openCount = lessons.filter((l) => l.open).length;
   const sales = lessonSalesStats();
-  const board = getLeaderboard(admin.id, 10);
+  const board = getLeaderboard(admin.id, 10, true);
 
   const sorted = [...lessons].sort((a, b) => (b.wordCount ?? 0) - (a.wordCount ?? 0));
 
