@@ -124,14 +124,20 @@ export function useWordHits(query: string) {
   };
 }
 
-/** Danh sách gợi ý: "Tra …" (từ không có trong bộ từ) + các từ khớp; chạm → mở bảng giải thích */
-export function WordHits({ q, items, showTyped, look }: Pick<ReturnType<typeof useWordHits>, "q" | "items" | "showTyped" | "look">) {
+/**
+ * Danh sách gợi ý: "Tra …" (từ không có trong bộ từ) + các từ khớp; chạm → mở bảng giải thích.
+ * `first`: chỉ hiện chừng ấy từ khớp, còn lại sau nút "Xem thêm".
+ */
+export function WordHits({ q, items, showTyped, look, first }: Pick<ReturnType<typeof useWordHits>, "q" | "items" | "showTyped" | "look"> & { first?: number }) {
   const { t } = useI18n();
+  const [allFor, setAllFor] = useState<string | null>(null); // đã bấm "Xem thêm" cho từ khoá này
+  const cut = first !== undefined && allFor !== q && items.length > first + 1; // dư đúng 1 từ thì hiện luôn
+  const shown = cut ? items.slice(0, first) : items;
   if (!showTyped && !items.length) return null;
   return (
     <View style={{ backgroundColor: C.card, ...STICKER, borderRadius: R.lg, overflow: "hidden" }}>
       {showTyped && <HitRow first icon="magnifyingglass" title={t("lookup.typed", { q })} onPress={() => look(q)} />}
-      {items.map((w, i) => (
+      {shown.map((w, i) => (
         <HitRow
           key={`${w.word}-${i}`}
           first={i === 0 && !showTyped}
@@ -141,6 +147,15 @@ export function WordHits({ q, items, showTyped, look }: Pick<ReturnType<typeof u
           onPress={() => look(w.word)}
         />
       ))}
+      {cut && (
+        <Pressable
+          onPress={() => setAllFor(q)}
+          accessibilityRole="button"
+          style={({ pressed }) => ({ minHeight: 44, justifyContent: "center", paddingHorizontal: 42, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: pressed ? C.card2 : "transparent" })}
+        >
+          <Text style={{ color: C.accentText, fontSize: 14, fontWeight: "700" }}>{t("lookup.more", { n: items.length - shown.length })}</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
