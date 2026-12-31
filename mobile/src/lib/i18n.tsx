@@ -3,7 +3,7 @@ import { createContext, use, useCallback, useMemo, useState, type ReactNode } fr
 
 /**
  * Đa ngôn ngữ giao diện: Tiếng Việt · Deutsch.
- * Lần đầu mở app lấy theo ngôn ngữ máy (không khớp → tiếng Việt); người dùng đổi ở tab Cài đặt, lưu lại trên máy.
+ * Lần đầu mở app lấy theo ngôn ngữ máy (không khớp → tiếng Việt); người dùng đổi ở Thêm › Cài đặt, lưu lại trên máy.
  * Chuỗi có {tên} được thay bằng tham số; khoá "x_one" dùng khi n === 1 (số ít tiếng Đức).
  */
 
@@ -39,7 +39,16 @@ const vi = {
   "tabs.lessons": "Tiếng Đức",
   "tabs.vocab": "Từ vựng",
   "tabs.exams": "Luyện thi",
+  "tabs.more": "Thêm",
   "tabs.settings": "Cài đặt",
+  "more.tools": "Tiện ích",
+  "more.toolsSub": "Tra từ, ngữ pháp, từ vựng",
+  "lookup.title": "Tra từ",
+  "lookup.hint": "Xem nghĩa, ví dụ, cách phát âm và các bài học có từ đó.",
+  "lookup.typed": "Tra “{q}”",
+  "more.settingsSub": "Giao diện, ngôn ngữ, trợ giúp",
+  "more.adminSub": "Người dùng, bài học, góp ý",
+  "more.help": "Trợ giúp",
 
   // Lỗi trình phát YouTube
   "player.ytBlocked": "Chủ kênh YouTube đã tắt chế độ nhúng cho video này (mã {code}). Hãy thử video khác nhé.",
@@ -771,7 +780,7 @@ const vi = {
   "priv.exportSend": "Gửi",
   "priv.exportSent": "Đã gửi bản sao dữ liệu",
   "priv.exportSentBody": "Kiểm tra hộp thư {email} trong vài phút tới (cả thư mục Spam).",
-  "priv.dataNote": "Muốn xoá vĩnh viễn tài khoản và toàn bộ dữ liệu: vào Cài đặt → thẻ hồ sơ → Xoá tài khoản.",
+  "priv.dataNote": "Muốn xoá vĩnh viễn tài khoản và toàn bộ dữ liệu: vào Thêm → thẻ hồ sơ → Xoá tài khoản.",
   "priv.guestNote": "Bạn chưa đăng nhập — máy chủ không lưu dữ liệu học tập nào của bạn.",
 
   // Góp ý
@@ -880,7 +889,16 @@ const de: Dict = {
   "tabs.lessons": "Deutsch",
   "tabs.vocab": "Vokabeln",
   "tabs.exams": "Prüfungen",
+  "tabs.more": "Mehr",
   "tabs.settings": "Einstellungen",
+  "more.tools": "Werkzeuge",
+  "more.toolsSub": "Wörter, Grammatik, Vokabeln",
+  "lookup.title": "Nachschlagen",
+  "lookup.hint": "Bedeutung, Beispiele, Aussprache und Lektionen mit dem Wort.",
+  "lookup.typed": "„{q}“ nachschlagen",
+  "more.settingsSub": "Design, Sprache, Hilfe",
+  "more.adminSub": "Benutzer, Lektionen, Feedback",
+  "more.help": "Hilfe",
 
   // YouTube-Synchronisation
   "player.ytBlocked": "Der Kanalbetreiber hat das Einbetten deaktiviert (Code {code}). Bitte ein anderes Video wählen.",
@@ -1615,7 +1633,7 @@ const de: Dict = {
   "priv.exportSend": "Senden",
   "priv.exportSent": "Datenkopie gesendet",
   "priv.exportSentBody": "Prüfe in den nächsten Minuten dein Postfach {email} (auch den Spam-Ordner).",
-  "priv.dataNote": "Konto und alle Daten dauerhaft löschen: Einstellungen → Profilkarte → Konto löschen.",
+  "priv.dataNote": "Konto und alle Daten dauerhaft löschen: Mehr → Profilkarte → Konto löschen.",
   "priv.guestNote": "Du bist nicht angemeldet – auf dem Server werden keine Lerndaten von dir gespeichert.",
 
   "fb.title": "Feedback senden",

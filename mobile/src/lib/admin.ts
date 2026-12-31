@@ -30,7 +30,7 @@ export type AdminFeedback = {
 export const sqlDate = (s: string) => new Date(s.replace(" ", "T") + "Z");
 
 /**
- * Màn quản trị chỉ dành cho admin: tài khoản thường (hoặc vừa đăng xuất) bị đưa về Cài đặt.
+ * Màn quản trị chỉ dành cho admin: tài khoản thường (hoặc vừa đăng xuất) bị đưa về tab Thêm.
  * Server vẫn tự chặn (403) — đây chỉ để không lộ màn trống.
  */
 export function useAdminGuard() {
@@ -39,7 +39,7 @@ export function useAdminGuard() {
   useEffect(() => {
     if (ready && !isAdmin) {
       if (router.canGoBack()) router.back();
-      else router.replace("/settings");
+      else router.replace("/more");
     }
   }, [ready, isAdmin]);
   return { user, isAdmin };

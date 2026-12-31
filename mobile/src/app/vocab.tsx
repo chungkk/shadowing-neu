@@ -202,7 +202,7 @@ export default function VocabTab() {
             </Pressable>
           )}
         </View>
-        <WordSearch />
+        <WordSearch onSaved={load} />
         <NotebookBanner notebook={notebook} loggedIn={!!user} error={!!error} />
         <ErrorText>{error}</ErrorText>
         {!decks && !error && <MascotLoader style={{ marginTop: 32 }} />}

@@ -47,9 +47,9 @@ export default function TabLayout() {
         <NativeTabs.Trigger.Label>{t("tabs.exams")}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: "list.bullet.clipboard", selected: "list.bullet.clipboard.fill" }} md="assignment" />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="settings">
-        <NativeTabs.Trigger.Label>{t("tabs.settings")}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf={{ default: "gearshape", selected: "gearshape.fill" }} md="settings" />
+      <NativeTabs.Trigger name="more">
+        <NativeTabs.Trigger.Label>{t("tabs.more")}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "ellipsis.circle", selected: "ellipsis.circle.fill" }} md="more_horiz" />
       </NativeTabs.Trigger>
     </NativeTabs>
   );

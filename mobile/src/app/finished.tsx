@@ -13,7 +13,7 @@ import { C } from "@/lib/theme";
 
 const GAP = 16;
 
-/** Bài đã học xong (mở từ tab Cài đặt / Thống kê), học gần đây nhất trước */
+/** Bài đã học xong (mở từ Tiện ích / Thống kê), học gần đây nhất trước */
 export default function FinishedScreen() {
   const { width, tablet } = useLayout();
   const { t } = useI18n();

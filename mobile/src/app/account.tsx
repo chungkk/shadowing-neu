@@ -391,17 +391,17 @@ function Account({ user }: { user: User }) {
   );
 }
 
-/** Tài khoản: ảnh · tên · email · mật khẩu · đăng xuất · xoá tài khoản (mở từ thẻ hồ sơ ở Cài đặt) */
+/** Tài khoản: ảnh · tên · email · mật khẩu · đăng xuất · xoá tài khoản (mở từ thẻ hồ sơ ở tab Thêm) */
 export default function AccountScreen() {
   const { user, ready } = useAuth();
   const { t } = useI18n();
   const signedOut = ready && !user;
 
-  // Đăng xuất / xoá tài khoản xong (hoặc mở khi chưa đăng nhập) → về Cài đặt
+  // Đăng xuất / xoá tài khoản xong (hoặc mở khi chưa đăng nhập) → về tab Thêm
   useEffect(() => {
     if (!signedOut) return;
     if (router.canGoBack()) router.back();
-    else router.replace("/settings");
+    else router.replace("/more");
   }, [signedOut]);
 
   return (

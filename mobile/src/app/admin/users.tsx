@@ -63,7 +63,7 @@ export default function UsersScreen() {
   useEffect(() => {
     if (meId !== undefined && !isAdmin) {
       if (router.canGoBack()) router.back();
-      else router.replace("/settings");
+      else router.replace("/more");
       return;
     }
     if (isAdmin) {

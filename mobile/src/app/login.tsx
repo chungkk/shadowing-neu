@@ -30,7 +30,7 @@ function Consent() {
   );
 }
 
-/** Đăng nhập / tạo tài khoản (modal) — mở từ thẻ ở Cài đặt và mọi chỗ cần tài khoản; đăng nhập xong tự đóng */
+/** Đăng nhập / tạo tài khoản (modal) — mở từ thẻ ở tab Thêm và mọi chỗ cần tài khoản; đăng nhập xong tự đóng */
 export default function LoginScreen() {
   const { user } = useAuth();
   const { t } = useI18n();
@@ -38,7 +38,7 @@ export default function LoginScreen() {
   useEffect(() => {
     if (!user) return;
     if (router.canGoBack()) router.back();
-    else router.replace("/settings");
+    else router.replace("/more");
   }, [user]);
 
   return (

@@ -8,8 +8,9 @@ type Source = { sourceUrl: string | null; sourceTitle: string };
 type Lookup = { word: string; context: string; marks?: string[]; source?: Source };
 
 /**
- * Tra từ trong buổi ôn: mở bảng giải thích (WordSheet) cho 1 từ / cụm trong câu, lưu / bỏ lưu vào sổ từ.
- * `pool`: sổ từ hiện có (biết từ nào đã lưu). Trả về `open` và `sheet` (props cho <WordSheet {...sheet} />).
+ * Tra từ trong buổi ôn và ở màn Tra từ: mở bảng giải thích (WordSheet) cho 1 từ / cụm trong câu, lưu / bỏ lưu vào sổ từ.
+ * `pool`: sổ từ hiện có (biết từ nào đã lưu). Trả về `open`, `sheet` (props cho <WordSheet {...sheet} />) và
+ * `addSaved` (sổ từ tải xong sau khi màn đã mở).
  */
 export function useLookup(pool: VocabItem[]) {
   const { t } = useI18n();
@@ -27,7 +28,8 @@ export function useLookup(pool: VocabItem[]) {
     try {
       const r = await api<{ vocab: VocabItem[] }>("/vocab", {
         method: "POST",
-        body: { word: l.word, context: l.context, sourceUrl: l.source?.sourceUrl ?? null, sourceTitle: l.source?.sourceTitle ?? "" },
+        // Cụm từ không kèm câu → lấy chính cụm làm ngữ cảnh, không thì bị coi là câu ⭐ (như màn Thêm từ)
+        body: { word: l.word, context: l.context || (l.word.includes(" ") ? l.word : ""), sourceUrl: l.source?.sourceUrl ?? null, sourceTitle: l.source?.sourceTitle ?? "" },
       });
       setChanged(true);
       const item = r.vocab.find((x) => x.word.toLowerCase() === l.word.toLowerCase());
@@ -63,6 +65,9 @@ export function useLookup(pool: VocabItem[]) {
     });
   };
 
+  /** Thêm sổ từ vừa tải; từ đã lưu trong lúc chờ thì giữ bản mới */
+  const addSaved = (items: VocabItem[]) => setSavedItems((m) => new Map([...items.map((p) => [p.word.toLowerCase(), p] as const), ...m]));
+
   const matched = lookup ? savedItems.get(lookup.word.toLowerCase()) : undefined;
   const sheet = {
     word: lookup?.word ?? null,
@@ -76,5 +81,5 @@ export function useLookup(pool: VocabItem[]) {
     onClose: () => setLookup(null),
   };
 
-  return { open, sheet, changed };
+  return { open, sheet, changed, addSaved };
 }

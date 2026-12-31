@@ -34,6 +34,21 @@ function norm(s: string): string {
     .trim();
 }
 
+/** Có dấu riêng của tiếng Việt → tìm theo nghĩa, giữ nguyên dấu: bỏ dấu thì "đến" thành "den" và khớp nhầm Denkmal, denn… */
+const VIETNAMESE = /[ăđơưạảãấầẩẫậắằẳẵặẹẻẽếềểễệỉịĩọỏốồổỗộớờởỡợụủũứừửữựỳỵỷỹ]/;
+
+function scoreVietnamese(meaning: string, q: string): number {
+  const m = meaning.normalize("NFC").toLowerCase();
+  if (m === q) return 100;
+  const senses = m.split(/[,;·/(]/).map((s) => s.trim());
+  if (senses[0] === q) return 95;
+  if (senses.includes(q)) return 85;
+  const words = ` ${m.replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+  if (words.startsWith(` ${q} `)) return 70;
+  if (words.includes(` ${q} `)) return 50;
+  return words.includes(` ${q}`) ? 30 : 0; // đang gõ dở
+}
+
 let indexCache: SearchEntry[] | null = null;
 
 function getIndex(): SearchEntry[] {
@@ -82,12 +97,16 @@ export async function GET(req: NextRequest) {
 
   const base = norm(dictionaryForm(raw)); // dạng từ điển; khác q khi người dùng gõ dạng chia
 
+  const rawVi = raw.normalize("NFC").toLowerCase().replace(/\s+/g, " ");
+  const vietnamese = VIETNAMESE.test(rawVi);
+
   const scored: { score: number; entry: SearchEntry }[] = [];
   const seen = new Set<string>();
 
   for (const e of getIndex()) {
     let score = 0;
-    if (e.normDe === q) score = 100;
+    if (vietnamese) score = scoreVietnamese(e.meaning, rawVi);
+    else if (e.normDe === q) score = 100;
     else if (e.normDe.startsWith(q)) score = 80;
     else if (e.normVi === q) score = 75;
     else if (e.normVi.startsWith(q) || e.normVi.includes(`, ${q}`) || e.normVi.includes(`; ${q}`)) score = 70;

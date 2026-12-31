@@ -497,7 +497,7 @@ export function WordSheet({
                             <View style={{ flex: 1, gap: 2 }}>
                               <Text style={{ color: C.text, fontSize: 16, lineHeight: 23, fontWeight: "700" }}>
                                 {s.meaning}
-                                {s.current && senses.length > 1 && (
+                                {s.current && !!shown.context && senses.length > 1 && (
                                   <Text style={{ color: C.accentText, fontSize: 12, fontWeight: "700" }}>{`   ${t("word.inThisSentence")}`}</Text>
                                 )}
                               </Text>
