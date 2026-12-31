@@ -7,6 +7,7 @@ import { getLeaderboard, weeklyPoints } from "@/lib/db";
 import { berlinOffset } from "@/lib/tz";
 import Avatar from "@/components/Avatar";
 import { LoginLink } from "@/components/auth/LoginDialog";
+import RankPodium, { RankName } from "@/components/RankPodium";
 import Mascot from "@/components/Mascot";
 import { ExpIcon } from "@/components/PointsBadge";
 import { LeaderboardSkeleton } from "@/components/Skeleton";
@@ -15,7 +16,6 @@ import { ButtonLink, buttonVariants } from "@/components/ui/Button";
 export const metadata: Metadata = { title: "Bảng xếp hạng", robots: { index: false, follow: false } };
 
 const fmt = (n: number) => n.toLocaleString("vi-VN");
-const PODIUM = ["g-rank-1", "g-rank-2", "g-rank-3"];
 /** Bảng chung chỉ mở khi có đủ người — ít hơn thì "xếp hạng" không có nghĩa, chỉ so với chính mình */
 const MIN_PLAYERS = 10;
 
@@ -69,6 +69,8 @@ async function Board() {
   const user = await getCurrentUser();
   const { top, me, players } = getLeaderboard(user?.id ?? 0);
   const open = players >= MIN_PLAYERS;
+  // Người ngay trên mình trong danh sách; đang ngoài top → người cuối bảng
+  const ahead = me.rank !== null ? top.findLast((r) => r.total > me.total) : undefined;
   return (
     <>
       {user && <WeekCard userId={user.id} />}
@@ -91,6 +93,12 @@ async function Board() {
               <>
                 <p className="font-display text-3xl leading-none font-bold tracking-[-0.03em] tabular-nums">#{fmt(me.rank)}</p>
                 <p className="mt-1 text-xs font-medium text-muted">Hạng hiện tại của bạn · trong {fmt(players)} học viên</p>
+                {ahead && (
+                  <p className="mt-1.5 text-sm font-semibold">
+                    Còn {fmt(ahead.total - me.total + 1)} Exp nữa là vượt {ahead.name}
+                    {(me.rank ?? 0) > top.length && `, vào top ${top.length}`}
+                  </p>
+                )}
               </>
             )}
           </div>
@@ -142,28 +150,31 @@ async function Board() {
           </ButtonLink>
         </div>
       ) : (
-        <ol className="card divide-y divide-line overflow-hidden p-0">
-          {top.map((r) => {
-            const mine = r.id === user.id;
-            return (
-              <li
-                key={r.id}
-                aria-current={mine ? "true" : undefined}
-                className={`flex min-h-14 items-center gap-3 px-4 py-2.5 ${mine ? "g-rank-me" : ""}`}
-              >
-                <span className={`g-rank ${PODIUM[r.rank - 1] ?? "text-muted"}`}>{r.rank}</span>
-                <Avatar user={{ id: r.id, name: r.name, avatarAt: mine ? user.avatarAt : null }} className="size-9 text-sm" />
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold sm:text-[0.9375rem]">
-                  {r.name}
-                  {mine && <span className="badge badge-accent ml-2 align-middle">Bạn</span>}
-                </span>
-                <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-gem tabular-nums">
-                  <ExpIcon className="size-4" /> {fmt(r.total)}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
+        <div className="card overflow-hidden p-0">
+          <RankPodium top={top} user={user} />
+          <ol className="divide-y divide-line border-t border-line">
+            {top.slice(3).map((r) => {
+              const mine = r.id === user.id;
+              return (
+                <li
+                  key={r.id}
+                  aria-current={mine ? "true" : undefined}
+                  className={`flex min-h-14 items-center gap-3 px-4 py-2.5 ${mine ? "g-rank-me" : ""}`}
+                >
+                  <span className="g-rank text-muted">{r.rank}</span>
+                  <Avatar user={{ id: r.id, name: r.name, avatarAt: mine ? user.avatarAt : null }} className="size-9 text-sm" />
+                  <span className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold sm:text-[0.9375rem]">
+                    <RankName name={r.name} mine={mine} />
+                    {mine && <span className="badge badge-accent shrink-0">Bạn</span>}
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-gem tabular-nums">
+                    <ExpIcon className="size-4" /> {fmt(r.total)}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
       )}
     </>
   );
