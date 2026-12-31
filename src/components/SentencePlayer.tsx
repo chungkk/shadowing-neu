@@ -101,6 +101,7 @@ export default function SentencePlayer({
     const mine: Promise<YT> = loadApi().then(
       (Player) =>
         new Promise<YT>((resolve) => {
+          if (ytReady.current !== mine) return; // đã rời trang lúc đang tải API → thôi, không tạo nữa
           const el = document.createElement("div");
           host.current?.appendChild(el);
           const p = new Player(el, {
@@ -154,8 +155,9 @@ export default function SentencePlayer({
           finish();
         }
       };
-      const onPlay = () => !done.current && cb.current.onPaused(false);
-      const onPause = () => !done.current && cb.current.onPaused(true);
+      // Sự kiện tới trễ hơn lệnh: dừng rồi phát thật nhanh thì "pause" cũ tới lúc đã phát lại → chỉ tin khi còn đúng với thực tế
+      const onPlay = () => !done.current && !a.paused && cb.current.onPaused(false);
+      const onPause = () => !done.current && a.paused && cb.current.onPaused(true);
       const onError = () => setFailed({ key: track.key, msg: "Không mở được file audio của tập này." });
       a.addEventListener("timeupdate", tick);
       a.addEventListener("play", onPlay);
@@ -257,15 +259,18 @@ export default function SentencePlayer({
     if (audio.current) audio.current.playbackRate = rate;
   }, [rate]);
 
-  // Rời trang / đóng trình phát → huỷ iframe
-  useEffect(
-    () => () => {
-      void ytReady.current?.then((p) => p.destroy()).catch(() => {});
+  // Rời trang / đóng trình phát → tắt tiếng, huỷ iframe. Rời trang chỉ làm trang ẩn đi (vẫn còn trong DOM) nên phải tự dừng audio
+  useEffect(() => {
+    const a = audio.current;
+    const box = host.current;
+    return () => {
+      a?.pause();
       ytReady.current = null;
+      if (yt.current) yt.current.player.destroy();
       yt.current = null;
-    },
-    [],
-  );
+      box?.replaceChildren(); // iframe còn đang tải cũng gỡ luôn, không để nó phát lên sau khi đã rời trang
+    };
+  }, []);
 
   return (
     <div className={`${MEDIA_BOX} ${className} ${track.audio ? "bg-card-2" : "bg-black"}`}>

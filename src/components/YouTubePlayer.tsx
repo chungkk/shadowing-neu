@@ -100,15 +100,17 @@ export default function YouTubePlayer({
           playerVars: { playsinline: 1, rel: 0, modestbranding: 1, cc_load_policy: 0 },
           events: {
             onReady: () => {
+              if (cancelled) return;
               const p = player!;
               playerRef.current = p;
               if (!captionsRef.current) hideCaptions(p);
               onReadyRef.current({
-                play: () => p.playVideo(),
-                pause: () => p.pauseVideo(),
-                seek: (t) => p.seekTo(t, true),
-                getTime: () => p.getCurrentTime() ?? 0,
-                setRate: (r) => p.setPlaybackRate(r),
+                // Đã huỷ (rời trang) mà trình phát mới chưa sẵn sàng → bỏ qua, gọi vào iframe đã gỡ sẽ báo lỗi
+                play: () => !cancelled && p.playVideo(),
+                pause: () => !cancelled && p.pauseVideo(),
+                seek: (t) => !cancelled && p.seekTo(t, true),
+                getTime: () => (cancelled ? 0 : (p.getCurrentTime() ?? 0)),
+                setRate: (r) => !cancelled && p.setPlaybackRate(r),
               });
             },
             // Module phụ đề chỉ nạp khi bắt đầu phát / bấm CC → gỡ lại mỗi lần nó nạp
@@ -136,6 +138,7 @@ export default function YouTubePlayer({
       playerRef.current = null;
       player?.destroy();
       el.remove();
+      onStateChangeRef.current?.("paused"); // trang ẩn đi vẫn giữ trạng thái → quay lại không kẹt ở "đang phát"
     };
   }, [videoId]);
 

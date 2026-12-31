@@ -126,6 +126,9 @@ export function useRecorder(
       streamRef.current = null;
       Object.values(urlsRef.current).forEach((u) => URL.revokeObjectURL(u));
       urlsRef.current = {};
+      // Trang rời đi vẫn được giữ ở dạng ẩn → quay lại không kẹt ở "đang ghi", không còn nút nghe bản ghi đã xoá
+      setRecordingKey(null);
+      setRecordings({});
     };
   }, [stopPlay]);
 

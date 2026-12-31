@@ -16,6 +16,7 @@ import UserMenu, { HeaderNavWithUser, SidebarWithUser } from "@/components/UserM
 import { siteJsonLd, serializeJsonLd } from "@/lib/seo";
 import { ADSENSE_CLIENT, SITE_URL } from "@/lib/site";
 import { DEFAULT_THEME, FORCE_DARK, SEASONAL_THEME, THEME_COLOR, THEME_INIT_SCRIPT, ZONE_INIT_SCRIPT } from "@/lib/theme";
+import QuietOnLeave from "@/components/QuietOnLeave";
 import ZoneSync from "@/components/ZoneSync";
 import { BackTracker } from "@/hooks/useBackHref";
 import "./globals.css";
@@ -104,6 +105,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <NoelAtmosphere />
         <Suspense>
           <ZoneSync />
+        </Suspense>
+        <Suspense>
+          <QuietOnLeave />
         </Suspense>
         <Suspense>
           <BackTracker />

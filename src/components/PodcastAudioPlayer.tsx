@@ -71,6 +71,11 @@ export default function PodcastAudioPlayer({
         a.preservesPitch = true;
       },
     });
+    // Rời trang chỉ làm trang ẩn đi, thẻ <audio> vẫn phát tiếp → tự dừng (kể cả lượt đang chờ link mới)
+    return () => {
+      resumeRef.current = false;
+      a.pause();
+    };
   }, []);
 
   const onLoadedMetadata = () => {
