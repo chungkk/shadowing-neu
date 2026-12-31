@@ -3,6 +3,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { api, getLessonsVersion, type LessonSummary, type ProgressSummary } from "./api";
 import { useAuth } from "./auth";
 import { setDueCount } from "./due";
+import { readSavedLibrary, saveLibrary } from "./library-cache";
 import { useOfflineLessons } from "./offline";
 import { mergeProgress, useLocalProgress } from "./progress";
 import { flushStudy, localSummaries } from "./study-sync";
@@ -15,7 +16,7 @@ let latest: Loaded | null = null;
 
 /** Thư viện bài học + tiến độ: tab Bài học và màn từng kênh. Tự tải lại khi quay về màn mà dữ liệu đã cũ / vừa đổi */
 export function useLibrary() {
-  const { user } = useAuth();
+  const { user, ready } = useAuth();
   const me = user?.id ?? null;
   const [data, setData] = useState<Loaded | null>(() => latest);
   const [error, setError] = useState("");
@@ -56,6 +57,7 @@ export function useLibrary() {
       const partial = own === null || (me !== null && progress === null);
       latest = { user: me, version, at: partial ? 0 : Date.now(), lessons: l.lessons, own: own ?? kept?.own ?? [], progress: progress ?? kept?.progress ?? (me === null ? null : []) };
       setData(latest);
+      if (!partial) saveLibrary(latest);
       setError(""); // chỉ xoá khi tải được: đang thử lại lúc mất mạng thì bài đã tải về vẫn hiện
       void flushStudy(); // vừa có mạng → gửi nốt phần học lúc mất mạng
     } catch (e) {
@@ -65,28 +67,37 @@ export function useLibrary() {
 
   useFocusEffect(
     useCallback(() => {
+      if (!ready) return; // chưa biết tài khoản: tải lúc này sẽ ra danh sách của khách (bài nào cũng khoá)
       const fresh = latest && latest.user === me && latest.version === getLessonsVersion() && Date.now() - latest.at <= STALE_MS;
       if (fresh) {
         setData(latest); // màn khác vừa tải lại
         setError("");
       } else void load();
-    }, [load, me]),
+    }, [load, me, ready]),
   );
 
-  const mine = data?.user === me ? data : null;
-  const lessons = data?.lessons ?? null;
+  // Vừa mở app, bản mới chưa tải xong → dùng danh sách lần trước giữ trên máy
+  const loaded = data?.user === me ? data : null;
+  const saved = useMemo(() => (loaded || !ready ? null : readSavedLibrary(me)), [loaded, ready, me]);
+  const mine = loaded ?? saved;
+  const lessons = (mine ?? data)?.lessons ?? null;
   const ownLessons = useMemo(() => mine?.own ?? [], [mine]);
   const progress = useMemo(() => mergeProgress(mine?.progress ?? [], me ?? undefined, local), [mine, me, local]);
-  // Mở app lúc không có mạng: chưa có danh sách tiến độ từ server → thêm bản giữ trên máy
-  const progressOf = useMemo(
-    () => new Map([...(me === null || mine ? [] : localSummaries(me)), ...progress].map((p) => [p.source, p])),
-    [me, mine, progress],
-  );
-  // Mất mạng, chưa tải được thư viện → vẫn hiện các bài đã tải về máy (thẻ có dấu đã tải)
-  const all = useMemo(() => lessons ?? offline.lessons, [lessons, offline.lessons]);
+  // Chưa có tiến độ mới từ server (vừa mở app, mất mạng) → thêm bản giữ trên máy, bài nào bản nào mới hơn thì lấy
+  const progressOf = useMemo(() => {
+    if (me === null || loaded) return new Map(progress.map((p) => [p.source, p]));
+    const map = new Map<string, ProgressSummary>();
+    for (const p of [...progress, ...localSummaries(me)].sort((a, b) => b.updatedAt - a.updatedAt)) if (!map.has(p.source)) map.set(p.source, p);
+    return map;
+  }, [me, loaded, progress]);
+  // Chỉ khi tải lỗi (mất mạng) mới thu về các bài đã tải về máy (thẻ có dấu đã tải). Đang tải thì không: mở app nào cũng nháy qua danh sách này
+  const all = useMemo(() => {
+    if (loaded || !error) return lessons ?? [];
+    return offline.lessons.length ? offline.lessons : (lessons ?? []);
+  }, [loaded, error, lessons, offline.lessons]);
 
   // Khách: không có tiến độ trên server. Có tài khoản: đã tải đủ (at = 0 là tải thiếu)
-  const progressReady = me === null || (!!mine && mine.at > 0);
+  const progressReady = me === null || (!!loaded && loaded.at > 0);
 
   return { lessons, all, ownLessons, progressOf, progressReady, error, load };
 }

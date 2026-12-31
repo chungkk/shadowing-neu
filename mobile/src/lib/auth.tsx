@@ -10,6 +10,7 @@ import { clearDailyReminder, syncDailyReminder } from "./reminders";
 import { signOutGoogle } from "./social";
 import { clearGrammar, syncGrammar } from "./grammar-store";
 import { clearQuizOnLogout, syncQuiz } from "./quiz/store";
+import { clearSavedLibrary } from "./library-cache";
 import { purgeOffline } from "./offline";
 import { persistStudy, purgeStudy, setStudyUser } from "./study-sync";
 
@@ -24,6 +25,7 @@ function purgeLegacyRecordings() {
 /** Xoá toàn bộ dữ liệu học tập, nhắc học và bản thu tạm trên máy khi xoá tài khoản (Guideline 5.1.1(v)) */
 export async function purgeAccountLocalData(uid: number | null) {
   clearMobileGuestDictation();
+  clearSavedLibrary();
   if (uid !== null) {
     purgeOffline(uid);
     purgeStudy(uid);
@@ -146,6 +148,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           await signOutGoogle();
           await setToken(null); // hết hạn / đã đổi mật khẩu / tài khoản bị xoá
           clearQuizOnLogout();
+          clearSavedLibrary();
           clearGrammar();
           void syncDailyReminder(false);
           if (authSeqRef.current !== seq) return;
@@ -229,6 +232,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await signOutGoogle(); // lần sau được chọn lại tài khoản Google
         await setToken(null);
         clearQuizOnLogout();
+        clearSavedLibrary();
         clearGrammar();
         purgeLegacyRecordings();
         void syncDailyReminder(false);
