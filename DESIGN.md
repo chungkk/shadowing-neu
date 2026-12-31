@@ -88,6 +88,8 @@ Header và nội dung chung một nền (`--background`, nhuộm nhẹ theo khu)
 - **Thanh dưới điện thoại**: nền `--card`, mục đang mở = chữ đậm + vạch `--sec` (màu khu) ở mép trên.
 - **Footer** (`SiteFooter`): khối `.site-footer-panel` nền `--band` bo góc: câu thương hiệu, link app / tiện ích, rồi hai hàng liên kết (nội dung, pháp lý) bên trái, email + bản quyền bên phải. Từ 80rem luôn thẳng mép với header.
 
+- **Tra câu** (`/tra-cau`, `components/SentenceSearch`): cùng khung với màn Shadowing. Tên trang + ô tìm một hàng; từ 80rem ba cột: video, câu hiện tại chữ lớn, danh sách `.trow` cuộn bên trong; từ 64rem hai cột, danh sách ở dưới. Dưới 48rem: video dính trên đầu, bản dịch nằm ngay dưới câu đang phát, thanh điều khiển thay thanh dưới khi đang phát. Khung hình luôn 16:9 (cả podcast) để nút không nhảy. Chỗ nhúng (`limit`) dùng trình phát gọn một cột.
+
 - **Bảng xếp hạng** (`/leaderboard`, chỉ người đã đăng nhập thấy danh sách): 3 người đầu đứng trên bục `RankPodium` (2 · 1 · 3, bục hạng 1 xanh lá, vương miện `--gold`; dùng cả ở Trang chủ), hạng 4–10 dạng dòng. Tên người khác: từ đầu + `***` mờ. người đã đăng nhập thấy “Tuần này của bạn” (Exp tuần này so với tuần trước + cột 8 tuần, `weeklyPoints`). Bảng chung chỉ hiện khi có ≥ 10 người có Exp (`MIN_PLAYERS`); chưa đủ thì không nói “cộng đồng” hay “đua Top”.
 
 ## App mobile (`mobile/`)

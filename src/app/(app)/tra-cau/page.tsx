@@ -1,10 +1,12 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
 import { listLessons } from "@/lib/db";
 import { corpusTotals } from "@/lib/corpus-db";
-import PageHeader from "@/components/PageHeader";
-import SentenceSearch from "@/components/SentenceSearch";
+import { searchSentences } from "@/lib/lesson-search";
+import { clientIp, contentAllowed } from "@/lib/rate-limit";
+import SentenceSearch, { SearchTitle } from "@/components/SentenceSearch";
 import { pageMeta } from "@/lib/page-meta";
 
 export const metadata: Metadata = pageMeta({
@@ -27,21 +29,36 @@ async function Totals() {
   );
 }
 
-export default function TraCauPage() {
+/** Mở link có sẵn ?q= → tìm luôn trên server, kết quả nằm sẵn trong trang. Tính chung hạn mức với API tìm câu; hết lượt thì để client gọi API và báo lỗi */
+async function Search({ searchParams }: { searchParams: PageProps<"/tra-cau">["searchParams"] }) {
+  const raw = (await searchParams).q;
+  const q = (Array.isArray(raw) ? raw[0] : (raw ?? "")).trim().slice(0, 80);
+  const ok = q.length >= 2 && contentAllowed("search", await getCurrentUser(), await clientIp());
   return (
-    <main className="page page-narrow" data-sec="de">
-      <PageHeader
-        sec="de"
-        title="Tra câu"
-        sub="Xem một từ tiếng Đức được nói trong câu thật, bấm câu để nghe đúng đoạn đó."
-        meta={
-          <Suspense fallback={null}>
-            <Totals />
-          </Suspense>
+    <SentenceSearch
+      initial={ok ? { q, data: searchSentences(q) } : undefined}
+      totals={
+        <Suspense fallback={null}>
+          <Totals />
+        </Suspense>
+      }
+    />
+  );
+}
+
+export default function TraCauPage({ searchParams }: PageProps<"/tra-cau">) {
+  return (
+    // Cùng khung với màn Shadowing (ShadowPlayer): rộng hết cỡ, tên trang một hàng, ba cột
+    <main className="share-wide mx-auto flex w-full max-w-[1800px] flex-col p-3 sm:p-4 md:p-6" data-sec="de">
+      <Suspense
+        fallback={
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+            <SearchTitle />
+            <div className="skeleton h-11 min-w-[min(100%,18rem)] flex-1 rounded-[var(--radius)]" />
+          </div>
         }
-      />
-      <Suspense fallback={<div className="skeleton h-11 rounded-[var(--radius)]" />}>
-        <SentenceSearch />
+      >
+        <Search searchParams={searchParams} />
       </Suspense>
     </main>
   );

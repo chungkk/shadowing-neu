@@ -91,7 +91,18 @@ export function saveCorpusItem(v: {
       v.attempts,
       Date.now(),
     );
-  if (sentences) bumpCorpusRevision();
+  if (sentences) dirty.on = true;
+}
+
+/**
+ * Báo kho câu đã đổi sau cả lượt gom. Không báo theo từng video: mỗi lần báo, lượt tìm kế tiếp phải dựng lại chỉ mục
+ * hơn một triệu câu (đứng server vài giây).
+ */
+const dirty = { on: false };
+export function flushCorpus() {
+  if (!dirty.on) return;
+  dirty.on = false;
+  bumpCorpusRevision();
 }
 
 export type CorpusSource = {

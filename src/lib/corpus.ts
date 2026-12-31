@@ -2,6 +2,7 @@ import "server-only";
 import { getChannel, lessonsByVideoIds, listChannels, saveChannel, type YtChannel } from "./db";
 import {
   corpusKnown,
+  flushCorpus,
   lessonChannelSources,
   listCorpusChannels,
   saveCorpusItem,
@@ -232,6 +233,7 @@ export function runCorpus(channelIds?: number[]): Promise<CorpusSummary> {
   if (g.__corpusRunning) return g.__corpusRunning;
   const p = run(channelIds).finally(() => {
     g.__corpusRunning = undefined;
+    flushCorpus();
   });
   g.__corpusRunning = p;
   return p;
