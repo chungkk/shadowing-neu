@@ -300,7 +300,7 @@ function VideoPane({ p, set, start }: { p: Playback; set: Controls; start: React
         )}
       </div>
       <div className="flex gap-3 max-md:hidden">
-        <Button size="lg" variant={started ? "primary" : undefined} className="flex-1" onClick={set.toggle} data-toggle>
+        <Button size="lg" variant={started ? "primary" : undefined} className="flex-1" title="Phát / dừng (Space)" onClick={set.toggle} data-toggle>
           <PlayIcon playing={playing} className="size-5" /> {playing ? "Dừng" : "Phát"}
         </Button>
         <Button size="lg" className="flex-1" onClick={set.again}>
@@ -594,6 +594,42 @@ export function SentenceList({ q, data, limit }: { q: string; data: Result; limi
     setStatus("playing");
     if (waiting.current !== null) done();
   };
+
+  // Trang /tra-cau: Space = dừng / phát tiếp, kể cả khi vừa bấm chuột vào một câu hay một nút (con trỏ bàn phím còn nằm ở đó).
+  // Đi bằng Tab tới nút khác thì Space vẫn bấm nút đó như thường.
+  const onSpace = useRef(toggle);
+  useEffect(() => {
+    onSpace.current = toggle;
+  });
+  useEffect(() => {
+    if (!wide) return;
+    let tabbed = false;
+    let ours = false; // lần nhấn này mình đã xử lý → chặn cả lúc nhả phím, không để nút đang chọn bị bấm theo
+    const onPointer = () => void (tabbed = false);
+    const onDown = (e: KeyboardEvent) => {
+      if (e.key === "Tab") tabbed = true;
+      if (e.code !== "Space" || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      const el = e.target as HTMLElement;
+      if (el.closest("input, select, textarea, [contenteditable], dialog, [role=dialog], [role=menu]")) return;
+      if (tabbed && el.closest("button, a, summary, [role=button]") && !el.closest("[data-line][aria-current]")) return;
+      e.preventDefault(); // không cuộn trang, không bấm lại nút
+      ours = true;
+      if (!e.repeat) onSpace.current();
+    };
+    const onUp = (e: KeyboardEvent) => {
+      if (e.code !== "Space" || !ours) return;
+      ours = false;
+      e.preventDefault();
+    };
+    window.addEventListener("pointerdown", onPointer, true);
+    window.addEventListener("keydown", onDown);
+    window.addEventListener("keyup", onUp);
+    return () => {
+      window.removeEventListener("pointerdown", onPointer, true);
+      window.removeEventListener("keydown", onDown);
+      window.removeEventListener("keyup", onUp);
+    };
+  }, [wide]);
 
   /** Bắt đầu từ nút: nút đó biến mất nên đưa con trỏ bàn phím sang nút Dừng; đóng thì trả về nút bắt đầu */
   const focusOn = (selector: string) =>
