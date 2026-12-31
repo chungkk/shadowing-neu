@@ -56,7 +56,7 @@ import { C, R, alpha, isDark } from "@/lib/theme";
 import { CoachStrip, coachDone } from "./CoachHint";
 import { DictationList } from "./DictationList";
 import { DictationPanel, type DictDraft } from "./DictationPanel";
-import { GeminiSheet } from "./GeminiSheet";
+import { PromptAiSheet } from "./PromptAiSheet";
 import { KeyboardAvoid } from "./KeyboardAvoid";
 import { Mascot } from "./Mascot";
 import { PODCAST_PLAYER_HEIGHT, PodcastPlayer, type MediaHandle } from "./PodcastPlayer";
@@ -389,7 +389,7 @@ export default function Player({
   const [ytHidden, setYtHidden] = useYtHidden();
   const [dictLevel, setDictLevel] = useState<DictationLevel>(DEFAULT_SETTINGS.dictLevel);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [geminiOpen, setGeminiOpen] = useState(false); // "Luyện nói với Gemini" (chỉ người đã đăng nhập)
+  const [promptAiOpen, setPromptAiOpen] = useState(false); // "Prompt AI" (chỉ người đã đăng nhập)
   const [settingsLoaded, setSettingsLoaded] = useState(false);
 
   useEffect(() => {
@@ -1699,13 +1699,13 @@ export default function Player({
   });
   // Luôn hiện, kể cả khi bàn phím đang mở: ẩn đi thì tưởng phải chép xong mới có Shadowing.
   // Phải là hàng ngang: Segmented `fill` dùng flex 1, nằm trong cột thì chiều cao co về 0
-  const openGemini = () => {
+  const openPromptAi = () => {
     Keyboard.dismiss();
     quiet();
     try {
       playback.pause();
     } catch {}
-    setGeminiOpen(true);
+    setPromptAiOpen(true);
   };
   const practiceBar = allowDictation && (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 16, paddingTop: 10, backgroundColor: C.background }}>
@@ -1720,15 +1720,15 @@ export default function Player({
       />
       {!!user && (
         <Pressable
-          onPress={openGemini}
+          onPress={openPromptAi}
           hitSlop={4}
           accessibilityRole="button"
-          accessibilityLabel={t("gemini.title")}
+          accessibilityLabel={t("promptAi.button")}
           style={(st) => ({ ...barBtn(true)(st), paddingHorizontal: 10, gap: 6 })}
         >
           <SymbolView name="bubble.left.and.bubble.right" size={16} tintColor={C.accentText} weight="semibold" />
           <Text maxFontSizeMultiplier={1.2} style={{ color: C.accentText, fontSize: 13, fontWeight: "700" }}>
-            Gemini
+            {t("promptAi.button")}
           </Text>
         </Pressable>
       )}
@@ -1824,7 +1824,7 @@ export default function Player({
         <Button title={t("player.goBack")} onPress={() => router.back()} style={{ flex: 1 }} />
         <Button title={t("player.restart")} onPress={restart} style={{ flex: 1 }} />
       </View>
-      {!!user && <Button title={t("gemini.title")} variant="soft" onPress={openGemini} />}
+      {!!user && <Button title={t("promptAi.practice")} variant="soft" onPress={openPromptAi} />}
     </View>
   );
 
@@ -2481,7 +2481,7 @@ export default function Player({
         </View>
       </Modal>
 
-      {geminiOpen && !!user && lessonId !== undefined && <GeminiSheet lessonId={lessonId} onClose={() => setGeminiOpen(false)} />}
+      {promptAiOpen && !!user && lessonId !== undefined && <PromptAiSheet lessonId={lessonId} onClose={() => setPromptAiOpen(false)} />}
 
       <WordSheet
         word={picked?.word ?? null}

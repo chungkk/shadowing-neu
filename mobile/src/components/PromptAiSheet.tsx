@@ -12,12 +12,18 @@ import { Button, ErrorText } from "./ui";
 
 type Practice = { prompt: string; words: number; sentences: number };
 
+const AIS = [
+  { name: "Gemini", url: "https://gemini.google.com/app" },
+  { name: "ChatGPT", url: "https://chatgpt.com/" },
+  { name: "Claude", url: "https://claude.ai/new" },
+];
+
 /**
- * "Luyện nói với Gemini" (chỉ người đã đăng nhập, giống web): chép câu lệnh rồi dán vào Gemini.
+ * "Prompt AI" (chỉ người đã đăng nhập, giống web): chép câu lệnh luyện nói rồi mở Gemini / ChatGPT / Claude để dán vào.
  * Câu lệnh do server ghép (src/lib/gemini-prompt.ts của web), app chỉ hiện → sửa câu lệnh không cần ra bản app mới.
  * Chỉ gắn vào màn khi mở, nên lần nào mở cũng có từ / câu vừa lưu.
  */
-export function GeminiSheet({ lessonId, onClose }: { lessonId: number; onClose: () => void }) {
+export function PromptAiSheet({ lessonId, onClose }: { lessonId: number; onClose: () => void }) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const [data, setData] = useState<Practice | null>(null);
@@ -46,9 +52,14 @@ export function GeminiSheet({ lessonId, onClose }: { lessonId: number; onClose: 
       await Clipboard.setStringAsync(prompt);
       setCopied(true);
       haptic.select();
+      return true;
     } catch (e) {
       showError(e);
+      return false;
     }
+  };
+  const openWith = async (url: string) => {
+    if (await copy()) await Linking.openURL(url).catch(showError);
   };
 
   return (
@@ -79,12 +90,12 @@ export function GeminiSheet({ lessonId, onClose }: { lessonId: number; onClose: 
           }}
         >
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-            <Text style={{ flex: 1, color: C.text, fontSize: 17, fontWeight: "800" }}>{t("gemini.title")}</Text>
+            <Text style={{ flex: 1, color: C.text, fontSize: 17, fontWeight: "800" }}>{t("promptAi.title")}</Text>
             <Pressable onPress={onClose} hitSlop={8} accessibilityRole="button">
               <Text style={{ color: C.accentText, fontWeight: "700" }}>{t("close")}</Text>
             </Pressable>
           </View>
-          <Text style={{ color: C.muted, fontSize: 14, lineHeight: 20 }}>{t("gemini.how")}</Text>
+          <Text style={{ color: C.muted, fontSize: 14, lineHeight: 20 }}>{t("promptAi.how")}</Text>
           {error ? (
             <ErrorText>{error}</ErrorText>
           ) : !data ? (
@@ -92,7 +103,7 @@ export function GeminiSheet({ lessonId, onClose }: { lessonId: number; onClose: 
           ) : (
             <>
               <Text style={{ color: C.text, fontSize: 14, lineHeight: 20, fontWeight: "600" }}>
-                {data.words + data.sentences > 0 ? t("gemini.saved", { w: data.words, s: data.sentences }) : t("gemini.none")}
+                {data.words + data.sentences > 0 ? t("promptAi.saved", { w: data.words, s: data.sentences }) : t("promptAi.none")}
               </Text>
               <ScrollView style={{ flexShrink: 1, maxHeight: 220, borderRadius: R.md, borderWidth: 1, borderColor: C.border, backgroundColor: C.background }} contentContainerStyle={{ padding: 12 }}>
                 <Text selectable style={{ color: C.text, fontSize: 13, lineHeight: 19 }}>
@@ -104,9 +115,15 @@ export function GeminiSheet({ lessonId, onClose }: { lessonId: number; onClose: 
           {error ? (
             <Button title={t("retry")} variant="primary" onPress={retry} />
           ) : (
-            <Button title={copied ? t("gemini.copied") : t("gemini.copy")} variant={copied ? "soft" : "primary"} disabled={!data} onPress={() => void copy()} />
+            <>
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                {AIS.map((ai) => (
+                  <Button key={ai.name} title={ai.name} variant="primary" disabled={!data} onPress={() => void openWith(ai.url)} style={{ flex: 1, paddingHorizontal: 6 }} />
+                ))}
+              </View>
+              <Button title={copied ? t("promptAi.copied") : t("promptAi.copy")} variant="soft" disabled={!data} onPress={() => void copy()} />
+            </>
           )}
-          <Button title={t("gemini.open")} variant={copied ? "primary" : "plain"} onPress={() => Linking.openURL("https://gemini.google.com/app").catch(showError)} />
         </View>
       </View>
     </Modal>

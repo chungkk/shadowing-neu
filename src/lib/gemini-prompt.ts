@@ -1,5 +1,5 @@
 /**
- * Câu lệnh "Luyện nói với Gemini": người học chép rồi dán vào Gemini / ChatGPT để nói chuyện về bài vừa học.
+ * Câu lệnh của nút "Prompt AI": người học chép rồi dán vào Gemini / ChatGPT / Claude để nói chuyện về bài vừa học.
  * Gồm luật luyện tập + từ và câu đã lưu trong bài + phụ đề. Server ghép (GET /lessons/<id>/practice-prompt), web và app chỉ hiện:
  * sửa ở đây rồi deploy web là app cũng nhận, không cần ra bản app mới.
  */

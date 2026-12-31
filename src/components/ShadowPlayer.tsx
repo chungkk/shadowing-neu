@@ -57,7 +57,7 @@ import { GuestTrialNote, GuestWall, useGuestQuota } from "./GuestQuota";
 import { ExpIcon } from "./PointsBadge";
 import { SoundMark } from "./SoundBars";
 import WordPopup from "./WordPopup";
-import GeminiPromptDialog from "./GeminiPromptDialog";
+import PromptAiDialog from "./PromptAiDialog";
 import { Button, ButtonLink, IconButton, IconButtonLink, buttonVariants, iconButtonClass } from "@/components/ui/Button";
 
 type Settings = {
@@ -297,7 +297,7 @@ export default function ShadowPlayer({
   const [playing, setPlaying] = useState(false);
   const [panel, setPanel] = useState<"settings" | null>(null);
   // Điện thoại đang gõ chính tả (bàn phím mở) → thu video về 0 (vẫn phát tiếng) để nhường chỗ cho ô gõ
-  const [geminiOpen, setGeminiOpen] = useState(false); // bảng "Luyện nói với Gemini"
+  const [promptAiOpen, setPromptAiOpen] = useState(false); // bảng "Prompt AI"
   const [typing, setTyping] = useState(false);
   const [picked, setPicked] = useState<{ word: string; context: string } | null>(null); // bảng tra từ đang mở
   // Chế độ tập trung: ẩn thanh trên / thanh dưới / chân trang của cả web (html[data-focus], styles/pages/lesson-focus.css);
@@ -1489,9 +1489,9 @@ export default function ShadowPlayer({
   };
   const toggleAutoStop = () => (autoStop ? setPlayMode("free") : setPlayMode("segment", { autoNext: false }));
   const autoStopTitle = autoStop ? "Tự dừng sau mỗi câu: đang bật, bấm để phát liên tục" : "Tự dừng sau mỗi câu: đang tắt, bấm để bật";
-  const openGemini = () => {
+  const openPromptAi = () => {
     pause();
-    setGeminiOpen(true);
+    setPromptAiOpen(true);
   };
   const settingsOpen = panel === "settings";
   const toggleSettings = () => setPanel(settingsOpen ? null : "settings");
@@ -1554,8 +1554,8 @@ export default function ShadowPlayer({
         <div className={typing || (focus && dictation) ? "hidden" : "flex flex-wrap items-center gap-2"}>
           <Segmented small options={PRACTICES} value={view} onChange={switchView} label="Cách học" />
           {loggedIn && (
-            <Button size="sm" variant="ghost" className="text-link" disabled={isRecording} title="Chép bài và từ, câu đã lưu để luyện nói với Gemini" onClick={openGemini}>
-              <MessagesSquare className="size-4" /> Nói với Gemini
+            <Button size="sm" variant="ghost" className="text-link" disabled={isRecording} title="Chép bài và từ, câu đã lưu để luyện nói với Gemini, ChatGPT hoặc Claude" onClick={openPromptAi}>
+              <MessagesSquare className="size-4" /> Prompt AI
             </Button>
           )}
         </div>
@@ -1571,7 +1571,7 @@ export default function ShadowPlayer({
         />
       )}
       <GuestWall area="shadow" quota={quota} backHref={backHref} onBack={quota.dismiss} />
-      {loggedIn && geminiOpen && lessonId !== undefined && <GeminiPromptDialog lessonId={lessonId} onClose={() => setGeminiOpen(false)} />}
+      {loggedIn && promptAiOpen && lessonId !== undefined && <PromptAiDialog lessonId={lessonId} onClose={() => setPromptAiOpen(false)} />}
 
       <div className={`grid grid-cols-1 gap-4 lg:grid-cols-2 ${focus && dictation ? "" : "xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,0.9fr)]"}`}>
         {/* Cột 1: video + điều khiển */}
@@ -1876,8 +1876,8 @@ export default function ShadowPlayer({
                 Chép lại từ đầu
               </Button>
               {loggedIn && (
-                <Button size="lg" variant="soft" className="sm:col-span-2" onClick={openGemini}>
-                  <MessagesSquare className="size-5" /> Luyện nói bài này với Gemini
+                <Button size="lg" variant="soft" className="sm:col-span-2" onClick={openPromptAi}>
+                  <MessagesSquare className="size-5" /> Prompt AI: luyện nói bài này
                 </Button>
               )}
             </div>
