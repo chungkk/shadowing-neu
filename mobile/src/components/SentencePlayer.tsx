@@ -5,8 +5,8 @@ import YoutubePlayer, { PLAYER_STATES, type YoutubeIframeRef } from "react-nativ
 import { speakGerman, stopSpeaking } from "@/lib/speak";
 import { R } from "@/lib/theme";
 
-/** Một câu để phát: YouTube (`yt`), file audio (`audio`) từ `start` tới `end` giây, hoặc giọng đọc của máy (`tts` = câu cần đọc) */
-export type Track = { key: string; yt?: string; audio?: string; tts?: string; start: number; end: number };
+/** Một câu để phát: YouTube (`yt`), file audio (`audio`) đúng đoạn `from` → `until` giây (server tính, không lẫn câu kế bên), hoặc giọng đọc của máy (`tts` = câu cần đọc) */
+export type Track = { key: string; yt?: string; audio?: string; tts?: string; from: number; until: number };
 
 type Props = {
   track: Track;
@@ -14,14 +14,11 @@ type Props = {
   paused: boolean;
   rate: number;
   width: number;
-  next?: { yt: string; start: number }; // câu kế tiếp ở video YouTube khác → nạp sẵn ở trình phát thứ hai
+  next?: { yt: string; from: number }; // câu kế tiếp ở video YouTube khác → nạp sẵn ở trình phát thứ hai
   onDone: (key: string) => void; // phát hết câu `key` (đã tự dừng)
   onPaused: (paused: boolean) => void; // người dùng chạm dừng / phát ngay trên video, tai nghe, màn khoá…
 };
 
-const LEAD = 0.25; // bắt đầu sớm một chút: phụ đề hay lệch muộn, tránh mất âm đầu
-const TAIL = 0.45; // nghe hết hơi cuối câu rồi mới dừng
-const span = (t: Track) => ({ from: Math.max(0, t.start - LEAD), until: t.end + TAIL });
 /** iOS báo "paused" trễ khi đang nạp / tua → bỏ qua trong khoảng này sau mỗi lần phát (như màn học) */
 const GRACE_MS = 1500;
 /** Nạp sẵn: phát (tắt tiếng) tối đa chừng này rồi dừng, dù chưa nhận được "playing" */
@@ -104,7 +101,7 @@ function YtClip({ vid, track, preloadAt, round, paused, rate, width, onDone, onP
     done.current = false;
     startedAt.current = Date.now();
     guard.reset();
-    ref.current?.seekTo(span(track).from, true);
+    ref.current?.seekTo(track.from, true);
   }, [gen, ready]); // eslint-disable-line react-hooks/exhaustive-deps -- chỉ khi sang lượt mới
 
   // Nạp sẵn không chờ mãi
@@ -142,14 +139,13 @@ function YtClip({ vid, track, preloadAt, round, paused, rate, width, onDone, onP
       idlePos.current = null;
       if (!t || done.current) return;
       asking.current = Date.now();
-      const s = span(t);
       ref.current
         ?.getCurrentTime()
         .then((pos) => {
           if (g !== live.current.gen || done.current) return;
-          const r = guard.check(pos, s);
+          const r = guard.check(pos, t);
           if (r === "end") finish();
-          else if (r === "reseek") ref.current?.seekTo(s.from, true);
+          else if (r === "reseek") ref.current?.seekTo(t.from, true);
         })
         .catch(() => {})
         .finally(() => (asking.current = 0));
@@ -166,7 +162,7 @@ function YtClip({ vid, track, preloadAt, round, paused, rate, width, onDone, onP
       play={play || kick}
       mute={!track}
       playbackRate={rate}
-      initialPlayerParams={{ start: Math.floor(track ? span(track).from : preloadAt), controls: false, rel: false, modestbranding: true, iv_load_policy: 3, preventFullScreen: true }}
+      initialPlayerParams={{ start: Math.floor(track ? track.from : preloadAt), controls: false, rel: false, modestbranding: true, iv_load_policy: 3, preventFullScreen: true }}
       webViewProps={{ allowsInlineMediaPlayback: true, mediaPlaybackRequiresUserAction: false }}
       onReady={() => setReady(true)}
       onChangeState={(s: PLAYER_STATES) => {
@@ -238,7 +234,7 @@ function YtPair(props: Props) {
               key={vid}
               vid={vid}
               track={isAct ? props.track : null}
-              preloadAt={vid === next ? Math.max(0, props.next!.start - LEAD) : 0}
+              preloadAt={vid === next ? props.next!.from : 0}
               round={props.round}
               paused={props.paused}
               rate={props.rate}
@@ -255,7 +251,7 @@ function YtPair(props: Props) {
 
 /** Podcast: mỗi file audio một player (key = link), không có khung riêng — tên tập đã ở dòng nguồn */
 function AudioClip({ track, round, paused, rate, onDone, onPaused }: Props) {
-  const player = useAudioPlayer({ uri: track.audio! }, { updateInterval: 150, keepAudioSessionActive: true });
+  const player = useAudioPlayer({ uri: track.audio! }, { updateInterval: 50, keepAudioSessionActive: true });
   const status = useAudioPlayerStatus(player);
   const gen = `${track.key}#${round}`;
   const [held, setHeld] = useState("");
@@ -263,7 +259,6 @@ function AudioClip({ track, round, paused, rate, onDone, onPaused }: Props) {
   const startedAt = useRef(0);
   const guard = useSpanGuard();
   const play = !paused && held !== gen;
-  const s = span(track);
 
   const finish = () => {
     if (done.current) return;
@@ -279,7 +274,7 @@ function AudioClip({ track, round, paused, rate, onDone, onPaused }: Props) {
     done.current = false;
     startedAt.current = Date.now();
     guard.reset();
-    void player.seekTo(s.from).catch(() => {});
+    void player.seekTo(track.from).catch(() => {});
   }, [gen, status.isLoaded]); // eslint-disable-line react-hooks/exhaustive-deps -- chỉ khi sang lượt mới / vừa nạp
 
   useEffect(() => {
@@ -296,9 +291,9 @@ function AudioClip({ track, round, paused, rate, onDone, onPaused }: Props) {
     if (done.current || !status.isLoaded) return;
     if (status.didJustFinish) return finish(); // hết file
     if (!status.playing) return;
-    const r = guard.check(status.currentTime, s);
+    const r = guard.check(status.currentTime, track);
     if (r === "end") finish();
-    else if (r === "reseek") void player.seekTo(s.from).catch(() => {});
+    else if (r === "reseek") void player.seekTo(track.from).catch(() => {});
   }, [status.currentTime, status.didJustFinish]); // eslint-disable-line react-hooks/exhaustive-deps -- chỉ xét theo nhịp thời gian
 
   // Dừng / phát bằng nút trên màn khoá, tai nghe… → báo lên thanh điều khiển

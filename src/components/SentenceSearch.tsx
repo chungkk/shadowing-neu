@@ -32,8 +32,8 @@ import { Button, IconButton } from "@/components/ui/Button";
 import { clientApi } from "@/lib/client-api";
 import { lessonPath } from "@/lib/slug";
 
-/** Kết quả GET /sentences/search (lib/lesson-search.ts → SentenceSearch): mọi câu có `start` / `end` để phát */
-type Timed = { start: number; end: number; de: string };
+/** Kết quả GET /sentences/search (lib/lesson-search.ts → SentenceSearch): `from` / `until` = đoạn cần phát */
+type Timed = { start: number; end: number; from: number; until: number; de: string };
 type LessonSentence = Timed & { idx: number };
 type LessonItem = { type: "lesson"; lessonId: number; slug: string; title: string; level: string; videoId: string; audioUrl: string | null; count: number; more: LessonSentence[] } & LessonSentence;
 type CorpusItem = { type: "youtube" | "podcast"; sourceId: string; title: string; channel: string; audioUrl: string | null; count: number; more: Timed[] } & Timed;
@@ -77,7 +77,8 @@ function linesOf(items: Item[]): Line[] {
     const media = it.type === "lesson" ? (it.audioUrl ? { audio: it.audioUrl } : { yt: it.videoId }) : it.type === "podcast" ? { audio: it.audioUrl ?? "" } : { yt: it.sourceId };
     if (!media.yt && !media.audio) return []; // tập podcast mất file audio
     const all: (Timed & { idx?: number })[] = [it, ...it.more];
-    return all.map((s) => ({ key: `${itemKey(it)}@${s.start}`, ...media, start: s.start, end: s.end, item: it, s }));
+    // from / until thiếu: kết quả trình duyệt còn nhớ từ bản web cũ
+    return all.map((s) => ({ key: `${itemKey(it)}@${s.start}`, ...media, from: s.from ?? s.start, until: s.until ?? s.end, item: it, s }));
   });
 }
 
@@ -202,7 +203,7 @@ type Controls = {
 
 function Media({ p, set, className }: { p: Playback; set: Controls; className: string }) {
   const { line } = p;
-  const track = useMemo<Track>(() => ({ key: line.key, yt: line.yt, audio: line.audio, start: line.start, end: line.end }), [line]);
+  const track = useMemo<Track>(() => ({ key: line.key, yt: line.yt, audio: line.audio, from: line.from, until: line.until }), [line]);
   return (
     <SentencePlayer track={track} round={p.round} paused={p.status !== "playing"} rate={p.rate} title={line.item.title} className={className} onDone={set.done} onPaused={set.paused} />
   );

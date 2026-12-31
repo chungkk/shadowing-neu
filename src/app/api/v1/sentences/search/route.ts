@@ -8,9 +8,9 @@ import { contentAllowed } from "@/lib/rate-limit";
 /**
  * GET /api/v1/sentences/search?q=auftauchen[&offset=20]
  * → { word, sources, sentences, items } — trang /tra-cau: câu có từ / cụm từ trong bài học lẫn kho câu (lib/lesson-search.ts).
- * items: { type: "lesson", lessonId, slug, title, level, idx, de, count, more: [{ idx, de }] }
- *      | { type: "youtube" | "podcast", sourceId, title, channel, audioUrl, start, end, de, count, more: [{ start, end, de }] }
- * Mỗi lần 20 nguồn; `de` bọc **…** quanh chỗ khớp. Không gọi AI, không cần đăng nhập.
+ * items: { type: "lesson", lessonId, slug, title, level, idx, start, end, from, until, de, count, more: [{ idx, start, end, from, until, de }] }
+ *      | { type: "youtube" | "podcast", sourceId, title, channel, audioUrl, start, end, from, until, de, count, more: [{ start, end, from, until, de }] }
+ * from / until: đoạn cần phát để nghe riêng câu đó (đệm sẵn, không lẫn câu kế bên). Mỗi lần 20 nguồn; `de` bọc **…** quanh chỗ khớp. Không gọi AI, không cần đăng nhập.
  */
 export async function GET(req: NextRequest) {
   if (!contentAllowed("search", await getCurrentUser(), clientIp(req))) return fail("Quá nhiều lượt tìm, thử lại sau ít phút.", 429);

@@ -16,7 +16,7 @@ import {
   type Forms,
   type Tok,
 } from "./german-forms";
-import { mergeIntoSentences } from "./subtitles";
+import { clipSpan, mergeIntoSentences } from "./subtitles";
 import { timeSlicer } from "./time-slice";
 
 /**
@@ -28,7 +28,7 @@ import { timeSlicer } from "./time-slice";
 
 // src = vị trí nguồn (bài học / video kho câu) trong chỉ mục · opens = mở đầu câu mới (từ đầu viết hoa không hẳn là danh từ)
 // start / end: giây trong video / tập (trình phát lần lượt trên /tra-cau; bài học còn mở được bằng số thứ tự câu)
-type Unit = { src: number; idx: number; text: string; opens: boolean; start?: number; end?: number };
+type Unit = { src: number; idx: number; text: string; opens: boolean; start: number; end: number };
 type LessonMeta = { type: "lesson"; id: number; title: string; slug: string; level: string; videoId: string; audioUrl: string | null };
 type CorpusMeta = { type: "youtube" | "podcast"; sourceId: string; title: string; channel: string; audioUrl: string | null };
 type Index = {
@@ -48,8 +48,8 @@ type SentenceHit = { idx: number; de: string };
 export type LessonHit = { lessonId: number; slug: string; title: string; level: string; count: number; more: SentenceHit[] } & SentenceHit;
 export type LessonSearch = { word: string; lessons: number; sentences: number; items: LessonHit[] };
 
-/** Câu trong video / tập của kho câu: `start` / `end` = giây để phát đúng đoạn */
-type TimedHit = { start: number; end: number; de: string };
+/** Câu trong video / tập của kho câu: `start` / `end` = giờ của câu, `from` / `until` = đoạn cần phát (không lẫn câu kế bên) */
+type TimedHit = { start: number; end: number; from: number; until: number; de: string };
 export type CorpusHit = { type: "youtube" | "podcast"; sourceId: string; title: string; channel: string; audioUrl: string | null; count: number; more: TimedHit[] } & TimedHit;
 /** Câu bài học trên /tra-cau: thêm mốc giây + nguồn phát (YouTube `videoId`, bài podcast có `audioUrl`) cho trình phát lần lượt */
 type TimedLessonHit = { type: "lesson"; lessonId: number; slug: string; title: string; level: string; videoId: string; audioUrl: string | null; count: number; more: (SentenceHit & TimedHit)[] } & SentenceHit &
@@ -64,8 +64,10 @@ const MAX_RESULTS = 100;
 const LEVEL_RANK: Record<string, number> = { A1: 1, A2: 2, B1: 3, B2: 4, C1: 5, C2: 6 };
 const SENTENCE_END = /[.!?…]["»«“”'’)]*$/;
 
+const r3 = (n: number) => Math.round(n * 1000) / 1000;
+
 /** Tăng khi đổi cấu trúc chỉ mục: chỉ mục cũ còn trên globalThis (dev nạp lại code) thì bị dựng lại */
-const SHAPE = 2;
+const SHAPE = 3;
 const g = globalThis as unknown as { __lessonSearch?: Index; __lessonSearchBuild?: Promise<Index> };
 /** Dựng lại cách lần trước ít nhất chừng này: sửa nhiều bài liền nhau không làm server dựng liên tục */
 const REBUILD_GAP_MS = 60_000;
@@ -108,7 +110,7 @@ async function buildIndex(restMs: number): Promise<Index> {
   const units: Unit[] = [];
   const postings: Index["postings"] = new Map();
   const infinitives = new Set<string>();
-  const add = (src: number, list: { text: string; start?: number; end?: number }[]) => {
+  const add = (src: number, list: { text: string; start: number; end: number }[]) => {
     let opens = true;
     list.forEach((s, idx) => {
       const u = units.push({ src, idx, text: s.text, opens, start: s.start, end: s.end }) - 1;
@@ -278,7 +280,7 @@ async function searchAll(q: string, lemma: string, not: number, corpus: boolean)
     for (const f of query.forms.split?.verbs ?? []) for (const u of ix.postings.get(f) ?? []) candidates.add(u);
   }
 
-  type Hit = SentenceHit & { score: number; start?: number; end?: number };
+  type Hit = SentenceHit & { score: number; u: number; last: number }; // u…last = vị trí câu trong chỉ mục (last = u + 1 khi ghép nửa sau)
   const bySource = new Map<number, Hit[]>(); // vị trí nguồn trong chỉ mục → các câu
   let sentences = 0;
   const slice = timeSlicer(); // từ rất phổ biến ("sein") có cả trăm nghìn câu
@@ -288,7 +290,7 @@ async function searchAll(q: string, lemma: string, not: number, corpus: boolean)
     const source = ix.sources[unit.src];
     if (source.type === "lesson" ? source.id === not : !corpus) continue;
     let text = unit.text;
-    let end = unit.end;
+    let last = u;
     let toks = tokenizeDe(text);
     if (!toks.length) continue;
     toks[0].first = unit.opens;
@@ -303,13 +305,13 @@ async function searchAll(q: string, lemma: string, not: number, corpus: boolean)
       hits = matchForms(more, query.forms).filter((h) => h.split && h.from < own).map((h) => h.parts);
       if (hits.length) {
         [text, toks] = [joined, more];
-        end = next.end;
+        last = u + 1;
       }
     }
     if (!hits.length) continue;
     sentences++;
     const score = awkward(unit, toks.length, SENTENCE_END.test(text));
-    const hit: Hit = { idx: unit.idx, de: bold(text, toks, hits.flat()), score, start: unit.start, end };
+    const hit: Hit = { idx: unit.idx, de: bold(text, toks, hits.flat()), score, u, last };
     const list = bySource.get(unit.src);
     if (list) list.push(hit);
     else bySource.set(unit.src, [hit]);
@@ -330,7 +332,13 @@ async function searchAll(q: string, lemma: string, not: number, corpus: boolean)
   );
   const items: SentenceSearch["items"] = grouped.map(({ meta, best, more }) => {
     const count = more.length + 1;
-    const timed = (h: Hit): TimedHit => ({ start: h.start ?? 0, end: h.end ?? h.start ?? 0, de: h.de });
+    const timed = (h: Hit): TimedHit => {
+      // Chỉ câu cùng nguồn mới là câu kế bên
+      const lo = ix.units[h.u - 1]?.src === ix.units[h.u].src ? h.u - 1 : h.u;
+      const near = ix.units.slice(lo, h.last + 2).filter((x) => x.src === ix.units[h.u].src);
+      const { from, until } = clipSpan(near, h.u - lo, h.last - lo, meta.type === "lesson");
+      return { start: ix.units[h.u].start, end: ix.units[h.last].end, from: r3(from), until: r3(until), de: h.de };
+    };
     if (meta.type === "lesson") {
       const { id, type, title, slug, level, videoId, audioUrl } = meta;
       const at = (h: Hit) => ({ idx: h.idx, ...timed(h) });

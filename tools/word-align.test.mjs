@@ -247,3 +247,15 @@ test("giữ đúng từng dòng SRT: không tách ở chỗ ngừng, không ghé
   const times = alignInput(lines).words.map(([t]) => [t, t + 0.2]);
   assert.deepEqual(mergeIntoSentences(applyAlignment(lines, times)).map((s) => s.text), texts);
 });
+
+test("clipSpan: nghe riêng một câu không lẫn tiếng câu kế bên", async () => {
+  const { clipSpan } = await import(new URL("../src/lib/subtitles.ts", import.meta.url).href);
+  const near = (a, from, until) => assert.deepEqual([a.from, a.until].map((x) => Math.round(x * 1000) / 1000), [from, until]);
+  // Bài 720, câu 256–258: câu sau bắt đầu 0,06 giây sau khi hết câu
+  const s = [{ start: 1231.7, end: 1235.66 }, { start: 1235.91, end: 1240.45 }, { start: 1240.51, end: 1243.2 }];
+  near(clipSpan(s, 1, 1, true), 1235.81, 1240.45);
+  near(clipSpan(s, 1), 1235.66, 1240.51); // kho câu: đệm bị chặn ở câu trước / câu sau
+  near(clipSpan(s, 0, 1), 1231.45, 1240.51); // ghép cả nửa sau
+  near(clipSpan(s, 2), 1240.45, 1243.65); // câu cuối: đệm đủ
+  near(clipSpan([{ start: 0.1, end: 2 }, { start: 1.8, end: 3 }], 0), 0, 2); // phụ đề chồng giờ → không cắt câu
+});

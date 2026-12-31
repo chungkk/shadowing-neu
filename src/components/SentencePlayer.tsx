@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Headphones, Loader2 } from "lucide-react";
 
-/** Một câu để phát: YouTube (`yt` = id video) hoặc file audio podcast (`audio` = URL), từ `start` tới `end` giây */
-export type Track = { key: string; yt?: string; audio?: string; start: number; end: number };
+/** Một câu để phát: YouTube (`yt` = id video) hoặc file audio podcast (`audio` = URL), đúng đoạn `from` → `until` giây (server tính, lib/subtitles.ts clipSpan) */
+export type Track = { key: string; yt?: string; audio?: string; from: number; until: number };
 
 /** Trình phát YouTube một lần tạo, đổi video bằng loadVideoById (không dựng lại iframe → chuyển câu nhanh, giữ quyền tự phát) */
 type YT = {
@@ -46,8 +46,7 @@ function loadApi(): Promise<YTCtor> {
   return api;
 }
 
-const LEAD = 0.25; // bắt đầu sớm một chút: phụ đề hay lệch muộn, tránh mất âm đầu
-const TAIL = 0.45; // nghe hết hơi cuối câu rồi mới dừng
+const TICK_MS = 40; // "timeupdate" chỉ báo ~4 lần / giây → tự hỏi vị trí dày hơn để dừng đúng lúc hết câu
 const SETTLE_MS = 1500; // vừa tua / đổi video: YouTube tự báo "dừng" thoáng qua, không phải người dùng bấm
 const RESEEK_MS = 2500; // chừng này mà vẫn chưa vào đoạn câu → tua lại
 const START_MS = 8000; // chừng này mà chưa phát được (trình duyệt chặn tự phát) → hiện nút Phát
@@ -132,8 +131,7 @@ export default function SentencePlayer({
   // Phát câu mới / nghe lại
   useEffect(() => {
     done.current = false;
-    const from = Math.max(0, track.start - LEAD);
-    const until = track.end + TAIL;
+    const { from, until } = track;
     const finish = () => {
       if (done.current) return;
       done.current = true;
@@ -150,6 +148,8 @@ export default function SentencePlayer({
         if (!cb.current.paused) void a.play().catch(() => cb.current.onPaused(true));
       };
       const tick = () => {
+        // Đang đổi file / đang tua: vị trí chưa phải của câu này
+        if (done.current || a.readyState < 1 || a.seeking || a.getAttribute("src") !== track.audio) return;
         if (a.currentTime >= until) {
           a.pause();
           finish();
@@ -159,7 +159,8 @@ export default function SentencePlayer({
       const onPlay = () => !done.current && !a.paused && cb.current.onPaused(false);
       const onPause = () => !done.current && a.paused && cb.current.onPaused(true);
       const onError = () => setFailed({ key: track.key, msg: "Không mở được file audio của tập này." });
-      a.addEventListener("timeupdate", tick);
+      a.addEventListener("timeupdate", tick); // tab ẩn: trình duyệt hãm setInterval, còn sự kiện này
+      const timer = window.setInterval(tick, TICK_MS);
       a.addEventListener("play", onPlay);
       a.addEventListener("pause", onPause);
       a.addEventListener("error", onError);
@@ -170,6 +171,7 @@ export default function SentencePlayer({
       } else if (a.readyState >= 1) go();
       else a.addEventListener("loadedmetadata", go, { once: true });
       return () => {
+        window.clearInterval(timer);
         a.removeEventListener("timeupdate", tick);
         a.removeEventListener("play", onPlay);
         a.removeEventListener("pause", onPause);

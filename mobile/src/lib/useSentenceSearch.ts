@@ -3,9 +3,10 @@ import { api } from "@/lib/api";
 
 /**
  * GET /sentences/search (như trang /tra-cau trên web): câu có từ / cụm từ trong bài học lẫn video / podcast của kho câu,
- * tính cả dạng chia (aufmachen → macht … auf, aufgemacht). `de` bọc **…** quanh chỗ khớp; mọi câu có `start` / `end` (giây).
+ * tính cả dạng chia (aufmachen → macht … auf, aufgemacht). `de` bọc **…** quanh chỗ khớp; mọi câu có `start` / `end` (giây);
+ * `from` / `until` = đoạn cần phát, không lẫn câu kế bên (server tính).
  */
-export type Timed = { start: number; end: number; de: string };
+export type Timed = { start: number; end: number; from: number; until: number; de: string };
 export type LessonSentence = Timed & { idx: number };
 export type LessonSource = {
   type: "lesson";
@@ -23,7 +24,7 @@ export type SentenceSource = LessonSource | CorpusSource;
 export type SentenceResult = { word: string; sources: number; sentences: number; items: SentenceSource[] };
 
 /** Một câu trong danh sách phát: YouTube (`yt`) hoặc file audio (`audio`); `first` = câu đầu của nguồn (hiện tên nguồn) */
-export type SentenceLine = { key: string; yt?: string; audio?: string; start: number; end: number; de: string; idx?: number; source: SentenceSource; first: boolean };
+export type SentenceLine = { key: string; yt?: string; audio?: string; start: number; from: number; until: number; de: string; idx?: number; source: SentenceSource; first: boolean };
 
 export const sourceKey = (s: SentenceSource) => (s.type === "lesson" ? `l${s.lessonId}` : s.sourceId);
 export const lineKey = (s: SentenceSource, t: Timed) => `${sourceKey(s)}@${t.start}`;
@@ -34,7 +35,8 @@ export function linesOf(items: SentenceSource[]): SentenceLine[] {
     const media = s.type === "lesson" ? (s.audioUrl ? { audio: s.audioUrl } : { yt: s.videoId }) : s.type === "podcast" ? { audio: s.audioUrl ?? "" } : { yt: s.sourceId };
     if (!media.yt && !media.audio) return []; // tập podcast mất file audio
     const all: (Timed & { idx?: number })[] = [s, ...s.more];
-    return all.map((t, k) => ({ key: lineKey(s, t), ...media, start: t.start, end: t.end, de: t.de, idx: t.idx, source: s, first: k === 0 }));
+    // from / until thiếu: server chưa cập nhật
+    return all.map((t, k) => ({ key: lineKey(s, t), ...media, start: t.start, from: t.from ?? t.start, until: t.until ?? t.end, de: t.de, idx: t.idx, source: s, first: k === 0 }));
   });
 }
 

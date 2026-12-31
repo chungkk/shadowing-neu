@@ -374,6 +374,26 @@ export function playFrom(sentences: { start: number; end: number }[], i: number)
   return Math.max(0, s.start - PLAY_LEAD, prev ? Math.min(prev.end, s.start) : 0);
 }
 
+const CLIP_LEAD = 0.25; // giờ phụ đề chưa canh theo audio hay lệch muộn → bật sớm hơn, tránh mất âm đầu
+const CLIP_TAIL = 0.45; // …và nghe hết hơi cuối câu rồi mới dừng
+
+/**
+ * Đoạn cần phát khi nghe riêng câu i…j (trang Tra câu), không lẫn tiếng câu kế bên.
+ * `exact` (bài học, giờ đã canh theo audio): như màn học — playFrom → đúng lúc hết câu.
+ * Còn lại (kho câu, giờ theo phụ đề): đệm rộng hơn nhưng chặn ở câu trước / câu sau.
+ */
+export function clipSpan(sentences: { start: number; end: number }[], i: number, j = i, exact = false): { from: number; until: number } {
+  const { start } = sentences[i];
+  const { end } = sentences[j];
+  if (exact) return { from: playFrom(sentences, i), until: end };
+  const prev = sentences[i - 1];
+  const next = sentences[j + 1];
+  return {
+    from: Math.max(0, start - CLIP_LEAD, prev ? Math.min(prev.end, start) : 0),
+    until: Math.min(end + CLIP_TAIL, next ? Math.max(next.start, end) : Infinity),
+  };
+}
+
 /**
  * Gộp các dòng phụ đề thành câu để luyện: ngắt ở dấu kết thúc câu (. ! ? …) hoặc khoảng im lặng dài,
  * rồi tách câu quá dài ở dấu phẩy và ghép câu quá ngắn với câu bên cạnh.

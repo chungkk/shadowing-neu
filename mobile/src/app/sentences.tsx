@@ -153,7 +153,7 @@ export default function SentencesScreen() {
   const tr = useLineTranslation(lines, at, trOn);
   // Câu có file audio (podcast) phát đúng đoạn trong file; câu YouTube đọc bằng giọng máy — không phải chờ nạp video
   const track = useMemo<Track | null>(
-    () => (line ? { key: line.key, ...(line.audio ? { audio: line.audio } : { tts: line.de.replace(/\*\*/g, "") }), start: line.start, end: line.end } : null),
+    () => (line ? { key: line.key, ...(line.audio ? { audio: line.audio } : { tts: line.de.replace(/\*\*/g, "") }), from: line.from, until: line.until } : null),
     [line],
   );
   const src = line?.source;
