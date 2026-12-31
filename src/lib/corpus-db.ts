@@ -116,16 +116,23 @@ export type CorpusSource = {
 
 /** Mọi video / tập đã lưu câu, của các kênh còn bật kho câu. Bỏ video đã là bài học công khai (đã tìm được qua bài học) */
 export function* corpusSources(): Generator<CorpusSource> {
-  const rows = db()
+  // Đọc từng video một (không giữ câu lệnh đang mở): nơi dùng có thể nghỉ giữa chừng cho server làm việc khác
+  const ids = db()
     .prepare(
-      `SELECT c.source_id, c.title, c.audio_url, c.sentences, ch.kind, ch.title AS channel
+      `SELECT c.source_id AS id
        FROM corpus_items c JOIN yt_channels ch ON ch.id = c.channel_id
        WHERE c.status = 'ok' AND ch.corpus = 1
          AND NOT EXISTS (SELECT 1 FROM lessons l WHERE l.video_id = c.source_id AND l.owner_id IS NULL AND l.published = 1)
        ORDER BY c.updated_at DESC`,
     )
-    .iterate();
-  for (const r of rows as Iterable<{ source_id: string; title: string; audio_url: string | null; sentences: string; kind: string; channel: string }>) {
+    .all() as { id: string }[];
+  const one = db().prepare(
+    `SELECT c.source_id, c.title, c.audio_url, c.sentences, ch.kind, ch.title AS channel
+     FROM corpus_items c JOIN yt_channels ch ON ch.id = c.channel_id WHERE c.source_id = ? AND c.status = 'ok' AND ch.corpus = 1`,
+  );
+  for (const { id } of ids) {
+    const r = one.get(id) as { source_id: string; title: string; audio_url: string | null; sentences: string; kind: string; channel: string } | undefined;
+    if (!r) continue; // vừa bị xoá / tắt kênh trong lúc dựng
     yield {
       sourceId: r.source_id,
       kind: r.kind === "podcast" ? "podcast" : "youtube",

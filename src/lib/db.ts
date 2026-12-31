@@ -740,11 +740,14 @@ function invalidateLessonsCache() {
 
 /** Lời thoại mọi bài công khai của site (không gồm bài nháp, bài riêng của người dùng) */
 export function* publishedLessonSegments(): Generator<{ id: number; title: string; slug: string; level: Level; videoId: string; audioUrl: string | null; segments: Segment[] }> {
-  const rows = conn()
-    .prepare("SELECT id, title, slug, level, video_id AS videoId, audio_url AS audioUrl, segments FROM lessons WHERE owner_id IS NULL AND published = 1 ORDER BY id DESC")
-    .iterate();
-  for (const r of rows as Iterable<{ id: number; title: string; slug: string; level: Level; videoId: string; audioUrl: string | null; segments: string }>) {
-    yield { ...r, segments: JSON.parse(r.segments) as Segment[] };
+  // Đọc từng bài một (không giữ câu lệnh đang mở): nơi dùng có thể nghỉ giữa chừng cho server làm việc khác
+  const ids = conn().prepare("SELECT id FROM lessons WHERE owner_id IS NULL AND published = 1 ORDER BY id DESC").all() as { id: number }[];
+  const one = conn().prepare(
+    "SELECT id, title, slug, level, video_id AS videoId, audio_url AS audioUrl, segments FROM lessons WHERE id = ? AND owner_id IS NULL AND published = 1",
+  );
+  for (const { id } of ids) {
+    const r = one.get(id) as { id: number; title: string; slug: string; level: Level; videoId: string; audioUrl: string | null; segments: string } | undefined;
+    if (r) yield { ...r, segments: JSON.parse(r.segments) as Segment[] };
   }
 }
 

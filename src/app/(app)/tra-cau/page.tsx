@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { listLessons } from "@/lib/db";
 import { corpusTotals } from "@/lib/corpus-db";
-import { searchSentences } from "@/lib/lesson-search";
+import { searchReady, searchSentences } from "@/lib/lesson-search";
 import { clientIp, contentAllowed } from "@/lib/rate-limit";
 import SentenceSearch, { SearchTitle } from "@/components/SentenceSearch";
 import { pageMeta } from "@/lib/page-meta";
@@ -29,14 +29,14 @@ async function Totals() {
   );
 }
 
-/** Mở link có sẵn ?q= → tìm luôn trên server, kết quả nằm sẵn trong trang. Tính chung hạn mức với API tìm câu; hết lượt thì để client gọi API và báo lỗi */
+/** Mở link có sẵn ?q= → tìm luôn trên server, kết quả nằm sẵn trong trang. Tính chung hạn mức với API tìm câu; hết lượt, hoặc server vừa bật chưa dựng xong chỉ mục, thì để client gọi API */
 async function Search({ searchParams }: { searchParams: PageProps<"/tra-cau">["searchParams"] }) {
   const raw = (await searchParams).q;
   const q = (Array.isArray(raw) ? raw[0] : (raw ?? "")).trim().slice(0, 80);
-  const ok = q.length >= 2 && contentAllowed("search", await getCurrentUser(), await clientIp());
+  const ok = q.length >= 2 && searchReady() && contentAllowed("search", await getCurrentUser(), await clientIp());
   return (
     <SentenceSearch
-      initial={ok ? { q, data: searchSentences(q) } : undefined}
+      initial={ok ? { q, data: await searchSentences(q) } : undefined}
       totals={
         <Suspense fallback={null}>
           <Totals />

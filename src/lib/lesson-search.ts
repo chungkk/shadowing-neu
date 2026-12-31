@@ -17,11 +17,13 @@ import {
   type Tok,
 } from "./german-forms";
 import { mergeIntoSentences } from "./subtitles";
+import { timeSlicer } from "./time-slice";
 
 /**
  * Tìm một từ / cụm từ trong lời thoại của mọi bài công khai ("Có trong bài học" ở bảng tra từ + ô tra từ vựng)
  * và trong kho câu (video / tập podcast chỉ để tra — lib/corpus.ts) cho trang /tra-cau.
- * Chỉ mục nằm trong RAM: dựng lần đầu có người tìm, dựng lại khi bài học / kho câu đổi. Không gọi AI.
+ * Chỉ mục nằm trong RAM (hơn một triệu câu, dựng mất nhiều giây): dựng sẵn lúc server khởi động (instrumentation.ts), dựng lại
+ * ở nền khi bài học / kho câu đổi, trong lúc đó vẫn tìm bằng bản cũ. Chia lát ngắn nên server không đứng. Không gọi AI.
  */
 
 // src = vị trí nguồn (bài học / video kho câu) trong chỉ mục · opens = mở đầu câu mới (từ đầu viết hoa không hẳn là danh từ)
@@ -37,6 +39,7 @@ type Index = {
   verbs: string[]; // mọi nguyên mẫu đã biết — tra ngược dạng chia chưa có trong bảng
   reverse: Map<string, string>; // dạng chia → dạng từ điển ("auftaucht" → "auftauchen")
   results: Map<string, SentenceSearch>;
+  builtAt: number;
 };
 
 /** `de` = câu, từ tìm được bọc **…**; `idx` = số thứ tự câu trong màn học (từ 0) */
@@ -63,11 +66,43 @@ const SENTENCE_END = /[.!?…]["»«“”'’)]*$/;
 
 /** Tăng khi đổi cấu trúc chỉ mục: chỉ mục cũ còn trên globalThis (dev nạp lại code) thì bị dựng lại */
 const SHAPE = 2;
-const g = globalThis as unknown as { __lessonSearch?: Index };
+const g = globalThis as unknown as { __lessonSearch?: Index; __lessonSearchBuild?: Promise<Index> };
+/** Dựng lại cách lần trước ít nhất chừng này: sửa nhiều bài liền nhau không làm server dựng liên tục */
+const REBUILD_GAP_MS = 60_000;
+const REST_MS = 8; // dựng lại ở nền: làm một lát, nghỉ một lát
 
-function index(): Index {
-  const rev = `${SHAPE}:${lessonsRevision()}:${corpusRevision()}`;
-  if (g.__lessonSearch?.rev === rev) return g.__lessonSearch;
+/** Chỉ mục dùng được ngay (có thể cũ hơn dữ liệu một chút); cũ hoặc chưa có thì cho dựng ở nền. undefined = server vừa bật, chưa dựng xong */
+function current(): Index | undefined {
+  const ix = g.__lessonSearch?.rev.startsWith(`${SHAPE}:`) ? g.__lessonSearch : undefined;
+  if (!ix) void build(0).catch(() => {});
+  else if (ix.rev !== revision() && Date.now() - ix.builtAt > REBUILD_GAP_MS) void build(REST_MS).catch(() => {});
+  return ix;
+}
+
+const revision = () => `${SHAPE}:${lessonsRevision()}:${corpusRevision()}`;
+
+/** Mỗi lúc chỉ dựng một lượt, ai cần thì chờ chung */
+function build(restMs: number): Promise<Index> {
+  g.__lessonSearchBuild ??= buildIndex(restMs)
+    .then((ix) => (g.__lessonSearch = ix))
+    .catch((e) => {
+      console.error("[lesson-search] không dựng được chỉ mục:", (e as Error).message);
+      throw e;
+    })
+    .finally(() => {
+      g.__lessonSearchBuild = undefined;
+    });
+  return g.__lessonSearchBuild;
+}
+
+const index = async (): Promise<Index> => current() ?? build(0);
+
+/** Đã tìm được ngay chưa (trang /tra-cau không chờ trên server khi chưa) — chưa thì bắt đầu dựng luôn */
+export const searchReady = () => !!current();
+
+async function buildIndex(restMs: number): Promise<Index> {
+  const slice = timeSlicer(restMs);
+  const rev = revision();
 
   const sources: Index["sources"] = [];
   const units: Unit[] = [];
@@ -89,20 +124,22 @@ function index(): Index {
   };
   for (const { segments, ...meta } of publishedLessonSegments()) {
     add(sources.push({ type: "lesson", ...meta }) - 1, mergeIntoSentences(segments).map(({ text, start, end }) => ({ text, start, end })));
+    if (slice.due()) await slice.rest();
   }
   for (const { sentences, sourceId, kind, title, channel, audioUrl } of corpusSources()) {
     add(sources.push({ type: kind, sourceId, title, channel, audioUrl }) - 1, sentences.map(([start, end, text]) => ({ start, end, text })));
+    if (slice.due()) await slice.rest();
   }
-  g.__lessonSearch = { rev, sources, units, postings, ...reverseForms(postings, infinitives), results: new Map() };
-  return g.__lessonSearch;
+  return { rev, sources, units, postings, ...(await reverseForms(postings, infinitives, slice)), results: new Map(), builtAt: Date.now() };
 }
 
 /** Bảng dạng chia → dạng từ điển, ưu tiên: từ trong các bộ từ vựng, động từ bất quy tắc, rồi nguyên mẫu gặp trong lời thoại */
-function reverseForms(postings: Index["postings"], infinitives: Set<string>): Pick<Index, "reverse" | "verbs"> {
+async function reverseForms(postings: Index["postings"], infinitives: Set<string>, slice: ReturnType<typeof timeSlicer>): Promise<Pick<Index, "reverse" | "verbs">> {
   const out = new Map<string, string>();
   const verbs = new Set<string>();
   const others: [string, string[]][] = [];
   for (const w of allDeckWords()) {
+    if (slice.due()) await slice.rest();
     const { word } = cleanLemma(w.word);
     if (!word || /\s/.test(word)) continue;
     const key = word.toLowerCase();
@@ -120,10 +157,14 @@ function reverseForms(postings: Index["postings"], infinitives: Set<string>): Pi
     out.set(v, v);
     for (const f of verbFormList(v)) if (!out.has(f)) out.set(f, v);
   }
-  for (const v of verbs) for (const f of verbFormList(v)) put(f, v);
+  for (const v of verbs) {
+    if (slice.due()) await slice.rest();
+    for (const f of verbFormList(v)) put(f, v);
+  }
   for (const [lemma, forms] of others) for (const f of forms) put(f, lemma);
   // Ngắn trước: "tauchen" nhận "tauchten" làm dạng chia, nên "tauchten" không bị coi là một động từ riêng
   for (const v of [...infinitives].sort((a, b) => a.length - b.length)) {
+    if (slice.due()) await slice.rest();
     if (out.has(v)) continue;
     out.set(v, v);
     verbs.add(v);
@@ -195,8 +236,8 @@ function awkward(unit: Unit, words: number, whole: boolean): number {
 }
 
 /** `not` = bài đang mở (không gợi ý lại chính nó) */
-export function searchLessons(q: string, { lemma = "", not = 0, offset = 0 }: { lemma?: string; not?: number; offset?: number } = {}): LessonSearch {
-  const { word, sources, sentences, items } = searchAll(q, lemma, not, false);
+export async function searchLessons(q: string, { lemma = "", not = 0, offset = 0 }: { lemma?: string; not?: number; offset?: number } = {}): Promise<LessonSearch> {
+  const { word, sources, sentences, items } = await searchAll(q, lemma, not, false);
   const lessons = items as TimedLessonHit[]; // chỉ bài học → chỉ giữ các trường của API cũ
   return {
     word,
@@ -207,18 +248,19 @@ export function searchLessons(q: string, { lemma = "", not = 0, offset = 0 }: { 
 }
 
 /** Trang /tra-cau: mọi câu có từ / cụm từ trong bài học lẫn kho câu, `PAGE` nguồn mỗi lần */
-export function searchSentences(q: string, { offset = 0 }: { offset?: number } = {}): SentenceSearch {
-  const all = searchAll(q, "", 0, true);
+export async function searchSentences(q: string, { offset = 0 }: { offset?: number } = {}): Promise<SentenceSearch> {
+  const all = await searchAll(q, "", 0, true);
   return { ...all, items: all.items.slice(offset, offset + PAGE) };
 }
 
-/** Dạng từ điển của từ người dùng gõ ("aufgestanden" → "aufstehen") — để ô tra tìm được cả trong các bộ từ */
+/** Dạng từ điển của từ người dùng gõ ("aufgestanden" → "aufstehen") — để ô tra tìm được cả trong các bộ từ. Chỉ mục chưa dựng xong → giữ nguyên từ, không bắt ô tra chờ */
 export function dictionaryForm(q: string): string {
-  return resolve(index(), q, "")?.word ?? q;
+  const ix = current();
+  return (ix && resolve(ix, q, "")?.word) ?? q;
 }
 
-function searchAll(q: string, lemma: string, not: number, corpus: boolean): SentenceSearch {
-  const ix = index();
+async function searchAll(q: string, lemma: string, not: number, corpus: boolean): Promise<SentenceSearch> {
+  const ix = await index();
   const cacheKey = `${q}|${lemma}|${not}|${corpus ? 1 : 0}`;
   const cached = ix.results.get(cacheKey);
   if (cached) return cached;
@@ -239,7 +281,9 @@ function searchAll(q: string, lemma: string, not: number, corpus: boolean): Sent
   type Hit = SentenceHit & { score: number; start?: number; end?: number };
   const bySource = new Map<number, Hit[]>(); // vị trí nguồn trong chỉ mục → các câu
   let sentences = 0;
+  const slice = timeSlicer(); // từ rất phổ biến ("sein") có cả trăm nghìn câu
   for (const u of candidates) {
+    if (slice.due()) await slice.rest();
     const unit = ix.units[u];
     const source = ix.sources[unit.src];
     if (source.type === "lesson" ? source.id === not : !corpus) continue;

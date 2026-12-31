@@ -18,5 +18,5 @@ export async function GET(req: NextRequest) {
   const q = (p.get("q") ?? "").trim().slice(0, 80);
   if (q.length < 2) return Response.json({ word: q, sources: 0, sentences: 0, items: [] });
   const offset = Math.max(0, Math.floor(Number(p.get("offset")) || 0));
-  return Response.json(searchSentences(q, { offset }), { headers: { "Cache-Control": "public, max-age=300" } });
+  return Response.json(await searchSentences(q, { offset }), { headers: { "Cache-Control": "public, max-age=300" } });
 }

@@ -16,6 +16,10 @@ export async function register() {
       console.error("[access-log] không bật được:", (e as Error).message);
     }
   }
+  // Dựng sẵn chỉ mục tìm câu (/tra-cau, ô tra từ) ở nền → người tra đầu tiên sau khi lên bản mới không phải chờ
+  if (process.env.NODE_ENV === "production") {
+    import("./lib/lesson-search").then((m) => m.searchReady()).catch((e) => console.error("[lesson-search] không dựng sẵn được:", (e as Error).message));
+  }
   const flag = process.env.AUTO_POST;
   if (flag === "0" || (process.env.NODE_ENV !== "production" && flag !== "1")) return;
   const g = globalThis as unknown as { __autoPostToken?: string; __autoPostTimer?: ReturnType<typeof setInterval> };

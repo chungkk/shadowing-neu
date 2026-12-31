@@ -18,5 +18,5 @@ export async function GET(req: NextRequest) {
   const q = (p.get("q") ?? "").trim().slice(0, 80);
   if (q.length < 2) return Response.json({ word: q, lessons: 0, sentences: 0, items: [] });
   const lemma = (p.get("lemma") ?? "").trim().slice(0, 80);
-  return Response.json(searchLessons(q, { lemma, not: Number(p.get("not")) || 0, offset: Math.max(0, Math.floor(Number(p.get("offset")) || 0)) }), { headers: { "Cache-Control": "public, max-age=300" } });
+  return Response.json(await searchLessons(q, { lemma, not: Number(p.get("not")) || 0, offset: Math.max(0, Math.floor(Number(p.get("offset")) || 0)) }), { headers: { "Cache-Control": "public, max-age=300" } });
 }
