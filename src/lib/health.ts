@@ -163,6 +163,7 @@ async function check(): Promise<HealthReport> {
     group("groqSmall", "Groq nhỏ", t.groqSmall[0]?.model ?? "", pool(t.groqSmall, 6, probeChat)),
     group("groqLarge", "Groq lớn", t.groqLarge[0]?.model ?? "", pool(t.groqLarge, 6, probeChat)),
     group("gemini", "Gemini", t.gemini[0]?.model ?? "", pool(t.gemini, 4, probeChat)),
+    group("geminiBackup", "Gemini phụ", t.geminiBackup[0]?.model ?? "", pool(t.geminiBackup, 4, probeChat)),
     ...whisperModels.map((m) => group(`whisper:${m}`, m.includes("turbo") ? "Whisper turbo" : "Whisper", m, pool(t.whisper.filter((p) => p.model === m), 6, probeWhisper))),
     // Nhiều tài khoản chung 1 IP: gọi từ từ
     group("elevenlabs", "ElevenLabs", getElevenLabsTtsConfig().model, pool(el, 4, probeElevenLabs)),

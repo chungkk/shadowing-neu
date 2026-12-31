@@ -19,13 +19,18 @@ export type CutClip = (from: number, to: number, out: string) => Promise<void>;
 export type Question = { from: number; to: number; before: string; options: string[]; after: string };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const providers = () => geminiFallbackProviders().filter((p) => !isProviderCoolingDown(p));
+/** `spare`: model phụ trước — chép cả bài tốn rất nhiều lượt, để dành lượt model chính cho dịch phụ đề */
+const providers = (spare = false) => {
+  const all = geminiFallbackProviders();
+  const list = spare ? [...all.filter((p) => p.model !== all[0].model), ...all.filter((p) => p.model === all[0].model)] : all;
+  return list.filter((p) => !isProviderCoolingDown(p));
+};
 export const geminiEarEnabled = () => geminiFallbackProviders().length > 0;
 
-async function ask(mp3: string, text: string, json: boolean): Promise<string> {
+async function ask(mp3: string, text: string, json: boolean, spare = false): Promise<string> {
   let last = new Error("Gemini đang hết lượt.");
   for (let i = 0; i <= WAITS.length; i++) {
-    const p: LlmProvider | undefined = providers()[0];
+    const p: LlmProvider | undefined = providers(spare)[0];
     if (p) {
       try {
         const res = await fetch(p.url, {
@@ -97,7 +102,7 @@ export async function geminiListen(cut: CutClip, dir: string, duration: number, 
     try {
       const file = path.join(dir, `ear${i}.mp3`);
       await cut(start, end, file);
-      const text = (await ask((await readFile(file)).toString("base64"), HEAR(title), false)).replace(/\s+/g, " ").trim();
+      const text = (await ask((await readFile(file)).toString("base64"), HEAR(title), false, true)).replace(/\s+/g, " ").trim();
       if (/\p{L}/u.test(text)) out[i] = { start, end, text };
     } catch (e) {
       failed++;

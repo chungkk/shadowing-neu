@@ -13,14 +13,14 @@ type FeatureDef = { id: string; name: string; main: string[]; backup?: string[];
 
 /** main: nguồn dùng trước · backup: chỉ dùng khi main hỏng · needs: bắt buộc phải chạy kèm. Khớp thứ tự gọi trong lib/ai-providers.ts */
 const FEATURES: FeatureDef[] = [
-  { id: "translate", name: "Dịch câu phụ đề", main: ["gemini"], backup: ["groqLarge", "groqSmall"] },
-  { id: "punctuate", name: "Thêm dấu câu", main: ["groqSmall"], backup: ["gemini", "groqLarge"] },
-  { id: "dictionary", name: "Tra từ điển", main: ["groqLarge"], backup: ["groqSmall", "gemini"] },
+  { id: "translate", name: "Dịch câu phụ đề", main: ["gemini"], backup: ["geminiBackup", "groqLarge", "groqSmall"] },
+  { id: "punctuate", name: "Thêm dấu câu", main: ["groqSmall"], backup: ["gemini", "geminiBackup", "groqLarge"] },
+  { id: "dictionary", name: "Tra từ điển", main: ["groqLarge"], backup: ["groqSmall", "gemini", "geminiBackup"] },
   { id: "practice", name: "Luyện câu", main: ["groqLarge"], backup: ["groqSmall"] },
   { id: "whisper", name: "Nghe audio ra chữ (Whisper)", main: ["whisper"] },
   { id: "tts", name: "Giọng đọc tiếng Đức", main: ["elevenlabs", "openaiTts"] },
   { id: "align", name: "Canh chữ khớp tiếng", main: ["align"] },
-  { id: "dub", name: "Thuyết minh YouTube", main: ["groqLarge"], backup: ["gemini"], needs: ["dub"] },
+  { id: "dub", name: "Thuyết minh YouTube", main: ["groqLarge"], backup: ["gemini", "geminiBackup"], needs: ["dub"] },
 ];
 
 /** Trạng thái chung cho dòng đầu trang: có gì chưa ổn thì không được nói "mọi chức năng đang chạy" */

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  DEFAULT_GEMINI_BACKUP_MODEL,
   DEFAULT_GEMINI_MODEL,
   DEFAULT_GROQ_LARGE_MODEL,
   DEFAULT_GROQ_SMALL_MODEL,
@@ -11,6 +12,7 @@ import {
   hasAnyTranslateProvider,
   hasAnyWhisperProvider,
   isDailyQuota,
+  lessonBackgroundProviders,
   isProviderCoolingDown,
   noteHang,
   markProviderFailure,
@@ -36,6 +38,7 @@ const FULL_ENV = {
 const G_SMALL = `groq:${DEFAULT_GROQ_SMALL_MODEL}`;
 const G_LARGE = `groq:${DEFAULT_GROQ_LARGE_MODEL}`;
 const GEMINI = `gemini:${DEFAULT_GEMINI_MODEL}`;
+const GEMINI2 = `gemini:${DEFAULT_GEMINI_BACKUP_MODEL}`;
 
 test("Cloudflare is gone everywhere, leftover CLOUDFLARE_* env is ignored", () => {
   resetProviderStateForTests();
@@ -57,8 +60,8 @@ test("hasAny* checks do not advance round-robin counters; Groq keys rotate evenl
 
 test("nextTranslateProviders: bài học Gemini → 120b; câu tự nhập 120b → 20b → Gemini", () => {
   resetProviderStateForTests();
-  assert.deepEqual(nextTranslateProviders(true, FULL_ENV).map((p) => p.name), [GEMINI, G_LARGE, G_LARGE, "openai", G_SMALL, G_SMALL]);
-  assert.deepEqual(nextTranslateProviders(false, FULL_ENV).map((p) => p.name), [G_LARGE, G_LARGE, "openai", G_SMALL, G_SMALL, GEMINI]);
+  assert.deepEqual(nextTranslateProviders(true, FULL_ENV).map((p) => p.name), [GEMINI, GEMINI2, G_LARGE, G_LARGE, "openai", G_SMALL, G_SMALL]);
+  assert.deepEqual(nextTranslateProviders(false, FULL_ENV).map((p) => p.name), [G_LARGE, G_LARGE, "openai", G_SMALL, G_SMALL, GEMINI, GEMINI2]);
 });
 
 test("nextChatJsonProviders: Groq only (+ OpenAI if enabled), never Gemini by itself", () => {
@@ -77,18 +80,18 @@ test("nextChatJsonProviders: Groq only (+ OpenAI if enabled), never Gemini by it
   assert.deepEqual(nextChatJsonProviders("large", FULL_ENV).map((p) => p.name), [G_LARGE, G_LARGE, "openai", G_SMALL, G_SMALL]);
   assert.deepEqual(nextChatJsonProviders(undefined, FULL_ENV).map((p) => p.name), [G_SMALL, G_SMALL, G_LARGE, G_LARGE, "openai"]);
   // Gemini chỉ thêm khi chatJson được gọi với geminiFallback (tra từ)
-  assert.deepEqual(geminiFallbackProviders(FULL_ENV).map((p) => p.name), [GEMINI]);
+  assert.deepEqual(geminiFallbackProviders(FULL_ENV).map((p) => p.name), [GEMINI, GEMINI2]);
   assert.deepEqual(geminiFallbackProviders({ GROQ_API_KEYS: "gsk_a" }), []);
 });
 
 test("nextDubProviders and nextPunctuateProviders: Groq → Gemini (→ OpenAI), overrides honored", () => {
   resetProviderStateForTests();
-  assert.deepEqual(nextDubProviders(FULL_ENV).map((p) => p.name), [G_LARGE, G_LARGE, GEMINI, "openai"]);
+  assert.deepEqual(nextDubProviders(FULL_ENV).map((p) => p.name), [G_LARGE, G_LARGE, GEMINI, GEMINI2, "openai"]);
   assert.equal(nextDubProviders({ ...FULL_ENV, DUB_TRANSLATE_PREFER: "openai" })[0].name, "openai");
   assert.equal(nextDubProviders(FULL_ENV)[0].extra.temperature, 0.45);
 
   resetProviderStateForTests();
-  assert.deepEqual(nextPunctuateProviders(FULL_ENV).map((p) => p.name), [G_SMALL, G_SMALL, GEMINI, G_LARGE, G_LARGE]);
+  assert.deepEqual(nextPunctuateProviders(FULL_ENV).map((p) => p.name), [G_SMALL, G_SMALL, GEMINI, GEMINI2, G_LARGE, G_LARGE]);
   assert.equal(hasAnyPunctuateProvider({ ...FULL_ENV, PUNCTUATE_MODEL: "off" }), false);
   assert.deepEqual(nextPunctuateProviders({ ...FULL_ENV, PUNCTUATE_MODEL: "off" }), []);
 });
@@ -175,7 +178,7 @@ test("Gemini: lesson content (translate, dub, punctuate), not plain chatJson; re
   assert.equal(hasAnyTranslateProvider(env), true);
   assert.equal(hasAnyPunctuateProvider(env), true);
   for (const list of [nextTranslateProviders(false, env), nextDubProviders(env), nextPunctuateProviders(env)]) {
-    assert.deepEqual(list.map((p) => p.vendor), ["gemini", "gemini"]);
+    assert.deepEqual(list.map((p) => p.vendor), ["gemini", "gemini", "gemini", "gemini"]);
     assert.equal(list[0].extra.reasoning_effort, "none");
   }
   assert.deepEqual(nextChatJsonProviders(undefined, env), []);
@@ -265,5 +268,17 @@ test("Gemini hết lượt ngày → nghỉ 30 phút dù lỗi ghi retry in 20s;
   markProviderFailure(p, 429, null, now, "GenerateRequestsPerMinute. Please retry in 40.5s.");
   assert.equal(isProviderCoolingDown(p, now + 39_000), true);
   assert.equal(isProviderCoolingDown(p, now + 41_000), false);
+  resetProviderStateForTests();
+});
+
+test("Gemini chính hết lượt ngày → Gemini phụ lên thay trước Groq; việc nền không dùng model phụ", () => {
+  resetProviderStateForTests();
+  const env = { GROQ_API_KEYS: "gsk_a", GEMINI_API_KEYS: "g1,g2" };
+  const now = 9_000_000;
+  for (const key of ["g1", "g2"])
+    markProviderFailure({ vendor: "gemini", url: nextTranslateProviders(true, env, now)[0].url, key, model: DEFAULT_GEMINI_MODEL }, 429, null, now, "GenerateRequestsPerDayPerProjectPerModel-FreeTier");
+  assert.deepEqual(nextTranslateProviders(true, env, now + 1).map((p) => p.name).slice(0, 3), [GEMINI2, GEMINI2, G_LARGE]);
+  assert.deepEqual(lessonBackgroundProviders(false, env, now + 1), []);
+  assert.ok(geminiFallbackProviders({ ...env, GEMINI_BACKUP_MODEL: "off" }).every((p) => p.model === DEFAULT_GEMINI_MODEL));
   resetProviderStateForTests();
 });

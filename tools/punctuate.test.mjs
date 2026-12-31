@@ -51,7 +51,7 @@ test("AI trả 200 nhưng không thêm dấu câu → sang model khác, không t
 test("model nào cũng thiếu dấu câu → giữ bản khá nhất và báo còn thiếu", async () => {
   const calls = mockAi((m, t) => (m.includes("120b") ? t.replace("wort50 ", "wort50. ") : t));
   const out = await quiet(() => P.ensurePunctuation([seg(words(300))]));
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 4); // Groq 20b → Gemini → Gemini phụ → Groq 120b
   assert.match(out[0].text, /wort50\. /);
   assert.equal(P.punctuationIncomplete(out), true);
 });

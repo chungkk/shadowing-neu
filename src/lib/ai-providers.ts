@@ -22,6 +22,9 @@ export const DEFAULT_OPENAI_MODEL = "gpt-5.4-mini"; // gpt-5-mini đã bị Open
 // Chỉ cho chữ của bài học (dịch phụ đề, dấu câu, thuyết minh; tra từ chỉ khi Groq cạn — flash-lite từng dịch sai chính tả)
 // — KHÔNG cho luyện câu: dữ liệu người dùng, gói miễn phí Google có thể dùng để huấn luyện
 export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+// Google tính 500 lượt / ngày riêng cho TỪNG model → cùng các key đó có thêm lượt ở model này khi model chính cạn.
+// Đo 2026-12-31: dịch đúng ý nhưng kém tự nhiên hơn 3.5 một chút, nghe audio tốt
+export const DEFAULT_GEMINI_BACKUP_MODEL = "gemini-3.1-flash-lite";
 
 export type ProviderVendor = "groq" | "gemini" | "openai";
 
@@ -318,21 +321,24 @@ let geminiSeq = 0; // luân phiên key Gemini, không dồn hết vào key đầ
 
 function buildGeminiProviders(
   cfg: { url: string; keys: string[] } | null,
-  model: string,
+  models: string[],
   tier: "small" | "large",
   temperature: number,
 ): LlmProvider[] {
   if (!cfg) return [];
-  // reasoning_effort "none" tắt thinking: nhanh ~8× và không tốn hạn mức token cho phần suy nghĩ
-  return rotateItems(cfg.keys, geminiSeq++).map((key) => ({
-    name: `gemini:${model}`,
-    vendor: "gemini",
-    tier,
-    url: cfg.url,
-    key,
-    model,
-    extra: { reasoning_effort: "none", temperature },
-  }));
+  const keys = rotateItems(cfg.keys, geminiSeq++);
+  // Hết mọi key của model chính mới tới model phụ. reasoning_effort "none" tắt thinking: nhanh ~8× và không tốn hạn mức token cho phần suy nghĩ
+  return models.flatMap((model) =>
+    keys.map((key) => ({
+      name: `gemini:${model}`,
+      vendor: "gemini" as const,
+      tier,
+      url: cfg.url,
+      key,
+      model,
+      extra: { reasoning_effort: "none", temperature },
+    })),
+  );
 }
 
 function buildOpenAIProviders(
@@ -370,11 +376,17 @@ export function describeActiveTranslateProviders(env: EnvLike = process.env): st
   return parts.length ? `Đang bật: ${parts.join(" · ")}` : "Groq · Gemini · OpenAI";
 }
 
+/** [model chính, model phụ]; GEMINI_BACKUP_MODEL=off để tắt model phụ */
+function geminiModels(env: EnvLike): string[] {
+  const backup = env.GEMINI_BACKUP_MODEL ?? DEFAULT_GEMINI_BACKUP_MODEL;
+  return [...new Set([env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL, ...(backup && backup !== "off" ? [backup] : [])])];
+}
+
 const textModels = (env: EnvLike) => ({
   groqSmall: env.TRANSLATE_MODEL ?? DEFAULT_GROQ_SMALL_MODEL,
   groqLarge: env.TRANSLATE_RETRY_MODEL ?? DEFAULT_GROQ_LARGE_MODEL,
   openai: env.OPENAI_TRANSLATE_MODEL ?? DEFAULT_OPENAI_MODEL,
-  gemini: env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL,
+  gemini: geminiModels(env),
 });
 
 const openaiExtra = (model: string, fallback?: Record<string, unknown>) =>
@@ -405,12 +417,13 @@ export function nextTranslateProviders(lessonText: boolean, env: EnvLike = proce
 }
 
 /**
- * Việc nền dịch + soát bài mới: chỉ Gemini đang còn lượt ([] = chờ lượt sau), để dành Groq 120b cho tra từ của người học.
+ * Việc nền dịch + soát bài mới: chỉ model Gemini CHÍNH đang còn lượt (bản đã soát lưu lâu dài nên không dùng model phụ) ([] = chờ lượt sau), để dành Groq 120b cho tra từ của người học.
  * Chưa cấu hình Gemini → Groq 120b. Luôn cho suy nghĩ một chút: tắt đi thì flash-lite dịch từng chữ ("Tunnelblick" → "tầm nhìn đường hầm").
  * `review`: không ngẫu hứng.
  */
 export function lessonBackgroundProviders(review = false, env: EnvLike = process.env, now = Date.now()): LlmProvider[] {
-  const gemini = geminiFallbackProviders(env);
+  const [main] = geminiModels(env);
+  const gemini = geminiFallbackProviders(env).filter((p) => p.model === main);
   const list = gemini.length
     ? gemini.map((p) => ({ ...p, extra: { ...p.extra, reasoning_effort: "low", ...(review ? { temperature: 0 } : {}) } }))
     : nextTranslateProviders(true, env, now).filter((p) => p.tier === "large");
@@ -475,19 +488,24 @@ export function nextDubProviders(env: EnvLike = process.env, now = Date.now()): 
  * không phải dữ liệu người dùng. Dùng qua `chatJson(..., { geminiFallback: true })`.
  */
 export function geminiFallbackProviders(env: EnvLike = process.env): LlmProvider[] {
-  return buildGeminiProviders(geminiConfig(env), env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL, "large", 0.2);
+  return buildGeminiProviders(geminiConfig(env), geminiModels(env), "large", 0.2);
 }
 
 /** Mọi key + model đang cấu hình, để trang Sức khoẻ AI gọi thử từng cái (KHÔNG tăng bộ đếm round-robin của Groq / Whisper) */
-export function healthTargets(env: EnvLike = process.env): Record<"groqSmall" | "groqLarge" | "gemini" | "openai", LlmProvider[]> & { whisper: WhisperProvider[] } {
+export function healthTargets(env: EnvLike = process.env): Record<"groqSmall" | "groqLarge" | "gemini" | "geminiBackup" | "openai", LlmProvider[]> & { whisper: WhisperProvider[] } {
   const m = textModels(env);
   const groq = groqTranslateConfig(env);
   const gemini = geminiConfig(env);
   const extra = { reasoning_effort: "low" };
+  const geminiOf = (model?: string): LlmProvider[] =>
+    model && gemini
+      ? gemini.keys.map((key) => ({ name: `gemini:${model}`, vendor: "gemini", tier: "large", url: gemini.url, key, model, extra: { reasoning_effort: "none" } }))
+      : [];
   return {
     groqSmall: buildGroqProviders(groq, m.groqSmall, "small", extra),
     groqLarge: m.groqLarge === m.groqSmall ? [] : buildGroqProviders(groq, m.groqLarge, "large", extra),
-    gemini: (gemini?.keys ?? []).map((key) => ({ name: `gemini:${m.gemini}`, vendor: "gemini", tier: "large", url: gemini!.url, key, model: m.gemini, extra: { reasoning_effort: "none" } })),
+    gemini: geminiOf(m.gemini[0]),
+    geminiBackup: geminiOf(m.gemini[1]),
     openai: buildOpenAIProviders(openaiConfig(env), m.openai, openaiExtra(m.openai)),
     whisper: buildWhisperCandidates(env, 0),
   };
@@ -508,7 +526,7 @@ export function nextPunctuateProviders(env: EnvLike = process.env, now = Date.no
     buildGroqProviders(groqPunctuateConfig(env), groqModel, "small", { reasoning_effort: "low", temperature: 0 }),
     seq,
   );
-  const gemini = buildGeminiProviders(geminiConfig(env), env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL, "small", 0);
+  const gemini = buildGeminiProviders(geminiConfig(env), geminiModels(env), "small", 0);
   const large = env.TRANSLATE_RETRY_MODEL ?? DEFAULT_GROQ_LARGE_MODEL;
   const groqLarge =
     large === groqModel

@@ -28,6 +28,7 @@ import { REVIEW_PROMPT, isReview, safeFix } from "./translation-review";
  *
  * Biến môi trường (tuỳ chọn):
  * - GEMINI_API_KEYS / GEMINI_MODEL             Gemini (mặc định "gemini-3.5-flash-lite")
+ * - GEMINI_BACKUP_MODEL                        Gemini phụ khi model chính hết lượt ngày (mặc định "gemini-3.1-flash-lite", "off" = tắt)
  * - TRANSLATE_MODEL                            mô hình Groq tầng nhỏ (mặc định "openai/gpt-oss-20b")
  * - TRANSLATE_RETRY_MODEL                      mô hình Groq tầng lớn (mặc định "openai/gpt-oss-120b")
  * - DUB_TRANSLATE_MODEL                        mô hình Groq riêng cho thuyết minh (mặc định dùng TRANSLATE_RETRY_MODEL)

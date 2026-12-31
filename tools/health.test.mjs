@@ -32,7 +32,7 @@ test("healthTargets: đủ mọi key × model, không đổi lượt xoay vòng"
   const first = nextTranslateProviders(false, env)[0].key;
   resetProviderStateForTests();
   const t = healthTargets(env);
-  assert.deepEqual([t.groqSmall.length, t.groqLarge.length, t.gemini.length, t.openai.length, t.whisper.length], [2, 2, 3, 1, 4]);
+  assert.deepEqual([t.groqSmall.length, t.groqLarge.length, t.gemini.length, t.geminiBackup.length, t.openai.length, t.whisper.length], [2, 2, 3, 3, 1, 4]);
   assert.equal(nextTranslateProviders(false, env)[0].key, first);
 });
 
