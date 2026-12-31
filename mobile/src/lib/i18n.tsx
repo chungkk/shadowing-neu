@@ -405,6 +405,8 @@ const vi = {
   "word.sayNone": "Chưa nghe thấy gì, thử nói to và rõ hơn",
   "word.sayError": "Chưa chấm được. Kiểm tra mạng rồi thử lại.",
   "word.sayUnavailable": "Máy này chưa hỗ trợ nhận dạng giọng nói tiếng Đức.",
+  "word.sayNeedPack": "Mất mạng nên chưa chấm được. Máy chưa có gói tiếng Đức để chấm không cần mạng.",
+  "word.sayGetPack": "Tải gói tiếng Đức để chấm khi mất mạng",
   "word.loginTitle": "Xem nghĩa của từ",
   "word.loginBody": "Đăng nhập hoặc đăng ký miễn phí để xem nghĩa của từ trong câu và lưu từ vựng.",
 
@@ -1255,6 +1257,8 @@ const de: Dict = {
   "word.sayNone": "Nichts gehört, sprich lauter und deutlicher",
   "word.sayError": "Auswertung nicht möglich. Prüfe die Verbindung und versuche es erneut.",
   "word.sayUnavailable": "Dieses Gerät unterstützt keine deutsche Spracherkennung.",
+  "word.sayNeedPack": "Keine Verbindung. Für die Auswertung ohne Internet fehlt das deutsche Sprachpaket.",
+  "word.sayGetPack": "Deutsches Sprachpaket für die Offline-Auswertung laden",
   "word.loginTitle": "Bedeutung ansehen",
   "word.loginBody": "Melde dich an oder registriere dich kostenlos, um die Bedeutung im Satz zu sehen und Vokabeln zu speichern.",
 

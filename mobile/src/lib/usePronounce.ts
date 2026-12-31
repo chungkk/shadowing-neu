@@ -4,10 +4,12 @@ import { Animated } from "react-native";
 import { micDenied } from "./dialogs";
 import { haptic } from "./haptics";
 import { stopSpeaking } from "./speak";
+import { firstMode, nextMode, type ListenMode, type Pack } from "./speech-mode";
+import { downloadGermanPack, germanPack, isOnline } from "./speech-offline";
 import { ExpoSpeechRecognitionModule, hasSpeechRecognition, useSpeechRecognitionEvent } from "./speech-recognition";
 import { judgeWord, saidWord, type Verdict } from "./word-check";
 
-export type PronounceResult = { verdict: Verdict; heard: string } | { verdict: "none" | "error" | "unavailable" };
+export type PronounceResult = { verdict: Verdict; heard: string } | { verdict: "none" | "error" | "unavailable" | "needPack" };
 type Phase = "idle" | "starting" | "listening" | "checking";
 
 /** Chưa nói gì / đã nói xong chừng này thì tự dừng thu */
@@ -23,6 +25,7 @@ const playbackMode = () =>
 /**
  * Đọc thử một từ vào micro → máy nhận dạng tiếng Đức rồi chấm (word-check.ts).
  * Không gợi ý trước từ cần nói cho bộ nhận dạng, kẻo nói sai nó vẫn đoán thành đúng.
+ * Mất mạng → nghe ngay trên máy (speech-mode.ts); chế độ này không chạy được thì tự thử chế độ kia một lần.
  * Không lưu bản ghi. `word` đổi / null (đóng bảng) → huỷ lượt đang thu.
  */
 export function usePronounce(word: string | null) {
@@ -44,6 +47,12 @@ export function usePronounce(word: string | null) {
   const settled = useRef(""); // các đoạn đã chốt (isFinal)
   const heard = useRef<string[]>([]);
   const failed = useRef<"error" | "unavailable" | null>(null);
+  const mode = useRef<ListenMode>("online");
+  const pack = useRef<Pack>("unknown");
+  const switched = useRef(false); // lượt này đã đổi chế độ nghe
+  const retry = useRef<ListenMode | null>(null); // chế độ sẽ thử lại khi bộ nhận dạng nhả micro ("end")
+  const [offerPack, setOfferPack] = useState(false); // Android chưa có gói tiếng Đức → mời tải để chấm khi mất mạng
+  const packAsked = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const onCancelled = useRef<(() => void) | undefined>(undefined);
 
@@ -65,7 +74,7 @@ export function usePronounce(word: string | null) {
       // Trả phiên âm thanh về chế độ phát trước: iOS chặn rung khi micro còn mở
       void playbackMode().then(() => (verdict === "right" ? haptic.success() : verdict === "near" ? haptic.warn() : haptic.error()));
     } else {
-      setResult({ verdict: failed.current ?? "none" });
+      setResult({ verdict: failed.current === "error" && pack.current === "missing" ? "needPack" : (failed.current ?? "none") });
       void playbackMode();
     }
   };
@@ -111,12 +120,30 @@ export function usePronounce(word: string | null) {
     await playbackMode();
   };
 
+  const launch = (next: ListenMode) => {
+    mode.current = next;
+    after(NO_SPEECH_MS, stop);
+    ExpoSpeechRecognitionModule.start({
+      lang: "de-DE",
+      requiresOnDeviceRecognition: next === "device",
+      interimResults: true,
+      continuous: true,
+      maxAlternatives: 5,
+      addsPunctuation: false,
+      iosTaskHint: "search",
+      iosCategory: { category: "playAndRecord", categoryOptions: ["defaultToSpeaker", "allowBluetooth"], mode: "default" },
+      androidAudioFocus: true,
+      volumeChangeEventOptions: { enabled: true, intervalMillis: 100 },
+    });
+  };
+
   const start = async () => {
     if (!word || phase !== "idle" || on.current) return;
     const my = ++run.current;
     setResult(null);
     setLive("");
     setPhase("starting");
+    const checks = Promise.all([isOnline(), germanPack()]); // hỏi song song lúc tắt tiếng và xin quyền
     await stopSpeaking();
     try {
       if (my !== run.current) return;
@@ -130,23 +157,18 @@ export function usePronounce(word: string | null) {
         setPhase("idle");
         return micDenied();
       }
+      const [online, german] = await checks;
+      if (my !== run.current) return;
+      pack.current = german;
+      setOfferPack(online && german === "missing" && !packAsked.current);
+      switched.current = false;
+      retry.current = null;
       target.current = word;
       settled.current = "";
       heard.current = [];
       failed.current = null;
       on.current = true;
-      after(NO_SPEECH_MS, stop);
-      ExpoSpeechRecognitionModule.start({
-        lang: "de-DE",
-        interimResults: true,
-        continuous: true,
-        maxAlternatives: 5,
-        addsPunctuation: false,
-        iosTaskHint: "search",
-        iosCategory: { category: "playAndRecord", categoryOptions: ["defaultToSpeaker", "allowBluetooth"], mode: "default" },
-        androidAudioFocus: true,
-        volumeChangeEventOptions: { enabled: true, intervalMillis: 100 },
-      });
+      launch(firstMode(online, german));
     } catch {
       if (my !== run.current) return;
       on.current = false;
@@ -182,13 +204,37 @@ export function usePronounce(word: string | null) {
     Animated.timing(level, { toValue: Math.max(0, Math.min(1, e.value / 10)), duration: 90, useNativeDriver: true }).start();
   });
   useSpeechRecognitionEvent("error", (e) => {
-    if (on.current && e.error !== "aborted" && e.error !== "no-speech")
-      failed.current = e.error === "language-not-supported" ? "unavailable" : "error";
+    if (!on.current || e.error === "aborted" || e.error === "no-speech") return;
+    const next = phase === "checking" || heard.current.length ? null : nextMode(mode.current, e.error, pack.current, switched.current);
+    if (next) {
+      switched.current = true;
+      retry.current = next;
+    } else failed.current = e.error === "language-not-supported" ? "unavailable" : "error";
   });
   useSpeechRecognitionEvent("end", () => {
     onCancelled.current?.();
-    finish();
+    const next = retry.current;
+    retry.current = null;
+    if (!next || !on.current || phase === "checking") return finish();
+    after(0, () => {
+      try {
+        launch(next);
+      } catch {
+        failed.current = "error";
+        finish();
+      }
+    });
   });
+
+  /** Android: tải gói tiếng Đức để lần sau mất mạng vẫn chấm được */
+  const getPack = async () => {
+    packAsked.current = true;
+    setOfferPack(false);
+    if (!(await downloadGermanPack())) {
+      packAsked.current = false;
+      setOfferPack(true);
+    }
+  };
 
   const cancelRef = useRef(cancel);
   useEffect(() => {
@@ -196,5 +242,5 @@ export function usePronounce(word: string | null) {
   });
   useEffect(() => () => void cancelRef.current(), [word]);
 
-  return { phase, result, live, level, start, stop, cancel };
+  return { phase, result, live, level, start, stop, cancel, offerPack, getPack };
 }

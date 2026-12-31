@@ -357,7 +357,7 @@ export function WordSheet({
               />
             </View>
             {(pron.phase !== "idle" || pron.result) && (
-              <PronounceLine target={shown.word} live={pron.live} listening={pron.phase === "listening"} result={pron.result} level={pron.level} />
+              <PronounceLine target={shown.word} live={pron.live} listening={pron.phase === "listening"} result={pron.result} level={pron.level} onGetPack={pron.offerPack ? pron.getPack : undefined} />
             )}
           </View>
 
@@ -763,12 +763,14 @@ function PronounceLine({
   listening,
   result,
   level,
+  onGetPack,
 }: {
   target: string;
   live: string;
   listening: boolean;
   result: PronounceResult | null;
   level: Animated.Value;
+  onGetPack?: () => void; // Android chưa có gói tiếng Đức
 }) {
   const { t } = useI18n();
   const row = { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 30 } as const;
@@ -796,14 +798,22 @@ function PronounceLine({
     none: ["mic.slash.fill", C.muted, t("word.sayNone")] as const,
     error: ["wifi.exclamationmark", C.muted, t("word.sayError")] as const,
     unavailable: ["mic.slash.fill", C.muted, t("word.sayUnavailable")] as const,
+    needPack: ["wifi.exclamationmark", C.muted, t("word.sayNeedPack")] as const,
   }[verdict];
   return (
-    <View accessible accessibilityLiveRegion="polite" style={row}>
-      <SymbolView name={icon} size={18} tintColor={color} />
-      <Text style={{ flex: 1, color: C.muted, fontSize: 15, lineHeight: 26 }}>
-        {"heard" in result && <Text style={{ color, fontSize: 18, fontWeight: "700" }}>{result.heard}  </Text>}
-        {text}
-      </Text>
+    <View>
+      <View accessible accessibilityLiveRegion="polite" style={row}>
+        <SymbolView name={icon} size={18} tintColor={color} />
+        <Text style={{ flex: 1, color: C.muted, fontSize: 15, lineHeight: 26 }}>
+          {"heard" in result && <Text style={{ color, fontSize: 18, fontWeight: "700" }}>{result.heard}  </Text>}
+          {text}
+        </Text>
+      </View>
+      {onGetPack && (
+        <Pressable accessibilityRole="button" onPress={onGetPack} hitSlop={8} style={{ alignSelf: "flex-start", paddingVertical: 6 }}>
+          <Text style={{ color: C.accentText, fontSize: 15, fontWeight: "700" }}>{t("word.sayGetPack")}</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
