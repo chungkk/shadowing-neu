@@ -817,7 +817,7 @@ export default function Player({
   const recIdx = useRef(0);
   const recStartedAt = useRef(0);
   const recBusy = useRef(false);
-  // Lưu bản ghi của câu i: thay bản cũ, gửi máy chấm (Whisper), tính tiến độ nói theo
+  // Lưu bản ghi của câu i: thay bản cũ, gửi máy chấm, tính tiến độ nói theo
   const saveRecording = (i: number, uri: string, durationMs: number) => {
     const prevUri = recordingsRef.current[i];
     if (prevUri && prevUri !== uri) {
@@ -831,7 +831,9 @@ export default function Player({
     const target = segments[i]?.text;
     if (user && target && durationMs >= SPEECH_CHECK_MIN_MS) {
       setChecks((c) => ({ ...c, [i]: { loading: true } }));
-      api<{ text: string }>("/speech", { method: "POST", body: fileForm(uri), timeoutMs: 60_000 })
+      const body = fileForm(uri);
+      body.append("target", target);
+      api<{ text: string }>("/speech", { method: "POST", body, timeoutMs: 60_000 })
         .then(({ text }) => {
           // Ghi lại câu này trong lúc chờ → bỏ kết quả của bản ghi cũ
           if (recordingsRef.current[i] !== uri) return;

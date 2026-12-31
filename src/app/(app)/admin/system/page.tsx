@@ -10,6 +10,7 @@ import {
 import { requireAdmin } from "@/lib/auth";
 import { adminSystemStats, AVATAR_DIR, DB_PATH, TTS_DIR } from "@/lib/db";
 import { describeActiveTtsProviders, hasAnyTtsProvider } from "@/lib/tts-providers";
+import { tinyAsrEnabled } from "@/lib/tinyasr";
 import { whisperEnabled } from "@/lib/whisper";
 import { ListSkeleton } from "@/components/Skeleton";
 import AdminPageHeader from "../_components/AdminPageHeader";
@@ -68,6 +69,7 @@ async function SystemContent() {
     { name: "Đăng nhập Google", ok: Boolean(env.GOOGLE_CLIENT_ID), detail: "Google OAuth 2.0" },
     { name: "Đăng nhập Apple", ok: Boolean(env.APPLE_CLIENT_ID || env.APPLE_BUNDLE_ID), detail: "Sign in with Apple" },
     { name: "Phụ đề AI (Whisper)", ok: whisperEnabled(), detail: describeActiveWhisperProviders() },
+    { name: "Chấm nói (TinyASR)", ok: tinyAsrEnabled() && hasBinary(env.FFMPEG_PATH || "ffmpeg"), detail: "Chạy trên server, Whisper hỗ trợ khi câu chưa đạt" },
     { name: "Dịch & Từ điển AI", ok: hasAnyTranslateProvider(), detail: describeActiveTranslateProviders() },
     { name: "Giọng đọc tiếng Đức (TTS)", ok: hasAnyTtsProvider(), detail: describeActiveTtsProviders() },
     { name: "Trình lấy video yt-dlp", ok: hasBinary(env.YTDLP_PATH || "yt-dlp"), detail: env.YTDLP_PATH ? "Đường dẫn tuỳ chỉnh" : "Trong PATH hệ thống" },

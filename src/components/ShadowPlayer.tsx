@@ -353,7 +353,7 @@ export default function ShadowPlayer({
   );
   const speakTry = useRef<Record<number, number>>({}); // lần ghi mới nhất của từng câu — kết quả chấm của bản ghi cũ về muộn thì bỏ
   const recorder = useRecorder((recKey, durationMs, blob) => {
-    // Chấm câu vừa nói (Whisper nghe → so với câu gốc)
+    // Chấm câu vừa nói (server nghe → so với câu gốc)
     const target = segments[recKey]?.text;
     if (loggedIn && target) {
       const attempt = (speakTry.current[recKey] ?? 0) + 1;
@@ -362,7 +362,7 @@ export default function ShadowPlayer({
       if (durationMs < MIN_SCORE_MS) show({ error: "Bản ghi quá ngắn, bạn nói lại nhé." });
       else {
         show({ loading: true });
-        transcribeRecording(blob)
+        transcribeRecording(blob, target)
           .then((text) => {
             const result = compareSpeech(target, text);
             show({ result });

@@ -17,7 +17,7 @@
     "test:lock": "node --test --conditions=react-server tools/lesson-lock.test.mjs",
     "test:first": "node --test tools/first-lesson.test.mjs",
     "test:gemini": "node --test tools/gemini-prompt.test.mjs",
-    "test:speech": "node --test tools/speech-check.test.mjs",
+    "test:speech": "node --test tools/speech-check.test.mjs tools/speech-listen.test.mjs",
     "test:health": "node --test --conditions=react-server tools/health.test.mjs",
     "test:tts": "node --test --conditions=react-server tools/tts-providers.test.mjs",
     "test:security": "node --test --conditions=react-server tools/security-concurrency.test.mjs",
