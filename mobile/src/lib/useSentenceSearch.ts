@@ -72,10 +72,10 @@ export function useSentenceSearch(q: string, delay = 0): { data?: SentenceResult
 export const fetchSentencePage = (q: string, offset: number) => api<SentenceResult>(`/sentences/search?q=${encodeURIComponent(q)}&offset=${offset}`);
 
 const AHEAD = 6; // dịch sẵn câu đang phát + vài câu sau (một lần gọi, server lưu bản dịch theo câu)
-const plain = (de: string) => de.replace(/\*\*/g, "");
+export const plain = (de: string) => de.replace(/\*\*/g, "");
 
 /** Bản dịch tiếng Việt của câu `at` (POST /translate — câu đã dịch rồi server trả ngay, không tính hạn mức). `on` = false thì không gọi */
-export function useLineTranslation(lines: SentenceLine[], at: number, on: boolean): { text?: string; error?: string } {
+export function useLineTranslation(lines: SentenceLine[], at: number, on: boolean): { all: Record<string, string>; error?: string } {
   const [tr, setTr] = useState<Record<string, string>>({});
   const [failed, setFailed] = useState<Record<string, string>>({});
   const asked = useRef(new Set<string>());
@@ -92,5 +92,5 @@ export function useLineTranslation(lines: SentenceLine[], at: number, on: boolea
       });
   }, [lines, at, on]);
   const key = at >= 0 && lines[at] ? plain(lines[at].de) : "";
-  return { text: tr[key], error: tr[key] === undefined ? failed[key] : undefined };
+  return { all: tr, error: tr[key] === undefined ? failed[key] : undefined };
 }

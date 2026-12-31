@@ -2,6 +2,7 @@ import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import YoutubePlayer, { PLAYER_STATES, type YoutubeIframeRef } from "react-native-youtube-iframe";
+import { YT_COMMAND_SHIM } from "./PlayerParts";
 import { speakGerman, stopSpeaking } from "@/lib/speak";
 import { R } from "@/lib/theme";
 
@@ -16,6 +17,8 @@ type Props = {
   width: number;
   next?: { yt: string; from: number }; // câu kế tiếp ở video YouTube khác → nạp sẵn ở trình phát thứ hai
   onDone: (key: string) => void; // phát hết câu `key` (đã tự dừng)
+  onStart?: (key: string) => void; // đã phát vào trong câu (YouTube nạp xong)
+  onError?: (key: string) => void; // video YouTube không phát được
   onPaused: (paused: boolean) => void; // người dùng chạm dừng / phát ngay trên video, tai nghe, màn khoá…
 };
 
@@ -51,7 +54,7 @@ function useSpanGuard() {
   };
 }
 
-type ClipProps = Pick<Props, "round" | "paused" | "rate" | "width" | "onDone" | "onPaused"> & {
+type ClipProps = Pick<Props, "round" | "paused" | "rate" | "width" | "onDone" | "onStart" | "onError" | "onPaused"> & {
   vid: string;
   track: Track | null; // câu đang phát — chỉ có ở trình phát đang dùng
   preloadAt: number; // vị trí mở video lần đầu (trình phát chờ: đầu câu kế tiếp)
@@ -63,7 +66,7 @@ type ClipProps = Pick<Props, "round" | "paused" | "rate" | "width" | "onDone" | 
  * Đang chờ: tắt tiếng, mở sẵn ở đầu câu kế tiếp, phát chớp nhoáng cho YouTube tải rồi dừng.
  * Đang dùng: tua tới đầu câu, phát, hỏi vị trí 6–7 lần / giây, quá cuối câu thì dừng và báo xong (đúng một lần mỗi lượt).
  */
-function YtClip({ vid, track, preloadAt, round, paused, rate, width, onDone, onPaused }: ClipProps) {
+function YtClip({ vid, track, preloadAt, round, paused, rate, width, onDone, onStart, onError, onPaused }: ClipProps) {
   const ref = useRef<YoutubeIframeRef>(null);
   const gen = track ? `${track.key}#${round}` : ""; // lượt phát hiện tại (đổi câu / nghe lại = lượt mới)
   const [ready, setReady] = useState(false);
@@ -82,9 +85,9 @@ function YtClip({ vid, track, preloadAt, round, paused, rate, width, onDone, onP
   const startedAt = useRef(0);
   const asking = useRef(0); // lúc gửi lệnh hỏi vị trí đang chờ trả lời (0 = không có)
   const guard = useSpanGuard();
-  const live = useRef({ track, gen, play, onDone, onPaused });
+  const live = useRef({ track, gen, play, onDone, onStart, onError, onPaused });
   useEffect(() => {
-    live.current = { track, gen, play, onDone, onPaused };
+    live.current = { track, gen, play, onDone, onStart, onError, onPaused };
   });
 
   const finish = () => {
@@ -146,6 +149,7 @@ function YtClip({ vid, track, preloadAt, round, paused, rate, width, onDone, onP
           const r = guard.check(pos, t);
           if (r === "end") finish();
           else if (r === "reseek") ref.current?.seekTo(t.from, true);
+          else if (pos > t.from + 0.1 && pos < t.until) live.current.onStart?.(t.key);
         })
         .catch(() => {})
         .finally(() => (asking.current = 0));
@@ -163,8 +167,9 @@ function YtClip({ vid, track, preloadAt, round, paused, rate, width, onDone, onP
       mute={!track}
       playbackRate={rate}
       initialPlayerParams={{ start: Math.floor(track ? track.from : preloadAt), controls: false, rel: false, modestbranding: true, iv_load_policy: 3, preventFullScreen: true }}
-      webViewProps={{ allowsInlineMediaPlayback: true, mediaPlaybackRequiresUserAction: false }}
+      webViewProps={{ injectedJavaScript: YT_COMMAND_SHIM, injectedJavaScriptForMainFrameOnly: true, allowsInlineMediaPlayback: true, mediaPlaybackRequiresUserAction: false }}
       onReady={() => setReady(true)}
+      onError={() => live.current.track && live.current.onError?.(live.current.track.key)}
       onChangeState={(s: PLAYER_STATES) => {
         // Đang muốn dừng mà video lại chạy → dừng lại (khung video không nhận chạm, nên "đang phát" lúc này không phải do người dùng)
         if (s === PLAYER_STATES.PLAYING && !live.current.play) {
@@ -240,6 +245,8 @@ function YtPair(props: Props) {
               rate={props.rate}
               width={props.width}
               onDone={props.onDone}
+              onStart={props.onStart}
+              onError={props.onError}
               onPaused={props.onPaused}
             />
           </View>
