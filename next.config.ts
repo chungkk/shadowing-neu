@@ -7,6 +7,9 @@ import type { NextConfig } from "next";
 const HTML_LIMITED_BOTS =
   /Googlebot|[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight/i;
 
+// Mã riêng của mỗi lần build, gắn cứng vào JS lúc build (các tiến trình con của next build thừa hưởng cùng giá trị) → lib/nav-signal.ts
+process.env.NEXT_PUBLIC_BUILD_STAMP ||= Date.now().toString(36);
+
 const nextConfig: NextConfig = {
   htmlLimitedBots: HTML_LIMITED_BOTS,
   // Build gọn cho Docker (Coolify): .next/standalone/server.js
@@ -26,6 +29,8 @@ const nextConfig: NextConfig = {
     remotePatterns: [{ protocol: "https", hostname: "upload.wikimedia.org", pathname: "/wikipedia/**" }],
   },
   experimental: {
+    // Vỏ trang tải trước chỉ chứa phần tĩnh (dữ liệu người dùng luôn lấy mới) → giữ 30 phút thay vì 5, để không một lúc vẫn bấm là mở
+    staleTimes: { static: 1800 },
     agentUpgrade: "security",
     // Phụ đề SRT của video dài có thể vượt giới hạn mặc định 1MB
     serverActions: { bodySizeLimit: "5mb" },

@@ -129,3 +129,24 @@
     animation: none;
   }
 }
+
+/* Thanh báo đang mở trang (NavProgress.tsx) — chỉ dùng transform để không tốn CPU */
+.nav-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 90;
+  height: 3px;
+  background-color: var(--accent);
+  transform-origin: left;
+  animation: nav-progress 8s cubic-bezier(0.1, 0.7, 0.2, 1) both;
+  pointer-events: none;
+}
+
+@keyframes nav-progress {
+  from {
+    transform: scaleX(0.08);
+  }
+  to {
+    transform: scaleX(0.92);
+  }
+}

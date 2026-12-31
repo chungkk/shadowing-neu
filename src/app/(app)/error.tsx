@@ -5,11 +5,23 @@ import { RotateCcw, TriangleAlert } from "lucide-react";
 import Mascot from "@/components/Mascot";
 import { Button, ButtonLink } from "@/components/ui/Button";
 
+const RELOAD_KEY = "hv:chunk-reload";
+
 export default function Error({ error, retry }: { error: unknown; retry: () => void }) {
   useEffect(() => {
     console.error(error);
+    // Tab mở từ trước khi web lên bản mới: file JS cũ không còn trên server → tải lại trang một lần là xong
+    const text = error instanceof globalThis.Error ? `${error.name} ${error.message}` : "";
+    if (!/ChunkLoadError|Failed to load chunk/i.test(text)) return;
+    try {
+      if (Date.now() - Number(sessionStorage.getItem(RELOAD_KEY) ?? 0) < 60_000) return; // vừa tải lại mà vẫn lỗi → hiện màn báo lỗi
+      sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+      location.reload();
+    } catch {
+      // sessionStorage bị chặn → để người dùng tự bấm
+    }
   }, [error]);
-  const digest = error instanceof Error && "digest" in error ? String((error as { digest?: unknown }).digest ?? "") : "";
+  const digest = error instanceof globalThis.Error && "digest" in error ? String((error as { digest?: unknown }).digest ?? "") : "";
 
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col items-center justify-center px-4 py-14 text-center">

@@ -5,7 +5,9 @@ import { Bricolage_Grotesque, Geist_Mono, Manrope } from "next/font/google";
 import AdsenseScript from "@/components/AdsenseScript";
 import { HeaderNavFrame, SidebarSkeleton } from "@/components/Sidebar";
 import LoginDialogSlot from "@/components/auth/LoginDialogSlot";
+import KeepWarm from "@/components/KeepWarm";
 import Mascot from "@/components/Mascot";
+import NavProgress from "@/components/NavProgress";
 import NoelAtmosphere, { NoelHeaderLights } from "@/components/NoelAtmosphere";
 import ShareBar from "@/components/ShareBar";
 import SiteFooter from "@/components/SiteFooter";
@@ -106,6 +108,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense>
           <BackTracker />
         </Suspense>
+        <Suspense>
+          <NavProgress />
+        </Suspense>
+        <KeepWarm />
         <Suspense fallback={<SidebarSkeleton />}>
           <SidebarWithUser />
         </Suspense>
