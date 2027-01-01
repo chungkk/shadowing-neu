@@ -73,8 +73,8 @@ function SignInCard() {
   );
 }
 
-/** Nút lớn dẫn vào một nhóm. `wide`: chiếm cả hàng, xếp ngang như thẻ tài khoản; không thì là ô đứng, hai ô một hàng */
-function Tile({ icon, title, sub, wide, onPress }: { icon: SFSymbol; title: string; sub: string; wide?: boolean; onPress: () => void }) {
+/** Nút lớn dẫn vào một nhóm: chiếm cả hàng, xếp ngang như thẻ tài khoản */
+function Tile({ icon, title, sub, onPress }: { icon: SFSymbol; title: string; sub: string; onPress: () => void }) {
   return (
     <Pressable
       onPress={() => {
@@ -84,22 +84,21 @@ function Tile({ icon, title, sub, wide, onPress }: { icon: SFSymbol; title: stri
       accessibilityRole="button"
       accessibilityLabel={`${title}, ${sub}`}
       style={({ pressed }) => [
-        { padding: 16, gap: 14, borderRadius: R.lg, ...STICKER, backgroundColor: pressed ? C.card2 : C.card },
-        wide ? { flexDirection: "row", alignItems: "center" } : { flex: 1 },
+        { flexDirection: "row", alignItems: "center", padding: 16, gap: 14, borderRadius: R.lg, ...STICKER, backgroundColor: pressed ? C.card2 : C.card },
         pressScale(pressed),
       ]}
     >
       <IconBubble name={icon} size={48} />
-      <View style={{ gap: 3, ...(wide ? { flex: 1 } : null) }}>
+      <View style={{ flex: 1, gap: 3 }}>
         <Text style={{ color: C.text, fontSize: 18, fontWeight: "700", lineHeight: 23 }}>{title}</Text>
         <Text style={{ color: C.muted, fontSize: 14, lineHeight: 19 }}>{sub}</Text>
       </View>
-      {wide && <SymbolView name="chevron.right" size={13} tintColor={C.muted} weight="semibold" />}
+      <SymbolView name="chevron.right" size={13} tintColor={C.muted} weight="semibold" />
     </Pressable>
   );
 }
 
-/** Tab Thêm: mỗi nhóm một nút — tài khoản · tiện ích · cài đặt (gồm trợ giúp) · quản trị (chỉ admin) */
+/** Tab Thêm: mỗi nhóm một nút — tài khoản · cài đặt (gồm trợ giúp) · quản trị (chỉ admin) */
 export default function MoreScreen() {
   const { user, ready } = useAuth();
   const { t } = useI18n();
@@ -122,12 +121,9 @@ export default function MoreScreen() {
         {ready && (
           <>
             {user ? <ProfileCard key={user.id} user={user} /> : <SignInCard />}
-            <View style={{ flexDirection: "row", gap: 12 }}>
-              <Tile icon="square.grid.2x2.fill" title={t("more.tools")} sub={t("more.toolsSub")} onPress={() => router.push("/tools")} />
-              <Tile icon="gearshape.fill" title={t("tabs.settings")} sub={t("more.settingsSub")} onPress={() => router.push("/settings")} />
-            </View>
+            <Tile icon="gearshape.fill" title={t("tabs.settings")} sub={t("more.settingsSub")} onPress={() => router.push("/settings")} />
             {user?.role === "admin" && (
-              <Tile wide icon="person.2.badge.gearshape.fill" title={t("admin.section")} sub={t("more.adminSub")} onPress={() => router.push("/admin")} />
+              <Tile icon="person.2.badge.gearshape.fill" title={t("admin.section")} sub={t("more.adminSub")} onPress={() => router.push("/admin")} />
             )}
           </>
         )}

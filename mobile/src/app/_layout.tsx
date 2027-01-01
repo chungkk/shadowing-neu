@@ -89,7 +89,6 @@ function AppStack() {
         <Stack.Screen name="deck/[slug]/index" options={{ title: "" }} />
         <Stack.Screen name="deck/[slug]/[topic]" options={{ title: "" }} />
         <Stack.Screen name="lookup" options={{ title: "" }} />
-        <Stack.Screen name="tools" options={{ title: "" }} />
         <Stack.Screen name="settings" options={{ title: "" }} />
         <Stack.Screen name="account" options={{ title: "" }} />
         <Stack.Screen name="privacy" options={{ title: "" }} />

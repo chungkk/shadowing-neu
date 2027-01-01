@@ -43,6 +43,10 @@ export default function TabLayout() {
         <NativeTabs.Trigger.Icon sf={{ default: "books.vertical", selected: "books.vertical.fill" }} md="school" />
         {due > 0 && <NativeTabs.Trigger.Badge>{due > 99 ? "99+" : String(due)}</NativeTabs.Trigger.Badge>}
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="tools">
+        <NativeTabs.Trigger.Label>{t("more.tools")}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "square.grid.2x2", selected: "square.grid.2x2.fill" }} md="grid_view" />
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="more">
         <NativeTabs.Trigger.Label>{t("tabs.more")}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: "ellipsis.circle", selected: "ellipsis.circle.fill" }} md="more_horiz" />

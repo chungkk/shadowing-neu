@@ -282,6 +282,49 @@ export function LessonCard({
   );
 }
 
+/** Ô nhỏ trong lưới 3 cột của Thư viện trên điện thoại: ảnh · tên 2 dòng · trình độ + tiến độ (chưa học thì thời lượng) */
+export function LessonTile({ l, width, p }: { l: LessonSummary; width: number; p?: ProgressSummary }) {
+  const { t } = useI18n();
+  const dt = dictTotalOf(l);
+  const n = percent(p, dt);
+  const finished = isFinished(l, p);
+  const dur = fmtDuration(l.duration);
+  return (
+    <Pressable
+      onPress={() => router.push(`/lesson/${l.id}`)}
+      accessibilityRole="button"
+      accessibilityLabel={lessonLabel(l, p, t)}
+      style={({ pressed }) => ({ width, gap: 6, opacity: pressed ? 0.7 : 1 })}
+    >
+      <View style={{ borderRadius: 10, overflow: "hidden" }}>
+        <Image source={thumb(l.videoId, "mq", l.coverUrl)} alt="" style={{ width: "100%", aspectRatio: 16 / 9, backgroundColor: C.card2 }} contentFit="cover" transition={150} />
+        <ProgressBar p={p} dt={dt} />
+        <View style={{ position: "absolute", right: 4, top: 4 }}>{l.access !== "locked" && <DownloadButton lesson={l} card />}</View>
+      </View>
+      <Text style={{ color: C.text, fontWeight: "700", fontSize: 13, lineHeight: 17, minHeight: 34 }} numberOfLines={2}>
+        {l.title}
+      </Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        {l.ownerId == null && <LevelBadge level={l.level} style={{ paddingHorizontal: 5, paddingVertical: 0 }} />}
+        {finished || n > 0 ? (
+          <Text style={{ color: finished ? C.okText : C.accentText, fontSize: 12, fontWeight: "700", fontVariant: ["tabular-nums"] }} numberOfLines={1}>
+            {finished ? "✓" : ""}
+            {n > 0 && n < 100 ? `${finished ? " " : ""}${n}%` : ""}
+          </Text>
+        ) : !l.published && l.ownerId == null ? (
+          <Text style={{ color: C.amber, fontSize: 12, fontWeight: "800", flexShrink: 1 }} numberOfLines={1}>
+            {t("lessons.draft")}
+          </Text>
+        ) : (
+          <Text style={{ color: C.muted, fontSize: 12, fontVariant: ["tabular-nums"], flexShrink: 1 }} numberOfLines={1}>
+            {dur}
+          </Text>
+        )}
+      </View>
+    </Pressable>
+  );
+}
+
 /** Thời lượng video: 75 → 1:15, 3700 → 1:01:40 */
 function fmtDuration(s: number | null | undefined): string {
   if (s == null || !Number.isFinite(s) || s < 0) return "";

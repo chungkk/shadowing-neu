@@ -1,16 +1,18 @@
 import { useCallback, useMemo } from "react";
-import { Stack, router, useFocusEffect, type Href } from "expo-router";
-import { ScrollView, View } from "react-native";
+import { router, useFocusEffect, type Href } from "expo-router";
+import { ScrollView } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { GRAMMAR_ROADMAP, ROADMAP_ORDER, nextInRoadmap } from "@content/grammar/roadmap";
 import { summarize } from "@shared/quiz/types";
+import { BrandBar } from "@/components/Brand";
 import { finishedLessons } from "@/components/LessonCards";
 import { Row, Section } from "@/components/SettingsList";
 import { fmt } from "@/components/quiz/QuizParts";
-import { styles } from "@/components/ui";
+import { PageHeader, styles } from "@/components/ui";
 import type { User } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
-import { FORM_MAX } from "@/lib/layout";
+import { FORM_MAX, useLayout } from "@/lib/layout";
 import { useLibrary } from "@/lib/library";
 import { classQuestionIds } from "@/lib/quiz/fuehrerschein";
 import { getSet, getState } from "@/lib/quiz/lid";
@@ -86,14 +88,27 @@ function ExamsSection({ user }: { user: User | null }) {
   );
 }
 
-/** Tiện ích (mở từ tab Thêm): tra cứu tiếng Đức, rồi Luyện thi. Thêm tiện ích mới = thêm một Row trong ToolsSection */
+/** Tab Tiện ích: tra cứu tiếng Đức, rồi Luyện thi. Thêm tiện ích mới = thêm một Row trong ToolsSection */
 export default function ToolsScreen() {
   const { user, ready } = useAuth();
   const { t } = useI18n();
+  const { tablet } = useLayout();
   return (
-    <View style={styles.screen}>
-      <Stack.Screen options={{ title: t("more.tools") }} />
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ width: "100%", maxWidth: FORM_MAX, alignSelf: "center", padding: 16, paddingBottom: 48, gap: 20 }}>
+    <SafeAreaView style={styles.screen} edges={[]}>
+      <BrandBar />
+      <ScrollView
+        style={{ flex: 1 }}
+        contentContainerStyle={{
+          width: "100%",
+          maxWidth: FORM_MAX,
+          alignSelf: "center",
+          padding: 16,
+          paddingTop: tablet ? 20 : 12,
+          gap: 20,
+          paddingBottom: 120, // chừa chỗ cho thanh tab nổi
+        }}
+      >
+        <PageHeader title={t("more.tools")} />
         {ready && (
           <>
             <ToolsSection user={user} />
@@ -101,6 +116,6 @@ export default function ToolsScreen() {
           </>
         )}
       </ScrollView>
-    </View>
+    </SafeAreaView>
   );
 }

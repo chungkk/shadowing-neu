@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { FlatList, RefreshControl, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BrandBar } from "@/components/Brand";
-import { LessonCard, LessonRow, inLibrary, orderForStudy } from "@/components/LessonCards";
+import { LessonCard, LessonTile, inLibrary, orderForStudy } from "@/components/LessonCards";
 import { LessonStore } from "@/components/LessonStore";
 import { Mascot } from "@/components/Mascot";
 import { ListLoader } from "@/components/MascotLoader";
@@ -17,6 +17,8 @@ import { useLibrary } from "@/lib/library";
 import { C } from "@/lib/theme";
 
 const GAP = 16;
+/** Mỗi lần hiện 4 hàng (điện thoại 3 × 4 bài), vuốt gần tới cuối thì hiện thêm */
+const ROWS = 4;
 const openStore = () => router.push("/store");
 
 /** Tab Tiếng Đức: người đã đăng nhập thấy thư viện của mình (thêm bài thì sang kho), khách thấy kho bài */
@@ -32,20 +34,25 @@ function LibraryScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const pad = tablet ? 20 : 16;
-  const columns = tablet ? Math.min(4, Math.max(2, Math.floor((width - pad * 2 + GAP) / (260 + GAP)))) : 1;
-  const cardWidth = (width - pad * 2 - GAP * (columns - 1)) / columns;
+  const gap = tablet ? GAP : 10;
+  const columns = tablet && width >= 1000 ? 4 : 3;
+  const cardWidth = Math.floor((width - pad * 2 - gap * (columns - 1)) / columns);
+  const [pages, setPages] = useState(1);
   const mine = useMemo(() => orderForStudy([...ownLessons, ...all.filter((l) => inLibrary(l, progressOf))], progressOf), [ownLessons, all, progressOf]);
+  const shown = useMemo(() => mine.slice(0, pages * ROWS * columns), [mine, pages, columns]);
 
   return (
     <SafeAreaView style={styles.screen} edges={[]}>
       <BrandBar />
       <FlatList
         key={columns}
-        data={mine}
+        data={shown}
+        onEndReached={() => shown.length < mine.length && setPages((n) => n + 1)}
+        onEndReachedThreshold={0.5}
         numColumns={columns}
         keyExtractor={(l) => String(l.id)}
-        contentContainerStyle={{ paddingHorizontal: pad, paddingBottom: 120, gap: columns === 1 ? 4 : GAP }}
-        columnWrapperStyle={columns > 1 ? { gap: GAP } : undefined}
+        contentContainerStyle={{ paddingHorizontal: pad, paddingBottom: 120, gap: GAP }}
+        columnWrapperStyle={{ gap }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -77,7 +84,7 @@ function LibraryScreen() {
         }
         renderItem={({ item: l }) => {
           const p = progressOf.get(`/lesson/${l.id}`);
-          return columns === 1 ? <LessonRow l={l} p={p} /> : <LessonCard l={l} width={cardWidth} p={p} />;
+          return tablet ? <LessonCard l={l} width={cardWidth} p={p} /> : <LessonTile l={l} width={cardWidth} p={p} />;
         }}
         ListEmptyComponent={
           lessons || error ? (
