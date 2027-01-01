@@ -18,7 +18,7 @@ const FEATURES: FeatureDef[] = [
   { id: "dictionary", name: "Tra từ điển", main: ["groqLarge"], backup: ["groqSmall", "gemini", "geminiBackup"] },
   { id: "practice", name: "Luyện câu", main: ["groqLarge"], backup: ["groqSmall"] },
   { id: "whisper", name: "Nghe audio ra chữ (Whisper)", main: ["whisper"] },
-  { id: "tts", name: "Giọng đọc tiếng Đức", main: ["elevenlabs", "openaiTts"] },
+  { id: "tts", name: "Giọng đọc tiếng Đức", main: ["elevenlabs"] },
   { id: "align", name: "Canh chữ khớp tiếng", main: ["align"] },
   { id: "dub", name: "Thuyết minh YouTube", main: ["groqLarge"], backup: ["gemini", "geminiBackup"], needs: ["dub"] },
 ];

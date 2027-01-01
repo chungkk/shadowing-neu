@@ -1,9 +1,8 @@
 import "server-only";
 
 /**
- * Điều phối nhà cung cấp giọng đọc tiếng Đức (TTS):
- * - Kết hợp ElevenLabs (hỗ trợ nhiều API key xoay vòng đều) chạy song song luân phiên 50/50 với OpenAI TTS.
- * - Tự động dự phòng (failover) sang key khác hoặc nhà cung cấp còn lại khi gặp lỗi / 429 / hết hạn mức (quota_exceeded).
+ * Điều phối giọng đọc tiếng Đức (TTS) bằng ElevenLabs (API OpenAI đã bỏ 2027-01-01):
+ * - Nhiều API key xoay vòng đều, tự dự phòng (failover) sang key khác khi gặp lỗi / 429 / hết hạn mức (quota_exceeded).
  * - Dùng chung bộ đếm luân phiên & trạng thái tạm nghỉ (cooldown) trên globalThis giữa các route Next.js.
  */
 
@@ -24,16 +23,11 @@ function rateLimitWaitMs(retryAfterHeader: string | null | undefined, errorBody?
   return ((Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0)) * 60 + Number(m[3] ?? 0)) * 1000;
 }
 
-export const DEFAULT_OPENAI_TTS_MODEL = "gpt-4o-mini-tts";
-export const DEFAULT_OPENAI_TTS_VOICE = "marin";
 export const DEFAULT_ELEVENLABS_TTS_MODEL = "eleven_flash_v2_5";
 // Alice - Clear, Engaging Educator (giọng premade có sẵn trên mọi tài khoản ElevenLabs, đọc đa ngôn ngữ tốt với language_code: "de")
 export const DEFAULT_ELEVENLABS_VOICE_ID = "Xb7hH8MSUJpSbSDYk0k2";
 
-export type TtsVendor = "elevenlabs" | "openai";
-
 export type TtsProvider = {
-  vendor: TtsVendor;
   key: string;
   model: string;
   voice: string;
@@ -65,17 +59,6 @@ export function getElevenLabsKeys(env: EnvLike = process.env): string[] {
   ]);
 }
 
-export function getOpenAiTtsKeys(env: EnvLike = process.env): string[] {
-  return dedupeKeys([env.OPENAI_TTS_API_KEYS, env.OPENAI_API_KEYS, env.OPENAI_API_KEY]);
-}
-
-export function getOpenAiTtsConfig(env: EnvLike = process.env): { model: string; voice: string } {
-  return {
-    model: env.OPENAI_TTS_MODEL?.trim() || DEFAULT_OPENAI_TTS_MODEL,
-    voice: env.TTS_VOICE?.trim() || DEFAULT_OPENAI_TTS_VOICE,
-  };
-}
-
 export function getElevenLabsTtsConfig(env: EnvLike = process.env): { model: string; voice: string } {
   return {
     model: env.ELEVENLABS_TTS_MODEL?.trim() || DEFAULT_ELEVENLABS_TTS_MODEL,
@@ -83,39 +66,25 @@ export function getElevenLabsTtsConfig(env: EnvLike = process.env): { model: str
   };
 }
 
-/** Từ đơn / cụm ngắn (tối đa 3 từ): không đủ ngữ cảnh nên giọng AI dễ đọc kiểu tiếng Anh ("Winter", "Boot", "Student"…) */
-export const isShortText = (text: string) => text.trim().split(/\s+/).length <= 3;
-
 /**
- * Nguồn được phép đọc `text`. Từ ngắn chỉ dùng OpenAI (dặn được cách đọc): ElevenLabs dù có language_code "de" vẫn hay lai tiếng Anh.
- * OpenAI lỗi → báo lỗi để app / web lùi về giọng Đức của máy, không lưu bản đọc sai. Server chỉ có ElevenLabs thì vẫn dùng.
+ * Từ đơn / cụm ngắn (tối đa 3 từ): ElevenLabs dù có language_code "de" vẫn hay đọc kiểu tiếng Anh ("Winter", "Boot", "Student"…)
+ * → server không tạo giọng mới, app / web đọc bằng giọng Đức có sẵn của máy.
  */
-export function providersForText(list: TtsProvider[], text: string): TtsProvider[] {
-  if (!isShortText(text)) return list;
-  const openai = list.filter((p) => p.vendor === "openai");
-  return openai.length ? openai : list;
-}
+export const isShortText = (text: string) => text.trim().split(/\s+/).length <= 3;
 
 // ---- Trạng thái cooldown & round-robin dùng chung trên globalThis ----
 
 const ttsCooldown = ((globalThis as unknown as { __ttsCooldown?: Map<string, number> }).__ttsCooldown ??= new Map());
 
-type TtsRrCounters = { vendor: number; elevenlabs: number; openai: number };
-const ttsRr = ((globalThis as unknown as { __ttsRoundRobin?: TtsRrCounters }).__ttsRoundRobin ??= {
-  vendor: 0,
-  elevenlabs: 0,
-  openai: 0,
-});
+const ttsRr = ((globalThis as unknown as { __ttsRoundRobin?: { elevenlabs: number } }).__ttsRoundRobin ??= { elevenlabs: 0 });
 
 export function resetTtsProviderStateForTests(): void {
   ttsCooldown.clear();
-  ttsRr.vendor = 0;
   ttsRr.elevenlabs = 0;
-  ttsRr.openai = 0;
 }
 
-const keyCooldownId = (p: Pick<TtsProvider, "vendor" | "key">) => `key:${p.vendor}|${p.key}`;
-const vendorCooldownId = (p: Pick<TtsProvider, "vendor" | "model">) => `overload:${p.vendor}|${p.model}`;
+const keyCooldownId = (p: Pick<TtsProvider, "key">) => `key:${p.key}`;
+const vendorCooldownId = (p: Pick<TtsProvider, "model">) => `overload:${p.model}`;
 
 export const isTtsKeyExhaustedOrInvalid = (status: number, errorBody?: string) =>
   status === 401 ||
@@ -126,14 +95,14 @@ export const isTtsKeyExhaustedOrInvalid = (status: number, errorBody?: string) =
     ));
 
 export function markTtsFailure(
-  p: Pick<TtsProvider, "vendor" | "key" | "model">,
+  p: Pick<TtsProvider, "key" | "model">,
   status: number,
   retryAfterHeader?: string | null,
   now = Date.now(),
   errorBody?: string,
 ): void {
   if (isTtsKeyExhaustedOrInvalid(status, errorBody)) {
-    // Key sai, bị khoá hoặc hết hạn mức tháng (ElevenLabs free 10k credits / OpenAI hết tiền) → nghỉ key này 6 giờ
+    // Key sai, bị khoá hoặc hết hạn mức tháng (ElevenLabs free 10k credits) → nghỉ key này 6 giờ
     ttsCooldown.set(keyCooldownId(p), now + 6 * 60 * 60_000);
     return;
   }
@@ -156,7 +125,7 @@ export function markTtsFailure(
   }
 }
 
-export function isTtsCoolingDown(p: Pick<TtsProvider, "vendor" | "key" | "model">, now = Date.now()): boolean {
+export function isTtsCoolingDown(p: Pick<TtsProvider, "key" | "model">, now = Date.now()): boolean {
   return (
     (ttsCooldown.get(keyCooldownId(p)) ?? 0) > now ||
     (ttsCooldown.get(vendorCooldownId(p)) ?? 0) > now
@@ -169,97 +138,20 @@ function rotateItems<T>(items: T[], step: number): T[] {
   return offset === 0 ? items : [...items.slice(offset), ...items.slice(0, offset)];
 }
 
-/** Kiểm tra thuần túy (KHÔNG tăng bộ đếm round-robin) xem server đã cấu hình ít nhất 1 nguồn TTS chưa. */
-export function hasAnyTtsProvider(env: EnvLike = process.env): boolean {
-  return getElevenLabsKeys(env).length > 0 || getOpenAiTtsKeys(env).length > 0;
-}
+/** Kiểm tra thuần túy (KHÔNG tăng bộ đếm round-robin) xem server đã cấu hình giọng đọc chưa. */
+export const hasAnyTtsProvider = (env: EnvLike = process.env): boolean => getElevenLabsKeys(env).length > 0;
 
 /** Chuỗi mô tả trạng thái TTS cho `/admin/system` (tuyệt đối không lộ API key). */
 export function describeActiveTtsProviders(env: EnvLike = process.env): string {
-  const elCount = getElevenLabsKeys(env).length;
-  const oaCount = getOpenAiTtsKeys(env).length;
-  if (!elCount && !oaCount) return "Chưa cấu hình (OpenAI TTS / ElevenLabs)";
-
-  const elLabel = elCount > 1 ? `ElevenLabs (${elCount} key)` : elCount === 1 ? "ElevenLabs" : "";
-  const oaLabel = oaCount > 1 ? `OpenAI (${oaCount} key)` : oaCount === 1 ? "OpenAI" : "";
-
-  if (elLabel && oaLabel) {
-    const prefer = env.TTS_PREFER?.trim().toLowerCase();
-    const mode =
-      prefer === "elevenlabs"
-        ? "ưu tiên ElevenLabs"
-        : prefer === "openai"
-          ? "ưu tiên OpenAI"
-          : "luân phiên 50/50";
-    return `Đang bật: ${elLabel} + ${oaLabel} (${mode})`;
-  }
-  return `Đang bật: ${elLabel || oaLabel}`;
+  const n = getElevenLabsKeys(env).length;
+  if (!n) return "Chưa cấu hình (ElevenLabs)";
+  return `Đang bật: ElevenLabs${n > 1 ? ` (${n} key)` : ""}`;
 }
 
-/**
- * Trả về danh sách ứng viên TTS theo thứ tự ưu tiên cho 1 lần tạo giọng đọc mới:
- * - Khi có cả ElevenLabs và OpenAI: mặc định luân phiên 50/50 (hoặc theo TTS_PREFER=elevenlabs|openai).
- * - Các key ElevenLabs xoay vòng đều 1..N.
- * - Khi đến lượt ElevenLabs: thử tối đa 2 key khoẻ trước rồi xen OpenAI để nếu ElevenLabs sự cố chung thì dự phòng ngay.
- * - Các key/nguồn đang cooldown tự động bị đẩy xuống cuối danh sách.
- */
+/** Các key ElevenLabs cho 1 lần tạo giọng đọc mới: xoay vòng đều 1..N, key đang cooldown bị đẩy xuống cuối. */
 export function nextTtsProviders(env: EnvLike = process.env, now = Date.now()): TtsProvider[] {
-  const elCfg = getElevenLabsTtsConfig(env);
-  const oaCfg = getOpenAiTtsConfig(env);
-
-  const elAll: TtsProvider[] = getElevenLabsKeys(env).map((key) => ({
-    vendor: "elevenlabs",
-    key,
-    model: elCfg.model,
-    voice: elCfg.voice,
-  }));
-  const oaAll: TtsProvider[] = getOpenAiTtsKeys(env).map((key) => ({
-    vendor: "openai",
-    key,
-    model: oaCfg.model,
-    voice: oaCfg.voice,
-  }));
-
-  if (!elAll.length && !oaAll.length) return [];
-
-  const prefer = env.TTS_PREFER?.trim().toLowerCase();
-  let primary: TtsVendor;
-  if (elAll.length && oaAll.length) {
-    if (prefer === "elevenlabs") primary = "elevenlabs";
-    else if (prefer === "openai") primary = "openai";
-    else primary = ttsRr.vendor++ % 2 === 0 ? "elevenlabs" : "openai";
-  } else {
-    primary = elAll.length ? "elevenlabs" : "openai";
-  }
-
-  const elRotated = rotateItems(elAll, ttsRr.elevenlabs);
-  const oaRotated = rotateItems(oaAll, ttsRr.openai);
-
-  const elHealthy = elRotated.filter((p) => !isTtsCoolingDown(p, now));
-  const elCooling = elRotated.filter((p) => isTtsCoolingDown(p, now));
-  const oaHealthy = oaRotated.filter((p) => !isTtsCoolingDown(p, now));
-  const oaCooling = oaRotated.filter((p) => isTtsCoolingDown(p, now));
-
-  const effectivePrimary: TtsVendor =
-    primary === "elevenlabs"
-      ? elHealthy.length > 0 || oaHealthy.length === 0
-        ? "elevenlabs"
-        : "openai"
-      : oaHealthy.length > 0 || elHealthy.length === 0
-        ? "openai"
-        : "elevenlabs";
-
-  if (effectivePrimary === "elevenlabs" && elAll.length) ttsRr.elevenlabs++;
-  if (effectivePrimary === "openai" && oaAll.length) ttsRr.openai++;
-
-  if (effectivePrimary === "elevenlabs") {
-    return [
-      ...elHealthy.slice(0, 2),
-      ...oaHealthy,
-      ...elHealthy.slice(2),
-      ...elCooling,
-      ...oaCooling,
-    ];
-  }
-  return [...oaHealthy, ...elHealthy, ...oaCooling, ...elCooling];
+  const all: TtsProvider[] = getElevenLabsKeys(env).map((key) => ({ key, ...getElevenLabsTtsConfig(env) }));
+  if (!all.length) return [];
+  const rotated = rotateItems(all, ttsRr.elevenlabs++);
+  return [...rotated.filter((p) => !isTtsCoolingDown(p, now)), ...rotated.filter((p) => isTtsCoolingDown(p, now))];
 }

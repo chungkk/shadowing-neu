@@ -22,8 +22,7 @@ import { REVIEW_PROMPT, isReview, safeFix } from "./translation-review";
  * Dịch câu tiếng Đức → tiếng Việt, miễn phí mà tự nhiên nhất có thể:
  *   1. Kho bản dịch trong SQLite (mỗi câu chỉ dịch 1 lần, dùng chung mọi bài / người học)
  *   2. Câu trong bài học: Gemini (tự nhiên nhất) → Groq 120b. Câu người dùng tự nhập: Groq 120b → 20b → Gemini
- *   3. ChatGPT (OpenAI) chỉ khi OPENAI_TEXT_FALLBACK=1
- *   4. Groq 20b khi mọi nguồn trên đều hỏng: hay dịch từng chữ và lệch dòng nên chỉ hiện tạm, KHÔNG lưu vào kho
+ *   3. Groq 20b khi mọi nguồn trên đều hỏng: hay dịch từng chữ và lệch dòng nên chỉ hiện tạm, KHÔNG lưu vào kho
  * Tất cả đều lỗi → ném lỗi; giao diện vẫn còn link Google Translate.
  *
  * Biến môi trường (tuỳ chọn):
@@ -32,10 +31,7 @@ import { REVIEW_PROMPT, isReview, safeFix } from "./translation-review";
  * - TRANSLATE_MODEL                            mô hình Groq tầng nhỏ (mặc định "openai/gpt-oss-20b")
  * - TRANSLATE_RETRY_MODEL                      mô hình Groq tầng lớn (mặc định "openai/gpt-oss-120b")
  * - DUB_TRANSLATE_MODEL                        mô hình Groq riêng cho thuyết minh (mặc định dùng TRANSLATE_RETRY_MODEL)
- * - DUB_TRANSLATE_PREFER                       "openai" để đưa OpenAI lên đầu cho thuyết minh (cần OPENAI_TEXT_FALLBACK=1)
  * - TRANSLATE_API_URL/KEY                      endpoint chat completions Groq chính (mặc định suy ra từ TRANSCRIBE_API_URL/KEY)
- * - OPENAI_API_KEY                             đọc thư từ ảnh / PDF (+ dự phòng cuối nếu OPENAI_TEXT_FALLBACK=1)
- * - OPENAI_TRANSLATE_MODEL                     mô hình ChatGPT (mặc định "gpt-5.4-mini")
  */
 
 type Provider = LlmProvider;
@@ -231,7 +227,7 @@ function parseJsonLoose(raw: string): unknown {
   return JSON.parse(stripped || "{}");
 }
 
-/** Gửi yêu cầu Chat Completions (API tương thích OpenAI). */
+/** Gửi yêu cầu Chat Completions (Groq, Gemini). */
 async function fetchChatCompletion(
   p: Provider,
   bodyObj: Record<string, unknown>,
@@ -525,7 +521,7 @@ async function buildDubStyleCard(
   if (items.length <= 3) return null;
   const { transcript, truncated } = buildTranscriptForStyle(items);
   const cleanedDesc = cleanVideoDescription(description, 600);
-  // Dùng đúng danh sách model thuyết minh (Groq 120b → Gemini → OpenAI) để không rơi xuống tầng nhỏ
+  // Dùng đúng danh sách model thuyết minh (Groq 120b → Gemini) để không rơi xuống tầng nhỏ
   // và đặt timeout mỗi provider 12s để kịp failover trong hạn STYLE_CARD_DEADLINE_MS.
   const styleProviders = nextDubProviders().map((p) => ({
     ...p,
@@ -890,7 +886,7 @@ export function pickStyleExamples(
 
 /**
  * Dịch thuyết minh thông minh:
- * - Bước 1: Dịch ngay lô đầu 10 câu (kèm overview toàn bài) bằng mô hình lớn (Groq 120b → OpenAI) → gọi `onChunk` để phát video liền.
+ * - Bước 1: Dịch ngay lô đầu 10 câu (kèm overview toàn bài) bằng mô hình lớn (Groq 120b → Gemini) → gọi `onChunk` để phát video liền.
  * - Bước 2: Sau khi mở phát, sinh Style Bible từ toàn bộ phụ đề (kèm `openingExamples` từ lô đầu) theo đúng model thuyết minh;
  *           nếu phát hiện lô đầu đoán lệch xưng hô (`openingMismatch`), tự động dịch lại lô 0 theo Style Bible.
  * - Bước 3: Dịch các lô 25 câu còn lại (tuần tự nếu ≤ 4 lô để mọi lô đều có `prevVi` liền kề; tối đa 2 luồng nếu video dài).

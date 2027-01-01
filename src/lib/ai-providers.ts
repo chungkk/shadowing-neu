@@ -1,23 +1,21 @@
 import "server-only";
 
 /**
- * Điều phối nhà cung cấp LLM tương thích OpenAI (Groq, Google Gemini, OpenAI — Cloudflare Workers AI đã bỏ 2026-12-22):
+ * Điều phối nhà cung cấp LLM (Groq, Google Gemini — Cloudflare Workers AI đã bỏ 2026-12-22, API OpenAI đã bỏ 2027-01-01;
+ * "openai/gpt-oss-…" là model mã nguồn mở chạy trên Groq, "/openai/v1" chỉ là kiểu địa chỉ của Groq / Gemini):
  * - Groq luân phiên đều các key (GROQ_API_KEYS=gsk_...,gsk_...), tự dự phòng (failover) khi lỗi / 429 / 503
- *   sang key khác → Gemini (chỉ nội dung bài học) → OpenAI (chỉ khi OPENAI_TEXT_FALLBACK=1).
+ *   sang key khác → Gemini (chỉ nội dung bài học).
  * - Dùng chung trạng thái tạm nghỉ (cooldown) trong bộ nhớ giữa dịch câu, từ điển, thuyết minh
  *   và thêm dấu câu để tránh gửi tiếp vào nhà cung cấp vừa báo 429 / 503 / hết hạn mức ngày.
  */
 
 export const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
-export const OPENAI_CHAT_URL = "https://api.openai.com/v1/chat/completions";
 export const GEMINI_CHAT_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
 export const GROQ_WHISPER_URL = "https://api.groq.com/openai/v1/audio/transcriptions";
-export const OPENAI_WHISPER_URL = "https://api.openai.com/v1/audio/transcriptions";
 
 export const DEFAULT_GROQ_SMALL_MODEL = "openai/gpt-oss-20b";
 export const DEFAULT_GROQ_LARGE_MODEL = "openai/gpt-oss-120b";
 export const DEFAULT_GROQ_WHISPER_MODELS = ["whisper-large-v3", "whisper-large-v3-turbo"] as const;
-export const DEFAULT_OPENAI_MODEL = "gpt-5.4-mini"; // gpt-5-mini đã bị OpenAI gỡ (404)
 // Gói miễn phí AI Studio: flash-lite tắt suy nghĩ trả lời ~1 s; gemini-3.5-flash hay quá tải (503) hoặc chậm 30 s+
 // Chỉ cho chữ của bài học (dịch phụ đề, dấu câu, thuyết minh; tra từ chỉ khi Groq cạn — flash-lite từng dịch sai chính tả)
 // — KHÔNG cho luyện câu: dữ liệu người dùng, gói miễn phí Google có thể dùng để huấn luyện
@@ -26,7 +24,7 @@ export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 // Đo 2026-12-31: dịch đúng ý nhưng kém tự nhiên hơn 3.5 một chút, nghe audio tốt
 export const DEFAULT_GEMINI_BACKUP_MODEL = "gemini-3.1-flash-lite";
 
-export type ProviderVendor = "groq" | "gemini" | "openai";
+export type ProviderVendor = "groq" | "gemini";
 
 export type LlmProvider = {
   /** Tên lưu vào cột `translations.provider` và hiển thị ở `/admin/system` */
@@ -42,7 +40,7 @@ export type LlmProvider = {
 export type WhisperProvider = {
   name: string;
   vendor: ProviderVendor | "custom";
-  protocol: "openai-multipart";
+  protocol: "multipart";
   url: string;
   key: string;
   model: string;
@@ -102,35 +100,13 @@ function groqPunctuateConfig(env: EnvLike): { url: string; keys: string[] } | nu
     env.PUNCTUATE_API_URL ??
     env.TRANSCRIBE_API_URL?.replace(/\/audio\/transcriptions$/, "/chat/completions") ??
     GROQ_CHAT_URL;
-  const explicitOverride = Boolean(env.PUNCTUATE_API_URL || env.PUNCTUATE_API_KEY || env.PUNCTUATE_API_KEYS);
-  if (
-    !explicitOverride &&
-    url.includes("api.openai.com")
-  ) {
-    return null;
-  }
+  if (url.includes("api.openai.com")) return null;
   return { url, keys };
 }
 
 function geminiConfig(env: EnvLike): { url: string; keys: string[] } | null {
   const keys = dedupeKeys([env.GEMINI_API_KEYS, env.GEMINI_API_KEY]);
   return keys.length ? { url: GEMINI_CHAT_URL, keys } : null;
-}
-
-function openaiConfig(env: EnvLike): { url: string; keys: string[] } | null {
-  const keys = parseKeyList(env.OPENAI_API_KEY);
-  if (!keys.length) return null;
-  return { url: OPENAI_CHAT_URL, keys };
-}
-
-/**
- * OpenAI cho việc chữ (dịch, thuyết minh, từ điển…) — trả phí nên mặc định TẮT (đã có Groq, Gemini);
- * OPENAI_API_KEY vẫn dùng cho giọng đọc (tts.ts).
- * Bật lại bằng OPENAI_TEXT_FALLBACK=1.
- */
-function openaiTextConfig(env: EnvLike): { url: string; keys: string[] } | null {
-  const on = env.OPENAI_TEXT_FALLBACK === "1" || env.OPENAI_TEXT_FALLBACK === "true";
-  return on ? openaiConfig(env) : null;
 }
 
 // ---- Trạng thái cooldown dùng chung giữa translate.ts và punctuate.ts ----
@@ -341,39 +317,20 @@ function buildGeminiProviders(
   );
 }
 
-function buildOpenAIProviders(
-  cfg: { url: string; keys: string[] } | null,
-  model: string,
-  extra?: Record<string, unknown>,
-): LlmProvider[] {
-  if (!cfg) return [];
-  return cfg.keys.map((key) => ({
-    name: "openai",
-    vendor: "openai",
-    tier: "large",
-    url: cfg.url,
-    key,
-    model,
-    extra,
-  }));
-}
-
 /** Kiểm tra thuần túy (KHÔNG tăng bộ đếm round-robin) xem server đã cấu hình ít nhất 1 AI dịch chưa. */
 export function hasAnyTranslateProvider(env: EnvLike = process.env): boolean {
-  return Boolean(groqTranslateConfig(env) || geminiConfig(env) || openaiTextConfig(env));
+  return Boolean(groqTranslateConfig(env) || geminiConfig(env));
 }
 
 /** Chuỗi mô tả trạng thái dịch vụ AI cho `/admin/system` (tuyệt đối không lộ API key). */
 export function describeActiveTranslateProviders(env: EnvLike = process.env): string {
   const groq = groqTranslateConfig(env);
   const gemini = geminiConfig(env);
-  const openai = openaiTextConfig(env);
   const parts = [
     groq && (groq.keys.length > 1 ? `Groq (${groq.keys.length} key)` : "Groq"),
     gemini && `Gemini dịch phụ đề, dự phòng dấu câu / thuyết minh${gemini.keys.length > 1 ? ` (${gemini.keys.length} key)` : ""}`,
-    openai && "OpenAI dự phòng cuối",
   ].filter(Boolean);
-  return parts.length ? `Đang bật: ${parts.join(" · ")}` : "Groq · Gemini · OpenAI";
+  return parts.length ? `Đang bật: ${parts.join(" · ")}` : "Groq · Gemini";
 }
 
 /** [model chính, model phụ]; GEMINI_BACKUP_MODEL=off để tắt model phụ */
@@ -385,17 +342,13 @@ function geminiModels(env: EnvLike): string[] {
 const textModels = (env: EnvLike) => ({
   groqSmall: env.TRANSLATE_MODEL ?? DEFAULT_GROQ_SMALL_MODEL,
   groqLarge: env.TRANSLATE_RETRY_MODEL ?? DEFAULT_GROQ_LARGE_MODEL,
-  openai: env.OPENAI_TRANSLATE_MODEL ?? DEFAULT_OPENAI_MODEL,
   gemini: geminiModels(env),
 });
 
-const openaiExtra = (model: string, fallback?: Record<string, unknown>) =>
-  /^(gpt-5|o\d)/.test(model) ? { reasoning_effort: "low" } : fallback;
-
 /**
  * Danh sách nhà cung cấp cho 1 lô dịch câu phụ đề (`translateBatch`):
- * - câu của bài học:        Gemini (tự nhiên nhất) → Groq 120b → OpenAI (nếu bật) → Groq 20b
- * - câu người dùng tự nhập: Groq 120b → OpenAI (nếu bật) → Groq 20b → Gemini (dữ liệu người dùng: chỉ khi Groq cạn)
+ * - câu của bài học:        Gemini (tự nhiên nhất) → Groq 120b → Groq 20b
+ * - câu người dùng tự nhập: Groq 120b → Groq 20b → Gemini (dữ liệu người dùng: chỉ khi Groq cạn)
  * Bài học để 20b cuối cùng: hay dịch từng chữ, gộp câu làm lệch dòng (đo 2026-12-24).
  */
 export function nextTranslateProviders(lessonText: boolean, env: EnvLike = process.env, now = Date.now()): LlmProvider[] {
@@ -408,11 +361,10 @@ export function nextTranslateProviders(lessonText: boolean, env: EnvLike = proce
   const largeTier =
     m.groqLarge !== m.groqSmall ? rotateItems(buildGroqProviders(groq, m.groqLarge, "large", extra), seq) : [];
   const geminiList = buildGeminiProviders(geminiConfig(env), m.gemini, "large", 0.2);
-  const openaiList = buildOpenAIProviders(openaiTextConfig(env), m.openai, openaiExtra(m.openai));
 
   const ordered = lessonText
-    ? [...geminiList, ...largeTier, ...openaiList, ...smallTier]
-    : [...largeTier, ...openaiList, ...smallTier, ...geminiList];
+    ? [...geminiList, ...largeTier, ...smallTier]
+    : [...largeTier, ...smallTier, ...geminiList];
   return demoteCoolingDown(ordered, now);
 }
 
@@ -432,9 +384,8 @@ export function lessonBackgroundProviders(review = false, env: EnvLike = process
 
 /**
  * Danh sách nhà cung cấp cho `chatJson` (từ điển, chi tiết từ, cụm từ, luyện câu) — KHÔNG dùng Gemini:
- * - prefer "groq":   chỉ Groq: 120b → 20b (tra từ, luyện câu)
- * - prefer "large":  Groq 120b → OpenAI (nếu bật) → Groq 20b
- * - mặc định:        Groq 20b → Groq 120b → OpenAI (nếu bật)
+ * - prefer "groq" / "large": Groq 120b → 20b (tra từ, luyện câu)
+ * - mặc định:                Groq 20b → 120b
  */
 export function nextChatJsonProviders(
   prefer?: "groq" | "large",
@@ -449,24 +400,21 @@ export function nextChatJsonProviders(
   const largeTier = rotateItems(buildGroqProviders(groq, m.groqLarge, "large", extra), seq);
   const smallTier =
     m.groqSmall !== m.groqLarge ? rotateItems(buildGroqProviders(groq, m.groqSmall, "small", extra), seq) : [];
-  const openaiList =
-    prefer === "groq" ? [] : buildOpenAIProviders(openaiTextConfig(env), m.openai, openaiExtra(m.openai));
 
   const ordered =
     prefer === "groq" || prefer === "large"
-      ? [...largeTier, ...openaiList, ...smallTier]
-      : [...smallTier, ...largeTier, ...openaiList];
+      ? [...largeTier, ...smallTier]
+      : [...smallTier, ...largeTier];
 
   return demoteCoolingDown(ordered, now);
 }
 
 /**
  * Danh sách nhà cung cấp cho dịch thuyết minh thông minh & Style Bible (`dubProviders`):
- * Groq 120b (temperature 0.45, luân phiên đều các key) → Gemini → OpenAI (nếu bật; DUB_TRANSLATE_PREFER=openai đưa lên đầu).
+ * Groq 120b (temperature 0.45, luân phiên đều các key) → Gemini.
  */
 export function nextDubProviders(env: EnvLike = process.env, now = Date.now()): LlmProvider[] {
   const seq = rr.dub++;
-  const dubPrefer = env.DUB_TRANSLATE_PREFER?.toLowerCase();
   const m = textModels(env);
   const groqDubModel = env.DUB_TRANSLATE_MODEL ?? m.groqLarge;
 
@@ -475,12 +423,8 @@ export function nextDubProviders(env: EnvLike = process.env, now = Date.now()): 
     seq,
   );
   const geminiList = buildGeminiProviders(geminiConfig(env), m.gemini, "large", 0.45);
-  const openaiList = buildOpenAIProviders(openaiTextConfig(env), m.openai, openaiExtra(m.openai, { temperature: 0.45 }));
 
-  const ordered =
-    dubPrefer === "openai" ? [...openaiList, ...groqDub, ...geminiList] : [...groqDub, ...geminiList, ...openaiList];
-
-  return demoteCoolingDown(ordered, now);
+  return demoteCoolingDown([...groqDub, ...geminiList], now);
 }
 
 /**
@@ -492,7 +436,7 @@ export function geminiFallbackProviders(env: EnvLike = process.env): LlmProvider
 }
 
 /** Mọi key + model đang cấu hình, để trang Sức khoẻ AI gọi thử từng cái (KHÔNG tăng bộ đếm round-robin của Groq / Whisper) */
-export function healthTargets(env: EnvLike = process.env): Record<"groqSmall" | "groqLarge" | "gemini" | "geminiBackup" | "openai", LlmProvider[]> & { whisper: WhisperProvider[] } {
+export function healthTargets(env: EnvLike = process.env): Record<"groqSmall" | "groqLarge" | "gemini" | "geminiBackup", LlmProvider[]> & { whisper: WhisperProvider[] } {
   const m = textModels(env);
   const groq = groqTranslateConfig(env);
   const gemini = geminiConfig(env);
@@ -506,7 +450,6 @@ export function healthTargets(env: EnvLike = process.env): Record<"groqSmall" | 
     groqLarge: m.groqLarge === m.groqSmall ? [] : buildGroqProviders(groq, m.groqLarge, "large", extra),
     gemini: geminiOf(m.gemini[0]),
     geminiBackup: geminiOf(m.gemini[1]),
-    openai: buildOpenAIProviders(openaiConfig(env), m.openai, openaiExtra(m.openai)),
     whisper: buildWhisperCandidates(env, 0),
   };
 }
@@ -556,8 +499,7 @@ function groqWhisperModels(env: EnvLike): string[] {
 function buildWhisperCandidates(env: EnvLike, seq: number): WhisperProvider[] {
   const list: WhisperProvider[] = [];
   const rawUrl = env.TRANSCRIBE_API_URL?.trim();
-  const isExplicitOpenAI = Boolean(rawUrl?.includes("api.openai.com"));
-  const isCustomLocal = Boolean(rawUrl && !rawUrl.includes("api.groq.com") && !isExplicitOpenAI);
+  const isCustomLocal = Boolean(rawUrl && !rawUrl.includes("api.groq.com") && !rawUrl.includes("api.openai.com"));
 
   // 1. Server Whisper tự host / local (không cần key)
   if (isCustomLocal && rawUrl) {
@@ -565,30 +507,14 @@ function buildWhisperCandidates(env: EnvLike, seq: number): WhisperProvider[] {
     list.push({
       name: `custom:${model}`,
       vendor: "custom",
-      protocol: "openai-multipart",
+      protocol: "multipart",
       url: rawUrl,
       key: env.TRANSCRIBE_API_KEY?.trim() ?? "",
       model,
     });
   }
 
-  // 2. Nếu người dùng chủ động đặt TRANSCRIBE_API_URL trỏ tới OpenAI
-  if (isExplicitOpenAI && rawUrl) {
-    const keys = dedupeKeys([env.TRANSCRIBE_API_KEYS, env.TRANSCRIBE_API_KEY, env.OPENAI_API_KEY]);
-    const model = env.TRANSCRIBE_MODEL?.trim() || "whisper-1";
-    for (const key of keys) {
-      list.push({
-        name: `openai:${model}`,
-        vendor: "openai",
-        protocol: "openai-multipart",
-        url: rawUrl,
-        key,
-        model,
-      });
-    }
-  }
-
-  // 3. Groq Whisper: xoay vòng 50/50 giữa whisper-large-v3 ↔ whisper-large-v3-turbo (2 quỹ hạn mức độc lập)
+  // 2. Groq Whisper: xoay vòng 50/50 giữa whisper-large-v3 ↔ whisper-large-v3-turbo (2 quỹ hạn mức độc lập)
   if (!rawUrl || rawUrl.includes("api.groq.com")) {
     const keys = dedupeKeys([
       env.TRANSCRIBE_API_KEYS,
@@ -606,30 +532,12 @@ function buildWhisperCandidates(env: EnvLike, seq: number): WhisperProvider[] {
           list.push({
             name: `groq:${model}`,
             vendor: "groq",
-            protocol: "openai-multipart",
+            protocol: "multipart",
             url,
             key,
             model,
           });
         }
-      }
-    }
-  }
-
-  // 4. OpenAI Whisper trả phí: CHỈ bật khi đặt rõ WHISPER_OPENAI_FALLBACK=1 (tránh phát sinh chi phí ngoài ý muốn)
-  const allowOpenAiFallback = env.WHISPER_OPENAI_FALLBACK === "1" || env.WHISPER_OPENAI_FALLBACK === "true";
-  if (allowOpenAiFallback && !isExplicitOpenAI) {
-    const oa = openaiConfig(env);
-    if (oa) {
-      for (const key of oa.keys) {
-        list.push({
-          name: "openai:whisper-1",
-          vendor: "openai",
-          protocol: "openai-multipart",
-          url: OPENAI_WHISPER_URL,
-          key,
-          model: "whisper-1",
-        });
       }
     }
   }
@@ -657,10 +565,6 @@ export function describeActiveWhisperProviders(env: EnvLike = process.env): stri
     parts.push(`Groq (${groqModels[0]})`);
   }
 
-  if (list.some((p) => p.vendor === "openai")) {
-    parts.push(parts.length ? "dự phòng OpenAI" : "OpenAI Whisper");
-  }
-
   return `Đang bật: ${parts.join(" · ")}`;
 }
 
@@ -674,7 +578,7 @@ export function whisperSafeMaxBytes(defaultMax: number, env: EnvLike = process.e
   return Math.min(defaultMax, ...limits);
 }
 
-/** Danh sách nhà cung cấp Whisper cho 1 lượt tạo phụ đề: xoay vòng 2 model Groq (+ OpenAI nếu bật rõ). */
+/** Danh sách nhà cung cấp Whisper cho 1 lượt tạo phụ đề: xoay vòng 2 model Groq. */
 export function nextWhisperProviders(env: EnvLike = process.env, now = Date.now()): WhisperProvider[] {
   const seq = rr.whisper++;
   const candidates = buildWhisperCandidates(env, seq);

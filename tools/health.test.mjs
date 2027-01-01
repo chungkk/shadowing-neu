@@ -27,12 +27,12 @@ test("chưa cấu hình → off; thuyết minh cần cả dịch vụ giọng", 
 });
 
 test("healthTargets: đủ mọi key × model, không đổi lượt xoay vòng", () => {
-  const env = { GROQ_API_KEYS: "gsk_a,gsk_b", GEMINI_API_KEYS: "g1,g2,g3", OPENAI_API_KEY: "sk-x" };
+  const env = { GROQ_API_KEYS: "gsk_a,gsk_b", GEMINI_API_KEYS: "g1,g2,g3" };
   resetProviderStateForTests();
   const first = nextTranslateProviders(false, env)[0].key;
   resetProviderStateForTests();
   const t = healthTargets(env);
-  assert.deepEqual([t.groqSmall.length, t.groqLarge.length, t.gemini.length, t.geminiBackup.length, t.openai.length, t.whisper.length], [2, 2, 3, 3, 1, 4]);
+  assert.deepEqual([t.groqSmall.length, t.groqLarge.length, t.gemini.length, t.geminiBackup.length, t.whisper.length], [2, 2, 3, 3, 4]);
   assert.equal(nextTranslateProviders(false, env)[0].key, first);
 });
 

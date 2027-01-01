@@ -222,7 +222,7 @@ Người dùng vẫn còn:
 | Lỗi | Nguyên nhân | Cách sửa |
 | --- | --- | --- |
 | `Không tải được audio (hết thời gian chờ)` | YouTube làm chậm (throttle) / treo request, hay gặp ở khúc cuối file | Tăng `AbortSignal.timeout(8_000)` hoặc số lần thử lại trong `fetchRange`; giảm số luồng song song (6) |
-| `Video quá dài… (tối đa khoảng 1 giờ)` | File > 24MB (giới hạn 25MB của Groq/OpenAI free tier) | Groq dev tier cho phép 100MB, khi đó tăng `WHISPER_MAX_BYTES` trong `src/lib/whisper.ts`. Hoặc cắt audio (cần ffmpeg) |
+| `Video quá dài… (tối đa khoảng 1 giờ)` | File > 24MB (giới hạn 25MB của Groq free tier) | Groq dev tier cho phép 100MB, khi đó tăng `WHISPER_MAX_BYTES` trong `src/lib/whisper.ts`. Hoặc cắt audio (cần ffmpeg) |
 | `Lỗi API nhận dạng giọng nói (429)` | Hết hạn mức Groq (free: 7.200 giây audio mỗi giờ) | Đợi; xem header `x-ratelimit-*` |
 | `attempt to write a readonly database` | File `data/shadow.db` bị thay/xoá trong lúc server đang chạy | Restart `npm run dev` |
 | Phụ đề Whisper có câu lạ ("Untertitelung des ZDF"…) | Whisper bịa khi gặp nhạc/im lặng | Thêm mẫu vào `CREDITS` / `NOISE_ONLY` trong `filterHallucinations` (`src/lib/whisper.ts`) |

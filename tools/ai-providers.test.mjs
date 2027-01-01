@@ -32,8 +32,9 @@ const FULL_ENV = {
   CLOUDFLARE_ACCOUNT_ID: "acc_123", // Cloudflare đã bỏ: biến còn sót không được dùng
   CLOUDFLARE_AI_TOKEN: "cf_tok_123",
   GEMINI_API_KEY: "AIza_test",
-  OPENAI_API_KEY: "sk_test",
-  OPENAI_TEXT_FALLBACK: "1", // mặc định tắt OpenAI cho chữ; bật ở đây để kiểm tra thứ tự đầy đủ
+  OPENAI_API_KEY: "sk_test", // API OpenAI đã bỏ: biến còn sót không được dùng
+  OPENAI_TEXT_FALLBACK: "1",
+  WHISPER_OPENAI_FALLBACK: "1",
 };
 const G_SMALL = `groq:${DEFAULT_GROQ_SMALL_MODEL}`;
 const G_LARGE = `groq:${DEFAULT_GROQ_LARGE_MODEL}`;
@@ -60,11 +61,11 @@ test("hasAny* checks do not advance round-robin counters; Groq keys rotate evenl
 
 test("nextTranslateProviders: bài học Gemini → 120b; câu tự nhập 120b → 20b → Gemini", () => {
   resetProviderStateForTests();
-  assert.deepEqual(nextTranslateProviders(true, FULL_ENV).map((p) => p.name), [GEMINI, GEMINI2, G_LARGE, G_LARGE, "openai", G_SMALL, G_SMALL]);
-  assert.deepEqual(nextTranslateProviders(false, FULL_ENV).map((p) => p.name), [G_LARGE, G_LARGE, "openai", G_SMALL, G_SMALL, GEMINI, GEMINI2]);
+  assert.deepEqual(nextTranslateProviders(true, FULL_ENV).map((p) => p.name), [GEMINI, GEMINI2, G_LARGE, G_LARGE, G_SMALL, G_SMALL]);
+  assert.deepEqual(nextTranslateProviders(false, FULL_ENV).map((p) => p.name), [G_LARGE, G_LARGE, G_SMALL, G_SMALL, GEMINI, GEMINI2]);
 });
 
-test("nextChatJsonProviders: Groq only (+ OpenAI if enabled), never Gemini by itself", () => {
+test("nextChatJsonProviders: Groq only, never Gemini by itself", () => {
   resetProviderStateForTests();
   const env = { GROQ_API_KEYS: "gsk_a,gsk_b,gsk_c", GEMINI_API_KEY: "AIza_test", OPENAI_API_KEY: "sk-test", OPENAI_TEXT_FALLBACK: "1" };
   const first = [];
@@ -77,17 +78,16 @@ test("nextChatJsonProviders: Groq only (+ OpenAI if enabled), never Gemini by it
   assert.deepEqual(first, ["gsk_a", "gsk_b", "gsk_c", "gsk_a", "gsk_b", "gsk_c"]);
 
   resetProviderStateForTests();
-  assert.deepEqual(nextChatJsonProviders("large", FULL_ENV).map((p) => p.name), [G_LARGE, G_LARGE, "openai", G_SMALL, G_SMALL]);
-  assert.deepEqual(nextChatJsonProviders(undefined, FULL_ENV).map((p) => p.name), [G_SMALL, G_SMALL, G_LARGE, G_LARGE, "openai"]);
+  assert.deepEqual(nextChatJsonProviders("large", FULL_ENV).map((p) => p.name), [G_LARGE, G_LARGE, G_SMALL, G_SMALL]);
+  assert.deepEqual(nextChatJsonProviders(undefined, FULL_ENV).map((p) => p.name), [G_SMALL, G_SMALL, G_LARGE, G_LARGE]);
   // Gemini chỉ thêm khi chatJson được gọi với geminiFallback (tra từ)
   assert.deepEqual(geminiFallbackProviders(FULL_ENV).map((p) => p.name), [GEMINI, GEMINI2]);
   assert.deepEqual(geminiFallbackProviders({ GROQ_API_KEYS: "gsk_a" }), []);
 });
 
-test("nextDubProviders and nextPunctuateProviders: Groq → Gemini (→ OpenAI), overrides honored", () => {
+test("nextDubProviders and nextPunctuateProviders: Groq → Gemini, overrides honored", () => {
   resetProviderStateForTests();
-  assert.deepEqual(nextDubProviders(FULL_ENV).map((p) => p.name), [G_LARGE, G_LARGE, GEMINI, GEMINI2, "openai"]);
-  assert.equal(nextDubProviders({ ...FULL_ENV, DUB_TRANSLATE_PREFER: "openai" })[0].name, "openai");
+  assert.deepEqual(nextDubProviders(FULL_ENV).map((p) => p.name), [G_LARGE, G_LARGE, GEMINI, GEMINI2]);
   assert.equal(nextDubProviders(FULL_ENV)[0].extra.temperature, 0.45);
 
   resetProviderStateForTests();
@@ -158,18 +158,22 @@ test("429 and 401/403/503 cooldowns demote failing providers while keeping them 
 
 test("describeActiveTranslateProviders summarizes setup without exposing keys", () => {
   const desc = describeActiveTranslateProviders(FULL_ENV);
-  assert.equal(desc, "Đang bật: Groq (2 key) · Gemini dịch phụ đề, dự phòng dấu câu / thuyết minh · OpenAI dự phòng cuối");
+  assert.equal(desc, "Đang bật: Groq (2 key) · Gemini dịch phụ đề, dự phòng dấu câu / thuyết minh");
   for (const secret of ["gsk_a", "AIza_test", "sk_test", "acc_123", "cf_tok_123"]) assert.equal(desc.includes(secret), false);
   assert.equal(describeActiveTranslateProviders({ GROQ_API_KEYS: "gsk_1,gsk_2,gsk_3" }), "Đang bật: Groq (3 key)");
-  assert.equal(describeActiveTranslateProviders({}), "Groq · Gemini · OpenAI");
+  assert.equal(describeActiveTranslateProviders({}), "Groq · Gemini");
 });
 
-test("OpenAI is off for text by default", () => {
+test("API OpenAI đã bỏ: biến còn sót hay địa chỉ api.openai.com đều không được dùng", () => {
   resetProviderStateForTests();
-  const env = { GROQ_API_KEYS: "gsk_a", OPENAI_API_KEY: "sk_test" };
-  for (const list of [nextTranslateProviders(false, env), nextChatJsonProviders(undefined, env), nextChatJsonProviders("large", env), nextDubProviders(env)])
-    assert.equal(list.some((p) => p.vendor === "openai"), false);
-  assert.equal(hasAnyTranslateProvider({ OPENAI_API_KEY: "sk_test" }), false);
+  const url = "https://api.openai.com/v1/audio/transcriptions";
+  const only = { OPENAI_API_KEY: "sk_test", OPENAI_TEXT_FALLBACK: "1", WHISPER_OPENAI_FALLBACK: "1", TRANSCRIBE_API_KEY: "sk_test", TRANSCRIBE_API_URL: url };
+  assert.equal(hasAnyTranslateProvider(only), false);
+  assert.equal(hasAnyPunctuateProvider(only), false);
+  assert.equal(hasAnyWhisperProvider(only), false);
+  for (const env of [FULL_ENV, only])
+    for (const list of [nextTranslateProviders(true, env), nextTranslateProviders(false, env), nextChatJsonProviders(undefined, env), nextChatJsonProviders("large", env), nextDubProviders(env), nextPunctuateProviders(env), nextWhisperProviders(env)])
+      assert.equal(list.some((p) => p.vendor === "openai" || p.url.includes("api.openai.com") || p.key === "sk_test"), false);
 });
 
 test("Gemini: lesson content (translate, dub, punctuate), not plain chatJson; reasoning off; depleted key benched", () => {
@@ -191,7 +195,7 @@ test("Gemini: lesson content (translate, dub, punctuate), not plain chatJson; re
   assert.equal(nextTranslateProviders(false, env, now + 1).at(-1).key, k1.key);
 });
 
-test("nextWhisperProviders rotates Groq v3 <-> turbo, never uses Cloudflare, and excludes paid OpenAI by default", () => {
+test("nextWhisperProviders rotates Groq v3 <-> turbo, never uses Cloudflare", () => {
   resetProviderStateForTests();
   const env = {
     TRANSCRIBE_API_KEY: "gsk_test",
@@ -199,11 +203,9 @@ test("nextWhisperProviders rotates Groq v3 <-> turbo, never uses Cloudflare, and
     TRANSCRIBE_MODEL: "whisper-large-v3",
     CLOUDFLARE_ACCOUNT_ID: "acc_123",
     CLOUDFLARE_AI_TOKEN: "cf_tok_123",
-    OPENAI_API_KEY: "sk_paid_should_not_be_used",
   };
 
   assert.equal(hasAnyWhisperProvider(env), true);
-  assert.equal(hasAnyWhisperProvider({ OPENAI_API_KEY: "sk_only" }), false);
 
   const w1 = nextWhisperProviders(env);
   const w2 = nextWhisperProviders(env);
@@ -217,11 +219,6 @@ test("nextWhisperProviders rotates Groq v3 <-> turbo, never uses Cloudflare, and
     ["groq:whisper-large-v3-turbo", "groq:whisper-large-v3"],
   );
   assert.equal(w1.some((p) => p.vendor === "cloudflare"), false);
-  assert.equal(w1.some((p) => p.vendor === "openai"), false);
-
-  // Explicit opt-in enables OpenAI paid fallback at the tail
-  const withPaid = nextWhisperProviders({ ...env, WHISPER_OPENAI_FALLBACK: "1" });
-  assert.equal(withPaid[withPaid.length - 1].name, "openai:whisper-1");
 
   // Long hourly/daily 429 cooldowns (Groq Dec 14 limits: 30m/hr Whisper, 100 RPD text)
   const now = 5_000_000;

@@ -8,16 +8,15 @@ import { dropLoops, restoreFromWords } from "./cut-text";
  * Nhận dạng giọng nói (Whisper):
  * - Mặc định xoay vòng 50/50 giữa 2 model độc lập trên Groq (whisper-large-v3 ↔ whisper-large-v3-turbo)
  *   để gấp đôi hạn mức miễn phí. (Cloudflare Whisper đã bỏ 2026-12-22: hạn mức 10.000 Neurons/ngày quá ít.)
- * - Không tự dùng OPENAI_API_KEY trả phí trừ khi đặt WHISPER_OPENAI_FALLBACK=1 hoặc trỏ TRANSCRIBE_API_URL tới OpenAI.
  */
 
-/** Giới hạn file của Whisper API (Groq/OpenAI free tier: 25MB) */
+/** Giới hạn file của Whisper API (Groq miễn phí: 25MB) */
 export const WHISPER_MAX_BYTES = 24 * 1024 * 1024;
 
-// Có Groq / server Whisper offline (hoặc OpenAI khi bật rõ) → bật Whisper
+// Có Groq / server Whisper offline → bật Whisper
 export const whisperEnabled = () => hasAnyWhisperProvider();
 
-// Đuôi file Whisper API (Groq/OpenAI) chấp nhận. Groq chỉ xét ĐUÔI TÊN FILE: tên "blob" / không đuôi → lỗi 400
+// Đuôi file Whisper API chấp nhận. Groq chỉ xét ĐUÔI TÊN FILE: tên "blob" / không đuôi → lỗi 400
 // "file must be one of the following types", dù nội dung là m4a hợp lệ.
 const EXTS = ["flac", "mp3", "mp4", "mpeg", "mpga", "m4a", "ogg", "opus", "wav", "webm"];
 const MIME_EXT: Record<string, string> = {
@@ -101,7 +100,7 @@ export async function transcribeAudio(
       }
 
       try {
-        const raw = await callOpenAiMultipart(p, audio, name, words, cleanPrompt, language, quick ? QUICK_CALL_MS : CALL_MS);
+        const raw = await callMultipart(p, audio, name, words, cleanPrompt, language, quick ? QUICK_CALL_MS : CALL_MS);
 
         return { segments: buildSegments(raw, offset, cleanPrompt), model: p.model };
       } catch (e) {
@@ -159,7 +158,7 @@ function whisperHttpError(p: WhisperProvider, status: number, retryAfter: string
 
 type NormalizedWhisper = { segments: RawSegment[]; words: RawWord[] };
 
-async function callOpenAiMultipart(
+async function callMultipart(
   p: WhisperProvider,
   audio: Blob,
   name: string,

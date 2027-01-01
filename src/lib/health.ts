@@ -4,7 +4,7 @@ import { getCached, setCached } from "./db";
 import { dubEnabled, dubJson, type DubHealth } from "./dub";
 import { summarize, type HealthGroup, type HealthProbe, type HealthReport, type ProbeState } from "./health-report";
 import { alignEnabled, alignHealthy } from "./lesson-align";
-import { getElevenLabsKeys, getElevenLabsTtsConfig, getOpenAiTtsConfig, getOpenAiTtsKeys, markTtsFailure } from "./tts-providers";
+import { getElevenLabsKeys, getElevenLabsTtsConfig, markTtsFailure } from "./tts-providers";
 
 /**
  * Sức khoẻ AI (trang admin trên web và app): gọi thử thật từng key / dịch vụ bằng yêu cầu nhỏ nhất, rồi quy ra từng chức năng.
@@ -125,7 +125,7 @@ const probeElevenLabs = (key: string, i: number) => {
       body: JSON.stringify({ text: "Ja.", model_id: model }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!res.ok) return failed(res, (s, r, b) => markTtsFailure({ vendor: "elevenlabs", key, model }, s, r, Date.now(), b));
+    if (!res.ok) return failed(res, (s, r, b) => markTtsFailure({ key, model }, s, r, Date.now(), b));
     const r = await heard(res);
     if (r.state !== "ok") return r;
     // Số ký tự còn lại trong tháng (key không có quyền xem thì bỏ qua)
@@ -139,24 +139,10 @@ const probeElevenLabs = (key: string, i: number) => {
   });
 };
 
-const probeOpenAiTts = (key: string, i: number) => {
-  const { model, voice } = getOpenAiTtsConfig();
-  return probe(i + 1, async () => {
-    const res = await fetch("https://api.openai.com/v1/audio/speech", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model, voice, input: "Ja.", response_format: "mp3" }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    return res.ok ? heard(res) : failed(res, (s, r, b) => markTtsFailure({ vendor: "openai", key, model }, s, r, Date.now(), b));
-  });
-};
-
 async function check(): Promise<HealthReport> {
   const at = Date.now();
   const t = healthTargets();
   const el = getElevenLabsKeys();
-  const oa = getOpenAiTtsKeys();
   const group = async (id: string, name: string, model: string, probes: Promise<HealthProbe[]>): Promise<HealthGroup> => ({ id, name, model, probes: await probes });
   const whisperModels = [...new Set(t.whisper.map((p) => p.model))];
   const groups = await Promise.all([
@@ -167,8 +153,6 @@ async function check(): Promise<HealthReport> {
     ...whisperModels.map((m) => group(`whisper:${m}`, m.includes("turbo") ? "Whisper turbo" : "Whisper", m, pool(t.whisper.filter((p) => p.model === m), 6, probeWhisper))),
     // Nhiều tài khoản chung 1 IP: gọi từ từ
     group("elevenlabs", "ElevenLabs", getElevenLabsTtsConfig().model, pool(el, 4, probeElevenLabs)),
-    group("openaiTts", "OpenAI giọng đọc", getOpenAiTtsConfig().model, pool(oa, 2, probeOpenAiTts)),
-    group("openai", "OpenAI", t.openai[0]?.model ?? "", pool(t.openai, 2, probeChat)),
     group(
       "align",
       "Dịch vụ canh chữ",

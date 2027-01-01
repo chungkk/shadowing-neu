@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  audit, buildOutputs, cachedTranslation, responseSchema, sourceHash, translateBatch, validateBatch, validateTranslation,
+  audit, buildOutputs, cachedTranslation, sourceHash, validateTranslation,
 } from './translate-vi.mjs';
 
 const question = {
@@ -93,14 +93,6 @@ test('accepts unchanged numeric-only options and official acronyms', () => {
   assert.doesNotThrow(() => validateTranslation({ ...question, options }, { ...translation, options }));
 });
 
-test('batch validation rejects missing, duplicate, or invented question IDs', () => {
-  const valid = { id: question.question_id, ...translation };
-  assert.deepEqual(validateBatch([question], { questions: [valid] }), { [question.question_id]: translation });
-  assert.throws(() => validateBatch([question], { questions: [] }));
-  assert.throws(() => validateBatch([question], { questions: [{ ...valid, id: 'unknown' }] }));
-  assert.throws(() => validateBatch([question, { ...question, question_id: 'other' }], { questions: [valid, valid] }));
-});
-
 test('resumes only translations matching current source and passing validation', () => {
   assert.deepEqual(cachedTranslation(question, checkpoint()), translation);
   assert.equal(cachedTranslation({ ...question, comment: 'Neue Erklärung' }, checkpoint()), null);
@@ -139,50 +131,6 @@ test('audit validates independent translations and catches missing entries', () 
   assert.match(audit([question], {})[0], /missing/);
 });
 
-function apiResponse(result, status = 200) {
-  return new Response(JSON.stringify(result), { status, headers: { 'Content-Type': 'application/json' } });
-}
-function completion(translated = translation) {
-  return {
-    choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ questions: [{ id: question.question_id, ...translated }] }) } }],
-    usage: { prompt_tokens: 100, completion_tokens: 200 },
-  };
-}
-
-test('OpenAI requests use structured output and record usage', async () => {
-  let usage;
-  const result = await translateBatch([question], {
-    apiKey: 'test-only',
-    fetchImpl: async (url, request) => {
-      assert.equal(url, 'https://api.openai.com/v1/chat/completions');
-      const payload = JSON.parse(request.body);
-      assert.equal(payload.model, 'gpt-4o-mini');
-      assert.equal(payload.response_format.json_schema.strict, true);
-      assert.equal(request.headers.Authorization, 'Bearer test-only');
-      return apiResponse(completion());
-    },
-    onUsage: value => { usage = value; },
-  });
-  assert.deepEqual(result, { [question.question_id]: translation });
-  assert.equal(usage.completion_tokens, 200);
-});
-
-test('review requests include German sources and validated candidates', async () => {
-  await translateBatch([question], {
-    apiKey: 'test-only',
-    candidates: { [question.question_id]: translation },
-    fetchImpl: async (_url, request) => {
-      const payload = JSON.parse(request.body);
-      assert.match(payload.messages[0].content, /translation reviewer/);
-      const input = JSON.parse(payload.messages[1].content);
-      assert.equal(input.questions[0].question_text, question.question_text);
-      assert.equal(input.candidates[0].question_text, translation.question_text);
-      assert.match(payload.messages[0].content, /Kraftfahrstraße/);
-      return apiResponse(completion());
-    },
-  });
-});
-
 test('picture-answer text stays empty in both the source and translation', () => {
   const options = [{ letter: 'A.', text: '' }];
   assert.doesNotThrow(() => validateTranslation({ ...question, options }, { ...translation, options }));
@@ -190,68 +138,4 @@ test('picture-answer text stays empty in both the source and translation', () =>
     { ...question, options },
     { ...translation, options: [{ letter: 'A.', text: 'Biển dừng lại' }] },
   ), /invented/);
-});
-
-test('response schema forbids empty text for source answers that contain text', () => {
-  const properties = responseSchema([question]).properties.questions.items.properties;
-  assert.equal(properties.question_text.minLength, 1);
-  assert.equal(properties.options.items.properties.text.minLength, 1);
-  assert.equal(properties.comment.minLength, 1);
-  const picture = { ...question, options: [{ letter: 'A.', text: '' }], comment: '' };
-  const pictureProperties = responseSchema([picture]).properties.questions.items.properties;
-  assert.equal(pictureProperties.options.items.properties.text.minLength, 0);
-  assert.equal(pictureProperties.comment.minLength, 0);
-});
-
-test('invalid translations are retried with validation feedback', async () => {
-  let attempts = 0;
-  await translateBatch([question], {
-    apiKey: 'test-only',
-    wait: async () => {},
-    fetchImpl: async (_url, request) => {
-      attempts++;
-      if (attempts === 1) return apiResponse(completion({ ...translation, options: [] }));
-      assert.match(JSON.parse(request.body).messages[1].content, /option count differs/);
-      return apiResponse(completion());
-    },
-  });
-  assert.equal(attempts, 2);
-});
-
-test('auth errors never print response bodies or credentials and are not retried', async () => {
-  let attempts = 0;
-  await assert.rejects(translateBatch([question], {
-    apiKey: 'test-only',
-    fetchImpl: async () => {
-      attempts++;
-      return apiResponse({ error: { message: 'sensitive-value', code: 'invalid_api_key' } }, 401);
-    },
-  }), error => error.message === 'OpenAI HTTP 401');
-  assert.equal(attempts, 1);
-});
-
-test('quota exhaustion stops immediately rather than issuing paid retries', async () => {
-  let attempts = 0;
-  await assert.rejects(translateBatch([question], {
-    apiKey: 'test-only',
-    fetchImpl: async () => {
-      attempts++;
-      return apiResponse({ error: { code: 'insufficient_quota' } }, 429);
-    },
-  }), /insufficient API quota/);
-  assert.equal(attempts, 1);
-});
-
-test('transient HTTP and network failures have bounded, sanitized retries', async () => {
-  let attempts = 0;
-  await assert.rejects(translateBatch([question], {
-    apiKey: 'test-only',
-    wait: async () => {},
-    fetchImpl: async () => {
-      attempts++;
-      if (attempts === 1) return apiResponse({}, 503);
-      throw new Error('request-header-secret');
-    },
-  }), error => error.message === 'OpenAI request failed or timed out');
-  assert.equal(attempts, 5);
 });

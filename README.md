@@ -98,7 +98,7 @@ docker run --rm -v mmmxvvm5awcsrqv8wdadovea-shadow-data:/data -v ~/restore:/r:ro
 
 ### Whisper: tạo phụ đề bằng AI (tuỳ chọn)
 
-Copy `.env.example` → `.env.local` rồi điền API key (OpenAI hoặc Groq — Groq có free tier và nhanh hơn):
+Copy `.env.example` → `.env.local` rồi điền API key Groq (có gói miễn phí):
 
 ```bash
 TRANSCRIBE_API_KEY=gsk_...

@@ -6,32 +6,18 @@ import path from "node:path";
 import { TTS_DIR } from "./db";
 import {
   getElevenLabsTtsConfig,
-  getOpenAiTtsConfig,
   hasAnyTtsProvider,
   isShortText,
   markTtsFailure,
   nextTtsProviders,
-  providersForText,
   type TtsProvider,
 } from "./tts-providers";
 
 /**
  * Giọng đọc tiếng Đức tự nhiên (neural, như người Đức thật) cho app — thay giọng máy của expo-speech.
- * Kết hợp song song ElevenLabs (xoay vòng nhiều API key) và OpenAI gpt-4o-mini-tts, tự dự phòng khi 1 bên lỗi / hết hạn mức.
+ * Dùng ElevenLabs (xoay vòng nhiều API key, tự dự phòng khi 1 key lỗi / hết hạn mức). Từ ngắn: xem canCreateSpeech.
  * File mp3 lưu trong TTS_DIR (cạnh DB, trên volume VPS) → mỗi câu chỉ tạo 1 lần.
  */
-
-const INSTRUCTIONS =
-  "Sprich wie eine Muttersprachlerin aus Deutschland: reines Hochdeutsch ohne fremden Akzent, " +
-  "natürlich und freundlich wie im Alltag, deutlich artikuliert, ruhiges Tempo. Lies nur den Text, ohne etwas hinzuzufügen.";
-
-/** Từ ngắn phải nói rõ là tiếng Đức, kẻo "Start", "System", "Winter" bị đọc kiểu Anh */
-const instructionsFor = (text: string) =>
-  isShortText(text)
-    ? `${INSTRUCTIONS} Der Text ist ein deutsches Wort oder ein kurzer Ausdruck aus dem Wörterbuch: „${text}“. ` +
-      "Sprich ihn nach deutschen Ausspracheregeln, auch wenn er im Englischen gleich geschrieben wird; " +
-      "Fremdwörter so, wie sie in Deutschland üblich ausgesprochen werden."
-    : INSTRUCTIONS;
 
 /** Câu dài nhất được đọc (ký tự) — câu học chỉ 1–2 dòng */
 export const TTS_MAX_CHARS = 400;
@@ -41,49 +27,36 @@ const MAX_PROVIDER_ATTEMPTS = 6;
 
 export const ttsEnabled = () => hasAnyTtsProvider();
 
-async function synthesizeWithProvider(provider: TtsProvider, text: string): Promise<Buffer> {
-  let res: Response;
-  if (provider.vendor === "elevenlabs") {
-    const body: Record<string, unknown> = {
-      text,
-      model_id: provider.model,
-      voice_settings: { stability: 0.5, similarity_boost: 0.75 },
-    };
-    // Flash / Turbo v2.5 hỗ trợ language_code giúp từ đơn tiếng Đức không bị nhầm sang tiếng Anh
-    if (/flash|turbo/i.test(provider.model)) body.language_code = "de";
+/** Từ / cụm ngắn không tạo giọng mới (ElevenLabs hay đọc kiểu Anh) → chỉ phát file đã có, không có thì máy tự đọc */
+export const canCreateSpeech = (text: string) => !isShortText(text);
 
-    res = await fetch(
-      `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(provider.voice)}?output_format=mp3_44100_128`,
-      {
-        method: "POST",
-        headers: {
-          "xi-api-key": provider.key,
-          "Content-Type": "application/json",
-          Accept: "audio/mpeg",
-        },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
-      },
-    );
-  } else {
-    res = await fetch("https://api.openai.com/v1/audio/speech", {
+async function synthesizeWithProvider(provider: TtsProvider, text: string): Promise<Buffer> {
+  const body: Record<string, unknown> = {
+    text,
+    model_id: provider.model,
+    voice_settings: { stability: 0.5, similarity_boost: 0.75 },
+  };
+  // Flash / Turbo v2.5 hỗ trợ language_code để không nhầm sang tiếng Anh
+  if (/flash|turbo/i.test(provider.model)) body.language_code = "de";
+
+  const res = await fetch(
+    `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(provider.voice)}?output_format=mp3_44100_128`,
+    {
       method: "POST",
-      headers: { Authorization: `Bearer ${provider.key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: provider.model,
-        voice: provider.voice,
-        input: text,
-        instructions: instructionsFor(text),
-        response_format: "mp3",
-      }),
+      headers: {
+        "xi-api-key": provider.key,
+        "Content-Type": "application/json",
+        Accept: "audio/mpeg",
+      },
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
-    });
-  }
+    },
+  );
 
   if (!res.ok) {
     const errBody = (await res.text().catch(() => "")).slice(0, 300);
     markTtsFailure(provider, res.status, res.headers.get("retry-after"), Date.now(), errBody);
-    throw new Error(`Lỗi tạo giọng đọc ${provider.vendor} (${res.status}): ${errBody.slice(0, 200)}`);
+    throw new Error(`Lỗi tạo giọng đọc ElevenLabs (${res.status}): ${errBody.slice(0, 200)}`);
   }
   return Buffer.from(await res.arrayBuffer());
 }
@@ -114,9 +87,10 @@ function isSilent(audio: Buffer): Promise<boolean> {
 }
 
 const MAX_SILENCE_RETRIES = 2;
-/** Tạo giọng xoay vòng & dự phòng; gặp file câm thì thử thêm dấu chấm hoặc chuyển sang nguồn kế tiếp */
+/** Tạo giọng xoay vòng & dự phòng; gặp file câm thì thử thêm dấu chấm hoặc chuyển sang key kế tiếp */
 async function audibleSpeech(text: string): Promise<{ audio: Buffer; provider: TtsProvider }> {
-  const candidates = providersForText(nextTtsProviders(), text).slice(0, MAX_PROVIDER_ATTEMPTS);
+  if (!canCreateSpeech(text)) throw new Error("Từ ngắn: đọc bằng giọng của máy.");
+  const candidates = nextTtsProviders().slice(0, MAX_PROVIDER_ATTEMPTS);
   if (!candidates.length) throw new Error("Server chưa cấu hình giọng đọc.");
 
   let lastError: Error | null = null;
@@ -127,7 +101,7 @@ async function audibleSpeech(text: string): Promise<{ audio: Buffer; provider: T
         const audio = await synthesizeWithProvider(provider, input);
         if (!(await isSilent(audio))) return { audio, provider };
       }
-      lastError = new Error(`Giọng đọc ${provider.vendor} tạo ra không có tiếng`);
+      lastError = new Error("Giọng đọc ElevenLabs tạo ra không có tiếng");
     } catch (e) {
       lastError = e instanceof Error ? e : new Error(String(e));
     }
@@ -139,23 +113,16 @@ async function audibleSpeech(text: string): Promise<{ audio: Buffer; provider: T
 const RECHECK_MAX_BYTES = 48 * 1024;
 const audible = new Set<string>();
 
-/** File cache của 1 câu — giữ tiền tố "openai|" để không mất toàn bộ cache OpenAI đã trả tiền trên VPS */
-const cacheText = (text: string) => (isShortText(text) ? `de2|${text}` : text); // từ ngắn lưu trước 2027-01-01 có bản đọc kiểu Anh → tạo lại
+const cacheText = (text: string) => (isShortText(text) ? `de2|${text}` : text); // từ ngắn lưu trước 2027-01-01 có bản đọc kiểu Anh → không dùng
+const cacheFile = (source: string, text: string) =>
+  path.join(TTS_DIR, createHash("sha1").update(`${source}|${cacheText(text)}`).digest("hex") + ".mp3");
 
-const openAiFileFor = (text: string) => {
-  const { model, voice } = getOpenAiTtsConfig();
-  return path.join(TTS_DIR, createHash("sha1").update(`openai|${model}|${voice}|${cacheText(text)}`).digest("hex") + ".mp3");
-};
+/** File đã tạo bằng OpenAI trước khi bỏ API (2027-01-01): chỉ đọc lại, không tạo mới. Đổi chuỗi này là mất toàn bộ file cũ */
+const OLD_OPENAI_SOURCE = "openai|gpt-4o-mini-tts|marin";
 
-const elevenLabsFileFor = (text: string) => {
-  const { model, voice } = getElevenLabsTtsConfig();
-  return path.join(TTS_DIR, createHash("sha1").update(`elevenlabs|${model}|${voice}|${cacheText(text)}`).digest("hex") + ".mp3");
-};
+const elevenLabsFile = ({ model, voice }: Pick<TtsProvider, "model" | "voice">, text: string) => cacheFile(`elevenlabs|${model}|${voice}`, text);
 
-const fileForProvider = (provider: TtsProvider, text: string) =>
-  path.join(TTS_DIR, createHash("sha1").update(`${provider.vendor}|${provider.model}|${provider.voice}|${cacheText(text)}`).digest("hex") + ".mp3");
-
-const cacheCandidatesFor = (text: string) => [openAiFileFor(text), elevenLabsFileFor(text)];
+const cacheCandidatesFor = (text: string) => [cacheFile(OLD_OPENAI_SOURCE, text), elevenLabsFile(getElevenLabsTtsConfig(), text)];
 
 /** Đã có file sẵn từ bất kỳ nguồn nào (đọc lại không tốn tiền API → không tính vào giới hạn lượt) */
 export async function hasSpeech(text: string): Promise<boolean> {
@@ -225,7 +192,7 @@ export async function germanSpeech(text: string): Promise<Buffer> {
   if (!job) {
     job = audibleSpeech(text)
       .then(async ({ audio, provider }) => {
-        const file = fileForProvider(provider, text);
+        const file = elevenLabsFile(provider, text);
         await fs.promises.mkdir(TTS_DIR, { recursive: true });
         const tmp = `${file}.${process.pid}.${randomBytes(4).toString("hex")}.tmp`;
         try {

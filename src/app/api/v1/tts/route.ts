@@ -1,6 +1,6 @@
 import { apiUser, fail } from "@/lib/api";
 import { allow } from "@/lib/rate-limit";
-import { germanSpeech, hasSpeech, TTS_MAX_CHARS, ttsEnabled } from "@/lib/tts";
+import { canCreateSpeech, germanSpeech, hasSpeech, TTS_MAX_CHARS, ttsEnabled } from "@/lib/tts";
 
 // Tạo giọng mới tốn tiền API: 300 câu mới / 10 phút mỗi tài khoản (câu đã có file thì không tính)
 const WINDOW_MS = 10 * 60 * 1000;
@@ -21,7 +21,10 @@ export async function GET(req: Request) {
   const text = (new URL(req.url).searchParams.get("text") ?? "").replace(/\s+/g, " ").trim();
   if (!text) return fail("Thiếu câu cần đọc");
   if (text.length > TTS_MAX_CHARS) return fail("Câu quá dài", 413);
-  if (!(await hasSpeech(text)) && !newSpeechAllowed(user.id)) return fail("Nghe quá nhiều câu mới, thử lại sau ít phút.", 429);
+  const saved = await hasSpeech(text);
+  // Không dùng 401 / 503: app và web hiểu là tắt hẳn giọng neural
+  if (!saved && !canCreateSpeech(text)) return fail("Từ ngắn: đọc bằng giọng của máy.", 404);
+  if (!saved && !newSpeechAllowed(user.id)) return fail("Nghe quá nhiều câu mới, thử lại sau ít phút.", 429);
 
   try {
     return new Response(new Uint8Array(await germanSpeech(text)), {

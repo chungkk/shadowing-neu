@@ -78,16 +78,16 @@ không ghi ngược vào câu hỏi hoặc tự công bố dữ liệu. Nguồn 
 node tools/laixe-catalog/translate-vi.mjs \
   --questions /absolute/work/questions.json --output /absolute/work/vi.json --plan
 
-node --env-file=/absolute/private/translation.env tools/laixe-catalog/translate-vi.mjs \
+node tools/laixe-catalog/translate-vi.mjs \
   --questions /absolute/work/questions.json --output /absolute/work/vi.json \
-  --checkpoint /absolute/private/vi-checkpoint.json
+  --checkpoint /absolute/private/vi-checkpoint.json --apply-only
 
 node tools/laixe-catalog/translate-vi.mjs \
   --questions /absolute/work/questions.json --output /absolute/work/vi.json --audit
 ```
 
-Lệnh dịch thật dùng `OPENAI_API_KEY` và có chi phí. `--plan`, `--audit`, `--apply-only`
-không gọi OpenAI. Có thể tiếp tục checkpoint cũ của app bằng `--checkpoint`.
+Bước dịch bằng API OpenAI đã bỏ (2027-01-01): công cụ chỉ kiểm tra và xuất bản dịch đã soát trong checkpoint, không gọi API nào.
+Câu mới phải được dịch và soát bằng cách khác trước.
 Không commit khóa API, file env hoặc `.translation-cache/`.
 Kiểm tra nội dung dịch, rồi dùng lệnh xuất bản local ở trên.
 
