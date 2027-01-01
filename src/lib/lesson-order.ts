@@ -15,3 +15,17 @@ export function studyOrder<T>(list: T[], stateOf: (item: T) => StudyState): T[] 
   }
   return [...doing.sort((a, b) => a.recency - b.recency).map((x) => x.item), ...fresh, ...done];
 }
+
+type LibraryState = { started: boolean; finished: boolean; recency: number; addedAt: number };
+
+/**
+ * Thứ tự Thư viện của app: đang học (mới học nhất trước) → chưa học (mới thêm nhất trước) → đã học xong (mới học nhất trước).
+ * `started` = đã mở học, kể cả mới chỉ luyện nói nên % còn 0.
+ */
+export function libraryOrder<T>(list: T[], stateOf: (item: T) => LibraryState): T[] {
+  const rows = list.map((item) => {
+    const s = stateOf(item);
+    return { item, ...s, group: s.finished ? 2 : s.started ? 0 : 1 };
+  });
+  return rows.sort((a, b) => a.group - b.group || (a.group === 1 ? b.addedAt - a.addedAt : a.recency - b.recency)).map((r) => r.item);
+}

@@ -4,7 +4,7 @@ import { SymbolView } from "expo-symbols";
 import { Pressable, View } from "react-native";
 import { calcDictationPercent } from "@shared/dictation-progress";
 import { LESSON_PRICE } from "@shared/lesson-lock";
-import { studyOrder } from "@shared/lesson-order";
+import { libraryOrder, studyOrder } from "@shared/lesson-order";
 import { DownloadButton } from "@/components/DownloadButton";
 import { Text } from "@/components/Text";
 import { LevelBadge } from "@/components/ui";
@@ -36,6 +36,22 @@ export function orderForStudy(all: LessonSummary[], progressOf: Map<string, Prog
     return { percent: percent(p, dictTotalOf(l)), completed: !!p?.completed, recency: recency.get(source) ?? 0 };
   });
   return [...open, ...locked];
+}
+
+/** Thứ tự Thư viện: đang học → bài mới thêm → đã học xong. Server cũ không gửi addedAt (và bài riêng) → tính theo ngày đăng bài */
+export function orderForLibrary(list: LessonSummary[], progressOf: Map<string, ProgressSummary>): LessonSummary[] {
+  const recency = new Map([...progressOf.keys()].map((source, i) => [source, i])); // progressOf xếp mới học nhất trước
+  return libraryOrder(list, (l) => {
+    const source = `/lesson/${l.id}`;
+    const p = progressOf.get(source);
+    const n = percent(p, dictTotalOf(l));
+    return {
+      started: !!p,
+      finished: n >= 100 || (!!p?.completed && n === 0), // đã xong rồi học lại dở dang thì vẫn là đang học
+      recency: recency.get(source) ?? 0,
+      addedAt: l.addedAt ?? (Date.parse(l.createdAt.replace(" ", "T") + "Z") || 0),
+    };
+  });
 }
 
 /** Bài từ kho đã có trong thư viện: đã thêm, bài học thử đang học, hoặc bài tải về máy (lúc mất mạng không có access) */

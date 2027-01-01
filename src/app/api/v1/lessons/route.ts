@@ -14,7 +14,7 @@ import { createLessonFromEpisode } from "@/lib/lesson-from-podcast";
  * GET → danh sách bài đã đăng + bài ẩn người này đã trả để mở (admin thấy cả bản nháp), không kèm phụ đề.
  * Không phải admin → luôn published: true để app không gắn nhãn "Nháp" lên bài ẩn đã mua.
  * access: "open" | "unlocked" (đã trả Exp) | "locked" · lock: giá mở bài + Exp đang có (lib/lesson-lock.ts)
- * added: đã thêm vào thư viện (admin và bài học thử thì access luôn là "open")
+ * added / addedAt: đã thêm vào thư viện, lúc nào (admin và bài học thử thì access luôn là "open")
  * Bài podcast chỉ trả cho app có trình phát audio (gửi ?podcast=1) — app bản cũ chỉ phát được YouTube
  */
 export async function GET(req: Request) {
@@ -30,7 +30,7 @@ export async function GET(req: Request) {
     lessons: lessons.filter((l) => withPodcast || !isPodcastId(l.videoId)).map((l) => {
       const state = access(l);
       // Bài khoá: không đưa link file audio, như GET /lessons/<id>
-      return { ...l, audioUrl: state === "locked" ? null : l.audioUrl, channelAvatar: findAvatar(l), access: state, added: !!library?.has(l.id) };
+      return { ...l, audioUrl: state === "locked" ? null : l.audioUrl, channelAvatar: findAvatar(l), access: state, added: !!library?.has(l.id), addedAt: library?.get(l.id) };
     }),
     lock: lockInfo(user),
   });

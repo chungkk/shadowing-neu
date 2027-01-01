@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { FlatList, RefreshControl, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BrandBar } from "@/components/Brand";
-import { LessonCard, LessonTile, inLibrary, orderForStudy } from "@/components/LessonCards";
+import { LessonCard, LessonTile, inLibrary, orderForLibrary } from "@/components/LessonCards";
 import { LessonStore } from "@/components/LessonStore";
 import { Mascot } from "@/components/Mascot";
 import { ListLoader } from "@/components/MascotLoader";
@@ -38,7 +38,7 @@ function LibraryScreen() {
   const columns = tablet && width >= 1000 ? 4 : 3;
   const cardWidth = Math.floor((width - pad * 2 - gap * (columns - 1)) / columns);
   const [pages, setPages] = useState(1);
-  const mine = useMemo(() => orderForStudy([...ownLessons, ...all.filter((l) => inLibrary(l, progressOf))], progressOf), [ownLessons, all, progressOf]);
+  const mine = useMemo(() => orderForLibrary([...ownLessons, ...all.filter((l) => inLibrary(l, progressOf))], progressOf), [ownLessons, all, progressOf]);
   const shown = useMemo(() => mine.slice(0, pages * ROWS * columns), [mine, pages, columns]);
 
   return (
