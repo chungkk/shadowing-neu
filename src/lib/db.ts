@@ -1113,6 +1113,12 @@ export function ownLessonOfVideo(userId: number, videoId: string): { id: number;
     | undefined) ?? null;
 }
 
+/** videoId → bài riêng của người này: bài cùng video trong kho thì báo "Đã có", không cho thêm lần nữa */
+export function ownVideos(userId: number): Map<string, { id: number; slug: string }> {
+  const rows = conn().prepare("SELECT id, slug, video_id FROM lessons WHERE owner_id = ? ORDER BY id DESC").all(userId) as { id: number; slug: string; video_id: string }[];
+  return new Map(rows.map((r) => [r.video_id, { id: r.id, slug: r.slug }]));
+}
+
 /**
  * Tạo bài riêng và trừ `cost` Exp trong cùng transaction (như buyLesson: không trừ 2 lần, không âm Exp).
  * Bài luôn published = 0. Trình độ ghi B1 cho đủ cột, không hiện ra. Xoá bài (admin) = hoàn Exp.

@@ -1,12 +1,12 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowRight, BookOpen, ChevronDown, FileText, MessageSquareQuote } from "lucide-react";
 import ShadowPlayer from "@/components/ShadowPlayer";
 import LockedLesson from "@/components/LockedLesson";
 import LevelBadge from "@/components/LevelBadge";
-import { getLessonBySlug, getVocabAutoSave, listLessons, type Lesson } from "@/lib/db";
+import { getLessonBySlug, getVocabAutoSave, listLessons, ownLessonOfVideo, type Lesson } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { accessOf, canViewLesson, lockInfo } from "@/lib/access";
 import { PlayerSkeleton } from "@/components/Skeleton";
@@ -314,6 +314,8 @@ async function LessonView({ params, searchParams }: PageProps<"/tieng-duc/[slug]
 
   const access = accessOf(user);
   if (access(lesson) === "locked") {
+    const mine = user && ownLessonOfVideo(user.id, lesson.videoId); // đã có bài riêng cùng video → vào bài đó, không mời mua lần nữa
+    if (mine) redirect(lessonPath(mine.slug));
     const { id, title, level, videoId, coverUrl, description } = lesson;
     const openLessons = listLessons()
       .filter((l) => access(l) !== "locked")

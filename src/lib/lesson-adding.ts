@@ -102,6 +102,7 @@ export type NewLesson = {
   slug: string;
   level: Level;
   channel: string | null;
+  owners: number; // số người đã tự thêm video này làm bài riêng
   published: boolean;
   startedAt: number;
   endedAt: number | null;
@@ -117,14 +118,14 @@ export type NewLesson = {
 export function newLessons(limit = 50): NewLesson[] {
   const rows = db()
     .prepare(
-      `SELECT l.id, l.title, l.slug, l.level, l.channel_title AS channel, l.published, COALESCE(n.started_at, p.updated_at) AS startedAt, n.ended_at AS endedAt, n.result,
+      `SELECT l.id, l.title, l.slug, l.level, l.channel_title AS channel, (SELECT COUNT(DISTINCT o.owner_id) FROM lessons o WHERE o.video_id = l.video_id AND o.owner_id IS NOT NULL) AS owners, l.published, COALESCE(n.started_at, p.updated_at) AS startedAt, n.ended_at AS endedAt, n.result,
               n.lesson_id IS NOT NULL AND n.ended_at IS NULL AS adding, p.status AS polish, p.report, a.status AS alignStatus, a.good, a.reason
        FROM lessons l LEFT JOIN lesson_adding n ON n.lesson_id = l.id LEFT JOIN lesson_polish p ON p.lesson_id = l.id LEFT JOIN lesson_align a ON a.lesson_id = l.id
        WHERE l.owner_id IS NULL AND (n.lesson_id IS NOT NULL OR p.status IN ('done', 'error'))
        ORDER BY adding DESC, COALESCE(n.ended_at, p.updated_at) DESC, startedAt DESC LIMIT ?`,
     )
     .all(limit) as {
-    id: number; title: string; slug: string; level: Level; channel: string | null; published: number; startedAt: number; endedAt: number | null; result: AddingEnd | null;
+    id: number; title: string; slug: string; level: Level; channel: string | null; owners: number; published: number; startedAt: number; endedAt: number | null; result: AddingEnd | null;
     adding: number; polish: string | null; report: string | null; alignStatus: "done" | "skipped" | "error" | null; good: number | null; reason: string | null;
   }[];
   const now = g.__addingStep;

@@ -7,6 +7,7 @@ import {
   getLesson,
   getPoints,
   listLessons,
+  ownLessonOfVideo,
   paidLessonIds,
   pickLessons,
 } from "./db";
@@ -86,6 +87,8 @@ export function lockInfo(user: User | null): LockInfo {
   };
 }
 
+const OWNED = "Bạn đã có bài riêng từ video này trong thư viện rồi, không cần thêm nữa.";
+
 const vn = (n: number) => n.toLocaleString("vi-VN");
 
 /** Chọn miễn phí các bài trong kho vào thư viện (người mới, nhiều bài một lượt) */
@@ -95,6 +98,7 @@ export function pickForLibrary(user: User, ids: number[]): { error: string; stat
     const l = getLesson(id);
     if (!l || l.ownerId || !canViewLesson(user, l)) return { error: "Không tìm thấy bài học", status: 404 };
     if (access(l) !== "locked") return { error: `Bài “${l.title}” đã học được rồi, chọn bài khác nhé.`, status: 409 };
+    if (ownLessonOfVideo(user.id, l.videoId)) return { error: OWNED, status: 409 };
   }
   if (!pickLessons(user.id, ids)) return { error: `Bạn chỉ còn ${freePicksLeft(user.id)} lượt chọn miễn phí.`, status: 409 };
   return { info: lockInfo(user) };
@@ -102,6 +106,7 @@ export function pickForLibrary(user: User, ids: number[]): { error: string; stat
 
 /**
  * Thêm 1 bài vào thư viện: còn lượt chọn miễn phí thì dùng lượt, hết thì trả Exp.
+ * Đã có bài riêng cùng video → từ chối (409), để thư viện không có 2 bài giống nhau và không trả Exp 2 lần.
  * Đã có → không làm gì (kind: null); bài học thử, hoặc admin → thêm mà không tốn lượt, không trừ Exp (kind: "free").
  */
 export function unlockLesson(user: User, lessonId: number): { error: string; status: number } | { kind: "buy" | "pick" | "free" | null; info: LockInfo } {
@@ -109,6 +114,7 @@ export function unlockLesson(user: User, lessonId: number): { error: string; sta
   if (!lesson || !canViewLesson(user, lesson)) return { error: "Không tìm thấy bài học", status: 404 };
   const access = accessOf(user)(lesson);
   if (lesson.ownerId || access === "unlocked") return { kind: null, info: lockInfo(user) };
+  if (ownLessonOfVideo(user.id, lesson.videoId)) return { error: OWNED, status: 409 };
   if (access === "open") return { kind: addFreeLesson(user.id, lessonId) ? "free" : null, info: lockInfo(user) };
   if (pickLessons(user.id, [lessonId])) return { kind: "pick", info: lockInfo(user) };
   const result = buyLesson(user.id, lessonId, LESSON_PRICE);

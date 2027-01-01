@@ -1,7 +1,7 @@
 import "server-only";
 import { accessOf, lessonsFor } from "./access";
 import type { User } from "./auth";
-import { channelAvatarLookup, dictCompleteCount, listOwnLessons, listProgress, paidLessonIds, type LessonSummary } from "./db";
+import { channelAvatarLookup, dictCompleteCount, listOwnLessons, listProgress, ownVideos, paidLessonIds, type LessonSummary } from "./db";
 import { calcDictationPercent, hasStartedDictation } from "./dictation-progress";
 import { addingIds } from "./lesson-adding";
 import { finishedLessons, lessonDictTotal, percent } from "./progress";
@@ -16,7 +16,7 @@ export function lessonGridItems(user: User | null, filter?: (l: LessonSummary) =
 
 /**
  * Trang chính của người đã đăng nhập: `mine` = thư viện của họ (bài đã chọn / đã mở, bài riêng, bài học thử đang học; học hoặc thêm
- * gần đây nhất trước), `store` = các bài còn lại của kho.
+ * gần đây nhất trước), `store` = các bài còn lại của kho. Bài của kho cùng video với bài riêng thì vẫn ở `store`, có `ownSlug`.
  */
 export function libraryAndStore(user: User) {
   const paid = paidLessonIds(user.id);
@@ -25,10 +25,11 @@ export function libraryAndStore(user: User) {
   const all = lessonGridItems(user);
   const inLibrary = (l: { id: number; locked: boolean }) => !l.locked && recency(l.id) > 0;
   const adding = addingIds();
+  const videos = ownVideos(user.id);
   const own = toItems(user, listOwnLessons(user.id).filter((l) => !adding.has(l.id)));
   return {
     mine: [...own, ...all.filter(inLibrary)].sort((a, b) => recency(b.id) - recency(a.id) || b.id - a.id),
-    store: all.filter((l) => !inLibrary(l)),
+    store: all.filter((l) => !inLibrary(l)).map((l) => ({ ...l, ownSlug: videos.get(l.videoId)?.slug })),
   };
 }
 

@@ -38,6 +38,7 @@ const db = await lib("db");
 const adding = await lib("lesson-adding");
 const access = await lib("access");
 const own = await lib("own-lesson");
+const items = await lib("lesson-items");
 
 const d = db.dbConn();
 let n = 0;
@@ -168,4 +169,39 @@ test("hàng canh chữ: bài của site trước, rồi bài riêng ai thêm tr�
   assert.equal(owned[0], false);
   assert.ok(owned.slice(1).every(Boolean) && owned.length > 2);
   assert.deepEqual(ids.slice(1), [...ids.slice(1)].sort((a, b) => a - b));
+});
+
+test("có bài riêng rồi admin mới thêm cùng video → kho báo đã có, không thêm được, không trừ Exp", async () => {
+  const u = makeUser(1500);
+  const other = makeUser(0);
+  saved("hhhhhhhhhh1");
+  await own.requestOwnLesson(u, link("hhhhhhhhhh1"));
+  await finish();
+  const id = db.createLesson({ title: "Bài trùng", videoId: "hhhhhhhhhh1", description: "", level: "A1", published: true, segments });
+  const mine = db.listOwnLessons(u.id)[0];
+  assert.equal(access.unlockLesson(u, id).status, 409);
+  assert.equal(access.pickForLibrary(u, [id]).status, 409);
+  assert.equal(points(u), 1000);
+  assert.equal(db.paidLessonIds(u.id).has(id), false);
+  assert.equal(db.ownVideos(u.id).get("hhhhhhhhhh1").slug, mine.slug);
+  const { mine: library, store } = items.libraryAndStore(u);
+  assert.equal(library.some((l) => l.id === id), false);
+  assert.equal(store.find((l) => l.id === id).ownSlug, mine.slug);
+  assert.equal(items.libraryAndStore(other).store.find((l) => l.id === id).ownSlug, undefined);
+  assert.equal(access.unlockLesson(other, id).kind, "pick");
+});
+
+test("admin thêm cùng video trong lúc bài riêng đang chờ → không tạo bài trùng, không trừ Exp", async () => {
+  const u = makeUser(500);
+  saved("iiiiiiiiii1");
+  const asked = own.requestOwnLesson(u, link("iiiiiiiiii1"));
+  const id = adding.addLesson({ title: "Bài mới", videoId: "iiiiiiiiii1", description: "", level: "A1", published: true, segments });
+  await asked;
+  await finish();
+  assert.match(own.ownPending(u.id)[0].error, /sắp có trong kho/);
+  assert.equal((await own.requestOwnLesson(u, link("iiiiiiiiii1"), true)).status, 409);
+  adding.showLesson(id, "done");
+  assert.equal((await own.requestOwnLesson(u, link("iiiiiiiiii1"), true)).where, "site");
+  assert.equal(points(u), 500);
+  assert.equal(db.listOwnLessons(u.id).length, 0);
 });

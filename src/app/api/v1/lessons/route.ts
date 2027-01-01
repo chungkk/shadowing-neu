@@ -1,5 +1,5 @@
 import { getCurrentUser } from "@/lib/auth";
-import { channelAvatarLookup, getChannel, LEVELS, listLessons, paidLessonIds, type Level } from "@/lib/db";
+import { channelAvatarLookup, getChannel, LEVELS, listLessons, ownVideos, paidLessonIds, type Level } from "@/lib/db";
 import { extractVideoId } from "@/lib/youtube";
 import { apiAdmin, body, fail, str } from "@/lib/api";
 import { createLessonFromVideo } from "@/lib/lesson-from-video";
@@ -15,6 +15,7 @@ import { createLessonFromEpisode } from "@/lib/lesson-from-podcast";
  * Không phải admin → luôn published: true để app không gắn nhãn "Nháp" lên bài ẩn đã mua.
  * access: "open" | "unlocked" (đã trả Exp) | "locked" · lock: giá mở bài + Exp đang có (lib/lesson-lock.ts)
  * added / addedAt: đã thêm vào thư viện, lúc nào (admin và bài học thử thì access luôn là "open")
+ * ownLessonId: bài riêng cùng video của người này → kho hiện "Đã có", không cho thêm
  * Bài podcast chỉ trả cho app có trình phát audio (gửi ?podcast=1) — app bản cũ chỉ phát được YouTube
  */
 export async function GET(req: Request) {
@@ -24,13 +25,14 @@ export async function GET(req: Request) {
   fillLessonChannels();
   const findAvatar = channelAvatarLookup();
   const access = accessOf(user);
+  const mine = user ? ownVideos(user.id) : null;
   const library = user ? paidLessonIds(user.id) : null;
   const lessons = user?.role === "admin" ? listLessons({ includeDrafts: true }) : lessonsFor(user?.id ?? null).map((l) => ({ ...l, published: true }));
   return Response.json({
     lessons: lessons.filter((l) => withPodcast || !isPodcastId(l.videoId)).map((l) => {
       const state = access(l);
       // Bài khoá: không đưa link file audio, như GET /lessons/<id>
-      return { ...l, audioUrl: state === "locked" ? null : l.audioUrl, channelAvatar: findAvatar(l), access: state, added: !!library?.has(l.id), addedAt: library?.get(l.id) };
+      return { ...l, audioUrl: state === "locked" ? null : l.audioUrl, channelAvatar: findAvatar(l), access: state, added: !!library?.has(l.id), addedAt: library?.get(l.id), ownLessonId: mine?.get(l.videoId)?.id };
     }),
     lock: lockInfo(user),
   });

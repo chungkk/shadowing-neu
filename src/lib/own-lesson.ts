@@ -2,7 +2,7 @@ import "server-only";
 import { accessOf } from "./access";
 import type { User } from "./auth";
 import { createOwnLesson, dbConn, getPoints, getUserById, listLessons, ownLessonOfVideo } from "./db";
-import { addingIds, startAdding } from "./lesson-adding";
+import { addingIds, isAdding, startAdding } from "./lesson-adding";
 import { OWN_LESSON_PRICE, type LessonAccess } from "./lesson-lock";
 import { prewarmPhrases } from "./phrases";
 import { allow } from "./rate-limit";
@@ -90,6 +90,13 @@ export type OwnResult =
   | { creatable: true } // chỉ kiểm tra: video chưa có bài, đủ Exp để tạo
   | { started: true };
 
+const COMING = "Video này sắp có trong kho, đang được hoàn thiện. Bạn quay lại sau ít phút nhé.";
+/** Bài của site từ video này: đã đăng, hoặc đang hoàn thiện (`coming`). Bản nháp thường của admin thì không nói ra */
+function siteLesson(videoId: string) {
+  const all = listLessons({ includeDrafts: true }).filter((l) => l.videoId === videoId);
+  return { lesson: all.find((l) => l.published), coming: all.some((l) => !l.published && isAdding(l.id)) };
+}
+
 /** Nhận link, kiểm tra rồi đưa vào hàng làm nền. checkOnly: dừng trước khi hỏi YouTube, chưa tạo gì (để hỏi người học có dùng Exp không) */
 export async function requestOwnLesson(user: User, link: string, checkOnly = false): Promise<OwnResult> {
   const videoId = extractVideoId(link);
@@ -98,8 +105,9 @@ export async function requestOwnLesson(user: User, link: string, checkOnly = fal
   if (pending.some((p) => p.videoId === videoId)) return { error: "Video này đang được chuẩn bị rồi.", status: 409 };
   const own = ownLessonOfVideo(user.id, videoId);
   if (own) return { slug: own.slug, title: own.title, where: "own", access: "unlocked" };
-  const site = listLessons().find((l) => l.videoId === videoId);
+  const { lesson: site, coming } = siteLesson(videoId);
   if (site) return { slug: site.slug, title: site.title, where: "site", access: accessOf(user)(site) };
+  if (coming) return { error: COMING, status: 409 };
   if (pending.length >= MAX_UNFINISHED) return { error: `Bạn đang có ${pending.length} bài chờ làm. Đợi xong một bài rồi thêm tiếp nhé.`, status: 429 };
 
   // Bài đang lấy phụ đề chưa trừ Exp → tính luôn phần đó
@@ -137,6 +145,10 @@ async function make(r: Request) {
   if (length > MAX_SECONDS + 30) throw new VideoTooLongError(length, MAX_SECONDS);
   const user = getUserById(r.user_id);
   if (!user) return; // xoá tài khoản trong lúc làm
+  // Trong lúc chờ lấy phụ đề, admin có thể vừa thêm đúng video này → không tạo bài trùng, không trừ Exp
+  const site = siteLesson(r.video_id);
+  if (site.lesson) throw new UserError("Video này vừa có trong kho, bạn thêm từ kho nhé.");
+  if (site.coming) throw new UserError(COMING);
   const made = createOwnLesson(
     r.user_id,
     { title: r.title, videoId: r.video_id, channel: r.channel_title, channelUrl: r.channel_url, segments },

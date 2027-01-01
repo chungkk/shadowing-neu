@@ -61,6 +61,7 @@ function Title({ l }: { l: NewLesson }) {
       <p className="text-xs text-muted">
         #{l.id}
         {l.channel ? ` · ${l.channel}` : ""}
+        {l.owners > 0 ? ` · ${l.owners} người đã tự thêm video này` : ""}
       </p>
     </div>
   );
