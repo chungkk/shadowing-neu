@@ -1,8 +1,9 @@
 import "server-only";
+import { accessOf } from "./access";
 import type { User } from "./auth";
 import { createOwnLesson, dbConn, getPoints, getUserById, listLessons, ownLessonOfVideo } from "./db";
 import { addingIds, startAdding } from "./lesson-adding";
-import { OWN_LESSON_PRICE } from "./lesson-lock";
+import { OWN_LESSON_PRICE, type LessonAccess } from "./lesson-lock";
 import { prewarmPhrases } from "./phrases";
 import { allow } from "./rate-limit";
 import { AgeLimitedError } from "./ytdlp";
@@ -85,26 +86,28 @@ async function lookup(videoId: string): Promise<{ title: string; channel: string
 
 export type OwnResult =
   | { error: string; status: number }
-  | { slug: string; title: string; where: "own" | "site" } // đã có sẵn → mở bài đó, không trừ Exp
+  | { slug: string; title: string; where: "own" | "site"; access: LessonAccess } // đã có sẵn → chỉ tới bài đó, không trừ Exp
+  | { creatable: true } // chỉ kiểm tra: video chưa có bài, đủ Exp để tạo
   | { started: true };
 
-/** Nhận link, kiểm tra rồi đưa vào hàng làm nền */
-export async function requestOwnLesson(user: User, link: string): Promise<OwnResult> {
+/** Nhận link, kiểm tra rồi đưa vào hàng làm nền. checkOnly: dừng trước khi hỏi YouTube, chưa tạo gì (để hỏi người học có dùng Exp không) */
+export async function requestOwnLesson(user: User, link: string, checkOnly = false): Promise<OwnResult> {
   const videoId = extractVideoId(link);
   if (!videoId) return { error: "Link YouTube không hợp lệ", status: 400 };
   const pending = ownPending(user.id).filter((p) => p.state !== "error");
   if (pending.some((p) => p.videoId === videoId)) return { error: "Video này đang được chuẩn bị rồi.", status: 409 };
   const own = ownLessonOfVideo(user.id, videoId);
-  if (own) return { slug: own.slug, title: own.title, where: "own" };
+  if (own) return { slug: own.slug, title: own.title, where: "own", access: "unlocked" };
   const site = listLessons().find((l) => l.videoId === videoId);
-  if (site) return { slug: site.slug, title: site.title, where: "site" };
+  if (site) return { slug: site.slug, title: site.title, where: "site", access: accessOf(user)(site) };
   if (pending.length >= MAX_UNFINISHED) return { error: `Bạn đang có ${pending.length} bài chờ làm. Đợi xong một bài rồi thêm tiếp nhé.`, status: 429 };
 
   // Bài đang lấy phụ đề chưa trừ Exp → tính luôn phần đó
   const price = ownLessonPrice(user);
   const need = price * (pending.filter((p) => p.state === "working").length + 1);
   const { total } = getPoints(user.id);
-  if (total < need) return { error: `Cần ${need.toLocaleString("vi-VN")} Exp, bạn đang có ${total.toLocaleString("vi-VN")}.`, status: 402 };
+  if (total < need) return { error: `Video này chưa có trong kho. Tạo bài cần ${need.toLocaleString("vi-VN")} Exp, bạn đang có ${total.toLocaleString("vi-VN")}.`, status: 402 };
+  if (checkOnly) return { creatable: true };
   if (!allow(`own-lesson:${user.id}`, 10, 3600_000)) return { error: "Bạn thêm video quá nhanh, thử lại sau một lúc nhé.", status: 429 };
 
   const video = await lookup(videoId);

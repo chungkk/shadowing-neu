@@ -98,6 +98,14 @@ test("thiếu Exp, link sai, video riêng tư → báo lỗi, không trừ", asy
   assert.equal(points(rich), 500);
 });
 
+test("chỉ kiểm tra → không tạo gì, không trừ Exp", async () => {
+  const u = makeUser(500);
+  assert.deepEqual(await own.requestOwnLesson(u, link("gggggggggg1"), true), { creatable: true });
+  assert.deepEqual(own.ownPending(u.id), []);
+  assert.equal(points(u), 500);
+  assert.equal((await own.requestOwnLesson(makeUser(499), link("gggggggggg1"), true)).status, 402);
+});
+
 test("video dài quá hoặc không lấy được phụ đề → lỗi, Exp giữ nguyên, thử lại được", async () => {
   const u = makeUser(500);
   saved("cccccccccc1", [{ start: 0, end: 2000, text: "Lang." }]);
@@ -134,8 +142,12 @@ test("Exp của bài đang chờ được tính trước; hết Exp lúc tạo t
 
 test("video đã có trong thư viện → chỉ tới bài đó; admin không mất Exp; xoá tài khoản thì xoá bài", async () => {
   db.createLesson({ title: "Bài site", videoId: "eeeeeeeeee1", description: "", level: "A1", published: true, segments });
-  const u = makeUser(500);
-  assert.equal((await own.requestOwnLesson(u, link("eeeeeeeeee1"))).where, "site");
+  const u = makeUser(0); // thiếu Exp vẫn biết được video đã có
+  const found = await own.requestOwnLesson(u, link("eeeeeeeeee1"), true);
+  assert.equal(found.where, "site");
+  assert.equal(found.access, "locked");
+  db.pickLessons(u.id, [db.listLessons().find((l) => l.videoId === "eeeeeeeeee1").id]);
+  assert.equal((await own.requestOwnLesson(u, link("eeeeeeeeee1"), true)).access, "unlocked");
   const admin = makeUser(0, "admin");
   saved("eeeeeeeeee2");
   await own.requestOwnLesson(admin, link("eeeeeeeeee2"));

@@ -19,14 +19,15 @@ export async function GET() {
 }
 
 /**
- * POST { url } → 202 { started } bài được làm ở nền, xong mới trừ Exp · 200 { slug, title, where: "own" | "site" } video đã có bài
+ * POST { url, check? } → 202 { started } bài được làm ở nền, xong mới trừ Exp · 200 { slug, title, where: "own" | "site", access } video đã có bài
+ * · check: true → chỉ kiểm tra, 200 { creatable } nếu tạo được
  * · 402 không đủ Exp · 4xx { error }
  */
 export async function POST(req: Request) {
   const user = await apiUser();
   if (user instanceof Response) return user;
-  const b = await body<{ url: unknown }>(req, 8 * 1024);
-  const r = await requestOwnLesson(user, str(b.url).slice(0, 2000));
+  const b = await body<{ url: unknown; check: unknown }>(req, 8 * 1024);
+  const r = await requestOwnLesson(user, str(b.url).slice(0, 2000), b.check === true);
   if ("error" in r) return fail(r.error, r.status);
   return Response.json(r, { status: "started" in r ? 202 : 200 });
 }

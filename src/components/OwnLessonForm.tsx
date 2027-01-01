@@ -1,23 +1,23 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Link2, LoaderCircle } from "lucide-react";
 import { clientApi } from "@/lib/client-api";
 import type { OwnPending } from "@/lib/own-lesson";
+import type { LessonAccess } from "@/lib/lesson-lock";
 import { emitPoints } from "@/lib/points";
 import { lessonPath } from "@/lib/slug";
 import { extractVideoId } from "@/lib/youtube-id";
 import { useConfirm } from "./ConfirmDialog";
-import { Button } from "./ui/Button";
+import { Button, ButtonLink } from "./ui/Button";
 
 const fmt = (n: number) => n.toLocaleString("vi-VN");
 const POLL_MS = 20_000;
 const STATE_TEXT = { working: "Đang lấy phụ đề…", polish: "Đang soát phụ đề và khớp giờ từng từ…" } as const;
 
 type Status = { pending: OwnPending[]; points: number };
-type Made = { started?: true; slug?: string; title?: string; where?: "own" | "site" };
+type Made = { started?: true; creatable?: true; slug?: string; title?: string; access?: LessonAccess };
 
 /** Ô dán link YouTube + các bài đang được làm (tự hỏi lại server tới khi xong) */
 export default function OwnLessonForm({ price, points, pending }: { price: number; points: number; pending: OwnPending[] }) {
@@ -53,17 +53,20 @@ export default function OwnLessonForm({ price, points, pending }: { price: numbe
     setError("");
     setFound(null);
     if (!extractVideoId(link)) return setError("Link YouTube không hợp lệ");
-    if (price > 0) {
-      const ok = await ask({
-        title: `Dùng ${fmt(price)} Exp tạo bài từ video này?`,
-        text: `Bạn đang có ${fmt(points)} Exp. Chỉ trừ khi tạo được bài, và bài này chỉ mình bạn thấy.`,
-        ok: `Dùng ${fmt(price)} Exp`,
-        icon: <Link2 className="size-5" />,
-      });
-      if (!ok) return;
-    }
     setBusy(true);
     try {
+      // Video đã có bài thì chỉ tới bài đó luôn, không hỏi dùng Exp
+      if (price > 0) {
+        const c = await clientApi<Made>("/lessons/own", { method: "POST", body: { url: link, check: true } });
+        if (c.slug) return setFound(c);
+        const ok = await ask({
+          title: `Dùng ${fmt(price)} Exp tạo bài từ video này?`,
+          text: `Bạn đang có ${fmt(points)} Exp. Chỉ trừ khi tạo được bài, và bài này chỉ mình bạn thấy.`,
+          ok: `Dùng ${fmt(price)} Exp`,
+          icon: <Link2 className="size-5" />,
+        });
+        if (!ok) return;
+      }
       const r = await clientApi<Made>("/lessons/own", { method: "POST", body: { url: link } });
       if (r.slug) setFound(r);
       else {
@@ -105,12 +108,13 @@ export default function OwnLessonForm({ price, points, pending }: { price: numbe
             }}
           />
         </div>
-        <Button type="submit" variant="primary" disabled={busy || missing > 0 || !url.trim()}>
-          {busy ? "Đang kiểm tra…" : missing > 0 ? `Cần thêm ${fmt(missing)} Exp` : price > 0 ? `Tạo bài · ${fmt(price)} Exp` : "Tạo bài"}
+        <Button type="submit" variant="primary" disabled={busy || !url.trim()}>
+          {busy ? "Đang kiểm tra…" : missing > 0 ? "Kiểm tra video" : price > 0 ? `Tạo bài · ${fmt(price)} Exp` : "Tạo bài"}
         </Button>
       </form>
       <p id="own-url-note" className="text-sm text-muted">
         Video dài tối đa 15 phút. Bài có Shadowing và Chính tả, chỉ mình bạn thấy. Học bài riêng không được cộng Exp.
+        {missing > 0 && ` Tạo bài cần ${fmt(price)} Exp, bạn còn thiếu ${fmt(missing)}. Bạn vẫn kiểm tra được video đã có trong kho chưa.`}
       </p>
       {error && (
         <p role="alert" className="alert alert-err">
@@ -118,12 +122,15 @@ export default function OwnLessonForm({ price, points, pending }: { price: numbe
         </p>
       )}
       {found?.slug && (
-        <p role="status" className="alert alert-info">
-          {found.where === "own" ? "Bạn đã có bài này: " : "Video này đã có trong thư viện: "}
-          <Link href={lessonPath(found.slug)} className="font-semibold text-accent-text underline-offset-4 hover:underline">
-            {found.title}
-          </Link>
-        </p>
+        <div role="status" className="alert alert-info flex flex-wrap items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p>{found.access === "unlocked" ? "Bài này có trong thư viện của bạn rồi" : "Video này có sẵn trong kho"}</p>
+            <p className="font-semibold break-words">{found.title}</p>
+          </div>
+          <ButtonLink href={lessonPath(found.slug)} size="sm" variant="primary">
+            {found.access === "locked" ? "Xem bài" : "Học ngay"}
+          </ButtonLink>
+        </div>
       )}
       {pending.length > 0 && (
         <ul className="flex flex-col divide-y divide-line border-t border-line" aria-live="polite">
