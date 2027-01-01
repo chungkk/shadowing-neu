@@ -4,7 +4,6 @@ import { router } from "expo-router";
 import { SymbolView, type SFSymbol } from "expo-symbols";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AdBanner } from "@/components/AdBanner";
-import { BrandBar } from "@/components/Brand";
 import { Text } from "@/components/Text";
 import { IconBubble, PageHeader, styles } from "@/components/ui";
 import { haptic } from "@/lib/haptics";
@@ -16,15 +15,13 @@ import { useL } from "@/lib/quiz/strings";
 
 export const openRun = (module: QuizModule, mode: RunMode, scope: string) => router.push({ pathname: "/quiz/run", params: { module, mode, scope } });
 
-/** Khung tab Luyện thi (`tab`: có thanh thương hiệu) và màn chính Lái xe / LiD (dưới thanh tiêu đề có nút quay lại): cột cuộn + quảng cáo */
+/** Khung màn chính Lái xe / LiD (dưới thanh tiêu đề có nút quay lại): cột cuộn + quảng cáo */
 export function QuizHome({
   children,
-  tab,
   refreshing,
   onRefresh,
 }: {
   children: ReactNode;
-  tab?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
 }) {
@@ -32,10 +29,9 @@ export function QuizHome({
   const PAD = tablet ? 24 : 16;
   return (
     <SafeAreaView style={styles.screen} edges={[]}>
-      {tab && <BrandBar />}
       <ScrollView
         // Màn chính Lái xe / LiD nằm dưới thanh tiêu đề trong suốt của iOS: để hệ thống tự chừa chỗ
-        contentInsetAdjustmentBehavior={tab ? undefined : "automatic"}
+        contentInsetAdjustmentBehavior="automatic"
         style={{ flex: 1 }}
         contentContainerStyle={{
           width: "100%",
@@ -43,7 +39,7 @@ export function QuizHome({
           alignSelf: "center",
           paddingHorizontal: PAD,
           paddingTop: tablet ? 20 : 12,
-          paddingBottom: tab ? 120 : 60,
+          paddingBottom: 60,
           gap: 16,
         }}
         refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={C.accentText} /> : undefined}

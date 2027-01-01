@@ -6,7 +6,7 @@ import { ADS_ENABLED, BANNER_UNIT_ID, useAdsReady } from "@/lib/ads";
 import { C } from "@/lib/theme";
 
 /**
- * Banner 320×50 neo ở cuối tab Luyện thi (ngay trên thanh tab) và màn chính Lái xe, LiD (mép dưới màn hình).
+ * Banner 320×50 neo ở mép dưới màn chính Lái xe, LiD.
  * Chưa có quảng cáo / không được phép xin quảng cáo thì không chiếm chỗ.
  */
 export function AdBanner() {
@@ -28,7 +28,6 @@ export function AdBanner() {
         backgroundColor: C.background,
         borderTopWidth: loaded ? 1 : 0,
         borderTopColor: C.border,
-        // Màn tab trải xuống dưới thanh tab nổi: chừa đúng phần thanh tab (safe area dưới đã gồm thanh tab)
         paddingBottom: loaded ? insets.bottom : 0,
       }}
     >

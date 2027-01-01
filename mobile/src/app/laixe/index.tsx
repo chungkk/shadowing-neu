@@ -9,7 +9,7 @@ import { BOGEN_COUNT, classInfo, classQuestionIds } from "@/lib/quiz/fuehrersche
 import { syncQuiz, useModule, usePrefs } from "@/lib/quiz/store";
 import { useL } from "@/lib/quiz/strings";
 
-/** Lái xe (mở từ tab Luyện thi): lý thuyết bằng lái Đức mọi hạng */
+/** Lái xe (mở từ Tiện ích): lý thuyết bằng lái Đức mọi hạng */
 export default function LaixeScreen() {
   const L = useL();
   const { user } = useAuth();

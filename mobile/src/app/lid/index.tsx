@@ -14,7 +14,7 @@ import { useL } from "@/lib/quiz/strings";
 import { WAPPEN } from "@/lib/quiz/wappen";
 import { C, R } from "@/lib/theme";
 
-/** Leben in Deutschland (mở từ tab Luyện thi): 300 câu chung + 10 câu của bang, thi thử 33 câu */
+/** Leben in Deutschland (mở từ Tiện ích): 300 câu chung + 10 câu của bang, thi thử 33 câu */
 export default function LidScreen() {
   const L = useL();
   const { user } = useAuth();

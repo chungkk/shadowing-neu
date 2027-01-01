@@ -3,15 +3,15 @@ import * as SecureStore from "expo-secure-store";
 import { useSyncExternalStore } from "react";
 
 /**
- * Đón người mới: màn hỏi 2 câu (/welcome, chỉ ở lần mở app đầu tiên), thẻ "Bắt đầu từ đây" ở tab Tiếng Đức và gợi ý trong bài đầu.
+ * Đón người mới: màn hỏi trình độ (/welcome, chỉ ở lần mở app đầu tiên), thẻ "Bắt đầu từ đây" ở tab Tiếng Đức và gợi ý trong bài đầu.
  * Người đang dùng app mà cập nhật lên thì không thấy gì cả ("old").
  */
-export type Goal = "de" | "laixe" | "lid";
 type State = {
   who: "new" | "old";
   /** Lần đầu mở app bằng link chia sẻ: vào thẳng bài (vẫn có gợi ý), lần mở thường kế tiếp mới hỏi */
   pending?: boolean;
-  goal?: Goal;
+  /** Chỉ còn ở máy đã trả lời câu "Bạn muốn học gì?" của bản app cũ; chọn Lái xe / LiD thì không mời học bài tiếng Đức */
+  goal?: "de" | "laixe" | "lid";
   level?: string;
   /** Bài đã mở từ thẻ "Bắt đầu từ đây" → giữ nguyên bài đó tới khi xong */
   lessonId?: number;
@@ -80,9 +80,9 @@ export const welcomeOpened = () => opened;
 /** Người mới nhưng vào app qua link: ghi lại ngay, vì mở bài học xong sẽ để lại dấu vết như người cũ */
 export const postponeWelcome = () => save({ ...read(), who: "new", pending: true });
 
-/** Trả lời xong hoặc bấm Bỏ qua (không có goal) */
-export function finishWelcome(goal?: Goal, level?: string) {
-  save({ ...read(), who: "new", pending: false, goal, level });
+/** Trả lời xong hoặc bấm Bỏ qua (không có level) */
+export function finishWelcome(level?: string) {
+  save({ ...read(), who: "new", pending: false, level });
 }
 
 const patch = (p: Partial<State>) => {
