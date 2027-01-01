@@ -16,20 +16,20 @@ test("có từ, câu đã lưu và phụ đề", () => {
   const p = buildGeminiPrompt({ ...base, words: [{ word: "der Zug", meaning: "tàu\nhoả", context: "Der Zug kommt." }], sentences: ["Wie geht's?"] });
   assert.match(p, /- der Zug: tàu hoả \(trong bài: Der Zug kommt\.\)/);
   assert.match(p, /CÂU ĐÃ LƯU\n- Wie geht's\?/);
-  assert.match(p, /PHỤ ĐỀ\nHallo\.\nWie geht's\?$/);
+  assert.match(p, /PHỤ ĐỀ\nHallo\.\nWie geht's\?\n\n=== HẾT BÀI HỌC/);
 });
 
 test("chưa lưu gì: không có mục trống, Gemini tự chọn từ", () => {
   const p = buildGeminiPrompt(base);
-  assert.doesNotMatch(p, /ĐÃ LƯU/);
+  assert.doesNotMatch(p, /đã lưu/i);
   assert.match(p, /Tự chọn 5–8 từ/);
 });
 
 test("bài dài bị cắt ở câu trọn vẹn, từ lấy mục mới nhất", () => {
   const p = buildGeminiPrompt({ ...base, texts: Array(1000).fill("Das ist ein ganz normaler Satz."), words: Array.from({ length: 60 }, (_, i) => ({ word: `w${i}.`, meaning: "", context: "" })) });
   assert.match(p, /chỉ có phần đầu/);
-  assert.ok(p.endsWith("Satz."));
-  assert.ok(p.split("PHỤ ĐỀ")[1].length < MAX_TRANSCRIPT + 100);
+  assert.match(p, /Satz\.\n\n=== HẾT BÀI HỌC ===\nGiờ chỉ trả lời đúng một câu: "Sẵn sàng!.*"$/);
+  assert.ok(p.split("PHỤ ĐỀ")[1].length < MAX_TRANSCRIPT + 200);
   assert.equal(p.match(/^- w\d+\.$/gm).length, MAX_WORDS);
   assert.ok(p.includes("- w0.") && !p.includes("- w59."));
 });
@@ -40,4 +40,9 @@ test("luật cho lúc nói: chờ 'bắt đầu', lượt ngắn, không lộ t�
   const noLevel = buildGeminiPrompt({ ...base, level: undefined });
   assert.match(noLevel, /hỏi trình độ của tôi/);
   assert.doesNotMatch(noLevel, /undefined/);
+});
+
+test("từ vựng chủ động: gặp lại trong tình huống mới, 4 nhóm từ, nói lại câu chuẩn, phụ đề có thể sai", () => {
+  const p = buildGeminiPrompt(base);
+  for (const r of [/Phụ đề có thể do máy nghe/, /đưa lại trong tình huống khác/, /hỏi lại sau 2–3 đề/, /mời tôi nói lại câu chuẩn/, /- Chưa nhớ:/, /- Đang luyện:/, /- Dùng đúng:/, /- Dùng linh hoạt:/]) assert.match(p, r);
 });
