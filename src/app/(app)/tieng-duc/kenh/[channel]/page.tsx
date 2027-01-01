@@ -4,9 +4,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, ChevronLeft, Play } from "lucide-react";
 import { connection } from "next/server";
+import { lockInfo } from "@/lib/access";
 import { getCurrentUser } from "@/lib/auth";
 import { fillLessonChannels } from "@/lib/channels";
-import { lessonGridItems } from "@/lib/lesson-items";
+import { lessonGridItems, storeItems } from "@/lib/lesson-items";
 import { unfinished } from "@/lib/progress";
 import { CHANNEL_MIN_INDEX, INDEX_VIDEO_LESSONS, lessonChannels } from "@/lib/lesson-seo";
 import { clip, pageMeta, shortVideoTitle } from "@/lib/page-meta";
@@ -14,6 +15,7 @@ import { ORGANIZATION_ID, serializeJsonLd } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 import { channelPath, channelSlug, lessonPath } from "@/lib/slug";
 import LessonGrid from "@/components/LessonGrid";
+import LessonStore from "@/components/LessonStore";
 import PageHeader from "@/components/PageHeader";
 import { LessonGridSkeleton } from "@/components/Skeleton";
 import { ButtonLink } from "@/components/ui/Button";
@@ -50,7 +52,9 @@ async function ChannelView({ params }: PageProps<"/tieng-duc/kenh/[channel]">) {
   const user = await getCurrentUser();
   const admin = user?.role === "admin";
   fillLessonChannels();
-  const lessons = lessonGridItems(user, (l) => !!l.channel?.trim() && channelSlug(l.channel) === ch.slug);
+  const ofChannel = (l: { channel: string | null }) => !!l.channel?.trim() && channelSlug(l.channel) === ch.slug;
+  const lessons = lessonGridItems(user, ofChannel);
+  const grid = <LessonGrid lessons={storeItems(user, ofChannel)} admin={admin} channel={ch.name} userId={user?.id ?? null} />;
   const first = lessons[0];
   // Đang chép Chính tả dở 1 bài của kênh này → nút chính là "Học tiếp" bài chép gần nhất — cùng luật với khối "Tiếp tục học"
   // (chỉ tính Chính tả; bỏ bài đã chép hết / bỏ dở quá 30 ngày), mở thẳng Chính tả
@@ -107,8 +111,8 @@ async function ChannelView({ params }: PageProps<"/tieng-duc/kenh/[channel]">) {
       <div className="flex flex-col gap-4 max-sm:gap-3">
         {/* Điện thoại: chỉ giữ "‹ Tiếng Đức" để quay lại đúng khu vực — tên kênh đã là tiêu đề ngay dưới */}
         <nav aria-label="Đường dẫn" className="flex items-center gap-1.5 text-sm text-muted">
-          <Link href={isPodcast ? "/tieng-duc?nguon=podcast" : "/tieng-duc"} className="inline-flex items-center gap-1 font-bold hover:text-foreground">
-            <ChevronLeft className="size-4" /> {isPodcast ? "Podcast tiếng Đức" : "Tiếng Đức"}
+          <Link href={`/tieng-duc${user ? "/kho" : ""}${isPodcast ? "?nguon=podcast" : ""}`} className="inline-flex items-center gap-1 font-bold hover:text-foreground">
+            <ChevronLeft className="size-4" /> {user ? "Kho bài" : isPodcast ? "Podcast tiếng Đức" : "Tiếng Đức"}
           </Link>
           <span aria-hidden className="max-sm:hidden">/</span>
           <span className="min-w-0 truncate font-semibold text-foreground max-sm:hidden">{shortChannelName(ch.name)}</span>
@@ -184,12 +188,7 @@ async function ChannelView({ params }: PageProps<"/tieng-duc/kenh/[channel]">) {
         </PageHeader>
       </div>
 
-      <LessonGrid
-        lessons={lessons}
-        admin={admin}
-        channel={ch.name}
-        userId={user?.id ?? null}
-      />
+      {user ? <LessonStore lock={lockInfo(user)}>{grid}</LessonStore> : grid}
     </>
   );
 }

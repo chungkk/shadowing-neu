@@ -97,7 +97,8 @@ export async function register(_: AuthState, formData: FormData): Promise<AuthSt
   if (typeof res === "string") return { error: res, email, name };
   await createSession(res);
   if (formData.get("stay")) return { ok: true };
-  redirect(safeNext(formData.get("next")));
+  const next = safeNext(formData.get("next"));
+  redirect(next === "/" ? "/tieng-duc" : next); // tài khoản mới: vào chọn bài miễn phí ngay
 }
 
 /** Quên mật khẩu bước 1: gửi mã 6 số về email. Trả về lỗi hoặc null */

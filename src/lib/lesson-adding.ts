@@ -39,9 +39,23 @@ function db() {
 export function addLesson(l: LessonInput): number {
   if (!l.published || !process.env.ALIGN_URL) return createLesson(l);
   const id = createLesson({ ...l, published: false });
-  db().prepare("INSERT OR REPLACE INTO lesson_adding (lesson_id, started_at) VALUES (?, ?)").run(id, Date.now());
+  startAdding(id);
   return id;
 }
+
+/** Ghi "đang thêm" cho bài vừa tạo ẩn. Không có dịch vụ canh chữ → không có gì để chờ */
+export function startAdding(id: number) {
+  if (process.env.ALIGN_URL) db().prepare("INSERT OR REPLACE INTO lesson_adding (lesson_id, started_at) VALUES (?, ?)").run(id, Date.now());
+}
+
+/** Bài riêng vừa xong của 1 người, cho chuông thông báo */
+export const readyOwnLessons = (userId: number, since: number) =>
+  db()
+    .prepare(
+      `SELECT l.id, l.title, l.slug, n.ended_at AS at FROM lesson_adding n JOIN lessons l ON l.id = n.lesson_id
+       WHERE l.owner_id = ? AND n.ended_at > ? ORDER BY n.ended_at DESC LIMIT 5`,
+    )
+    .all(userId, since) as { id: number; title: string; slug: string; at: number }[];
 
 const openIds = () => (db().prepare("SELECT lesson_id FROM lesson_adding WHERE ended_at IS NULL").all() as { lesson_id: number }[]).map((r) => r.lesson_id);
 export const addingIds = () => new Set(openIds());
@@ -51,11 +65,12 @@ function end(id: number, result: AddingEnd) {
   return db().prepare("UPDATE lesson_adding SET ended_at = ?, result = ? WHERE lesson_id = ? AND ended_at IS NULL").run(Date.now(), result, id).changes > 0;
 }
 
-/** Cho bài hiện với người học. Ngày của bài = lúc hiện ra → bài nằm đầu danh sách mới nhất dù phải chờ lâu */
+/** Cho bài hiện với người học (bài riêng: chỉ chủ bài, không bao giờ đăng công khai). Ngày của bài = lúc hiện ra → bài nằm đầu danh sách mới nhất dù phải chờ lâu */
 export function showLesson(id: number, result: Exclude<AddingEnd, "cancelled">) {
   if (!end(id, result)) return;
   db().prepare("UPDATE lessons SET created_at = datetime('now') WHERE id = ?").run(id);
-  setLessonPublished(id, true);
+  const own = db().prepare("SELECT 1 FROM lessons WHERE id = ? AND owner_id IS NOT NULL").get(id);
+  if (!own) setLessonPublished(id, true);
   console.log(`[adding] bài ${id}: đã hiện (${result})`);
 }
 

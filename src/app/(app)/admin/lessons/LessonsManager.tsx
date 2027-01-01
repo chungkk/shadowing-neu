@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import type { Level } from "@/lib/db";
 import { channelPath, lessonPath } from "@/lib/slug";
-import { LESSON_PRICE, OPEN_LEVEL } from "@/lib/lesson-lock";
+import { LESSON_PRICE } from "@/lib/lesson-lock";
 import { channelLinkLabel, isPodcastId, lessonThumb } from "@/lib/media";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { Button, ButtonLink, IconButton, iconButtonClass } from "@/components/ui/Button";
@@ -821,8 +821,8 @@ export default function LessonsManager({
           )}
 
           <p className="px-1 text-xs text-muted">
-            Bài {OPEN_LEVEL} mặc định mở, trình độ khác mặc định khoá: người học trả {LESSON_PRICE} Exp để mở. Bấm nhãn Mở / Khoá để đổi từng bài, hoặc chọn nhiều bài
-            để đổi một lượt.
+            Bài mới luôn ở trong kho (nhãn Khoá): người học chọn miễn phí hoặc trả {LESSON_PRICE} Exp để thêm vào thư viện. Nhãn Mở là bài học thử, ai cũng học
+            được, kể cả khách. Bấm nhãn để đổi từng bài, hoặc chọn nhiều bài để đổi một lượt.
           </p>
 
           {/* Thẻ bảng bài học phân trang */}

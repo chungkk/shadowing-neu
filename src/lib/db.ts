@@ -5,7 +5,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { comboGain, dictationWordCount, hasWords, POINTS_CORRECT, slotsFromInput } from "./dictation";
 import { GRAMMAR_EXP_PER_ANSWER, isGrammarPass } from "./grammar-grade";
-import { OPEN_LEVEL } from "./lesson-lock";
+import { FREE_PICKS } from "./lesson-lock";
 import { SHADOW_MIN_DURATION_MS } from "./milestones";
 import { isReservedSlug, slugify } from "./slug";
 import { isDue, MASTERY_GAP_DAYS, masteryOf, nextSchedule, type Grade, type Mastery } from "./srs";
@@ -24,7 +24,7 @@ export type Lesson = {
   segments: Segment[];
   published: boolean;
   dictation: boolean; // luôn true: bài nào cũng có đủ Chính tả + Shadowing — giữ trường này cho app bản cũ
-  open: boolean; // ai cũng học được; false = khoá, phải trả Exp để mở (lib/lesson-lock.ts)
+  open: boolean; // bài học thử, ai cũng học được; false = phải thêm vào thư viện mới học được (lib/lesson-lock.ts)
   channel: string | null; // tên kênh YouTube của video (lấy dần qua oEmbed — lib/channels.ts) · null = chưa biết
   channelUrl: string | null; // https://www.youtube.com/@ten-kenh
   ownerId: number | null; // bài học riêng người dùng tự tạo từ video YouTube — null = bài của site
@@ -320,7 +320,7 @@ function open() {
     CREATE TABLE IF NOT EXISTS lesson_unlocks (
       user_id INTEGER NOT NULL,
       lesson_id INTEGER NOT NULL,
-      kind TEXT NOT NULL, -- 'pick' (lượt chọn miễn phí) | 'buy' (trả điểm) | 'legacy' (đã học trước khi bật khoá)
+      kind TEXT NOT NULL, -- 'pick' (lượt chọn miễn phí) | 'buy' (trả điểm) | 'free' (bài học thử, hoặc admin) | 'legacy' (đã học trước khi có thư viện riêng)
       cost INTEGER NOT NULL DEFAULT 0, -- điểm đã trả
       at INTEGER NOT NULL, -- ms
       PRIMARY KEY (user_id, lesson_id)
@@ -653,6 +653,39 @@ function open() {
       throw e;
     }
   }
+  // 2027-01: mỗi người một thư viện. Người cũ giữ mọi bài đã học / đã mở, ai chưa đủ FREE_PICKS bài thì được chọn cho đủ.
+  // Bài A1 không còn mở sẵn: để lại vài bài A1 nhiều người học nhất làm bài học thử (admin đổi ở trang bài học).
+  if (!(db.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "free_picks")) {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.exec(`
+        ALTER TABLE users ADD COLUMN free_picks INTEGER NOT NULL DEFAULT ${FREE_PICKS};
+        INSERT OR IGNORE INTO lesson_unlocks (user_id, lesson_id, kind, cost, at)
+          SELECT s.user_id, l.id, 'legacy', 0, MAX(s.at) FROM (
+            SELECT user_id, source, updated_at AS at FROM progress
+            UNION ALL SELECT user_id, source, updated_at FROM study_time
+            UNION ALL SELECT user_id, source, updated_at FROM crazy_reps
+            UNION ALL SELECT user_id, source, at FROM dict_points
+            UNION ALL SELECT user_id, source, at FROM shadow_events
+            UNION ALL SELECT user_id, source, at FROM study_events
+          ) s
+          JOIN lessons l ON s.source = '/lesson/' || l.id AND l.published = 1 AND l.owner_id IS NULL
+          JOIN users u ON u.id = s.user_id
+          GROUP BY s.user_id, l.id;
+        UPDATE users SET free_picks = MAX(0, ${FREE_PICKS} - (SELECT COUNT(*) FROM lesson_unlocks WHERE user_id = users.id))
+          + (SELECT COUNT(*) FROM lesson_unlocks WHERE user_id = users.id AND kind = 'pick');
+        UPDATE lessons SET open = 1 WHERE id IN (
+          SELECT l.id FROM lessons l WHERE l.level = 'A1' AND l.published = 1 AND l.owner_id IS NULL AND l.open IS NULL
+          ORDER BY (SELECT COUNT(*) FROM lesson_unlocks WHERE lesson_id = l.id) DESC, l.id LIMIT 3
+        );
+        UPDATE lessons SET open = 0 WHERE open IS NULL;
+      `);
+      db.exec("COMMIT");
+    } catch (e) {
+      db.exec("ROLLBACK");
+      throw e;
+    }
+  }
   db.prepare("DELETE FROM transcript_cache WHERE expires_at IS NOT NULL AND expires_at < ?").run(Date.now());
   return db;
 }
@@ -706,7 +739,7 @@ const toSummary = (r: Row): LessonSummary => ({
   level: r.level,
   published: !!r.published,
   dictation: true,
-  open: r.open === null ? r.level === OPEN_LEVEL : !!r.open,
+  open: !!r.open,
   channel: r.channel_title ?? null,
   channelUrl: r.channel_url ?? null,
   ownerId: r.owner_id ?? null,
@@ -904,14 +937,14 @@ export function videosMissingChannel(limit: number): string[] {
 
 const ALIGN_ATTEMPTS = 4;
 
-/** Bài kế tiếp cần canh chữ theo audio: bài mới trước, rồi bài lỗi đã chờ đủ lâu (1, 2, 3 giờ) */
+/** Bài kế tiếp cần canh chữ theo audio: bài mới của site trước, rồi bài riêng (ai thêm trước làm trước), rồi bài lỗi đã chờ đủ lâu (1, 2, 3 giờ) */
 export function nextLessonToAlign(): { id: number; title: string; videoId: string; audioUrl: string | null; segments: string } | null {
   return (
     (conn()
       .prepare(
         `SELECT l.id, l.title, l.video_id AS videoId, l.audio_url AS audioUrl, l.segments FROM lessons l LEFT JOIN lesson_align a ON a.lesson_id = l.id
          WHERE a.lesson_id IS NULL OR (a.status = 'error' AND a.attempts < ? AND a.updated_at < ? - a.attempts * 3600000)
-         ORDER BY a.lesson_id IS NOT NULL, l.id DESC LIMIT 1`,
+         ORDER BY a.lesson_id IS NOT NULL, l.owner_id IS NOT NULL, CASE WHEN l.owner_id IS NULL THEN -l.id ELSE l.id END LIMIT 1`,
       )
       .get(ALIGN_ATTEMPTS, Date.now()) as { id: number; title: string; videoId: string; audioUrl: string | null; segments: string } | undefined) ?? null
   );
@@ -1071,6 +1104,49 @@ export function listOwnLessons(userId: number): LessonSummary[] {
     )
     .all(userId) as Row[];
   return rows.map((r) => ({ ...toSummary(r), ...lessonStats(r.id) }));
+}
+
+/** Bài riêng của người này làm từ video này (mỗi video 1 bài) */
+export function ownLessonOfVideo(userId: number, videoId: string): { id: number; slug: string; title: string } | null {
+  return (conn().prepare("SELECT id, slug, title FROM lessons WHERE owner_id = ? AND video_id = ? ORDER BY id LIMIT 1").get(userId, videoId) as
+    | { id: number; slug: string; title: string }
+    | undefined) ?? null;
+}
+
+/**
+ * Tạo bài riêng và trừ `cost` Exp trong cùng transaction (như buyLesson: không trừ 2 lần, không âm Exp).
+ * Bài luôn published = 0. Trình độ ghi B1 cho đủ cột, không hiện ra. Xoá bài (admin) = hoàn Exp.
+ */
+export function createOwnLesson(
+  userId: number,
+  l: { title: string; videoId: string; channel: string | null; channelUrl: string | null; segments: Segment[] },
+  cost: number,
+): { id: number; slug: string; created: boolean } | "short" {
+  const db = conn();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const existing = ownLessonOfVideo(userId, l.videoId);
+    const short = !existing && cost > 0 && getPoints(userId).total < cost;
+    if (existing || short) {
+      db.exec("COMMIT");
+      return existing ? { ...existing, created: false } : "short";
+    }
+    const slug = uniqueSlug(db, `rieng ${l.title}`.slice(0, 80), null);
+    const id = Number(
+      db
+        .prepare(
+          `INSERT INTO lessons (title, slug, video_id, description, level, segments, published, dictation, owner_id, channel_title, channel_url)
+           VALUES (?, ?, ?, '', 'B1', ?, 0, 1, ?, ?, ?)`,
+        )
+        .run(l.title, slug, l.videoId, JSON.stringify(l.segments), userId, l.channel, l.channelUrl).lastInsertRowid,
+    );
+    if (cost > 0) db.prepare("INSERT INTO lesson_unlocks (user_id, lesson_id, kind, cost, at) VALUES (?, ?, 'buy', ?, ?)").run(userId, id, cost, Date.now());
+    db.exec("COMMIT");
+    return { id, slug, created: true };
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
 }
 
 /** Cho /api/health: DB mở được và đọc được (ném lỗi nếu hỏng) */
@@ -1501,7 +1577,23 @@ export function createUser(u: { email: string; name: string; passwordHash: strin
   const res = conn()
     .prepare("INSERT INTO users (email, name, password_hash, role, lang, email_verified) VALUES (?, ?, ?, ?, ?, 1)")
     .run(u.email, u.name, u.passwordHash, u.role, u.lang ?? null);
-  return Number(res.lastInsertRowid);
+  const id = Number(res.lastInsertRowid);
+  if (sharesMailbox(id, u.email)) conn().prepare("UPDATE users SET free_picks = 0 WHERE id = ?").run(id);
+  return id;
+}
+
+/** Hộp thư thật của email: bỏ phần "+abc"; Gmail bỏ cả dấu chấm (a.b+1@googlemail.com = ab@gmail.com) */
+function mailbox(email: string): string {
+  const [name, domain = ""] = email.toLowerCase().split("@");
+  const base = name.split("+")[0];
+  return domain === "gmail.com" || domain === "googlemail.com" ? `${base.replaceAll(".", "")}@gmail.com` : `${base}@${domain}`;
+}
+
+/** Hộp thư này đã có tài khoản khác → tài khoản phụ, không được chọn bài miễn phí lần nữa */
+function sharesMailbox(id: number, email: string): boolean {
+  const mine = mailbox(email);
+  const others = conn().prepare("SELECT email FROM users WHERE id != ?").all(id) as { email: string }[];
+  return others.some((o) => mailbox(o.email) === mine);
 }
 
 /** Tạo hoặc cập nhật tài khoản admin lấy từ biến môi trường (ADMIN_EMAIL + ADMIN_PASSWORD) */
@@ -2257,10 +2349,43 @@ export function getOrCreateServerSecret(name: string): string {
 
 // ---- Bài đã mở khoá ----
 
-/** Các bài người này đã trả để mở (Exp hoặc lượt chọn) — bài bị ẩn sau đó vẫn học được */
-export function paidLessonIds(userId: number): Set<number> {
-  return new Set(
-    (conn().prepare("SELECT lesson_id FROM lesson_unlocks WHERE user_id = ? AND kind IN ('buy', 'pick')").all(userId) as { lesson_id: number }[]).map((r) => r.lesson_id),
+/** Các bài trong thư viện của người này (id → lúc thêm): chọn miễn phí, trả Exp, hoặc đã học từ trước — bài bị ẩn sau đó vẫn học được */
+export function paidLessonIds(userId: number): Map<number, number> {
+  return new Map(
+    (conn().prepare("SELECT lesson_id, at FROM lesson_unlocks WHERE user_id = ?").all(userId) as { lesson_id: number; at: number }[]).map((r) => [r.lesson_id, r.at]),
+  );
+}
+
+/** Số bài còn được chọn miễn phí (bài đã chọn bị xoá khỏi trang → được chọn lại) */
+export function freePicksLeft(userId: number): number {
+  const r = conn()
+    .prepare("SELECT free_picks - (SELECT COUNT(*) FROM lesson_unlocks WHERE user_id = u.id AND kind = 'pick') AS n FROM users u WHERE id = ?")
+    .get(userId) as { n: number } | undefined;
+  return Math.max(0, r?.n ?? 0);
+}
+
+/** Thêm các bài vào thư viện bằng lượt chọn miễn phí: đủ lượt thì thêm hết, không đủ thì không thêm bài nào */
+export function pickLessons(userId: number, lessonIds: number[]): boolean {
+  const db = conn();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const have = paidLessonIds(userId);
+    const fresh = [...new Set(lessonIds)].filter((id) => !have.has(id));
+    const ok = fresh.length <= freePicksLeft(userId);
+    const add = db.prepare("INSERT INTO lesson_unlocks (user_id, lesson_id, kind, cost, at) VALUES (?, ?, 'pick', 0, ?)");
+    if (ok) for (const id of fresh) add.run(userId, id, Date.now());
+    db.exec("COMMIT");
+    return ok;
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}
+
+/** Thêm bài vốn học được sẵn (bài học thử, admin) vào thư viện → false nếu đã có */
+export function addFreeLesson(userId: number, lessonId: number): boolean {
+  return (
+    conn().prepare("INSERT OR IGNORE INTO lesson_unlocks (user_id, lesson_id, kind, cost, at) VALUES (?, ?, 'free', 0, ?)").run(userId, lessonId, Date.now()).changes > 0
   );
 }
 
@@ -2309,9 +2434,8 @@ export function bulkPatchLessons(ids: number[], patch: { published?: boolean; op
     vals.push(patch.published ? 1 : 0);
   }
   if (patch.open !== undefined) {
-    // Trùng với mặc định của trình độ → NULL, để sau này đổi trình độ thì bài theo luật của trình độ mới
-    sets.push("open = CASE WHEN (level = ?) = ? THEN NULL ELSE ? END");
-    vals.push(OPEN_LEVEL, patch.open ? 1 : 0, patch.open ? 1 : 0);
+    sets.push("open = ?");
+    vals.push(patch.open ? 1 : 0);
   }
   if (patch.level !== undefined && LEVELS.includes(patch.level)) {
     sets.push("level = ?");
@@ -2721,6 +2845,17 @@ export function getRoundPoints(userId: number, source: string, p: Progress): { d
     dictRoundPts: Object.fromEntries(earned.flatMap((r) => (inRound.has(r.idx) ? [[r.idx, r.pts]] : []))),
     dictRoundSpent: Object.fromEntries(spent.flatMap((r) => (inRound.has(r.idx) ? [[r.idx, r.n]] : []))),
   };
+}
+
+/** Trần Exp chính tả. Người học chăm nhất tới 2026-12-31: 230 Exp / 10 phút, 2.249 Exp / ngày */
+const EXP_PACE = [
+  { ms: 10 * 60_000, max: 600 },
+  { ms: 24 * 3600_000, max: 3000 },
+];
+/** Đã nhận Exp chính tả nhanh hơn người gõ thật (script chép hộ): không cộng thêm tới khi qua khoảng thời gian đó */
+export function expTooFast(userId: number, now = Date.now()): boolean {
+  const sum = conn().prepare("SELECT COALESCE(SUM(pts), 0) AS n FROM dict_point_events WHERE user_id = ? AND at > ?");
+  return EXP_PACE.some((p) => (sum.get(userId, now - p.ms) as { n: number }).n >= p.max);
 }
 
 /**

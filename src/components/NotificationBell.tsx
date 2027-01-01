@@ -20,7 +20,7 @@ import {
   ChristmasReviewIcon as Layers,
 } from "./FestiveIcons";
 import { clientApi } from "@/lib/client-api";
-import { noticesFor, type Notice, type NoticeLink } from "@/lib/notifications";
+import { noticesFor, OWN_NOTICE, type Notice, type NoticeLink } from "@/lib/notifications";
 import Mascot from "./Mascot";
 import { IconButton } from "@/components/ui/Button";
 
@@ -91,6 +91,7 @@ export default function NotificationBell({
   const [now, setNow] = useState(0);
   // Trạng thái đã thấy / đã đọc lưu trên server (dùng chung với app) — null khi chưa tải xong thì chưa hiện số đỏ
   const [state, setState] = useState<NoticeState | null>(null);
+  const [own, setOwn] = useState<Notice[]>([]); // bài riêng vừa làm xong — chỉ server biết
   const read = useMemo(() => state?.read ?? [], [state]);
   const seen = useMemo(() => state?.seen ?? [], [state]);
   const box = useRef<HTMLDivElement>(null);
@@ -99,7 +100,7 @@ export default function NotificationBell({
   const { name, createdAt } = user;
   const reviewId = due > 0 && day ? `review:${day}` : null;
   const notices = useMemo(() => {
-    const list = noticesFor({ name, createdAt });
+    const list = [...own, ...noticesFor({ name, createdAt })].sort((a, b) => b.at - a.at);
     if (!reviewId) return list;
     const review: Notice = {
       id: reviewId,
@@ -111,7 +112,7 @@ export default function NotificationBell({
       kind: "review",
     };
     return [review, ...list];
-  }, [name, createdAt, reviewId, due]);
+  }, [name, createdAt, reviewId, due, own]);
   const userId = user.id;
   const save = useCallback((patch: { seen?: string[] | "all"; read?: string[] | "all" }) => {
     clientApi<NoticeState>("/notices", { method: "POST", body: patch })
@@ -120,9 +121,10 @@ export default function NotificationBell({
   }, []);
 
   const refresh = useCallback(() => {
-    clientApi<NoticeState>("/notices")
+    clientApi<NoticeState & { notices: Notice[] }>("/notices")
       .then((s) => {
         setState(s);
+        setOwn(s.notices.filter((n) => OWN_NOTICE.test(n.id)));
         const legacy = takeLegacy(userId);
         if (legacy.seen.length || legacy.read.length) save(legacy);
       })

@@ -52,34 +52,56 @@ const earn = (u, n) => {
 };
 const stateOf = (u, id) => access.accessOf(u)(db.getLesson(id));
 
-test("mặc định: A1 mở, trình độ khác khoá; admin luôn học được", () => {
+test("kho: bài nào cũng khoá kể cả A1, trừ bài học thử; admin luôn học được", () => {
   const a1 = lesson("A1");
-  const b1 = lesson("B1");
+  const trial = lesson("B1");
+  db.bulkPatchLessons([trial], { open: true });
   const u = newUser();
-  assert.equal(stateOf(null, a1), "open");
-  assert.equal(stateOf(u, a1), "open");
-  assert.equal(stateOf(null, b1), "locked");
-  assert.equal(stateOf(u, b1), "locked");
-  assert.equal(stateOf(newUser("admin"), b1), "open");
-  assert.equal(access.dictationSentenceFor(u, b1, 0), null);
-  assert.ok(access.dictationSentenceFor(u, a1, 0));
+  assert.equal(stateOf(null, a1), "locked");
+  assert.equal(stateOf(u, a1), "locked");
+  assert.equal(stateOf(null, trial), "open");
+  assert.equal(stateOf(u, trial), "open");
+  assert.equal(stateOf(newUser("admin"), a1), "open");
+  assert.equal(access.dictationSentenceFor(u, a1, 0), null);
+  assert.ok(access.dictationSentenceFor(u, trial, 0));
+  db.bulkPatchLessons([trial], { open: false });
+  assert.equal(stateOf(u, trial), "locked");
 });
 
-test("admin mở / khoá từng bài; trùng mặc định thì lại theo trình độ", () => {
-  const a1 = lesson("A1");
-  const b1 = lesson("B1");
-  db.bulkPatchLessons([a1], { open: false });
-  db.bulkPatchLessons([b1], { open: true });
-  assert.equal(db.getLesson(a1).open, false);
-  assert.equal(db.listLessons().find((l) => l.id === b1).open, true);
-  db.bulkPatchLessons([a1], { open: true });
-  db.bulkPatchLessons([a1], { level: "B2" });
-  assert.equal(db.getLesson(a1).open, false);
+test("người mới chọn đúng 2 bài miễn phí, thư viện mỗi người một khác", () => {
+  const [a, b, c] = [lesson("A1"), lesson("B2"), lesson("A1")];
+  const u = newUser();
+  const other = newUser();
+  assert.deepEqual([access.lockInfo(u).picksLeft, access.lockInfo(u).price], [2, 0]);
+  assert.equal(access.lockInfo(null).picksLeft, 0);
+  assert.equal(access.pickForLibrary(u, [a, b, c]).status, 409); // quá lượt → không thêm bài nào
+  assert.equal(stateOf(u, a), "locked");
+  assert.equal(access.pickForLibrary(u, [a, b]).info.picksLeft, 0);
+  assert.deepEqual([stateOf(u, a), stateOf(u, b), stateOf(u, c)], ["unlocked", "unlocked", "locked"]);
+  assert.equal(stateOf(other, a), "locked");
+  assert.equal(access.pickForLibrary(u, [c]).status, 409);
+  assert.equal(access.pickForLibrary(other, [999999]).status, 404);
+  assert.equal(access.lockInfo(u).price, 500);
+  assert.equal(db.getPoints(u.id).total, 0);
+  db.deleteLesson(a); // trang gỡ bài đã chọn → được chọn lại
+  assert.equal(access.lockInfo(u).picksLeft, 1);
+});
+
+test("mở từng bài (cả app bản cũ): dùng lượt miễn phí trước, hết lượt mới trừ Exp", () => {
+  const u = newUser();
+  earn(u, 500);
+  const before = db.getPoints(u.id).total;
+  assert.equal(access.unlockLesson(u, lesson("A1")).kind, "pick");
+  assert.equal(access.unlockLesson(u, lesson("B1")).kind, "pick");
+  assert.equal(db.getPoints(u.id).total, before);
+  assert.equal(access.unlockLesson(u, lesson("A1")).kind, "buy");
+  assert.equal(db.getPoints(u.id).total, before - 500);
 });
 
 test("mua bài: thiếu Exp thì từ chối; đủ thì trừ 500 đúng 1 lần, không tụt Exp xếp hạng", () => {
   const b1 = lesson("B1");
   const u = newUser();
+  access.pickForLibrary(u, [lesson("A1"), lesson("A1")]);
   assert.equal(access.unlockLesson(u, b1).status, 402);
   assert.equal(stateOf(u, b1), "locked");
   earn(u, 500);
@@ -99,8 +121,78 @@ test("mua bài: thiếu Exp thì từ chối; đủ thì trừ 500 đúng 1 lầ
   assert.equal(db.getPoints(u.id).total, before.total);
 });
 
-test("bài A1 không trừ Exp", () => {
+test("bài học thử không tốn lượt, không trừ Exp", () => {
   const u = newUser();
-  assert.equal(access.unlockLesson(u, lesson("A1")).kind, null);
-  assert.equal(db.getPoints(u.id).total, 0);
+  const trial = lesson("A1");
+  db.bulkPatchLessons([trial], { open: true });
+  assert.equal(access.pickForLibrary(u, [trial]).status, 409);
+  assert.equal(access.unlockLesson(u, trial).kind, "free");
+  assert.equal(access.unlockLesson(u, trial).kind, null); // đã có sẵn
+  assert.ok(db.paidLessonIds(u.id).has(trial));
+  const admin = newUser("admin");
+  const b1 = lesson("B1");
+  assert.equal(access.unlockLesson(admin, b1).kind, "free");
+  assert.ok(db.paidLessonIds(admin.id).has(b1));
+  assert.equal(access.lockInfo(u).picksLeft, 2);
+});
+
+test("bài khoá: không ghi được tiến độ, thời gian học hay lượt nói; mở rồi thì được", () => {
+  const u = newUser();
+  const id = lesson("B1");
+  const source = `/lesson/${id}`;
+  assert.equal(access.progressSentenceCount(u, source), null);
+  assert.equal(access.canStudySource(u, source), false);
+  assert.equal(access.canStudySource(u, "/lesson/999999"), false);
+  access.pickForLibrary(u, [id]);
+  assert.equal(access.progressSentenceCount(u, source), 1);
+  assert.equal(access.canStudySource(u, source), true);
+});
+
+test("tài khoản phụ cùng hộp thư không được chọn bài miễn phí lần nữa", () => {
+  const make = (email) => access.lockInfo(db.getUserById(db.createUser({ name: "T", email, passwordHash: "x", role: "user" }))).picksLeft;
+  assert.equal(make("an.nguyen@gmail.com"), 2);
+  assert.equal(make("annguyen+2@gmail.com"), 0);
+  assert.equal(make("a.n.nguyen@googlemail.com"), 0);
+  assert.equal(make("an.nguyen@web.de"), 2);
+  assert.equal(make("annguyen@web.de"), 2); // ngoài Gmail, dấu chấm là hộp thư khác
+  assert.equal(make("an.nguyen+x@web.de"), 0);
+});
+
+test("nhận Exp nhanh hơn người gõ thật thì bị chặn, qua 10 phút lại được", () => {
+  const u = newUser();
+  earn(u, 400);
+  assert.equal(db.expTooFast(u.id), false); // cao nhất từng thấy ở người học thật: 230 / 10 phút
+  earn(u, 600);
+  assert.equal(db.expTooFast(u.id), true);
+  assert.equal(db.expTooFast(u.id, Date.now() + 11 * 60_000), false);
+  earn(u, 3000);
+  assert.equal(db.expTooFast(u.id, Date.now() + 11 * 60_000), true); // trần mỗi ngày
+  assert.equal(db.expTooFast(u.id, Date.now() + 25 * 3600_000), false);
+});
+
+test("chuyển đổi: người cũ giữ bài đã học, thiếu thì được chọn bù; A1 chưa học thì khoá", () => {
+  const conn = db.dbConn();
+  conn.exec("UPDATE lessons SET published = 0"); // chỉ xét các bài tạo dưới đây
+  const a1 = Array.from({ length: 5 }, () => lesson("A1"));
+  const b1 = lesson("B1");
+  const hidden = lesson("A1");
+  const [none, one, three, bought] = [newUser(), newUser(), newUser(), newUser()];
+  const study = (u, id) => conn.prepare("INSERT INTO study_time (user_id, source, seconds, updated_at) VALUES (?, ?, 60, 1000)").run(u.id, `/lesson/${id}`);
+  study(one, a1[4]);
+  for (const id of [a1[4], a1[3], b1, hidden]) study(three, id);
+  db.setLessonPublished(hidden, false);
+  conn.prepare("INSERT INTO lesson_unlocks (user_id, lesson_id, kind, cost, at) VALUES (?, ?, 'buy', 500, 1), (?, ?, 'pick', 0, 1)").run(bought.id, b1, bought.id, a1[0]);
+  conn.exec("ALTER TABLE users DROP COLUMN free_picks; UPDATE lessons SET open = NULL");
+  conn.close();
+  delete globalThis.__db;
+  db.invalidateLessonsCache?.();
+
+  assert.deepEqual([none, one, three, bought].map((u) => access.lockInfo(u).picksLeft), [2, 1, 0, 0]);
+  assert.equal(stateOf(three, b1), "unlocked");
+  assert.equal(stateOf(one, b1), "locked");
+  assert.equal(access.canViewLesson(three, db.getLesson(hidden)), false); // bài đã gỡ khỏi trang không hiện lại
+  assert.equal(stateOf(bought, b1), "unlocked");
+  assert.equal(a1.filter((id) => db.getLesson(id).open).length, 3); // 3 bài A1 nhiều người học nhất thành bài học thử
+  assert.ok(db.getLesson(a1[4]).open && db.getLesson(a1[3]).open);
+  assert.equal(access.lockInfo(newUser()).picksLeft, 2);
 });

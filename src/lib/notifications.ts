@@ -23,6 +23,18 @@ const NOTICES: Notice[] = [];
 /** created_at của SQLite ("YYYY-MM-DD HH:MM:SS", giờ UTC) → ms */
 export const sqliteTime = (s: string) => Date.parse(`${s.replace(" ", "T")}Z`) || 0;
 
+/** Bài riêng đã làm xong (server đọc DB, chuông web nhận qua /api/v1/notices) */
+export const OWN_NOTICE = /^own:\d+$/;
+export const ownLessonNotice = (l: { id: number; title: string; at: number }, href: string, lang: "vi" | "de" = "vi"): Notice => ({
+  id: `own:${l.id}`,
+  kind: "news",
+  at: l.at,
+  title: lang === "de" ? "Deine Lektion ist fertig" : "Bài riêng của bạn đã xong",
+  body: l.title,
+  href,
+  links: [{ href, label: lang === "de" ? "Jetzt lernen" : "Học ngay", sec: "de" }],
+});
+
 /** Thông báo của 1 người: lời chào lúc tạo tài khoản + thông báo chung từ sau ngày đó. lang "de": bản tiếng Đức cho app. */
 export function noticesFor(user: { name: string; createdAt: number }, lang: "vi" | "de" = "vi"): Notice[] {
   const first = user.name.trim().split(/\s+/).pop() || user.name;

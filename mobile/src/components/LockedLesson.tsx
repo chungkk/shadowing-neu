@@ -3,7 +3,7 @@ import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useState } from "react";
 import { Alert, ScrollView, View } from "react-native";
-import type { LockInfo } from "@shared/lesson-lock";
+import { FREE_PICKS, type LockInfo } from "@shared/lesson-lock";
 import { ExpIcon } from "@/components/Points";
 import { Text } from "@/components/Text";
 import { Button, LevelBadge } from "@/components/ui";
@@ -18,12 +18,13 @@ import { C } from "@/lib/theme";
 export type Locked = { lesson: LessonSummary; lock: LockInfo };
 const fmt = (n: number) => n.toLocaleString("vi-VN");
 
-/** Màn bài đang khoá: đổi Exp để mở (khách → đăng nhập). `onUnlocked` tải lại bài */
+/** Màn bài chưa có trong thư viện: chọn miễn phí / đổi Exp để thêm (khách → đăng nhập). `onUnlocked` tải lại bài */
 export function LockedLesson({ lesson, lock, onUnlocked }: Locked & { onUnlocked: () => Promise<unknown> }) {
   const { t } = useI18n();
   const { user } = useAuth();
   const [busy, setBusy] = useState(false);
-  const missing = lock.price - lock.points;
+  const free = lock.picksLeft > 0;
+  const missing = free ? 0 : lock.price - lock.points;
 
   const buy = async () => {
     setBusy(true);
@@ -38,7 +39,7 @@ export function LockedLesson({ lesson, lock, onUnlocked }: Locked & { onUnlocked
     }
   };
   const confirm = () =>
-    Alert.alert(lesson.title, t("lock.buyConfirm", { price: fmt(lock.price), points: fmt(lock.points) }), [
+    Alert.alert(lesson.title, free ? t("lock.pickConfirm", { n: lock.picksLeft }) : t("lock.buyConfirm", { price: fmt(lock.price), points: fmt(lock.points) }), [
       { text: t("cancel"), style: "cancel" },
       { text: t("lock.unlock"), onPress: () => void buy() },
     ]);
@@ -59,8 +60,13 @@ export function LockedLesson({ lesson, lock, onUnlocked }: Locked & { onUnlocked
       <Text style={{ color: C.text, fontSize: 16, fontWeight: "800" }}>{t("lock.title")}</Text>
       {!lock.loggedIn ? (
         <>
-          <Text style={{ color: C.muted, fontSize: 15, lineHeight: 21 }}>{t("lock.guest", { price: fmt(lock.price) })}</Text>
+          <Text style={{ color: C.muted, fontSize: 15, lineHeight: 21 }}>{t("lock.guest", { n: FREE_PICKS })}</Text>
           <Button title={t("loginOrRegister")} variant="primary" onPress={() => router.push("/login")} />
+        </>
+      ) : free ? (
+        <>
+          <Text style={{ color: C.muted, fontSize: 15, lineHeight: 21 }}>{t("lock.pickLeft", { n: lock.picksLeft })}</Text>
+          <Button title={t("lock.pickAction")} variant="primary" loading={busy} onPress={confirm} />
         </>
       ) : (
         <>

@@ -193,8 +193,15 @@ export class VideoTooLongError extends Error {
   }
 }
 
+/** Video nói tiếng khác (thông báo hiện thẳng cho người dùng) */
+export class NotGermanError extends Error {
+  constructor() {
+    super("Video này không nói tiếng Đức. Chọn một video tiếng Đức nhé.");
+  }
+}
+
 /** Video bị chủ kênh giới hạn quốc gia (vd. ARD/WDR chỉ cho xem ở Đức) — yt-dlp cũng không tải được */
-class GeoBlockedError extends Error {
+export class GeoBlockedError extends Error {
   constructor() {
     super(
       "Video này chỉ cho xem ở một số quốc gia (thường là video của đài truyền hình Đức như ARD, WDR, ZDF), " +
@@ -382,6 +389,7 @@ async function fromYtdlp(videoId: string): Promise<Source> {
  * `whisper: false` (khách chưa đăng nhập) → không được chạy Whisper mới (tốn tiền API),
  * nhưng vẫn dùng được kết quả Whisper đã có trong cache.
  * `maxSeconds`: video dài hơn → báo lỗi trước khi tải phụ đề / audio (phụ đề đã lưu sẵn vẫn mở được).
+ * `germanOnly`: biết chắc video nói tiếng khác → báo lỗi, không dùng phụ đề dịch hay Whisper.
  */
 export async function getYouTubeTranscript(
   videoId: string,
@@ -391,7 +399,8 @@ export async function getYouTubeTranscript(
     quotaKey,
     maxSeconds,
     background = false,
-  }: { whisper?: boolean; quotaKey?: string; maxSeconds?: number; background?: boolean } = {},
+    germanOnly: onlyGerman = false,
+  }: { whisper?: boolean; quotaKey?: string; maxSeconds?: number; background?: boolean; germanOnly?: boolean } = {},
 ): Promise<Transcript> {
   // luôn chạy lúc request (đọc cache có hạn dùng Date.now()). background: gọi từ việc chạy nền (tự đăng bài) — không có request
   if (!background) await connection();
@@ -401,16 +410,18 @@ export async function getYouTubeTranscript(
   const cached = germanOnly(getCached<Transcript>(cacheKey));
   // Bản lưu cũ từng ghi nhầm phụ đề tự động vào khoá "de" của bản thủ công → video có đúng track đang hỏi thì bỏ qua, lấy lại
   const wrongTrack = !!cached && !!lang && trackKey(cached.track) !== lang && cached.tracks.some((t) => trackKey(t) === lang);
-  if (cached && !wrongTrack) return cached;
+  // germanOnly: bản lưu có thể là phụ đề dịch của video tiếng khác → chỉ tin khi có phụ đề tự động tiếng Đức (= video nói tiếng Đức), không thì hỏi lại YouTube
+  const trusted = (t: Transcript) => !onlyGerman || t.tracks.some((x) => x.auto && isGerman(x));
+  if (cached && !wrongTrack && trusted(cached)) return cached;
 
   // Whisper đã từng chạy cho video này → dùng lại, khỏi tốn tiền
   if (isWhisper(lang) || !lang) {
     const w = germanOnly(getCached<Transcript>(`yt:${videoId}:${WHISPER}`));
-    if (w && (lang || !w.tracks.some((t) => isGerman(t)))) return w;
+    if (w && trusted(w) && (lang || !w.tracks.some((t) => isGerman(t)))) return w;
   }
 
   // Cùng video đang được lấy (người khác vừa mở) → chờ chung một lần, không gọi YouTube/LLM/Whisper lặp lại
-  const flightKey = `${videoId}:${lang || "default"}:${whisper ? 1 : 0}:${maxSeconds ?? 0}`;
+  const flightKey = `${videoId}:${lang || "default"}:${whisper ? 1 : 0}:${maxSeconds ?? 0}:${onlyGerman ? 1 : 0}`;
   const pending = inflight.get(flightKey);
   if (pending) return pending;
 
@@ -422,7 +433,7 @@ export async function getYouTubeTranscript(
     throw new Error("Máy chủ đang bận lấy phụ đề cho video khác. Thử lại sau ít phút nhé.");
   }
   active.n++;
-  const p = fetchTranscript(videoId, cacheKey, lang, whisper, quotaKey, maxSeconds).finally(() => {
+  const p = fetchTranscript(videoId, cacheKey, lang, whisper, quotaKey, maxSeconds, onlyGerman).finally(() => {
     active.n--;
     inflight.delete(flightKey);
   });
@@ -448,14 +459,18 @@ async function fetchTranscript(
   whisper: boolean,
   quotaKey: string | undefined,
   maxSeconds?: number,
+  onlyGerman = false,
 ): Promise<Transcript> {
 
   // IP server (VPS) bị YouTube chặn ("…kein Bot…") → dùng yt-dlp + PO token
-  const { title, duration, description, tracks: allTracks, audio } = await orYtdlp(
+  const { title, duration, description, defaultAudioLang, tracks: allTracks, audio } = await orYtdlp(
     () => fromInnertube(videoId),
     () => fromYtdlp(videoId),
   );
   if (maxSeconds && duration && duration > maxSeconds) throw new VideoTooLongError(duration, maxSeconds);
+  // Phụ đề tự động luôn theo tiếng nói trong video → biết được tiếng gì khi YouTube không ghi
+  const spoken = defaultAudioLang ?? allTracks.find((t) => t.track.auto)?.track.languageCode;
+  if (onlyGerman && spoken && !spoken.startsWith("de")) throw new NotGermanError();
   const canWhisper = whisper && whisperEnabled();
   // App học tiếng Đức → chỉ dùng phụ đề tiếng Đức (bỏ các track ngôn ngữ khác)
   const de = allTracks.filter((t) => isGerman(t.track));

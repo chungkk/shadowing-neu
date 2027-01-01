@@ -4,8 +4,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, BookOpen, CheckCircle2, ChevronLeft, GraduationCap } from "lucide-react";
 import { connection } from "next/server";
+import { lockInfo } from "@/lib/access";
 import { getCurrentUser } from "@/lib/auth";
-import { lessonGridItems } from "@/lib/lesson-items";
+import { lessonGridItems, storeItems } from "@/lib/lesson-items";
 import {
   LEVEL_CATALOG,
   activeLessonLevels,
@@ -18,6 +19,7 @@ import { ORGANIZATION_ID, serializeJsonLd } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 import { lessonPath } from "@/lib/slug";
 import LessonGrid from "@/components/LessonGrid";
+import LessonStore from "@/components/LessonStore";
 import PageHeader from "@/components/PageHeader";
 import { LessonGridSkeleton } from "@/components/Skeleton";
 import { ButtonLink } from "@/components/ui/Button";
@@ -45,6 +47,7 @@ async function LevelCatalogView({ params }: PageProps<"/tieng-duc/trinh-do/[leve
   const user = await getCurrentUser();
   const admin = user?.role === "admin";
   const lessons = lessonGridItems(user, (l) => l.level === lv);
+  const grid = <LessonGrid lessons={storeItems(user, (l) => l.level === lv)} admin={admin} flat userId={user?.id ?? null} />;
   const active = activeLessonLevels();
   const deck = deckForLevel(lv);
   const first = lessons[0];
@@ -88,8 +91,8 @@ async function LevelCatalogView({ params }: PageProps<"/tieng-duc/trinh-do/[leve
 
       <div className="flex flex-col gap-4">
         <nav aria-label="Đường dẫn" className="flex items-center gap-1.5 text-sm text-muted">
-          <Link href="/tieng-duc" className="inline-flex items-center gap-1 font-bold hover:text-foreground">
-            <ChevronLeft className="size-4" /> Tiếng Đức
+          <Link href={user ? "/tieng-duc/kho" : "/tieng-duc"} className="inline-flex items-center gap-1 font-bold hover:text-foreground">
+            <ChevronLeft className="size-4" /> {user ? "Kho bài" : "Tiếng Đức"}
           </Link>
           <span aria-hidden>/</span>
           <span className="font-semibold text-foreground">Trình độ {lv}</span>
@@ -146,12 +149,7 @@ async function LevelCatalogView({ params }: PageProps<"/tieng-duc/trinh-do/[leve
         </Link>
       )}
 
-      <LessonGrid
-        lessons={lessons}
-        admin={admin}
-        flat
-        userId={user?.id ?? null}
-      />
+      {user ? <LessonStore lock={lockInfo(user)}>{grid}</LessonStore> : grid}
 
       {/* Hướng dẫn trọng tâm trình độ & liên kết sang các bài ngữ pháp cốt lõi */}
       <section aria-labelledby="level-guide-title" className="card flex flex-col gap-5 p-5 sm:p-6" data-sec="de">

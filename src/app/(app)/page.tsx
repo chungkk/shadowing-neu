@@ -15,6 +15,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { todayGreeting } from "@/lib/greeting";
 import { teaserQuestions } from "@/lib/lid";
 import BlogTeaser from "@/components/blog/BlogTeaser";
+import PicksNotice from "@/components/home/PicksNotice";
 import TodayDate from "@/components/home/TodayDate";
 import TodayPanel from "@/components/home/TodayPanel";
 import TopThree from "@/components/home/TopThree";
@@ -148,6 +149,7 @@ export default async function Home() {
       {user ? (
         <>
           <TodayPanel user={user} />
+          <PicksNotice user={user} />
           <TopThree user={user} />
         </>
       ) : (

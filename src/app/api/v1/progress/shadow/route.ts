@@ -1,4 +1,5 @@
 import { recordShadowSentence } from "@/lib/db";
+import { canStudySource } from "@/lib/access";
 import { apiUser, body, fail, str } from "@/lib/api";
 import { SHADOW_MIN_DURATION_MS } from "@/lib/milestones";
 import { allow } from "@/lib/rate-limit";
@@ -16,7 +17,7 @@ export async function POST(req: Request) {
   if (!allow(`shadow:u:${user.id}`, 600, 10 * 60 * 1000)) return fail("Quá nhiều lượt trong thời gian ngắn, thử lại sau ít phút.", 429);
   const b = await body<{ source?: string; idx?: number; durationMs?: number; tz?: number }>(req);
   const source = str(b.source);
-  if (!SOURCE_RE.test(source)) return fail("source không hợp lệ");
+  if (!SOURCE_RE.test(source) || (source.startsWith("/lesson/") && !canStudySource(user, source))) return fail("source không hợp lệ");
   if (typeof b.idx !== "number" || !Number.isInteger(b.idx) || b.idx < 0 || b.idx >= 10000) return fail("idx không hợp lệ");
   if (typeof b.durationMs !== "number" || !Number.isFinite(b.durationMs) || b.durationMs < SHADOW_MIN_DURATION_MS) {
     return fail("Bản ghi âm quá ngắn");

@@ -46,6 +46,7 @@ export type LessonSummary = {
   wordCount?: number;
   duration?: number;
   open?: boolean; // ai cũng học được (admin mở / khoá từng bài)
+  added?: boolean; // đã thêm vào thư viện (chỉ có trong danh sách bài)
   access?: LessonAccess; // với người đang dùng — "locked" = phải trả Exp (chỉ có trong danh sách bài)
 };
 export type Lesson = Omit<LessonSummary, "segmentCount"> & { segments: Segment[] };

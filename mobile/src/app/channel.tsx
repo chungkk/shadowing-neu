@@ -2,10 +2,12 @@ import { Stack, useLocalSearchParams } from "expo-router";
 import { Image } from "expo-image";
 import { useMemo, useState } from "react";
 import { FlatList, RefreshControl, View } from "react-native";
-import { LessonCard, LessonRow, isFinished, orderForStudy, shortChannelName } from "@/components/LessonCards";
+import { LessonCard, LessonRow, inLibrary, isFinished, orderForStudy, shortChannelName } from "@/components/LessonCards";
 import { DISPLAY, Text } from "@/components/Text";
 import { ErrorText, styles } from "@/components/ui";
 import { ListLoader } from "@/components/MascotLoader";
+import { useAddLesson } from "@/lib/add-lesson";
+import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import { useLayout } from "@/lib/layout";
 import { useLibrary } from "@/lib/library";
@@ -18,14 +20,20 @@ export default function ChannelScreen() {
   const { name = "" } = useLocalSearchParams<{ name?: string }>();
   const { width, tablet } = useLayout();
   const { t } = useI18n();
-  const { lessons, all, progressOf, error, load } = useLibrary();
+  const { lessons, all, progressOf, picksLeft, error, load } = useLibrary();
+  const { user } = useAuth();
+  const onAdd = useAddLesson(picksLeft, load);
   const [refreshing, setRefreshing] = useState(false);
 
   const pad = tablet ? 20 : 16;
   const columns = tablet ? Math.min(4, Math.max(2, Math.floor((width - pad * 2 + GAP) / (260 + GAP)))) : 1;
   const cardWidth = (width - pad * 2 - GAP * (columns - 1)) / columns;
 
-  const shown = useMemo(() => orderForStudy(all.filter((l) => (l.channel?.trim() ?? "") === name), progressOf), [all, name, progressOf]);
+  // Đã đăng nhập: như kho, không hiện bài đã có trong thư viện
+  const shown = useMemo(
+    () => orderForStudy(all.filter((l) => (l.channel?.trim() ?? "") === name && !(user && inLibrary(l, progressOf))), progressOf),
+    [all, name, progressOf, user],
+  );
   const done = shown.filter((l) => isFinished(l, progressOf.get(`/lesson/${l.id}`))).length;
   const avatar = shown.find((l) => l.channelAvatar)?.channelAvatar;
   const title = name ? shortChannelName(name) : t("lessons.otherChannel");
@@ -70,7 +78,7 @@ export default function ChannelScreen() {
         }
         renderItem={({ item: l }) => {
           const p = progressOf.get(`/lesson/${l.id}`);
-          return columns === 1 ? <LessonRow l={l} p={p} /> : <LessonCard l={l} width={cardWidth} p={p} />;
+          return columns === 1 ? <LessonRow l={l} p={p} onAdd={onAdd} /> : <LessonCard l={l} width={cardWidth} p={p} onAdd={onAdd} />;
         }}
         ListEmptyComponent={
           lessons || error ? (

@@ -14,6 +14,7 @@
     "test:dub": "node --test --conditions=react-server tools/dub.test.mjs",
     "test:ext": "node --test tools/extension.test.mjs",
     "test:order": "node --test tools/lesson-order.test.mjs",
+    "test:own": "node --test --conditions=react-server tools/own-lesson.test.mjs",
     "test:lock": "node --test --conditions=react-server tools/lesson-lock.test.mjs",
     "test:first": "node --test tools/first-lesson.test.mjs",
     "test:gemini": "node --test tools/gemini-prompt.test.mjs",

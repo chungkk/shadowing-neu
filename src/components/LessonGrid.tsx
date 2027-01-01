@@ -28,6 +28,7 @@ import type { ComponentType } from "react";
 import { channelPath, lessonPath } from "@/lib/slug";
 import { calcDictationPercent, type GuestDictSession } from "@/lib/dictation-progress";
 import { useGuestDictMap } from "@/hooks/useGuestDictMap";
+import { AddButton, useLessonStore } from "./LessonStore";
 import LevelBadge from "./LevelBadge";
 import Mascot from "./Mascot";
 import { Button, IconButton } from "@/components/ui/Button";
@@ -37,7 +38,7 @@ import { isPodcastId, lessonThumb } from "@/lib/media";
 
 const levelCatalogPath = (lv: string) => `/tieng-duc/trinh-do/${lv.toLowerCase()}`;
 
-type Item = {
+export type LessonItem = {
   id: number;
   title: string;
   slug: string;
@@ -48,7 +49,9 @@ type Item = {
   sentences: number;
   dictSentences?: number;
   duration: number;
-  locked?: boolean; // phải trả Exp để mở
+  locked?: boolean; // còn trong kho, chưa có trong thư viện
+  trial?: boolean; // bài học thử, ai cũng học được
+  own?: boolean; // bài riêng tạo từ link YouTube (trình độ không có nghĩa)
   percent: number; // % đã học (lượt đang học) — 0: chưa học
   dictPercent?: number; // % chính tả đã chép xong
   dictStarted?: boolean;
@@ -59,6 +62,7 @@ type Item = {
   channelAvatar: string | null; // ảnh kênh — chỉ có với kênh admin đã lưu
 };
 
+type Item = LessonItem;
 type MediaTab = "all" | "video" | "podcast";
 
 const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
@@ -170,7 +174,7 @@ export function SectionHeader({
 }
 
 /** Giây → "04:05" (trên 1 giờ: "1:04:05") */
-function formatDuration(total: number) {
+export function formatDuration(total: number) {
   const s = Math.round(total);
   const mmss = `${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
   return s >= 3600 ? `${Math.floor(s / 3600)}:${mmss}` : mmss;
@@ -198,11 +202,12 @@ export function VideoCard({
 }) {
   const { effectivePercent, isDone } = resolveLessonState(l, guestSession);
   const podcast = isPodcastId(l.videoId);
+  const inStore = useLessonStore() !== null; // trong kho: thẻ có thêm nút, giá nằm trên nút nên bỏ nhãn "Khoá"
 
-  return (
+  const card = (
     <Link
       href={lessonPath(l.slug)}
-      className={`group card card-link flex flex-col overflow-hidden p-0 ${className}`}
+      className={inStore ? "group flex flex-1 flex-col" : `group card card-link flex flex-col overflow-hidden p-0 ${className}`}
     >
       <div className="relative aspect-video overflow-hidden bg-sidebar">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -212,10 +217,13 @@ export function VideoCard({
           loading="lazy"
           className="size-full object-cover transition duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
         />
-        {l.locked && (
+        {l.locked && !inStore && (
           <span className="pill absolute bottom-2 left-2 border border-white/15 bg-black/80 px-2 py-0.5 text-xs text-white">
             <Lock className="size-3" aria-hidden /> Khoá · {LESSON_PRICE} Exp
           </span>
+        )}
+        {l.trial && (
+          <span className="pill absolute bottom-2 left-2 border border-white/15 bg-black/80 px-2 py-0.5 text-xs text-white">Học thử</span>
         )}
         {(podcast || l.isNew) && (
           <div className="absolute top-2 left-2 flex items-center gap-1.5">
@@ -227,7 +235,11 @@ export function VideoCard({
             {l.isNew && <span className="badge bg-accent-dark px-1.5 py-0.5 text-xs font-bold text-on-accent shadow-xs">Mới</span>}
           </div>
         )}
-        <LevelBadge level={l.level} className="absolute top-2 right-2 bg-card/95 shadow-xs backdrop-blur-xs" />
+        {l.own ? (
+          <span className="badge absolute top-2 right-2 bg-card/95 shadow-xs">Bài riêng</span>
+        ) : (
+          <LevelBadge level={l.level} className="absolute top-2 right-2 bg-card/95 shadow-xs backdrop-blur-xs" />
+        )}
         {l.duration > 0 && (
           <span className="pill absolute right-2 bottom-2 border border-white/15 bg-black/80 px-2 py-0.5 font-mono text-xs text-white tabular-nums">
             <Clock className="size-2.5 text-white/75" aria-hidden /> {formatDuration(l.duration)}
@@ -267,6 +279,15 @@ export function VideoCard({
         </div>
       </div>
     </Link>
+  );
+  if (!inStore) return card;
+  return (
+    <div className={`card flex flex-col overflow-hidden p-0 ${className}`}>
+      {card}
+      <div className="px-3.5 pb-3.5">
+        <AddButton l={l} className="w-full" />
+      </div>
+    </div>
   );
 }
 
@@ -367,14 +388,13 @@ function PodcastEpisodeRow({
   const { effectivePercent, isDone } = resolveLessonState(l, guestSession);
   const thumbSrc = showThumb && l.coverUrl ? l.coverUrl : null;
 
-  return (
+  const inStore = useLessonStore() !== null;
+  const surface = cardSurface ? "card card-link p-3" : "rounded-xl px-2.5 py-2 hover:bg-card-2";
+
+  const row = (
     <Link
       href={lessonPath(l.slug)}
-      className={`group/ep flex min-h-15 items-center gap-3 text-left transition-colors ${
-        cardSurface
-          ? "card card-link p-3"
-          : "rounded-xl px-2.5 py-2 hover:bg-card-2"
-      }`}
+      className={`group/ep flex min-h-15 items-center gap-3 text-left transition-colors ${inStore ? "min-w-0 flex-1" : surface}`}
     >
       {thumbSrc ? (
         <div className="relative size-12 shrink-0 overflow-hidden rounded-lg border border-line bg-card-2">
@@ -421,7 +441,8 @@ function PodcastEpisodeRow({
             </>
           )}
           <span className="font-mono">{l.sentences} câu</span>
-          {l.locked && (
+          {l.trial && <span className="font-medium text-foreground/80">· Học thử</span>}
+          {l.locked && !inStore && (
             <span className="inline-flex items-center gap-0.5 font-medium text-foreground/80">
               · <Lock className="size-3" aria-hidden /> Khoá · {LESSON_PRICE} Exp
             </span>
@@ -445,6 +466,13 @@ function PodcastEpisodeRow({
 
       <LevelBadge level={l.level} className="shrink-0" />
     </Link>
+  );
+  if (!inStore) return row;
+  return (
+    <div className={`flex items-center gap-2 ${surface}`}>
+      {row}
+      <AddButton l={l} className="shrink-0" />
+    </div>
   );
 }
 
@@ -749,12 +777,13 @@ export default function LessonGrid({
   const [expandPodcasts, setExpandPodcasts] = useState(false);
 
   const guestMap = useGuestDictMap(userId === null);
+  const inStore = useLessonStore() !== null;
 
   if (!lessons.length)
     return (
       <div className="card empty">
         <Mascot className="size-20 opacity-90" />
-        <p className="text-base font-semibold text-foreground">Chưa có bài học nào.</p>
+        <p className="text-base font-semibold text-foreground">{inStore ? "Bạn đã thêm hết bài ở đây." : "Chưa có bài học nào."}</p>
         <p className="text-sm text-muted">Bài mới sẽ hiện ở đây ngay khi được đăng.</p>
       </div>
     );

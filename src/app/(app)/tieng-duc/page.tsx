@@ -4,17 +4,21 @@ import { SHOW_CAM_NANG } from "@/lib/site";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
-import { lessonGridItems } from "@/lib/lesson-items";
+import { lockInfo } from "@/lib/access";
+import { lessonGridItems, libraryAndStore } from "@/lib/lesson-items";
+import { FREE_PICKS, LIBRARY_PREVIEW } from "@/lib/lesson-lock";
 import { fillLessonChannels } from "@/lib/channels";
 import { JsonLd, breadcrumbLd, faqLd } from "@/lib/laixe/seo";
-import LessonGrid from "@/components/LessonGrid";
+import LessonGrid, { SectionHeader } from "@/components/LessonGrid";
+import LibraryPicker from "@/components/LibraryPicker";
+import MyLibrary from "@/components/MyLibrary";
+import { ownPending } from "@/lib/own-lesson";
 import BlogTeaser from "@/components/blog/BlogTeaser";
 import ContinueLearning from "@/components/ContinueLearning";
 import InfoList from "@/components/InfoList";
 import PageHeader from "@/components/PageHeader";
 import { pageMeta } from "@/lib/page-meta";
 import { LessonGridSkeleton } from "@/components/Skeleton";
-import OwnLessons from "@/components/OwnLessons";
 
 export const metadata: Metadata = pageMeta({
   title: "Học tiếng Đức qua video YouTube – Luyện nghe nói A1–C2",
@@ -95,28 +99,32 @@ const METHOD: { q: string; a: ReactNode }[] = [
 async function DeutschContent() {
   await connection();
   const user = await getCurrentUser();
-  const admin = user?.role === "admin";
   fillLessonChannels();
-  const allLessons = lessonGridItems(user);
+  if (!user)
+    return (
+      <section className="flex flex-col gap-4" aria-labelledby="sec-store">
+        <SectionHeader id="sec-store" title="Kho bài" sub={`Vài bài mở sẵn để học thử. Đăng ký miễn phí thì được chọn ${FREE_PICKS} bài vào thư viện của bạn.`} />
+        <LessonGrid lessons={lessonGridItems(null)} userId={null} />
+      </section>
+    );
+
+  const { picksLeft } = lockInfo(user);
+  const { mine, store } = libraryAndStore(user);
+  // Tài khoản mới, thư viện còn trống: vào thẳng màn chọn bài miễn phí
+  if (picksLeft > 0 && !mine.length) return <LibraryPicker lessons={store.filter((l) => l.locked)} left={picksLeft} />;
 
   return (
     <>
-      {/* ── Continue Learning / Own Lessons ── */}
-      {user && (
-        <>
-          <ContinueLearning userId={user.id} />
-          <OwnLessons userId={user.id} />
-        </>
-      )}
-
-      {/* ── Video Library ── */}
-      <LessonGrid
-        lessons={allLessons}
-        admin={admin}
-        userId={user?.id ?? null}
-      />
+      {/* Thư viện nhỏ thì thẻ bài đã hiện sẵn bài đang dở và % → không cần thêm hàng "Học tiếp" */}
+      {mine.length > LIBRARY_PREVIEW && <ContinueLearning userId={user.id} />}
+      <MyLibrary lessons={mine} picksLeft={picksLeft} making={ownPending(user.id).filter((p) => p.state !== "error").length} />
     </>
   );
+}
+
+/** Phần giải thích cách học: chỉ cho khách, người đã có thư viện thì trang chỉ còn bài của họ */
+async function GuestFaq() {
+  return (await getCurrentUser()) ? null : <InfoList id="de-faq" items={[...METHOD, ...DEUTSCH_FAQ]} />;
 }
 
 export default function DeutschPage() {
@@ -137,7 +145,9 @@ export default function DeutschPage() {
 
       <BlogTeaser />
 
-      <InfoList id="de-faq" items={[...METHOD, ...DEUTSCH_FAQ]} />
+      <Suspense fallback={null}>
+        <GuestFaq />
+      </Suspense>
     </main>
   );
 }

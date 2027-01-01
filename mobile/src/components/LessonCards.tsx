@@ -38,6 +38,10 @@ export function orderForStudy(all: LessonSummary[], progressOf: Map<string, Prog
   return [...open, ...locked];
 }
 
+/** Bài từ kho đã có trong thư viện: đã thêm, bài học thử đang học, hoặc bài tải về máy (lúc mất mạng không có access) */
+export const inLibrary = (l: LessonSummary, progressOf: Map<string, ProgressSummary>) =>
+  l.access === undefined || l.added || l.access === "unlocked" || (l.access === "open" && progressOf.has(`/lesson/${l.id}`));
+
 const sentences = (l: LessonSummary) => l.sentenceCount ?? l.segmentCount;
 
 const lessonLabel = (l: LessonSummary, p: ProgressSummary | undefined, t: TFn) =>
@@ -102,14 +106,51 @@ function NewBadge() {
   );
 }
 
+export type AddLesson = { picksLeft: number; busyId: number | null; add: (l: LessonSummary) => void };
+
+/** Nút thêm vào thư viện ngay trên thẻ trong kho */
+function AddLessonButton({ l, onAdd }: { l: LessonSummary; onAdd: AddLesson }) {
+  const { t } = useI18n();
+  const paid = l.access === "locked" && onAdd.picksLeft === 0;
+  const label = paid ? t("library.addFor", { price: LESSON_PRICE }) : t("library.addOne");
+  return (
+    <Pressable
+      onPress={() => onAdd.add(l)}
+      disabled={onAdd.busyId !== null}
+      hitSlop={6}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${l.title}`}
+      style={({ pressed }) => ({
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        alignSelf: "flex-start",
+        gap: 5,
+        minHeight: 34,
+        paddingHorizontal: 12,
+        borderRadius: 999,
+        borderWidth: 1,
+        borderColor: C.line,
+        backgroundColor: pressed ? C.card2 : C.card,
+        opacity: onAdd.busyId === l.id ? 0.5 : 1,
+      })}
+    >
+      <SymbolView name="plus" size={12} tintColor={C.text} weight="bold" />
+      <Text style={{ color: C.text, fontSize: 13, fontWeight: "700" }}>{label}</Text>
+    </Pressable>
+  );
+}
+
 export function LessonRow({
   l,
   p,
   onPress,
+  onAdd,
 }: {
   l: LessonSummary;
   p?: ProgressSummary;
   onPress?: () => void;
+  onAdd?: AddLesson;
 }) {
   const { t } = useI18n();
   const dur = fmtDuration(l.duration);
@@ -144,11 +185,12 @@ export function LessonRow({
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           <LevelBadge level={l.level} style={{ paddingHorizontal: 6, paddingVertical: 1 }} />
           {!percent(p, dictTotalOf(l)) && !p?.completed && <Text style={{ color: C.muted, fontSize: 12 }}>{t("sentences", { n: sentences(l) })}</Text>}
-          {l.access === "locked" && <LockBadge />}
+          {l.access === "locked" && !onAdd && <LockBadge />}
           {isNew(l) && !p && <NewBadge />}
           {!l.published && <Text style={{ color: C.amber, fontSize: 12, fontWeight: "800" }}>{t("lessons.draft")}</Text>}
           <ProgressText p={p} dt={dictTotalOf(l)} />
         </View>
+        {onAdd && <AddLessonButton l={l} onAdd={onAdd} />}
       </View>
     </Pressable>
   );
@@ -173,10 +215,12 @@ export function LessonCard({
   l,
   width,
   p,
+  onAdd,
 }: {
   l: LessonSummary;
   width: number;
   p?: ProgressSummary;
+  onAdd?: AddLesson;
 }) {
   const { t } = useI18n();
   const dur = fmtDuration(l.duration);
@@ -228,10 +272,11 @@ export function LessonCard({
         <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           {l.ownerId == null && <LevelBadge level={l.level} style={{ paddingHorizontal: 6, paddingVertical: 1 }} />}
           {!percent(p, dictTotalOf(l)) && !p?.completed && <Text style={{ color: C.muted, fontSize: 12 }}>{t("sentences", { n: sentences(l) })}</Text>}
-          {l.access === "locked" && <LockBadge />}
+          {l.access === "locked" && !onAdd && <LockBadge />}
           {isNew(l) && !p && <NewBadge />}
           <ProgressText p={p} dt={dictTotalOf(l)} />
         </View>
+        {onAdd && <AddLessonButton l={l} onAdd={onAdd} />}
       </View>
     </Pressable>
   );

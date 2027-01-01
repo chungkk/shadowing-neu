@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { awardDictWords, chargeDictHints, getDictStreak, getHintedWords, getOpenPoints, getOpenWords, getPointIdx, getPoints, resetDictStreak, streakInfo } from "@/lib/db";
+import { awardDictWords, chargeDictHints, expTooFast, getDictStreak, getHintedWords, getOpenPoints, getOpenWords, getPointIdx, getPoints, resetDictStreak, streakInfo } from "@/lib/db";
 import { checkSlots, dictationWordCount, slotsFromInput } from "@/lib/dictation";
 import { apiUser, body, fail, str } from "@/lib/api";
 import { dictationSentenceFor, sourceEarnsPoints } from "@/lib/access";
@@ -92,6 +92,8 @@ export async function POST(req: Request) {
       ? checkSlots(sentence, slotsFromInput(sentence, input), new Set(revealed), level, level === "cloze" && b.clozeV !== 2)
       : null;
   if (!check?.correct) return fail("Câu chép chưa đúng");
+  // 429: app giữ lại và tự gửi sau, nên học offline rồi gửi bù nhiều câu cũng không mất Exp
+  if (expTooFast(user.id)) return fail("Bạn nhận Exp quá nhanh, nghỉ vài phút rồi chép tiếp nhé.", 429);
   const maxWords = dictationWordCount(sentence, "hard");
   const awarded = awardDictWords(user.id, source, b.idx, check.correct, check.total, b.streak, tz, maxWords);
   return Response.json({ ...awarded, ...withDayStreak(user.id, tz) });

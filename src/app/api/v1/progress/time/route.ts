@@ -1,9 +1,10 @@
 import type { NextRequest } from "next/server";
-import { addStudyTime, getLesson, getStudyTime } from "@/lib/db";
+import { canStudySource } from "@/lib/access";
+import { addStudyTime, getStudyTime } from "@/lib/db";
 import { apiUser, body, fail, str } from "@/lib/api";
 
 /** Thời gian học từng bài của người đang đăng nhập (cộng dồn, giữ nguyên khi "Học lại từ đầu"). */
-const SOURCE_RE = /^\/lesson\/(\d{1,12})$/;
+const SOURCE_RE = /^\/lesson\/\d{1,12}$/;
 const MAX_ADD = 600; // giây mỗi lần gửi — client gửi ~30 giây / lần
 
 /** GET ?source=… → { seconds } */
@@ -19,8 +20,7 @@ export async function POST(req: Request) {
   if (user instanceof Response) return user;
   const b = await body<{ source: string; seconds: number }>(req);
   const source = str(b.source);
-  const id = SOURCE_RE.exec(source)?.[1];
-  if (!id || !getLesson(Number(id))) return fail("source không hợp lệ");
+  if (!SOURCE_RE.test(source) || !canStudySource(user, source)) return fail("source không hợp lệ");
   if (!Number.isInteger(b.seconds) || b.seconds! < 1 || b.seconds! > MAX_ADD) return fail("Thời gian không hợp lệ");
   return Response.json({ seconds: addStudyTime(user.id, source, b.seconds!) });
 }
