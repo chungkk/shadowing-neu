@@ -72,6 +72,9 @@ function clearOldCache() {
   } catch {}
 }
 
+/** Từ / cụm tối đa 3 từ (như isShortText trên server): bản lưu trước 2027-01-01 có file đọc kiểu Anh → đổi tên file để tải lại */
+const fileName = (text: string) => `${hash(text)}${text.split(" ").length <= 3 ? "-de2" : ""}.mp3`;
+
 /** File mp3 giọng neural của `text` (tải về nếu chưa có); null = không lấy được → dùng giọng máy */
 function neuralFile(text: string): Promise<File | null> {
   text = clean(text);
@@ -79,7 +82,7 @@ function neuralFile(text: string): Promise<File | null> {
   if (neuralOff || !headers || !text) return Promise.resolve(null);
   clearOldCache();
   const dir = new Directory(Paths.cache, CACHE_DIR);
-  const file = new File(dir, `${hash(text)}.mp3`);
+  const file = new File(dir, fileName(text));
   if (file.exists && file.size > 0) return Promise.resolve(file);
   let job = pending.get(file.uri);
   if (!job) {
@@ -88,7 +91,7 @@ function neuralFile(text: string): Promise<File | null> {
       const timer = setTimeout(() => abort.abort(), FETCH_TIMEOUT_MS);
       try {
         dir.create({ idempotent: true, intermediates: true });
-        await File.downloadFileAsync(`${API_URL}/api/v1/tts?v=2&text=${encodeURIComponent(text)}`, file, {
+        await File.downloadFileAsync(`${API_URL}/api/v1/tts?v=3&text=${encodeURIComponent(text)}`, file, {
           headers,
           idempotent: true,
           signal: abort.signal,

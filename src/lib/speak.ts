@@ -51,7 +51,7 @@ function neuralFile(text: string): Promise<string | null> {
   if (neuralOff) return Promise.resolve(null);
   let job = files.get(text);
   if (!job) {
-    job = fetch(`/api/v1/tts?text=${encodeURIComponent(text)}`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
+    job = fetch(`/api/v1/tts?v=3&text=${encodeURIComponent(text)}`, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
       .then(async (r) => {
         if (r.status === 401 || r.status === 503) neuralOff = true;
         if (!r.ok) throw new Error(String(r.status));

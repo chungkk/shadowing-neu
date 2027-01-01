@@ -11,6 +11,7 @@ import {
   isTtsCoolingDown,
   markTtsFailure,
   nextTtsProviders,
+  providersForText,
   resetTtsProviderStateForTests,
 } from "../src/lib/tts-providers.ts";
 
@@ -117,4 +118,16 @@ test("describeActiveTtsProviders reports key counts without leaking secrets", ()
   assert.equal(DEFAULT_ELEVENLABS_VOICE_ID, "Xb7hH8MSUJpSbSDYk0k2");
   assert.equal(DEFAULT_OPENAI_TTS_MODEL, "gpt-4o-mini-tts");
   assert.equal(DEFAULT_OPENAI_TTS_VOICE, "marin");
+});
+
+test("short words only use OpenAI, sentences keep every provider", () => {
+  resetTtsProviderStateForTests();
+  const list = nextTtsProviders(ENV_20);
+  assert.equal(list[0].vendor, "elevenlabs");
+  for (const word of ["Winter", "der Student", "sich freuen auf"]) {
+    assert.deepEqual(providersForText(list, word).map((p) => p.vendor), ["openai"]);
+  }
+  assert.equal(providersForText(list, "Der Winter ist kalt."), list);
+  const only = nextTtsProviders({ ELEVENLABS_API_KEYS: "sk_el_1" });
+  assert.equal(providersForText(only, "Winter"), only);
 });

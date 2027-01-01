@@ -8,8 +8,10 @@ import {
   getElevenLabsTtsConfig,
   getOpenAiTtsConfig,
   hasAnyTtsProvider,
+  isShortText,
   markTtsFailure,
   nextTtsProviders,
+  providersForText,
   type TtsProvider,
 } from "./tts-providers";
 
@@ -22,6 +24,14 @@ import {
 const INSTRUCTIONS =
   "Sprich wie eine Muttersprachlerin aus Deutschland: reines Hochdeutsch ohne fremden Akzent, " +
   "natürlich und freundlich wie im Alltag, deutlich artikuliert, ruhiges Tempo. Lies nur den Text, ohne etwas hinzuzufügen.";
+
+/** Từ ngắn phải nói rõ là tiếng Đức, kẻo "Start", "System", "Winter" bị đọc kiểu Anh */
+const instructionsFor = (text: string) =>
+  isShortText(text)
+    ? `${INSTRUCTIONS} Der Text ist ein deutsches Wort oder ein kurzer Ausdruck aus dem Wörterbuch: „${text}“. ` +
+      "Sprich ihn nach deutschen Ausspracheregeln, auch wenn er im Englischen gleich geschrieben wird; " +
+      "Fremdwörter so, wie sie in Deutschland üblich ausgesprochen werden."
+    : INSTRUCTIONS;
 
 /** Câu dài nhất được đọc (ký tự) — câu học chỉ 1–2 dòng */
 export const TTS_MAX_CHARS = 400;
@@ -63,7 +73,7 @@ async function synthesizeWithProvider(provider: TtsProvider, text: string): Prom
         model: provider.model,
         voice: provider.voice,
         input: text,
-        instructions: INSTRUCTIONS,
+        instructions: instructionsFor(text),
         response_format: "mp3",
       }),
       signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
@@ -106,7 +116,7 @@ function isSilent(audio: Buffer): Promise<boolean> {
 const MAX_SILENCE_RETRIES = 2;
 /** Tạo giọng xoay vòng & dự phòng; gặp file câm thì thử thêm dấu chấm hoặc chuyển sang nguồn kế tiếp */
 async function audibleSpeech(text: string): Promise<{ audio: Buffer; provider: TtsProvider }> {
-  const candidates = nextTtsProviders().slice(0, MAX_PROVIDER_ATTEMPTS);
+  const candidates = providersForText(nextTtsProviders(), text).slice(0, MAX_PROVIDER_ATTEMPTS);
   if (!candidates.length) throw new Error("Server chưa cấu hình giọng đọc.");
 
   let lastError: Error | null = null;
@@ -130,18 +140,20 @@ const RECHECK_MAX_BYTES = 48 * 1024;
 const audible = new Set<string>();
 
 /** File cache của 1 câu — giữ tiền tố "openai|" để không mất toàn bộ cache OpenAI đã trả tiền trên VPS */
+const cacheText = (text: string) => (isShortText(text) ? `de2|${text}` : text); // từ ngắn lưu trước 2027-01-01 có bản đọc kiểu Anh → tạo lại
+
 const openAiFileFor = (text: string) => {
   const { model, voice } = getOpenAiTtsConfig();
-  return path.join(TTS_DIR, createHash("sha1").update(`openai|${model}|${voice}|${text}`).digest("hex") + ".mp3");
+  return path.join(TTS_DIR, createHash("sha1").update(`openai|${model}|${voice}|${cacheText(text)}`).digest("hex") + ".mp3");
 };
 
 const elevenLabsFileFor = (text: string) => {
   const { model, voice } = getElevenLabsTtsConfig();
-  return path.join(TTS_DIR, createHash("sha1").update(`elevenlabs|${model}|${voice}|${text}`).digest("hex") + ".mp3");
+  return path.join(TTS_DIR, createHash("sha1").update(`elevenlabs|${model}|${voice}|${cacheText(text)}`).digest("hex") + ".mp3");
 };
 
 const fileForProvider = (provider: TtsProvider, text: string) =>
-  path.join(TTS_DIR, createHash("sha1").update(`${provider.vendor}|${provider.model}|${provider.voice}|${text}`).digest("hex") + ".mp3");
+  path.join(TTS_DIR, createHash("sha1").update(`${provider.vendor}|${provider.model}|${provider.voice}|${cacheText(text)}`).digest("hex") + ".mp3");
 
 const cacheCandidatesFor = (text: string) => [openAiFileFor(text), elevenLabsFileFor(text)];
 

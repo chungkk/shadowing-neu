@@ -83,6 +83,19 @@ export function getElevenLabsTtsConfig(env: EnvLike = process.env): { model: str
   };
 }
 
+/** Từ đơn / cụm ngắn (tối đa 3 từ): không đủ ngữ cảnh nên giọng AI dễ đọc kiểu tiếng Anh ("Winter", "Boot", "Student"…) */
+export const isShortText = (text: string) => text.trim().split(/\s+/).length <= 3;
+
+/**
+ * Nguồn được phép đọc `text`. Từ ngắn chỉ dùng OpenAI (dặn được cách đọc): ElevenLabs dù có language_code "de" vẫn hay lai tiếng Anh.
+ * OpenAI lỗi → báo lỗi để app / web lùi về giọng Đức của máy, không lưu bản đọc sai. Server chỉ có ElevenLabs thì vẫn dùng.
+ */
+export function providersForText(list: TtsProvider[], text: string): TtsProvider[] {
+  if (!isShortText(text)) return list;
+  const openai = list.filter((p) => p.vendor === "openai");
+  return openai.length ? openai : list;
+}
+
 // ---- Trạng thái cooldown & round-robin dùng chung trên globalThis ----
 
 const ttsCooldown = ((globalThis as unknown as { __ttsCooldown?: Map<string, number> }).__ttsCooldown ??= new Map());
