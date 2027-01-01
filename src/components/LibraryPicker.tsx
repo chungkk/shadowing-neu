@@ -88,9 +88,9 @@ export default function LibraryPicker({ lessons, left }: { lessons: LessonItem[]
               <button
                 type="button"
                 aria-pressed={on}
-                disabled={!!l.ownSlug || (!on && full)}
+                disabled={!on && full}
                 onClick={() => toggle(l)}
-                className={`flex flex-1 cursor-pointer flex-col text-left disabled:cursor-not-allowed disabled:opacity-50 ${l.ownSlug ? "grayscale" : ""}`}
+                className="flex flex-1 cursor-pointer flex-col text-left disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <span className="relative block aspect-video w-full overflow-hidden bg-card-2">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -107,7 +107,6 @@ export default function LibraryPicker({ lessons, left }: { lessons: LessonItem[]
                   <span className="text-xs text-muted tabular-nums">
                     {l.sentences} câu{l.duration > 0 ? ` · ${formatDuration(l.duration)}` : ""}
                   </span>
-                  {l.ownSlug && <span className="text-xs font-semibold">Đã có trong thư viện</span>}
                 </span>
               </button>
               {!isPodcastId(l.videoId) && (

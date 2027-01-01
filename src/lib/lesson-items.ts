@@ -14,9 +14,18 @@ export function lessonGridItems(user: User | null, filter?: (l: LessonSummary) =
   return toItems(user, filter ? lessons.filter(filter) : lessons).sort((a, b) => +a.locked - +b.locked);
 }
 
+/** Bài của kho cùng video với bài riêng của người này → ẩn với riêng họ, trừ khi đã thêm hoặc đã học bài đó */
+export function duplicatesOwn(user: User): (l: { id: number; videoId: string }) => boolean {
+  const videos = ownVideos(user.id);
+  if (!videos.size) return () => false;
+  const paid = paidLessonIds(user.id);
+  const studied = new Set(listProgress(user.id).map((p) => p.source));
+  return (l) => videos.has(l.videoId) && !paid.has(l.id) && !studied.has(`/lesson/${l.id}`);
+}
+
 /**
  * Trang chính của người đã đăng nhập: `mine` = thư viện của họ (bài đã chọn / đã mở, bài riêng, bài học thử đang học; học hoặc thêm
- * gần đây nhất trước), `store` = các bài còn lại của kho. Bài của kho cùng video với bài riêng thì vẫn ở `store`, có `ownSlug`.
+ * gần đây nhất trước), `store` = các bài còn lại của kho. Bài của kho cùng video với bài riêng thì không hiện.
  */
 export function libraryAndStore(user: User) {
   const paid = paidLessonIds(user.id);
@@ -25,11 +34,11 @@ export function libraryAndStore(user: User) {
   const all = lessonGridItems(user);
   const inLibrary = (l: { id: number; locked: boolean }) => !l.locked && recency(l.id) > 0;
   const adding = addingIds();
-  const videos = ownVideos(user.id);
+  const duplicate = duplicatesOwn(user);
   const own = toItems(user, listOwnLessons(user.id).filter((l) => !adding.has(l.id)));
   return {
     mine: [...own, ...all.filter(inLibrary)].sort((a, b) => recency(b.id) - recency(a.id) || b.id - a.id),
-    store: all.filter((l) => !inLibrary(l)).map((l) => ({ ...l, ownSlug: videos.get(l.videoId)?.slug })),
+    store: all.filter((l) => !inLibrary(l) && !duplicate(l)),
   };
 }
 

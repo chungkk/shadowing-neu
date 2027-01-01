@@ -171,23 +171,22 @@ test("hàng canh chữ: bài của site trước, rồi bài riêng ai thêm tr�
   assert.deepEqual(ids.slice(1), [...ids.slice(1)].sort((a, b) => a - b));
 });
 
-test("có bài riêng rồi admin mới thêm cùng video → kho báo đã có, không thêm được, không trừ Exp", async () => {
+test("có bài riêng rồi admin mới thêm cùng video → kho ẩn bài đó với riêng họ, không thêm được, không trừ Exp", async () => {
   const u = makeUser(1500);
   const other = makeUser(0);
   saved("hhhhhhhhhh1");
   await own.requestOwnLesson(u, link("hhhhhhhhhh1"));
   await finish();
   const id = db.createLesson({ title: "Bài trùng", videoId: "hhhhhhhhhh1", description: "", level: "A1", published: true, segments });
-  const mine = db.listOwnLessons(u.id)[0];
   assert.equal(access.unlockLesson(u, id).status, 409);
   assert.equal(access.pickForLibrary(u, [id]).status, 409);
   assert.equal(points(u), 1000);
   assert.equal(db.paidLessonIds(u.id).has(id), false);
-  assert.equal(db.ownVideos(u.id).get("hhhhhhhhhh1").slug, mine.slug);
   const { mine: library, store } = items.libraryAndStore(u);
   assert.equal(library.some((l) => l.id === id), false);
-  assert.equal(store.find((l) => l.id === id).ownSlug, mine.slug);
-  assert.equal(items.libraryAndStore(other).store.find((l) => l.id === id).ownSlug, undefined);
+  assert.equal(library.filter((l) => l.videoId === "hhhhhhhhhh1").length, 0); // bài riêng còn đang hoàn thiện
+  assert.equal(store.some((l) => l.id === id), false);
+  assert.equal(items.libraryAndStore(other).store.some((l) => l.id === id), true);
   assert.equal(access.unlockLesson(other, id).kind, "pick");
 });
 

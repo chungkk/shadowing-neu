@@ -29,7 +29,7 @@ async function Store() {
   const { picksLeft, points } = lock;
   const { store } = libraryAndStore(user);
   const pickable = picksLeft > 0 ? store.filter((l) => l.locked) : [];
-  if (pickable.some((l) => !l.ownSlug)) return <LibraryPicker lessons={pickable} left={picksLeft} />;
+  if (pickable.length) return <LibraryPicker lessons={pickable} left={picksLeft} />;
 
   const admin = user.role === "admin";
   return (

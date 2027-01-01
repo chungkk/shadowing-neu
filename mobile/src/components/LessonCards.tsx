@@ -127,13 +127,6 @@ export type AddLesson = { picksLeft: number; busyId: number | null; add: (l: Les
 /** Nút thêm vào thư viện ngay trên thẻ trong kho */
 function AddLessonButton({ l, onAdd }: { l: LessonSummary; onAdd: AddLesson }) {
   const { t } = useI18n();
-  if (l.ownLessonId)
-    return (
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 5, minHeight: 34 }}>
-        <SymbolView name="checkmark" size={12} tintColor={C.muted} weight="bold" />
-        <Text style={{ color: C.muted, fontSize: 13, fontWeight: "700" }}>{t("library.owned")}</Text>
-      </View>
-    );
   const paid = l.access === "locked" && onAdd.picksLeft === 0;
   const label = paid ? t("library.addFor", { price: LESSON_PRICE }) : t("library.addOne");
   return (
@@ -179,10 +172,10 @@ export function LessonRow({
   const dur = fmtDuration(l.duration);
   return (
     <Pressable
-      onPress={onPress ?? (() => router.push(`/lesson/${(onAdd && l.ownLessonId) || l.id}`))}
+      onPress={onPress ?? (() => router.push(`/lesson/${l.id}`))}
       accessibilityRole="button"
       accessibilityLabel={lessonLabel(l, p, t)}
-      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 8, borderRadius: 16, backgroundColor: pressed ? C.card2 : "transparent", opacity: onAdd && l.ownLessonId ? 0.45 : 1 })}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, padding: 8, borderRadius: 16, backgroundColor: pressed ? C.card2 : "transparent" })}
     >
       <View style={{ borderRadius: 10, overflow: "hidden" }}>
         <Image source={thumb(l.videoId, "mq", l.coverUrl)} alt="" style={{ width: 128, aspectRatio: 16 / 9, backgroundColor: C.card2 }} contentFit="cover" transition={150} />
@@ -249,7 +242,7 @@ export function LessonCard({
   const dur = fmtDuration(l.duration);
   return (
     <Pressable
-      onPress={() => router.push(`/lesson/${(onAdd && l.ownLessonId) || l.id}`)}
+      onPress={() => router.push(`/lesson/${l.id}`)}
       accessibilityRole="button"
       accessibilityLabel={lessonLabel(l, p, t)}
       style={({ pressed }) => ({
@@ -257,7 +250,6 @@ export function LessonCard({
         borderRadius: 16,
         backgroundColor: pressed ? C.card2 : C.card,
         ...STICKER,
-        opacity: onAdd && l.ownLessonId ? 0.45 : 1,
         transform: [{ scale: pressed ? 0.97 : 1 }],
       })}
     >

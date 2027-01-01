@@ -51,7 +51,6 @@ export type LessonItem = {
   duration: number;
   locked?: boolean; // còn trong kho, chưa có trong thư viện
   trial?: boolean; // bài học thử, ai cũng học được
-  ownSlug?: string; // trong kho: người này đã có bài riêng cùng video → thẻ xám, không thêm được, bấm thì mở bài riêng
   own?: boolean; // bài riêng tạo từ link YouTube (trình độ không có nghĩa)
   percent: number; // % đã học (lượt đang học) — 0: chưa học
   dictPercent?: number; // % chính tả đã chép xong
@@ -207,8 +206,8 @@ export function VideoCard({
 
   const card = (
     <Link
-      href={lessonPath(l.ownSlug ?? l.slug)}
-      className={inStore ? `group flex flex-1 flex-col ${l.ownSlug ? "opacity-50 grayscale" : ""}` : `group card card-link flex flex-col overflow-hidden p-0 ${className}`}
+      href={lessonPath(l.slug)}
+      className={inStore ? "group flex flex-1 flex-col" : `group card card-link flex flex-col overflow-hidden p-0 ${className}`}
     >
       <div className="relative aspect-video overflow-hidden bg-sidebar">
         {/* eslint-disable-next-line @next/next/no-img-element */}

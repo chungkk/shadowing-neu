@@ -3,7 +3,7 @@
 import { createContext, useContext, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Library, Plus, X } from "lucide-react";
+import { Library, Plus, X } from "lucide-react";
 import { clientApi } from "@/lib/client-api";
 import { LESSON_PRICE, type LockInfo } from "@/lib/lesson-lock";
 import { emitPoints } from "@/lib/points";
@@ -13,7 +13,7 @@ import { Button, buttonVariants, IconButton } from "./ui/Button";
 
 const fmt = (n: number) => n.toLocaleString("vi-VN");
 
-type Addable = { id: number; title: string; slug: string; locked?: boolean; ownSlug?: string };
+type Addable = { id: number; title: string; slug: string; locked?: boolean };
 type Store = { picksLeft: number; busyId: number | null; add: (l: Addable) => void };
 const StoreContext = createContext<Store | null>(null);
 
@@ -93,12 +93,6 @@ export default function LessonStore({ lock, children }: { lock: LockInfo; childr
 export function AddButton({ l, className = "" }: { l: Addable; className?: string }) {
   const store = useLessonStore();
   if (!store) return null;
-  if (l.ownSlug)
-    return (
-      <Button type="button" size="sm" disabled className={className}>
-        <Check className="size-4 shrink-0" aria-hidden /> Đã có trong thư viện
-      </Button>
-    );
   const busy = store.busyId === l.id;
   const price = l.locked && store.picksLeft === 0 ? ` · ${fmt(LESSON_PRICE)} Exp` : "";
   return (

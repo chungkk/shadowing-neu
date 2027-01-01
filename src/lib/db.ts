@@ -1113,10 +1113,10 @@ export function ownLessonOfVideo(userId: number, videoId: string): { id: number;
     | undefined) ?? null;
 }
 
-/** videoId → bài riêng của người này: bài cùng video trong kho thì báo "Đã có", không cho thêm lần nữa */
-export function ownVideos(userId: number): Map<string, { id: number; slug: string }> {
-  const rows = conn().prepare("SELECT id, slug, video_id FROM lessons WHERE owner_id = ? ORDER BY id DESC").all(userId) as { id: number; slug: string; video_id: string }[];
-  return new Map(rows.map((r) => [r.video_id, { id: r.id, slug: r.slug }]));
+/** Các video người này đã có bài riêng: bài cùng video trong kho thì ẩn với họ */
+export function ownVideos(userId: number): Set<string> {
+  const rows = conn().prepare("SELECT video_id FROM lessons WHERE owner_id = ?").all(userId) as { video_id: string }[];
+  return new Set(rows.map((r) => r.video_id));
 }
 
 /**
