@@ -3,19 +3,21 @@ import { NextResponse, type NextRequest } from "next/server";
 import { BoundedWindowCounter, evictBoundedMap, extractClientIp } from "./security-core";
 
 /**
- * Chống crawl bộ câu hỏi trên web (tab Lái xe, Leben in Deutschland) — chạy trong proxy.ts.
+ * Chống crawl bộ câu hỏi (tab Lái xe, Leben in Deutschland) và bài học (/tieng-duc) trên web — chạy trong proxy.ts.
  * Không chặn được tuyệt đối (nội dung công khai), mục tiêu là làm việc lấy cả bộ đề tốn công:
  * 1. Chặn User-Agent của công cụ dòng lệnh / thư viện scraping / trình duyệt headless / bot AI → 403
  * 2. Giới hạn số request theo IP (phút / giờ / ngày) → 429. Người học thật làm bài ngay trong trình duyệt.
  *    - Mở trang trực tiếp (HTML — cách scraper hay dùng): chặt
  *    - Request nội bộ khi bấm link trong trang (có header next-url, gồm cả prefetch): rộng gấp 5 lần.
  *      Next xoá header rsc / next-router-prefetch trước khi tới proxy nên không tách riêng prefetch được.
+ * 3. /tieng-duc: chỉ áp dụng mục 1 và trần số BÀI khác nhau / giờ (LESSON_MAX), không dùng giới hạn request ở mục 2.
  * Bot tìm kiếm (Googlebot, Bingbot…) vẫn vào được để index và KHÔNG bị giới hạn tần suất — nhưng chỉ khi xác minh được bằng
  * DNS (IP → tên miền của Google/Bing → lại đúng IP đó); ai giả User-Agent Googlebot vẫn bị giới hạn như người thường.
  * robots.txt cấm riêng bot AI.
  */
 
 const GUARDED = ["/lai-xe", "/leben-in-deutschland"];
+const LESSONS = "/tieng-duc"; // bài học: chặn bot + trần số bài, xem LESSON_MAX
 
 // Công cụ / thư viện tự động, trình duyệt headless, bot AI và bot SEO hút dữ liệu
 const BLOCKED_UA = [
@@ -66,6 +68,8 @@ const BLOCKED_UA = [
   "youbot",
   "timpibot",
   "petalbot",
+  "riverbot", // River AI, lấy trang để huấn luyện AI (river.ai/bot)
+  "de-domain-archive", // không rõ chủ; 01/2027 lấy 282 bài / giờ
   // bot SEO
   "ahrefsbot",
   "semrushbot",
@@ -99,6 +103,7 @@ export const AI_BOTS = [
   "YouBot",
   "Timpibot",
   "PetalBot",
+  "RiverBot",
   "AhrefsBot",
   "SemrushBot",
   "MJ12bot",
@@ -127,8 +132,35 @@ const CLIENT_NAV_FACTOR = 5;
 const SHEET_RE = /^\/lai-xe\/de-mau\/(\d+)\/?$/;
 const SHEET_MAX = 5;
 const SHEET_WINDOW_MS = 3_600_000;
-const sheets = new Map<string, { ids: Set<string>; resetAt: number }>();
+const sheets = new Map<string, Seen>();
 const sheetsPruneState = { lastPrune: 0 };
+
+// Bài học (/tieng-duc/<slug>): mỗi IP mở được tối đa bấy nhiêu bài KHÁC NHAU / giờ; mở lại bài cũ không tính thêm.
+// - Khách mở trang trực tiếp: LESSON_MAX (chừa chỗ cho lớp học dùng chung mạng; người học thật mở nhiều nhất 6 bài / giờ)
+// - Bấm link trong trang (Next tải trước cả những bài chưa bấm) hoặc có cookie phiên: LESSON_MAX_WIDE. Cookie và next-url giả được
+//   (proxy không kiểm chữ ký phiên vì cần lib/db.ts) nên vẫn phải có trần, không miễn hẳn.
+const LESSON_RE = /^\/tieng-duc\/([^/]+)\/?$/;
+const LESSON_MAX = 60;
+const LESSON_MAX_WIDE = 300;
+const LESSON_WINDOW_MS = 3_600_000;
+const lessons = new Map<string, Seen>();
+const lessonsPruneState = { lastPrune: 0 };
+
+/** Các mục khác nhau một khoá đã mở trong cửa sổ thời gian hiện tại */
+type Seen = { ids: Set<string>; resetAt: number };
+
+/** Ghi nhận `id` cho `key`. null = còn lượt (hoặc đã mở từ trước); Seen = đã đủ `max` mục khác nhau */
+function overDistinct(map: Map<string, Seen>, state: { lastPrune: number }, key: string, id: string, max: number, windowMs: number, now: number): Seen | null {
+  let e = map.get(key);
+  if (!e || now > e.resetAt) {
+    evictBoundedMap(map, 20_000, (v, t) => t > v.resetAt, state, 10_000, now);
+    map.set(key, (e = { ids: new Set(), resetAt: now + windowMs }));
+  }
+  if (e.ids.has(id)) return null;
+  if (e.ids.size >= max) return e;
+  e.ids.add(id);
+  return null;
+}
 
 const hits = new BoundedWindowCounter(50_000);
 
@@ -183,7 +215,9 @@ const page = (status: number, title: string, text: string, headers: Record<strin
 /** null = cho qua; Response = chặn */
 export async function crawlGuard(req: NextRequest): Promise<NextResponse | null> {
   const { pathname } = req.nextUrl;
-  if (!GUARDED.some((p) => pathname === p || pathname.startsWith(p + "/"))) return null;
+  const under = (p: string) => pathname === p || pathname.startsWith(p + "/");
+  const isLessons = under(LESSONS);
+  if (!isLessons && !GUARDED.some(under)) return null;
   if (process.env.NODE_ENV === "development") return null;
 
   const ua = (req.headers.get("user-agent") ?? "").toLowerCase().trim();
@@ -193,23 +227,32 @@ export async function crawlGuard(req: NextRequest): Promise<NextResponse | null>
   const now = Date.now();
   if (await isVerifiedSearchBot(ua, ip)) return null;
 
+  const clientNav = req.headers.has("next-url"); // chuyển trang / prefetch từ trong app
+
+  if (isLessons) {
+    const slug = LESSON_RE.exec(pathname)?.[1];
+    if (!slug || slug === "da-hoc-xong" || slug === "kho") return null;
+    const wide = clientNav || req.cookies.has("session");
+    const over = overDistinct(lessons, lessonsPruneState, `${wide ? "wide" : "doc"}:${ip}`, slug.slice(0, 200), wide ? LESSON_MAX_WIDE : LESSON_MAX, LESSON_WINDOW_MS, now);
+    if (!over) return null;
+    const wait = Math.max(1, Math.ceil((over.resetAt - now) / 1000));
+    const hint = wide ? "" : " Đăng nhập thì mở được nhiều bài hơn.";
+    return page(429, "Bạn mở quá nhiều bài", `Để chống sao chép bài học tự động, mỗi giờ chỉ mở được một số bài nhất định. Bài đã mở vẫn xem lại được, bài khác thử lại sau khoảng ${Math.ceil(wait / 60)} phút.${hint}`, {
+      "Retry-After": String(wait),
+    });
+  }
+
   const sheet = SHEET_RE.exec(pathname)?.[1];
   if (sheet) {
-    evictBoundedMap(sheets, 20_000, (v, t) => t > v.resetAt, sheetsPruneState, 10_000, now);
-    let e = sheets.get(ip);
-    if (!e || now > e.resetAt) sheets.set(ip, (e = { ids: new Set(), resetAt: now + SHEET_WINDOW_MS }));
-    if (!e.ids.has(sheet)) {
-      if (e.ids.size >= SHEET_MAX) {
-        const wait = Math.max(1, Math.ceil((e.resetAt - now) / 1000));
-        return page(429, "Đã mở đủ đề mẫu", `Mỗi giờ chỉ mở được ${SHEET_MAX} đề mẫu (đề ${[...e.ids].join(", ")} vẫn mở lại được). Đề khác thử lại sau khoảng ${Math.ceil(wait / 60)} phút.`, {
-          "Retry-After": String(wait),
-        });
-      }
-      e.ids.add(sheet);
+    const over = overDistinct(sheets, sheetsPruneState, ip, sheet, SHEET_MAX, SHEET_WINDOW_MS, now);
+    if (over) {
+      const wait = Math.max(1, Math.ceil((over.resetAt - now) / 1000));
+      return page(429, "Đã mở đủ đề mẫu", `Mỗi giờ chỉ mở được ${SHEET_MAX} đề mẫu (đề ${[...over.ids].join(", ")} vẫn mở lại được). Đề khác thử lại sau khoảng ${Math.ceil(wait / 60)} phút.`, {
+        "Retry-After": String(wait),
+      });
     }
   }
 
-  const clientNav = req.headers.has("next-url"); // chuyển trang / prefetch từ trong app
   const bucket = clientNav ? "nav" : "doc";
   for (const l of LIMITS) {
     const limit = l.max * (clientNav ? CLIENT_NAV_FACTOR : 1);

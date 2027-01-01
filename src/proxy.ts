@@ -17,7 +17,7 @@ import { isLetterTemplateSlug } from "@/lib/mau-thu";
 //   gọi thẳng ckk.pro/api/v1 hoặc ckk.biz/api/v1 kèm Bearer token — chuyển hướng sang tên miền khác thì iOS bỏ header Authorization.
 //   Link pháp lý cũ của app (ckk.pro/privacy, /terms, …/de) → trang chính sách của HalloVN trên hallovn.de.
 // - /api/fuehrerschein/*: CORS, chặn bot, App Key, giới hạn tần suất (như ckk-biz trước đây)
-// - /lai-xe, /leben-in-deutschland: chống crawl bộ câu hỏi (lib/crawl-guard.ts)
+// - /lai-xe, /leben-in-deutschland: chống crawl bộ câu hỏi; /tieng-duc: chặn bot + trần số bài / giờ (lib/crawl-guard.ts)
 // - /leben-in-deutschland, /lai-xe: đường dẫn lạ → 404 thật, trang cá nhân chưa đăng nhập → 307 sang /login. Làm ở đây vì trang
 //   render trong <Suspense> đã gửi 200 trước khi notFound() / redirect() chạy (chỉ còn noindex + chuyển trang phía trình duyệt).
 // - /tieng-duc/<bài | kenh/… | trinh-do/…> lạ → 404 thật (cùng lý do)
