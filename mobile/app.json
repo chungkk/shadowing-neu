@@ -2,7 +2,7 @@
   "expo": {
     "name": "HalloVN",
     "slug": "hallovn",
-    "version": "1.0.8",
+    "version": "1.0.9",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "hallovn",
@@ -14,7 +14,7 @@
         "tinted": "./assets/images/icon-tinted.png"
       },
       "bundleIdentifier": "com.chungkk.hallovn",
-      "buildNumber": "71",
+      "buildNumber": "72",
       "supportsTablet": true,
       "infoPlist": {
         "CFBundleDevelopmentRegion": "vi",

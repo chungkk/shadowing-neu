@@ -541,6 +541,17 @@ const vi = {
 
   // Ôn tập (thẻ lật)
   "review.title": "Ôn tập",
+  "rank.title": "Bảng xếp hạng",
+  "rank.you": "Bạn",
+  "rank.place": "Hạng {rank}",
+  "rank.total": "Tổng Exp của bạn",
+  "rank.soon": "Bảng xếp hạng chung mở khi có đủ {min} học viên.",
+  "rank.none": "Chưa có hạng",
+  "rank.noneHint": "Chép chính tả đúng để tích Exp và lên bảng xếp hạng.",
+  "rank.among": "Hạng của bạn trong {players} học viên",
+  "rank.ahead": "Còn {exp} Exp nữa là vượt {name}.",
+  "rank.login": "Đăng nhập để tích Exp và xem hạng của bạn.",
+  "rank.rules": "Xếp theo tổng Exp đã kiếm được, dùng Exp thêm bài không bị tụt hạng. Chép chính tả đúng mỗi từ được ít nhất +1 Exp. Bài tập ngữ pháp đạt 80% được +2 mỗi câu đúng, mỗi bài một lần.",
   "stats.title": "Thống kê",
   "stats.streak": "ngày liên tiếp",
   "stats.due": "từ đến hạn hôm nay",
@@ -830,6 +841,25 @@ const vi = {
   "lock.buyConfirm": "Đổi {price} Exp để mở bài này? Bạn đang có {points} Exp. Bài đã mở thì học mãi.",
   "lock.needMore": "Cần thêm {n} Exp",
   "lock.unlock": "Thêm vào thư viện",
+  "own.title": "Thêm bài từ YouTube",
+  "own.placeholder": "Dán link video YouTube tiếng Đức",
+  "own.check": "Kiểm tra video",
+  "own.create": "Tạo bài",
+  "own.createFor": "Tạo bài · {price} Exp",
+  "own.note": "Video dài tối đa 15 phút. Bài có Shadowing và Chính tả, chỉ mình bạn thấy. Học bài riêng không được cộng Exp.",
+  "own.short": "Tạo bài cần {price} Exp, bạn còn thiếu {missing}. Bạn vẫn kiểm tra được video đã có trong kho chưa.",
+  "own.badLink": "Link YouTube không hợp lệ",
+  "own.confirmTitle": "Dùng {price} Exp tạo bài từ video này?",
+  "own.confirmBody": "Bạn đang có {points} Exp. Chỉ trừ khi tạo được bài, và bài này chỉ mình bạn thấy.",
+  "own.confirmOk": "Dùng {price} Exp",
+  "own.inLibrary": "Bài này có trong thư viện của bạn rồi",
+  "own.inStore": "Video này có sẵn trong kho",
+  "own.view": "Xem bài",
+  "own.study": "Học ngay",
+  "own.working": "Đang lấy phụ đề…",
+  "own.polish": "Đang soát phụ đề và khớp giờ từng từ…",
+  "own.notCharged": "Chưa trừ Exp.",
+  "own.wait": "Thường mất khoảng 10 phút, lúc đông có thể lâu hơn. Bạn cứ học bài khác, xong sẽ có thông báo ở chuông.",
 
   // Lỗi mạng
   "api.noConnection": "Không kết nối được. Kiểm tra mạng rồi thử lại.",
@@ -1400,6 +1430,17 @@ const de: Dict = {
   "vocabAdd.saveFailed": "Wort nicht gespeichert",
 
   "review.title": "Wiederholen",
+  "rank.title": "Rangliste",
+  "rank.you": "Du",
+  "rank.place": "Platz {rank}",
+  "rank.total": "Deine Exp insgesamt",
+  "rank.soon": "Die Rangliste öffnet ab {min} Lernenden.",
+  "rank.none": "Noch kein Platz",
+  "rank.noneHint": "Sammle Exp im Diktat und komm auf die Rangliste.",
+  "rank.among": "Dein Platz unter {players} Lernenden",
+  "rank.ahead": "Noch {exp} Exp, dann überholst du {name}.",
+  "rank.login": "Melde dich an, um Exp zu sammeln und deinen Platz zu sehen.",
+  "rank.rules": "Es zählen alle verdienten Exp, auch wenn du sie für Lektionen ausgibst. Jedes richtige Diktatwort bringt mindestens +1 Exp. Grammatikübungen ab 80 %: +2 pro richtige Antwort, einmal je Übung.",
   "stats.title": "Statistik",
   "stats.streak": "Tage in Folge",
   "stats.due": "heute fällig",
@@ -1685,6 +1726,25 @@ const de: Dict = {
   "lock.buyConfirm": "Diese Lektion für {price} Exp freischalten? Du hast {points} Exp. Sie bleibt dauerhaft offen.",
   "lock.needMore": "Noch {n} Exp nötig",
   "lock.unlock": "Hinzufügen",
+  "own.title": "Lektion aus YouTube",
+  "own.placeholder": "Link zu einem deutschen YouTube-Video",
+  "own.check": "Video prüfen",
+  "own.create": "Lektion erstellen",
+  "own.createFor": "Erstellen · {price} Exp",
+  "own.note": "Videos bis 15 Minuten. Mit Shadowing und Diktat, nur für dich sichtbar. Eigene Lektionen bringen keine Exp.",
+  "own.short": "Eine Lektion kostet {price} Exp, dir fehlen noch {missing}. Du kannst trotzdem prüfen, ob es das Video schon gibt.",
+  "own.badLink": "Ungültiger YouTube-Link",
+  "own.confirmTitle": "Lektion für {price} Exp erstellen?",
+  "own.confirmBody": "Du hast {points} Exp. Abgezogen wird erst, wenn die Lektion erstellt ist. Nur du siehst sie.",
+  "own.confirmOk": "{price} Exp einsetzen",
+  "own.inLibrary": "Diese Lektion ist schon in deiner Bibliothek",
+  "own.inStore": "Zu diesem Video gibt es schon eine Lektion",
+  "own.view": "Ansehen",
+  "own.study": "Jetzt lernen",
+  "own.working": "Untertitel werden geladen…",
+  "own.polish": "Untertitel werden geprüft und abgestimmt…",
+  "own.notCharged": "Es wurden keine Exp abgezogen.",
+  "own.wait": "Das dauert meist etwa 10 Minuten, manchmal länger. Lerne solange weiter, die Glocke meldet sich, wenn alles fertig ist.",
 
   "api.noConnection": "Keine Verbindung. Prüfe dein Internet und versuche es erneut.",
   "api.serverError": "Serverfehler ({status})",
@@ -1814,6 +1874,17 @@ const SERVER_ERRORS_DE: Record<string, string> = {
   "Không tìm thấy từ": "Wort nicht gefunden.",
   "Không dịch được lúc này.": "Übersetzung gerade nicht möglich.",
   "Không tìm thấy tài khoản": "Konto nicht gefunden.",
+  // Bài riêng từ link YouTube
+  "Video này đang được chuẩn bị rồi.": "Dieses Video wird schon vorbereitet.",
+  "Video này sắp có trong kho, đang được hoàn thiện. Bạn quay lại sau ít phút nhé.": "Dieses Video kommt bald als Lektion. Schau in ein paar Minuten wieder vorbei.",
+  "Video này vừa có trong kho, bạn thêm từ kho nhé.": "Zu diesem Video gibt es jetzt eine Lektion. Füge sie über „Alle Lektionen“ hinzu.",
+  "Bạn thêm video quá nhanh, thử lại sau một lúc nhé.": "Zu viele Videos in kurzer Zeit. Versuche es später erneut.",
+  "Chưa hỏi được YouTube về video này, thử lại sau ít phút nhé.": "YouTube antwortet gerade nicht. Versuche es in ein paar Minuten erneut.",
+  "Video này để riêng tư hoặc chủ kênh không cho phát ngoài YouTube. Chọn video khác nhé.": "Das Video ist privat oder darf nicht außerhalb von YouTube laufen. Bitte wähle ein anderes.",
+  "Không tìm thấy video này trên YouTube.": "Dieses Video wurde auf YouTube nicht gefunden.",
+  "Chưa lấy được phụ đề của video này. Thử lại sau, hoặc chọn video khác nhé.": "Die Untertitel konnten nicht geladen werden. Versuche es später erneut oder wähle ein anderes Video.",
+  "Video này không có lời nói để học.": "In diesem Video wird nicht gesprochen.",
+  "Video này không nói tiếng Đức. Chọn một video tiếng Đức nhé.": "Dieses Video ist nicht auf Deutsch. Bitte wähle ein deutsches Video.",
 };
 
 export function serverError(message: string): string {
@@ -1821,6 +1892,10 @@ export function serverError(message: string): string {
   const wait = message.match(/^Chờ (\d+) giây rồi gửi lại mã$/);
   if (wait) return `Warte ${wait[1]} Sekunden, bevor du den Code erneut anforderst`;
   if (SERVER_ERRORS_DE[message]) return SERVER_ERRORS_DE[message];
+  const need = message.match(/^Video này chưa có trong kho\. Tạo bài cần ([\d.]+) Exp, bạn đang có ([\d.]+)\.$/);
+  if (need) return `Zu diesem Video gibt es noch keine Lektion. Sie kostet ${need[1]} Exp, du hast ${need[2]}.`;
+  const waiting = message.match(/^Bạn đang có (\d+) bài chờ làm\./);
+  if (waiting) return `Es werden schon ${waiting[1]} Lektionen vorbereitet. Warte, bis eine fertig ist.`;
   if (message.startsWith("Không tìm thấy phụ đề")) return "Keine Untertitel für dieses Video gefunden.";
   if (message.startsWith("Video này chưa có phụ đề trên YouTube")) return "Dieses Video hat auf YouTube noch keine Untertitel.";
   return message;

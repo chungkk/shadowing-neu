@@ -1,6 +1,6 @@
 import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { api, getLessonsVersion, type LessonSummary, type ProgressSummary } from "./api";
+import { api, getLessonsVersion, type LessonSummary, type OwnStatus, type ProgressSummary } from "./api";
 import type { LockInfo } from "@shared/lesson-lock";
 import { useAuth } from "./auth";
 import { setDueCount } from "./due";
@@ -11,7 +11,7 @@ import { flushStudy, localSummaries } from "./study-sync";
 
 const STALE_MS = 5 * 60_000;
 
-type Loaded = { user: number | null; version: number; at: number; lessons: LessonSummary[]; own: LessonSummary[]; progress: ProgressSummary[] | null; picksLeft?: number };
+type Loaded = { user: number | null; version: number; at: number; lessons: LessonSummary[]; own: LessonSummary[]; progress: ProgressSummary[] | null; picksLeft?: number; ownStatus?: OwnStatus };
 /** Bản tải gần nhất, dùng chung: màn kênh mở ra có bài ngay, không phải tải lại */
 let latest: Loaded | null = null;
 
@@ -38,11 +38,11 @@ export function useLibrary() {
             )
           : null,
         me !== null
-          ? api<{ lessons: LessonSummary[] }>("/lessons/own").then(
-              (r) => r.lessons,
+          ? api<{ lessons: LessonSummary[] } & OwnStatus>("/lessons/own").then(
+              (r) => r,
               () => null,
             )
-          : ([] as LessonSummary[]),
+          : undefined,
         me !== null
           ? api<{ notebook: { due: number } | null }>("/vocab/decks").then(
               (r) => {
@@ -56,7 +56,7 @@ export function useLibrary() {
       // Riêng tiến độ / bài riêng tải lỗi → giữ bản trước của cùng tài khoản, và at = 0 để lần quay lại màn sau tải lại
       const kept = latest?.user === me ? latest : null;
       const partial = own === null || (me !== null && progress === null);
-      latest = { user: me, version, at: partial ? 0 : Date.now(), lessons: l.lessons, own: own ?? kept?.own ?? [], progress: progress ?? kept?.progress ?? (me === null ? null : []), picksLeft: l.lock?.picksLeft ?? 0 };
+      latest = { user: me, version, at: partial ? 0 : Date.now(), lessons: l.lessons, own: own?.lessons ?? kept?.own ?? [], progress: progress ?? kept?.progress ?? (me === null ? null : []), picksLeft: l.lock?.picksLeft ?? 0, ownStatus: own ? { pending: own.pending, price: own.price, points: own.points } : kept?.ownStatus };
       setData(latest);
       if (!partial) saveLibrary(latest);
       setError(""); // chỉ xoá khi tải được: đang thử lại lúc mất mạng thì bài đã tải về vẫn hiện
@@ -103,5 +103,8 @@ export function useLibrary() {
   // Số bài còn được chọn miễn phí vào thư viện — chỉ tin bản vừa tải
   const picksLeft = loaded?.picksLeft ?? 0;
 
-  return { lessons, all, ownLessons, progressOf, progressReady, picksLeft, error, load };
+  // Bài riêng đang làm + giá tạo bài — như picksLeft, chỉ tin bản vừa tải
+  const ownStatus = loaded?.ownStatus;
+
+  return { lessons, all, ownLessons, ownStatus, progressOf, progressReady, picksLeft, error, load };
 }

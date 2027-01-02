@@ -8,8 +8,10 @@ import { LessonCard, LessonTile, inLibrary, orderForLibrary } from "@/components
 import { LessonStore } from "@/components/LessonStore";
 import { Mascot } from "@/components/Mascot";
 import { ListLoader } from "@/components/MascotLoader";
+import { OwnPendingList, useOwnPendingPoll } from "@/components/OwnLessons";
 import { DISPLAY, Text } from "@/components/Text";
 import { Button, Card, ErrorText, PageHeader, styles } from "@/components/ui";
+import type { OwnPending } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useI18n } from "@/lib/i18n";
 import { useLayout } from "@/lib/layout";
@@ -19,6 +21,7 @@ import { C } from "@/lib/theme";
 const GAP = 16;
 /** Mỗi lần hiện 4 hàng (điện thoại 3 × 4 bài), vuốt gần tới cuối thì hiện thêm */
 const ROWS = 4;
+const NONE: OwnPending[] = [];
 const openStore = () => router.push("/store");
 
 /** Tab Tiếng Đức: người đã đăng nhập thấy thư viện của mình (thêm bài thì sang kho), khách thấy kho bài */
@@ -30,7 +33,10 @@ export default function GermanTab() {
 function LibraryScreen() {
   const { width, tablet } = useLayout();
   const { t } = useI18n();
-  const { lessons, all, ownLessons, progressOf, picksLeft, error, load } = useLibrary();
+  const { lessons, all, ownLessons, ownStatus, progressOf, picksLeft, error, load } = useLibrary();
+  const { user } = useAuth();
+  const pending = ownStatus?.pending ?? NONE;
+  useOwnPendingPoll(user?.id, pending, load);
   const [refreshing, setRefreshing] = useState(false);
 
   const pad = tablet ? 20 : 16;
@@ -79,6 +85,11 @@ function LibraryScreen() {
                 <Button title={t("library.pickGo")} onPress={openStore} />
               </Card>
             )}
+            {pending.length > 0 && (
+              <Card style={{ width: "100%" }}>
+                <OwnPendingList pending={pending} />
+              </Card>
+            )}
             <ErrorText>{error}</ErrorText>
           </View>
         }
@@ -88,7 +99,7 @@ function LibraryScreen() {
         }}
         ListEmptyComponent={
           lessons || error ? (
-            picksLeft > 0 || error ? undefined : (
+            picksLeft > 0 || pending.length > 0 || error ? undefined : (
               <View style={{ alignItems: "center", gap: 10, paddingVertical: 40 }}>
                 <Mascot size={104} animated bob />
                 <Text style={[styles.muted, { textAlign: "center", fontSize: 15 }]}>{t("library.empty")}</Text>

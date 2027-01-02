@@ -15,6 +15,7 @@ import { BrandBar } from "@/components/Brand";
 import { LessonCard, LessonRow, type AddLesson, inLibrary, orderForStudy, shortChannelName } from "@/components/LessonCards";
 import { FirstLessonCard } from "@/components/FirstLessonCard";
 import { Mascot } from "@/components/Mascot";
+import { OwnLessonForm } from "@/components/OwnLessons";
 import { DISPLAY, Text } from "@/components/Text";
 import { Button, LevelBadge, PageHeader, styles } from "@/components/ui";
 import { ListLoader } from "@/components/MascotLoader";
@@ -173,9 +174,10 @@ export function LessonStore({ tab = false }: { tab?: boolean }) {
   const GAP = 16;
   const columns = tablet ? Math.min(4, Math.max(2, Math.floor((width - PAD * 2 + GAP) / (260 + GAP)))) : 1;
   const cardWidth = (width - PAD * 2 - GAP * (columns - 1)) / columns;
-  const { lessons, all: every, progressOf, progressReady, picksLeft, error, load } = useLibrary();
+  const { lessons, all: every, ownLessons, ownStatus, progressOf, progressReady, picksLeft, error, load } = useLibrary();
   const all = useMemo(() => (tab ? every : every.filter((l) => !inLibrary(l, progressOf))), [tab, every, progressOf]);
   const { user } = useAuth();
+  const reachable = useMemo(() => [...ownLessons, ...every], [ownLessons, every]);
   const onAdd = useAddLesson(picksLeft, load);
   const points = usePoints(user?.id) ?? 0;
 
@@ -269,6 +271,8 @@ export function LessonStore({ tab = false }: { tab?: boolean }) {
         </Text>
       )}
 
+      {!tab && user && ownStatus && <OwnLessonForm userId={user.id} status={ownStatus} lessons={reachable} reload={load} />}
+
       {!!error && lessons && (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, backgroundColor: alpha(C.red, 0.1), borderWidth: 1, borderColor: alpha(C.red, 0.35) }}>
           <SymbolView name="wifi.exclamationmark" size={16} tintColor={C.redText} />
@@ -337,6 +341,7 @@ export function LessonStore({ tab = false }: { tab?: boolean }) {
         ref={listRef}
         data={items}
         keyExtractor={(it) => it.key}
+        keyboardShouldPersistTaps="handled"
         contentInsetAdjustmentBehavior={tab ? undefined : "automatic"}
         contentContainerStyle={{ paddingHorizontal: PAD, paddingBottom: 120, gap: level && columns === 1 ? 4 : GAP }}
         refreshControl={

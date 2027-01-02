@@ -50,6 +50,11 @@ export type LessonSummary = {
   addedAt?: number; // lúc thêm vào thư viện, ms (server cũ không gửi)
   access?: LessonAccess; // với người đang dùng — "locked" = phải trả Exp (chỉ có trong danh sách bài)
 };
+/** Bài riêng từ link YouTube chưa học được — working: đang lấy phụ đề · polish: đang soát phụ đề, canh giờ · error: chưa trừ Exp */
+export type OwnPending = { videoId: string; title: string; state: "working" | "polish" | "error"; error: string };
+/** GET /lessons/own: price = giá tạo một bài riêng (admin: 0) */
+export type OwnStatus = { pending: OwnPending[]; price: number; points: number };
+
 export type Lesson = Omit<LessonSummary, "segmentCount"> & { segments: Segment[] };
 
 /** Tiến độ học 1 bài (GET/PUT /progress) — source: "/lesson/3" */
@@ -110,6 +115,10 @@ export type Points = { total: number; today: number; dayStreak?: number; studied
 
 
 /** Nghĩa 1 từ theo ngữ cảnh câu, kiểu nói hằng ngày (POST /word) */
+/** GET /leaderboard: xếp theo tổng Exp kiếm được; tên người khác chỉ còn từ đầu. rank = null: chưa có điểm, hoặc là admin */
+export type LeaderboardEntry = { rank: number; id: number; name: string; total: number };
+export type Leaderboard = { top: LeaderboardEntry[]; me: { rank: number | null; total: number }; players: number };
+
 export type WordInfo = { word: string; meaning: string };
 /** Chi tiết cho tab Ví dụ / Giải thích (POST /word { detail: true }); từ cần học trong ví dụ được bọc **…** */
 export type WordDetail = {

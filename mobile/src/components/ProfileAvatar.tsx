@@ -22,7 +22,7 @@ const initials = (name: string) =>
 const AVATAR_SIZE = 400; // cạnh ảnh đại diện gửi lên server (px) — đủ nét cho màn Retina, chỉ ~50 KB
 
 /** Ảnh đại diện (chữ cái đầu tên khi chưa có ảnh) — `editable`: chạm để chọn ảnh từ thư viện / xoá ảnh */
-export function ProfileAvatar({ user, editable }: { user: User; editable?: boolean }) {
+export function ProfileAvatar({ user, editable, size = 72 }: { user: Pick<User, "name" | "avatarUrl">; editable?: boolean; size?: number }) {
   const { t } = useI18n();
   const { setUser } = useAuth();
   const [busy, setBusy] = useState(false);
@@ -111,11 +111,11 @@ export function ProfileAvatar({ user, editable }: { user: User; editable?: boole
   const circle = (
     <View
       style={{
-        width: 72,
-        height: 72,
-        borderRadius: 36,
+        width: size,
+        height: size,
+        borderRadius: size / 2,
         backgroundColor: C.buttonBg,
-        borderWidth: 3,
+        borderWidth: size < 72 ? 0 : 3,
         borderColor: C.accentSoft,
         alignItems: "center",
         justifyContent: "center",
@@ -131,7 +131,7 @@ export function ProfileAvatar({ user, editable }: { user: User; editable?: boole
           transition={150}
         />
       ) : (
-        <Text style={{ color: C.onAccent, fontSize: 26, fontWeight: "800" }}>
+        <Text style={{ color: C.onAccent, fontSize: Math.round(size * 0.36), fontWeight: "800" }}>
           {initials(user.name)}
         </Text>
       )}

@@ -28,7 +28,7 @@ function FinishedRow() {
   return <Row icon="checkmark.circle" title={t("finished.title")} value={n ? String(n) : undefined} onPress={() => router.push("/finished" as Href)} />;
 }
 
-/** Tiện ích: Tra từ · Bài đã học xong · Ngữ pháp (tiến độ trình độ đang học dở theo lộ trình) · Từ vựng (sổ từ, bộ từ) · Thống kê (cần tài khoản) */
+/** Tiện ích: Tra từ · Bài đã học xong · Ngữ pháp (tiến độ trình độ đang học dở theo lộ trình) · Từ vựng (sổ từ, bộ từ) · Thống kê, Bảng xếp hạng (cần tài khoản) */
 function ToolsSection({ user }: { user: User | null }) {
   const { t } = useI18n();
   const { done } = useGrammar();
@@ -43,6 +43,7 @@ function ToolsSection({ user }: { user: User | null }) {
       <Row icon="text.book.closed" title={t("lessons.grammar")} value={step ? `${step.level} · ${count}` : count} onPress={() => router.push("/grammar")} />
       <Row icon="character.book.closed" title={t("tabs.vocab")} value={t("lessons.vocabSub")} onPress={() => router.push("/vocab")} />
       {user && <Row icon="chart.bar" title={t("stats.title")} onPress={() => router.push("/stats")} />}
+      {user && <Row icon="trophy" title={t("rank.title")} onPress={() => router.push("/leaderboard" as Href)} />}
     </Section>
   );
 }
