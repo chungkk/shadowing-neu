@@ -326,13 +326,22 @@ export default function AdminSidebar({ counts }: { counts: SidebarCounts }) {
 
 export function AdminSidebarSkeleton() {
   return (
-    <aside className="admin-nav hidden w-60 shrink-0 p-4 lg:block" aria-hidden>
-      <div className="h-9 rounded-md bg-[color:var(--admin-nav-2)]" />
-      <div className="mt-6 flex flex-col gap-2">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <div key={i} className="h-8 rounded-md bg-[color:var(--admin-nav-2)] opacity-70" />
-        ))}
+    <>
+      {/* Điện thoại: giữ chỗ thanh "Danh mục" */}
+      <div className="sticky top-14 z-20 flex items-center gap-2 border-b border-line bg-card px-4 py-2.5 shadow-xs lg:hidden" aria-hidden>
+        <span className="btn btn-sm gap-2 px-2.5">
+          <Menu className="size-4" /> Danh mục
+        </span>
+        <span className="skeleton-text w-28 text-sm" />
       </div>
-    </aside>
+      <aside className="admin-nav hidden w-60 shrink-0 p-4 lg:block" aria-hidden>
+        <div className="h-9 rounded-md bg-[color:var(--admin-nav-2)]" />
+        <div className="mt-6 flex flex-col gap-2">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="h-8 rounded-md bg-[color:var(--admin-nav-2)] opacity-70" />
+          ))}
+        </div>
+      </aside>
+    </>
   );
 }

@@ -1,3 +1,4 @@
+import { SearchIntroSkeleton } from "@/components/Skeleton";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
@@ -57,6 +58,7 @@ export default function TraCauPage({ searchParams }: PageProps<"/tra-cau">) {
               <SearchTitle />
               <div className="skeleton h-11 min-w-[min(100%,18rem)] flex-1 rounded-[var(--radius)]" />
             </div>
+            <SearchIntroSkeleton />
           </div>
         }
       >

@@ -1,13 +1,14 @@
 "use client";
 
 import { revealUnderHeader } from "@/lib/quiz/reveal";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Clock, Flag, Languages, LayoutGrid, Lightbulb, RotateCcw, RotateCw, Star, X, ZoomIn } from "lucide-react";
 import Mascot from "../Mascot";
 import { clientApi } from "@/lib/client-api";
 import { isRight, type DrivingQ, type ExamAnswer, type ExamResult, type Lang } from "@/lib/laixe/rules";
+import IMAGE_SIZES from "@/lib/lid/image-sizes.json";
 import type { QuizStat } from "@/lib/quiz/types";
 import { clearDraft, writeDraft, type ExamDraft } from "@/lib/quiz/exam-draft";
 import { sendAnswer, sendExam, watchOutbox } from "@/lib/quiz/outbox";
@@ -63,6 +64,12 @@ type Props = {
 const NO_STATS: Record<string, QuizStat> = {};
 const NO_MARKS: string[] = [];
 const NO_FROM: readonly string[] = [];
+
+/** Chừa sẵn chỗ cho ảnh theo kích thước thật (tools/lid-images.test.mjs sinh bảng) → ảnh tới không đẩy đáp án xuống */
+function reserve(src: string): CSSProperties {
+  const [w, h] = (IMAGE_SIZES as Record<string, number[]>)[src.split("?")[0]] ?? [640, 384];
+  return { aspectRatio: `${w} / ${h}`, "--img-w": `${w}px`, "--img-ar": w / h } as CSSProperties;
+}
 
 export default function LidRunner({ mode, title, backHref: defaultBack, backFrom = NO_FROM, questions, userId, stats = NO_STATS, bookmarks = NO_MARKS, exam, resume, review, resumeKey, modeLinks }: Props) {
   const pathname = usePathname();
@@ -498,7 +505,8 @@ export default function LidRunner({ mode, title, backHref: defaultBack, backFrom
                     src={src}
                     alt={alt}
                     loading="lazy"
-                    className="max-h-64 w-auto max-w-full rounded-ui border border-line bg-white object-contain shadow-xs sm:max-h-72"
+                    style={reserve(src)}
+                    className="h-auto max-h-64 w-[min(var(--img-w),16rem*var(--img-ar))] max-w-full rounded-ui border border-line bg-white object-contain shadow-xs sm:max-h-72 sm:w-[min(var(--img-w),18rem*var(--img-ar))]"
                   />
                   <span
                     className="pointer-events-none absolute right-2 bottom-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-1 text-xs font-semibold text-white opacity-80 transition-opacity group-hover:opacity-100"

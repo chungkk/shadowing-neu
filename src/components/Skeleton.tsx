@@ -83,6 +83,24 @@ const PaneHead = ({ right = "w-16" }: { right?: string }) => (
   </div>
 );
 
+/** Phần dưới ô tìm của Tra câu khi chưa tra gì: câu giới thiệu + các từ gợi ý */
+export function SearchIntroSkeleton() {
+  return (
+    <div className="mt-4 flex flex-col gap-3" aria-hidden>
+      <div className="text-[0.9375rem] leading-relaxed sm:text-base">
+        <Text className="w-11/12 max-w-xl" />
+        <Text className="w-3/5 sm:hidden" />
+      </div>
+      <h2 className="text-sm font-bold text-foreground">Thử các từ này</h2>
+      <div className="flex flex-wrap gap-2">
+        {["w-24", "w-24", "w-24", "w-28", "w-28", "w-28"].map((w, i) => (
+          <Box key={i} className={`h-10 rounded-full ${w}`} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Một thẻ hàng ngang: tên + một dòng phụ (Đề chung, Sổ từ của bạn…). Dùng thẳng làm fallback, không cần <Stage> */
 export function RowCardSkeleton({ icon = false }: { icon?: boolean }) {
   return (

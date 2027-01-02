@@ -128,6 +128,20 @@
   }
 }
 
+/* Điện thoại, máy tính bảng: phần nội dung luôn cao ít nhất một màn hình → trang ngắn hơn khung chờ thì footer không nhảy lên.
+   Màn học / màn câu hỏi có thanh điều khiển dính đáy nên để tự nhiên. */
+@media (max-width: 63.99rem) {
+  @layer base {
+    :where(#noi-dung main:not(.admin-shell main)) {
+      min-height: calc(100svh - 3.5rem);
+    }
+
+    :where(#noi-dung main:has(.quiz-session, .lesson)) {
+      min-height: 0;
+    }
+  }
+}
+
 html[data-moved] .skeleton-stage {
   animation: skeleton-in 200ms ease-out 120ms backwards;
 }
