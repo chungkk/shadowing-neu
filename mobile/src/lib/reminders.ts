@@ -90,7 +90,7 @@ export function pathOfReminder(r: Reminder): string {
     case "streak":
       return r.href.includes("review") ? "/review" : "/"; // có từ đến hạn → ôn luôn, không thì về trang Tiếng Đức
     case "lesson":
-      return r.ref ?? "/"; // "/lesson/3" — trùng route của app
+      return r.ref ? `${r.ref}?mode=dictation` : "/"; // "/lesson/3" — trùng route của app; bài đang chép dở → mở thẳng Chính tả
     case "deck":
       return r.ref ? `/deck/${encodeURIComponent(r.ref)}` : "/vocab";
     case "chapter": {

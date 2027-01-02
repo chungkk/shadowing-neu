@@ -433,6 +433,7 @@ const vi = {
   "player.speechNegation": "Thiếu từ phủ định, nói lại nhé.",
   "player.speechShort": "Bản ghi quá ngắn, bạn nói lại nhé.",
   "player.dictation": "Chính tả",
+  "player.percentHint": "Phần trăm của bài chỉ tính câu đã chép ở Chính tả",
   "player.shadowing": "Shadowing",
   "dict.allDone": "Đã chép xong cả bài ({n} câu), đúng {p}% số từ",
 
@@ -1322,6 +1323,7 @@ const de: Dict = {
   "player.speechNegation": "Die Verneinung fehlt, sprich noch einmal.",
   "player.speechShort": "Die Aufnahme ist zu kurz, sprich noch einmal.",
   "player.dictation": "Diktat",
+  "player.percentHint": "Der Fortschritt zählt nur Sätze aus dem Diktat",
   "player.shadowing": "Shadowing",
   "dict.allDone": "Ganze Lektion geschrieben ({n} Sätze), {p} % der Wörter richtig",
 

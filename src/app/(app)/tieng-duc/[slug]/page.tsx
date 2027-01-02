@@ -306,7 +306,9 @@ function LessonStudyGuide({ lesson }: { lesson: Lesson }) {
 /** Trang bài học: hallovn.de/tieng-duc/<slug> (link cũ hallovn.de/<slug> và /lesson/<id> chuyển hướng 308 về đây) */
 async function LessonView({ params, searchParams }: PageProps<"/tieng-duc/[slug]">) {
   const { slug } = await params;
-  const cau = Number((await searchParams).cau); // ?cau=12: mở từ kết quả tra từ → vào thẳng câu 12
+  const query = await searchParams;
+  const startDictation = query.mode === "dictation"; // "Học tiếp" / nhắc bài dở → mở thẳng Chính tả
+  const cau = Number(query.cau); // ?cau=12: mở từ kết quả tra từ → vào thẳng câu 12
   const lesson = getLessonBySlug(slug);
   // Bài nháp chỉ admin và người đã trả để mở xem được
   const user = await getCurrentUser();
@@ -330,9 +332,10 @@ async function LessonView({ params, searchParams }: PageProps<"/tieng-duc/[slug]
     <>
       {lesson.published && <LessonJsonLd lesson={lesson} />}
       <ShadowPlayer
-        key={`${lesson.id}|${cau || ""}`}
+        key={`${lesson.id}|${cau || ""}|${startDictation ? "dict" : ""}`}
         lessonId={lesson.id}
         peekAt={Number.isInteger(cau) && cau > 0 ? cau - 1 : undefined}
+        startDictation={startDictation}
         lessonSlug={lesson.slug}
         title={lesson.title}
         level={own ? undefined : lesson.level}

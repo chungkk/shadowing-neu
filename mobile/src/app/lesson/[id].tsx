@@ -133,7 +133,7 @@ export default function LessonScreen() {
   return (
     <>
       <Player
-        key={`${lesson.id}-${user?.id ?? "guest"}-${peekAt ?? ""}`}
+        key={`${lesson.id}-${user?.id ?? "guest"}-${peekAt ?? ""}-${mode ?? ""}`}
         peekAt={peekAt}
         lessonId={lesson.id}
         lessonSlug={lesson.slug}

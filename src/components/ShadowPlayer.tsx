@@ -43,7 +43,7 @@ import { calcDictationPercent, hasStartedDictation, readGuestDictSession, resetG
 import { useRecorder } from "@/hooks/useRecorder";
 import { useLocalStorage } from "@/hooks/useLocalStorage";
 import { CUES_KEY } from "@/lib/cues";
-import { SHADOW_MIN_DURATION_MS, todayKey } from "@/lib/milestones";
+import { SHADOW_MIN_DURATION_MS } from "@/lib/milestones";
 import { useBackHref } from "@/hooks/useBackHref";
 import YouTubePlayer, { type YouTubePlayState } from "./YouTubePlayer";
 import PodcastAudioPlayer from "./PodcastAudioPlayer";
@@ -252,10 +252,12 @@ export default function ShadowPlayer({
   earnPoints = true,
   editHref,
   peekAt,
+  startDictation = false,
   children,
 }: {
   lessonId?: number;
   peekAt?: number; // mở từ kết quả tra từ: chỉ xem câu này (số thứ tự từ 0), không đụng tới tiến độ đang học
+  startDictation?: boolean; // ?mode=dictation ("Học tiếp", nhắc bài dở): mở thẳng Chính tả, không đổi cách học đã nhớ
   lessonSlug?: string;
   title: string;
   level?: string;
@@ -397,11 +399,11 @@ export default function ShadowPlayer({
   const loadKey = `${sourceUrl}|${segments.length}`;
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const ready = !syncProgress || loadedKey === loadKey; // đã tải xong tiến độ (hoặc không cần tải)
-  // Mặc định Chính tả (bài chưa bật Chính tả → Shadowing); người học tự chuyển. "Xem câu" (?cau=) luôn là Shadowing
+  // Cách học chọn gần nhất, nhớ cho mọi bài; chưa chọn lần nào → Chính tả (bài chưa bật Chính tả → Shadowing). "Xem câu" (?cau=) luôn là Shadowing
   const defaultView: View = allowDictation ? "dict" : "shadow";
-  const [storedView, setStoredView] = useLocalStorage<{ lessonId?: number; day?: string; view: View } | null>(VIEW_KEY, null);
-  const savedView = storedView && storedView.lessonId === lessonId && storedView.day === todayKey() ? storedView.view : null;
-  const view: View = peek || (savedView && savedView !== "dict") ? "shadow" : defaultView;
+  const [storedView, setStoredView] = useLocalStorage<{ view: View } | null>(VIEW_KEY, null);
+  const [forceDict, setForceDict] = useState(startDictation); // tới khi người học tự chuyển
+  const view: View = peek || (!forceDict && storedView?.view === "shadow") ? "shadow" : defaultView;
   const dictation = view === "dict";
   // Shadowing của bài có Chính tả KHÔNG lưu tiến độ bài: server ghi đè câu đang chép dở + chế độ, và có thể tính nhầm là đã học xong
   const side = allowDictation && !dictation && !peek;
@@ -941,10 +943,9 @@ export default function ShadowPlayer({
     setDictPick(round);
     return round;
   };
-  /** Thôi xem câu → vào học bài (Chính tả nếu bài có): về câu đang dở */
+  /** Thôi xem câu → vào học bài theo cách học đã nhớ: về câu đang dở */
   const leavePeek = () => {
     setPeek(false);
-    if (allowDictation) setStoredView(null);
     let i = resumeIdx.current;
     if (allowDictation) {
       const round = ensureRound();
@@ -1280,7 +1281,8 @@ export default function ShadowPlayer({
     setPanel(null);
     if (dictation) resumeIdx.current = idx;
     if (v === "dict") setIdx(resumeIdx.current);
-    setStoredView(v === defaultView ? null : { lessonId, day: todayKey(), view: v });
+    setForceDict(false);
+    setStoredView({ view: v });
   };
 
   const restartProgress = () => {
@@ -1553,6 +1555,7 @@ export default function ShadowPlayer({
       {!peek && allowDictation && (
         <div className={typing || (focus && dictation) ? "hidden" : "flex flex-wrap items-center gap-2"}>
           <Segmented small options={PRACTICES} value={view} onChange={switchView} label="Cách học" />
+          {side && <span className="text-xs text-muted">Phần trăm của bài chỉ tính câu đã chép ở Chính tả</span>}
           {loggedIn && (
             <Button size="sm" variant="ghost" className="text-link" disabled={isRecording} title="Chép bài và từ, câu đã lưu để luyện nói với Gemini, ChatGPT hoặc Claude" onClick={openPromptAi}>
               <MessagesSquare className="size-4" /> Prompt AI
@@ -2051,7 +2054,7 @@ export default function ShadowPlayer({
               <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-card-2">
                 <div className="progress-bar h-full" style={{ width: `${progress}%` }} />
               </div>
-              <span className="text-sm font-bold whitespace-nowrap tabular-nums">{dictation ? `Cả bài ${progress}%` : `${progress}%`}</span>
+              <span className="text-sm font-bold whitespace-nowrap tabular-nums">{dictation ? `Cả bài ${progress}%` : `Đã nghe ${progress}%`}</span>
             </div>
           </div>
           <div

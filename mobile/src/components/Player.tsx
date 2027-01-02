@@ -30,6 +30,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { lastPractice, rememberPractice } from "@/lib/practicePref";
 import { useYtHidden } from "@/lib/videoPref";
 import YoutubePlayer, { PLAYER_STATES, type YoutubeIframeRef } from "react-native-youtube-iframe";
 import { comboGain, comboMilestone, comboPoints, dictationWordCount, hasWords, hasWrongSlot, normalizeDictLevel, pickDictation, slotsFromInput, type DictationLevel } from "@shared/dictation";
@@ -178,6 +179,7 @@ export default function Player({
   topBanner,
   allowDictation = false,
   earnPoints = true,
+  initialMode,
   peekAt,
   downloaded = false,
   offlineText = null,
@@ -194,7 +196,7 @@ export default function Player({
   topBanner?: ReactNode;
   allowDictation?: boolean;
   earnPoints?: boolean;
-  initialMode?: "shadow" | "dictation";
+  initialMode?: "shadow" | "dictation"; // mở thẳng cách học này (nhắc bài dở → Chính tả), không đổi cách học đã nhớ
   peekAt?: number; // mở từ kết quả tra từ / Tra câu: vào thẳng câu này (số thứ tự từ 0) và học được nó ngay — câu được thêm vào lượt Chính tả
   downloaded?: boolean; // bài đã tải về máy → giữ tiến độ + Exp trên máy để mở lại khi không có mạng
   offlineText?: OfflineText | null; // bản dịch + cụm từ tải kèm bài
@@ -396,9 +398,11 @@ export default function Player({
   const writtenCount = Object.keys(dictDone).length; // câu đã chép
   const doneCount = Object.keys(dictComplete).length; // câu đã xong = đã chép — % bài tính theo số này
   const dictStartedNow = hasStartedDictation(writtenCount, Object.keys(dictDrafts).length);
-  // Mặc định Chính tả; người học tự chuyển sang Shadowing (hiện cả transcript, nghe rồi ghi âm từng câu, máy chấm).
+  // Mở theo cách học chọn gần nhất (chưa chọn lần nào → Chính tả); người học tự chuyển sang Shadowing (hiện cả transcript, nghe rồi ghi âm từng câu, máy chấm).
   // `from`: câu đang chép lúc chuyển đi — tiến độ bài vẫn lưu theo câu này, quay lại Chính tả thì về đúng đó. Bài chưa bật Chính tả luôn là Shadowing
-  const [shadow, setShadow] = useState<{ from: number } | null>(null);
+  const [shadow, setShadow] = useState<{ from: number } | null>(() =>
+    allowDictation && (initialMode ?? lastPractice()) === "shadow" ? { from: idx } : null,
+  );
   const dictation = allowDictation && !shadow;
   const studyAt = shadow ? shadow.from : idx;
   // Video YouTube: cài đặt chung cả app (mặc định ẩn — khung video nạp chậm) · podcast: cài đặt riêng (mặc định hiện)
@@ -1048,6 +1052,7 @@ export default function Player({
   /** Đổi Chính tả ↔ Shadowing: dừng mọi tiếng, giữ nguyên phần đang chép dở */
   const switchPractice = (to: "shadow" | "dictation") => {
     if ((to === "dictation") === dictation) return;
+    rememberPractice(to);
     commitDraft();
     Keyboard.dismiss();
     quiet();
@@ -2172,6 +2177,7 @@ export default function Player({
           {video}
           {resumeBanner}
           {practiceBar}
+          {!!shadow && <Text style={{ color: C.muted, fontSize: 12, paddingHorizontal: 16, paddingTop: 6 }}>{t("player.percentHint")}</Text>}
           {!typing && modeBar}
           {!cols && transcript}
           {dictList}
