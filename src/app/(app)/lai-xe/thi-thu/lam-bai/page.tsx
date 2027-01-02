@@ -5,7 +5,7 @@ import { quizBookmarks } from "@/lib/db";
 import { classInfo, examQuestionIds, forClient, prefs } from "@/lib/laixe";
 import DrivingExam from "@/components/laixe/DrivingExam";
 import { ExamLoginGate } from "@/components/lid/LidParts";
-import { ListSkeleton } from "@/components/Skeleton";
+import { QuestionSkeleton } from "@/components/Skeleton";
 
 export const metadata: Metadata = { title: "Đang thi thử · Lý thuyết lái xe", robots: { index: false } };
 
@@ -42,7 +42,7 @@ async function Exam() {
 export default function Page() {
   return (
     <main className="page" data-sec="laixe">
-      <Suspense fallback={<ListSkeleton rows={4} />}>
+      <Suspense fallback={<QuestionSkeleton />}>
         <Exam />
       </Suspense>
     </main>

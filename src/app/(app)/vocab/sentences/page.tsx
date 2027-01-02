@@ -1,3 +1,4 @@
+import { ListSkeleton } from "@/components/Skeleton";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { ChevronLeft } from "lucide-react";
@@ -38,7 +39,7 @@ export default function SentencesPage() {
       <ButtonLink href="/vocab" variant="ghost" size="sm" className="-mb-2 self-start text-muted">
         <ChevronLeft className="size-4" /> Từ vựng
       </ButtonLink>
-      <Suspense fallback={<div className="skeleton min-h-40 rounded-panel" />}>
+      <Suspense fallback={<ListSkeleton rows={3} />}>
         <Sentences />
       </Suspense>
     </main>

@@ -7,7 +7,7 @@ import { POINTS_CORRECT } from "@/lib/dictation";
 import { getLeaderboard, lessonSalesStats, listLessons, ownLessonCount } from "@/lib/db";
 import { FREE_PICKS, LESSON_PRICE } from "@/lib/lesson-lock";
 import LevelBadge from "@/components/LevelBadge";
-import { ListSkeleton } from "@/components/Skeleton";
+import { AdminSkeleton } from "@/components/Skeleton";
 import AdminPageHeader from "../_components/AdminPageHeader";
 import KpiCard from "../_components/KpiCard";
 import SectionCard from "../_components/SectionCard";
@@ -107,7 +107,7 @@ async function AccessContent() {
 
 export default function AdminAccessPage() {
   return (
-    <Suspense fallback={<ListSkeleton />}>
+    <Suspense fallback={<AdminSkeleton />}>
       <AccessContent />
     </Suspense>
   );

@@ -12,7 +12,7 @@ import {
   Scale,
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
-import { ListSkeleton } from "@/components/Skeleton";
+import { ArticleSkeleton } from "@/components/Skeleton";
 import CamNangBreadcrumb from "@/components/cam-nang/CamNangBreadcrumb";
 import CvBuilderWorkspace from "@/components/cam-nang/CvBuilderWorkspace";
 import FormGuideView from "@/components/cam-nang/FormGuideView";
@@ -332,7 +332,7 @@ async function MauThuDetailContent({ params }: PageProps) {
 export default function MauThuDetailPage(props: PageProps) {
   return (
     <main className="page gap-6" data-sec="guide">
-      <Suspense fallback={<ListSkeleton rows={6} />}>
+      <Suspense fallback={<ArticleSkeleton />}>
         <MauThuDetailContent {...props} />
       </Suspense>
     </main>

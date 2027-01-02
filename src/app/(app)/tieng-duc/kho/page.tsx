@@ -69,7 +69,7 @@ export default function StorePage() {
           <ChevronLeft className="size-4" /> Thư viện của bạn
         </Link>
       </nav>
-      <Suspense fallback={<LessonGridSkeleton />}>
+      <Suspense fallback={<LessonGridSkeleton head />}>
         <Store />
       </Suspense>
     </main>

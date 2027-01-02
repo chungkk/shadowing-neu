@@ -12,7 +12,7 @@ import { listDecks } from "@/lib/decks";
 import { BOGEN_COUNT, catalogDate, classGroups, forClient as laixeForClient, totalQuestions as laixeTotal } from "@/lib/laixe";
 import { CATEGORIES as LID_CATEGORIES, forClient as lidForClient, generalCount as lidGeneralCount, getState, questionLabel, STATES } from "@/lib/lid";
 import LevelBadge from "@/components/LevelBadge";
-import { ListSkeleton } from "@/components/Skeleton";
+import { AdminSkeleton } from "@/components/Skeleton";
 import AdminPageHeader from "../_components/AdminPageHeader";
 import KpiCard from "../_components/KpiCard";
 import SectionCard from "../_components/SectionCard";
@@ -291,7 +291,7 @@ async function CatalogContent({ searchParams }: { searchParams: Promise<Record<s
 
 export default function AdminCatalogPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return (
-    <Suspense fallback={<ListSkeleton />}>
+    <Suspense fallback={<AdminSkeleton />}>
       <CatalogContent searchParams={searchParams} />
     </Suspense>
   );

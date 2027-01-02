@@ -9,7 +9,7 @@ import { STATES, prefs } from "@/lib/lid";
 import { AutoMarkToggle, ResetProgress } from "@/components/laixe/Settings";
 import { SubHeader } from "@/components/quiz/QuizParts";
 import { StatePicker } from "@/components/lid/StatePicker";
-import { ListSkeleton } from "@/components/Skeleton";
+import { CardsSkeleton } from "@/components/Skeleton";
 
 export const metadata: Metadata = { title: "Cài đặt – Leben in Deutschland", robots: { index: false } };
 
@@ -56,7 +56,7 @@ export default function Page() {
   return (
     <main className="page page-narrow" data-sec="lid">
       <SubHeader sec="lid" back="/leben-in-deutschland" backLabel="Leben in Deutschland" title="Cài đặt" sub="Bang đang học, cách đánh dấu câu và dữ liệu tiến độ." />
-      <Suspense fallback={<ListSkeleton rows={4} />}>
+      <Suspense fallback={<CardsSkeleton />}>
         <Settings />
       </Suspense>
     </main>

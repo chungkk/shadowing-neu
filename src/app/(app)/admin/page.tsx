@@ -30,7 +30,7 @@ import {
 } from "@/lib/db";
 import Avatar from "@/components/Avatar";
 import LevelBadge from "@/components/LevelBadge";
-import { ListSkeleton } from "@/components/Skeleton";
+import { AdminSkeleton } from "@/components/Skeleton";
 import AdminPageHeader from "./_components/AdminPageHeader";
 import DashboardActivityChart from "./_components/DashboardActivityChart";
 import KpiCard from "./_components/KpiCard";
@@ -378,7 +378,7 @@ async function Overview() {
 
 export default function AdminOverviewPage() {
   return (
-    <Suspense fallback={<ListSkeleton thumb />}>
+    <Suspense fallback={<AdminSkeleton thumb />}>
       <Overview />
     </Suspense>
   );

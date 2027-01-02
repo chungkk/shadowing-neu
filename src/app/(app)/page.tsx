@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { withFileOgImage } from "@/lib/company/productSeo";
 import { ArrowRight, ArrowUpRight, Check, ChevronDown } from "lucide-react";
-import type { CSSProperties, ReactNode } from "react";
+import { Suspense, type CSSProperties, type ReactNode } from "react";
 import Mascot from "@/components/Mascot";
 import type { Sec } from "@/components/PageHeader";
 import { NoelHeroBeams } from "@/components/NoelAtmosphere";
@@ -16,6 +16,7 @@ import { todayGreeting } from "@/lib/greeting";
 import { teaserQuestions } from "@/lib/lid";
 import BlogTeaser from "@/components/blog/BlogTeaser";
 import PicksNotice from "@/components/home/PicksNotice";
+import { HomeSkeleton } from "@/components/Skeleton";
 import TodayDate from "@/components/home/TodayDate";
 import TodayPanel from "@/components/home/TodayPanel";
 import TopThree from "@/components/home/TopThree";
@@ -140,12 +141,21 @@ const HOME_FAQ = [
 
 const wrap = "mx-auto w-full max-w-6xl px-4 md:px-6";
 
-export default async function Home() {
-  const user = await getCurrentUser();
+export default function Home() {
   return (
     <main className={`${wrap} flex flex-col gap-14 pt-3 sm:gap-20 sm:pt-5`}>
       <JsonLd data={faqLd(HOME_FAQ)} />
+      <Suspense fallback={<HomeSkeleton />}>
+        <HomeContent />
+      </Suspense>
+    </main>
+  );
+}
 
+async function HomeContent() {
+  const user = await getCurrentUser();
+  return (
+    <>
       {user ? (
         <>
           <TodayPanel user={user} />
@@ -157,7 +167,7 @@ export default async function Home() {
       )}
 
       <HomeRest showFaq={!user} />
-    </main>
+    </>
   );
 }
 
@@ -196,6 +206,7 @@ function GuestIntro() {
       </section>
 
       {/* ── 1b. Trả lời thử một câu thật ── */}
+
       <TryQuestion questions={teaserQuestions(5)} />
     </>
   );

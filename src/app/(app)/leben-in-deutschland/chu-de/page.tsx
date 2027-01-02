@@ -16,7 +16,7 @@ import { ActionCard, ProgressBar } from "@/components/quiz/QuizParts";
 import InfoList from "@/components/InfoList";
 import PageHeader from "@/components/PageHeader";
 import { LidShell, Wappen } from "@/components/lid/LidParts";
-import { ListSkeleton } from "@/components/Skeleton";
+import { TopicsSkeleton } from "@/components/Skeleton";
 import { JsonLd, breadcrumbLd, quizPageMeta } from "@/lib/laixe/seo";
 import { ButtonLink } from "@/components/ui/Button";
 
@@ -183,7 +183,7 @@ export default function Page() {
     <LidShell>
       <JsonLd data={breadcrumbLd([["Leben in Deutschland", "/leben-in-deutschland"], ["Học theo chủ đề", "/leben-in-deutschland/chu-de"]])} />
       <PageHeader sec="lid" compact title="Học theo chủ đề" sub="Đọc lướt đáp án hoặc luyện chấm ngay." />
-      <Suspense fallback={<ListSkeleton rows={8} />}>
+      <Suspense fallback={<TopicsSkeleton sec="lid" />}>
         <Topics />
       </Suspense>
 

@@ -1,6 +1,7 @@
 import { cache, Suspense, type ReactNode } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { RowCardSkeleton } from "@/components/Skeleton";
 import {
   ArrowRight,
   Check,
@@ -342,7 +343,7 @@ export default function VocabPage() {
         />
 
         {/* Sổ từ cá nhân SRS */}
-        <Suspense fallback={<div className="skeleton min-h-20 rounded-panel" />}>
+        <Suspense fallback={<RowCardSkeleton icon />}>
           <Notebook />
           <SentencesLink />
         </Suspense>

@@ -18,7 +18,7 @@ import {
   Scale,
 } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
-import { ListSkeleton } from "@/components/Skeleton";
+import { ArticleSkeleton } from "@/components/Skeleton";
 import CamNangBreadcrumb from "@/components/cam-nang/CamNangBreadcrumb";
 import GuideChecklist from "@/components/cam-nang/GuideChecklist";
 import GuideFacts from "@/components/cam-nang/GuideFacts";
@@ -555,7 +555,7 @@ async function CamNangContent({ params }: PageProps) {
 export default function CamNangArticlePage(props: PageProps) {
   return (
     <main className="page gap-6" data-sec="guide">
-      <Suspense fallback={<ListSkeleton rows={6} />}>
+      <Suspense fallback={<ArticleSkeleton />}>
         <CamNangContent {...props} />
       </Suspense>
     </main>

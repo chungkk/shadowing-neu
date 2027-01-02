@@ -11,7 +11,7 @@ import { listQuizExams } from "@/lib/db";
 import { DEFAULT_CLASS, classInfo, prefs } from "@/lib/laixe";
 import { JsonLd, breadcrumbLd, quizPageMeta } from "@/lib/laixe/seo";
 import { ExamHistory } from "@/components/laixe/ExamHistory";
-import { ListSkeleton } from "@/components/Skeleton";
+import { ExamStartSkeleton } from "@/components/Skeleton";
 import { ButtonLink, buttonVariants } from "@/components/ui/Button";
 
 const B = classInfo(DEFAULT_CLASS).exam;
@@ -91,7 +91,7 @@ export default function Page() {
     <main className="page" data-sec="laixe">
       <JsonLd data={breadcrumbLd([["Lý thuyết lái xe", "/lai-xe"], ["Thi thử", "/lai-xe/thi-thu"]])} />
       <PageHeader sec="laixe" compact title="Thi thử lý thuyết lái xe" sub="Đề ngẫu nhiên theo hạng, chấm điểm lỗi như phần mềm thi thật." />
-      <Suspense fallback={<ListSkeleton rows={4} />}>
+      <Suspense fallback={<ExamStartSkeleton />}>
         <Start />
       </Suspense>
     </main>

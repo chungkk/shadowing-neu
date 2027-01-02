@@ -7,7 +7,7 @@ import { CATEGORIES, forClient, getSet, getState, prefs } from "@/lib/lid";
 import { LID_SET_IDS } from "@/lib/lid/routes";
 import LidRunner from "@/components/lid/LidRunner";
 import { LidShell } from "@/components/lid/LidParts";
-import { ListSkeleton } from "@/components/Skeleton";
+import { QuestionSkeleton } from "@/components/Skeleton";
 import { JsonLd, breadcrumbLd, quizLd, quizPageMeta } from "@/lib/laixe/seo";
 
 type P = PageProps<"/leben-in-deutschland/[set]">;
@@ -93,7 +93,7 @@ export default function Page(props: P) {
       <Suspense>
         <SetLd params={props.params} />
       </Suspense>
-      <Suspense fallback={<ListSkeleton rows={4} />}>
+      <Suspense fallback={<QuestionSkeleton />}>
         <SetView {...props} />
       </Suspense>
     </LidShell>

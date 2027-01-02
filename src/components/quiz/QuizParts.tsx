@@ -137,7 +137,7 @@ export function BigCard({
   href: string;
   icon: ComponentType<{ className?: string; strokeWidth?: number }>;
   title: string;
-  text: string;
+  text: ReactNode;
   primary?: boolean;
 }) {
   return (

@@ -5,7 +5,7 @@ import { quizBookmarks } from "@/lib/db";
 import { EXAM, EXAM_MAX_WRONG, examQuestionIds, forClient, prefs } from "@/lib/lid";
 import LidExam from "@/components/lid/LidExam";
 import { ExamLoginGate, LidShell } from "@/components/lid/LidParts";
-import { ListSkeleton } from "@/components/Skeleton";
+import { QuestionSkeleton } from "@/components/Skeleton";
 
 export const metadata: Metadata = { title: "Đang thi thử – Leben in Deutschland", robots: { index: false } };
 
@@ -32,7 +32,7 @@ async function Exam() {
 export default function Page() {
   return (
     <LidShell>
-      <Suspense fallback={<ListSkeleton rows={4} />}>
+      <Suspense fallback={<QuestionSkeleton />}>
         <Exam />
       </Suspense>
     </LidShell>

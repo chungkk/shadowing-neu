@@ -4,7 +4,7 @@ import { requireAdmin } from "@/lib/auth";
 import { addingIds } from "@/lib/lesson-adding";
 import { fillLessonChannels } from "@/lib/channels";
 import { channelAvatarLookup, LEVELS, listLessons, type Level } from "@/lib/db";
-import { ListSkeleton } from "@/components/Skeleton";
+import { AdminSkeleton } from "@/components/Skeleton";
 import AdminPageHeader from "../_components/AdminPageHeader";
 import KpiCard from "../_components/KpiCard";
 import { ButtonLink } from "@/components/ui/Button";
@@ -118,7 +118,7 @@ async function LessonsContent({ searchParams }: { searchParams: Promise<Record<s
 
 export default function AdminLessonsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return (
-    <Suspense fallback={<ListSkeleton thumb />}>
+    <Suspense fallback={<AdminSkeleton thumb />}>
       <LessonsContent searchParams={searchParams} />
     </Suspense>
   );

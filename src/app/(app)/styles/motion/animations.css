@@ -1,13 +1,12 @@
-/* CHUYỂN ĐỘNG dùng chung: keyframes, .rise-in .sheet-* .gap-bar .shake .page-loader. */
+/* CHUYỂN ĐỘNG dùng chung: keyframes, .rise-in .sheet-* .gap-bar .shake, nhịp chuyển trang, .nav-progress. */
 
 /* ───── Keyframes dùng chung ───── */
-@keyframes shimmer {
+@keyframes skeleton-sweep {
   from {
-    background-position: 120% 0;
+    background-position: -200vw 0;
   }
-
   to {
-    background-position: -120% 0;
+    background-position: 0 0;
   }
 }
 
@@ -110,19 +109,7 @@
   }
 }
 
-.page-loader {
-  animation: page-loader-in 200ms ease-out 250ms backwards;
-}
-
-@keyframes page-loader-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .page-loader,
   .shake,
   .sheet-fade,
   .sheet-up {
@@ -130,16 +117,48 @@
   }
 }
 
-/* Thanh báo đang mở trang (NavProgress.tsx) — chỉ dùng transform để không tốn CPU */
+/* ───── Nhịp chuyển trang ─────
+   html[data-moved]: đã chuyển trang ít nhất một lần (instrumentation-client.ts) → lần tải đầu tiên hiện ngay, không làm chậm.
+   - Khung giữ chỗ hiện trễ một nhịp: trang tới nhanh thì không chớp khung.
+   - Nội dung vừa tới hiện dần. Chỉ đổi opacity (transform làm lệch phần tử fixed / sticky bên trong).
+   Ở @layer base + :where để hiệu ứng riêng của thành phần (.dialog, .rise-in…) luôn thắng. */
+@layer base {
+  :where(html[data-moved] #noi-dung main > *) {
+    animation: content-in 220ms ease-out;
+  }
+}
+
+html[data-moved] .skeleton-stage {
+  animation: skeleton-in 200ms ease-out 120ms backwards;
+}
+
+@keyframes content-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Thanh báo đang mở trang (NavProgress.tsx) — chỉ dùng transform / opacity để không tốn CPU */
 .nav-progress {
   position: fixed;
   inset: 0 0 auto;
   z-index: 90;
-  height: 3px;
+  height: 2px;
   background-color: var(--accent);
   transform-origin: left;
   animation: nav-progress 8s cubic-bezier(0.1, 0.7, 0.2, 1) both;
   pointer-events: none;
+}
+
+/* Trang đã mở: đầy thanh rồi mờ đi */
+.nav-progress[data-done] {
+  animation: nav-progress-done 300ms ease-out both;
 }
 
 @keyframes nav-progress {
@@ -148,5 +167,21 @@
   }
   to {
     transform: scaleX(0.92);
+  }
+}
+
+@keyframes nav-progress-done {
+  40% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(html[data-moved] #noi-dung main > *),
+  html[data-moved] .skeleton-stage {
+    animation: none;
   }
 }

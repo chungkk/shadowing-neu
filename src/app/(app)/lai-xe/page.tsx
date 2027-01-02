@@ -23,7 +23,7 @@ import { resumeQuiz } from "@/lib/reminders";
 import InfoList from "@/components/InfoList";
 import PageHeader from "@/components/PageHeader";
 import { ButtonLink } from "@/components/ui/Button";
-import { ListSkeleton } from "@/components/Skeleton";
+import { QuizHomeSkeleton } from "@/components/Skeleton";
 
 const TOTAL = totalQuestions();
 const B = classInfo(DEFAULT_CLASS).exam;
@@ -192,7 +192,7 @@ export default function Page() {
   return (
     <main className="page" data-sec="laixe">
       <JsonLd data={[faqLd(FAQ), breadcrumbLd([["Lý thuyết lái xe", "/lai-xe"]])]} />
-      <Suspense fallback={<ListSkeleton rows={6} />}>
+      <Suspense fallback={<QuizHomeSkeleton sec="laixe" />}>
         <Home />
       </Suspense>
     </main>

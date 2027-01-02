@@ -25,7 +25,7 @@ import PageHeader from "@/components/PageHeader";
 import { ButtonLink } from "@/components/ui/Button";
 import { StatePicker } from "@/components/lid/StatePicker";
 import { Wappen } from "@/components/lid/LidParts";
-import { ListSkeleton } from "@/components/Skeleton";
+import { QuizHomeSkeleton } from "@/components/Skeleton";
 
 // Ảnh OG: opengraph-image.tsx cùng thư mục (bỏ ảnh mặc định của helper để ảnh file được dùng)
 export const metadata: Metadata = withFileOgImage(quizPageMeta({
@@ -194,7 +194,7 @@ export default function Page() {
   return (
     <main className="page" data-sec="lid">
       <JsonLd data={[faqLd(FAQ), breadcrumbLd([["Leben in Deutschland", "/leben-in-deutschland"]])]} />
-      <Suspense fallback={<ListSkeleton rows={6} />}>
+      <Suspense fallback={<QuizHomeSkeleton sec="lid" />}>
         <Home />
       </Suspense>
     </main>

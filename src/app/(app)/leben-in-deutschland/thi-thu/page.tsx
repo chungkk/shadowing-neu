@@ -10,7 +10,7 @@ import { LidShell, Wappen } from "@/components/lid/LidParts";
 import PageHeader from "@/components/PageHeader";
 import { StatePicker } from "@/components/lid/StatePicker";
 import { LoginLink } from "@/components/auth/LoginDialog";
-import { ListSkeleton } from "@/components/Skeleton";
+import { ExamStartSkeleton } from "@/components/Skeleton";
 import { JsonLd, breadcrumbLd, quizPageMeta } from "@/lib/laixe/seo";
 import { ButtonLink, buttonVariants } from "@/components/ui/Button";
 
@@ -93,7 +93,7 @@ export default function Page() {
     <LidShell>
       <JsonLd data={breadcrumbLd([["Leben in Deutschland", "/leben-in-deutschland"], ["Thi thử", "/leben-in-deutschland/thi-thu"]])} />
       <PageHeader sec="lid" compact title="Thi thử" sub="Đề ngẫu nhiên 33 câu như bài thi thật — đề chỉ có tiếng Đức." />
-      <Suspense fallback={<ListSkeleton rows={4} />}>
+      <Suspense fallback={<ExamStartSkeleton />}>
         <Start />
       </Suspense>
     </LidShell>

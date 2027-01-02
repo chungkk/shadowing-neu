@@ -4,7 +4,7 @@ import { ExternalLink } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { BLOG_NAME, blogAuthor, blogPath, getStoredPost } from "@/lib/blog";
 import { toBlogForm } from "@/lib/blog-form";
-import { ListSkeleton } from "@/components/Skeleton";
+import { AdminSkeleton } from "@/components/Skeleton";
 import { ButtonLink } from "@/components/ui/Button";
 import AdminPageHeader from "../../_components/AdminPageHeader";
 import BlogEditor from "../BlogEditor";
@@ -36,7 +36,7 @@ async function EditPost({ params }: Props) {
 
 export default function EditBlogPostPage(props: Props) {
   return (
-    <Suspense fallback={<ListSkeleton />}>
+    <Suspense fallback={<AdminSkeleton />}>
       <EditPost {...props} />
     </Suspense>
   );

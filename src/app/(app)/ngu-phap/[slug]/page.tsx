@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import BlogBacklinks from "@/components/blog/BlogBacklinks";
-import { ListSkeleton } from "@/components/Skeleton";
+import { ArticleSkeleton } from "@/components/Skeleton";
 import GrammarLessonView from "@/components/grammar/GrammarLessonView";
 import {
   ALL_GRAMMAR_LESSONS,
@@ -170,7 +170,7 @@ async function GrammarLessonContent({ params }: PageProps) {
 export default function GrammarLessonPage(props: PageProps) {
   return (
     <main className="page gap-8" data-sec="de">
-      <Suspense fallback={<ListSkeleton rows={5} />}>
+      <Suspense fallback={<ArticleSkeleton />}>
         <GrammarLessonContent {...props} />
       </Suspense>
     </main>

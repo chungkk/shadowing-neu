@@ -1,14 +1,10 @@
-import Mascot from "@/components/Mascot";
+import { ListSkeleton } from "@/components/Skeleton";
 
+/** Dự phòng cho trang chưa có khung riêng. Trang mới: đặt <Suspense> trong trang với khung đúng dáng (components/Skeleton.tsx) */
 export default function Loading() {
   return (
-    <main role="status" className="page-loader flex min-h-[60vh] flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-      <Mascot loading className="size-32 sm:size-40" />
-      <p className="font-display text-lg font-bold tracking-[-0.02em]">Einen Moment…</p>
-      <span className="progress h-1.5 w-36" aria-hidden>
-        <span className="gap-bar block h-full rounded-full bg-accent [animation-duration:4s]" />
-      </span>
-      <p className="text-xs text-muted">Đang mở trang, chờ chút nhé</p>
+    <main className="page">
+      <ListSkeleton />
     </main>
   );
 }

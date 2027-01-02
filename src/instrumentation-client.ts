@@ -8,5 +8,6 @@ export function onRouterTransitionStart(url: string, type: "push" | "replace" | 
   if (type === "push" && isOutdated() && to.origin === location.origin && to.pathname !== location.pathname) {
     location.assign(to.href);
   }
+  document.documentElement.dataset.moved = ""; // bật nhịp chuyển trang (styles/motion/animations.css)
   window.dispatchEvent(new CustomEvent<string>(NAV_START, { detail: to.pathname + to.search }));
 }

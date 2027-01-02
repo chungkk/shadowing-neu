@@ -7,7 +7,7 @@ import { commentCountBySlug } from "@/lib/blog-comments";
 import { formatStars } from "@/lib/blog-meta";
 import { ratingBySlug } from "@/lib/blog-ratings";
 import LevelBadge from "@/components/LevelBadge";
-import { ListSkeleton } from "@/components/Skeleton";
+import { AdminSkeleton } from "@/components/Skeleton";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import DeleteButton from "../DeleteButton";
 import AdminPageHeader from "../_components/AdminPageHeader";
@@ -101,7 +101,7 @@ async function PostList() {
 
 export default function AdminBlogPage() {
   return (
-    <Suspense fallback={<ListSkeleton />}>
+    <Suspense fallback={<AdminSkeleton />}>
       <PostList />
     </Suspense>
   );

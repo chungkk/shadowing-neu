@@ -6,7 +6,7 @@ import { learnerRows, learningFeed, PILLAR_LABEL, PILLARS, topLessons, type Germ
 import type { QuizModule } from "@/lib/db";
 import { getState } from "@/lib/lid";
 import Avatar from "@/components/Avatar";
-import { ListSkeleton } from "@/components/Skeleton";
+import { AdminSkeleton } from "@/components/Skeleton";
 import AdminPageHeader from "../_components/AdminPageHeader";
 import KpiCard from "../_components/KpiCard";
 import LearningFeed, { quizPlace } from "../_components/LearningFeed";
@@ -222,7 +222,7 @@ async function Learning({ searchParams }: PageProps<"/admin/learning">) {
 
 export default function LearningPage(props: PageProps<"/admin/learning">) {
   return (
-    <Suspense fallback={<ListSkeleton />}>
+    <Suspense fallback={<AdminSkeleton />}>
       <Learning {...props} />
     </Suspense>
   );

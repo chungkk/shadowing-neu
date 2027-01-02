@@ -95,7 +95,7 @@ export default function Page() {
     <main className="page" data-sec="laixe">
       <JsonLd data={breadcrumbLd([["Lý thuyết lái xe", "/lai-xe"], ["Đề mẫu hạng B", "/lai-xe/de-mau"]])} />
       <PageHeader sec="laixe" compact title="Đề mẫu chính thức" sub="Musterbögen hạng B · mỗi đề 20 câu cơ bản + 10 câu hạng B. Đọc, luyện hoặc thi có giờ." />
-      <Suspense fallback={<ListSkeleton rows={6} />}>
+      <Suspense fallback={<ListSkeleton rows={6} title={false} />}>
         <Sheets />
       </Suspense>
     </main>

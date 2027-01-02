@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { BlogCardSkeleton } from "@/components/Skeleton";
 import { connection } from "next/server";
 import { ArrowRight } from "lucide-react";
 import BlogCard from "@/components/blog/BlogCard";
@@ -39,7 +40,7 @@ export default function BlogTeaser({ titleClass = "section-title" }: { titleClas
         fallback={
           <div className={GRID} aria-hidden>
             {[0, 1, 2].map((i) => (
-              <div key={i} className={`skeleton h-96 rounded-[var(--radius)] ${third(i)}`} />
+              <BlogCardSkeleton key={i} className={third(i)} />
             ))}
           </div>
         }

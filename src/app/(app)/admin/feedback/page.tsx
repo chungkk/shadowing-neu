@@ -7,7 +7,7 @@ import { removeFeedback, toggleFeedbackStatus } from "../actions";
 import DeleteButton from "../DeleteButton";
 import AdminPageHeader from "../_components/AdminPageHeader";
 import KpiCard from "../_components/KpiCard";
-import { ListSkeleton } from "@/components/Skeleton";
+import { AdminSkeleton } from "@/components/Skeleton";
 import { Button, ButtonLink } from "@/components/ui/Button";
 
 const KIND: Record<FeedbackKind, { label: string; className: string }> = {
@@ -169,7 +169,7 @@ async function FeedbackList({ searchParams }: { searchParams: Promise<Record<str
 
 export default function FeedbackPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return (
-    <Suspense fallback={<ListSkeleton />}>
+    <Suspense fallback={<AdminSkeleton />}>
       <FeedbackList searchParams={searchParams} />
     </Suspense>
   );

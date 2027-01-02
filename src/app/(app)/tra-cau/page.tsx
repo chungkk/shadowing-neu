@@ -52,9 +52,11 @@ export default function TraCauPage({ searchParams }: PageProps<"/tra-cau">) {
     <main className="share-wide mx-auto flex w-full max-w-[1800px] flex-col p-3 sm:p-4 md:p-6" data-sec="de">
       <Suspense
         fallback={
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-            <SearchTitle />
-            <div className="skeleton h-11 min-w-[min(100%,18rem)] flex-1 rounded-[var(--radius)]" />
+          <div className="skeleton-stage">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+              <SearchTitle />
+              <div className="skeleton h-11 min-w-[min(100%,18rem)] flex-1 rounded-[var(--radius)]" />
+            </div>
           </div>
         }
       >

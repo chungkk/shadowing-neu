@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { adminListUsers, type AdminUserRow } from "@/lib/db";
-import { ListSkeleton } from "@/components/Skeleton";
+import { AdminSkeleton } from "@/components/Skeleton";
 import Avatar from "@/components/Avatar";
 import { ExpIcon } from "@/components/PointsBadge";
 import { ChevronRight, Search, Users as UsersIcon, X } from "lucide-react";
@@ -246,7 +246,7 @@ async function Users({ searchParams }: PageProps<"/admin/users">) {
 
 export default function UsersPage(props: PageProps<"/admin/users">) {
   return (
-    <Suspense fallback={<ListSkeleton />}>
+    <Suspense fallback={<AdminSkeleton />}>
       <Users {...props} />
     </Suspense>
   );

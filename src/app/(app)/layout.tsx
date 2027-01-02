@@ -95,7 +95,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: ZONE_INIT_SCRIPT }} />
-        <link rel="prefetch" href="/mascot-loading.svg" as="image" />
+        <link rel="prefetch" href="/mascot-animated.svg" as="image" />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(siteJsonLd()) }} />
       </head>
       <body className="flex min-h-full">

@@ -10,7 +10,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { classGroups, classInfo, prefs } from "@/lib/laixe";
 import { AutoMarkToggle, ClassSelect, ResetProgress } from "@/components/laixe/Settings";
 import { SubHeader } from "@/components/quiz/QuizParts";
-import { ListSkeleton } from "@/components/Skeleton";
+import { CardsSkeleton } from "@/components/Skeleton";
 
 export const metadata: Metadata = { title: "Cài đặt – Lý thuyết lái xe", robots: { index: false } };
 
@@ -68,7 +68,7 @@ export default function Page() {
   return (
     <main className="page page-narrow" data-sec="laixe">
       <SubHeader sec="laixe" back="/lai-xe" backLabel="Lái xe" title="Cài đặt" sub="Hạng bằng đang học, cách đánh dấu câu và dữ liệu tiến độ." />
-      <Suspense fallback={<ListSkeleton rows={4} />}>
+      <Suspense fallback={<CardsSkeleton />}>
         <Settings />
       </Suspense>
     </main>

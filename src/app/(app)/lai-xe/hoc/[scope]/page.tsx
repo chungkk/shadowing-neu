@@ -6,7 +6,7 @@ import { quizBookmarks, quizStats } from "@/lib/db";
 import { CLASS_ORDER, DEFAULT_CLASS, forClient, prefs, scopeQuestions, type ClassId } from "@/lib/laixe";
 import { JsonLd, breadcrumbLd, fmtNum, quizLd, quizPageMeta } from "@/lib/laixe/seo";
 import DrivingRunner from "@/components/laixe/DrivingRunner";
-import { ListSkeleton } from "@/components/Skeleton";
+import { QuestionSkeleton } from "@/components/Skeleton";
 
 type P = PageProps<"/lai-xe/hoc/[scope]">;
 
@@ -92,7 +92,7 @@ export default function Page(props: P) {
       <Suspense>
         <ScopeLd params={props.params} />
       </Suspense>
-      <Suspense fallback={<ListSkeleton rows={4} />}>
+      <Suspense fallback={<QuestionSkeleton />}>
         <Learn {...props} />
       </Suspense>
     </main>

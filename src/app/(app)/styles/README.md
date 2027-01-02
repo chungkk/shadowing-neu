@@ -27,7 +27,7 @@ styles/
 │   ├── data.css           .table .progress .stat .empty .skeleton kbd
 │   ├── points.css         hiệu ứng điểm/Exp .pt-* .points-*
 │   └── mascot.css         linh vật .mascot-*
-├── motion/animations.css  keyframes dùng chung, .rise-in .sheet-* .shake .page-loader
+├── motion/animations.css  keyframes dùng chung, .rise-in .sheet-* .shake, nhịp chuyển trang, .nav-progress
 ├── layout/shell.css       khung trang: lề thanh chia sẻ, ẩn bottom-nav ở màn học/thi
 └── pages/               MỖI MÀN MỘT FILE
     ├── home.css               Trang chủ                 .home-*

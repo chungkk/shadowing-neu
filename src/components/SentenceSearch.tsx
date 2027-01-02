@@ -1,5 +1,6 @@
 "use client";
 
+import { PaneSkeleton } from "@/components/Skeleton";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -791,9 +792,9 @@ function reveal(el: HTMLElement, list: HTMLElement | null, sticky?: HTMLElement 
 function ResultSkeleton() {
   return (
     <div className={GRID} aria-hidden>
-      <div className="skeleton h-[30rem] rounded-[var(--radius-lg)] max-md:hidden" />
-      <div className="skeleton h-[30rem] rounded-[var(--radius-lg)] max-md:hidden" />
-      <div className="skeleton h-[30rem] rounded-[var(--radius-lg)] lg:max-xl:col-span-2" />
+      <PaneSkeleton media className="h-[30rem] max-md:hidden" />
+      <PaneSkeleton className="h-[30rem] max-md:hidden" />
+      <PaneSkeleton className="h-[30rem] lg:max-xl:col-span-2" />
     </div>
   );
 }

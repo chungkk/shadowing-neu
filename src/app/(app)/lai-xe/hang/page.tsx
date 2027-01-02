@@ -4,7 +4,7 @@ import { SubHeader } from "@/components/quiz/QuizParts";
 import { CLASS_ORDER, DEFAULT_CLASS, classGroups, classQuestionIds, prefs } from "@/lib/laixe";
 import { JsonLd, breadcrumbLd, fmtNum, quizPageMeta } from "@/lib/laixe/seo";
 import { ClassPicker } from "@/components/laixe/Settings";
-import { ListSkeleton } from "@/components/Skeleton";
+import { PickerSkeleton } from "@/components/Skeleton";
 
 export const metadata: Metadata = quizPageMeta({
   path: "/lai-xe/hang",
@@ -30,7 +30,7 @@ export default function Page() {
         title="Chọn hạng bằng lái xe"
         sub="Mỗi hạng có bộ câu hỏi và luật thi riêng. Phần cơ bản (Grundstoff) dùng chung, phần riêng (Zusatzstoff) theo hạng."
       />
-      <Suspense fallback={<ListSkeleton rows={6} />}>
+      <Suspense fallback={<PickerSkeleton />}>
         <Picker />
       </Suspense>
     </main>

@@ -12,7 +12,7 @@ import { adminSystemStats, AVATAR_DIR, DB_PATH, TTS_DIR } from "@/lib/db";
 import { describeActiveTtsProviders, hasAnyTtsProvider } from "@/lib/tts-providers";
 import { tinyAsrEnabled } from "@/lib/tinyasr";
 import { whisperEnabled } from "@/lib/whisper";
-import { ListSkeleton } from "@/components/Skeleton";
+import { AdminSkeleton } from "@/components/Skeleton";
 import AdminPageHeader from "../_components/AdminPageHeader";
 import KpiCard from "../_components/KpiCard";
 import SectionCard from "../_components/SectionCard";
@@ -161,7 +161,7 @@ async function SystemContent() {
 
 export default function AdminSystemPage() {
   return (
-    <Suspense fallback={<ListSkeleton />}>
+    <Suspense fallback={<AdminSkeleton />}>
       <SystemContent />
     </Suspense>
   );

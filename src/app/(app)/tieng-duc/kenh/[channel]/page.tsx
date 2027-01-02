@@ -196,7 +196,7 @@ async function ChannelView({ params }: PageProps<"/tieng-duc/kenh/[channel]">) {
 export default function Page(props: PageProps<"/tieng-duc/kenh/[channel]">) {
   return (
     <main className="page gap-8 md:gap-10" data-sec="de">
-      <Suspense fallback={<LessonGridSkeleton />}>
+      <Suspense fallback={<LessonGridSkeleton head wide />}>
         <ChannelView {...props} />
       </Suspense>
     </main>

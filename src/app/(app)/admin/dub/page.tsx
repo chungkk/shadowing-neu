@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { requireAdmin } from "@/lib/auth";
 import AdminPageHeader from "../_components/AdminPageHeader";
 import DubClient from "./DubClient";
-import { ListSkeleton } from "@/components/Skeleton";
+import { AdminSkeleton } from "@/components/Skeleton";
 
 export const metadata = {
   title: "Thuyết minh YouTube — HalloVN Admin",
@@ -24,7 +24,7 @@ async function DubPageInner() {
 
 export default function DubPage() {
   return (
-    <Suspense fallback={<ListSkeleton />}>
+    <Suspense fallback={<AdminSkeleton />}>
       <DubPageInner />
     </Suspense>
   );

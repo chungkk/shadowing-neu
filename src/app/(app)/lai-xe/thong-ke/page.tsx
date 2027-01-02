@@ -10,7 +10,7 @@ import { listQuizExams, quizBookmarks, quizStats } from "@/lib/db";
 import { classQuestionIds, isGrund, prefs } from "@/lib/laixe";
 import { summarize } from "@/lib/quiz/types";
 import { ExamHistory } from "@/components/laixe/ExamHistory";
-import { ListSkeleton } from "@/components/Skeleton";
+import { QuizStatsSkeleton } from "@/components/Skeleton";
 import Mascot from "@/components/Mascot";
 import PageHeader from "@/components/PageHeader";
 import { ButtonLink } from "@/components/ui/Button";
@@ -130,7 +130,7 @@ export default function Page() {
   return (
     <main className="page" data-sec="laixe">
       <PageHeader sec="laixe" compact title="Thống kê" sub="Tiến độ từng phần và kết quả các lần thi thử." />
-      <Suspense fallback={<ListSkeleton rows={6} />}>
+      <Suspense fallback={<QuizStatsSkeleton />}>
         <Stats />
       </Suspense>
     </main>

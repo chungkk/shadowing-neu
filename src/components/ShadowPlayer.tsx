@@ -1325,8 +1325,8 @@ export default function ShadowPlayer({
   const trBlock = (text: string, cls: string) =>
     trLoading(text) ? (
       <span className={`flex flex-col gap-1.5 py-1 ${cls}`} role="status">
-        <span className="skeleton block h-3.5 w-4/5" aria-hidden />
-        <span className="skeleton block h-3.5 w-1/2" aria-hidden />
+        <span className="skeleton-text w-4/5" aria-hidden />
+        <span className="skeleton-text w-1/2" aria-hidden />
         <span className="sr-only">Đang dịch…</span>
       </span>
     ) : (

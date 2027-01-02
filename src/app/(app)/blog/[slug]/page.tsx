@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ArrowLeft, ArrowRight, Star } from "lucide-react";
 import LevelBadge from "@/components/LevelBadge";
-import { ListSkeleton } from "@/components/Skeleton";
+import { BlogPostSkeleton } from "@/components/Skeleton";
 import { AuthorMark } from "@/components/blog/BlogByline";
 import BlogCard from "@/components/blog/BlogCard";
 import BlogComments from "@/components/blog/BlogComments";
@@ -213,7 +213,7 @@ async function PostContent({ params }: PageProps) {
 export default function BlogPostPage(props: PageProps) {
   return (
     <main className="page gap-8" data-sec="de">
-      <Suspense fallback={<ListSkeleton rows={5} />}>
+      <Suspense fallback={<BlogPostSkeleton />}>
         <PostContent {...props} />
       </Suspense>
     </main>

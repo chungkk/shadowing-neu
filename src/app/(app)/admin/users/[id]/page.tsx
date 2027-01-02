@@ -18,7 +18,7 @@ import {
 } from "@/lib/db";
 import { grammarRows, learningFeed, studySeconds } from "@/lib/admin-learning";
 import { getGrammarLesson } from "@/lib/grammar";
-import { ListSkeleton } from "@/components/Skeleton";
+import { AdminSkeleton } from "@/components/Skeleton";
 import Avatar from "@/components/Avatar";
 import { ExpIcon } from "@/components/PointsBadge";
 import {
@@ -395,7 +395,7 @@ async function Detail({ params, searchParams }: PageProps<"/admin/users/[id]">) 
 
 export default function UserDetailPage(props: PageProps<"/admin/users/[id]">) {
   return (
-    <Suspense fallback={<ListSkeleton />}>
+    <Suspense fallback={<AdminSkeleton />}>
       <Detail {...props} />
     </Suspense>
   );

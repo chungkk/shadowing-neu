@@ -15,7 +15,7 @@ import { OFTEN_WRONG, summarize } from "@/lib/quiz/types";
 import { ActionCard, ProgressBar } from "@/components/quiz/QuizParts";
 import InfoList from "@/components/InfoList";
 import PageHeader from "@/components/PageHeader";
-import { ListSkeleton } from "@/components/Skeleton";
+import { TopicsSkeleton } from "@/components/Skeleton";
 import { ButtonLink } from "@/components/ui/Button";
 
 const B_TREE = learnTree(DEFAULT_CLASS);
@@ -194,7 +194,7 @@ export default function Page() {
     <main className="page" data-sec="laixe">
       <JsonLd data={breadcrumbLd([["Lý thuyết lái xe", "/lai-xe"], ["Học theo chủ đề", "/lai-xe/hoc"]])} />
       <PageHeader sec="laixe" compact title="Học theo chủ đề" sub="Đọc lướt đáp án hoặc luyện chấm ngay." />
-      <Suspense fallback={<ListSkeleton rows={8} />}>
+      <Suspense fallback={<TopicsSkeleton sec="laixe" />}>
         <Topics />
       </Suspense>
 

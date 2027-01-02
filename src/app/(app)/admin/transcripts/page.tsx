@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { requireAdmin } from "@/lib/auth";
 import { lessonsByVideoIds, listSavedTranscripts } from "@/lib/db";
 import TranscriptList, { type SavedVideo } from "./TranscriptList";
-import { ListSkeleton } from "@/components/Skeleton";
+import { AdminSkeleton } from "@/components/Skeleton";
 import AdminPageHeader from "../_components/AdminPageHeader";
 import KpiCard from "../_components/KpiCard";
 
@@ -67,7 +67,7 @@ async function Transcripts() {
 
 export default function TranscriptsPage() {
   return (
-    <Suspense fallback={<ListSkeleton thumb />}>
+    <Suspense fallback={<AdminSkeleton thumb />}>
       <Transcripts />
     </Suspense>
   );

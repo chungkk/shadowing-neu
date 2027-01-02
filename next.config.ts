@@ -58,6 +58,8 @@ const nextConfig: NextConfig = {
     { source: "/lid/:file(q[^/]+\\.[0-9a-f]{8}\\.jpe?g)", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
     // Ảnh câu hỏi lái xe: tên có ngày phát hành của ảnh gốc → ảnh mới = tên mới
     { source: "/laixe/img/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+    // Linh vật có ở mọi đầu trang: không lưu đệm thì mỗi lần mở trang lại hỏi server, hình bật ra sau chữ
+    { source: "/:file(mascot[a-z-]*\\.svg)", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
     { source: "/lid/wappen/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=86400" }] },
   ],
   redirects: async () => [

@@ -8,7 +8,7 @@ import { WEB_BOGEN_LIMIT, bogenIds, classInfo, forClient, prefs } from "@/lib/la
 import DrivingExam from "@/components/laixe/DrivingExam";
 import DrivingRunner from "@/components/laixe/DrivingRunner";
 import { ExamLoginGate } from "@/components/lid/LidParts";
-import { ListSkeleton } from "@/components/Skeleton";
+import { QuestionSkeleton } from "@/components/Skeleton";
 
 type P = PageProps<"/lai-xe/de-mau/[n]">;
 
@@ -75,7 +75,7 @@ async function Sheet({ params, searchParams }: P) {
 export default function Page(props: P) {
   return (
     <main className="page" data-sec="laixe">
-      <Suspense fallback={<ListSkeleton rows={4} />}>
+      <Suspense fallback={<QuestionSkeleton />}>
         <Sheet {...props} />
       </Suspense>
     </main>

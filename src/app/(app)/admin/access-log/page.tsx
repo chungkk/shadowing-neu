@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/auth";
 import { ALERT, crawlAlerts, listRequests, LOG_DAYS, logSize, type CrawlAlert } from "@/lib/access-log";
 import { getUserById } from "@/lib/db";
-import { ListSkeleton } from "@/components/Skeleton";
+import { AdminSkeleton } from "@/components/Skeleton";
 import { ButtonLink } from "@/components/ui/Button";
 import AdminPageHeader from "../_components/AdminPageHeader";
 import SectionCard from "../_components/SectionCard";
@@ -155,7 +155,7 @@ export default function AccessLogPage({ searchParams }: { searchParams: Promise<
         title="Nhật ký truy cập"
         description="Ai đang mở bài hoặc tra câu nhiều bất thường. Bấm vào tài khoản hoặc IP để xem từng request."
       />
-      <Suspense fallback={<ListSkeleton />}>
+      <Suspense fallback={<AdminSkeleton />}>
         <Content searchParams={searchParams} />
       </Suspense>
     </>

@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Puzzle } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
-import { ListSkeleton } from "@/components/Skeleton";
+import { VideoGridSkeleton } from "@/components/Skeleton";
 import { buttonVariants } from "@/components/ui/Button";
 import YouTubeDubClient, { type DubSuggestion } from "@/components/YouTubeDubClient";
 import { getCurrentUser } from "@/lib/auth";
@@ -84,7 +84,7 @@ export default function ThuyetMinhPage() {
         }
       />
 
-      <Suspense fallback={<ListSkeleton />}>
+      <Suspense fallback={<VideoGridSkeleton />}>
         <DubPageContent />
       </Suspense>
     </main>

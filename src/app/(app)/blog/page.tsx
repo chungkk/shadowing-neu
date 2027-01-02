@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import PageHeader from "@/components/PageHeader";
-import { ListSkeleton } from "@/components/Skeleton";
+import { BlogListSkeleton } from "@/components/Skeleton";
 import BlogCatalog from "@/components/blog/BlogCatalog";
 import { BLOG_NAME, blogAuthor, blogPath, listBlogPosts, listBlogSummaries } from "@/lib/blog";
 import { pageMeta } from "@/lib/page-meta";
@@ -61,7 +61,7 @@ export default function BlogIndexPage() {
   return (
     <main className="page gap-7" data-sec="de">
       <PageHeader sec="de" title={BLOG_NAME} sub="Cụm từ, câu nói và những chỗ dễ nhầm trong tiếng Đức, giải thích bằng tiếng Việt." />
-      <Suspense fallback={<ListSkeleton rows={4} title={false} />}>
+      <Suspense fallback={<BlogListSkeleton />}>
         <BlogList />
       </Suspense>
     </main>

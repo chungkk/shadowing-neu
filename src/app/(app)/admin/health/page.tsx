@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { requireAdmin } from "@/lib/auth";
 import { alignFailures } from "@/lib/db";
 import { lastHealthReport } from "@/lib/health";
-import { ListSkeleton } from "@/components/Skeleton";
+import { AdminSkeleton } from "@/components/Skeleton";
 import HealthClient from "./HealthClient";
 
 async function HealthContent() {
@@ -12,7 +12,7 @@ async function HealthContent() {
 
 export default function AdminHealthPage() {
   return (
-    <Suspense fallback={<ListSkeleton />}>
+    <Suspense fallback={<AdminSkeleton />}>
       <HealthContent />
     </Suspense>
   );

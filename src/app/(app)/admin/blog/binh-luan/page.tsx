@@ -4,7 +4,7 @@ import { Check, EyeOff } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { blogPath, listStoredPosts } from "@/lib/blog";
 import { commentCounts, listComments, type CommentFilter } from "@/lib/blog-comments";
-import { ListSkeleton } from "@/components/Skeleton";
+import { AdminSkeleton } from "@/components/Skeleton";
 import { Button } from "@/components/ui/Button";
 import DeleteButton from "../../DeleteButton";
 import AdminPageHeader from "../../_components/AdminPageHeader";
@@ -96,7 +96,7 @@ async function CommentList({ searchParams }: Props) {
 
 export default function AdminCommentsPage(props: Props) {
   return (
-    <Suspense fallback={<ListSkeleton />}>
+    <Suspense fallback={<AdminSkeleton />}>
       <CommentList {...props} />
     </Suspense>
   );

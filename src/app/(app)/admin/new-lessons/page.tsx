@@ -7,7 +7,7 @@ import { lessonPath } from "@/lib/slug";
 import type { SubFix } from "@/lib/sub-check";
 import { formatTime } from "@/lib/subtitles";
 import LevelBadge from "@/components/LevelBadge";
-import { ListSkeleton } from "@/components/Skeleton";
+import { AdminSkeleton } from "@/components/Skeleton";
 import { ButtonLink } from "@/components/ui/Button";
 import AdminPageHeader from "../_components/AdminPageHeader";
 import SectionCard from "../_components/SectionCard";
@@ -157,7 +157,7 @@ async function NewLessons() {
 
 export default function NewLessonsPage() {
   return (
-    <Suspense fallback={<ListSkeleton />}>
+    <Suspense fallback={<AdminSkeleton />}>
       <NewLessons />
     </Suspense>
   );

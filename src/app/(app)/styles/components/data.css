@@ -74,32 +74,48 @@
     @apply select-none [-webkit-touch-callout:none];
   }
 
+  /* Khung giữ chỗ (Skeleton.tsx): sắc nhạt của màu khu. Một dải sáng mềm đi ngang CẢ TRANG: nền gắn theo màn hình (fixed)
+     nên mọi khối sáng cùng nhịp, không mỗi khối một vệt riêng. */
+  .skeleton,
+  .skeleton-text::before {
+    --sk: color-mix(in srgb, var(--sec-ink) 9%, transparent);
+    --sk-hi: color-mix(in srgb, var(--sec-ink) 4%, transparent);
+    background: linear-gradient(100deg, var(--sk) 35%, var(--sk-hi) 50%, var(--sk) 65%) fixed 0 0 / 200vw 100vh;
+    animation: skeleton-sweep 2s linear infinite;
+  }
+
   .skeleton {
-    @apply rounded-lg;
-    background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--card) 70%, transparent) 50%, transparent 70%) var(--card-2);
-    background-size: 220% 100%;
-    animation: shimmer 1.4s linear infinite;
+    border-radius: var(--radius-sm);
   }
 
-  /* Linh vật đè giữa khung xương trên một thẻ nhỏ. Khung dài hơn màn hình thì linh vật bám theo màn */
-  .skeleton-stage {
+  /* Một dòng chữ: hộp cao đúng 1 dòng của cỡ chữ đang dùng, nét bên trong dày bằng thân chữ */
+  .skeleton-text {
+    display: block;
     position: relative;
+    height: 1lh;
   }
 
-  .skeleton-mascot {
-    @apply pointer-events-none absolute inset-0 z-1 flex items-start justify-center;
+  .skeleton-text::before {
+    content: "";
+    position: absolute;
+    inset: calc((1lh - 0.64em) / 2) 0;
+    border-radius: min(0.24em, 5px);
   }
 
-  .skeleton-mascot > div {
-    @apply sticky flex flex-col items-center gap-1.5 rounded-[1.75rem] border border-line px-7 pt-5 pb-4 text-sm font-semibold text-muted;
-    top: 22vh;
-    margin-top: clamp(0px, 9%, 7rem);
-    background: var(--raised);
-    box-shadow: var(--shadow-md);
+  .skeleton-ring {
+    display: block;
+    border: 14px solid color-mix(in srgb, var(--sec-ink) 9%, transparent);
+    border-radius: 50%;
+  }
+
+  /* Giữ footer ở dưới màn hình trong lúc chờ. Nhịp hiện: motion/animations.css */
+  .skeleton-stage {
+    min-height: 80svh;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .skeleton {
+    .skeleton,
+    .skeleton-text::before {
       animation: none;
     }
   }

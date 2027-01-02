@@ -5,14 +5,15 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { NAV_START } from "@/lib/nav-signal";
 
 const SHOW_AFTER_MS = 100; // trang mở nhanh hơn mức này thì không cần hiện gì
+const DONE_MS = 300; // khớp nav-progress-done (styles/motion/animations.css)
 const GIVE_UP_MS = 20_000; // chuyển trang bị huỷ (vd. server đưa về đúng trang cũ) → tự ẩn
 
-/** Thanh mảnh trên cùng: hiện khi bấm link mà trang mới chưa kịp mở, để biết cú bấm đã được nhận */
+/** Thanh mảnh trên cùng: hiện khi bấm link mà trang mới chưa kịp mở, để biết cú bấm đã được nhận. Trang mở thì đầy thanh rồi mờ đi */
 export default function NavProgress() {
   const pathname = usePathname();
   const search = useSearchParams().toString();
   const here = pathname + (search ? `?${search}` : "");
-  const [from, setFrom] = useState<string | null>(null); // trang đang đứng lúc thanh hiện; đổi trang → tự ẩn
+  const [from, setFrom] = useState<string | null>(null); // trang đang đứng lúc thanh hiện; đổi trang → đầy thanh rồi ẩn
 
   useEffect(() => {
     let show: ReturnType<typeof setTimeout> | undefined;
@@ -43,10 +44,17 @@ export default function NavProgress() {
     };
   }, [here]);
 
-  if (from !== here) return null;
+  const done = from !== null && from !== here;
+  useEffect(() => {
+    if (!done) return;
+    const t = setTimeout(() => setFrom(null), DONE_MS);
+    return () => clearTimeout(t);
+  }, [done]);
+
+  if (from === null) return null;
   return (
-    <div role="status" className="nav-progress">
-      <span className="sr-only">Đang mở trang</span>
+    <div role="status" className="nav-progress" data-done={done || undefined}>
+      {!done && <span className="sr-only">Đang mở trang</span>}
     </div>
   );
 }

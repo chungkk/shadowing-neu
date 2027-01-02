@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { requireAdmin } from "@/lib/auth";
 import { BLOG_AUTHOR, BLOG_NAME } from "@/lib/blog";
 import { emptyBlogForm } from "@/lib/blog-form";
-import { ListSkeleton } from "@/components/Skeleton";
+import { AdminSkeleton } from "@/components/Skeleton";
 import AdminPageHeader from "../../_components/AdminPageHeader";
 import BlogEditor from "../BlogEditor";
 
@@ -18,7 +18,7 @@ async function NewPost() {
 
 export default function NewBlogPostPage() {
   return (
-    <Suspense fallback={<ListSkeleton />}>
+    <Suspense fallback={<AdminSkeleton />}>
       <NewPost />
     </Suspense>
   );
