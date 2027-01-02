@@ -7,7 +7,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Mascot } from "@/components/Mascot";
 import { StreakToast } from "@/components/Points";
 import { ReminderSync } from "@/components/ReminderSync";
-import { StudyTodayBanner } from "@/components/StudyTodayBanner";
 import { DISPLAY, Text } from "@/components/Text";
 import { ThemeRoot } from "@/components/ThemeRoot";
 import { initAds } from "@/lib/ads";
@@ -128,7 +127,6 @@ export default function RootLayout() {
         <ThemeRoot>
           <AppStack />
           <StreakToast />
-          <StudyTodayBanner />
         </ThemeRoot>
         <ReminderSync />
       </AuthProvider>

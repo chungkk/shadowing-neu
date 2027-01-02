@@ -32,8 +32,9 @@ export async function POST(req: Request) {
   if (user instanceof Response) return user;
   const b = await body<{ seen: unknown; read: unknown; deleted: unknown; restored: unknown }>(req, 16 * 1024);
   const valid = new Set([...ownNotices(user.id), ...noticesFor({ name: user.name, createdAt: sqliteTime(user.createdAt) })].map((n) => n.id));
-  // + nhắc "Ôn N từ đến hạn" của chuông web: mỗi ngày 1 id (review:YYYY-MM-DD) → đọc hay xoá rồi thì hôm sau mới nhắc lại
-  const ok = (x: unknown): x is string => typeof x === "string" && (valid.has(x) || /^review:\d{4}-\d{2}-\d{2}$/.test(x));
+  // + thư mỗi ngày 1 id do máy người học tự thêm: "Ôn N từ đến hạn" của web (review:YYYY-MM-DD), "Hôm nay bạn đã học" của app (today:…)
+  // → đọc hay xoá rồi thì hôm sau mới hiện lại
+  const ok = (x: unknown): x is string => typeof x === "string" && (valid.has(x) || /^(review|today):\d{4}-\d{2}-\d{2}$/.test(x));
   const list = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter(ok))] : []);
   const ids = (v: unknown) => (v === "all" ? [...valid] : list(v));
   return Response.json(markNotices(user.id, { seen: ids(b.seen), read: ids(b.read), deleted: list(b.deleted), restored: list(b.restored) }));

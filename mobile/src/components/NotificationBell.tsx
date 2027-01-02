@@ -10,12 +10,14 @@ import { Mascot } from "./Mascot";
 import { MascotLoader } from "./MascotLoader";
 import { Text } from "./Text";
 import { Button, ErrorText } from "./ui";
+import { todayKey } from "@shared/milestones";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { haptic } from "@/lib/haptics";
 import { useI18n, type Lang } from "@/lib/i18n";
 import { FORM_MAX } from "@/lib/layout";
 import { onRefreshNotices } from "@/lib/notice-refresh";
+import { flushStudy } from "@/lib/study-sync";
 import { C, STICKER, isDark } from "@/lib/theme";
 
 /** Giống src/lib/notifications.ts trên web — server trả về, app chỉ hiển thị */
@@ -23,6 +25,13 @@ type NoticeLink = { href: string; label: string; sec?: "de" | "laixe" | "lid" };
 type Notice = { id: string; at: number; title: string; body: string; href?: string; links?: NoticeLink[] };
 type NoticeState = { seen: string[]; read: string[]; deleted: string[] };
 type Inbox = NoticeState & { notices: Notice[] };
+/** GET /progress/today: gộp cả web lẫn app */
+type Today = { shadow: number; dictSentences: number; dictWords: number };
+const SETTLE_MS = 600; // AuthProvider cũng nghe lúc quay lại app để mở lại hàng gửi → chờ nó chạy trước
+const FLUSH_WAIT_MS = 4000;
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const isToday = (n: Notice) => n.id.startsWith("today:");
+
 /** Thời gian còn hoàn tác được sau khi xoá */
 const UNDO_MS = 7000;
 const add = (list: string[], ids: string[]) => [...new Set([...list, ...ids])];
@@ -39,6 +48,7 @@ function appPath(href: string, noticeId: string): Href | null {
   if (own) return `/lesson/${own[1]}`;
   const path = href.split(/[?#]/)[0];
   if (path === "/tieng-duc" || path.startsWith("/tieng-duc/")) return "/";
+  if (path === "/stats") return "/stats";
   if (path === "/ngu-phap") return "/grammar";
   if (path.startsWith("/ngu-phap/")) return `/grammar/${path.slice("/ngu-phap/".length)}`;
   if (path === "/lai-xe" || path.startsWith("/lai-xe/")) return "/laixe";
@@ -70,6 +80,7 @@ export function NotificationBell() {
   const uid = user?.id ?? null;
   const [open, setOpen] = useState(false);
   const [inbox, setInbox] = useState<Inbox | null>(null);
+  const [today, setToday] = useState<{ day: string; study: Today } | null>(null);
   const [loadError, setLoadError] = useState("");
   const [now, setNow] = useState(() => Date.now());
   const [openId, setOpenId] = useState<string | null>(null); // thư đang mở đọc
@@ -82,6 +93,7 @@ export function NotificationBell() {
     setPrevUid(uid);
     setOpen(false);
     setInbox(null);
+    setToday(null);
     setLoadError("");
     setOpenId(null);
     setUndo([]);
@@ -102,14 +114,32 @@ export function NotificationBell() {
 
   useFocusEffect(
     useCallback(() => {
-      void load();
+      let on = true;
+      const loadToday = async () => {
+        if (uid === null) return;
+        try {
+          await wait(SETTLE_MS);
+          await Promise.race([flushStudy(), wait(FLUSH_WAIT_MS)]); // câu vừa học phải lên server đã
+          const day = todayKey();
+          const study = await api<Today>(`/progress/today?tz=${new Date().getTimezoneOffset()}`, { timeoutMs: 8000 });
+          if (on) setToday({ day, study });
+        } catch {
+          // Mất mạng → lần sau
+        }
+      };
+      const refresh = () => {
+        void load();
+        void loadToday();
+      };
+      refresh();
       const off = onRefreshNotices(() => void load());
-      const sub = AppState.addEventListener("change", (s) => s === "active" && void load());
+      const sub = AppState.addEventListener("change", (s) => s === "active" && refresh());
       return () => {
+        on = false;
         off();
         sub.remove();
       };
-    }, [load]),
+    }, [load, uid]),
   );
 
   /** Đổi ngay trên màn hình rồi ghi lên server; ghi lỗi thì tải lại cho đúng với server */
@@ -141,7 +171,23 @@ export function NotificationBell() {
 
   const readSet = useMemo(() => new Set(inbox?.read ?? []), [inbox]);
   const seenSet = useMemo(() => new Set(inbox?.seen ?? []), [inbox]);
-  const notices = useMemo(() => inbox?.notices.filter((n) => !inbox.deleted.includes(n.id)) ?? [], [inbox]);
+  // Thư "Hôm nay bạn đã học": mỗi ngày 1 thư ở trên cùng, số câu cập nhật dần; đọc hay xoá rồi thì hôm sau mới có thư mới
+  const todayNotice = useMemo((): Notice | null => {
+    if (!today) return null;
+    const { shadow, dictSentences, dictWords } = today.study;
+    const id = `today:${today.day}`;
+    if (!shadow && !dictSentences)
+      return { id, at: 0, title: t("today.none"), body: t("today.noneHint"), links: [{ href: "/tieng-duc", label: t("library.title"), sec: "de" }] };
+    const body = [
+      shadow && `${t("today.shadow")}: ${t("sentences", { n: shadow })}`,
+      dictSentences && `${t("today.dict")}: ${t("sentences", { n: dictSentences })}, ${t("today.words", { n: dictWords })}`,
+    ];
+    return { id, at: 0, title: t("today.title"), body: body.filter(Boolean).join("\n"), links: [{ href: "/stats", label: t("stats.title") }] };
+  }, [today, t]);
+  const notices = useMemo(
+    () => (inbox ? [...(todayNotice ? [todayNotice] : []), ...inbox.notices].filter((n) => !inbox.deleted.includes(n.id)) : []),
+    [inbox, todayNotice],
+  );
 
   if (!user) return null;
 
@@ -177,8 +223,8 @@ export function NotificationBell() {
     haptic.select();
     setNow(Date.now());
     setOpen(true);
-    // Mở sẵn thư mới nhất chưa đọc: nút của nó bấm được ngay
-    const first = unread[0];
+    // Mở sẵn thư mới nhất chưa đọc (thư hôm nay nhường thư khác): nút của nó bấm được ngay
+    const first = unread.find((n) => !isToday(n)) ?? unread[0];
     setOpenId(first?.id ?? null);
     if (first) update({ seen: notices.map((n) => n.id), read: [first.id] });
     else void load();
@@ -363,10 +409,10 @@ export function NotificationBell() {
                             </View>
                             {!expanded && (
                               <Text numberOfLines={1} style={{ color: C.muted, fontSize: 13 }}>
-                                {n.body}
+                                {n.body.replace("\n", " · ")}
                               </Text>
                             )}
-                            <Text style={{ color: C.muted, fontSize: 11 }}>{relativeTime(n.at, now, lang)}</Text>
+                            <Text style={{ color: C.muted, fontSize: 11 }}>{isToday(n) ? t("today.day") : relativeTime(n.at, now, lang)}</Text>
                           </View>
                         </Pressable>
                         {expanded && (
