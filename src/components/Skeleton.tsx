@@ -169,7 +169,7 @@ export function LessonGridSkeleton({ count = 8, head = false, wide = false }: { 
 /** Màn học một bài — khớp 3 cột của ShadowPlayer (Chính tả / Shadowing) */
 export function PlayerSkeleton({ children }: { children?: ReactNode }) {
   return (
-    <Stage className="lesson mx-auto flex w-full max-w-[1800px] flex-col gap-3 p-3 sm:gap-4 sm:p-4 md:p-6" label="Đang mở bài">
+    <Stage className="lesson mx-auto flex w-full max-w-[1800px] flex-col gap-3 p-3 sm:gap-4 sm:p-4 md:p-6 lg:min-h-[calc(100svh-3.5rem)]" label="Đang mở bài">
       <div className="flex min-h-10 items-center gap-4">
         <Text className="w-8 shrink-0 text-sm sm:w-20" />
         <Text className="w-4/5 max-w-xl text-lg" />
@@ -308,12 +308,47 @@ export function SettingsSkeleton() {
   );
 }
 
-/** Danh sách hàng trong một thẻ (câu sai, câu đánh dấu, đề mẫu…). title: trang chưa có tiêu đề ở ngoài */
+/** Danh sách hàng trong một thẻ (câu sai, câu đánh dấu…). title: trang chưa có tiêu đề ở ngoài */
 export function ListSkeleton({ rows = 6, title = true }: { rows?: number; title?: boolean }) {
   return (
     <Stage className="flex flex-col gap-7">
       {title && <Head />}
       <Rows rows={rows} />
+    </Stage>
+  );
+}
+
+/** Đề mẫu lái xe: thẻ "Đã đậu" + lưới thẻ từng đề. Số đề và tên nút biết trước nên hiện thật */
+export function BogenSkeleton({ count }: { count: number }) {
+  return (
+    <Stage className="flex flex-col gap-[inherit]">
+      <div className="card flex flex-col gap-2" aria-hidden>
+        <p className="flex items-baseline justify-between gap-2">
+          <span className="text-sm font-semibold text-muted">Đã đậu</span>
+          <Text className="w-16 text-xl" />
+        </p>
+        <div className="progress" />
+        <Text className="field-hint w-4/5 max-w-sm" />
+      </div>
+      <ul className="grid gap-3 min-[420px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4" aria-hidden>
+        {times(count, (i) => (
+          <li key={i} className="tile flex flex-col gap-3">
+            <span className="font-display text-xl font-extrabold tracking-[-0.02em]">Đề {i + 1}</span>
+            <span className="flex h-2 gap-1">
+              {times(3, (k) => (
+                <span key={k} className="h-2 flex-1 rounded-full bg-line" />
+              ))}
+            </span>
+            <span className="flex gap-1.5">
+              {["Đọc", "Luyện", "Thi"].map((label) => (
+                <span key={label} className="btn btn-sm flex-1 text-muted">
+                  {label}
+                </span>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
     </Stage>
   );
 }

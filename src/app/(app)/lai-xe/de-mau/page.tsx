@@ -7,7 +7,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { bogenProgress } from "@/lib/db";
 import { BOGEN_COUNT, WEB_BOGEN_LIMIT } from "@/lib/laixe";
 import { JsonLd, breadcrumbLd, quizPageMeta } from "@/lib/laixe/seo";
-import { ListSkeleton } from "@/components/Skeleton";
+import { BogenSkeleton } from "@/components/Skeleton";
 import { ButtonLink, buttonVariants } from "@/components/ui/Button";
 
 // Danh sách nút mở từng đề mẫu → noindex để tránh trang công cụ mỏng
@@ -95,7 +95,7 @@ export default function Page() {
     <main className="page" data-sec="laixe">
       <JsonLd data={breadcrumbLd([["Lý thuyết lái xe", "/lai-xe"], ["Đề mẫu hạng B", "/lai-xe/de-mau"]])} />
       <PageHeader sec="laixe" compact title="Đề mẫu chính thức" sub="Musterbögen hạng B · mỗi đề 20 câu cơ bản + 10 câu hạng B. Đọc, luyện hoặc thi có giờ." />
-      <Suspense fallback={<ListSkeleton rows={6} title={false} />}>
+      <Suspense fallback={<BogenSkeleton count={Math.min(WEB_BOGEN_LIMIT, BOGEN_COUNT)} />}>
         <Sheets />
       </Suspense>
     </main>
