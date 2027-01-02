@@ -59,7 +59,8 @@ Nền trang (`data-zone` trên `<html>`) và màu nhận diện (`data-sec` trê
 ## 3. Popup & Thông báo chuẩn
 
 - **`.dialog-backdrop` + `.dialog`**: nền mờ tối trung tính + blur, bo góc lớn (`20px`), hỗ trợ bottom-sheet trên mobile và modal căn giữa trên desktop.
-- **`.popover`**: bề mặt `--raised`, viền `--border`, bóng `--shadow-md` (menu tài khoản, chuông thông báo `ReminderBell`).
+- **`.popover`**: bề mặt `--raised`, viền `--border`, bóng `--shadow-md` (menu tài khoản, chuông thông báo `NotificationBell`).
+- **Hộp thư thông báo** (`NotificationBell`, web + app): mỗi thông báo là một thư thu gọn một dòng; chưa đọc thì chữ đậm + chấm xanh. Mở chuông là mở sẵn thư mới nhất chưa đọc, chạm để mở thư khác. Nút Xoá nằm trong thư đang mở (app: thêm vuốt sang trái), cuối hộp thư có "Đánh dấu đã đọc" và "Xoá đã đọc". Xoá không hỏi lại mà cho hoàn tác 7 giây.
 - **`.alert` (`.alert-info`, `.alert-ok`, `.alert-warn`, `.alert-err`)**: nền nhạt + viền mảnh cùng màu trạng thái. `.alert-info` trung tính (nền `--card`), không dùng xanh lá.
 - **`.toast`**: thanh nổi độ tương phản cao (`--foreground` / `--background` hoặc xanh lá/đỏ ngữ nghĩa).
 

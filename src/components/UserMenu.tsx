@@ -3,7 +3,6 @@ import { getCurrentUser } from "@/lib/auth";
 import { dueCount, getPoints, streakInfo } from "@/lib/db";
 import PointsBadge, { StreakBadge } from "./PointsBadge";
 import NotificationBell from "./NotificationBell";
-import { sqliteTime } from "@/lib/notifications";
 import { LoginLink } from "./auth/LoginDialog";
 import Sidebar, { DeutschOnly, HeaderNav, UserDropdown } from "./Sidebar";
 import { ButtonLink, buttonVariants } from "@/components/ui/Button";
@@ -45,7 +44,7 @@ export default async function UserMenu() {
         <PointsBadge initial={getPoints(user.id).total} />
       </DeutschOnly>
       <NotificationBell
-        user={{ id: user.id, name: user.name, createdAt: sqliteTime(user.createdAt) }}
+        userId={user.id}
         due={due}
         day={new Date().toISOString().slice(0, 10)}
       />

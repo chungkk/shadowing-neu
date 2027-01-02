@@ -265,12 +265,13 @@ function open() {
       at INTEGER NOT NULL, -- ms
       PRIMARY KEY (user_id, module, key)
     );
-    -- Hộp thư thông báo (chuông web + app): có dòng = đã thấy, read = 1 khi đã đọc
+    -- Hộp thư thông báo (chuông web + app): có dòng = đã thấy, read = 1 khi đã đọc, deleted = 1 khi người học xoá
     CREATE TABLE IF NOT EXISTS notice_state (
       user_id INTEGER NOT NULL,
       notice_id TEXT NOT NULL,
       read INTEGER NOT NULL DEFAULT 0,
       at INTEGER NOT NULL, -- ms
+      deleted INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (user_id, notice_id)
     );
     CREATE TABLE IF NOT EXISTS vocab_examples (
@@ -464,6 +465,8 @@ function open() {
   // Phụ đề YouTube trước đây chỉ lưu 7 ngày → giờ lưu vĩnh viễn
   db.exec("UPDATE transcript_cache SET expires_at = NULL WHERE key LIKE 'ytp:%' AND expires_at IS NOT NULL");
   // Cột thời điểm lưu (cho trang admin "Phụ đề đã lưu")
+  const noticeCols = db.prepare("PRAGMA table_info(notice_state)").all() as { name: string }[];
+  if (!noticeCols.some((c) => c.name === "deleted")) db.exec("ALTER TABLE notice_state ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0");
   const cols = db.prepare("PRAGMA table_info(transcript_cache)").all() as { name: string }[];
   if (!cols.some((c) => c.name === "updated_at")) db.exec("ALTER TABLE transcript_cache ADD COLUMN updated_at INTEGER");
   // Ngôn ngữ giao diện app theo tài khoản (NULL = chưa chọn)

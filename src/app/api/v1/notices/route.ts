@@ -11,24 +11,30 @@ const ownNotices = (userId: number, lang: "vi" | "de" = "vi") =>
 
 /**
  * Hộp thư thông báo của chuông — dùng chung web + app để số chưa đọc khớp nhau.
- * GET [?lang=de] → { notices, seen, read }
- * POST { seen?: string[], read?: string[] | "all" } → { seen, read } (chỉ thêm, không bỏ)
+ * GET [?lang=de] → { notices, seen, read, deleted } (notices đã bỏ thư người học xoá, nên app bản cũ cũng không thấy)
+ * POST { seen?: string[], read?: string[] | "all", deleted?: string[], restored?: string[] } → { seen, read, deleted }
+ * seen / read chỉ thêm, không bỏ; restored: hoàn tác xoá
  */
 export async function GET(req: NextRequest) {
   const user = await apiUser();
   if (user instanceof Response) return user;
   const lang = req.nextUrl.searchParams.get("lang") === "de" ? "de" : "vi";
-  const notices = [...ownNotices(user.id, lang), ...noticesFor({ name: user.name, createdAt: sqliteTime(user.createdAt) }, lang)].sort((a, b) => b.at - a.at);
-  return Response.json({ notices, ...getNoticeState(user.id) });
+  const state = getNoticeState(user.id);
+  const gone = new Set(state.deleted);
+  const notices = [...ownNotices(user.id, lang), ...noticesFor({ name: user.name, createdAt: sqliteTime(user.createdAt) }, lang)]
+    .filter((n) => !gone.has(n.id))
+    .sort((a, b) => b.at - a.at);
+  return Response.json({ notices, ...state });
 }
 
 export async function POST(req: Request) {
   const user = await apiUser();
   if (user instanceof Response) return user;
-  const b = await body<{ seen: unknown; read: unknown }>(req, 16 * 1024);
+  const b = await body<{ seen: unknown; read: unknown; deleted: unknown; restored: unknown }>(req, 16 * 1024);
   const valid = new Set([...ownNotices(user.id), ...noticesFor({ name: user.name, createdAt: sqliteTime(user.createdAt) })].map((n) => n.id));
-  // + nhắc "Ôn N từ đến hạn" của chuông web: mỗi ngày 1 id (review:YYYY-MM-DD) → đọc rồi thì hết chấm đỏ tới hôm sau
+  // + nhắc "Ôn N từ đến hạn" của chuông web: mỗi ngày 1 id (review:YYYY-MM-DD) → đọc hay xoá rồi thì hôm sau mới nhắc lại
   const ok = (x: unknown): x is string => typeof x === "string" && (valid.has(x) || /^review:\d{4}-\d{2}-\d{2}$/.test(x));
-  const ids = (v: unknown) => (v === "all" ? [...valid] : Array.isArray(v) ? [...new Set(v.filter(ok))] : []);
-  return Response.json(markNotices(user.id, ids(b.seen), ids(b.read)));
+  const list = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter(ok))] : []);
+  const ids = (v: unknown) => (v === "all" ? [...valid] : list(v));
+  return Response.json(markNotices(user.id, { seen: ids(b.seen), read: ids(b.read), deleted: list(b.deleted), restored: list(b.restored) }));
 }

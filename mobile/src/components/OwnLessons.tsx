@@ -9,6 +9,7 @@ import { Button, Card, ErrorText, Input } from "@/components/ui";
 import { api, type LessonSummary, type OwnPending, type OwnStatus } from "@/lib/api";
 import { haptic } from "@/lib/haptics";
 import { serverError, useI18n } from "@/lib/i18n";
+import { refreshNotices } from "@/lib/notice-refresh";
 import { setPointsTotal, usePoints } from "@/lib/points";
 import { C } from "@/lib/theme";
 
@@ -33,6 +34,7 @@ export function useOwnPendingPoll(userId: number | undefined, pending: OwnPendin
             if (!on || JSON.stringify(s.pending) === key) return;
             setPointsTotal(userId, s.points); // tạo được bài thì server mới trừ Exp
             void reload();
+            refreshNotices();
           },
           () => {},
         );

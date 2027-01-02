@@ -1,5 +1,5 @@
-// Hộp thư thông báo của chuông (web + app, trạng thái đã thấy / đã đọc lưu trên server: lib/notice-state.ts). Thêm thông báo chung: thêm 1 mục vào NOTICES (id không đổi về sau,
-// vì trạng thái đã đọc lưu theo id trên máy người học).
+// Hộp thư thông báo của chuông (web + app, trạng thái đã thấy / đã đọc / đã xoá lưu trên server: lib/notice-state.ts). Thêm thông báo chung: thêm 1 mục vào NOTICES (id không đổi về sau,
+// vì trạng thái lưu theo id: đổi id thì thư đã xoá hiện lại).
 
 export type NoticeLink = { href: string; label: string; sec?: "de" | "laixe" | "lid" };
 
@@ -9,7 +9,7 @@ export type Notice = {
   at: number;
   title: string;
   body: string;
-  /** Bấm cả thông báo thì tới đây */
+  /** App bản cũ (≤ 1.0.8): bấm cả thông báo thì tới đây. Bản mới mở thư ra đọc, đi tiếp bằng links */
   href?: string;
   /** Các nút nhỏ dưới nội dung */
   links?: NoticeLink[];
@@ -23,8 +23,7 @@ const NOTICES: Notice[] = [];
 /** created_at của SQLite ("YYYY-MM-DD HH:MM:SS", giờ UTC) → ms */
 export const sqliteTime = (s: string) => Date.parse(`${s.replace(" ", "T")}Z`) || 0;
 
-/** Bài riêng đã làm xong (server đọc DB, chuông web nhận qua /api/v1/notices) */
-export const OWN_NOTICE = /^own:\d+$/;
+/** Bài riêng đã làm xong */
 export const ownLessonNotice = (l: { id: number; title: string; at: number }, href: string, lang: "vi" | "de" = "vi"): Notice => ({
   id: `own:${l.id}`,
   kind: "news",
